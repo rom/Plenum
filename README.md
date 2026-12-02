@@ -36,13 +36,13 @@ Plenum is a single Go binary with an embedded Svelte app. It runs on your own se
 * **Live Q&A** with upvotes, anonymous by default, and pre-moderation.
 * **Presenter control:** next/previous, hide results until you reveal them, lock voting, reset rounds, keyboard shortcuts, speaker notes, next-slide preview.
 * **Three views:** an editor with live phone and big-screen preview, the presenter console, and the participant view.
-* **Real-time engine:** votes are aggregated on the server and broadcast as snapshots every 250 ms over Server-Sent Events. It handles thousands of people voting at once and reconnects automatically on bad Wi-Fi.
+* **Real-time engine:** votes are aggregated on the server and broadcast as snapshots every 250 ms over Server-Sent Events. It handles thousands of people voting at once and reconnects automatically on bad Wi-Fi; answers are saved on the phone until the server confirms them, so none are lost when the connection drops.
 * **Anonymous, with double-vote protection:** a signed participant token, one answer per person, and rate limits.
 * **Moderation:** profanity filter for English, Swedish, Norwegian, Danish and Finnish (handles leetspeak and look-alike characters), hide words, pre-moderate text.
 * **Export** to CSV or Excel (pseudonymous, safe against formula injection).
 * **Slides → questions:** import PowerPoint (.pptx) or an outline. **Conversations → slides:** recap decks from Q&A, open answers or transcripts. Both run locally, with no AI service.
 * **Branding:** logo, colours, backgrounds, frames, layouts, previews, **39 themes** (light, dark, seasonal and nature themes, plus 17 style themes from *professional* and *executive* to *retro*, *futuristic* and *cinematic*), all checked for WCAG 2.1 AA contrast, and **21 self-hosted fonts** (sans, serif, display, handwriting, monospace and extra-legible).
-* **25 built-in templates:** ready-made decks for all-hands, classrooms, retros, board votes, design crits, incident reviews, trivia nights, galas, hackathons and more, each with a matching theme and font.
+* **27 built-in templates:** ready-made decks for all-hands, classrooms, retros, board votes, design crits, incident reviews, trivia nights, galas, hackathons, data-driven reviews, planning workshops and more, each with a matching theme and font.
 * **Languages:** English, svenska, norsk, dansk, suomi.
 * **Self-paced surveys:** audience pace, for asynchronous use.
 * **Operators:**
