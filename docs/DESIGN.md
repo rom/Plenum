@@ -37,7 +37,32 @@ Where Mentimeter will remain stronger: polish across many question types, integr
 
 ## Themes
 
-There are 22 built-in themes: `light`, `dark`, `spring`, `summer`, `autumn`, `winter`, `sky`, `ocean`, `forest`, `rainbow`, `camouflage`, `sunset`, `midnight`, `nordic`, `sakura`, `desert`, `aurora`, `candy`, `coffee`, `contrast`, `mono`, `lavender`.
+There are 39 built-in themes:
+
+* **Colour and nature (22):** `light`, `dark`, `spring`, `summer`, `autumn`, `winter`, `sky`, `ocean`, `forest`, `rainbow`, `camouflage`, `sunset`, `midnight`, `nordic`, `sakura`, `desert`, `aurora`, `candy`, `coffee`, `contrast`, `mono`, `lavender`.
+* **Style (17: 10 light and 7 dark), each with a matching template:**
+
+| Theme | Look | Font | Frame / layout |
+|---|---|---|---|
+| `professional` | Light; navy and teal, thin accent rule | IBM Plex Sans | card |
+| `executive` | Dark charcoal with gold | Source Serif 4 | rounded |
+| `corporate` | Light; confident brand blue, orange accent | Work Sans | card |
+| `minimal` | White, near-black, one red accent, no decoration | Inter | none / minimal |
+| `academic` | Parchment, Oxford blue and burgundy, paper grain | Lora | card |
+| `technical` | Dark IDE palette on a blueprint grid | IBM Plex Mono | none |
+| `artisan` | Kraft paper, terracotta and olive | Caveat | rounded |
+| `studio` | Off-white with electric blue and vermilion, grid | Outfit | none / split |
+| `gallery` | White walls, black type, rust accent | Raleway | polaroid / split |
+| `playful` | Pastel yellow–cyan–pink with confetti | Nunito | rounded |
+| `bold` | Black with hot pink and yellow, stripes | Montserrat | none |
+| `elegant` | Deep plum with champagne, sparkles | Playfair Display | rounded |
+| `classic` | Ivory, navy and burgundy | EB Garamond | card |
+| `retro` | 80s synthwave purple, pink and cyan | Space Grotesk | neon |
+| `futuristic` | Deep space with cyan and violet, grid | Orbitron | glass |
+| `cinematic` | Black with amber and teal, letterbox vignette | Oswald | none / focus |
+| `organic` | Sage, moss and clay, leaves | Fraunces | rounded |
+
+A theme can carry optional `font`, `frame` and `layout` suggestions. The editor applies them when the theme is picked, but only to values that are still the default or the previous theme's suggestion, and never to a value the user picked by hand.
 
 They are defined once in Go (`internal/theme`), served as CSS custom properties at `/theme.css`, and checked in unit tests:
 
@@ -52,12 +77,16 @@ A theme that fails the checks cannot be merged.
 | Font | Use |
 |---|---|
 | **Inter** (variable) | The default; neutral and very legible |
-| **Atkinson Hyperlegible** | Designed for low-vision readers; recommended for schools |
-| **Fraunces** | Expressive serif for headings |
-| **Space Grotesk** | Technical or event feel |
-| System UI and monospace | Fallbacks |
+| **Atkinson Hyperlegible**, **Lexend** | Extra legible: designed for low-vision readers and reading fluency; recommended for schools |
+| **Montserrat**, **Work Sans**, **IBM Plex Sans**, **Outfit**, **Raleway**, **Space Grotesk** | Sans serifs for business, studio and event decks |
+| **Nunito** | Rounded and friendly, for children and playful sessions |
+| **Lora**, **Source Serif 4**, **EB Garamond**, **Fraunces**, **Playfair Display** | Serifs, from readable academic text to formal and elegant display |
+| **Oswald**, **Orbitron** | Condensed poster and futuristic display faces |
+| **Caveat** | Handwriting, for crafts and informal sessions (best at large sizes) |
+| **JetBrains Mono**, **IBM Plex Mono** | Monospace, for technical audiences |
+| System UI | No download at all |
 
-All fonts are self-hosted (Latin and Latin Extended subsets cover å, ä, ö, æ, ø and Finnish). The big screen scales type with the viewport (`clamp()` sizes). Line length is limited on phones.
+All fonts are OFL-licensed and self-hosted from `@fontsource` packages. Only the Latin and Latin Extended subsets are bundled (they cover å, ä, ö, æ, ø and Finnish). `web/scripts/gen-fonts.mjs` generates `web/src/fonts.css` from the font list in `web/src/lib/fonts.ts`; every `@font-face` has a `unicode-range`, and the build never inlines fonts as `data:` URIs, so a browser only downloads the files for fonts that are actually shown. Font ids are shared with the server (`model.Fonts`) and checked by tests on both sides. The big screen scales type with the viewport (`clamp()` sizes). Line length is limited on phones.
 
 ## Motion
 

@@ -1,0 +1,64 @@
+# Academic: a university seminar on cognitive biases with prior-knowledge
+# check, concept quiz and a muddiest-point exit question.
+title: "Seminar: cognitive biases in decision making"
+settings:
+  theme: academic
+  font: lora
+  frame: card
+  layout: classic
+  nicknames: true
+  qa_enabled: true
+  language: en
+slides:
+  - type: content
+    title: Cognitive biases in decision making
+    body: |
+      Seminar 4 · Behavioural science
+      Join with the code to take part. Nicknames are optional.
+  - type: scale
+    title: Before we start, how familiar are you with these concepts?
+    scale_min: 1
+    scale_max: 5
+    min_label: Never heard of it
+    max_label: Could teach it
+    options:
+      - label: Anchoring
+      - label: Confirmation bias
+      - label: Availability heuristic
+      - label: Sunk cost fallacy
+  - type: quiz
+    title: A buyer's estimate is pulled towards an arbitrary first number they saw. Which bias is this?
+    time_limit: 30
+    options:
+      - {id: a, label: Anchoring}
+      - {id: b, label: Framing effect}
+      - {id: c, label: Hindsight bias}
+      - {id: d, label: Halo effect}
+    correct: [a]
+  - type: quiz
+    title: People judge plane crashes as more common than they are after seeing news coverage. Which heuristic explains this?
+    time_limit: 30
+    options:
+      - {id: a, label: Representativeness}
+      - {id: b, label: Availability}
+      - {id: c, label: Affect}
+      - {id: d, label: Status quo}
+    correct: [b]
+  - type: quiz
+    title: Which of these are examples of confirmation bias? (choose all that apply)
+    time_limit: 40
+    multi_select: true
+    options:
+      - {id: a, label: Only reading sources that agree with you}
+      - {id: b, label: Remembering hits and forgetting misses}
+      - {id: c, label: Preferring a 90% survival frame over 10% mortality}
+      - {id: d, label: Interpreting ambiguous data as support for your view}
+    correct: [a, b, d]
+  - type: leaderboard
+    title: Concept quiz results
+  - type: open_text
+    title: What is still unclear? (the muddiest point)
+    max_entries: 2
+    layout: list
+  - type: qa
+    title: Questions for the seminar leader

@@ -30,6 +30,13 @@ type Theme struct {
 	Danger     string   `json:"danger"`
 	Chart      []string `json:"chart"`
 	Decoration string   `json:"decoration"`
+	// Optional defaults applied when the theme is picked in the editor, so a
+	// theme brings a coherent look. They never override a font, frame or
+	// layout the user chose explicitly. Values are model.Fonts, model.Frames
+	// and model.Layouts ids.
+	Font   string `json:"font,omitempty"`
+	Frame  string `json:"frame,omitempty"`
+	Layout string `json:"layout,omitempty"`
 }
 
 // All returns every built-in theme in display order.
@@ -121,6 +128,58 @@ var themes = []Theme{
 	{Name: "lavender", BG: "#F5F2FF", Gradient: []string{"#F5F2FF", "#ECE6FF"}, Surface: "#FFFFFF", Text: "#221A3D", Muted: "#4F4670",
 		Primary: "#6741D9", OnPrimary: "#FFFFFF", Accent: "#B0306A", Border: "#DDD5F5", Success: "#2B8A3E", Danger: "#C92A2A",
 		Chart: []string{"#7950F2", "#E64980", "#139EB1", "#BE8503", "#36A349", "#E17011"}, Decoration: "sparkles"},
+	// Style themes: each brings a suggested font, frame and layout.
+	{Name: "professional", BG: "#F5F7FA", Gradient: []string{"#F5F7FA", "#E8EEF5"}, Surface: "#FFFFFF", Text: "#0F1B2D", Muted: "#4A5568",
+		Primary: "#1F4E79", OnPrimary: "#FFFFFF", Accent: "#0F766E", Border: "#D5DDE8", Success: "#15803D", Danger: "#B91C1C",
+		Chart: []string{"#1F4E79", "#0F766E", "#B45309", "#6D28D9", "#BE185D", "#4D7C0F"}, Decoration: "lines", Font: "plex", Frame: "card"},
+	{Name: "executive", Dark: true, BG: "#121417", Gradient: []string{"#121417", "#1E2228"}, Surface: "#1F2329", Text: "#F5F3EE", Muted: "#BDB8AD",
+		Primary: "#D4AF37", OnPrimary: "#121417", Accent: "#8FB8DE", Border: "#343A42", Success: "#7BC99A", Danger: "#F08C8C",
+		Chart: []string{"#D4AF37", "#8FB8DE", "#C9A27E", "#9FD3C7", "#E6A4B4", "#B5B9C9"}, Decoration: "lines", Font: "sourceserif", Frame: "rounded"},
+	{Name: "corporate", BG: "#F4F6FB", Gradient: []string{"#F4F6FB", "#E9EEF8"}, Surface: "#FFFFFF", Text: "#111827", Muted: "#4B5563",
+		Primary: "#1D4ED8", OnPrimary: "#FFFFFF", Accent: "#C2410C", Border: "#D9DFEA", Success: "#15803D", Danger: "#B91C1C",
+		Chart: []string{"#1D4ED8", "#0E7490", "#C2410C", "#7C3AED", "#047857", "#BE185D"}, Decoration: "dots", Font: "worksans", Frame: "card"},
+	{Name: "minimal", BG: "#FFFFFF", Gradient: []string{"#FFFFFF", "#FAFAFA"}, Surface: "#FFFFFF", Text: "#171717", Muted: "#525252",
+		Primary: "#262626", OnPrimary: "#FFFFFF", Accent: "#E11D48", Border: "#E5E5E5", Success: "#15803D", Danger: "#B91C1C",
+		Chart: []string{"#262626", "#E11D48", "#737373", "#404040", "#9F1239", "#5C5C5C"}, Decoration: "none", Font: "inter", Frame: "none", Layout: "minimal"},
+	{Name: "academic", BG: "#FAF7F0", Gradient: []string{"#FAF7F0", "#F1EBDD"}, Surface: "#FFFDF8", Text: "#1C1F33", Muted: "#4F4A5E",
+		Primary: "#002147", OnPrimary: "#FFFFFF", Accent: "#8C1D40", Border: "#E3DACA", Success: "#2F6B3A", Danger: "#A4262C",
+		Chart: []string{"#002147", "#8C1D40", "#A16207", "#2F6B3A", "#5B4B8A", "#0E7490"}, Decoration: "paper", Font: "lora", Frame: "card"},
+	{Name: "technical", Dark: true, BG: "#0D1117", Gradient: []string{"#0D1117", "#161B22"}, Surface: "#161B22", Text: "#E6EDF3", Muted: "#9DA7B3",
+		Primary: "#58A6FF", OnPrimary: "#0D1117", Accent: "#F0883E", Border: "#30363D", Success: "#3FB950", Danger: "#F85149",
+		Chart: []string{"#58A6FF", "#3FB950", "#F0883E", "#BC8CFF", "#FF7B72", "#39C5CF"}, Decoration: "grid", Font: "plexmono", Frame: "none"},
+	{Name: "artisan", BG: "#F6EFE4", Gradient: []string{"#F6EFE4", "#EFE2CE"}, Surface: "#FFF9F0", Text: "#2E2118", Muted: "#5E4B3C",
+		Primary: "#A24B2A", OnPrimary: "#FFFFFF", Accent: "#5B6B2E", Border: "#E6D5BD", Success: "#4A6B2A", Danger: "#A11D1D",
+		Chart: []string{"#A24B2A", "#5B6B2E", "#A86A12", "#6D4C8F", "#2F6F73", "#8A5A44"}, Decoration: "paper", Font: "caveat", Frame: "rounded"},
+	{Name: "studio", BG: "#F2F2EE", Gradient: []string{"#F2F2EE", "#E7E7E0"}, Surface: "#FFFFFF", Text: "#111111", Muted: "#4A4A4A",
+		Primary: "#3D2BFF", OnPrimary: "#FFFFFF", Accent: "#D9411A", Border: "#DADAD2", Success: "#1E7F4F", Danger: "#C0262D",
+		Chart: []string{"#3D2BFF", "#D9411A", "#0F8A6A", "#C81D84", "#111111", "#8A6D00"}, Decoration: "grid", Font: "outfit", Frame: "none", Layout: "split"},
+	{Name: "gallery", BG: "#FBFAF8", Gradient: []string{"#FBFAF8", "#F3F1EC"}, Surface: "#FFFFFF", Text: "#1A1A1A", Muted: "#57534E",
+		Primary: "#1A1A1A", OnPrimary: "#FFFFFF", Accent: "#9A3412", Border: "#E7E5E0", Success: "#3F6212", Danger: "#9F1239",
+		Chart: []string{"#1A1A1A", "#9A3412", "#78716C", "#1E3A8A", "#6B21A8", "#115E59"}, Decoration: "none", Font: "raleway", Frame: "polaroid", Layout: "split"},
+	{Name: "playful", BG: "#FFF8E1", Gradient: []string{"#FFF8E1", "#E0F7FA", "#FCE4EC"}, Surface: "#FFFFFF", Text: "#1F1147", Muted: "#4A3F73",
+		Primary: "#6D28D9", OnPrimary: "#FFFFFF", Accent: "#DB2777", Border: "#F3E3B5", Success: "#15803D", Danger: "#B91C1C",
+		Chart: []string{"#E11D48", "#2563EB", "#C26A00", "#15803D", "#9333EA", "#0E7490"}, Decoration: "confetti", Font: "nunito", Frame: "rounded"},
+	{Name: "bold", Dark: true, BG: "#0A0A0A", Gradient: []string{"#0A0A0A", "#1A0A1F"}, Surface: "#18181B", Text: "#FFFFFF", Muted: "#D4D4D8",
+		Primary: "#FF2E88", OnPrimary: "#0A0A0A", Accent: "#FACC15", Border: "#3F3F46", Success: "#4ADE80", Danger: "#FB7185",
+		Chart: []string{"#FF2E88", "#FACC15", "#22D3EE", "#A3E635", "#A78BFA", "#FB923C"}, Decoration: "stripes", Font: "montserrat", Frame: "none"},
+	{Name: "elegant", Dark: true, BG: "#1A1423", Gradient: []string{"#1A1423", "#2A1F33"}, Surface: "#251C30", Text: "#F7F1E8", Muted: "#CDBFAF",
+		Primary: "#E2C799", OnPrimary: "#1A1423", Accent: "#D8A7B1", Border: "#3E3149", Success: "#9FD4B0", Danger: "#F2A0A0",
+		Chart: []string{"#E2C799", "#D8A7B1", "#A9C2E0", "#B8D8C5", "#C9B3E6", "#F0D9B5"}, Decoration: "sparkles", Font: "playfair", Frame: "rounded"},
+	{Name: "classic", BG: "#FDFBF5", Gradient: []string{"#FDFBF5", "#F4EFE2"}, Surface: "#FFFFFF", Text: "#1B1B2F", Muted: "#4A4A5E",
+		Primary: "#1B365D", OnPrimary: "#FFFFFF", Accent: "#7A1F2B", Border: "#E2DCCB", Success: "#2E6B3A", Danger: "#9B1C1C",
+		Chart: []string{"#1B365D", "#7A1F2B", "#8A6A1F", "#2E6B3A", "#5A4E7C", "#3F6E8C"}, Decoration: "none", Font: "garamond", Frame: "card"},
+	{Name: "retro", Dark: true, BG: "#1B0B33", Gradient: []string{"#1B0B33", "#3A0F4F", "#5C1A4A"}, Surface: "#2A1044", Text: "#FFF5E6", Muted: "#EBCDEB",
+		Primary: "#FF6EC7", OnPrimary: "#1B0B33", Accent: "#2DE2E6", Border: "#4B2470", Success: "#7CFFB2", Danger: "#FF9A8B",
+		Chart: []string{"#FF6EC7", "#2DE2E6", "#FFD319", "#FF8B3D", "#A88BFF", "#7CFFB2"}, Decoration: "stripes", Font: "space", Frame: "neon"},
+	{Name: "futuristic", Dark: true, BG: "#050816", Gradient: []string{"#050816", "#0A1430", "#0B0F2A"}, Surface: "#0E1631", Text: "#EAF6FF", Muted: "#A9BDD6",
+		Primary: "#00E5FF", OnPrimary: "#050816", Accent: "#B388FF", Border: "#1E2A52", Success: "#69F0AE", Danger: "#FF8A80",
+		Chart: []string{"#00E5FF", "#B388FF", "#69F0AE", "#FFD740", "#FF80AB", "#82B1FF"}, Decoration: "grid", Font: "orbitron", Frame: "glass"},
+	{Name: "cinematic", Dark: true, BG: "#0B0B0D", Gradient: []string{"#0B0B0D", "#14161A", "#0B0B0D"}, Surface: "#17181C", Text: "#F5F0E6", Muted: "#BFB8AA",
+		Primary: "#F2A93B", OnPrimary: "#0B0B0D", Accent: "#3FB8AF", Border: "#2E3036", Success: "#8BD17C", Danger: "#FF8A7A",
+		Chart: []string{"#F2A93B", "#3FB8AF", "#E5675A", "#C9B27C", "#8FA8D8", "#D98CB3"}, Decoration: "vignette", Font: "oswald", Frame: "none", Layout: "focus"},
+	{Name: "organic", BG: "#F3F5EC", Gradient: []string{"#F3F5EC", "#E7EDDB"}, Surface: "#FCFDF8", Text: "#1F2A1C", Muted: "#4B5944",
+		Primary: "#3F6B3A", OnPrimary: "#FFFFFF", Accent: "#9C5B2E", Border: "#D9E0CB", Success: "#3F6B3A", Danger: "#A3302A",
+		Chart: []string{"#4F7942", "#B05E1C", "#6E7D2C", "#2F6F6A", "#8B5E83", "#A44A3F"}, Decoration: "leaves", Font: "fraunces", Frame: "rounded"},
 }
 
 var hexRe = regexp.MustCompile(`^#[0-9A-Fa-f]{6}$`)

@@ -1,0 +1,50 @@
+# Executive: a short, anonymous pulse during a board or leadership briefing.
+# Results stay hidden until the chair reveals them, to avoid anchoring.
+title: Leadership briefing pulse
+settings:
+  theme: executive
+  font: sourceserif
+  frame: rounded
+  layout: classic
+  hide_results: true
+  qa_enabled: true
+  qa_moderation: true
+  language: en
+slides:
+  - type: content
+    title: Strategy briefing — leadership pulse
+    body: Five quick questions. Responses are anonymous and shown only in aggregate.
+    notes: Reveal each result after everyone has voted, then discuss for two minutes.
+  - type: scale
+    title: How would you rate our position on each strategic priority?
+    scale_min: 1
+    scale_max: 5
+    min_label: Off track
+    max_label: Ahead of plan
+    options:
+      - label: Revenue growth
+      - label: Operating margin
+      - label: Customer retention
+      - label: Talent and culture
+  - type: multiple_choice
+    title: Where should we allocate additional investment next year?
+    chart: columns
+    options:
+      - label: New markets
+      - label: Product innovation
+      - label: Operational efficiency
+      - label: Acquisitions
+  - type: ranking
+    title: Rank the risks that most need board attention
+    options:
+      - label: Regulatory change
+      - label: Cyber security
+      - label: Key-person dependency
+      - label: Supply chain
+      - label: Competitive pressure
+  - type: open_text
+    title: What is the one decision we should not postpone?
+    max_entries: 1
+    layout: list
+  - type: qa
+    title: Questions for the CEO and CFO

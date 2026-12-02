@@ -120,7 +120,7 @@ The defaults are listed in [CONFIG.md](CONFIG.md#rate_limit).
 | `GET /readyz` | none | Readiness (database ping within 2 s): `{"status":"ready","database":"up"}`, or `503` with `{"status":"unavailable","database":"down"}` |
 | `GET /metrics` | optional bearer (`metrics.token`) | Prometheus text format 0.0.4 |
 | `GET /api/v1/info` | none | Branding and capabilities used by the login and join pages |
-| `GET /api/v1/themes` | none | All themes with their colours |
+| `GET /api/v1/themes` | none | All themes with their colours, decoration and optional suggested `font`, `frame` and `layout` |
 | `GET /theme.css` | none | Generated CSS custom properties per theme (`[data-theme="…"]`) |
 | `GET /api/v1/admin/overview` | `system.overview` | See [Administration](#administration) |
 
@@ -132,7 +132,7 @@ The defaults are listed in [CONFIG.md](CONFIG.md#rate_limit).
   "default_theme": "light", "default_font": "inter", "background_image": "",
   "support_url": "", "privacy_url": "", "public_url": "https://plenum.example.se",
   "local_login": true, "oidc": "Single sign-on", "version": "v0.1.0",
-  "themes": ["light", "dark", "..."], "fonts": ["inter", "atkinson", "fraunces", "space", "system", "mono"],
+  "themes": ["light", "dark", "..."], "fonts": ["inter", "atkinson", "..."],
   "frames": ["none", "rounded", "card", "polaroid", "neon", "glass"], "layouts": ["classic", "split", "focus", "minimal"],
   "languages": ["en", "sv", "nb", "da", "fi"],
   "slide_types": ["multiple_choice", "word_cloud", "open_text", "scale", "ranking", "quiz", "leaderboard", "qa", "content"],
@@ -559,8 +559,8 @@ The audit actions are listed in [SECURITY.md](SECURITY.md#audit-trail).
 
 | Field | Type | Values / default |
 |---|---|---|
-| `theme` | string | one of 22 themes, default `light` |
-| `font` | string | `inter` (default), `atkinson`, `fraunces`, `space`, `system`, `mono` |
+| `theme` | string | one of 39 themes, default `light` |
+| `font` | string | `inter` (default), `atkinson`, `fraunces`, `space`, `system`, `mono`, `montserrat`, `nunito`, `raleway`, `plex`, `outfit`, `worksans`, `lora`, `playfair`, `sourceserif`, `garamond`, `oswald`, `orbitron`, `caveat`, `plexmono`, `lexend` |
 | `background`, `logo` | media ref | `""`, `/media/<id>`, `/static/<path>` or an `https://` URL |
 | `frame` | string | `none` (default), `rounded`, `card`, `polaroid`, `neon`, `glass` |
 | `layout` | string | `classic` (default), `split`, `focus`, `minimal` |

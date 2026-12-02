@@ -149,8 +149,8 @@ func (p *Presentation) SlideByID(id string) (*Slide, int) {
 
 // Enumerations for settings.
 var (
-	Themes  = []string{"light", "dark", "spring", "summer", "autumn", "winter", "sky", "ocean", "forest", "rainbow", "camouflage", "sunset", "midnight", "nordic", "sakura", "desert", "aurora", "candy", "coffee", "contrast", "mono", "lavender"}
-	Fonts   = []string{"inter", "atkinson", "fraunces", "space", "system", "mono"}
+	Themes  = []string{"light", "dark", "spring", "summer", "autumn", "winter", "sky", "ocean", "forest", "rainbow", "camouflage", "sunset", "midnight", "nordic", "sakura", "desert", "aurora", "candy", "coffee", "contrast", "mono", "lavender", "professional", "executive", "corporate", "minimal", "academic", "technical", "artisan", "studio", "gallery", "playful", "bold", "elegant", "classic", "retro", "futuristic", "cinematic", "organic"}
+	Fonts   = []string{"inter", "atkinson", "fraunces", "space", "system", "mono", "montserrat", "nunito", "raleway", "plex", "outfit", "worksans", "lora", "playfair", "sourceserif", "garamond", "oswald", "orbitron", "caveat", "plexmono", "lexend"}
 	Frames  = []string{"none", "rounded", "card", "polaroid", "neon", "glass"}
 	Layouts = []string{"classic", "split", "focus", "minimal"}
 	Charts  = []string{"bars", "columns", "donut", "pie", "dots"}

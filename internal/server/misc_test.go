@@ -38,7 +38,7 @@ func TestHealthMetricsInfo(t *testing.T) {
 	}
 	var info map[string]any
 	c.do("GET", "/api/v1/info", nil).json(t, &info)
-	if info["product_name"] != "Plenum" || len(info["themes"].([]any)) != 22 || info["local_login"] != true {
+	if info["product_name"] != "Plenum" || len(info["themes"].([]any)) != 39 || len(info["fonts"].([]any)) != 21 || info["local_login"] != true {
 		t.Fatalf("%v", info)
 	}
 	if r := c.do("GET", "/theme.css", nil); r.code != 200 || !strings.Contains(string(r.body), `[data-theme="camouflage"]`) {
@@ -46,7 +46,7 @@ func TestHealthMetricsInfo(t *testing.T) {
 	}
 	var themes []map[string]any
 	c.do("GET", "/api/v1/themes", nil).json(t, &themes)
-	if len(themes) != 22 {
+	if len(themes) != 39 || themes[38]["font"] != "fraunces" {
 		t.Fatal(len(themes))
 	}
 	e.cfg.Metrics.Enabled = false

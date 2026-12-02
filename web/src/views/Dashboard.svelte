@@ -6,7 +6,9 @@
   import { relativeTime } from '../lib/format';
   import { formatCode } from '../lib/code';
   import { languageNames, supported } from '../lib/i18n';
-  import { loadThemes, themes } from '../state/themes.svelte';
+  import { decorationOf, loadThemes, themes } from '../state/themes.svelte';
+  import { filterTemplates } from '../lib/themestyle';
+  import { fontById } from '../lib/fonts';
   import Shell from '../components/Shell.svelte';
   import Modal from '../components/Modal.svelte';
   import Icon from '../components/Icon.svelte';
@@ -16,6 +18,7 @@
   let scope = $state<'mine' | 'all'>('mine');
   let templates = $state<Template[]>([]);
   let showTemplates = $state(false);
+  let tplQuery = $state('');
   let showImport = $state(false);
   let showConvert = $state(false);
   let showTranscript = $state(false);
@@ -49,6 +52,7 @@
 
   const filtered = $derived((list ?? []).filter((p) => p.title.toLowerCase().includes(query.toLowerCase()) || p.code.includes(query.replace(/\s/g, ''))));
   const swatch = (name: string) => themes.list.find((x) => x.name === name);
+  const shownTemplates = $derived(filterTemplates(templates, tplQuery, (type) => t('type.' + type)));
 
   async function create(body: Record<string, unknown>) {
     busy = true;
@@ -227,17 +231,20 @@
 </Shell>
 
 <Modal bind:open={showTemplates} title={t('dash.fromTemplate')} wide>
-  <ul class="templates">
-    {#each templates as tp (tp.id)}
-      {@const sw = swatch(tp.presentation.settings.theme)}
+  <label class="search tsearch"><Icon name="search" size={18} /><span class="sr-only">{t('dash.searchTemplates')}</span><input type="search" bind:value={tplQuery} placeholder={t('dash.searchTemplates')} /></label>
+  <ul class="templates" aria-live="polite">
+    {#each shownTemplates as tp (tp.id)}
+      {@const st = tp.presentation.settings}
       <li>
         <button class="tpl" onclick={() => create({ template: tp.id })} disabled={busy}>
-          <span class="tthumb" style:background={sw ? `linear-gradient(135deg, ${sw.gradient.join(',')})` : undefined} style:color={sw?.text}>{tp.presentation.title}</span>
+          <span class="tthumb stage" data-theme={st.theme} data-font={st.font} data-decoration={decorationOf(st.theme)}><span>{tp.presentation.title}</span></span>
           <strong>{tp.presentation.title}</strong>
-          <small class="muted">{t('dash.slides', { count: tp.presentation.slides.length })} · {languageNames[tp.presentation.settings.language as 'en'] ?? ''}</small>
+          <small class="muted">{t('dash.slides', { count: tp.presentation.slides.length })} · {languageNames[st.language as 'en'] ?? ''} · <span class="cap">{st.theme}</span> · {fontById(st.font).name}</small>
           <span class="types">{[...new Set(tp.presentation.slides.map((s) => t('type.' + s.type)))].slice(0, 3).join(' · ')}</span>
         </button>
       </li>
+    {:else}
+      {#if templates.length}<li class="muted">{t('dash.noTemplates')}</li>{/if}
     {/each}
   </ul>
 </Modal>
@@ -330,7 +337,9 @@
   .templates { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0.8rem; }
   .tpl { width: 100%; display: grid; gap: 0.3rem; text-align: start; padding: 0.6rem; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
   .tpl:hover { border-color: var(--primary); }
-  .tthumb { aspect-ratio: 16 / 9; border-radius: var(--radius-sm); display: grid; place-items: center; padding: 0.6rem; text-align: center; font-weight: 800; font-size: 0.95rem; }
+  .tthumb { aspect-ratio: 16 / 9; border-radius: var(--radius-sm); display: grid; place-items: center; padding: 0.6rem; text-align: center; font-weight: 800; font-size: 1rem; line-height: 1.2; }
+  .tsearch { margin-bottom: 1rem; }
+  .cap { text-transform: capitalize; }
   .types { font-size: 0.78rem; color: var(--muted); }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; }
   .draft { background: var(--surface-2); border-radius: var(--radius); padding: 1rem; max-height: 60vh; overflow: auto; }

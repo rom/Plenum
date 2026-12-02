@@ -1,0 +1,57 @@
+# Cinematic: a film club or movie night. Pick the film, rate it afterwards
+# and discuss the best scenes.
+title: Film club movie night
+settings:
+  theme: cinematic
+  font: oswald
+  frame: none
+  layout: focus
+  reactions: true
+  nicknames: true
+  language: en
+slides:
+  - type: multiple_choice
+    title: Tonight's feature — cast your vote
+    chart: columns
+    options:
+      - label: Casablanca (1942)
+      - label: Spirited Away (2001)
+      - label: The Seventh Seal (1957)
+      - label: Mad Max - Fury Road (2015)
+  - type: quiz
+    title: "Warm-up: who directed The Seventh Seal?"
+    time_limit: 20
+    options:
+      - {id: a, label: Ingmar Bergman}
+      - {id: b, label: Akira Kurosawa}
+      - {id: c, label: Federico Fellini}
+      - {id: d, label: Lars von Trier}
+    correct: [a]
+  - type: content
+    title: Lights down, phones on silent
+    body: We continue after the credits. Enjoy the film!
+  - type: scale
+    title: Rate the film
+    scale_min: 1
+    scale_max: 5
+    min_label: One star
+    max_label: Five stars
+    options:
+      - label: Story
+      - label: Cinematography
+      - label: Acting
+      - label: Soundtrack
+  - type: word_cloud
+    title: The film in one word
+    max_entries: 2
+  - type: open_text
+    title: Your favourite scene, and why
+    max_entries: 1
+    layout: cards
+  - type: ranking
+    title: Rank the candidates for next month
+    options:
+      - label: Classic noir
+      - label: Nordic drama
+      - label: Animation
+      - label: Science fiction

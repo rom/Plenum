@@ -1,0 +1,51 @@
+# Bold: build hype at a product launch event. Big words, reactions on,
+# a quick teaser quiz and live questions for the product team.
+title: Product launch
+settings:
+  theme: bold
+  font: montserrat
+  frame: none
+  layout: classic
+  reactions: true
+  nicknames: true
+  qa_enabled: true
+  show_join_bar: true
+  language: en
+slides:
+  - type: content
+    title: Something big is coming
+    body: Grab your phone, join with the code and make some noise.
+  - type: word_cloud
+    title: What do you expect from our next release?
+    max_entries: 3
+  - type: quiz
+    title: "Guess the headline feature"
+    time_limit: 15
+    options:
+      - {id: a, label: Offline mode}
+      - {id: b, label: Live collaboration}
+      - {id: c, label: Voice control}
+      - {id: d, label: Dark mode everywhere}
+    correct: [b]
+    notes: Set the correct answer to your actual launch feature before the event.
+  - type: content
+    title: Introducing live collaboration
+    body: Work together in real time, on any device, with everyone you invite.
+  - type: scale
+    title: How excited are you?
+    scale_min: 1
+    scale_max: 10
+    min_label: Meh
+    max_label: Take my money
+    options:
+      - label: Hype level
+  - type: multiple_choice
+    title: What will you try first?
+    chart: columns
+    options:
+      - label: Shared workspaces
+      - label: Live cursors
+      - label: Comments and mentions
+      - label: Mobile app
+  - type: qa
+    title: Ask the product team

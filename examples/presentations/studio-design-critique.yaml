@@ -1,0 +1,53 @@
+# Studio: a structured design critique. Gather first impressions, rate
+# against the brief, then collect specific, actionable feedback.
+title: Design critique
+settings:
+  theme: studio
+  font: outfit
+  frame: none
+  layout: split
+  text_moderation: true
+  language: en
+slides:
+  - type: content
+    title: "Crit: onboarding redesign"
+    body: |
+      Look at the work on screen for one minute before answering.
+      Critique the work, not the designer. Be specific and kind.
+    notes: Add the design as the slide image (split layout puts it beside the question).
+  - type: word_cloud
+    title: First impression in one word
+    max_entries: 1
+  - type: scale
+    title: How well does the design meet the brief?
+    scale_min: 1
+    scale_max: 5
+    min_label: Misses it
+    max_label: Nails it
+    options:
+      - label: Clarity of the main action
+      - label: Visual hierarchy
+      - label: Accessibility
+      - label: Fits the brand
+  - type: multiple_choice
+    title: Which direction should we take forward?
+    chart: columns
+    options:
+      - label: "A: illustrated, step by step"
+      - label: "B: single page, progressive"
+      - label: "C: video-led walkthrough"
+  - type: open_text
+    title: "I like … (what works and why)"
+    max_entries: 3
+    layout: cards
+  - type: open_text
+    title: "I wish … (what to change next)"
+    max_entries: 3
+    layout: cards
+  - type: ranking
+    title: Rank what to fix first
+    options:
+      - label: Copy and tone
+      - label: Layout on small screens
+      - label: Colour contrast
+      - label: Motion and transitions

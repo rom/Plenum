@@ -228,8 +228,8 @@ All values must be > 0. Reactions have a fixed limit of 120 per minute per parti
 | `product_name` | string | `Plenum` | |
 | `logo_url` | string | empty | |
 | `primary_color` / `accent_color` | `#RRGGBB` | `#5B5BF7` / `#FF7A59` | Validated as 6-digit hex. |
-| `default_theme` | string | `light` | One of the 22 themes (see [USAGE.md](USAGE.md#themes)). |
-| `default_font` | string | `inter` | `inter`, `atkinson`, `fraunces`, `space`, `system`, `mono` |
+| `default_theme` | string | `light` | One of the 39 themes (see [USAGE.md](USAGE.md#themes)). |
+| `default_font` | string | `inter` | `inter`, `atkinson`, `fraunces`, `space`, `system`, `mono`, `montserrat`, `nunito`, `raleway`, `plex`, `outfit`, `worksans`, `lora`, `playfair`, `sourceserif`, `garamond`, `oswald`, `orbitron`, `caveat`, `plexmono`, `lexend` |
 | `background_image` | string | empty | |
 | `font_origins` | []origin | `[]` | Extra origins allowed in the CSP `font-src` and `style-src` (for example `https://fonts.example.com`). Must be `https://host` with no path. |
 | `image_origins` | []origin | `[]` | Extra origins allowed in the CSP `img-src`, for slide images hosted elsewhere. |

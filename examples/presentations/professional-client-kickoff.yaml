@@ -1,0 +1,53 @@
+# Professional: kick off a client workshop. Align on goals, surface risks
+# early and agree how you will work together.
+title: Client workshop kickoff
+settings:
+  theme: professional
+  font: plex
+  frame: card
+  layout: classic
+  qa_enabled: true
+  show_join_bar: true
+  language: en
+slides:
+  - type: content
+    title: Welcome to the kickoff
+    body: |
+      Today we align on goals, scope and ways of working.
+      Join with the code at the top of the screen. Answers are anonymous.
+    notes: Introduce the team and the agenda (10 min). Ask everyone to join before moving on.
+  - type: word_cloud
+    title: In one or two words, what does success look like for this project?
+    max_entries: 2
+  - type: multiple_choice
+    title: Which outcome matters most in the first 90 days?
+    chart: bars
+    options:
+      - label: A working pilot with real users
+      - label: A clear roadmap and budget
+      - label: Reduced manual work
+      - label: Buy-in from leadership
+  - type: ranking
+    title: Rank the biggest risks to the project
+    options:
+      - label: Unclear requirements
+      - label: Availability of key people
+      - label: Data quality
+      - label: Integration with existing systems
+      - label: Change management
+  - type: scale
+    title: How confident are you today?
+    scale_min: 1
+    scale_max: 5
+    min_label: Not confident
+    max_label: Very confident
+    options:
+      - label: We share the same goal
+      - label: The scope is realistic
+      - label: The timeline is achievable
+  - type: open_text
+    title: What should we absolutely avoid in this collaboration?
+    max_entries: 2
+    layout: cards
+  - type: qa
+    title: Open questions for the project team

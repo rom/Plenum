@@ -1,0 +1,42 @@
+# Minimal: a five-minute daily stand-up check-in. Few words, no distractions.
+title: Daily stand-up check-in
+settings:
+  theme: minimal
+  font: inter
+  frame: none
+  layout: minimal
+  results_on_phones: true
+  language: en
+slides:
+  - type: multiple_choice
+    title: How are you starting the day?
+    chart: dots
+    options:
+      - label: Ready to go
+      - label: Fine
+      - label: Tired
+      - label: Overloaded
+  - type: open_text
+    title: Your main focus today
+    max_entries: 1
+    max_length: 140
+    layout: list
+  - type: multiple_choice
+    title: Are you blocked?
+    chart: bars
+    options:
+      - label: No
+      - label: Partly
+      - label: Yes, I need help
+  - type: open_text
+    title: What is blocking you, and who can help?
+    max_entries: 1
+    layout: list
+  - type: scale
+    title: Team focus today
+    scale_min: 1
+    scale_max: 5
+    min_label: Scattered
+    max_label: Sharp
+    options:
+      - label: Focus
