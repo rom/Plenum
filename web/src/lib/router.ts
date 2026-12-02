@@ -1,0 +1,60 @@
+// Minimal history-API router: patterns like "/edit/:id".
+
+export interface Route {
+  name: string;
+  pattern: string;
+}
+
+export interface Match {
+  name: string;
+  params: Record<string, string>;
+}
+
+export const routes: Route[] = [
+  { name: 'home', pattern: '/' },
+  { name: 'join', pattern: '/j/:code' },
+  { name: 'join', pattern: '/join/:code' },
+  { name: 'login', pattern: '/login' },
+  { name: 'dashboard', pattern: '/dashboard' },
+  { name: 'edit', pattern: '/edit/:id' },
+  { name: 'present', pattern: '/present/:id' },
+  { name: 'screen', pattern: '/screen/:id' },
+  { name: 'results', pattern: '/results/:id' },
+  { name: 'admin', pattern: '/admin' },
+  { name: 'account', pattern: '/account' },
+];
+
+export function match(path: string, table: Route[] = routes): Match {
+  const clean = ('/' + (path || '/').split(/[?#]/)[0]).replace(/\/{2,}/g, '/').replace(/(.)\/$/, '$1');
+  const segs = clean.split('/').filter(Boolean);
+  for (const r of table) {
+    const ps = r.pattern.split('/').filter(Boolean);
+    if (ps.length !== segs.length) continue;
+    const params: Record<string, string> = {};
+    let ok = true;
+    for (let i = 0; i < ps.length; i++) {
+      if (ps[i].startsWith(':')) {
+        let v: string;
+        try {
+          v = decodeURIComponent(segs[i]);
+        } catch {
+          ok = false;
+          break;
+        }
+        params[ps[i].slice(1)] = v;
+      } else if (ps[i] !== segs[i]) {
+        ok = false;
+        break;
+      }
+    }
+    if (ok) return { name: r.name, params };
+  }
+  // A bare code ("/123456") is a convenient shortcut people type.
+  if (segs.length === 1 && /^[0-9]{4,12}$/.test(segs[0])) return { name: 'join', params: { code: segs[0] } };
+  return { name: 'notfound', params: {} };
+}
+
+/** Operator views require a signed-in user. */
+export function needsAuth(name: string): boolean {
+  return ['dashboard', 'edit', 'present', 'screen', 'results', 'admin', 'account'].includes(name);
+}

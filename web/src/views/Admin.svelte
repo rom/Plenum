@@ -1,0 +1,225 @@
+<script lang="ts">
+  import { api } from '../lib/api';
+  import type { AuditEvent, User } from '../lib/types';
+  import { app, can, errorText, toast } from '../state/app.svelte';
+  import { t, lang } from '../state/i18n.svelte';
+  import { formatDateTime, formatNumber } from '../lib/format';
+  import Shell from '../components/Shell.svelte';
+  import Modal from '../components/Modal.svelte';
+  import Icon from '../components/Icon.svelte';
+
+  let tab = $state<'users' | 'audit' | 'overview'>(can('users.manage') ? 'users' : 'audit');
+  let users = $state<User[]>([]);
+  let audit = $state<AuditEvent[]>([]);
+  let actionFilter = $state('');
+  let overview = $state<Record<string, any> | null>(null);
+  let adding = $state(false);
+  let form = $state({ email: '', name: '', role: 'presenter', password: '' });
+  let formError = $state('');
+  const roles = ['admin', 'presenter', 'analyst'];
+
+  async function loadUsers() {
+    users = await api.get<User[]>('/api/v1/admin/users').catch(() => []);
+  }
+  async function loadAudit(more = false) {
+    const before = more && audit.length ? audit[audit.length - 1].ts : 0;
+    const qs = new URLSearchParams({ limit: '100' });
+    if (actionFilter) qs.set('action', actionFilter);
+    if (before) qs.set('before', String(before));
+    const evs = await api.get<AuditEvent[]>('/api/v1/admin/audit?' + qs).catch(() => []);
+    audit = more ? [...audit, ...evs] : evs;
+  }
+  async function loadOverview() {
+    overview = await api.get<Record<string, any>>('/api/v1/admin/overview').catch(() => null);
+  }
+  $effect(() => {
+    if (tab === 'users') loadUsers();
+    else if (tab === 'audit') loadAudit();
+    else loadOverview();
+  });
+
+  async function addUser(e: SubmitEvent) {
+    e.preventDefault();
+    formError = '';
+    try {
+      await api.post('/api/v1/admin/users', form);
+      adding = false;
+      form = { email: '', name: '', role: 'presenter', password: '' };
+      loadUsers();
+    } catch (err) {
+      formError = errorText(err, t('common.error'));
+    }
+  }
+  async function update(u: User, patch: Partial<User>) {
+    try {
+      await api.put('/api/v1/admin/users/' + u.id, { name: u.name, role: patch.role ?? u.role, disabled: patch.disabled ?? u.disabled });
+      loadUsers();
+    } catch (err) {
+      toast(errorText(err, t('common.error')), 'error');
+      loadUsers();
+    }
+  }
+  async function resetMFA(u: User) {
+    if (!confirm(t('common.confirm'))) return;
+    await api.post('/api/v1/admin/users/' + u.id + '/reset-mfa').catch((err) => toast(errorText(err, t('common.error')), 'error'));
+    loadUsers();
+  }
+  async function remove(u: User) {
+    if (!confirm(t('admin.confirmDeleteUser', { email: u.email }))) return;
+    try {
+      await api.del('/api/v1/admin/users/' + u.id);
+      loadUsers();
+    } catch (err) {
+      toast(errorText(err, t('common.error')), 'error');
+    }
+  }
+  const uptime = (s: number) => {
+    const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
+    return (d ? d + 'd ' : '') + h + 'h ' + m + 'm';
+  };
+  const mb = (b: number) => formatNumber(b / 1048576, lang(), 1) + ' MB';
+</script>
+
+<Shell>
+  <h1>{t('nav.admin')}</h1>
+  <div class="tabs" role="tablist">
+    {#if can('users.manage')}<button role="tab" aria-selected={tab === 'users'} onclick={() => (tab = 'users')}><Icon name="users" size={18} />{t('admin.users')}</button>{/if}
+    {#if can('audit.read')}<button role="tab" aria-selected={tab === 'audit'} onclick={() => (tab = 'audit')}><Icon name="log" size={18} />{t('admin.audit')}</button>{/if}
+    {#if can('system.overview')}<button role="tab" aria-selected={tab === 'overview'} onclick={() => (tab = 'overview')}><Icon name="activity" size={18} />{t('admin.overview')}</button>{/if}
+  </div>
+
+  <div role="tabpanel" class="panel">
+    {#if tab === 'users'}
+      <div class="row"><span class="spacer"></span><button class="btn primary" onclick={() => (adding = true)}><Icon name="plus" size={18} />{t('admin.addUser')}</button></div>
+      <div class="table-wrap card">
+        <table class="data">
+          <thead><tr><th>{t('login.email')}</th><th>{t('admin.name')}</th><th>{t('admin.role')}</th><th>{t('admin.mfa')}</th><th>{t('admin.lastLogin')}</th><th>{t('admin.status')}</th><th><span class="sr-only">{t('admin.action')}</span></th></tr></thead>
+          <tbody>
+            {#each users as u (u.id)}
+              <tr>
+                <td><strong>{u.email}</strong>{#if u.oidc_subject}<br /><small class="muted">SSO</small>{/if}</td>
+                <td>{u.name}</td>
+                <td>
+                  <label class="sr-only" for="role-{u.id}">{t('admin.role')} {u.email}</label>
+                  <select id="role-{u.id}" value={u.role} onchange={(e) => update(u, { role: (e.currentTarget as HTMLSelectElement).value })} disabled={u.id === app.me?.user.id}>
+                    {#each roles as r (r)}<option value={r}>{t('admin.role.' + r)}</option>{/each}
+                  </select>
+                </td>
+                <td>{#if u.mfa_enabled}<span class="pill ok">{t('account.mfaOn')}</span>{:else}<span class="pill">{t('account.mfaOff')}</span>{/if}</td>
+                <td>{u.last_login ? formatDateTime(u.last_login, lang()) : t('admin.never')}</td>
+                <td>{#if u.disabled}<span class="pill live">{t('admin.disabled')}</span>{:else}<span class="pill ok">{t('admin.active')}</span>{/if}</td>
+                <td class="acts">
+                  {#if u.id !== app.me?.user.id}
+                    <button class="btn sm" onclick={() => update(u, { disabled: !u.disabled })}>{u.disabled ? t('admin.enable') : t('admin.disable')}</button>
+                    {#if u.mfa_enabled}<button class="btn sm" onclick={() => resetMFA(u)}>{t('admin.resetMfa')}</button>{/if}
+                    <button class="btn sm ghost icon" aria-label="{t('common.delete')} {u.email}" onclick={() => remove(u)}><Icon name="trash" size={16} /></button>
+                  {/if}
+                </td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+    {:else if tab === 'audit'}
+      <form class="row" onsubmit={(e) => { e.preventDefault(); loadAudit(); }}>
+        <label class="sr-only" for="af">{t('admin.filterAction')}</label>
+        <input id="af" bind:value={actionFilter} placeholder={t('admin.filterAction') + ' (auth.login, presentation.update…)'} style="max-width: 24rem" />
+        <button class="btn" type="submit"><Icon name="search" size={18} /></button>
+      </form>
+      <div class="table-wrap card">
+        <table class="data">
+          <thead><tr><th>{t('admin.time')}</th><th>{t('admin.actor')}</th><th>{t('admin.action')}</th><th>{t('admin.target')}</th><th>{t('admin.outcome')}</th><th>{t('admin.ip')}</th><th>{t('admin.detail')}</th></tr></thead>
+          <tbody>
+            {#each audit as e (e.id)}
+              <tr>
+                <td class="nowrap">{formatDateTime(e.ts, lang())}</td>
+                <td>{e.actor || '—'}</td>
+                <td><code>{e.action}</code></td>
+                <td><small>{e.target_type} {e.target_id}</small></td>
+                <td><span class="pill" class:ok={e.outcome === 'success'} class:live={e.outcome === 'failure' || e.outcome === 'denied' || e.outcome === 'locked'}>{e.outcome}</span></td>
+                <td><small>{e.ip}</small></td>
+                <td><small class="detail">{e.detail}</small></td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+      {#if audit.length >= 100}<button class="btn" onclick={() => loadAudit(true)}>{t('admin.loadMore')}</button>{/if}
+    {:else if overview}
+      {@const o = overview}
+      <div class="tiles">
+        <div class="tile card"><span>{t('admin.version')}</span><strong>{o.version}</strong><small>{o.go}</small></div>
+        <div class="tile card"><span>{t('admin.uptime')}</span><strong>{uptime(o.uptime_seconds)}</strong></div>
+        <div class="tile card"><span>{t('admin.sessions')}</span><strong>{o.live.active_sessions}</strong><small>{o.live.participants} {t('admin.participants').toLowerCase()}</small></div>
+        <div class="tile card"><span>{t('admin.streams')}</span><strong>{o.streams}</strong></div>
+        <div class="tile card"><span>{t('admin.memory')}</span><strong>{mb(o.memory_bytes)}</strong><small>{o.goroutines} goroutines</small></div>
+        <div class="tile card"><span>{t('admin.database')}</span><strong>{o.database.driver}</strong><small>schema v{o.database.schema_version}</small></div>
+        <div class="tile card"><span>{t('admin.region')}</span><strong>{o.config.data_region}</strong><small>{t('admin.retention')}: {t('admin.days', { count: o.config.retention_days })}</small></div>
+        <div class="tile card"><span>{t('admin.responses')}</span><strong>{formatNumber(o.live.responses_total, lang())}</strong><small>{o.live.write_queue_depth} queued</small></div>
+      </div>
+      <div class="grid2">
+        <section class="card">
+          <h2><Icon name="shield" /> {t('admin.sandbox')}</h2>
+          {#if o.hardening}
+            <dl class="kv">
+              <dt>Platform</dt><dd>{o.hardening.platform}</dd>
+              <dt>no_new_privs</dt><dd>{o.hardening.no_new_privs ? '✓' : '✗'}</dd>
+              <dt>Capabilities dropped</dt><dd>{o.hardening.capabilities_dropped ? '✓' : '✗'}</dd>
+              <dt>Landlock</dt><dd>{o.hardening.landlock ? '✓ ABI ' + o.hardening.landlock_abi : '✗'}</dd>
+              <dt>seccomp</dt><dd>{o.hardening.seccomp ? '✓ ' + o.hardening.seccomp_denied_syscalls + ' syscalls denied' : '✗'}</dd>
+            </dl>
+            {#if o.hardening.warnings?.length}<ul class="warn">{#each o.hardening.warnings as w (w)}<li>{w}</li>{/each}</ul>{/if}
+          {:else}<p class="muted">—</p>{/if}
+        </section>
+        <section class="card">
+          <h2><Icon name="log" /> {t('admin.counts')}</h2>
+          <dl class="kv">{#each Object.entries(o.counts) as [k, v] (k)}<dt>{k}</dt><dd>{formatNumber(v as number, lang())}</dd>{/each}</dl>
+        </section>
+      </div>
+      {#if o.sessions?.length}
+        <section class="card">
+          <h2>{t('admin.sessions')}</h2>
+          <table class="data"><tbody>{#each o.sessions as s (s.presentation_id)}<tr><td>{s.title}</td><td>{s.code}</td><td>{s.active ? '●' : '○'}</td><td>{s.online} online</td><td>{s.participants}</td></tr>{/each}</tbody></table>
+        </section>
+      {/if}
+    {:else}
+      <div class="center"><span class="spinner"></span></div>
+    {/if}
+  </div>
+</Shell>
+
+<Modal bind:open={adding} title={t('admin.addUser')}>
+  <form id="add-user" onsubmit={addUser}>
+    <label class="field"><span>{t('login.email')}</span><input type="email" bind:value={form.email} required /></label>
+    <label class="field"><span>{t('admin.name')}</span><input bind:value={form.name} /></label>
+    <label class="field"><span>{t('admin.role')}</span><select bind:value={form.role}>{#each roles as r (r)}<option value={r}>{t('admin.role.' + r)}</option>{/each}</select></label>
+    <label class="field"><span>{t('admin.initialPassword')}</span><input type="password" bind:value={form.password} autocomplete="new-password" /></label>
+    {#if formError}<p class="error-text" role="alert">{formError}</p>{/if}
+  </form>
+  {#snippet footer()}
+    <button class="btn" onclick={() => (adding = false)}>{t('common.cancel')}</button>
+    <button class="btn primary" type="submit" form="add-user">{t('dash.create')}</button>
+  {/snippet}
+</Modal>
+
+<style>
+  .tabs { display: flex; gap: 0.3rem; border-bottom: 1px solid var(--border); margin-bottom: 1rem; }
+  .tabs button { display: flex; gap: 0.4rem; align-items: center; min-height: 46px; padding: 0 1rem; border: 0; background: none; font: inherit; font-weight: 650; color: var(--muted); cursor: pointer; border-bottom: 3px solid transparent; }
+  .tabs button[aria-selected='true'] { color: var(--text); border-bottom-color: var(--primary); }
+  .panel { display: grid; gap: 1rem; }
+  .table-wrap { padding: 0; overflow: auto; }
+  .acts { display: flex; gap: 0.3rem; justify-content: flex-end; flex-wrap: wrap; }
+  td select { min-height: 36px; padding: 0.2rem 0.4rem; }
+  .nowrap { white-space: nowrap; }
+  .detail { font-family: var(--font-mono); word-break: break-all; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0.8rem; }
+  .tile { display: grid; gap: 0.2rem; }
+  .tile span { color: var(--muted); font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
+  .tile strong { font-size: 1.5rem; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1rem; }
+  h2 { display: flex; align-items: center; gap: 0.5rem; font-size: 1.1rem; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 0.35rem 1rem; margin: 0; }
+  .kv dt { color: var(--muted); }
+  .kv dd { margin: 0; font-weight: 650; }
+  .warn { color: var(--danger); }
+</style>

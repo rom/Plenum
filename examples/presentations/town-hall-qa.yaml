@@ -1,0 +1,17 @@
+# Moderated anonymous Q&A for a town hall or panel.
+title: Town hall Q&A
+settings:
+  theme: contrast
+  qa_enabled: true
+  qa_moderation: true
+  profanity: block
+  language: en
+slides:
+  - type: qa
+    title: Ask anything — questions are anonymous and moderated
+  - type: multiple_choice
+    title: Did we answer your question?
+    options:
+      - label: Yes
+      - label: Partly
+      - label: No

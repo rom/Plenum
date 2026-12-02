@@ -1,0 +1,41 @@
+# Quiz with timer, points and leaderboard.
+title: Nordic quiz
+settings:
+  theme: midnight
+  font: space
+  nicknames: true
+  reactions: true
+  language: en
+slides:
+  - type: content
+    title: Nordic quiz!
+    body: Faster correct answers score more points. Pick a nickname to appear on the leaderboard.
+  - type: quiz
+    title: What is the capital of Norway?
+    time_limit: 20
+    points: 1000
+    options:
+      - {id: a, label: Bergen}
+      - {id: b, label: Oslo}
+      - {id: c, label: Trondheim}
+      - {id: d, label: Stavanger}
+    correct: [b]
+  - type: quiz
+    title: How many official languages does Finland have?
+    time_limit: 20
+    options:
+      - {id: a, label: One}
+      - {id: b, label: Two}
+      - {id: c, label: Three}
+    correct: [b]
+  - type: quiz
+    title: Which country has the most islands?
+    time_limit: 25
+    options:
+      - {id: a, label: Sweden}
+      - {id: b, label: Norway}
+      - {id: c, label: Denmark}
+      - {id: d, label: Finland}
+    correct: [a]
+  - type: leaderboard
+    title: Leaderboard

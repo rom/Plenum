@@ -1,0 +1,114 @@
+# Plenum on Kubernetes (single replica: live session state is in memory).
+# kubectl create namespace plenum
+# kubectl -n plenum create secret generic plenum-secrets \
+#   --from-literal=db_dsn='postgres://plenum:…@postgres:5432/plenum?sslmode=require' \
+#   --from-literal=admin_password='…' --from-literal=secret_key="$(openssl rand -base64 48)"
+# kubectl -n plenum apply -f plenum.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: plenum-config
+data:
+  plenum.yaml: |
+    server:
+      listen: 0.0.0.0:8080
+      public_url: https://plenum.example.org
+      trusted_proxies: ["10.0.0.0/8"]
+      hsts: true
+    database:
+      driver: postgres
+      dsn_file: /run/secrets/plenum/db_dsn
+    auth:
+      cookie_secure: true
+      secret_key_file: /run/secrets/plenum/secret_key
+      require_mfa_roles: [admin]
+      bootstrap_admin:
+        email: admin@example.org
+        password_file: /run/secrets/plenum/admin_password
+    hardening:
+      data_dir: /var/lib/plenum
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: plenum
+  labels: {app: plenum}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: plenum}
+  template:
+    metadata:
+      labels: {app: plenum}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: plenum
+          image: ghcr.io/rom/plenum:latest
+          args: ["serve", "-config", "/etc/plenum/plenum.yaml"]
+          ports: [{name: http, containerPort: 8080}]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          resources:
+            requests: {cpu: 250m, memory: 256Mi}
+            limits: {memory: 1Gi}
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 15
+          volumeMounts:
+            - {name: config, mountPath: /etc/plenum, readOnly: true}
+            - {name: secrets, mountPath: /run/secrets/plenum, readOnly: true}
+            - {name: data, mountPath: /var/lib/plenum}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: config
+          configMap: {name: plenum-config}
+        - name: secrets
+          secret: {secretName: plenum-secrets, defaultMode: 0400}
+        - name: data
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {medium: Memory, sizeLimit: 64Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: plenum
+spec:
+  selector: {app: plenum}
+  ports: [{name: http, port: 80, targetPort: http}]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: plenum
+  annotations:
+    # ingress-nginx: keep Server-Sent Events unbuffered and long-lived.
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-body-size: "8m"
+    cert-manager.io/cluster-issuer: letsencrypt
+spec:
+  ingressClassName: nginx
+  tls: [{hosts: [plenum.example.org], secretName: plenum-tls}]
+  rules:
+    - host: plenum.example.org
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: {name: plenum, port: {name: http}}

@@ -1,0 +1,143 @@
+# Threat model
+
+Method: STRIDE per trust boundary, followed by abuse cases. The controls referred to here are described in [SECURITY.md](SECURITY.md).
+
+## System and trust boundaries
+
+```mermaid
+flowchart LR
+  subgraph Internet["Untrusted: Internet / venue Wi-Fi"]
+    PT[Participants<br/>anonymous]
+    ATT[Attackers / scripts]
+  end
+  subgraph Org["Semi-trusted: organisation"]
+    PR[Presenters]
+    AN[Analysts]
+    AD[Admins]
+  end
+  RP[Reverse proxy / TLS]
+  subgraph Host["Trusted host (sandboxed)"]
+    APP[plenum]
+  end
+  DB[(Database)]
+  IDP[OIDC IdP]
+  PT --> RP
+  ATT --> RP
+  PR --> RP
+  AN --> RP
+  AD --> RP
+  RP -->|B1| APP
+  APP -->|B2| DB
+  APP -->|B3| IDP
+```
+
+| Boundary | Crossing |
+|---|---|
+| **B0** | Browser ↔ reverse proxy: TLS |
+| **B1** | Reverse proxy ↔ Plenum: trusted proxy CIDRs, forwarded client IP |
+| **B2** | Plenum ↔ database: credentials, TLS recommended |
+| **B3** | Plenum ↔ IdP: OIDC over HTTPS |
+
+## Assets
+
+| Asset | Why it matters |
+|---|---|
+| A1 Integrity of live results on the big screen | Reputational: offensive or manipulated content in front of an audience |
+| A2 Participant answers and Q&A | Possibly sensitive opinions; anonymity promised |
+| A3 Operator accounts and sessions | Control of presentations, data export, user administration |
+| A4 Presentation content | Possibly confidential (internal strategy, exams) |
+| A5 Availability during a live session | A failed session cannot be repeated |
+| A6 Signing secret (`secret.key`) | Token forgery |
+| A7 Audit log | Accountability |
+| A8 Host | Lateral movement |
+
+## Attackers
+
+| ID | Attacker | Capabilities |
+|---|---|---|
+| T1 | Prankster in the audience | Has the code; types offensive text; votes many times |
+| T2 | Scripted vote stuffer | Automates join and respond; may have several IPs |
+| T3 | Remote attacker without the code | Scans and guesses codes, probes the API, floods |
+| T4 | Malicious or compromised presenter | Valid presenter account; tries to read other presentations or escalate |
+| T5 | Credential attacker | Password spraying, phishing, stolen session cookie |
+| T6 | Compromised dependency or RCE | Code execution inside the Plenum process |
+| T7 | Malicious IdP user or misconfigured IdP | Arbitrary claims within the IdP tenant |
+| T8 | Network attacker on venue Wi-Fi | Passive and active MITM where TLS is absent |
+
+## STRIDE analysis
+
+### Participants → participant API (B0/B1)
+
+| Threat | Example | Mitigation | Residual risk |
+|---|---|---|---|
+| **S**poofing | Forge another participant's identity | HMAC-signed token bound to presentation and participant | Tokens in browser storage can be copied by someone with device access |
+| **T**ampering | Vote for a non-current slide; out-of-range scale values; extra fields | Server-side current-slide check, `NormalizeAnswer`, strict JSON | – |
+| **R**epudiation | "I never wrote that" | Participants are anonymous by design; entries can be hidden | Accepted (anonymity is a feature) |
+| **I**nformation disclosure | Read quiz answers before the reveal; read speaker notes; see pending Q&A | `PublicSlide` strips `notes` and `correct`; participant frames exclude pending and hidden items | – |
+| **D**enial of service | Flood joins and votes; open thousands of streams | Per-IP and per-participant token buckets, `max_streams`, `max_participants`, body limits, bounded queues (`busy` instead of unbounded memory) | A large botnet can still exhaust the network or proxy capacity; use upstream DDoS protection |
+| **E**levation | Use the participant token on operator APIs | Separate auth paths; operator APIs need a session cookie plus CSRF | – |
+
+### Operators → operator API
+
+| Threat | Mitigation | Residual risk |
+|---|---|---|
+| S: credential stuffing and spraying | Argon2id, per-IP login rate limit, account lockout (5 attempts / 15 min), MFA (required per role), SSO | Lockout lets an attacker deliberately lock a known account for 15 minutes |
+| S: session theft | `HttpOnly` + `Secure` + `SameSite=Strict` cookie; only a hash is stored server-side; TTL; revocation on password change | XSS would still allow actions *within* the page, which the CSP mitigates |
+| T: CSRF | Per-session `X-CSRF-Token` and Origin check | – |
+| R: denial of admin actions | Audit log with actor, IP and outcome; retention | A DB-level admin can delete audit rows; forward logs to a SIEM |
+| I: IDOR, reading other users' presentations | `CanOnPresentation` on every handler; `404` instead of `403` | – |
+| D: expensive endpoints (PPTX conversion, exports) | Require login plus `presentation.create`; size and decompression limits; per-IP API limit | A valid presenter can still create load |
+| E: presenter → admin | RBAC matrix; role changes only via `users.manage`; last-admin and self-demotion guards | – |
+
+### OIDC (B3)
+
+| Threat | Mitigation | Residual risk |
+|---|---|---|
+| Login CSRF and code injection | State in a signed cookie, PKCE S256, nonce check | – |
+| Token substitution | go-oidc verifies issuer, audience, expiry and signature | – |
+| Privilege via claims | Roles come only from `role_mapping` entries the admin configured; re-evaluated on every login | IdP group administration becomes part of the trust base |
+| **Account linking by e-mail** | First SSO login links to an existing local account with the same e-mail, unless that account is bound to another subject; `email_verified=false` is refused; `allowed_domains` | If the IdP lets users choose unverified e-mail addresses *and* omits `email_verified`, a user could take over a not-yet-linked local account with that address. Mitigation: use an IdP that verifies e-mail, set `allowed_domains`, or set `auth.oidc.link_by_email: false` to refuse linking. |
+| IdP outage | Lazy discovery; local login can remain enabled as a break-glass path | – |
+
+### Database (B2)
+
+| Threat | Mitigation |
+|---|---|
+| SQL injection | Every query is parameterised; table and column names are constants |
+| Credential leak | `dsn_file` and credentials; no DSN in logs or `config print` |
+| Data leak through backups | Sessions stored only as hashes, passwords as Argon2id; participant data minimised and pseudonymous; retention purge |
+| Unavailability | `/readyz` reports it; the live engine keeps serving from memory while writes queue (`busy` once the queue is full) |
+
+### Reverse proxy (B1)
+
+| Threat | Mitigation | Residual risk |
+|---|---|---|
+| Spoofed `X-Forwarded-For` to dodge rate limits or forge audit IPs | XFF honoured only from `trusted_proxies`; the right-most untrusted hop is used | A misconfigured (too broad) `trusted_proxies` re-enables spoofing |
+| Buffering breaks SSE | `X-Accel-Buffering: no`; documented proxy settings | – |
+
+### Host (T6)
+
+| Threat | Mitigation |
+|---|---|
+| RCE → spawn a shell, read secrets, pivot | seccomp blocks `execve`, `ptrace` and namespace/mount syscalls; Landlock limits the filesystem to the data directory and a small read-only set; no capabilities; systemd `ProtectSystem=strict`; AppArmor or SELinux confinement |
+| Malicious upload → parser exploit | Only header decoding of PNG, JPEG and GIF by the Go standard library; WebP header parsed for dimensions; no SVG; served sandboxed |
+| Archive bombs in PPTX | Bounded decompression per entry and in total |
+
+## Abuse cases
+
+| # | Abuse case | Handling |
+|---|---|---|
+| AB1 | A student types a slur into the word cloud | Mask mode hides offensive words from the cloud entirely (stored as `hidden` for the moderator). Block mode refuses them. The presenter can hide any word with one click, and pre-moderation is available. |
+| AB2 | Someone posts a defamatory Q&A question | Q&A pre-moderation; hide or delete; questions are anonymous, but the presenter controls what is shown |
+| AB3 | A script votes 10 000 times for one option | One answer per participant. New identities are limited by the per-IP join rate; responses are rate-limited per participant. **Residual risk:** many IPs, or one NAT address at the default 1200 joins/min. Live polls are indicative; do not use them for binding decisions. |
+| AB4 | A whole school behind one NAT address joins at once | The join limit is set high (1200/min, burst ~310) for exactly this case. This is the explicit trade-off against AB3. Tune `join_per_minute_per_ip` per deployment. |
+| AB5 | Guessing join codes to spy on sessions | Codes are 6 digits (configurable to 12); joins are rate-limited; participants see only public data. Codes are not secrets: treat presentation content as visible to anyone with the code. |
+| AB6 | Unicode tricks (RTL override, zero-width characters) to spoof text or evade the filter | Stripped by `textutil`; the filter folds homoglyphs and leetspeak |
+| AB7 | Huge payloads or deeply nested JSON | Body limits, strict decoding, rune limits |
+| AB8 | A presenter exports results and leaks identities | Exports are pseudonymous; no participant PII exists |
+| AB9 | Replaying a sniffed TOTP code | Replay protection with the last-step counter |
+| AB10 | A formula in an open answer (`=HYPERLINK(...)`) | Neutralised in CSV and XLSX exports |
+
+## Review cadence
+
+Review this model when any of the following is added: an integration (PowerPoint or Teams add-ins), an AI provider, multi-tenancy, or horizontal scaling.

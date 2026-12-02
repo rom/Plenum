@@ -1,0 +1,124 @@
+<script lang="ts">
+  import { untrack } from 'svelte';
+  import { api } from '../lib/api';
+  import type { Presentation, QuestionView, Results as R, Slide } from '../lib/types';
+  import { errorText, navigate, toast } from '../state/app.svelte';
+  import { t, lang } from '../state/i18n.svelte';
+  import { isInteractive, typeIcon } from '../lib/slides';
+  import Shell from '../components/Shell.svelte';
+  import ResultsView from '../components/ResultsView.svelte';
+  import QAList from '../components/QAList.svelte';
+  import Icon from '../components/Icon.svelte';
+
+  let props: { id: string } = $props();
+  const id = untrack(() => props.id);
+  type Data = { presentation: Presentation; slides: { slide: Slide; results: R | null }[]; questions: QuestionView[]; participants: number };
+  let data = $state<Data | null>(null);
+  let error = $state('');
+  let busy = $state(false);
+
+  async function load() {
+    try {
+      data = await api.get<Data>(`/api/v1/presentations/${id}/results`);
+    } catch (e) {
+      error = errorText(e, t('common.error'));
+    }
+  }
+  load();
+
+  async function erase() {
+    if (!confirm(t('results.eraseConfirm'))) return;
+    try {
+      await api.del(`/api/v1/presentations/${id}/results`);
+      toast(t('common.saved'));
+      load();
+    } catch (e) {
+      toast(errorText(e, t('common.error')), 'error');
+    }
+  }
+
+  async function recap() {
+    busy = true;
+    try {
+      const r = await api.post<{ presentation: Presentation }>(`/api/v1/presentations/${id}/recap`);
+      const p = await api.request<Presentation>('/api/v1/presentations/import', { method: 'POST', raw: JSON.stringify(r.presentation), contentType: 'application/json' });
+      navigate('/edit/' + p.id);
+    } catch (e) {
+      toast(errorText(e, t('common.error')), 'error');
+    } finally {
+      busy = false;
+    }
+  }
+</script>
+
+<Shell>
+  {#if error}
+    <p class="error-text">{error}</p>
+  {:else if !data}
+    <div class="center pad"><span class="spinner"></span></div>
+  {:else}
+    {@const p = data.presentation}
+    <div class="head">
+      <div>
+        <h1>{t('results.title')}: {p.title}</h1>
+        <p class="muted">{t('results.participants', { count: data.participants })}</p>
+      </div>
+      <span class="spacer"></span>
+      <a class="btn" href="/api/v1/presentations/{id}/results/export/csv" download><Icon name="download" size={18} />{t('results.exportCSV')}</a>
+      <a class="btn primary" href="/api/v1/presentations/{id}/results/export/xlsx" download><Icon name="download" size={18} />{t('results.exportXLSX')}</a>
+    </div>
+    <div class="card recap">
+      <div><h2><Icon name="wand" /> {t('results.recap')}</h2><p class="muted">{t('results.recapHint')}</p></div>
+      <button class="btn" disabled={busy} onclick={recap}>{t('dash.generate')}</button>
+    </div>
+    <ol class="list">
+      {#each data.slides as s, i (s.slide.id)}
+        {#if isInteractive(s.slide.type) || s.slide.type === 'leaderboard'}
+          <li class="card">
+            <header>
+              <span class="n">{i + 1}</span>
+              <Icon name={typeIcon[s.slide.type]} />
+              <h2>{s.slide.title}</h2>
+              <span class="spacer"></span>
+              {#if s.results && s.slide.type !== 'leaderboard'}<span class="pill">{t('screen.votes', { count: s.results.respondents })}</span>{/if}
+            </header>
+            {#if s.results && (s.results.respondents > 0 || s.slide.type === 'leaderboard')}
+              <div class="res" class:cloud={s.slide.type === 'word_cloud'}>
+                <ResultsView slide={s.slide} results={s.results} lang={lang()} revealed audience={false} />
+              </div>
+            {:else}
+              <p class="muted">{t('results.none')}</p>
+            {/if}
+          </li>
+        {/if}
+      {/each}
+    </ol>
+    {#if data.questions.length}
+      <section class="card qa">
+        <h2><Icon name="question" /> {t('type.qa')}</h2>
+        <QAList questions={data.questions} />
+      </section>
+    {/if}
+    <div class="danger-zone">
+      <button class="btn danger" onclick={erase}><Icon name="trash" size={18} />{t('results.erase')}</button>
+    </div>
+  {/if}
+</Shell>
+
+<style>
+  .pad { padding: 3rem; }
+  .head { display: flex; align-items: flex-end; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 1rem; }
+  .head h1 { margin: 0 0 0.2rem; }
+  .head p { margin: 0; }
+  .recap { display: flex; align-items: center; gap: 1rem; justify-content: space-between; margin-bottom: 1rem; flex-wrap: wrap; }
+  .recap h2 { font-size: 1.1rem; display: flex; gap: 0.4rem; align-items: center; margin: 0 0 0.2rem; }
+  .recap p { margin: 0; }
+  .list { list-style: none; padding: 0; margin: 0; display: grid; gap: 1rem; }
+  .list header { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 1rem; }
+  .list h2 { font-size: 1.15rem; margin: 0; }
+  .n { width: 1.8rem; height: 1.8rem; border-radius: 50%; display: grid; place-items: center; background: var(--surface-3); font-weight: 800; font-size: 0.85rem; }
+  .res.cloud { height: 320px; }
+  .qa { margin-top: 1rem; }
+  .qa h2 { display: flex; gap: 0.4rem; align-items: center; font-size: 1.15rem; }
+  .danger-zone { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+</style>

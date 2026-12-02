@@ -1,0 +1,163 @@
+<script lang="ts">
+  import type { QuestionView, QuizView, Results, Settings, Slide } from '../lib/types';
+  import { brandingVars, styleString } from '../lib/color';
+  import { isInteractive } from '../lib/slides';
+  import { t } from '../state/i18n.svelte';
+  import { decorationOf, loadThemes } from '../state/themes.svelte';
+  import ResultsView from './ResultsView.svelte';
+  import JoinBar from './JoinBar.svelte';
+  import Countdown from './Countdown.svelte';
+  import QAList from './QAList.svelte';
+  import Reactions from './Reactions.svelte';
+  import Icon from './Icon.svelte';
+
+  let {
+    slide,
+    settings,
+    results,
+    resultsVisible = true,
+    revealed = false,
+    quiz,
+    serverTime = 0,
+    code = '',
+    publicURL = '',
+    questions = [],
+    reactions,
+    active = true,
+    respondents = 0,
+    preview = false,
+    title = '',
+    onword,
+  }: {
+    slide: Slide | undefined;
+    settings: Settings;
+    results?: Results;
+    resultsVisible?: boolean;
+    revealed?: boolean;
+    quiz?: QuizView;
+    serverTime?: number;
+    code?: string;
+    publicURL?: string;
+    questions?: QuestionView[];
+    reactions?: Record<string, number>;
+    active?: boolean;
+    respondents?: number;
+    preview?: boolean;
+    title?: string;
+    onword?: (w: string) => void;
+  } = $props();
+
+  loadThemes();
+  const lang = $derived(settings.language || 'en');
+  const vars = $derived(styleString({ ...brandingVars(settings.primary_color, settings.accent_color), ...(settings.background ? { 'background-image': `url("${settings.background}")` } : {}) }));
+  const layout = $derived(settings.layout || 'classic');
+  const showResults = $derived(!!slide && (slide.type === 'leaderboard' || (resultsVisible && isInteractive(slide.type))));
+  const visibleQs = $derived(questions.filter((q) => q.status === 'visible' || q.status === 'answered'));
+</script>
+
+<div
+  class="stage screen layout-{layout}"
+  class:has-bg={!!settings.background}
+  class:preview
+  data-theme={settings.theme}
+  data-font={settings.font}
+  data-decoration={decorationOf(settings.theme)}
+  style={vars}
+  lang={lang}
+>
+  {#if settings.show_join_bar !== false && code && layout !== 'minimal'}
+    <JoinBar {code} {publicURL} qr={!preview} compact={preview} />
+  {/if}
+  {#if settings.logo}<img class="logo" src={settings.logo} alt="" />{/if}
+
+  <div class="frame body" data-frame={settings.frame}>
+    {#if !active}
+      <div class="hero">
+        <h1 class="title">{title}</h1>
+        <p class="sub">{t('screen.startingSoon')}</p>
+      </div>
+    {:else if !slide}
+      <div class="hero"><h1 class="title">{t('screen.ended')}</h1></div>
+    {:else if slide.type === 'content'}
+      <div class="content" class:with-image={!!slide.image}>
+        <div>
+          <h1 class="title">{slide.title}</h1>
+          {#if slide.body}<p class="text">{slide.body}</p>{/if}
+        </div>
+        {#if slide.image}<img src={slide.image} alt="" class="img" />{/if}
+      </div>
+    {:else}
+      <header class="head">
+        <div class="htext">
+          <h1 class="title">{slide.title}</h1>
+          {#if slide.body && layout !== 'focus'}<p class="text small">{slide.body}</p>{/if}
+        </div>
+        {#if slide.type === 'quiz' && quiz && !quiz.revealed}
+          <Countdown {quiz} {serverTime} limit={slide.time_limit ?? 20} big={!preview} />
+        {/if}
+      </header>
+      <div class="main">
+        {#if slide.image && layout === 'split'}<img src={slide.image} alt="" class="img side" />{/if}
+        <div class="res">
+          {#if slide.type === 'qa'}
+            <QAList questions={visibleQs} size="lg" max={preview ? 3 : 8} />
+          {:else if showResults}
+            <ResultsView {slide} {results} size="lg" {lang} {revealed} {onword} />
+            {#if isInteractive(slide.type) && (results?.respondents ?? 0) === 0 && !(slide.type === 'word_cloud' && (results?.words?.length ?? 0) > 0)}
+              <p class="waiting">{t('screen.waiting')}</p>
+            {/if}
+          {:else if isInteractive(slide.type)}
+            <div class="hidden-res">
+              <div class="bubble"><Icon name="users" size={40} /><span class="count">{respondents}</span></div>
+              <p>{slide.type === 'quiz' && !revealed ? t('screen.votes', { count: respondents }) : t('screen.resultsSoon')}</p>
+            </div>
+          {/if}
+        </div>
+        {#if slide.image && layout !== 'split'}<img src={slide.image} alt="" class="img corner" />{/if}
+      </div>
+      {#if isInteractive(slide.type) && showResults}
+        <div class="foot"><Icon name="users" size={18} /> {t('screen.votes', { count: results?.respondents ?? respondents })}</div>
+      {/if}
+    {/if}
+  </div>
+  {#if !preview}<Reactions counts={reactions} />{/if}
+</div>
+
+<style>
+  .screen {
+    container-type: size;
+    width: 100%; height: 100%;
+    display: grid; grid-template-rows: auto 1fr;
+    --stage-fs: clamp(10px, 2.15cqw, 44px);
+  }
+  .screen.preview { border-radius: var(--radius-sm); }
+  .logo { position: absolute; right: 2cqw; bottom: 2cqh; max-height: 7cqh; max-width: 16cqw; object-fit: contain; z-index: 3; }
+  .body { margin: 2.2cqh 3cqw 3cqh; padding: 2.4cqh 3cqw; display: grid; grid-template-rows: auto 1fr auto; min-height: 0; gap: 2cqh; }
+  .frame[data-frame='none'] { padding: 1cqh 1cqw; }
+  .title { font-size: clamp(14px, 4.4cqw, 96px); font-weight: 820; letter-spacing: -0.025em; line-height: 1.08; margin: 0; overflow-wrap: anywhere; }
+  .text { font-size: clamp(11px, 2.5cqw, 48px); color: var(--muted); white-space: pre-line; margin: 1.5cqh 0 0; }
+  .text.small { font-size: clamp(10px, 1.8cqw, 34px); }
+  .head { display: flex; align-items: flex-start; justify-content: space-between; gap: 2cqw; }
+  .main { display: flex; gap: 3cqw; min-height: 0; align-items: stretch; }
+  .res { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; justify-content: center; position: relative; }
+  .img { border-radius: var(--radius); object-fit: cover; box-shadow: var(--shadow); }
+  .img.side { width: 34%; max-height: 100%; }
+  .img.corner { width: 22%; max-height: 40cqh; align-self: flex-start; }
+  .foot { display: flex; align-items: center; gap: 0.5em; justify-content: flex-end; font-size: clamp(10px, 1.6cqw, 30px); font-weight: 700; color: var(--muted); }
+  .hero { display: grid; place-content: center; text-align: center; height: 100%; gap: 2cqh; grid-row: 1 / -1; }
+  .hero .title { font-size: clamp(16px, 6cqw, 130px); }
+  .sub { font-size: clamp(12px, 2.6cqw, 52px); color: var(--muted); margin: 0; }
+  .content { display: grid; align-content: center; gap: 3cqw; height: 100%; grid-row: 1 / -1; }
+  .content.with-image { grid-template-columns: 1fr 1fr; align-items: center; }
+  .content .img { width: 100%; max-height: 70cqh; }
+  .content .title { font-size: clamp(16px, 5.4cqw, 116px); }
+  .waiting { text-align: center; color: var(--muted); font-size: clamp(11px, 2cqw, 40px); animation: pulse 2s infinite; position: absolute; inset: auto 0 0; }
+  .hidden-res { display: grid; place-items: center; gap: 2cqh; text-align: center; }
+  .hidden-res p { font-size: clamp(11px, 2.2cqw, 44px); color: var(--muted); margin: 0; font-weight: 650; }
+  .bubble { display: flex; align-items: center; gap: 1cqw; padding: 2cqh 3cqw; border-radius: 999px; background: var(--primary); color: var(--on-primary); box-shadow: var(--shadow-lg); animation: pop 0.5s var(--ease); }
+  .count { font-size: clamp(16px, 6cqw, 120px); font-weight: 900; font-variant-numeric: tabular-nums; }
+  .layout-focus .head { justify-content: center; text-align: center; }
+  .layout-focus .title { font-size: clamp(16px, 5.6cqw, 120px); }
+  .layout-minimal .body { margin: 4cqh 5cqw; }
+  .layout-split .main { align-items: center; }
+</style>

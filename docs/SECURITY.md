@@ -1,0 +1,281 @@
+# Security
+
+Plenum is built to be self-hosted by schools, public sector bodies and companies that need control over where their data lives. This document describes the security controls. [THREATMODEL.md](THREATMODEL.md) explains which threats they address.
+
+- [Defence in depth overview](#defence-in-depth-overview)
+- [In-process sandbox](#in-process-sandbox)
+- [systemd, AppArmor and SELinux](#systemd-apparmor-and-selinux)
+- [Operator authentication](#operator-authentication)
+- [RBAC](#rbac)
+- [Sessions, CSRF and headers](#sessions-csrf-and-headers)
+- [Participants: anonymity and abuse resistance](#participants-anonymity-and-abuse-resistance)
+- [Input handling](#input-handling)
+- [Uploads and exports](#uploads-and-exports)
+- [Audit trail](#audit-trail)
+- [Secrets](#secrets)
+- [Privacy and GDPR](#privacy-and-gdpr)
+- [Defensive programming practices](#defensive-programming-practices)
+- [Dependencies](#dependencies)
+- [Reporting vulnerabilities](#reporting-vulnerabilities)
+
+## Defence in depth overview
+
+| Layer | Control |
+|---|---|
+| Network | Reverse proxy with TLS. `trusted_proxies` decides whether `X-Forwarded-For` is honoured. Per-IP rate limits. |
+| HTTP | Strict CSP, security headers, body size limits, strict JSON decoding, panic recovery, generic error messages |
+| Application | RBAC with ownership checks, CSRF tokens plus Origin check, signed participant tokens, input sanitisation, profanity filter, audit log |
+| Process | no_new_privs, all capabilities dropped, Landlock filesystem allow-list, seccomp syscall deny-list |
+| Service | systemd sandboxing (`ProtectSystem=strict`, `PrivateTmp`, `NoNewPrivileges`, `SystemCallFilter`, …) |
+| MAC | AppArmor profile, SELinux policy module |
+| Data | Hashed session tokens, Argon2id passwords, pseudonymous exports, retention purge, no participant IP addresses stored |
+
+## In-process sandbox
+
+`internal/harden` runs **after** the listening socket is bound and the database is open, and **before** the first request is served. Each mechanism is `off`, `best_effort` or `required` (see [CONFIG.md](CONFIG.md#hardening)). The startup log and `GET /api/v1/admin/overview` show exactly what was applied (`landlock`, `landlock_abi`, `seccomp`, `seccomp_denied_syscalls`, `no_new_privs`, `capabilities_dropped`, `warnings`).
+
+**Building with `CGO_ENABLED=0` is required.** Go's `syscall.AllThreadsSyscall`, which applies `prctl` and `capset` and Landlock self-restriction to *every* OS thread, only works without cgo. SQLite uses the pure-Go `modernc.org/sqlite` for this reason.
+
+### no_new_privs
+
+`prctl(PR_SET_NO_NEW_PRIVS, 1)` is applied on all threads. It is always applied when Landlock or seccomp is enabled, because both require it. After this, setuid binaries and file capabilities can never grant privileges.
+
+### Capabilities
+
+If the process starts with any effective capabilities (for example as root, or with `CAP_NET_BIND_SERVICE` to bind port 443), it drops them all once the port is bound:
+
+1. clears the ambient set;
+2. drops every capability from the bounding set (0–63);
+3. sets the effective, permitted and inheritable sets to empty with `capset` (v3) on all threads.
+
+Under the recommended systemd unit the service already starts without capabilities, and this step is a no-op.
+
+### Landlock
+
+* **ABI detection:** `landlock_create_ruleset(NULL, 0, LANDLOCK_CREATE_RULESET_VERSION)` returns the kernel's ABI. The handled access rights are chosen to match:
+  * v1: all base filesystem rights
+  * v2+: `REFER`
+  * v3+: `TRUNCATE`
+  * v5+: `IOCTL_DEV`
+
+  The ruleset attribute uses the v1 struct size, which every kernel version accepts.
+* **Read-only access:**
+  * TLS roots: `/etc/ssl`, `/etc/pki`, `/etc/ca-certificates`, `/usr/share/ca-certificates`, `/usr/local/share/ca-certificates`
+  * name resolution: `/etc/resolv.conf`, `/etc/hosts`, `/etc/nsswitch.conf`, `/etc/gai.conf`, `/run/systemd/resolve`
+  * time zones: `/etc/localtime`, `/usr/share/zoneinfo`
+  * other: `/etc/mime.types`, `/dev/urandom`, `/dev/null`, `/proc/self`
+  * anything in `hardening.read_only_paths`
+* **Read-write access:** `hardening.data_dir`, the SQLite directory, the temporary directory, and `hardening.read_write_paths`.
+* **Rule details:** paths that do not exist are skipped. Regular files get only file rights; directories get directory rights. Executing files is not granted anywhere.
+* **Effect:** if an attacker gains code execution, they cannot read `/etc/shadow`, SSH keys, other applications' data, or the configuration file. The configuration is read before sandboxing.
+* **Networking:** Landlock is used for the filesystem only, because the server must connect to the database and the IdP.
+
+### seccomp
+
+A classic BPF filter is installed with `SECCOMP_FILTER_FLAG_TSYNC`, which applies it to every thread.
+
+* It checks `seccomp_data.arch` first, so foreign-architecture syscalls get `EPERM`. On x86-64 it also refuses the x32 ABI (`nr ≥ 0x40000000`).
+* It returns `EPERM` for a **deny-list** of syscalls the server never needs: `execve`, `execveat`, `fork`, `vfork`, `ptrace`, `process_vm_readv`, `process_vm_writev`, `kexec_load`, `kexec_file_load`, `init_module`, `finit_module`, `delete_module`, `mount`, `umount2`, `pivot_root`, `chroot`, `swapon`, `swapoff`, `reboot`, `sethostname`, `setdomainname`, `acct`, `bpf`, `perf_event_open`, `userfaultfd`, `keyctl`, `add_key`, `request_key`, `unshare`, `setns`, `open_by_handle_at`, `name_to_handle_at`, `iopl`/`ioperm` (x86), `personality`, `quotactl`, `lookup_dcookie`, `fanotify_init`, `syslog`, `vhangup`, `clock_settime`, `settimeofday`, `adjtimex`, `clock_adjtime`, `move_pages`, `migrate_pages`, `io_uring_*`, `clone3`, the new mount API (`fsopen`, `fsmount`, `fsconfig`, `move_mount`, `open_tree`, `mount_setattr`), `uselib`, `kcmp`.
+* `clone3` and `io_uring_setup` return `ENOSYS`, so libraries fall back gracefully. The Go runtime creates threads with `clone`, which is allowed.
+* **Why a deny-list and not an allow-list:** the Go runtime and the database drivers use a broad and version-dependent set of syscalls, and an allow-list that is wrong crashes production. The deny-list removes the syscalls that matter for privilege escalation, kernel attack surface and spawning processes. Blocking `execve` alone defeats most post-exploitation tooling. systemd's `SystemCallFilter=@system-service` adds an allow-list layer on top.
+
+Supported architectures are amd64 and arm64. On others, seccomp reports *unsupported*, which `best_effort` tolerates.
+
+### macOS and other platforms
+
+`Apply` is a no-op that reports the platform. `required` mechanisms fail, so a misconfigured production host cannot silently run unsandboxed.
+
+## systemd, AppArmor and SELinux
+
+The deployment directory provides defence outside the process (paths as created by the deploy tooling):
+
+* **`deploy/systemd/plenum.service`:** a dedicated `DynamicUser` or system user, `NoNewPrivileges=yes`, `ProtectSystem=strict`, `ProtectHome=yes`, `PrivateTmp=yes`, `PrivateDevices=yes`, `ProtectKernelTunables/Modules/Logs=yes`, `ProtectControlGroups=yes`, `ProtectClock=yes`, `ProtectHostname=yes`, `RestrictNamespaces=yes`, `RestrictRealtime=yes`, `RestrictSUIDSGID=yes`, `LockPersonality=yes`, `MemoryDenyWriteExecute=yes` (Go does not need W+X memory), `RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX`, `SystemCallArchitectures=native`, `SystemCallFilter=@system-service` minus `@privileged @resources`, `CapabilityBoundingSet=` (empty), `UMask=0077`, `StateDirectory=plenum`, `LoadCredential=` for secrets, and `Type=notify` (Plenum implements `sd_notify`). Check it with `systemd-analyze security plenum`.
+* **`deploy/apparmor/`:** an enforce-mode profile for `/usr/bin/plenum`. It allows read access to the configuration, TLS and DNS files; read-write access to `/var/lib/plenum`; TCP networking; and nothing else (no execute, no ptrace, no mount).
+* **`deploy/selinux/`:** a policy module (`plenum.te`, `.fc`, `.if`) with its own `plenum_t` domain, `plenum_exec_t`, `plenum_var_lib_t`, `plenum_etc_t` and `plenum_port_t` types. Binding is limited to the Plenum port, and outbound connections to the database and HTTPS ports.
+
+## Operator authentication
+
+### Passwords
+
+* **Hashing:** Argon2id with m = 19 MiB, t = 2, p = 1, a 16-byte salt and a 32-byte key (the OWASP recommendation). The hash string encodes its parameters, so parameters can be raised later.
+* **Constant-time verification:** a missing user is verified against a dummy hash, so response timing does not reveal which e-mail addresses exist.
+* **Bounds:** verification rejects absurd parameters (memory > 1 GiB, t > 10) and passwords longer than 256 bytes. This prevents denial of service through crafted hashes or huge inputs.
+* **Policy:** at least `password_min_length` characters (default 12), valid UTF-8, not blank, at least 4 distinct characters, and not a common password. A small multilingual list is checked, including a common word followed only by digits or symbols, such as `Lösenord2024!`.
+* **Lockout:** 5 consecutive failures lock the account for 15 minutes. Logins are also rate-limited per IP (`login_per_minute_per_ip`). Lockouts are audited.
+
+### MFA (TOTP)
+
+* **Algorithm:** RFC 6238 TOTP with HMAC-SHA1, 6 digits and a 30 s period, which works with every authenticator app. Secrets are 160-bit random values. Enrolment shows an `otpauth://` QR code and only activates after a valid code is entered.
+* **Verification:** ±1 time step is allowed for clock skew. Comparison is constant-time.
+* **Replay protection:** the last accepted time step is stored per user (`totp_last`), and the same or an older step is refused. A sniffed code cannot be reused.
+* **Rate limit:** MFA attempts are rate-limited per user.
+* **Policy:** `auth.require_mfa_roles` forces enrolment. Users in those roles cannot disable MFA. Admins can reset another user's MFA (audited).
+* **OIDC:** when `trust_mfa_claim` is set, an IdP `amr` claim (`mfa`, `otp`, `hwk`, …) satisfies the MFA requirement.
+
+### OIDC
+
+* Authorization code flow with **PKCE S256**, a **nonce**, and a random **state**. The state, nonce, PKCE verifier and a 10-minute expiry are kept in an HMAC-signed, `HttpOnly`, `SameSite=Lax` cookie scoped to `/api/v1/auth/oidc`. The server stores no state, and the cookie is deleted on callback.
+* ID tokens are verified by `go-oidc`: signature via JWKS, issuer, audience and expiry. The nonce is then compared.
+* **Identity:**
+  * An `email` claim is required. `email_verified: false` is refused, and `allowed_domains` is enforced.
+  * The subject key is `issuer|sub`.
+  * The role is re-derived from `role_mapping` on **every** login (the highest privilege wins), so removing someone from an IdP group takes effect at their next login.
+  * The first SSO login links to an existing local account with the same e-mail only if `auth.oidc.link_by_email` is true (the default) and that account is not already linked to a different subject. See [THREATMODEL.md](THREATMODEL.md) for the residual risk.
+
+## RBAC
+
+Permissions are defined in `internal/auth/rbac.go`:
+
+| Permission | admin | presenter | analyst |
+|---|:-:|:-:|:-:|
+| `presentation.create` | ✓ | ✓ | |
+| `presentation.read.own` | ✓ | ✓ | ✓ |
+| `presentation.read.any` | ✓ | | ✓ |
+| `presentation.write.own` | ✓ | ✓ | |
+| `presentation.write.any` | ✓ | | |
+| `presentation.present.own` | ✓ | ✓ | |
+| `presentation.present.any` | ✓ | | |
+| `results.read.own` | ✓ | ✓ | ✓ |
+| `results.read.any` | ✓ | | ✓ |
+| `media.upload` | ✓ | ✓ | |
+| `users.manage` | ✓ | | |
+| `audit.read` | ✓ | | |
+| `system.overview` | ✓ | | |
+
+* `CanOnPresentation` grants an action when the role has the `.any` permission, or when the user owns the presentation and the role has the `.own` permission.
+* Access to someone else's presentation returns `404`, not `403`, so presentation IDs cannot be enumerated.
+* Route-level permission denials are audited as `access.denied`.
+* Admin safety rules: you cannot demote, disable or delete yourself, and the last enabled admin cannot be removed.
+
+## Sessions, CSRF and headers
+
+* **Session token:** a 256-bit random token in the `plenum_session` cookie (`HttpOnly`, `SameSite=Strict`, `Secure` when `cookie_secure`). The database stores only its SHA-256 hash, so a database leak does not yield usable sessions.
+* **Session lifetime:**
+  * Sessions expire after `session_ttl`, and expired sessions are purged.
+  * A password change revokes all other sessions. Disabling a user or resetting their password or MFA revokes all of that user's sessions.
+* **CSRF:**
+  * Each session has its own CSRF token, which must be sent as `X-CSRF-Token` on every state-changing operator request.
+  * The `Origin` header, when present, must equal the host or `public_url`.
+  * Login is protected by the Origin check.
+  * Participant mutations require the `X-Participant` header. That header can never be sent cross-site without a CORS preflight, which Plenum does not grant.
+* **Headers on every response:**
+
+```
+Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' [font origins];
+  img-src 'self' data: blob: [image origins]; font-src 'self' data: [font origins]; connect-src 'self';
+  media-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self';
+  frame-ancestors <server.frame_ancestors>; manifest-src 'self'; worker-src 'self'
+X-Content-Type-Options: nosniff
+Referrer-Policy: strict-origin-when-cross-origin
+Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()
+Cross-Origin-Opener-Policy: same-origin
+Cross-Origin-Resource-Policy: same-origin
+Strict-Transport-Security: max-age=63072000; includeSubDomains   (when server.hsts)
+X-Request-Id: <random>
+```
+
+`script-src 'self'` forbids inline and injected scripts. `'unsafe-inline'` is allowed for styles only, because the UI sets dynamic CSS custom properties for themes and branding.
+
+## Participants: anonymity and abuse resistance
+
+Participants never log in. This is a product decision: every extra step loses a large share of the audience. Abuse resistance without accounts is a trade-off, made with these controls:
+
+| Control | Effect |
+|---|---|
+| **Signed participant token** | HMAC-SHA256 over `presentation:participant`, using a key derived per purpose from the master secret. It cannot be forged or reused for another presentation. |
+| **One answer per participant** | Responses are keyed by (slide, round, participant). Re-voting replaces the earlier answer; quiz answers are final. Word-cloud and open-text submissions are capped by `max_entries`. |
+| **Token persistence** | The token is kept in the browser and re-presented on join, so reloading does not create a new voter. |
+| **Join rate limit per IP** | Limits how fast a script can mint new identities. The default is high (1200/min) because many real participants share one NAT address. |
+| **Per-participant limits** | Answers 60/min, questions 6/min, upvotes 60/min, reactions 120/min. |
+| **Capacity limits** | `max_participants`, `max_open_text_per_slide`, `max_questions_per_session`, `max_streams` |
+| **Moderation** | Profanity filter (mask or block), pre-moderation of Q&A and text, hide word, hide or delete entries |
+
+**Residual risk:** a determined attacker with many IP addresses can create many identities. Results of anonymous live polls should be treated as indicative, not as binding votes. For binding votes, use an authenticated tool. [THREATMODEL.md](THREATMODEL.md) discusses this further.
+
+## Input handling
+
+* **Strict JSON decoding:** a declared content type must be `application/json`. Unknown fields and trailing data are rejected. Body sizes are bounded per endpoint (`http.MaxBytesReader`). Decoder errors are truncated and never echo the input.
+* **`textutil.Clean`:** every participant and operator text goes through it.
+  * Invalid UTF-8 is dropped.
+  * Control characters, zero-width characters, bidi embeddings, overrides and isolates (Trojan Source style spoofing), BOM, soft hyphen, Unicode tag characters, and private-use and surrogate code points are removed.
+  * Whitespace is collapsed and the length is bounded in runes.
+* **Profanity filter (`internal/moderation`):**
+  * Built-in lists cover en, sv, nb, da and fi. Matching runs on a *folded* form: case is lowered; leetspeak (`0→o`, `1→i`, `3→e`, `4→a`, `5→s`, `$→s`, `@→a`, …), Cyrillic and Greek homoglyphs and full-width forms are mapped; accents are stripped except the Nordic letters; repeated letters are collapsed; separator tricks (`f.u.c.k`, `f u c k`) are joined.
+  * Prefix entries are used sparingly to avoid false positives across languages (the "Scunthorpe problem").
+* **Identifiers:** IDs from clients must match `[A-Za-z0-9_-]{1,32}`. Join codes must be 4–12 digits.
+* **Media references:** URLs in slides must be `/media/<id>`, `/static/…` (no `..`) or `https://` without credentials or dangerous characters.
+* **Imported documents:** go through the same `model.Normalize` as editor saves.
+* **Conversion:** PPTX parsing guards against archive bombs. The input is ≤ 50 MiB, each slide XML ≤ 4 MiB *as actually decompressed*, the total ≤ 64 MiB, and XML nesting depth ≤ 256. The XML decoder is strict and resolves no external entities (Go's `encoding/xml` never does).
+
+## Uploads and exports
+
+* **Uploads:** images are validated by decoding their headers with Go's image decoders. PNG, JPEG and GIF are accepted, plus WebP (its VP8/VP8L/VP8X header is parsed for the canvas size), all with dimensions ≤ 12000 px and ≤ 60 megapixels. **SVG is refused**, because it can carry scripts.
+* **Serving media:** images are served with `Content-Security-Policy: default-src 'none'; sandbox` and `nosniff`.
+* **QR codes:** generated SVGs are served with a sandboxed CSP.
+* **CSV and XLSX exports:** cells starting with `=`, `+`, `-`, `@`, `|`, `%`, TAB or CR are prefixed with `'` to prevent formula injection (CSV injection). Numeric values are kept.
+  * XLSX is written by a minimal writer that uses inline strings only: no macros, no external links.
+  * Characters that are illegal in XML are removed, and cells are capped at Excel's 32767 characters.
+* **Pseudonymised participants:** exports never contain participant IDs, only `P-<8 hex>` pseudonyms derived per presentation.
+
+## Audit trail
+
+Audit events are written to `audit_log` (append-only for the application) and mirrored to the structured log. Each event has a timestamp, actor ID and e-mail, action, target, client IP (operators only), outcome and a small JSON detail.
+
+| Area | Actions |
+|---|---|
+| Authentication | `auth.login` (success/failure, method password/oidc), `auth.logout`, `auth.lockout`, `auth.mfa`, `auth.mfa_setup`, `auth.mfa_enable`, `auth.mfa_disable`, `auth.password_change` |
+| Access control | `access.denied` |
+| Users | `user.create`, `user.update` (before/after role and disabled state, password reset flag), `user.delete`, `user.mfa_reset` |
+| Presentations | `presentation.create`, `.update`, `.delete`, `.duplicate`, `.import` |
+| Results | `results.export` (format), `results.erase` |
+| Live | `live.start`, `live.stop`, `live.reset`, `live.reset_all`, `live.entry_status`, `live.question_status`, `live.question_delete`, `live.hide_word`, `live.show_word` |
+| Media | `media.upload`, `media.delete` |
+| System | `retention.purge` |
+
+Audit entries are kept for `privacy.audit_retention_days` (default 365). Admins read them in **Admin → Audit** or via `GET /api/v1/admin/audit`. Forward the JSON logs to your SIEM for tamper-evident storage.
+
+## Secrets
+
+* **`auth.secret_key`:** signs participant tokens and the OIDC state, with purpose-separated derived keys. Supply it via `secret_key_file` or `${ENV}`; otherwise a random key is generated in `data_dir/secret.key` with mode 0600, created with `O_EXCL`.
+* **Other secrets:** the database DSN, OIDC client secret, bootstrap password and metrics token all support `*_file`, which fits systemd `LoadCredential=` and container secrets.
+* **Redaction:** `plenum config print` and the admin overview redact secrets. Request logs contain only the path, never query strings (which may carry participant tokens), bodies or cookies.
+
+## Privacy and GDPR
+
+Plenum is designed for **data minimisation**:
+
+* **Participants:**
+  * No account, e-mail address, name, IP address or user agent is stored. The only stored identifier is a random participant ID. The optional nickname is chosen by the participant.
+  * Client IPs are used only in memory for rate limiting, and never persisted for participants.
+* **Operators:** for operator accounts Plenum stores e-mail, name, role and security metadata, plus audit entries with IP addresses. Audit entries serve a legitimate security interest and are subject to audit retention.
+* **Retention:** participant data older than `retention_days` (default 180) is purged automatically; presentations that are not currently running are then dropped from memory so purged answers cannot linger in cached results. **Erase results** deletes a presentation's participant data immediately, and deleting a presentation deletes everything belonging to it.
+* **Exports** are pseudonymous.
+* **Data residency:** self-host on infrastructure in Sweden or the EU (or on premises) to meet requirements common in Swedish public sector and school procurement. Plenum makes no outbound connections except to your configured database and OIDC provider. Fonts and all assets are self-hosted: no CDN, no Google Fonts, no analytics.
+* **Processor agreement:** when you run Plenum for others (for example a municipality's IT department serving schools), you are the processor (*personuppgiftsbiträde*). Document the categories above in your processor agreement (*PUB-avtal*) and your record of processing activities. Set `privacy.data_region` so users can see where their data is stored.
+* **Transparency:** link your privacy notice via `branding.privacy_url`. It is shown on the join page.
+
+## Defensive programming practices
+
+* All inputs are validated at the boundary (`model.Normalize`, `model.NormalizeAnswer`, `textutil`). Nothing is trusted from the client, including IDs, counts and limits.
+* Every resource is bounded: body sizes, string lengths, slide and option counts, the write queue, stream counts, rate-limiter keys (sharded maps with eviction), words and entries per frame, and archive decompression.
+* Errors are mapped to safe messages; internal errors are logged with a request ID. Panics are recovered per request.
+* The live engine changes memory only after the database write has been queued successfully, so a client retry is always safe.
+* The race detector runs in CI. All shared state is guarded by mutexes or atomics.
+* Configuration is strict (unknown keys and missing environment variables are errors), and `required` sandbox modes fail closed.
+
+## Dependencies
+
+The dependency set is deliberately small and well known:
+
+* the Go standard library
+* `golang.org/x/{crypto,sys,oauth2}`
+* `github.com/coreos/go-oidc/v3`
+* the database drivers (`modernc.org/sqlite`, `jackc/pgx/v5`, `go-sql-driver/mysql`)
+* `gopkg.in/yaml.v3`
+* `rsc.io/qr`
+
+There are no web frameworks, ORMs or Excel libraries; Plenum includes its own XLSX writer and metrics registry. Run `govulncheck ./...` in CI and when updating dependencies. Frontend dependencies are pinned in `web/package-lock.json` and audited with `npm audit`.
+
+## Reporting vulnerabilities
+
+See [SECURITY.md](../SECURITY.md) in the repository root.

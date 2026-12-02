@@ -1,0 +1,101 @@
+<script lang="ts">
+  import { onDestroy, untrack } from 'svelte';
+  import { shortcutFor } from '../lib/keys';
+  import { app } from '../state/app.svelte';
+  import { t } from '../state/i18n.svelte';
+  import { presenterLive } from '../state/presenter.svelte';
+  import SlideStage from '../components/SlideStage.svelte';
+  import QAList from '../components/QAList.svelte';
+  import Icon from '../components/Icon.svelte';
+
+  // The audience screen: what the projector shows. It follows the presenter
+  // stream but only reveals results when the presenter has made them visible.
+  let props: { id: string } = $props();
+  const id = untrack(() => props.id);
+  const live = presenterLive(id);
+  let qaWall = $state(false);
+  let idle = $state(false);
+  let idleTimer: ReturnType<typeof setTimeout> | undefined;
+  const f = $derived(live.frame);
+
+  function wake() {
+    idle = false;
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => (idle = true), 2500);
+  }
+  wake();
+  onDestroy(() => {
+    live.stop();
+    clearTimeout(idleTimer);
+  });
+
+  function fullscreen() {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen?.();
+  }
+
+  // Presentation clickers send PageUp/PageDown: the screen window can be
+  // driven directly when it is the focused window.
+  function onKey(e: KeyboardEvent) {
+    const a = shortcutFor(e);
+    if (!a || !f) return;
+    e.preventDefault();
+    const st = f.state;
+    if (a === 'next') live.control('next');
+    else if (a === 'prev') live.control('prev');
+    else if (a === 'toggle_results') live.control(st.results_visible ? 'hide_results' : 'show_results');
+    else if (a === 'hide_results') live.control('hide_results');
+    else if (a === 'toggle_lock') live.control(st.locked ? 'unlock' : 'lock');
+    else if (a === 'fullscreen') fullscreen();
+    else if (a === 'toggle_qa') qaWall = !qaWall;
+    else if (a === 'start_stop') live.control(st.active ? 'stop' : 'start');
+    else if (a.startsWith('goto:')) live.control('goto', { index: parseInt(a.slice(5), 10) });
+  }
+
+  $effect(() => {
+    if (f) document.title = `${f.title} – ${app.info?.product_name ?? 'Plenum'}`;
+  });
+</script>
+
+<svelte:window onkeydown={onKey} onmousemove={wake} />
+
+<div class="screen-root" class:idle ondblclick={fullscreen} role="presentation">
+  {#if live.error}
+    <div class="msg"><p>{live.error}</p></div>
+  {:else if !f}
+    <div class="msg"><span class="spinner"></span></div>
+  {:else if qaWall}
+    <div class="stage qa-wall" data-theme={f.settings.theme} data-font={f.settings.font}>
+      <h1>{t('screen.qaTitle')}</h1>
+      <QAList questions={f.questions.filter((q) => q.status === 'visible' || q.status === 'answered')} size="lg" max={10} />
+    </div>
+  {:else}
+    <SlideStage
+      slide={f.slide}
+      settings={f.settings}
+      results={f.results}
+      resultsVisible={f.state.results_visible}
+      revealed={f.state.revealed}
+      quiz={f.quiz}
+      serverTime={f.server_time}
+      code={f.code}
+      publicURL={app.info?.public_url ?? location.origin}
+      questions={f.questions}
+      reactions={f.reactions}
+      active={f.state.active}
+      respondents={f.slide ? (f.respondents[f.slide.id] ?? 0) : 0}
+      title={f.title}
+    />
+  {/if}
+  <button class="fs btn icon" onclick={fullscreen} aria-label={t('shortcut.fullscreen')}><Icon name="fullscreen" /></button>
+</div>
+
+<style>
+  .screen-root { position: fixed; inset: 0; background: #000; }
+  .screen-root.idle { cursor: none; }
+  .msg { display: grid; place-items: center; height: 100%; color: #fff; font-size: 1.5rem; }
+  .fs { position: fixed; left: 1rem; bottom: 1rem; opacity: 0.0; transition: opacity 0.3s; z-index: 50; }
+  .screen-root:not(.idle) .fs, .fs:focus-visible { opacity: 0.85; }
+  .qa-wall { height: 100%; padding: 4vh 5vw; display: grid; align-content: start; gap: 3vh; overflow: hidden; background: var(--bg-gradient); }
+  .qa-wall h1 { font-size: clamp(1.5rem, 4vw, 5rem); margin: 0; }
+</style>

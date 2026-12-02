@@ -1,0 +1,409 @@
+package live
+
+import (
+	"context"
+	"encoding/json"
+	"sort"
+	"sync"
+	"time"
+
+	"github.com/rom/plenum/internal/model"
+	"github.com/rom/plenum/internal/store"
+)
+
+// State is the presenter-controlled state of a session. It is persisted so
+// a restart resumes exactly where the presenter was.
+type State struct {
+	Active         bool                `json:"active"`
+	SlideIndex     int                 `json:"slide_index"`
+	ResultsVisible bool                `json:"results_visible"`
+	Locked         bool                `json:"locked"`
+	Revealed       bool                `json:"revealed"`
+	Rounds         map[string]int      `json:"rounds,omitempty"`
+	HiddenWords    map[string][]string `json:"hidden_words,omitempty"`
+	QuizSlide      string              `json:"quiz_slide,omitempty"`
+	QuizStart      int64               `json:"quiz_start,omitempty"`
+	StartedAt      int64               `json:"started_at,omitempty"`
+}
+
+func (st *State) normalize(slides int) {
+	if st.SlideIndex >= slides {
+		st.SlideIndex = slides - 1
+	}
+	if st.SlideIndex < 0 {
+		st.SlideIndex = 0
+	}
+	if st.Rounds == nil {
+		st.Rounds = map[string]int{}
+	}
+	if st.HiddenWords == nil {
+		st.HiddenWords = map[string][]string{}
+	}
+}
+
+type participant struct {
+	nickname string
+	joined   int64
+	lastSeen int64
+}
+
+type question struct {
+	q     store.Question
+	votes map[string]bool
+}
+
+// Audience selects which view a subscriber receives.
+type Audience int
+
+// Audiences.
+const (
+	AudienceParticipant Audience = iota
+	AudiencePresenter
+)
+
+// Subscriber receives serialized snapshots. C has capacity one and always
+// holds the most recent frame; frames are never queued up behind a slow
+// client.
+type Subscriber struct {
+	C        chan []byte
+	audience Audience
+	closed   bool
+}
+
+// Session is the live state of one presentation.
+type Session struct {
+	m *Manager
+
+	mu           sync.Mutex
+	pres         *model.Presentation
+	state        State
+	slides       map[string]*slideData
+	participants map[string]*participant
+	questions    map[string]*question
+	qOrder       []string
+	subs         map[*Subscriber]struct{}
+	online       int
+	reactions    map[string]int
+	version      uint64
+	sentVersion  uint64
+	stateDirty   bool
+	lastActivity time.Time
+	discarded    bool
+}
+
+func newSession(m *Manager, p *model.Presentation) *Session {
+	return &Session{
+		m: m, pres: p,
+		slides: map[string]*slideData{}, participants: map[string]*participant{},
+		questions: map[string]*question{}, subs: map[*Subscriber]struct{}{},
+		reactions: map[string]int{}, lastActivity: m.now(), version: 1,
+	}
+}
+
+func (s *Session) restore(r *store.Results) {
+	for _, p := range r.Participants {
+		s.participants[p.ID] = &participant{nickname: p.Nickname, joined: p.CreatedAt}
+	}
+	for i := range r.Responses {
+		resp := r.Responses[i]
+		if resp.Round != s.state.Rounds[resp.SlideID] {
+			continue
+		}
+		s.data(resp.SlideID).responses[resp.ParticipantID] = &resp
+	}
+	for i := range r.Entries {
+		e := r.Entries[i]
+		if e.Round != s.state.Rounds[e.SlideID] {
+			continue
+		}
+		s.data(e.SlideID).addEntry(&e)
+	}
+	for _, q := range r.Questions {
+		s.questions[q.ID] = &question{q: q, votes: map[string]bool{}}
+		s.qOrder = append(s.qOrder, q.ID)
+	}
+	for _, v := range r.Votes {
+		if q, ok := s.questions[v.QuestionID]; ok {
+			q.votes[v.ParticipantID] = true
+		}
+	}
+}
+
+// data returns the slide data for the current round, creating it. Caller
+// holds s.mu.
+func (s *Session) data(slideID string) *slideData {
+	round := s.state.Rounds[slideID]
+	d, ok := s.slides[slideID]
+	if !ok || d.round != round {
+		d = newSlideData(round)
+		s.slides[slideID] = d
+	}
+	return d
+}
+
+// touch marks the session changed. Caller holds s.mu.
+func (s *Session) touch(stateChanged bool) {
+	s.version++
+	s.lastActivity = s.m.now()
+	if stateChanged {
+		s.stateDirty = true
+	}
+}
+
+func (s *Session) current() *model.Slide {
+	if len(s.pres.Slides) == 0 {
+		return nil
+	}
+	return &s.pres.Slides[s.state.SlideIndex]
+}
+
+// ID returns the presentation id.
+func (s *Session) ID() string { return s.pres.ID }
+
+// Presentation returns a copy of the presentation metadata (code, title,
+// settings) and slide list currently used by the session.
+func (s *Session) Presentation() model.Presentation {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return *s.pres
+}
+
+// State returns a copy of the presenter state.
+func (s *Session) State() State {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.state
+}
+
+// UpdatePresentation swaps in an edited presentation (slides added,
+// removed, reordered or retitled) without losing answers.
+func (s *Session) UpdatePresentation(p *model.Presentation) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var curID string
+	if c := s.current(); c != nil {
+		curID = c.ID
+	}
+	s.pres = p
+	if _, idx := p.SlideByID(curID); idx >= 0 {
+		s.state.SlideIndex = idx
+	}
+	s.state.normalize(len(p.Slides))
+	s.touch(true)
+}
+
+// Subscribe registers a subscriber. The first frame is delivered
+// immediately.
+func (s *Session) Subscribe(a Audience) *Subscriber {
+	sub := &Subscriber{C: make(chan []byte, 1), audience: a}
+	s.mu.Lock()
+	s.subs[sub] = struct{}{}
+	if a == AudienceParticipant {
+		s.online++
+	}
+	s.version++ // presenters see the new online count
+	frame := s.frame(a)
+	s.mu.Unlock()
+	s.m.subscribers.Add(1)
+	sub.C <- frame
+	return sub
+}
+
+// Unsubscribe removes a subscriber.
+func (s *Session) Unsubscribe(sub *Subscriber) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.subs[sub]; !ok {
+		return
+	}
+	delete(s.subs, sub)
+	if sub.audience == AudienceParticipant {
+		s.online--
+	}
+	s.version++
+	s.m.subscribers.Add(-1)
+}
+
+func (s *Session) closeSubscribers() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for sub := range s.subs {
+		if !sub.closed {
+			sub.closed = true
+			close(sub.C)
+		}
+		delete(s.subs, sub)
+		s.m.subscribers.Add(-1)
+	}
+	s.online = 0
+}
+
+// deliver replaces any unread frame with the new one. Caller holds s.mu.
+func (s *Session) deliver(sub *Subscriber, frame []byte) {
+	if sub.closed {
+		return
+	}
+	select {
+	case sub.C <- frame:
+	default:
+		select {
+		case <-sub.C:
+			s.m.dropped.Add(1)
+		default:
+		}
+		select {
+		case sub.C <- frame:
+		default:
+		}
+	}
+}
+
+// tick broadcasts a new snapshot if anything changed.
+func (s *Session) tick() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.autoReveal()
+	if s.version == s.sentVersion || len(s.subs) == 0 {
+		s.sentVersion = s.version
+		return
+	}
+	s.sentVersion = s.version
+	var pf, prf []byte
+	for sub := range s.subs {
+		if sub.audience == AudiencePresenter {
+			if prf == nil {
+				prf = s.frame(AudiencePresenter)
+			}
+			s.deliver(sub, prf)
+		} else {
+			if pf == nil {
+				pf = s.frame(AudienceParticipant)
+			}
+			s.deliver(sub, pf)
+		}
+	}
+	for k := range s.reactions {
+		delete(s.reactions, k)
+	}
+	s.m.broadcasts.Add(1)
+}
+
+var heartbeatFrame = []byte(`{"type":"ping"}`)
+
+func (s *Session) heartbeat() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for sub := range s.subs {
+		select {
+		case sub.C <- heartbeatFrame:
+		default: // a real frame is pending; that is heartbeat enough
+		}
+	}
+}
+
+// autoReveal shows quiz results once the timer has run out. Caller holds
+// s.mu.
+func (s *Session) autoReveal() {
+	cur := s.current()
+	if cur == nil || cur.Type != model.Quiz || s.state.Revealed || s.state.QuizSlide != cur.ID {
+		return
+	}
+	deadline := s.state.QuizStart + int64(cur.TimeLimit)*1000
+	if s.m.now().UnixMilli() >= deadline {
+		s.state.Revealed = true
+		s.state.ResultsVisible = true
+		s.touch(true)
+	}
+}
+
+func (s *Session) persistState(force bool) {
+	s.mu.Lock()
+	if (!s.stateDirty && !force) || s.discarded {
+		s.mu.Unlock()
+		return
+	}
+	raw, _ := json.Marshal(s.state)
+	s.stateDirty = false
+	id := s.pres.ID
+	s.mu.Unlock()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := s.m.store.SaveLiveState(ctx, id, raw); err != nil {
+		s.m.log.Error("saving live state failed", "presentation", id, "err", err)
+		s.mu.Lock()
+		s.stateDirty = true
+		s.mu.Unlock()
+	}
+}
+
+// nickname returns the display name of a participant. Caller holds s.mu.
+func (s *Session) nickname(pid string) string {
+	if p, ok := s.participants[pid]; ok && p.nickname != "" {
+		return p.nickname
+	}
+	return FunName(pid)
+}
+
+// scores sums quiz points per participant for current rounds. Caller holds
+// s.mu.
+func (s *Session) scores() map[string]int {
+	out := map[string]int{}
+	for _, sl := range s.pres.Slides {
+		if sl.Type != model.Quiz {
+			continue
+		}
+		d, ok := s.slides[sl.ID]
+		if !ok || d.round != s.state.Rounds[sl.ID] {
+			continue
+		}
+		for pid, r := range d.responses {
+			out[pid] += r.Score
+		}
+	}
+	return out
+}
+
+func hiddenSet(words []string) map[string]bool {
+	m := make(map[string]bool, len(words))
+	for _, w := range words {
+		m[w] = true
+	}
+	return m
+}
+
+// results computes the results of a slide. Caller holds s.mu.
+func (s *Session) results(sl *model.Slide, audience bool) *Results {
+	if sl.Type == model.Leaderboard {
+		return &Results{SlideID: sl.ID, Type: sl.Type, Leaderboard: leaderboard(s.scores(), s.nickname, 10)}
+	}
+	if !sl.Type.Interactive() {
+		return nil
+	}
+	reveal := sl.Type != model.Quiz || (s.state.Revealed && s.state.QuizSlide == sl.ID)
+	return tally(sl, s.data(sl.ID), hiddenSet(s.state.HiddenWords[sl.ID]), reveal, audience)
+}
+
+// sortedQuestions returns Q&A questions ordered by votes then age. Caller
+// holds s.mu.
+func (s *Session) sortedQuestions(audience bool) []QuestionView {
+	out := make([]QuestionView, 0, len(s.qOrder))
+	for _, id := range s.qOrder {
+		q := s.questions[id]
+		if audience && q.q.Status != store.StatusVisible && q.q.Status != store.StatusAnswered {
+			continue
+		}
+		v := QuestionView{ID: q.q.ID, Body: q.q.Body, Nickname: q.q.Nickname, Status: q.q.Status, Votes: len(q.votes), CreatedAt: q.q.CreatedAt}
+		out = append(out, v)
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		ai, aj := out[i].Status == store.StatusAnswered, out[j].Status == store.StatusAnswered
+		if ai != aj {
+			return !ai
+		}
+		if out[i].Votes != out[j].Votes {
+			return out[i].Votes > out[j].Votes
+		}
+		return out[i].CreatedAt < out[j].CreatedAt
+	})
+	return out
+}

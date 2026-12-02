@@ -1,0 +1,37 @@
+# Schools and public sector in Sweden/EU: minimal data, short retention,
+# strict filtering. Host on infrastructure located in Sweden/the EU and sign a
+# data processing agreement (personuppgiftsbiträdesavtal) with the operator.
+server:
+  listen: 127.0.0.1:8080
+  public_url: ${PLENUM_PUBLIC_URL:-https://plenum.skola.example.se}
+  trusted_proxies: ["127.0.0.1/32"]
+  hsts: true
+database:
+  driver: sqlite
+  dsn: file:/var/lib/plenum/plenum.db
+auth:
+  cookie_secure: true
+  require_mfa_roles: [admin]
+live:
+  max_participants: 2000
+rate_limit:
+  # A whole school often shares one public IP address.
+  join_per_minute_per_ip: 3000
+moderation:
+  # Reject offensive words outright. For open answers and Q&A, also enable
+  # "text moderation" / "Q&A moderation" per presentation so nothing reaches
+  # the projector before a teacher approves it.
+  profanity_filter: block
+  extra_words: []
+privacy:
+  retention_days: 30
+  audit_retention_days: 365
+  data_region: SE
+branding:
+  default_theme: spring
+  # Atkinson Hyperlegible: designed for low-vision readers.
+  default_font: atkinson
+hardening:
+  data_dir: /var/lib/plenum
+  landlock: best_effort
+  seccomp: best_effort

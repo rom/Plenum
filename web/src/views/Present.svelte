@@ -1,0 +1,318 @@
+<script lang="ts">
+  import { onDestroy, untrack } from 'svelte';
+  import { api } from '../lib/api';
+  import { formatCode, joinURL } from '../lib/code';
+  import { shortcutFor, shortcutHelp } from '../lib/keys';
+  import { isInteractive, typeIcon } from '../lib/slides';
+  import type { Presentation } from '../lib/types';
+  import { app, uiTheme } from '../state/app.svelte';
+  import { t, lang } from '../state/i18n.svelte';
+  import { presenterLive } from '../state/presenter.svelte';
+  import SlideStage from '../components/SlideStage.svelte';
+  import QAList from '../components/QAList.svelte';
+  import OpenTextWall from '../components/OpenTextWall.svelte';
+  import Modal from '../components/Modal.svelte';
+  import Icon from '../components/Icon.svelte';
+
+  let props: { id: string } = $props();
+  const id = untrack(() => props.id);
+  const live = presenterLive(id);
+  onDestroy(() => live.stop());
+
+  let pres = $state<Presentation | null>(null);
+  api.get<Presentation>('/api/v1/presentations/' + id).then((p) => (pres = p)).catch(() => {});
+
+  let help = $state(false);
+  let tab = $state<'qa' | 'entries' | 'words'>('qa');
+  let showQA = $state(true);
+  let copied = $state(false);
+
+  const f = $derived(live.frame);
+  const st = $derived(f?.state);
+  const slide = $derived(f?.slide);
+  const publicURL = $derived(app.info?.public_url ?? location.origin);
+  const pendingQs = $derived((f?.questions ?? []).filter((q) => q.status === 'pending').length);
+  const isQuiz = $derived(slide?.type === 'quiz');
+  const respondents = $derived(slide && f ? (f.respondents[slide.id] ?? 0) : 0);
+
+  $effect(() => {
+    if (slide?.type === 'open_text') tab = 'entries';
+    else if (slide?.type === 'word_cloud') tab = 'words';
+    else if (slide?.type === 'qa') tab = 'qa';
+  });
+
+  function act(action: string, extra: Record<string, unknown> = {}) {
+    return live.control(action, extra);
+  }
+
+  function openScreen() {
+    window.open('/screen/' + id, 'plenum-screen-' + id, 'popup,width=1280,height=720');
+  }
+
+  async function copyLink() {
+    if (!f) return;
+    try {
+      await navigator.clipboard.writeText(joinURL(publicURL, f.code));
+      copied = true;
+      setTimeout(() => (copied = false), 1800);
+    } catch {
+      /* clipboard may be blocked */
+    }
+  }
+
+  function onKey(e: KeyboardEvent) {
+    if (help && e.key !== '?' && e.key !== 'Escape') return;
+    const a = shortcutFor(e);
+    if (!a || !st) return;
+    e.preventDefault();
+    switch (a) {
+      case 'next':
+        act('next');
+        break;
+      case 'prev':
+        act('prev');
+        break;
+      case 'toggle_results':
+        act(st.results_visible ? 'hide_results' : 'show_results');
+        break;
+      case 'hide_results':
+        act('hide_results');
+        break;
+      case 'toggle_lock':
+        act(st.locked ? 'unlock' : 'lock');
+        break;
+      case 'start_stop':
+        act(st.active ? 'stop' : 'start');
+        break;
+      case 'fullscreen':
+        if (document.fullscreenElement) document.exitFullscreen();
+        else document.documentElement.requestFullscreen?.();
+        break;
+      case 'toggle_qa':
+        showQA = !showQA;
+        break;
+      case 'help':
+        help = !help;
+        break;
+      case 'close':
+        help = false;
+        break;
+      default:
+        if (a.startsWith('goto:')) act('goto', { index: parseInt(a.slice(5), 10) });
+    }
+  }
+
+  function moderateQ(qid: string, action: string) {
+    if (action === 'delete') act('question_delete', { target: qid });
+    else act('question_status', { target: qid, status: action });
+  }
+</script>
+
+<svelte:window onkeydown={onKey} />
+
+<div class="present" data-theme={uiTheme()}>
+  <header class="bar">
+    <a class="btn ghost icon" href="/dashboard" aria-label={t('common.back')}><Icon name="chevron-left" /></a>
+    <div class="ttl">
+      <h1>{f?.title ?? pres?.title ?? ''}</h1>
+      {#if f}
+        <button class="code" onclick={copyLink} title={t('present.copyLink')}>{formatCode(f.code)} <Icon name={copied ? 'check' : 'link'} size={16} /><span class="sr-only">{copied ? t('present.copied') : t('present.copyLink')}</span></button>
+      {/if}
+    </div>
+    <span class="spacer"></span>
+    {#if f}
+      <span class="stat"><Icon name="users" size={18} />{t('present.online', { count: f.online })}</span>
+      <span class="stat muted">{t('present.joined', { count: f.participants })}</span>
+      <span class="conn {live.conn}" title={live.conn}><span class="dot"></span>{live.conn === 'open' ? t('conn.live') : t('conn.reconnecting')}</span>
+    {/if}
+    <a class="btn sm ghost" href="/edit/{id}"><Icon name="edit" size={16} />{t('present.edit')}</a>
+    <button class="btn sm" onclick={openScreen}><Icon name="screen" size={16} />{t('present.openScreen')}</button>
+    <button class="btn sm ghost icon" aria-label={t('present.shortcuts')} title={t('present.shortcuts')} onclick={() => (help = true)}><Icon name="keyboard" size={18} /></button>
+    {#if st}
+      {#if st.active}
+        <button class="btn sm danger" onclick={() => act('stop')}><Icon name="stop" size={16} />{t('present.stop')}</button>
+      {:else}
+        <button class="btn primary" onclick={() => act('start')}><Icon name="play" size={16} />{t('present.start')}</button>
+      {/if}
+    {/if}
+  </header>
+
+  {#if live.error}
+    <div class="center pad"><p class="error-text">{live.error}</p><a class="btn" href="/dashboard">{t('common.back')}</a></div>
+  {:else if !f || !st}
+    <div class="center pad"><span class="spinner"></span></div>
+  {:else}
+    <div class="layout" class:noqa={!showQA}>
+      <section class="now" aria-labelledby="now-h">
+        <div class="sec-head">
+          <h2 id="now-h">{t('present.nowShowing')}</h2>
+          <span class="muted">{t('present.slideOf', { n: st.slide_index + 1, total: f.slide_count })}</span>
+          <span class="spacer"></span>
+          {#if !st.active}<span class="pill">{t('present.notStarted')}</span>{/if}
+          {#if st.active && !st.results_visible && slide && isInteractive(slide.type)}<span class="pill"><Icon name="eye-off" size={14} />{t('present.resultsHidden')}</span>{/if}
+          {#if st.locked}<span class="pill"><Icon name="lock" size={14} />{t('present.votingClosed')}</span>{/if}
+          {#if st.active}<span class="pill live">{t('present.live')}</span>{/if}
+        </div>
+        <div class="stage-box">
+          <SlideStage
+            {slide}
+            settings={f.settings}
+            results={f.results}
+            resultsVisible={st.results_visible}
+            revealed={st.revealed}
+            quiz={f.quiz}
+            serverTime={f.server_time}
+            code={f.code}
+            {publicURL}
+            questions={f.questions}
+            active={st.active}
+            {respondents}
+            title={f.title}
+            preview
+            onword={slide?.type === 'word_cloud' ? (w) => act('hide_word', { word: w }) : undefined}
+          />
+        </div>
+        <div class="controls" role="toolbar" aria-label={t('present.title')}>
+          <button class="btn big" disabled={st.slide_index === 0} onclick={() => act('prev')}><Icon name="chevron-left" />{t('present.prev')}</button>
+          {#if slide && isInteractive(slide.type)}
+            <button class="btn" class:on={st.results_visible} aria-pressed={st.results_visible} onclick={() => act(st.results_visible ? 'hide_results' : 'show_results')}>
+              <Icon name={st.results_visible ? 'eye' : 'eye-off'} />{st.results_visible ? t('present.hideResults') : t('present.showResults')}
+            </button>
+            {#if !isQuiz}
+              <button class="btn" class:on={st.locked} aria-pressed={st.locked} onclick={() => act(st.locked ? 'unlock' : 'lock')}>
+                <Icon name={st.locked ? 'lock' : 'unlock'} />{st.locked ? t('present.unlock') : t('present.lock')}
+              </button>
+            {/if}
+            {#if isQuiz}
+              {#if !st.revealed}<button class="btn" onclick={() => act('reveal')}><Icon name="sparkles" />{t('present.reveal')}</button>{/if}
+              <button class="btn" onclick={() => act('restart_timer')}><Icon name="timer" />{t('present.restartTimer')}</button>
+            {/if}
+            <button class="btn danger" onclick={() => confirm(t('present.resetConfirm')) && act('reset')}><Icon name="reset" />{t('present.reset')}</button>
+          {/if}
+          <span class="spacer"></span>
+          <span class="resp">{t('present.responses', { count: respondents })}</span>
+          <button class="btn big primary" disabled={st.slide_index >= f.slide_count - 1} onclick={() => act('next')}>{t('present.next')}<Icon name="chevron-right" /></button>
+        </div>
+        {#if f.reactions}
+          <div class="reacts" aria-label={t('present.reactions')}>
+            {#each Object.entries(f.reactions) as [k, n] (k)}<span class="pill">{({ like: '👍', love: '❤️', laugh: '😂', wow: '😮', clap: '👏' } as Record<string, string>)[k]} {n}</span>{/each}
+          </div>
+        {/if}
+      </section>
+
+      <aside class="side">
+        <section class="card next">
+          <h2>{t('present.upNext')}</h2>
+          {#if f.next}
+            <div class="next-box"><SlideStage slide={f.next} settings={f.settings} preview active={true} title={f.title} resultsVisible={false} /></div>
+            <p class="next-title"><Icon name={typeIcon[f.next.type]} size={16} /> {f.next.title}</p>
+          {:else}
+            <p class="muted">{t('present.end')}</p>
+          {/if}
+        </section>
+        <section class="card notes">
+          <h2>{t('present.notes')}</h2>
+          {#if slide?.notes}<p class="notes-text">{slide.notes}</p>{:else}<p class="muted">{t('present.noNotes')}</p>{/if}
+        </section>
+        <nav class="card strip" aria-label={t('a11y.slideList')}>
+          <h2>{t('editor.slides')}</h2>
+          <ol>
+            {#each pres?.slides ?? [] as s, i (s.id)}
+              <li>
+                <button class:cur={i === st.slide_index} aria-current={i === st.slide_index ? 'step' : undefined} onclick={() => act('goto', { index: i })}>
+                  <span class="n">{i + 1}</span><Icon name={typeIcon[s.type]} size={16} /><span class="st">{s.title}</span>
+                  {#if f.respondents[s.id]}<span class="pill">{f.respondents[s.id]}</span>{/if}
+                </button>
+              </li>
+            {/each}
+          </ol>
+        </nav>
+      </aside>
+
+      {#if showQA}
+        <section class="mod card" aria-labelledby="mod-h">
+          <h2 id="mod-h" class="sr-only">{t('present.moderation')}</h2>
+          <div class="mtabs" role="tablist">
+            <button role="tab" aria-selected={tab === 'qa'} onclick={() => (tab = 'qa')}><Icon name="question" size={16} />{t('present.qaPanel')}{#if pendingQs}<span class="badge">{pendingQs}</span>{/if}</button>
+            {#if slide?.type === 'open_text'}<button role="tab" aria-selected={tab === 'entries'} onclick={() => (tab = 'entries')}><Icon name="chat" size={16} />{t('type.open_text')}</button>{/if}
+            {#if slide?.type === 'word_cloud'}<button role="tab" aria-selected={tab === 'words'} onclick={() => (tab = 'words')}><Icon name="cloud" size={16} />{t('type.word_cloud')}</button>{/if}
+          </div>
+          <div class="mbody" role="tabpanel">
+            {#if tab === 'qa'}
+              {#if !f.settings.qa_enabled}<p class="muted">{t('editor.qaEnabled')}: {t('account.mfaOff')}</p>{/if}
+              <QAList questions={f.questions} moderate={moderateQ} />
+            {:else if tab === 'entries' && slide?.type === 'open_text'}
+              {#if (f.results?.entries ?? []).length === 0}<p class="muted">{t('present.noEntries')}</p>{/if}
+              <OpenTextWall entries={f.results?.entries ?? []} layout="list" moderate={(eid, status) => act('entry_status', { target: eid, status })} />
+            {:else if tab === 'words' && slide?.type === 'word_cloud'}
+              <p class="hint">{t('present.clickWordToHide')}</p>
+              <div class="words">
+                {#each f.results?.words ?? [] as w (w.text)}
+                  <button class="btn sm" onclick={() => act('hide_word', { word: w.text })}>{w.text} <span class="muted">{w.count}</span> <Icon name="eye-off" size={14} /></button>
+                {/each}
+              </div>
+              {#if f.hidden_words?.length}
+                <h3>{t('present.hiddenWords')}</h3>
+                <div class="words">
+                  {#each f.hidden_words as w (w)}<button class="btn sm on" onclick={() => act('show_word', { word: w })}><s>{w}</s> <Icon name="eye" size={14} /></button>{/each}
+                </div>
+              {/if}
+            {/if}
+          </div>
+        </section>
+      {/if}
+    </div>
+  {/if}
+</div>
+
+<Modal bind:open={help} title={t('present.shortcuts')}>
+  <dl class="keys">
+    {#each shortcutHelp as [k, label] (k)}<dt><kbd>{k}</kbd></dt><dd>{t(label)}</dd>{/each}
+  </dl>
+</Modal>
+
+<style>
+  .present { min-height: 100dvh; background: var(--bg); color: var(--text); }
+  .bar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 1rem; background: var(--surface); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+  .ttl { display: flex; align-items: center; gap: 0.7rem; min-width: 0; }
+  .ttl h1 { font-size: 1.15rem; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40vw; }
+  .code { display: inline-flex; align-items: center; gap: 0.3rem; border: 0; border-radius: 999px; padding: 0.3rem 0.7rem; background: var(--primary); color: var(--on-primary); font: inherit; font-weight: 800; letter-spacing: 0.06em; cursor: pointer; }
+  .stat { display: inline-flex; align-items: center; gap: 0.3rem; font-weight: 700; font-size: 0.9rem; }
+  .conn { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.8rem; font-weight: 700; color: var(--muted); }
+  .conn .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--danger); }
+  .conn.open .dot { background: var(--success); animation: pulse 2s infinite; }
+  .pad { padding: 4rem; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; grid-template-areas: 'now side' 'mod side'; gap: 1rem; padding: 1rem; max-width: 1800px; margin: 0 auto; }
+  .now { grid-area: now; display: grid; gap: 0.7rem; min-width: 0; }
+  .side { grid-area: side; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-content: start; min-width: 0; }
+  .side > * { min-width: 0; }
+  .mod { grid-area: mod; padding: 0; min-width: 0; }
+  .sec-head { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+  .sec-head h2, .side h2 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0; }
+  .stage-box { aspect-ratio: 16 / 9; border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow-lg); border: 1px solid var(--border); }
+  .controls { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+  .resp { font-weight: 800; font-variant-numeric: tabular-nums; padding: 0 0.5rem; }
+  .reacts { display: flex; gap: 0.4rem; }
+  .next-box { aspect-ratio: 16 / 9; border-radius: var(--radius-sm); overflow: hidden; border: 1px solid var(--border); margin-top: 0.5rem; }
+  .next-title { display: flex; gap: 0.4rem; align-items: center; font-weight: 650; margin: 0.5rem 0 0; font-size: 0.9rem; }
+  .notes-text { white-space: pre-line; font-size: 1.05rem; margin: 0.5rem 0 0; max-height: 30vh; overflow: auto; }
+  .strip ol { list-style: none; padding: 0; margin: 0.5rem 0 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.25rem; max-height: 40vh; overflow: auto; }
+  .strip button { width: 100%; min-width: 0; display: flex; gap: 0.5rem; align-items: center; padding: 0.45rem 0.55rem; border-radius: var(--radius-sm); border: 1px solid transparent; background: none; color: var(--text); font: inherit; font-size: 0.88rem; cursor: pointer; text-align: start; }
+  .strip button:hover { background: var(--surface-2); }
+  .strip button.cur { border-color: var(--primary); background: var(--primary-soft); font-weight: 700; }
+  .strip .n { width: 1.4rem; color: var(--muted); font-weight: 800; text-align: center; }
+  .strip .st { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mtabs { display: flex; gap: 0.2rem; border-bottom: 1px solid var(--border); padding: 0 0.6rem; }
+  .mtabs button { display: flex; gap: 0.35rem; align-items: center; min-height: 46px; padding: 0 0.8rem; border: 0; background: none; font: inherit; font-weight: 650; color: var(--muted); cursor: pointer; border-bottom: 3px solid transparent; }
+  .mtabs button[aria-selected='true'] { color: var(--text); border-bottom-color: var(--primary); }
+  .badge { background: var(--danger); color: #fff; border-radius: 999px; padding: 0 0.45rem; font-size: 0.75rem; }
+  .mbody { padding: 1rem; max-height: 50vh; overflow: auto; }
+  .words { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 1rem; }
+  .hint { color: var(--muted); font-size: 0.9rem; }
+  .keys { display: grid; grid-template-columns: auto 1fr; gap: 0.5rem 1rem; margin: 0; }
+  .keys dd { margin: 0; }
+  kbd { font-family: var(--font-mono); background: var(--surface-2); border: 1px solid var(--border); border-bottom-width: 3px; border-radius: 6px; padding: 0.1rem 0.45rem; font-size: 0.85rem; white-space: nowrap; }
+  @media (max-width: 1100px) {
+    .layout { grid-template-columns: 1fr; grid-template-areas: 'now' 'mod' 'side'; }
+  }
+</style>

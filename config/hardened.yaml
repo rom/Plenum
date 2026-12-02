@@ -1,0 +1,35 @@
+# Maximum hardening. Refuses to start if Landlock or seccomp are unavailable.
+# Requires Linux >= 5.13 (Landlock) and a binary built with CGO_ENABLED=0.
+server:
+  listen: 127.0.0.1:8080
+  public_url: ${PLENUM_PUBLIC_URL:-https://plenum.example.org}
+  trusted_proxies: ["127.0.0.1/32"]
+  hsts: true
+  frame_ancestors: ["'none'"]
+database:
+  driver: postgres
+  # The DSN (with password) lives in a root:plenum 0640 file.
+  # dsn_file: /etc/plenum/database-dsn
+  dsn: ${PLENUM_DATABASE_DSN:-postgres://plenum@localhost:5432/plenum?sslmode=verify-full}
+auth:
+  cookie_secure: true
+  session_ttl: 8h
+  password_min_length: 14
+  require_mfa_roles: [admin, presenter]
+  # secret_key_file: /etc/plenum/secret-key
+moderation:
+  profanity_filter: block
+privacy:
+  retention_days: 90
+  audit_retention_days: 730
+hardening:
+  landlock: required
+  seccomp: required
+  no_new_privs: true
+  drop_capabilities: true
+  data_dir: /var/lib/plenum
+metrics:
+  enabled: true
+  # Prometheus scrapes with "Authorization: Bearer <token>".
+  # token_file: /etc/plenum/metrics-token
+  token: ${PLENUM_METRICS_TOKEN:-change-me-metrics-token}

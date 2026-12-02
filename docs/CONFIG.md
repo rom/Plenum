@@ -1,0 +1,306 @@
+# Configuration reference
+
+Plenum reads a single YAML file. The location is resolved in this order:
+
+1. `-config FILE` on the command line
+2. the `PLENUM_CONFIG` environment variable
+3. `./plenum.yaml` if it exists
+4. otherwise the built-in development defaults (see `config.Default()` in `internal/config/config.go`)
+
+Validate a file without starting the server:
+
+```bash
+plenum config check -config /etc/plenum/plenum.yaml
+```
+
+Print the effective configuration with secrets redacted:
+
+```bash
+plenum config print -config /etc/plenum/plenum.yaml
+```
+
+Sample files for common setups live in the [`config/`](../config) directory.
+
+## General rules
+
+* **Unknown keys are rejected.** A typo such as `listn:` stops the server at startup with an error that names the key.
+* **Values you leave out keep their defaults.** The file is decoded on top of `Default()`, so a file only needs the keys you want to change.
+* **The file may be at most 1 MiB.**
+* **Durations** use Go syntax: `250ms`, `15s`, `2h`, `30m`.
+* **All errors are reported together.** If several keys are invalid, startup reports all of them at once rather than stopping at the first.
+
+### Environment variable expansion
+
+Anywhere in the file:
+
+| Syntax | Meaning |
+|---|---|
+| `${NAME}` | Replaced by the value of `NAME`. If `NAME` is not set, the configuration is rejected, so a missing secret is never silently empty. |
+| `${NAME:-default}` | Replaced by `NAME`, or `default` if `NAME` is unset. |
+
+Expansion runs on the raw file text before YAML parsing, so a `${NAME}` written inside a **comment** is expanded (and rejected if unset) too. Write examples in comments as `${NAME:-example}` or without the braces.
+
+Names must match `[A-Za-z_][A-Za-z0-9_]*`. Expansion happens before the YAML is parsed.
+
+### Secrets from files (`*_file`)
+
+Each of these keys reads its value from a file. The file content is trimmed, may be at most 64 KiB, and **overrides** the inline key:
+
+| File key | Overrides |
+|---|---|
+| `database.dsn_file` | `database.dsn` |
+| `auth.secret_key_file` | `auth.secret_key` |
+| `auth.bootstrap_admin.password_file` | `auth.bootstrap_admin.password` |
+| `auth.oidc.client_secret_file` | `auth.oidc.client_secret` |
+| `metrics.token_file` | `metrics.token` |
+
+This works well with systemd `LoadCredential=`, Docker/Kubernetes secrets and Vault agent templates.
+
+---
+
+## `server`
+
+| Key | Type | Default | Validation / notes |
+|---|---|---|---|
+| `listen` | string | `127.0.0.1:8080` | Must be `host:port`. Use `0.0.0.0:8080` (or `:8080`) to listen on all interfaces. |
+| `public_url` | string | `http://localhost:8080` | Absolute `http(s)` URL with a host. The QR code and join links are built from it (`<public_url>/j/<code>`). It is also an accepted `Origin` for CSRF checks. |
+| `read_timeout` | duration | `15s` | > 0 |
+| `write_timeout` | duration | `30s` | > 0. Realtime streams lift the deadline per connection, so this does not cut off SSE. |
+| `idle_timeout` | duration | `120s` | > 0 |
+| `shutdown_timeout` | duration | `15s` | > 0. How long a graceful shutdown waits. |
+| `max_body_bytes` | int | `65536` | 1 KiB – 16 MiB. The limit for participant answers. Other endpoints have their own fixed limits (see [API.md](API.md#limits)). |
+| `trusted_proxies` | []CIDR | `[]` | Each entry must parse as a CIDR. `X-Forwarded-For` is honoured only when the connection comes from one of these, and the right-most untrusted hop becomes the client IP. |
+| `frame_ancestors` | []string | `["'self'"]` | CSP `frame-ancestors` sources. Entries must be non-empty and contain no `;`, `,` or newlines. Add `https://teams.microsoft.com` and similar to embed Plenum. |
+| `tls.cert_file` / `tls.key_file` | string | empty | Optional built-in TLS (minimum TLS 1.2, h2). Both or neither. Usually TLS is terminated at a reverse proxy instead. |
+| `hsts` | bool | `false` | Sends `Strict-Transport-Security: max-age=63072000; includeSubDomains`. Enable only behind HTTPS. |
+| `max_streams` | int | `20000` | ≥ 1. Maximum concurrent realtime (SSE) streams. Beyond it, clients get `503` with `Retry-After: 5`. |
+
+## `database`
+
+| Key | Type | Default | Validation / notes |
+|---|---|---|---|
+| `driver` | string | `sqlite` | `sqlite`, `postgres` or `mysql`. The aliases `mariadb` → `mysql` and `postgresql`/`pgx` → `postgres` are accepted. |
+| `dsn` | string | `file:plenum.db` | Required. |
+| `dsn_file` | string | empty | Reads the DSN from a file (see above). |
+| `max_open_conns` | int | `10` | ≥ 1 |
+| `max_idle_conns` | int | `5` | ≥ 0 |
+| `conn_max_lifetime` | duration | `30m` | > 0 |
+
+### DSN examples
+
+**SQLite** ([modernc.org/sqlite](https://pkg.go.dev/modernc.org/sqlite), pure Go, no cgo). Plenum adds `journal_mode(WAL)`, `busy_timeout(10000)`, `foreign_keys(1)` and `synchronous(NORMAL)` pragmas unless you set them yourself. The database directory is created if it is missing.
+
+```yaml
+database:
+  driver: sqlite
+  dsn: file:/var/lib/plenum/plenum.db
+```
+
+**PostgreSQL** ([pgx](https://github.com/jackc/pgx)):
+
+```yaml
+database:
+  driver: postgres
+  dsn: postgres://plenum:${PLENUM_DB_PASSWORD}@db.internal:5432/plenum?sslmode=verify-full
+  max_open_conns: 20
+```
+
+**MariaDB / MySQL** ([go-sql-driver/mysql](https://github.com/go-sql-driver/mysql)). Tables are created with `utf8mb4` / `utf8mb4_bin`.
+
+```yaml
+database:
+  driver: mariadb
+  dsn: plenum:${PLENUM_DB_PASSWORD}@tcp(db.internal:3306)/plenum?tls=true&charset=utf8mb4
+```
+
+Migrations run automatically at startup, and can also be run explicitly with `plenum migrate`.
+
+## `auth`
+
+| Key | Type | Default | Validation / notes |
+|---|---|---|---|
+| `session_ttl` | duration | `12h` | > 0. Lifetime of an operator session. |
+| `cookie_secure` | bool | `false` | Set to `true` in production (HTTPS) so cookies get the `Secure` flag. |
+| `local_enabled` | bool | `true` | E-mail and password login. At least one of `local_enabled` and `oidc.enabled` must be true. |
+| `password_min_length` | int | `12` | 8–128 (counted in characters/runes). |
+| `require_mfa_roles` | []string | `[]` | Roles that must use TOTP MFA (`admin`, `presenter`, `analyst`). Users in these roles are forced to enrol at their next login. |
+| `mfa_issuer` | string | `Plenum` | The issuer name shown in authenticator apps. |
+| `secret_key` | string | empty | Master key for signing participant tokens and OIDC state. At least 32 characters if set. If empty, a random key is created in `<hardening.data_dir>/secret.key` (mode 0600) and reused across restarts. |
+| `secret_key_file` | string | empty | Reads `secret_key` from a file. |
+| `bootstrap_admin.email` | string | empty | When the user table is empty at startup, creates an administrator with this e-mail address. |
+| `bootstrap_admin.password` / `password_file` | string | empty | Must be at least `password_min_length` characters when `email` is set. |
+
+### `auth.oidc`
+
+| Key | Type | Default | Validation / notes |
+|---|---|---|---|
+| `enabled` | bool | `false` | |
+| `name` | string | `Single sign-on` | The label on the login button. |
+| `issuer` | URL | empty | Required when enabled. Discovery (`/.well-known/openid-configuration`) runs lazily, on the first login. |
+| `client_id` | string | empty | Required when enabled. |
+| `client_secret` / `client_secret_file` | string | empty | |
+| `redirect_url` | string | empty | Required when enabled. Set it to `<public_url>/api/v1/auth/oidc/callback`. |
+| `scopes` | []string | `[openid, email, profile]` | |
+| `role_claim` | string | `groups` | The claim (string or array) that is matched against `role_mapping`. |
+| `role_mapping` | map[string]role | `{}` | Maps a claim value to a role, for example `plenum-admins: admin`. Values must be valid roles. If several values match, the most privileged role wins. |
+| `default_role` | role | `presenter` | Used when nothing maps. If empty and nothing maps, the login is refused. |
+| `allowed_domains` | []string | `[]` | If set, only e-mail addresses in these domains may sign in. |
+| `link_by_email` | bool | `true` | Link a first-time SSO login to an existing account with the same e-mail (for example one an administrator pre-created). Set to `false` when the IdP does not guarantee verified e-mail addresses; such logins are then refused instead of linked. |
+| `trust_mfa_claim` | bool | `false` | If true, an `amr` claim containing `mfa`, `otp`, `hwk`, `swk`, `fido`, `sms` or `totp` satisfies Plenum's MFA requirement. |
+
+```yaml
+auth:
+  cookie_secure: true
+  require_mfa_roles: [admin]
+  oidc:
+    enabled: true
+    name: Sign in with Entra ID
+    issuer: https://login.microsoftonline.com/<tenant-id>/v2.0
+    client_id: 00000000-0000-0000-0000-000000000000
+    client_secret_file: /run/credentials/plenum.service/oidc_secret
+    redirect_url: https://plenum.example.se/api/v1/auth/oidc/callback
+    role_claim: groups
+    role_mapping:
+      "a1b2c3-admins-group-id": admin
+      "d4e5f6-teachers-group-id": presenter
+    default_role: analyst
+    allowed_domains: [example.se]
+    trust_mfa_claim: true
+```
+
+## `live`
+
+| Key | Type | Default | Validation / notes |
+|---|---|---|---|
+| `broadcast_interval` | duration | `250ms` | 50 ms – 5 s. How often changed sessions push a new snapshot. |
+| `max_participants` | int | `10000` | ≥ 1, per presentation. Above the limit, joins get `503 full`. |
+| `code_length` | int | `6` | 4–12 digits. The first digit is never 0. |
+| `heartbeat_interval` | duration | `20s` | > 0. A `ping` frame keeps proxies from closing idle streams. |
+| `persist_interval` | duration | `2s` | > 0. How often presenter state is saved. The answer write queue flushes every `min(persist_interval, 500ms)`. |
+| `idle_unload_after` | duration | `6h` | > 0. Sessions with no subscribers are unloaded from memory after this long. |
+| `max_open_text_per_slide` | int | `5000` | ≥ 1. Total word-cloud and open-text entries per slide and round. |
+| `max_questions_per_session` | int | `2000` | ≥ 1. Q&A questions per presentation. |
+
+## `rate_limit`
+
+Token buckets, keyed by client IP (`*_per_ip`) or by participant ID (the others). The burst sizes are derived from the rates (see `server.New`).
+
+| Key | Type | Default | Notes |
+|---|---|---|---|
+| `enabled` | bool | `true` | |
+| `join_per_minute_per_ip` | float | `1200` | Deliberately high: a whole school or conference can sit behind one NAT address. |
+| `respond_per_minute` | float | `60` | Per participant. |
+| `qa_per_minute` | float | `6` | Per participant (also limits nickname changes). |
+| `upvote_per_minute` | float | `60` | Per participant. |
+| `login_per_minute_per_ip` | float | `10` | Also used for MFA attempts, keyed per user. |
+| `api_per_minute_per_ip` | float | `1200` | All `/api/` routes except `/api/v1/live/…`. |
+
+All values must be > 0. Reactions have a fixed limit of 120 per minute per participant.
+
+## `moderation`
+
+| Key | Type | Default | Notes |
+|---|---|---|---|
+| `profanity_filter` | string | `mask` | `mask` (replace with `f***`), `block` (reject the answer with "please rephrase") or `off`. Each presentation can override this (`settings.profanity`). |
+| `extra_words` | []string | `[]` | Extra words to filter. A trailing `*` makes the entry match as a prefix. |
+| `allow_words` | []string | `[]` | Words that are never flagged, for example a surname that collides with the list. |
+
+## `privacy`
+
+| Key | Type | Default | Notes |
+|---|---|---|---|
+| `retention_days` | int | `180` | ≥ 0. Participant data (responses, entries, Q&A, votes, participants) older than this is deleted. `0` disables the purge. |
+| `audit_retention_days` | int | `365` | ≥ 0. `0` keeps the audit log forever. |
+| `purge_interval` | duration | `1h` | > 0. How often the retention job and expired-session cleanup run. |
+| `data_region` | string | `EU` | Informational. Shown in `/api/v1/info` and the admin overview so users can see where data is stored. |
+
+## `media`
+
+| Key | Type | Default | Notes |
+|---|---|---|---|
+| `max_bytes` | int | `5242880` (5 MiB) | 1 KiB – 64 MiB per upload. Only PNG, JPEG, GIF and WebP are accepted. |
+
+## `branding`
+
+| Key | Type | Default | Notes |
+|---|---|---|---|
+| `product_name` | string | `Plenum` | |
+| `logo_url` | string | empty | |
+| `primary_color` / `accent_color` | `#RRGGBB` | `#5B5BF7` / `#FF7A59` | Validated as 6-digit hex. |
+| `default_theme` | string | `light` | One of the 22 themes (see [USAGE.md](USAGE.md#themes)). |
+| `default_font` | string | `inter` | `inter`, `atkinson`, `fraunces`, `space`, `system`, `mono` |
+| `background_image` | string | empty | |
+| `font_origins` | []origin | `[]` | Extra origins allowed in the CSP `font-src` and `style-src` (for example `https://fonts.example.com`). Must be `https://host` with no path. |
+| `image_origins` | []origin | `[]` | Extra origins allowed in the CSP `img-src`, for slide images hosted elsewhere. |
+| `support_url`, `privacy_url` | string | empty | Linked from the UI. |
+
+## `hardening`
+
+Linux only. On macOS everything is skipped, and `required` fails (see [SECURITY.md](SECURITY.md#in-process-sandbox)).
+
+| Key | Type | Default | Notes |
+|---|---|---|---|
+| `landlock` | string | `best_effort` | `off`, `best_effort` (log and continue if the kernel lacks support) or `required` (refuse to start). |
+| `seccomp` | string | `best_effort` | Same modes. |
+| `no_new_privs` | bool | `true` | Always applied when Landlock or seccomp is enabled. |
+| `drop_capabilities` | bool | `true` | Drops all capabilities (ambient, bounding, effective, permitted, inheritable) after binding the port. |
+| `data_dir` | string | `.` | Holds `secret.key`. Created if missing and always writable under Landlock. |
+| `read_only_paths` | []string | `[]` | Extra paths readable after sandboxing (in addition to the TLS, DNS and timezone defaults). |
+| `read_write_paths` | []string | `[]` | Extra writable paths. The SQLite directory, `data_dir` and the temporary directory are always added. |
+
+## `logging`
+
+| Key | Type | Default | Notes |
+|---|---|---|---|
+| `level` | string | `info` | `debug`, `info`, `warn`, `error`. Access logs are written at `debug`, and requests that fail with a 5xx status at `error`. |
+| `format` | string | `json` | `json` or `text`. Logs go to stderr. |
+
+## `metrics`
+
+| Key | Type | Default | Notes |
+|---|---|---|---|
+| `enabled` | bool | `true` | Exposes `/metrics` in Prometheus text format. |
+| `token` / `token_file` | string | empty | If set, `/metrics` requires `Authorization: Bearer <token>`. |
+
+---
+
+## Complete production example
+
+```yaml
+server:
+  listen: 127.0.0.1:8080
+  public_url: https://plenum.example.se
+  trusted_proxies: [127.0.0.1/32, ::1/128]
+  hsts: true
+  frame_ancestors: ["'self'", "https://teams.microsoft.com"]
+database:
+  driver: postgres
+  dsn_file: /run/credentials/plenum.service/db_dsn
+auth:
+  cookie_secure: true
+  secret_key_file: /run/credentials/plenum.service/secret_key
+  require_mfa_roles: [admin]
+  bootstrap_admin:
+    email: it@example.se
+    password_file: /run/credentials/plenum.service/admin_password
+live:
+  max_participants: 5000
+moderation:
+  profanity_filter: mask
+privacy:
+  retention_days: 90
+  data_region: SE (Stockholm)
+branding:
+  product_name: Kommunens Plenum
+  primary_color: "#00507A"
+  default_theme: nordic
+hardening:
+  data_dir: /var/lib/plenum
+  landlock: required
+  seccomp: required
+logging:
+  level: info
+  format: json
+metrics:
+  token_file: /run/credentials/plenum.service/metrics_token
+```

@@ -1,0 +1,633 @@
+# Plenum HTTP API (v1)
+
+All endpoints are served by one binary. JSON bodies use UTF-8. Every API path starts with `/api/v1/`, except health, metrics, the theme stylesheet and media.
+
+Contents
+
+1. [Conventions](#conventions) — errors, auth, CSRF, limits, rate limits
+2. [Health & monitoring](#health--monitoring)
+3. [Participant API](#participant-api) — join, stream, respond, Q&A, reactions
+4. [Realtime protocol (SSE)](#realtime-protocol-sse)
+5. [Operator authentication](#operator-authentication) — login, MFA, OIDC
+6. [Presentations](#presentations) — CRUD, import/export, templates, conversion
+7. [Live control](#live-control)
+8. [Results & export](#results--export)
+9. [Media](#media)
+10. [Administration](#administration) — users, audit, overview
+11. [Data model reference](#data-model-reference)
+
+---
+
+## Conventions
+
+### Error envelope
+
+Every error has the same shape:
+
+```json
+{ "error": { "code": "invalid", "message": "a question is required", "field": "slides[0].title" } }
+```
+
+`field` appears only on validation errors. `message` is safe to show to end users. Internal errors never leak details.
+
+| HTTP | `code` | When |
+|---|---|---|
+| 400 | `invalid` | Validation failed (`field` is set). |
+| 400 | `bad_request` | Malformed JSON, wrong `Content-Type`, unknown fields or trailing data. |
+| 400 | `bad_action` | Unknown or impossible presenter action. |
+| 400 | `password_policy` | The new password does not meet the policy. |
+| 400 | `mfa_not_enrolled`, `mfa_setup_required` | MFA flow misuse. |
+| 401 | `unauthenticated` | No or expired operator session. |
+| 401 | `invalid_credentials`, `invalid_code` | Wrong password or wrong TOTP code. |
+| 401 | `rejoin` | Participant token missing or invalid, or the participant is unknown. The client should call `POST /api/v1/join` again. |
+| 403 | `csrf` | The `Origin` is not accepted or `X-CSRF-Token` is missing or wrong. |
+| 403 | `mfa_required` | Logged in but MFA is not completed. |
+| 403 | `mfa_policy` | Cannot disable MFA because your role requires it. |
+| 403 | `forbidden` | Role lacks the permission (this is also audited). |
+| 404 | `not_found`, `disabled` | Unknown resource or route, or someone else's presentation; a disabled feature (OIDC, password login, metrics). |
+| 405 | `method_not_allowed` | Non-GET request to a non-API path. |
+| 409 | `closed` | The presentation is not running. |
+| 409 | `not_current` | The answer is for a slide that is no longer active. |
+| 409 | `locked` | Voting is locked by the presenter. |
+| 409 | `time_up` | The quiz timer expired (1.5 s grace is allowed for network latency). |
+| 409 | `already_answered` | A second answer to a quiz question. |
+| 409 | `limit` | Maximum word-cloud/open-text entries per participant or per slide, or the Q&A cap. |
+| 409 | `qa_disabled` | Q&A is not enabled for this presentation. |
+| 409 | `stale` | Optimistic locking failed (`expect_updated_at` mismatch). |
+| 409 | `conflict` | Unique constraint violated, for example a duplicate e-mail address. |
+| 409 | `self`, `last_admin` | Cannot demote, disable or delete yourself or the last administrator. |
+| 413 | `too_large` | The body exceeds the endpoint limit. |
+| 415 | `unsupported` | The upload is not PNG, JPEG, GIF or WebP, or its dimensions are too large. |
+| 422 | `rejected` | Text blocked by the profanity filter (block mode) or an offensive nickname. |
+| 422 | `unsupported`, `empty` | Conversion input could not be read. |
+| 429 | `rate_limited` | Rate limit exceeded. A `Retry-After` header is set. |
+| 500 | `internal` | Unexpected error, logged with the request ID. |
+| 503 | `busy` | The write queue is full or there are too many streams. `Retry-After` is set; retry with backoff. |
+| 503 | `full` | The presentation reached `live.max_participants`. |
+
+Every response carries an `X-Request-Id` header. Use it to find the request in the server logs.
+
+### Request bodies
+
+* `Content-Type` must be `application/json` when it is set.
+* Unknown fields are rejected, and so is any data after the JSON object.
+
+### Operator authentication & CSRF
+
+* Operators (admins, presenters, analysts) authenticate with the `plenum_session` cookie: `HttpOnly`, `SameSite=Strict`, and `Secure` when `auth.cookie_secure` is set.
+* **Every non-GET operator request** must send `X-CSRF-Token: <csrf>`. The value comes from `GET /api/v1/auth/me` or from the login response.
+* A browser `Origin` header, when present, must match the request host or `server.public_url`.
+
+### Participant authentication
+
+* Participants never log in. `POST /api/v1/join` returns a signed **participant token**: an HMAC-SHA256 over `presentationID:participantID`, bound to one presentation.
+* Send the token as `X-Participant: <token>` on every participant request.
+* The realtime stream (EventSource cannot set headers) and other `GET` endpoints also accept it as `?t=<token>`. Query strings are never logged.
+
+### Limits
+
+| Endpoint | Body limit |
+|---|---|
+| Participant answers | `server.max_body_bytes` (64 KiB) |
+| Q&A question | 8 KiB (question text ≤ 500 characters) |
+| Presentation save or import | 2 MiB |
+| PPTX or outline conversion | 50 MiB / 512 KiB |
+| Media upload | `media.max_bytes` (5 MiB) |
+
+Content limits: ≤ 200 slides, ≤ 30 options, title ≤ 300 and label ≤ 200 characters, nickname ≤ 32 characters.
+
+### Rate limits
+
+The defaults are listed in [CONFIG.md](CONFIG.md#rate_limit).
+
+| Limiter | Key | Applies to |
+|---|---|---|
+| `api` | IP | All `/api/*` except `/api/v1/live/*` |
+| `join` | IP | `POST /api/v1/join` |
+| `respond` | participant | answers |
+| `qa` | participant | questions, nicknames |
+| `upvote` | participant | votes on questions |
+| `react` | participant | reactions (120/min) |
+| `login` | IP / user | login, MFA verify |
+
+---
+
+## Health & monitoring
+
+| Method & path | Auth | Description |
+|---|---|---|
+| `GET /healthz` | none | Liveness: `{"status":"ok"}` |
+| `GET /readyz` | none | Readiness (database ping within 2 s): `{"status":"ready","database":"up"}`, or `503` with `{"status":"unavailable","database":"down"}` |
+| `GET /metrics` | optional bearer (`metrics.token`) | Prometheus text format 0.0.4 |
+| `GET /api/v1/info` | none | Branding and capabilities used by the login and join pages |
+| `GET /api/v1/themes` | none | All themes with their colours |
+| `GET /theme.css` | none | Generated CSS custom properties per theme (`[data-theme="…"]`) |
+| `GET /api/v1/admin/overview` | `system.overview` | See [Administration](#administration) |
+
+`/api/v1/info` response:
+
+```json
+{
+  "product_name": "Plenum", "logo_url": "", "primary_color": "#5B5BF7", "accent_color": "#FF7A59",
+  "default_theme": "light", "default_font": "inter", "background_image": "",
+  "support_url": "", "privacy_url": "", "public_url": "https://plenum.example.se",
+  "local_login": true, "oidc": "Single sign-on", "version": "v0.1.0",
+  "themes": ["light", "dark", "..."], "fonts": ["inter", "atkinson", "fraunces", "space", "system", "mono"],
+  "frames": ["none", "rounded", "card", "polaroid", "neon", "glass"], "layouts": ["classic", "split", "focus", "minimal"],
+  "languages": ["en", "sv", "nb", "da", "fi"],
+  "slide_types": ["multiple_choice", "word_cloud", "open_text", "scale", "ranking", "quiz", "leaderboard", "qa", "content"],
+  "data_region": "EU"
+}
+```
+
+`oidc` is the SSO button label, or `""` when OIDC is disabled.
+
+Metrics exported:
+
+| Metric | Type |
+|---|---|
+| `plenum_http_requests_total{route,code}` | counter |
+| `plenum_http_request_duration_seconds{route}` (excludes streams) | histogram |
+| `plenum_live_sessions`, `plenum_live_active_sessions`, `plenum_live_participants`, `plenum_live_subscribers` | gauge |
+| `plenum_live_responses_total`, `plenum_live_broadcasts_total`, `plenum_live_dropped_frames_total` | counter |
+| `plenum_live_write_queue_depth` | gauge |
+| `plenum_live_writes_total`, `plenum_live_writes_failed_total` | counter |
+| `plenum_db_open_connections`, `plenum_db_in_use_connections` | gauge |
+| `plenum_db_wait_count_total` | counter |
+| `plenum_uptime_seconds` | gauge |
+
+---
+
+## Participant API
+
+No login, ever. `{code}` is the numeric join code. Spaces, hyphens and non-breaking spaces are stripped, so `123 456` works.
+
+### `POST /api/v1/join`
+
+Request:
+
+```json
+{ "code": "123456", "token": "<previous token, optional>" }
+```
+
+If `token` is valid for this presentation, the same participant is resumed: earlier votes are kept and double voting is not possible.
+
+Response `200`:
+
+```json
+{
+  "token": "qx2g…:igp4….yNVp…",
+  "participant": "igp478a3dxxhydjs",
+  "code": "623934",
+  "title": "Nordic quiz",
+  "settings": { "theme": "midnight", "font": "space", "background": "", "frame": "none", "layout": "classic",
+                "logo": "", "primary_color": "", "accent_color": "", "pace": "presenter",
+                "results_on_phones": false, "qa_enabled": false, "language": "en",
+                "nicknames": true, "reactions": true },
+  "mine": { "nickname": "Brave Otter", "answers": {}, "entries": {}, "votes": [], "score": 0 }
+}
+```
+
+Archived presentations and unknown codes return `404`.
+
+### `GET /api/v1/live/{code}/stream`
+
+A Server-Sent Events stream of `ParticipantFrame` snapshots. See [Realtime protocol](#realtime-protocol-sse).
+
+### `GET /api/v1/live/{code}/state`
+
+The current `ParticipantFrame`, as a REST fallback for clients that cannot keep a stream open.
+
+### `GET /api/v1/live/{code}/me`
+
+The participant's own data (`MyAnswers`), used to restore "your vote is registered" after a reconnect:
+
+```json
+{ "nickname": "Brave Otter",
+  "answers": { "<slide_id>": { "choices": ["b"] } },
+  "entries": { "<slide_id>": 2 },
+  "votes": ["<question_id>"],
+  "score": 950 }
+```
+
+`answers` holds choice, scale and ranking answers for the current round. `entries` counts word-cloud and open-text submissions. `votes` lists the Q&A questions this participant has upvoted.
+
+### `POST /api/v1/live/{code}/respond`
+
+```json
+{ "slide_id": "dgawh7mft647vr5i", "answer": { "choices": ["b"] } }
+```
+
+Which `answer` field to send depends on the slide type (see [Answer](#answer)). Response `200` (`Receipt`):
+
+```json
+{ "slide_id": "dgawh7mft647vr5i", "round": 0, "remaining": 2, "pending": false }
+```
+
+* `remaining`: how many more word-cloud or open-text entries this participant may submit.
+* `pending: true`: text moderation is on, so the entry waits for approval before it appears.
+
+Semantics:
+
+* Multiple choice, scale and ranking answers **replace** the participant's earlier answer, so people can change their mind.
+* Quiz answers are accepted **once** and scored at answer time.
+* Word-cloud and open-text submissions **append** until `max_entries` is reached.
+* Errors: `closed`, `not_current`, `locked`, `time_up`, `already_answered`, `limit`, `rejected`, `invalid`, `busy`, `rejoin`.
+
+### `POST /api/v1/live/{code}/nickname`
+
+```json
+{ "nickname": "Swift Fox" }
+```
+
+Response: `{ "nickname": "Swift Fox" }`. An empty nickname resets to the generated pseudonym. Offensive nicknames return `422 rejected`.
+
+### `POST /api/v1/live/{code}/questions`
+
+Ask a Q&A question.
+
+```json
+{ "text": "Will slides be shared?", "anonymous": true }
+```
+
+Response `201` (`QuestionView`):
+
+```json
+{ "id": "…", "body": "Will slides be shared?", "status": "visible", "votes": 0, "created_at": 1796227116577 }
+```
+
+`status` is `pending` when `qa_moderation` is on. The nickname is attached only when `anonymous` is false and the participant has set one.
+
+### `POST /api/v1/live/{code}/questions/{qid}/vote`
+
+```json
+{ "on": true }
+```
+
+Response: `{ "votes": 12, "on": true }`. Idempotent. Only `visible` or `answered` questions can be voted on.
+
+### `POST /api/v1/live/{code}/react`
+
+```json
+{ "kind": "clap" }
+```
+
+`kind` is one of `like`, `love`, `laugh`, `wow`, `clap`. Response `204`. The presentation must have `reactions: true` and be running.
+
+### `GET /api/v1/qr/{code}` (also `/api/v1/qr/{code}.svg`)
+
+An SVG QR code for `<public_url>/j/<code>`: black on white with a quiet zone, which scans best on projectors. Cached for one day.
+
+### Example: vote from the command line
+
+```bash
+B=https://plenum.example.se
+TOK=$(curl -s -H 'Content-Type: application/json' -d '{"code":"623934"}' $B/api/v1/join | jq -r .token)
+SLIDE=$(curl -s -H "X-Participant: $TOK" $B/api/v1/live/623934/state | jq -r .slide.id)
+curl -s -H "X-Participant: $TOK" -H 'Content-Type: application/json' \
+     -d "{\"slide_id\":\"$SLIDE\",\"answer\":{\"choices\":[\"b\"]}}" $B/api/v1/live/623934/respond
+```
+
+---
+
+## Realtime protocol (SSE)
+
+* **Transport:** `text/event-stream` over plain HTTP/1.1 or HTTP/2. Headers: `Cache-Control: no-cache, no-transform` and `X-Accel-Buffering: no`, so nginx does not buffer.
+* **First bytes:** `retry: 1500`, which tells EventSource to reconnect after 1.5 s. The client adds jitter.
+* **Frames:** each event is `data: <JSON>\n\n` and is a **complete snapshot** of what that audience should see, never a delta. A client that reconnects, misses frames or joins late is correct after a single frame. The first frame is sent immediately on subscribe.
+* **Pacing:** a frame is sent at most once per `live.broadcast_interval` (250 ms), and only when something changed. Thousands of votes in a second cost a handful of JSON encodes. A slow client skips intermediate frames and always receives the latest one (a one-slot "latest wins" buffer).
+* **Heartbeat:** `data: {"type":"ping"}` every `live.heartbeat_interval` (20 s) when nothing else was sent.
+* **End:** `event: bye` followed by `data: {}` when the session is unloaded or the presentation is deleted. The client should re-join.
+* **Capacity:** at most `server.max_streams` concurrent streams. Beyond that the server answers `503 busy` with `Retry-After: 5`.
+
+### `ParticipantFrame` (`type: "state"`)
+
+```json
+{
+  "type": "state", "version": 42, "server_time": 1796227116577,
+  "title": "Nordic quiz", "code": "623934", "settings": { "...PublicSettings": "" },
+  "active": true, "slide_index": 1, "slide_count": 5,
+  "slide": { "...PublicSlide": "" },
+  "slides": [ { "...PublicSlide": "" } ],
+  "locked": false, "results_visible": false,
+  "results": { "...Results": "" },
+  "quiz": { "started_at": 1796227110000, "deadline": 1796227130000, "revealed": false },
+  "questions": [ { "...QuestionView": "" } ]
+}
+```
+
+* When `active` is false, only the header fields are sent. Clients show "Waiting for the presenter".
+* `slide` is sent in presenter pace.
+* `slides` is sent in audience pace: all interactive slides except quizzes, so participants can answer in their own time.
+* `results` is included when `results_visible && (settings.results_on_phones || quiz revealed)`, and always for leaderboard slides.
+* `questions` is included when Q&A is enabled: only `visible` and `answered` questions, at most 100, sorted unanswered first, then by votes, then by age.
+* Use `server_time` together with `quiz.deadline` to show a countdown that does not depend on the phone's clock.
+
+### `PresenterFrame` (`type: "presenter"`)
+
+Sent on the presenter stream (presenter console and big screen):
+
+```json
+{
+  "type": "presenter", "version": 42, "server_time": 1796227116577,
+  "id": "qx2ghn4ijrax8mfq", "title": "Nordic quiz", "code": "623934",
+  "settings": { "...Settings": "" },
+  "state": { "active": true, "slide_index": 1, "results_visible": false, "locked": false, "revealed": false,
+             "quiz_slide": "…", "quiz_start": 1796227110000, "started_at": 1796227100000 },
+  "slide_count": 5, "slide": { "...Slide": "" }, "next": { "...Slide": "" },
+  "results": { "...Results": "" },
+  "respondents": { "<slide_id>": 37 },
+  "online": 41, "participants": 45,
+  "questions": [ { "...QuestionView": "" } ],
+  "quiz": { "...QuizView": "" },
+  "reactions": { "clap": 3 },
+  "hidden_words": ["…"]
+}
+```
+
+* `slide` and `next` are full slides, including speaker `notes` and quiz `correct` answers.
+* `results` are always included. The big screen decides whether to show them using `state.results_visible`.
+* `questions` include `pending` and `hidden` items for moderation.
+* `reactions` count the reactions received since the previous frame, for the floating animation.
+* `online` is the number of connected participant streams. `participants` is everyone who has joined.
+
+---
+
+## Operator authentication
+
+| Method & path | Auth | Body | Response |
+|---|---|---|---|
+| `POST /api/v1/auth/login` | none (same-origin) | `{email, password}` | `200 Me` and session cookie. `401 invalid_credentials`. `429` after `login_per_minute_per_ip`. |
+| `GET /api/v1/auth/me` | session (MFA may be pending) | – | `Me` |
+| `POST /api/v1/auth/logout` | session | – | `204` |
+| `POST /api/v1/auth/mfa/verify` | session | `{code}` | `Me` (marks the session MFA-ok) |
+| `POST /api/v1/auth/mfa/setup` | session | – | `{secret, uri, qr_svg}` (new, not yet active secret) |
+| `POST /api/v1/auth/mfa/enable` | session | `{code}` | `Me` (activates MFA) |
+| `POST /api/v1/auth/mfa/disable` | session + MFA | `{password}` | `Me`. `403 mfa_policy` if your role requires MFA. |
+| `POST /api/v1/auth/password` | session + MFA | `{current, new}` | `204`. All other sessions are revoked. |
+| `GET /api/v1/auth/oidc/start` | none | – | `302` to the IdP (PKCE S256, nonce, state) |
+| `GET /api/v1/auth/oidc/callback` | none | – | `302 /dashboard`, or `302 /login?error=<reason>` |
+
+`Me`:
+
+```json
+{
+  "user": { "id": "…", "email": "ada@example.se", "name": "Ada", "role": "presenter",
+            "mfa_enabled": true, "disabled": false, "created_at": 0, "last_login": 0 },
+  "permissions": ["presentation.create", "presentation.read.own", "…"],
+  "csrf": "…",
+  "mfa_required": true, "mfa_pending": false, "mfa_enrollment": false
+}
+```
+
+* `mfa_pending`: complete `/mfa/verify` before other APIs work.
+* `mfa_enrollment`: the role requires MFA but the user has not set it up yet. Run `/mfa/setup` and then `/mfa/enable`.
+
+OIDC error reasons in `/login?error=`: `sso_unavailable`, `sso_state`, `sso_expired`, `sso_denied`, `sso_failed`, `sso_account`, `sso_disabled`.
+
+Lockout: 5 consecutive wrong passwords lock the account for 15 minutes (audited as `auth.lockout`).
+
+```bash
+curl -c cj -H 'Content-Type: application/json' \
+     -d '{"email":"admin@localhost","password":"…"}' https://plenum.example.se/api/v1/auth/login
+CSRF=$(curl -s -b cj https://plenum.example.se/api/v1/auth/me | jq -r .csrf)
+```
+
+---
+
+## Presentations
+
+The *Permission* column refers to [RBAC](SECURITY.md#rbac). For per-presentation endpoints, ownership is also checked: users without an `*.any` permission get `404` for other people's presentations.
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /api/v1/presentations[?scope=all]` | `presentation.read.own` | Summaries of your presentations. `scope=all` needs `presentation.read.any`. |
+| `POST /api/v1/presentations` | `presentation.create` | `{title?, language?, template?}` → `201 Presentation`. Without a template, creates one starter multiple-choice question. |
+| `POST /api/v1/presentations/import` | `presentation.create` | Body: a presentation document as JSON or YAML (≤ 2 MiB). Slide IDs are regenerated. → `201` |
+| `GET /api/v1/presentations/{id}` | read | `Presentation` |
+| `PUT /api/v1/presentations/{id}` | write | `Presentation` fields plus optional `expect_updated_at` (optimistic lock → `409 stale`). Fully normalised and validated. Live sessions pick up changes immediately. |
+| `DELETE /api/v1/presentations/{id}` | write | Deletes the presentation and all its results. `204` |
+| `POST /api/v1/presentations/{id}/duplicate` | `presentation.create` + read | `201` with a "Copy of …" title and a new code |
+| `GET /api/v1/presentations/{id}/document[?format=json]` | read | Download as YAML (default) or JSON |
+| `GET /api/v1/templates` | logged in | `[{id, presentation}]`: the built-in templates from `examples/presentations` |
+| `POST /api/v1/convert/slides?language=&title=&include_content=1&qa=0&rating=0` | `presentation.create` | Body: a `.pptx` file (detected by its ZIP signature) or a Markdown/plain-text outline. → `{source:[{title,bullets}], presentation}` (a draft; not saved) |
+| `POST /api/v1/convert/transcript` | `presentation.create` | `{title, text, language}` → `{themes:[{term,count,example}], presentation}` (draft) |
+| `POST /api/v1/presentations/{id}/recap` | results | Turns this presentation's open answers and Q&A into a recap draft: `{themes, presentation}` |
+
+Presentation summary (list item):
+
+```json
+{ "id": "…", "title": "…", "code": "123456", "owner_id": "…", "slides": 5, "theme": "light",
+  "updated_at": 0, "created_at": 0, "archived": false, "live": true, "online": 37 }
+```
+
+Create from a template:
+
+```bash
+curl -b cj -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' \
+     -d '{"template":"workshop-retro","title":"Sprint 42 retro"}' $B/api/v1/presentations
+```
+
+Import a YAML document:
+
+```bash
+curl -b cj -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/yaml' \
+     --data-binary @examples/presentations/all-hands-pulse.yaml $B/api/v1/presentations/import
+```
+
+Convert a PowerPoint file to questions:
+
+```bash
+curl -b cj -H "X-CSRF-Token: $CSRF" --data-binary @deck.pptx \
+     "$B/api/v1/convert/slides?language=sv&include_content=1" | jq .presentation
+```
+
+---
+
+## Live control
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /api/v1/presentations/{id}/live` | present | Current `PresenterFrame` |
+| `GET /api/v1/presentations/{id}/live/stream` | present | SSE stream of `PresenterFrame` |
+| `POST /api/v1/presentations/{id}/live` | present | Send a `Control`. Returns the new `PresenterFrame`. |
+
+`Control`:
+
+```json
+{ "action": "goto", "index": 3, "target": "", "status": "", "word": "" }
+```
+
+| `action` | Fields | Effect |
+|---|---|---|
+| `start` | – | Opens the presentation for participants and enters the current slide |
+| `stop` | – | Closes it. Participants see "waiting". |
+| `next` / `prev` | – | Navigate. Resets lock and reveal. Results start visible unless `settings.hide_results`. |
+| `goto` | `index` | Jump to slide `index` (0-based) |
+| `show_results` / `hide_results` | – | Toggle result visibility on the big screen (and on phones when `results_on_phones`) |
+| `lock` / `unlock` | – | Stop or allow voting on the current slide |
+| `reveal` | – | Quiz: show the correct answer and results |
+| `restart_timer` | – | Quiz: restart the countdown |
+| `reset` | `target?` (slide ID) | Start a new round for the slide (current slide by default). Old answers are kept in the database but excluded from results and export. |
+| `reset_all` | – | New round for every slide |
+| `entry_status` | `target` (entry ID), `status` (`visible`/`hidden`/`pending`) | Moderate an open-text or word-cloud entry |
+| `hide_word` / `show_word` | `word` | Remove a word from, or restore it to, the current word cloud |
+| `question_status` | `target` (question ID), `status` (`visible`/`hidden`/`pending`/`answered`) | Moderate a Q&A question |
+| `question_delete` | `target` | Delete a question and its votes |
+
+Quiz timing:
+
+* Entering a quiz slide starts its timer.
+* Results are revealed automatically at the deadline.
+* Re-entering an already answered quiz shows it as finished. Use `reset` to play it again.
+
+`start`, `stop`, `reset`, `reset_all` and all moderation actions are written to the audit log.
+
+```bash
+curl -b cj -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' \
+     -d '{"action":"next"}' $B/api/v1/presentations/$ID/live
+```
+
+---
+
+## Results & export
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /api/v1/presentations/{id}/results` | results | `{presentation, slides:[{slide, results}], questions, participants}` |
+| `GET /api/v1/presentations/{id}/results/export/csv` | results | CSV (UTF-8 BOM). Sections: Summary, Responses, Text answers, Q&A. |
+| `GET /api/v1/presentations/{id}/results/export/xlsx` | results | Excel workbook with the same four sheets |
+| `DELETE /api/v1/presentations/{id}/results` | write | Erases all participant data of the presentation (GDPR). `204` |
+
+Exports have these properties:
+
+* They cover the **current round** of each slide.
+* Participants appear only as pseudonyms (`P-1a2b3c4d`, a hash of the presentation and participant IDs).
+* Cells that start with `= + - @ | %`, tab or CR are prefixed with `'` to prevent formula injection. Plain numbers are left alone.
+* Every export is audited (`results.export`).
+
+---
+
+## Media
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `POST /api/v1/media` | `media.upload` | Raw image bytes as the body (PNG, JPEG, GIF or WebP; ≤ `media.max_bytes`; ≤ 12000 px per side and ≤ 60 megapixels). SVG is refused. → `201 {id, url, mime, size}` |
+| `GET /api/v1/media[?scope=all]` | `media.upload` | Your uploads (an admin with `scope=all` sees everyone's) |
+| `DELETE /api/v1/media/{id}` | `media.upload` + owner or admin | `204` |
+| `GET /media/{id}` | none | Serves the image with `Content-Security-Policy: default-src 'none'; sandbox` and immutable caching |
+
+Use the returned `url` (`/media/<id>`) in `slide.image`, `option.image`, `settings.background` or `settings.logo`.
+
+---
+
+## Administration
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /api/v1/admin/users` | `users.manage` | `[User]` |
+| `POST /api/v1/admin/users` | `users.manage` | `{email, name, role, password?, disabled?}` → `201 User`. Without a password, the user can only sign in with SSO. |
+| `PUT /api/v1/admin/users/{id}` | `users.manage` | `{name?, role?, password?, disabled}`. Disabling the user or resetting the password revokes their sessions. You cannot demote, disable or delete yourself or the last admin. |
+| `DELETE /api/v1/admin/users/{id}` | `users.manage` | `204` |
+| `POST /api/v1/admin/users/{id}/reset-mfa` | `users.manage` | Clears the TOTP secret and revokes sessions |
+| `GET /api/v1/admin/audit?actor=&action=&target=&before=&limit=` | `audit.read` | Newest first. `limit` defaults to 200 (max 1000). Paginate with `before=<ts>`. |
+| `GET /api/v1/admin/overview` | `system.overview` | Version, Go version, uptime, goroutines, memory, streams, DB driver/schema/pool, table counts, operator sessions, live engine stats, loaded sessions, hardening report, selected configuration |
+
+Audit event:
+
+```json
+{ "id": "…", "ts": 1796227116577, "actor_id": "…", "actor": "ada@example.se",
+  "action": "presentation.update", "target_type": "presentation", "target_id": "…",
+  "ip": "203.0.113.7", "outcome": "success", "detail": "{\"slides\":5}" }
+```
+
+The audit actions are listed in [SECURITY.md](SECURITY.md#audit-trail).
+
+---
+
+## Data model reference
+
+### Presentation
+
+```json
+{ "id": "…", "owner_id": "…", "title": "Team retrospective", "code": "482913",
+  "settings": { "...Settings": "" }, "slides": [ { "...Slide": "" } ],
+  "created_at": 0, "updated_at": 0, "archived": false }
+```
+
+### Settings
+
+| Field | Type | Values / default |
+|---|---|---|
+| `theme` | string | one of 22 themes, default `light` |
+| `font` | string | `inter` (default), `atkinson`, `fraunces`, `space`, `system`, `mono` |
+| `background`, `logo` | media ref | `""`, `/media/<id>`, `/static/<path>` or an `https://` URL |
+| `frame` | string | `none` (default), `rounded`, `card`, `polaroid`, `neon`, `glass` |
+| `layout` | string | `classic` (default), `split`, `focus`, `minimal` |
+| `primary_color`, `accent_color` | `#RRGGBB` | optional brand override |
+| `pace` | string | `presenter` (default) or `audience` (self-paced survey) |
+| `results_on_phones` | bool | also show results on participants' phones |
+| `hide_results` | bool | results start hidden on every slide |
+| `qa_enabled`, `qa_moderation` | bool | Q&A on; pre-moderate questions |
+| `text_moderation` | bool | pre-moderate word-cloud and open-text entries |
+| `profanity` | string | `inherit` (default), `mask`, `block`, `off` |
+| `show_join_bar`, `nicknames`, `reactions` | bool | |
+| `language` | string | `en` (default), `sv`, `nb`, `da`, `fi` |
+
+`PublicSettings` (sent to participants) is the subset `theme, font, background, frame, layout, logo, primary_color, accent_color, pace, results_on_phones, qa_enabled, language, nicknames, reactions`.
+
+### Slide
+
+| Field | Applies to | Rules |
+|---|---|---|
+| `id` | all | `[A-Za-z0-9_-]{1,32}`, generated if empty, unique |
+| `type` | all | `multiple_choice`, `word_cloud`, `open_text`, `scale`, `ranking`, `quiz`, `leaderboard`, `qa`, `content` |
+| `title` | all | required for interactive types, ≤ 300 characters |
+| `body` | all | ≤ 4000 characters, multi-line |
+| `image` | all | media ref |
+| `notes` | all | speaker notes (presenter only), ≤ 8000 characters |
+| `options` | multiple choice (1–30), quiz (2–8), ranking (2–20), scale statements (1–20) | `[{id, label, image?}]` |
+| `multi_select`, `max_choices` | multiple choice | `max_choices` defaults to the option count |
+| `correct`, `time_limit`, `points` | quiz | ≥ 1 correct option ID; 5–300 s (default 20); 10–10000 points (default 1000) |
+| `scale_min`, `scale_max`, `min_label`, `max_label` | scale | min 0 or 1, max 2–10 (default 1–5) |
+| `max_entries`, `max_length` | word cloud (1–10 / 1–50, defaults 3 / 25), open text (1–10 / 1–1000, defaults 3 / 280) | |
+| `chart` | multiple choice | `bars` (default), `columns`, `donut`, `pie`, `dots` |
+| `layout` | any | free-form hint for the UI (for example `cards` for open text) |
+
+`PublicSlide` omits `notes`, and includes `correct` only after a quiz is revealed. It adds `round`.
+
+### Answer
+
+| Slide type | Field | Example |
+|---|---|---|
+| `multiple_choice`, `quiz` | `choices` | `{"choices":["a"]}` (1..`max_choices` unique option IDs) |
+| `ranking` | `order` | `{"order":["c","a","b"]}` (1..n unique IDs, best first) |
+| `scale` | `scores` | `{"scores":{"s1":4,"s2":2}}` (at least one statement, values within the scale range) |
+| `word_cloud` | `words` | `{"words":["fika","focus"]}` (≤ `max_entries`, each ≤ `max_length`; normalised to lower case; duplicates dropped) |
+| `open_text` | `text` | `{"text":"More breaks please"}` (≤ `max_length`) |
+
+### Results
+
+```json
+{
+  "slide_id": "…", "type": "multiple_choice", "round": 0, "respondents": 37,
+  "options":    [ { "id": "a", "label": "Yes", "image": "", "count": 20, "percent": 54.1, "correct": false } ],
+  "words":      [ { "text": "fika", "count": 12 } ],
+  "entries":    [ { "id": "…", "body": "…", "status": "visible", "created_at": 0 } ],
+  "statements": [ { "id": "s1", "label": "Content", "count": 30, "average": 4.2, "histogram": [0, 1, 3, 10, 16] } ],
+  "ranking":    [ { "id": "a", "label": "Planning", "score": 3.4, "avg_position": 1.8, "count": 25 } ],
+  "leaderboard": [ { "rank": 1, "nickname": "Swift Fox", "score": 2875 } ]
+}
+```
+
+* `percent` is relative to `respondents`, so it can sum to more than 100 % for multi-select.
+* `words`: at most 120, most frequent first. Hidden, pending and masked words are excluded.
+* `entries`: at most 300, newest first. Participants see `visible` entries only, and `status` is omitted for them.
+* Ranking `score` is the average Borda points per response (n points for first place).
+* Quiz scoring: `points × (1 − 0.5 × elapsed / time_limit)` for a correct answer, otherwise 0. The leaderboard shows the top 10, and ties share a rank.
+
+### QuestionView
+
+```json
+{ "id": "…", "body": "…", "nickname": "", "status": "visible|pending|hidden|answered", "votes": 3, "created_at": 0 }
+```

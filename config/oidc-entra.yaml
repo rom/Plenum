@@ -1,0 +1,38 @@
+# Single sign-on with Microsoft Entra ID (Azure AD).
+# App registration: redirect URI <public_url>/api/v1/auth/oidc/callback (Web),
+# token configuration: add the "groups" claim (security groups, Group ID).
+server:
+  listen: 127.0.0.1:8080
+  public_url: ${PLENUM_PUBLIC_URL:-https://plenum.example.org}
+  trusted_proxies: ["127.0.0.1/32"]
+  hsts: true
+database:
+  driver: postgres
+  dsn: ${PLENUM_DATABASE_DSN:-postgres://plenum@localhost:5432/plenum?sslmode=disable}
+auth:
+  cookie_secure: true
+  # Keep a local break-glass admin; set false to force SSO for everyone.
+  local_enabled: true
+  require_mfa_roles: [admin, presenter]
+  oidc:
+    enabled: true
+    name: Sign in with Microsoft
+    issuer: https://login.microsoftonline.com/${ENTRA_TENANT_ID:-00000000-0000-0000-0000-000000000000}/v2.0
+    client_id: ${ENTRA_CLIENT_ID:-11111111-1111-1111-1111-111111111111}
+    # Client secret from a file (e.g. systemd LoadCredential or a K8s secret):
+    # client_secret_file: /etc/plenum/entra-client-secret
+    client_secret: ${ENTRA_CLIENT_SECRET:-}
+    redirect_url: ${PLENUM_PUBLIC_URL:-https://plenum.example.org}/api/v1/auth/oidc/callback
+    scopes: [openid, email, profile]
+    role_claim: groups
+    role_mapping:
+      # Entra security group object IDs → Plenum roles.
+      "22222222-2222-2222-2222-222222222222": admin
+      "33333333-3333-3333-3333-333333333333": presenter
+      "44444444-4444-4444-4444-444444444444": analyst
+    default_role: ""        # users outside the groups cannot sign in
+    allowed_domains: [example.org]
+    # Entra puts "mfa" in amr when the user completed MFA (Conditional Access).
+    trust_mfa_claim: true
+hardening:
+  data_dir: /var/lib/plenum

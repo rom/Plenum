@@ -1,0 +1,473 @@
+// Package app wires configuration, storage, the realtime engine, the HTTP
+// server and sandboxing together, and implements the command line.
+package app
+
+import (
+	"context"
+	"crypto/tls"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"log/slog"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/rom/plenum/examples"
+	"github.com/rom/plenum/internal/auth"
+	"github.com/rom/plenum/internal/config"
+	"github.com/rom/plenum/internal/harden"
+	"github.com/rom/plenum/internal/live"
+	"github.com/rom/plenum/internal/moderation"
+	"github.com/rom/plenum/internal/server"
+	"github.com/rom/plenum/internal/store"
+	"github.com/rom/plenum/web"
+)
+
+const usage = `Plenum — live polls, quizzes, word clouds and Q&A.
+
+Usage:
+  plenum [serve] [-config FILE] [-dev]   run the server (default)
+  plenum user add -email E -role R [-name N] [-password-file F]
+  plenum user list
+  plenum migrate                         apply database migrations and exit
+  plenum config check                    validate the configuration and exit
+  plenum config print                    print the effective configuration (secrets redacted)
+  plenum healthcheck [-url URL]          exit 0 if the server answers /healthz
+  plenum version
+
+The configuration file defaults to $PLENUM_CONFIG, else ./plenum.yaml if it
+exists, else built-in development defaults.
+`
+
+// Main runs the command line and returns the process exit code.
+func Main(args []string, version string, stdout, stderr io.Writer) int {
+	cmd := "serve"
+	if len(args) > 0 {
+		switch a := args[0]; {
+		case a == "-h" || a == "--help" || a == "-help" || a == "--version" || a == "-version":
+			cmd, args = strings.TrimLeft(a, "-"), args[1:]
+		case !strings.HasPrefix(a, "-"):
+			cmd, args = a, args[1:]
+		}
+	}
+	var err error
+	switch cmd {
+	case "serve":
+		err = cmdServe(args, version, stdout, stderr)
+	case "user":
+		err = cmdUser(args, stdout, stderr)
+	case "migrate":
+		err = cmdMigrate(args, stdout, stderr)
+	case "config":
+		err = cmdConfig(args, stdout, stderr)
+	case "healthcheck":
+		err = cmdHealthcheck(args, stdout, stderr)
+	case "version":
+		fmt.Fprintln(stdout, "plenum", version)
+	case "help", "h":
+		fmt.Fprint(stdout, usage)
+	default:
+		fmt.Fprintf(stderr, "unknown command %q\n\n%s", cmd, usage)
+		return 2
+	}
+	if err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		fmt.Fprintln(stderr, "plenum:", err)
+		return 1
+	}
+	return 0
+}
+
+func configPath(flagValue string) string {
+	if flagValue != "" {
+		return flagValue
+	}
+	if v := os.Getenv("PLENUM_CONFIG"); v != "" {
+		return v
+	}
+	if _, err := os.Stat("plenum.yaml"); err == nil {
+		return "plenum.yaml"
+	}
+	return ""
+}
+
+func newFlags(name string, stderr io.Writer) (*flag.FlagSet, *string) {
+	fs := flag.NewFlagSet(name, flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	cfg := fs.String("config", "", "path to the YAML configuration file")
+	return fs, cfg
+}
+
+func loadConfig(path string) (*config.Config, error) {
+	return config.Load(configPath(path))
+}
+
+// NewLogger builds the structured logger.
+func NewLogger(c config.Logging, w io.Writer) *slog.Logger {
+	var lvl slog.Level
+	_ = lvl.UnmarshalText([]byte(c.Level))
+	opts := &slog.HandlerOptions{Level: lvl}
+	if c.Format == "text" {
+		return slog.New(slog.NewTextHandler(w, opts))
+	}
+	return slog.New(slog.NewJSONHandler(w, opts))
+}
+
+func openStore(ctx context.Context, cfg *config.Config) (*store.Store, error) {
+	if cfg.Database.Driver == "sqlite" {
+		if d := sqliteDir(cfg.Database.DSN); d != "" {
+			if err := os.MkdirAll(d, 0o750); err != nil {
+				return nil, fmt.Errorf("database directory: %w", err)
+			}
+		}
+	}
+	return store.Open(ctx, cfg.Database.Driver, cfg.Database.DSN, store.Options{
+		MaxOpenConns: cfg.Database.MaxOpenConns, MaxIdleConns: cfg.Database.MaxIdleConns, ConnMaxLifetime: cfg.Database.ConnMaxLifetime})
+}
+
+// sqliteDir returns the directory of a SQLite DSN ("file:data/x.db?...").
+func sqliteDir(dsn string) string {
+	p := strings.TrimPrefix(dsn, "file:")
+	if i := strings.IndexByte(p, '?'); i >= 0 {
+		p = p[:i]
+	}
+	if p == "" || p == ":memory:" {
+		return ""
+	}
+	return filepath.Dir(p)
+}
+
+// Templates converts the embedded examples into server templates.
+func Templates() ([]server.Template, error) {
+	ex, err := examples.Load()
+	if err != nil {
+		return nil, err
+	}
+	out := make([]server.Template, 0, len(ex))
+	for _, e := range ex {
+		out = append(out, server.Template{ID: e.ID, Presentation: e.Presentation})
+	}
+	return out, nil
+}
+
+// bootstrap creates the first administrator if the user table is empty.
+func bootstrap(ctx context.Context, cfg *config.Config, st *store.Store, dev bool, log *slog.Logger, stdout io.Writer) error {
+	n, err := st.CountUsers(ctx)
+	if err != nil || n > 0 {
+		return err
+	}
+	b := cfg.Auth.BootstrapAdmin
+	switch {
+	case b.Email != "":
+		if _, err := server.CreateUser(ctx, st, cfg.Auth.PasswordMinLength, server.NewUserInput(b.Email, "Administrator", auth.RoleAdmin, b.Password)); err != nil {
+			return fmt.Errorf("bootstrap admin: %w", err)
+		}
+		log.Info("created bootstrap administrator", "email", b.Email)
+	case dev:
+		pw := auth.RandomToken(12)
+		if _, err := server.CreateUser(ctx, st, cfg.Auth.PasswordMinLength, server.NewUserInput("admin@localhost", "Administrator", auth.RoleAdmin, pw)); err != nil {
+			return err
+		}
+		fmt.Fprintf(stdout, "\n  Development admin created:\n    e-mail:   admin@localhost\n    password: %s\n\n", pw)
+	default:
+		log.Warn("no users exist yet: create one with `plenum user add -email you@example.com -role admin` or set auth.bootstrap_admin")
+	}
+	return nil
+}
+
+// sdNotify implements the systemd readiness protocol without dependencies.
+func sdNotify(state string) {
+	sock := os.Getenv("NOTIFY_SOCKET")
+	if sock == "" {
+		return
+	}
+	if strings.HasPrefix(sock, "@") {
+		sock = "\x00" + sock[1:]
+	}
+	c, err := net.DialUnix("unixgram", nil, &net.UnixAddr{Name: sock, Net: "unixgram"})
+	if err != nil {
+		return
+	}
+	defer c.Close()
+	_, _ = c.Write([]byte(state))
+}
+
+// Runtime is a fully wired server, used by serve and by tests.
+type Runtime struct {
+	Config  *config.Config
+	Store   *store.Store
+	Live    *live.Manager
+	Server  *server.Server
+	Log     *slog.Logger
+	Version string
+}
+
+// Build wires all components from a configuration.
+func Build(ctx context.Context, cfg *config.Config, version string, logOut io.Writer) (*Runtime, error) {
+	log := NewLogger(cfg.Logging, logOut)
+	if err := os.MkdirAll(cfg.Hardening.DataDir, 0o750); err != nil {
+		return nil, fmt.Errorf("data dir: %w", err)
+	}
+	secret, err := auth.LoadOrCreateSecret(cfg.Auth.SecretKey, cfg.Hardening.DataDir)
+	if err != nil {
+		return nil, fmt.Errorf("secret: %w", err)
+	}
+	st, err := openStore(ctx, cfg)
+	if err != nil {
+		return nil, err
+	}
+	tpls, err := Templates()
+	if err != nil {
+		st.Close()
+		return nil, err
+	}
+	filter := moderation.New(cfg.Moderation.ExtraWords, cfg.Moderation.AllowWords)
+	lm := live.NewManager(live.Config{
+		BroadcastInterval: cfg.Live.BroadcastInterval, HeartbeatInterval: cfg.Live.HeartbeatInterval,
+		PersistInterval: cfg.Live.PersistInterval, IdleUnloadAfter: cfg.Live.IdleUnloadAfter,
+		MaxParticipants: cfg.Live.MaxParticipants, MaxOpenTextPerSlide: cfg.Live.MaxOpenTextPerSlide,
+		MaxQuestionsPerSession: cfg.Live.MaxQuestionsPerSession, ProfanityMode: moderation.Mode(cfg.Moderation.ProfanityFilter),
+	}, st, filter, log)
+	srv := server.New(server.Deps{Config: cfg, Store: st, Live: lm, Log: log, Secret: secret, Web: web.FS(), Templates: tpls, Version: version})
+	return &Runtime{Config: cfg, Store: st, Live: lm, Server: srv, Log: log, Version: version}, nil
+}
+
+// Close releases resources (flushing pending writes first).
+func (rt *Runtime) Close() {
+	rt.Live.Close()
+	rt.Store.Close()
+}
+
+func cmdServe(args []string, version string, stdout, stderr io.Writer) error {
+	fs, cfgPath := newFlags("serve", stderr)
+	dev := fs.Bool("dev", false, "development mode: create an admin account with a random password if none exists")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	cfg, err := loadConfig(*cfgPath)
+	if err != nil {
+		return err
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+	rt, err := Build(ctx, cfg, version, stderr)
+	if err != nil {
+		return err
+	}
+	defer rt.Close()
+	if err := bootstrap(ctx, cfg, rt.Store, *dev, rt.Log, stdout); err != nil {
+		return err
+	}
+	ln, err := net.Listen("tcp", cfg.Server.Listen)
+	if err != nil {
+		return err
+	}
+	if cfg.Server.TLS.CertFile != "" {
+		cert, err := tls.LoadX509KeyPair(cfg.Server.TLS.CertFile, cfg.Server.TLS.KeyFile)
+		if err != nil {
+			ln.Close()
+			return fmt.Errorf("tls: %w", err)
+		}
+		ln = tls.NewListener(ln, &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12, NextProtos: []string{"h2", "http/1.1"}})
+	}
+	return Serve(ctx, rt, ln)
+}
+
+// Serve hardens the process and serves until ctx is cancelled.
+func Serve(ctx context.Context, rt *Runtime, ln net.Listener) error {
+	cfg := rt.Config
+	rw := []string{cfg.Hardening.DataDir, os.TempDir()}
+	if cfg.Database.Driver == "sqlite" {
+		if d := sqliteDir(cfg.Database.DSN); d != "" {
+			rw = append(rw, d)
+		}
+	}
+	rep, err := harden.Apply(harden.Options{
+		NoNewPrivs: cfg.Hardening.NoNewPrivs, DropCapabilities: cfg.Hardening.DropCapabilities,
+		Landlock: harden.Mode(cfg.Hardening.Landlock), Seccomp: harden.Mode(cfg.Hardening.Seccomp),
+		ReadOnly: cfg.Hardening.ReadOnlyPaths, ReadWrite: append(rw, cfg.Hardening.ReadWritePaths...),
+	})
+	if err != nil {
+		ln.Close()
+		return err
+	}
+	rt.Server.SetHardening(rep)
+	rt.Log.Info("sandbox", "landlock", rep.Landlock, "landlock_abi", rep.LandlockABI, "seccomp", rep.Seccomp,
+		"no_new_privs", rep.NoNewPrivs, "capabilities_dropped", rep.CapabilitiesDrop, "warnings", rep.Warnings)
+
+	baseCtx, cancelBase := context.WithCancel(context.Background())
+	defer cancelBase()
+	hs := &http.Server{
+		Handler:           rt.Server,
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       cfg.Server.ReadTimeout,
+		WriteTimeout:      cfg.Server.WriteTimeout,
+		IdleTimeout:       cfg.Server.IdleTimeout,
+		MaxHeaderBytes:    32 << 10,
+		BaseContext:       func(net.Listener) context.Context { return baseCtx },
+		ErrorLog:          slog.NewLogLogger(rt.Log.Handler(), slog.LevelWarn),
+	}
+	mctx, cancelMaint := context.WithCancel(ctx)
+	defer cancelMaint()
+	go rt.Server.RunMaintenance(mctx)
+
+	errc := make(chan error, 1)
+	go func() { errc <- hs.Serve(ln) }()
+	rt.Log.Info("plenum listening", "addr", ln.Addr().String(), "public_url", cfg.Server.PublicURL, "version", rt.Version, "database", cfg.Database.Driver)
+	sdNotify("READY=1")
+	select {
+	case err := <-errc:
+		return err
+	case <-ctx.Done():
+	}
+	sdNotify("STOPPING=1")
+	rt.Log.Info("shutting down")
+	cancelBase() // ends realtime streams so Shutdown can complete
+	sctx, cancel := context.WithTimeout(context.Background(), cfg.Server.ShutdownTimeout)
+	defer cancel()
+	if err := hs.Shutdown(sctx); err != nil {
+		rt.Log.Warn("graceful shutdown incomplete", "err", err)
+	}
+	return nil
+}
+
+func cmdMigrate(args []string, stdout, stderr io.Writer) error {
+	fs, cfgPath := newFlags("migrate", stderr)
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	cfg, err := loadConfig(*cfgPath)
+	if err != nil {
+		return err
+	}
+	st, err := openStore(context.Background(), cfg)
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	v, err := st.SchemaVersion(context.Background())
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(stdout, "database schema is at version %d\n", v)
+	return nil
+}
+
+func cmdConfig(args []string, stdout, stderr io.Writer) error {
+	if len(args) == 0 {
+		return errors.New("config: expected check or print")
+	}
+	sub := args[0]
+	fs, cfgPath := newFlags("config "+sub, stderr)
+	if err := fs.Parse(args[1:]); err != nil {
+		return err
+	}
+	cfg, err := loadConfig(*cfgPath)
+	if err != nil {
+		return err
+	}
+	switch sub {
+	case "check":
+		fmt.Fprintln(stdout, "configuration OK")
+		return nil
+	case "print":
+		return printYAML(stdout, cfg.Redacted())
+	}
+	return fmt.Errorf("config: unknown subcommand %q", sub)
+}
+
+func cmdUser(args []string, stdout, stderr io.Writer) error {
+	if len(args) == 0 {
+		return errors.New("user: expected add or list")
+	}
+	sub := args[0]
+	fs, cfgPath := newFlags("user "+sub, stderr)
+	email := fs.String("email", "", "e-mail address")
+	name := fs.String("name", "", "display name")
+	role := fs.String("role", "presenter", "role: admin, presenter or analyst")
+	pwFile := fs.String("password-file", "", "file containing the password (default: read PLENUM_PASSWORD, else generate)")
+	if err := fs.Parse(args[1:]); err != nil {
+		return err
+	}
+	cfg, err := loadConfig(*cfgPath)
+	if err != nil {
+		return err
+	}
+	ctx := context.Background()
+	st, err := openStore(ctx, cfg)
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	switch sub {
+	case "add":
+		pw := os.Getenv("PLENUM_PASSWORD")
+		generated := false
+		if *pwFile != "" {
+			b, err := os.ReadFile(*pwFile)
+			if err != nil {
+				return err
+			}
+			pw = strings.TrimSpace(string(b))
+		}
+		if pw == "" {
+			pw, generated = auth.RandomToken(15), true
+		}
+		u, err := server.CreateUser(ctx, st, cfg.Auth.PasswordMinLength, server.NewUserInput(*email, *name, *role, pw))
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(stdout, "created %s (%s)\n", u.Email, u.Role)
+		if generated {
+			fmt.Fprintf(stdout, "password: %s\n", pw)
+		}
+		return nil
+	case "list":
+		users, err := st.ListUsers(ctx)
+		if err != nil {
+			return err
+		}
+		for _, u := range users {
+			mfa := "-"
+			if u.MFAEnabled {
+				mfa = "mfa"
+			}
+			state := "active"
+			if u.Disabled {
+				state = "disabled"
+			}
+			fmt.Fprintf(stdout, "%-32s %-10s %-4s %s\n", u.Email, u.Role, mfa, state)
+		}
+		return nil
+	}
+	return fmt.Errorf("user: unknown subcommand %q", sub)
+}
+
+func cmdHealthcheck(args []string, stdout, stderr io.Writer) error {
+	fs := flag.NewFlagSet("healthcheck", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	u := fs.String("url", "http://127.0.0.1:8080/healthz", "health endpoint")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	c := &http.Client{Timeout: 3 * time.Second}
+	resp, err := c.Get(*u)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("health check returned %d", resp.StatusCode)
+	}
+	fmt.Fprintln(stdout, "ok")
+	return nil
+}

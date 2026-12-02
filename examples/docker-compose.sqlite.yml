@@ -1,0 +1,26 @@
+# Single container with SQLite. Usage:
+#   (create examples/secrets/admin_password, see secrets/README.md)
+#   docker compose -f examples/docker-compose.sqlite.yml up -d --build
+services:
+  plenum:
+    build:
+      context: ..
+      dockerfile: deploy/docker/Dockerfile
+    image: plenum:latest
+    ports: ["8080:8080"]
+    read_only: true
+    tmpfs: ["/tmp:size=64m,mode=1777"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      PLENUM_PUBLIC_URL: ${PLENUM_PUBLIC_URL:-http://localhost:8080}
+    restart: unless-stopped
+    command: ["serve", "-config", "/etc/plenum/plenum.yaml"]
+    volumes:
+      - ./docker/plenum-sqlite.yaml:/etc/plenum/plenum.yaml:ro
+      - plenum-data:/var/lib/plenum
+    secrets: [admin_password]
+secrets:
+  admin_password: {file: ./secrets/admin_password}
+volumes:
+  plenum-data:

@@ -1,0 +1,15 @@
+/bin/
+/dist/
+*.db
+*.db-wal
+*.db-shm
+/data/
+secret.key
+coverage.out
+coverage.html
+/web/node_modules/
+/web/coverage/
+/plenum
+.DS_Store
+*.test
+/tmp/
