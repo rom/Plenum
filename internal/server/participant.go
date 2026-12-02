@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"regexp"
 	"strings"
@@ -45,6 +46,29 @@ func (s *Server) sessionByCode(ctx context.Context, code string) (*live.Session,
 		return nil, store.ErrNotFound
 	}
 	return s.live.Get(ctx, p.ID)
+}
+
+// audienceSession resolves a join code for anonymous callers. Every unknown
+// code costs one token from a per-IP miss budget; once that budget is spent,
+// every code lookup from the IP gets 429 (hits and misses alike) until it
+// refills, so the code space cannot be swept and 404-vs-401 answers stop
+// being an oracle. Well-behaved participants never notice.
+func (s *Server) audienceSession(w http.ResponseWriter, r *http.Request, code string) (*live.Session, bool) {
+	ip := s.clientIP(r)
+	if s.lim.codeMiss.Exhausted(ip) {
+		w.Header().Set("Retry-After", "30")
+		writeErr(w, http.StatusTooManyRequests, "rate_limited", "too many wrong codes, please wait a moment")
+		return nil, false
+	}
+	sess, err := s.sessionByCode(r.Context(), code)
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) || errors.Is(err, live.ErrNotFound) {
+			s.lim.codeMiss.Allow(ip)
+		}
+		s.fail(w, r, err)
+		return nil, false
+	}
+	return sess, true
 }
 
 // participantID verifies the participant token (header, or query parameter
@@ -95,16 +119,15 @@ func (s *Server) handleJoin(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	sess, err := s.sessionByCode(r.Context(), in.Code)
-	if err != nil {
-		s.fail(w, r, err)
+	sess, ok := s.audienceSession(w, r, in.Code)
+	if !ok {
 		return
 	}
 	pid := ""
 	if in.Token != "" {
 		pid, _ = s.verifyParticipant(in.Token, sess.ID())
 	}
-	pid, err = sess.Join(pid, model.NewID())
+	pid, err := sess.Join(pid, model.NewID())
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -124,9 +147,8 @@ func (s *Server) handleJoin(w http.ResponseWriter, r *http.Request) {
 // withParticipant resolves code + token for participant actions.
 func (s *Server) withParticipant(h func(http.ResponseWriter, *http.Request, *live.Session, string)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		sess, err := s.sessionByCode(r.Context(), r.PathValue("code"))
-		if err != nil {
-			s.fail(w, r, err)
+		sess, ok := s.audienceSession(w, r, r.PathValue("code"))
+		if !ok {
 			return
 		}
 		pid, ok := s.participantID(r, sess.ID(), r.Method == http.MethodGet)

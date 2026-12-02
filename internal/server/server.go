@@ -48,6 +48,7 @@ type Deps struct {
 
 type limiters struct {
 	join, respond, qa, upvote, login, api, react *ratelimit.Limiter
+	codeMiss                                     *ratelimit.Limiter // nil when disabled
 }
 
 // Server implements http.Handler.
@@ -104,6 +105,9 @@ func New(d Deps) *Server {
 			react:   ratelimit.New(120, 20, keys),
 			login:   ratelimit.New(rl.LoginPerMinutePerIP, int(rl.LoginPerMinutePerIP/2)+2, keys),
 			api:     ratelimit.New(rl.APIPerMinutePerIP, int(rl.APIPerMinutePerIP/4)+20, keys),
+		}
+		if rl.CodeMissesPerMinutePerIP > 0 {
+			s.lim.codeMiss = ratelimit.New(rl.CodeMissesPerMinutePerIP, int(rl.CodeMissesPerMinutePerIP), keys)
 		}
 	}
 	s.csp = buildCSP(cfg)

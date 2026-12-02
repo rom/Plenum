@@ -91,6 +91,27 @@ func (l *Limiter) AllowN(key string, n float64) bool {
 	return true
 }
 
+// Exhausted reports whether key has less than one token left, without
+// consuming anything. Unknown keys are never exhausted.
+func (l *Limiter) Exhausted(key string) bool {
+	if l == nil {
+		return false
+	}
+	now := l.now()
+	sh := l.shard(key)
+	sh.mu.Lock()
+	defer sh.mu.Unlock()
+	b, ok := sh.buckets[key]
+	if !ok {
+		return false
+	}
+	tokens := b.tokens
+	if elapsed := now.Sub(b.last).Seconds(); elapsed > 0 {
+		tokens += elapsed * l.rate
+	}
+	return tokens < 1
+}
+
 // evict removes buckets that have refilled completely (they carry no state)
 // and, if that is not enough, an arbitrary half of the shard. Caller holds
 // sh.mu.

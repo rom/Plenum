@@ -116,6 +116,9 @@ rate_limit:
   login_per_minute_per_ip: 10
   # Operator API, per IP.
   api_per_minute_per_ip: 1200
+  # Join-code enumeration guard: unknown codes per minute per IP before all
+  # code lookups from that IP get 429. 0 disables.
+  code_misses_per_minute_per_ip: 30
 
 moderation:
   # mask (f***), block (reject with "please rephrase") or off.
