@@ -139,7 +139,13 @@ Participant details:
 
 * **Anonymity:** participants are anonymous by default. A random identifier is stored in the browser so that a reload or a flaky connection does not lose your vote, and so you cannot vote twice.
 * **Changing your answer:** you can change multiple-choice, scale and ranking answers until the presenter locks voting. Quiz answers are final.
-* **Bad connections:** on poor Wi-Fi the page reconnects automatically. Answers are retried until the server confirms them.
+* **Bad connections:** on poor Wi-Fi the page reconnects automatically, and **no answer is lost**. Every answer, question, upvote and nickname is first saved on the phone (in the browser's IndexedDB) and then sent.
+  * While an answer waits, the phone shows **"Saved on your phone"** and "It will be sent when you're back online". A small counter next to the connection indicator shows how many answers are waiting. When the server confirms, the screen changes to **"Your vote is registered"**.
+  * Saved answers are sent in order as soon as the connection returns, when the page is opened or reloaded, when the phone wakes up, and otherwise with growing pauses (1 s up to 30 s). Closing the tab or restarting the phone does not lose them: they are sent the next time the page is opened.
+  * The server recognises a resent answer, so a word-cloud entry or a question is never counted twice.
+  * An answer that can no longer be accepted is discarded with a short message such as "Your answer was not sent: the question is no longer open." This happens when the presenter has moved on, locked voting or stopped the presentation, when the quiz time ran out, or when the answer was rejected. Saved answers older than 12 hours are discarded too.
+  * In private browsing, or when the phone's storage is full, the queue lives only in the open page, and the phone says "Keep this page open until it has been sent."
+  * Emoji reactions are best-effort and are not queued.
 
 ---
 

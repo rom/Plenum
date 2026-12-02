@@ -84,6 +84,18 @@ Every response carries an `X-Request-Id` header. Use it to find the request in t
 * Send the token as `X-Participant: <token>` on every participant request.
 * The realtime stream (EventSource cannot set headers) and other `GET` endpoints also accept it as `?t=<token>`. Query strings are never logged.
 
+### Idempotency keys
+
+`POST …/respond` and `POST …/questions` accept an optional `Idempotency-Key` header. It is a client-generated id for one action: **16–64 characters of `A–Z a–z 0–9 - _`** (the web app sends 24 random characters). Use a new key for every new action, and the **same** key when you resend it.
+
+* A key the server has already accepted from the same participant is **not applied again**. The response is the original one (`200` receipt or `201` question) with the header `Idempotency-Replayed: true`. This makes a retry after a lost response safe even where several entries are allowed (word cloud, open text, Q&A).
+* Keys are scoped to the participant: the same key from another participant is a different action.
+* A malformed key, or more than one `Idempotency-Key` header, is refused with `400 invalid` (`field: "Idempotency-Key"`). It is never silently ignored.
+* Failed requests are not remembered, so a retry after `busy`, `locked` and so on is evaluated again.
+* Each session remembers its most recent keys (4096 by default, oldest forgotten first), so memory stays bounded. Word-cloud and open-text entries and Q&A questions created with a key also get an id **derived from the key** (SHA-256 of presentation, participant and key). The server therefore still recognises their retries after the key has left memory, or after a restart.
+* Without the header the endpoints behave as before. A reused key with a different body returns the original result.
+* `nickname` and question votes set a value, so they are idempotent without a key.
+
 ### Limits
 
 | Endpoint | Body limit |
@@ -233,6 +245,7 @@ Semantics:
 * Quiz answers are accepted **once** and scored at answer time.
 * Word-cloud and open-text submissions **append** until `max_entries` is reached.
 * Errors: `closed`, `not_current`, `locked`, `time_up`, `already_answered`, `limit`, `rejected`, `invalid`, `busy`, `rejoin`.
+* Send an [`Idempotency-Key`](#idempotency-keys) so that a resent answer is counted once.
 
 ### `POST /api/v1/live/{code}/nickname`
 
@@ -256,7 +269,7 @@ Response `201` (`QuestionView`):
 { "id": "…", "body": "Will slides be shared?", "status": "visible", "votes": 0, "created_at": 1796227116577 }
 ```
 
-`status` is `pending` when `qa_moderation` is on. The nickname is attached only when `anonymous` is false and the participant has set one.
+`status` is `pending` when `qa_moderation` is on. The nickname is attached only when `anonymous` is false and the participant has set one. Send an [`Idempotency-Key`](#idempotency-keys) so that a resent question is posted once.
 
 ### `POST /api/v1/live/{code}/questions/{qid}/vote`
 
@@ -284,7 +297,7 @@ An SVG QR code for `<public_url>/j/<code>`: black on white with a quiet zone, wh
 B=https://plenum.example.se
 TOK=$(curl -s -H 'Content-Type: application/json' -d '{"code":"623934"}' $B/api/v1/join | jq -r .token)
 SLIDE=$(curl -s -H "X-Participant: $TOK" $B/api/v1/live/623934/state | jq -r .slide.id)
-curl -s -H "X-Participant: $TOK" -H 'Content-Type: application/json' \
+curl -s -H "X-Participant: $TOK" -H 'Content-Type: application/json' -H "Idempotency-Key: vote-$(date +%s%N)" \
      -d "{\"slide_id\":\"$SLIDE\",\"answer\":{\"choices\":[\"b\"]}}" $B/api/v1/live/623934/respond
 ```
 

@@ -119,6 +119,44 @@ When a session is loaded, `live_state` gives the presenter position and rounds. 
 
 Sessions with no subscribers are unloaded after `idle_unload_after` (6 h).
 
+### Offline answer queue
+
+Participants on conference Wi-Fi lose connectivity for seconds or minutes, close tabs and let their phones sleep. Their answers must still count, and must count **once**.
+
+```mermaid
+sequenceDiagram
+  participant UI as Participant view
+  participant Q as Outbox (web/src/lib/outbox.ts)
+  participant DB as IndexedDB
+  participant API as POST respond / questions
+  participant S as Session
+  UI->>Q: enqueue(kind, path, body), new idempotency key
+  Q->>DB: save the queue (before sending)
+  UI-->>UI: "Saved on your phone"
+  Q->>API: Idempotency-Key: k (in order, one at a time)
+  API->>S: RespondKeyed(pid, k, …)
+  S-->>API: receipt (or the remembered one, replayed)
+  API-->>Q: 200
+  Q->>DB: remove the item
+  Q-->>UI: "Your vote is registered"
+```
+
+**Client (`web/src/lib/outbox.ts`):**
+
+* Every state-changing participant action (answers, Q&A questions, upvotes, nickname) becomes a queue item `{id, kind, path, body, slot, meta, createdAt, attempts}`. The queue never looks inside `body`, so new answer types need no changes.
+* `id` is 24 random base64url characters and is sent as `Idempotency-Key`.
+* A newer action with the same `slot` replaces an unsent older one (a changed multiple-choice answer, a toggled upvote). Word-cloud, open-text and Q&A items have no slot, so each one is kept.
+* **Storage:** the queue is stored per join code and participant (`<code>:<participant>`) in IndexedDB (database `plenum`, store `outbox`). If IndexedDB is missing or fails to open, the queue falls back to `localStorage`, and then to memory (private mode). If a write fails (quota), the queue switches to memory and the page asks the participant to keep it open. Loaded data is validated item by item. When the server assigns a new participant id, the queue moves to the new key.
+* **Flushing:** items are sent strictly in order, one at a time. A flush runs on page load (after re-joining with the stored token), when the SSE stream (re)opens, on the `online` event, when the page becomes visible, after each enqueue, and on a timer with exponential backoff and full jitter (`lib/backoff.ts`, 1 s → 30 s). A `Retry-After` header on 429 or 503 overrides the backoff.
+* **Outcomes:** network errors, 408, 429 and 5xx are retried. A 401 triggers one re-join per flush. Every other 4xx (`not_current`, `closed`, `locked`, `time_up`, `limit`, `rejected`, `invalid`, `not_found` …) can never succeed, so the item is dropped with an unobtrusive message and the queue continues with the next item. `already_answered` is treated as confirmed. Items older than 12 hours are dropped as expired. The queue holds at most 200 items.
+* Several tabs of the same participant may flush the same queue. The server's idempotency makes that harmless.
+
+**Server (`internal/live/idempotency.go`):**
+
+* Under the session mutex, `RespondKeyed` and `AskKeyed` check a bounded FIFO map from (action, participant, key) to the first result, with 4096 keys per session by default (`live.Config.MaxIdempotencyKeys`). A repeated key returns the stored receipt or question with `Idempotency-Replayed: true` and changes nothing. Only successful actions are remembered.
+* Word-cloud and open-text entries and Q&A questions created with a key get a **derived id**: `SHA-256(kind, presentation, participant, key)`, encoded like `model.NewID`. These ids are persisted, so a retry is still recognised after its key was evicted from memory or after a server restart, and the `PutEntry`/`PutQuestion` upserts stay idempotent.
+* Choice, scale and ranking answers replace the previous answer, so they are idempotent even without a key. A repeated quiz answer with the same key is replayed instead of returning `already_answered`.
+
 ## Why Server-Sent Events, not WebSockets
 
 * **Traffic is mostly one-way.** The server pushes snapshots; participants send rare, small answers. Answers use plain `POST`, which is idempotent per participant, retried by the client, and easy to rate-limit and observe.

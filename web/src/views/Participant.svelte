@@ -1,11 +1,12 @@
 <script lang="ts">
   import { onDestroy, untrack } from 'svelte';
   import { fade, fly } from 'svelte/transition';
-  import { api, ApiError, withRetry } from '../lib/api';
+  import { api, ApiError } from '../lib/api';
   import { backoffDelay } from '../lib/backoff';
   import { normalizeCode, formatCode } from '../lib/code';
   import { brandingVars, styleString } from '../lib/color';
   import { LiveStream, type ConnState } from '../lib/sse';
+  import { openQueueStore, Outbox, type QueuedAction } from '../lib/outbox';
   import { store } from '../lib/storage';
   import { isInteractive } from '../lib/slides';
   import type { Answer, JoinResponse, MyAnswers, ParticipantFrame, QuestionView, Receipt, Slide } from '../lib/types';
@@ -29,7 +30,6 @@
   let mine = $state<MyAnswers>({ nickname: '', answers: {}, entries: {}, votes: [], score: 0 });
   let conn = $state<ConnState>('connecting');
   let tab = $state<'vote' | 'qa'>('vote');
-  let busy = $state(false);
   let retrying = $state(false);
   let message = $state('');
   let confirmed = $state<Record<string, number>>(store.answered(code)); // slideID -> round
@@ -41,9 +41,16 @@
   let audienceIndex = $state(0);
   let qaText = $state('');
   let qaAnon = $state(true);
-  let qaBusy = $state(false);
   let stream: LiveStream<ParticipantFrame> | null = null;
   let joinAttempt = 0;
+  // Durable offline queue: every answer, question, upvote and nickname is
+  // saved on the phone first and sent in order with an idempotency key.
+  let queued = $state<QueuedAction[]>([]);
+  let queueDurable = $state(true);
+  let queueWaiting = $state(false);
+  let outbox: Outbox | null = null;
+  let destroyed = false;
+  const queueReady = initQueue();
 
   loadThemes();
   const headers = () => ({ 'X-Participant': token });
@@ -56,11 +63,17 @@
       token = r.token;
       store.setToken(code, r.token);
       mine = r.mine;
+      await queueReady;
+      if (store.get('pid:' + code) !== r.participant) {
+        store.set('pid:' + code, r.participant);
+        outbox?.rekey(queueKey(r.participant));
+      }
       overrideLang(r.settings.language);
       phase = 'ready';
       joinAttempt = 0;
       if (r.settings.nicknames && !store.get('nick-asked:' + code) && !hasRealNick(r.mine.nickname)) showNick = true;
       startStream();
+      flushQueue();
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) {
         phase = 'notfound';
@@ -108,7 +121,10 @@
         }
         if (f.slide?.type === 'quiz' && f.quiz?.revealed && confirmed[f.slide.id] === f.slide.round) refreshMine(2000);
       },
-      onState: (s) => (conn = s),
+      onState: (s) => {
+        conn = s;
+        if (s === 'open') flushQueue();
+      },
       poll: async () => {
         try {
           return await api.get<ParticipantFrame>(`/api/v1/live/${code}/state`, headers());
@@ -133,76 +149,141 @@
     }, Math.random() * spread);
   }
 
-  const errorMessages: Record<string, string> = {
-    locked: 'part.locked',
-    closed: 'part.waitingStart',
-    time_up: 'part.timeUp',
-    already_answered: 'part.alreadyAnswered',
-    limit: 'part.limit',
-    rejected: 'part.rejected',
-    rate_limited: 'part.slow',
-    not_current: 'part.waitingNext',
-  };
+  function queueKey(pid: string) {
+    return `${code}:${pid}`;
+  }
 
-  async function respond(slide: Slide, answer: Answer) {
-    busy = true;
-    message = '';
+  function safeIndexedDB(): IDBFactory | null {
     try {
-      const rc = await withRetry(
-        () => api.post<Receipt>(`/api/v1/live/${code}/respond`, { slide_id: slide.id, answer }, headers()),
-        { attempts: 6, onRetry: () => (retrying = true) },
-      );
-      retrying = false;
-      confirmed = { ...confirmed, [slide.id]: rc.round };
-      store.markAnswered(code, slide.id, rc.round);
-      if (slide.type === 'word_cloud' || slide.type === 'open_text') {
-        mine.entries = { ...mine.entries, [slide.id]: (slide.max_entries ?? 1) - rc.remaining };
-        pending = { ...pending, [slide.id]: !!rc.pending };
+      return typeof indexedDB === 'undefined' ? null : indexedDB;
+    } catch {
+      return null; // some private modes throw on access
+    }
+  }
+
+  async function initQueue() {
+    const qs = await openQueueStore({ indexedDB: safeIndexedDB(), localStorage: () => window.localStorage });
+    if (destroyed) return;
+    outbox = new Outbox({
+      store: qs,
+      key: queueKey(store.get('pid:' + code) ?? 'new'),
+      send: (a) => {
+        if (!token) return Promise.reject(new ApiError(0, 'network', 'not joined yet'));
+        return api.request(`/api/v1/live/${code}${a.path}`, { method: 'POST', body: a.body ?? {}, headers: { ...headers(), 'Idempotency-Key': a.id } });
+      },
+      reauth: async () => {
+        await rejoin();
+        return phase === 'ready' && !!token;
+      },
+      onAck: acknowledged,
+      onDrop: dropped,
+      onChange: syncQueue,
+    });
+    await outbox.load();
+  }
+
+  function syncQueue() {
+    if (!outbox) return;
+    queued = outbox.items.slice();
+    queueDurable = outbox.durable;
+    queueWaiting = outbox.nextRetryMs !== null;
+  }
+
+  function flushQueue() {
+    if (token && outbox && !destroyed) void outbox.flush();
+  }
+
+  type RespondMeta = { slideId: string; round: number; multi: boolean; max: number };
+
+  function acknowledged(a: QueuedAction, result: unknown) {
+    if (a.kind === 'respond') {
+      const m = a.meta as RespondMeta;
+      const rc = result as Receipt;
+      confirmed = { ...confirmed, [m.slideId]: rc.round };
+      store.markAnswered(code, m.slideId, rc.round);
+      if (m.multi) {
+        mine.entries = { ...mine.entries, [m.slideId]: m.max - rc.remaining };
+        pending = { ...pending, [m.slideId]: !!rc.pending };
       } else {
-        mine.answers = { ...mine.answers, [slide.id]: answer };
+        mine.answers = { ...mine.answers, [m.slideId]: (a.body as { answer: Answer }).answer };
       }
-      editing = null;
       app.announce = t('part.registered');
       if (navigator.vibrate) navigator.vibrate(30);
-    } catch (e) {
-      retrying = false;
-      if (e instanceof ApiError && e.status === 401) {
-        await rejoin();
+    } else if (a.kind === 'ask') {
+      message = (result as QuestionView).status === 'pending' ? t('part.askPending') : t('part.askSent');
+      app.announce = message;
+    } else if (a.kind === 'nickname') {
+      mine.nickname = (result as { nickname: string }).nickname;
+    }
+  }
+
+  const dropReasons: Record<string, string> = {
+    closed: 'queue.reasonClosed',
+    not_current: 'queue.reasonClosed',
+    not_found: 'queue.reasonClosed',
+    qa_disabled: 'queue.reasonClosed',
+    locked: 'queue.reasonLocked',
+    time_up: 'queue.reasonTimeUp',
+    limit: 'queue.reasonLimit',
+    rejected: 'queue.reasonRejected',
+    expired: 'queue.reasonExpired',
+  };
+
+  function dropped(a: QueuedAction, reason: string) {
+    const why = t(dropReasons[reason] ?? 'queue.reasonInvalid');
+    if (a.kind === 'respond') {
+      const m = a.meta as RespondMeta;
+      if (reason === 'already_answered') {
+        confirmed = { ...confirmed, [m.slideId]: m.round };
         return;
       }
-      const key = e instanceof ApiError ? errorMessages[e.code] : undefined;
-      message = key ? t(key) : t('part.error');
-      if (e instanceof ApiError && e.code === 'already_answered') confirmed = { ...confirmed, [slide.id]: slide.round ?? 0 };
-    } finally {
-      busy = false;
+      message = t('queue.notSent', { reason: why });
+    } else if (a.kind === 'ask') {
+      message = t('queue.questionNotSent', { reason: why });
+    } else if (a.kind === 'vote') {
+      const { id, on } = a.meta as { id: string; on: boolean };
+      mine.votes = on ? mine.votes.filter((v) => v !== id) : mine.votes.includes(id) ? mine.votes : [...mine.votes, id];
+      return;
+    } else if (a.kind === 'nickname') {
+      if (reason === 'rejected') {
+        showNick = true;
+        message = t('part.rejected');
+      }
+      return;
     }
+    app.announce = message;
   }
 
-  async function ask(e: SubmitEvent) {
+  /** Queues an action; false (and a message) when the queue is full or not ready. */
+  function queue(kind: QueuedAction['kind'], path: string, body: unknown, opts: { slot?: string; meta?: Record<string, unknown> } = {}) {
+    if (outbox?.enqueue(kind, path, body, opts)) return true;
+    message = t('part.error');
+    return false;
+  }
+
+  function respond(slide: Slide, answer: Answer) {
+    message = '';
+    const multi = slide.type === 'word_cloud' || slide.type === 'open_text';
+    const meta: RespondMeta = { slideId: slide.id, round: slide.round ?? 0, multi, max: slide.max_entries ?? 1 };
+    // A changed answer replaces an unsent one; word-cloud and open-text
+    // entries add up, so each is its own action.
+    if (!queue('respond', '/respond', { slide_id: slide.id, answer }, { slot: multi ? undefined : 'respond:' + slide.id, meta })) return;
+    editing = null;
+    app.announce = t('queue.saved');
+  }
+
+  function ask(e: SubmitEvent) {
     e.preventDefault();
     if (!qaText.trim()) return;
-    qaBusy = true;
-    try {
-      const q = await withRetry(() => api.post<QuestionView>(`/api/v1/live/${code}/questions`, { text: qaText, anonymous: qaAnon }, headers()), { attempts: 4 });
-      qaText = '';
-      message = q.status === 'pending' ? t('part.askPending') : t('part.askSent');
-      app.announce = message;
-    } catch (err) {
-      const key = err instanceof ApiError ? errorMessages[err.code] : undefined;
-      message = key ? t(key) : t('part.error');
-    } finally {
-      qaBusy = false;
-    }
+    if (!queue('ask', '/questions', { text: qaText, anonymous: qaAnon })) return;
+    qaText = '';
+    message = online && conn === 'open' ? t('part.sending') : t('queue.questionSaved');
+    app.announce = message;
   }
 
-  async function vote(id: string, on: boolean) {
-    const before = mine.votes;
-    mine.votes = on ? [...before, id] : before.filter((v) => v !== id);
-    try {
-      await withRetry(() => api.post(`/api/v1/live/${code}/questions/${id}/vote`, { on }, headers()), { attempts: 4 });
-    } catch {
-      mine.votes = before;
-    }
+  function vote(id: string, on: boolean) {
+    mine.votes = on ? [...mine.votes, id] : mine.votes.filter((v) => v !== id);
+    queue('vote', `/questions/${encodeURIComponent(id)}/vote`, { on }, { slot: 'vote:' + id, meta: { id, on } });
   }
 
   async function react(kind: string) {
@@ -213,30 +294,33 @@
     }
   }
 
-  async function saveNick(e?: SubmitEvent) {
+  function saveNick(e?: SubmitEvent) {
     e?.preventDefault();
     store.set('nick-asked:' + code, '1');
     showNick = false;
     if (!nick.trim()) return;
-    try {
-      const r = await api.post<{ nickname: string }>(`/api/v1/live/${code}/nickname`, { nickname: nick }, headers());
-      mine.nickname = r.nickname;
-    } catch (err) {
-      if (err instanceof ApiError && err.code === 'rejected') {
-        showNick = true;
-        message = t('part.rejected');
-      }
-    }
+    mine.nickname = nick.trim();
+    queue('nickname', '/nickname', { nickname: nick }, { slot: 'nickname' });
   }
 
-  const onOnline = () => (online = true);
+  const onOnline = () => {
+    online = true;
+    flushQueue();
+  };
   const onOffline = () => (online = false);
+  const onVisible = () => {
+    if (document.visibilityState === 'visible') flushQueue();
+  };
   window.addEventListener('online', onOnline);
   window.addEventListener('offline', onOffline);
+  document.addEventListener('visibilitychange', onVisible);
 
   if (code) join();
 
   onDestroy(() => {
+    destroyed = true;
+    outbox?.stop();
+    document.removeEventListener('visibilitychange', onVisible);
     stream?.stop();
     clearTimeout(mineTimer);
     window.removeEventListener('online', onOnline);
@@ -247,7 +331,16 @@
   const settings = $derived(frame?.settings);
   const slide = $derived(frame?.slide);
   const vars = $derived(settings ? styleString(brandingVars(settings.primary_color, settings.accent_color)) : '');
-  const answeredNow = (s: Slide | undefined) => !!s && confirmed[s.id] === (s.round ?? 0);
+  /** Answers saved on the phone but not yet acknowledged, per slide. */
+  const queuedFor = (s: Slide) => queued.filter((a) => a.kind === 'respond' && (a.meta as RespondMeta | undefined)?.slideId === s.id && (a.meta as RespondMeta).round === (s.round ?? 0));
+  const isQueued = (s: Slide | undefined) => !!s && queuedFor(s).length > 0;
+  const answeredNow = (s: Slide | undefined) => !!s && (confirmed[s.id] === (s.round ?? 0) || isQueued(s));
+  const previousAnswer = (s: Slide): Answer | undefined => {
+    const q = queuedFor(s).at(-1);
+    return q && !(q.meta as RespondMeta).multi ? (q.body as { answer: Answer }).answer : mine.answers[s.id];
+  };
+  const sendingNow = $derived(online && conn === 'open');
+  const queuedAnswers = $derived(queued.filter((a) => a.kind === 'respond').length);
   const audienceSlides = $derived(frame?.slides ?? []);
   const curAudience = $derived(audienceSlides[Math.min(audienceIndex, Math.max(0, audienceSlides.length - 1))]);
   const doneCount = $derived(audienceSlides.filter((s) => answeredNow(s)).length);
@@ -258,7 +351,7 @@
     ['wow', '😮'],
     ['clap', '👏'],
   ];
-  const remainingFor = (s: Slide) => Math.max(0, (s.max_entries ?? 1) - (mine.entries[s.id] ?? 0));
+  const remainingFor = (s: Slide) => Math.max(0, (s.max_entries ?? 1) - (mine.entries[s.id] ?? 0) - queuedFor(s).length);
   const quizResult = $derived.by(() => {
     if (!slide || slide.type !== 'quiz' || !frame?.quiz?.revealed || !slide.correct) return null;
     const my = mine.answers[slide.id]?.choices?.[0];
@@ -271,11 +364,21 @@
   {@const done = answeredNow(s)}
   {@const multiEntry = s.type === 'word_cloud' || s.type === 'open_text'}
   {#if done && editing !== s.id && !(multiEntry && remainingFor(s) > 0 && editing === s.id)}
+    {@const saved = isQueued(s)}
     <div class="confirm" in:fly={{ y: 20, duration: 350 }}>
-      <div class="tick" aria-hidden="true"><Icon name="check" size={46} /></div>
-      <h2>{t('part.registered')}</h2>
-      {#if pending[s.id]}<p class="muted">{t('part.pending')}</p>{/if}
-      {#if s.type === 'quiz'}
+      {#if saved}
+        <div class="tick saved" aria-hidden="true"><Icon name="upload" size={40} /></div>
+        <h2>{t('queue.saved')}</h2>
+        <p class="muted">{sendingNow ? t('part.sending') : t('queue.willSend')}</p>
+        {#if !queueDurable}<p class="muted">{t('queue.keepOpen')}</p>{/if}
+      {:else}
+        <div class="tick" aria-hidden="true"><Icon name="check" size={46} /></div>
+        <h2>{t('part.registered')}</h2>
+      {/if}
+      {#if pending[s.id] && !saved}<p class="muted">{t('part.pending')}</p>{/if}
+      {#if saved}
+        <!-- the outcome is shown once the server acknowledges -->
+      {:else if s.type === 'quiz'}
         {#if quizResult === 'right'}<p class="verdict right">{t('part.correct')} 🎉</p>{:else if quizResult === 'wrong'}<p class="verdict wrong">{t('part.wrong')}</p>{/if}
         {#if quizResult && mine.score}<p class="score">{t('part.yourScore', { score: mine.score })}</p>{/if}
       {:else if frame?.settings.pace !== 'audience'}
@@ -298,7 +401,7 @@
     <div class="confirm"><div class="tick lock" aria-hidden="true"><Icon name="timer" size={40} /></div><h2>{t('part.timeUp')}</h2><p class="waiting">{t('part.waitingNext')}</p></div>
   {:else}
     {#key s.id + ':' + (s.round ?? 0)}
-      <AnswerForm slide={s} previous={mine.answers[s.id]} remaining={multiEntry ? remainingFor(s) : undefined} {busy} onsubmit={(a) => respond(s, a)} />
+      <AnswerForm slide={s} previous={previousAnswer(s)} remaining={multiEntry ? remainingFor(s) : undefined} onsubmit={(a) => respond(s, a)} />
     {/key}
   {/if}
 {/snippet}
@@ -318,14 +421,17 @@
         <span class="muted">{formatCode(code)}</span>
       </div>
     </div>
-    <div class="conn {conn}" role="status" aria-label={conn === 'open' ? t('conn.live') : conn === 'polling' ? t('conn.polling') : t('conn.reconnecting')}>
+    <div class="conn {conn}" role="status" aria-label={(conn === 'open' ? t('conn.live') : conn === 'polling' ? t('conn.polling') : t('conn.reconnecting')) + (queued.length ? ' — ' + t('queue.waiting', { count: queued.length }) : '')}>
       <Icon name={online ? 'wifi' : 'wifi-off'} size={18} />
       <span>{conn === 'open' ? t('conn.live') : conn === 'polling' ? t('conn.polling') : conn === 'connecting' ? t('conn.connecting') : t('conn.reconnecting')}</span>
+      {#if queued.length}<span class="qcount" title={t('queue.waiting', { count: queued.length })}><Icon name="upload" size={14} />{queued.length}</span>{/if}
     </div>
   </header>
 
-  {#if !online || retrying}
-    <div class="banner" role="status" transition:fade>{online ? t('part.retrying') : t('part.offline')}</div>
+  {#if !online || retrying || (queueWaiting && queued.length)}
+    <div class="banner" role="status" transition:fade>
+      {!online ? t('part.offline') : queueWaiting && queued.length ? t('queue.waiting', { count: queued.length }) : t('part.retrying')}
+    </div>
   {/if}
 
   {#if settings?.qa_enabled && phase === 'ready' && frame?.active}
@@ -346,7 +452,10 @@
     {:else if phase === 'error'}
       <div class="state"><h1>{message}</h1><button class="btn primary big" onclick={join}>{t('common.retry')}</button></div>
     {:else if phase === 'joining' || !frame}
-      <div class="state" aria-busy="true"><span class="spinner big-spin"></span><p>{t('part.joining')}</p></div>
+      <div class="state" aria-busy="true">
+        <span class="spinner big-spin"></span><p>{t('part.joining')}</p>
+        {#if queuedAnswers}<p class="muted" role="status">{t('queue.savedCount', { count: queuedAnswers })}</p>{/if}
+      </div>
     {:else if tab === 'qa' && settings?.qa_enabled}
       <section class="qa-section" aria-labelledby="qa-h">
         <h1 id="qa-h" class="qtitle">{slide?.type === 'qa' ? slide.title : t('part.ask')}</h1>
@@ -356,7 +465,7 @@
           <div class="row">
             <label class="check"><input type="checkbox" bind:checked={qaAnon} />{t('part.askAnon')}</label>
             <span class="spacer"></span>
-            <button class="btn primary big" type="submit" disabled={!qaText.trim() || qaBusy}><Icon name="send" />{t('part.submit')}</button>
+            <button class="btn primary big" type="submit" disabled={!qaText.trim()}><Icon name="send" />{t('part.submit')}</button>
           </div>
         </form>
         {#if message}<p class="msg" role="status">{message}</p>{/if}
@@ -485,6 +594,8 @@
   .confirm h2 { margin: 0.3rem 0 0; font-size: 1.5rem; }
   .confirm p { margin: 0; }
   .tick { width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; background: var(--success); color: var(--surface); animation: pop 0.55s var(--ease) both; box-shadow: 0 10px 30px color-mix(in srgb, var(--success) 40%, transparent); }
+  .tick.saved { background: var(--surface-3); color: var(--text); box-shadow: none; animation: none; }
+  .qcount { display: inline-flex; align-items: center; gap: 0.15rem; margin-inline-start: 0.2rem; padding-inline-start: 0.4rem; border-inline-start: 1px solid currentColor; color: var(--text); }
   .tick.lock { background: var(--surface-3); color: var(--text); box-shadow: none; }
   .verdict { font-size: 1.4rem; font-weight: 800; }
   .verdict.right { color: var(--success); }

@@ -89,6 +89,7 @@ type Session struct {
 	stateDirty   bool
 	lastActivity time.Time
 	discarded    bool
+	idem         idemCache
 }
 
 func newSession(m *Manager, p *model.Presentation) *Session {
@@ -97,6 +98,7 @@ func newSession(m *Manager, p *model.Presentation) *Session {
 		slides: map[string]*slideData{}, participants: map[string]*participant{},
 		questions: map[string]*question{}, subs: map[*Subscriber]struct{}{},
 		reactions: map[string]int{}, lastActivity: m.now(), version: 1,
+		idem: idemCache{max: m.cfg.IdempotencyKeys()},
 	}
 }
 
