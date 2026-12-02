@@ -81,8 +81,13 @@ type Receipt struct {
 
 // Respond records an answer from participant pid.
 func (s *Session) Respond(pid, slideID string, raw model.Answer) (*Receipt, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	rc, _, err := s.RespondKeyed(pid, "", slideID, raw)
+	return rc, err
+}
+
+// respond records an answer. A non-empty key derives stable entry ids.
+// Caller holds s.mu.
+func (s *Session) respond(pid, slideID string, raw model.Answer, key string) (*Receipt, error) {
 	if _, ok := s.participants[pid]; !ok {
 		return nil, ErrNotParticipant
 	}
@@ -128,7 +133,7 @@ func (s *Session) Respond(pid, slideID string, raw model.Answer) (*Receipt, erro
 		mode := s.filterMode()
 		entries := make([]*store.Entry, 0, len(bodies))
 		pending := s.pres.Settings.TextModeration
-		for _, b := range bodies {
+		for i, b := range bodies {
 			status := store.StatusVisible
 			if pending {
 				status = store.StatusPending
@@ -142,7 +147,7 @@ func (s *Session) Respond(pid, slideID string, raw model.Answer) (*Receipt, erro
 				// moderator but never show it.
 				status = store.StatusHidden
 			}
-			entries = append(entries, &store.Entry{ID: model.NewID(), PresentationID: s.pres.ID, SlideID: sl.ID,
+			entries = append(entries, &store.Entry{ID: s.entryID(pid, key, i), PresentationID: s.pres.ID, SlideID: sl.ID,
 				Round: d.round, ParticipantID: pid, Body: out, Status: status, CreatedAt: now})
 		}
 		for _, e := range entries {
@@ -223,8 +228,13 @@ func (s *Session) Mine(pid string) (*MyAnswers, error) {
 
 // Ask submits a Q&A question.
 func (s *Session) Ask(pid, text string, anonymous bool) (*QuestionView, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	q, _, err := s.AskKeyed(pid, "", text, anonymous)
+	return q, err
+}
+
+// ask submits a question. A non-empty key derives a stable question id.
+// Caller holds s.mu.
+func (s *Session) ask(pid, text string, anonymous bool, key string) (*QuestionView, error) {
 	p, ok := s.participants[pid]
 	if !ok {
 		return nil, ErrNotParticipant
@@ -251,7 +261,7 @@ func (s *Session) Ask(pid, text string, anonymous bool) (*QuestionView, error) {
 	if !anonymous && p.nickname != "" {
 		nick = p.nickname
 	}
-	q := store.Question{ID: model.NewID(), PresentationID: s.pres.ID, ParticipantID: pid, Nickname: nick,
+	q := store.Question{ID: s.questionID(pid, key), PresentationID: s.pres.ID, ParticipantID: pid, Nickname: nick,
 		Body: out, Status: status, CreatedAt: s.m.now().UnixMilli()}
 	if !s.m.w.enqueue(store.PutQuestion{Q: q}) {
 		return nil, ErrBusy

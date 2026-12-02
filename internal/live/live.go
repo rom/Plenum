@@ -44,6 +44,9 @@ type Config struct {
 	MaxQuestionsPerSession int
 	ProfanityMode          moderation.Mode
 	QueueCapacity          int
+	// MaxIdempotencyKeys bounds the client action keys remembered per
+	// session (default DefaultIdempotencyKeys).
+	MaxIdempotencyKeys int
 }
 
 // Errors returned to participants. Their messages are safe to show.
