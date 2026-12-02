@@ -6,6 +6,11 @@
   import RankingResults from './RankingResults.svelte';
   import OpenTextWall from './OpenTextWall.svelte';
   import Leaderboard from './Leaderboard.svelte';
+  import PointsResults from './PointsResults.svelte';
+  import NumberResults from './NumberResults.svelte';
+  import MatrixResults from './MatrixResults.svelte';
+  import PinResults from './PinResults.svelte';
+  import FormResults from './FormResults.svelte';
 
   let {
     slide,
@@ -43,5 +48,15 @@
     <OpenTextWall {entries} layout={slide.layout || 'cards'} {size} {moderate} max={size === 'sm' ? 6 : 60} />
   {:else if slide.type === 'leaderboard'}
     <Leaderboard entries={results.leaderboard ?? []} {lang} {size} celebrate={size === 'lg'} />
+  {:else if slide.type === 'points' && results.points}
+    <PointsResults points={results.points} budget={slide.budget} {lang} {size} />
+  {:else if slide.type === 'number' && results.number}
+    <NumberResults result={results.number} unit={slide.unit} step={slide.step} {lang} {size} showCorrect={revealed} />
+  {:else if slide.type === 'matrix' && results.matrix}
+    <MatrixResults items={results.matrix} xLabel={slide.x_label} yLabel={slide.y_label} quadrants={slide.quadrants} {lang} {size} />
+  {:else if slide.type === 'pin'}
+    <PinResults pins={results.pins} heat={results.heat} image={slide.image} alt={slide.title} {size} />
+  {:else if slide.type === 'form' && results.fields}
+    <FormResults fields={results.fields} respondents={results.respondents} moderated={results.moderated} {audience} {lang} {size} />
   {/if}
 {/if}

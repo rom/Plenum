@@ -3,7 +3,7 @@
   import { flip } from 'svelte/animate';
   import { api, ApiError } from '../lib/api';
   import type { Option, Presentation, Settings, Slide, SlideType } from '../lib/types';
-  import { convertSlide, duplicateSlide, localID, move, newSlide, slideProblems, slideTypes, typeIcon, isInteractive } from '../lib/slides';
+  import { convertSlide, duplicateSlide, hasOptionList, localID, move, newSlide, parseNumber, slideProblems, slideTypes, typeIcon, isInteractive } from '../lib/slides';
   import { sampleResults } from '../lib/sample';
   import { brandingVars, styleString } from '../lib/color';
   import { languageNames, supported } from '../lib/i18n';
@@ -13,6 +13,7 @@
   import Shell from '../components/Shell.svelte';
   import SlideStage from '../components/SlideStage.svelte';
   import AnswerForm from '../components/AnswerForm.svelte';
+  import FormFieldsEditor from '../components/FormFieldsEditor.svelte';
   import Icon from '../components/Icon.svelte';
 
   let { id }: { id: string } = $props();
@@ -212,6 +213,9 @@
     const v = parseInt((e.currentTarget as HTMLInputElement).value, 10);
     return Number.isFinite(v) ? v : 0;
   }
+  function floatInput(e: Event): number | undefined {
+    return parseNumber((e.currentTarget as HTMLInputElement).value);
+  }
 
   const fonts = ['inter', 'atkinson', 'fraunces', 'space', 'system', 'mono'];
   const frames = ['none', 'rounded', 'card', 'polaroid', 'neon', 'glass'];
@@ -358,9 +362,9 @@
                 <label class="field"><span>{t('editor.body')}</span><textarea rows="5" bind:value={slide.body} oninput={changed} maxlength="4000"></textarea></label>
               {/if}
 
-              {#if ['multiple_choice', 'quiz', 'ranking', 'scale'].includes(slide.type)}
+              {#if hasOptionList(slide.type)}
                 <fieldset class="opts">
-                  <legend>{slide.type === 'scale' ? t('editor.statements') : t('editor.options')}</legend>
+                  <legend>{slide.type === 'scale' ? t('editor.statements') : slide.type === 'matrix' ? t('editor.items') : t('editor.options')}</legend>
                   {#each slide.options ?? [] as o, i (o.id)}
                     <div class="opt" animate:flip={{ duration: 180 }}>
                       {#if slide.type === 'quiz'}
@@ -403,6 +407,44 @@
                   <label class="field"><span>{t('editor.minLabel')}</span><input bind:value={slide.min_label} oninput={changed} maxlength="200" /></label>
                   <label class="field"><span>{t('editor.maxLabel')}</span><input bind:value={slide.max_label} oninput={changed} maxlength="200" /></label>
                 </div>
+              {/if}
+              {#if slide.type === 'points'}
+                <label class="field small"><span>{t('editor.budget')}</span><input type="number" min="10" max="1000" step="10" value={slide.budget ?? 100} oninput={(e) => { slide.budget = numberInput(e); changed(); }} /></label>
+              {/if}
+              {#if slide.type === 'number'}
+                <div class="grid2">
+                  <label class="field"><span>{t('editor.minValue')}</span><input type="number" step="any" value={slide.min_value ?? 0} oninput={(e) => { slide.min_value = floatInput(e) ?? 0; changed(); }} /></label>
+                  <label class="field"><span>{t('editor.maxValue')}</span><input type="number" step="any" value={slide.max_value ?? 100} oninput={(e) => { slide.max_value = floatInput(e) ?? 0; changed(); }} /></label>
+                  <label class="field"><span>{t('editor.step')}</span><input type="number" step="any" min="0" value={slide.step ?? 1} oninput={(e) => { slide.step = floatInput(e); changed(); }} /></label>
+                  <label class="field"><span>{t('editor.unit')}</span><input bind:value={slide.unit} oninput={changed} maxlength="32" /></label>
+                </div>
+                <label class="field"><span>{t('editor.correctValue')} <small class="muted">({t('common.optional')})</small></span>
+                  <input type="number" step="any" value={slide.correct_value ?? ''} oninput={(e) => { slide.correct_value = floatInput(e); changed(); }} />
+                  <small class="hint">{t('editor.correctValueHint')}</small>
+                </label>
+              {/if}
+              {#if slide.type === 'matrix'}
+                <div class="grid2">
+                  <label class="field"><span>{t('editor.xLabel')}</span><input bind:value={slide.x_label} oninput={changed} maxlength="200" /></label>
+                  <label class="field"><span>{t('editor.yLabel')}</span><input bind:value={slide.y_label} oninput={changed} maxlength="200" /></label>
+                </div>
+                <fieldset class="group">
+                  <legend>{t('editor.quadrants')}</legend>
+                  <div class="grid2">
+                    {#each [0, 1, 2, 3] as q (q)}
+                      <label class="field"><span>{t('editor.quadrant.' + q)}</span>
+                        <input value={slide.quadrants?.[q] ?? ''} maxlength="200" oninput={(e) => { const qs = [0, 1, 2, 3].map((k) => slide.quadrants?.[k] ?? ''); qs[q] = (e.currentTarget as HTMLInputElement).value; slide.quadrants = qs; changed(); }} />
+                      </label>
+                    {/each}
+                  </div>
+                </fieldset>
+              {/if}
+              {#if slide.type === 'pin'}
+                <label class="field small"><span>{t('editor.maxPins')}</span><input type="number" min="1" max="10" value={slide.max_pins ?? 1} oninput={(e) => { slide.max_pins = numberInput(e); changed(); }} /></label>
+                <p class="hint">{t('editor.pinImageHint')}</p>
+              {/if}
+              {#if slide.type === 'form'}
+                <FormFieldsEditor {slide} {changed} />
               {/if}
               {#if slide.type === 'word_cloud' || slide.type === 'open_text'}
                 <div class="grid2">

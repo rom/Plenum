@@ -380,7 +380,7 @@
           {#key curAudience.id}
             <h1 class="qtitle" in:fly={{ x: 30, duration: 300 }}>{curAudience.title}</h1>
             {#if curAudience.body}<p class="qbody">{curAudience.body}</p>{/if}
-            {#if curAudience.image}<img class="qimg" src={curAudience.image} alt="" />{/if}
+            {#if curAudience.image && curAudience.type !== 'pin'}<img class="qimg" src={curAudience.image} alt="" />{/if}
             {@render answering(curAudience)}
           {/key}
           <div class="row nav">
@@ -401,7 +401,7 @@
             {/if}
           </div>
           {#if slide.body && slide.type !== 'content'}<p class="qbody">{slide.body}</p>{/if}
-          {#if slide.image}<img class="qimg" src={slide.image} alt="" />{/if}
+          {#if slide.image && slide.type !== 'pin'}<img class="qimg" src={slide.image} alt="" />{/if}
 
           {#if isInteractive(slide.type)}
             {@render answering(slide)}
@@ -409,7 +409,7 @@
             {#if frame.results && frame.results_visible && (answeredNow(slide) || frame.locked)}
               <div class="phone-results" aria-label={t('part.results')}>
                 <h2 class="h-small">{t('part.results')}</h2>
-                <ResultsView {slide} results={frame.results} size="sm" lang={lang()} revealed={!!frame.quiz?.revealed} />
+                <ResultsView {slide} results={frame.results} size="sm" lang={lang()} revealed={!!frame.quiz?.revealed || slide.correct_value !== undefined} />
               </div>
             {/if}
           {:else if slide.type === 'content'}

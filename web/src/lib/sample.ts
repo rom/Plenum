@@ -47,6 +47,62 @@ export function sampleResults(s: Slide): Results {
           .map((o, i) => ({ id: o.id, label: o.label || '…', score: n(i, 40) / 10, avg_position: 1 + (i % opts.length), count: 24 }))
           .sort((a, b) => b.score - a.score),
       };
+    case 'points': {
+      const budget = s.budget ?? 100;
+      const raw = opts.map((_, i) => n(i, 9));
+      const sum = raw.reduce((a, b) => a + b, 0) || 1;
+      return {
+        ...base,
+        points: opts
+          .map((o, i) => {
+            const average = Math.round((raw[i] / sum) * budget * 10) / 10;
+            return { id: o.id, label: o.label || '…', average, total: Math.round(average * 24), count: 12 + n(i, 12) };
+          })
+          .sort((a, b) => b.total - a.total),
+      };
+    }
+    case 'number': {
+      const lo = s.min_value ?? 0;
+      const hi = s.max_value ?? 100;
+      const step = (hi - lo) / 8;
+      const bins = Array.from({ length: 8 }, (_, i) => ({ from: lo + i * step, to: lo + (i + 1) * step, count: [1, 2, 4, 6, 5, 3, 2, 1][i] }));
+      return { ...base, number: { count: 24, mean: lo + (hi - lo) * 0.48, median: lo + (hi - lo) / 2, min: lo + step / 2, max: hi - step / 2, bins, correct: s.correct_value } };
+    }
+    case 'matrix':
+      return { ...base, matrix: opts.map((o, i) => ({ id: o.id, label: o.label || '…', x: n(i, 9) + 0.5, y: n(i + 5, 9) + 0.5, count: 24 })) };
+    case 'pin': {
+      const pins = Array.from({ length: 24 }, (_, i) => ({ x: 0.2 + (n(i, 60) / 100), y: 0.15 + (n(i + 7, 70) / 100) }));
+      const heat = Array.from({ length: 400 }, () => 0);
+      for (const p of pins) heat[Math.min(19, Math.floor(p.y * 20)) * 20 + Math.min(19, Math.floor(p.x * 20))]++;
+      return { ...base, pins, heat };
+    }
+    case 'form':
+      return {
+        ...base,
+        fields: (s.fields ?? []).map((f, i) => {
+          const r = { id: f.id, label: f.label || '…', kind: f.kind, count: 20 + n(i, 4) };
+          const opt = (ids: string[], labels: string[]) => {
+            const counts = ids.map((_, k) => n(i * 3 + k, 9));
+            const total = counts.reduce((a, b) => a + b, 0) || 1;
+            return ids.map((id, k) => ({ id, label: labels[k], count: counts[k], percent: Math.round((counts[k] / total) * 1000) / 10 }));
+          };
+          switch (f.kind) {
+            case 'single_choice':
+            case 'multi_choice':
+              return { ...r, options: opt((f.options ?? []).map((o) => o.id), (f.options ?? []).map((o) => o.label || '…')) };
+            case 'checkbox':
+              return { ...r, options: opt(['true', 'false'], ['yes', 'no']) };
+            case 'rating':
+              return { ...r, options: opt(['1', '2', '3', '4', '5'], ['1', '2', '3', '4', '5']), stats: { min: 1, max: 5, average: 3.8 } };
+            case 'number':
+              return { ...r, stats: { min: f.min ?? 1, max: f.max ?? 42, average: 17.5 } };
+            case 'email':
+              return { ...r, hidden: true };
+            default:
+              return { ...r, texts: ['Looking forward to it', 'Great idea', 'Count me in'] };
+          }
+        }),
+      };
     case 'leaderboard':
       return { ...base, leaderboard: ['Swift Otter', 'Brave Lynx', 'Calm Puffin', 'Lucky Moose', 'Witty Fox'].map((nm, i) => ({ rank: i + 1, nickname: nm, score: 4200 - i * 650 })) };
     default:

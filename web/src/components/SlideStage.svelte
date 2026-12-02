@@ -97,7 +97,7 @@
         {/if}
       </header>
       <div class="main">
-        {#if slide.image && layout === 'split'}<img src={slide.image} alt="" class="img side" />{/if}
+        {#if slide.image && layout === 'split' && slide.type !== 'pin'}<img src={slide.image} alt="" class="img side" />{/if}
         <div class="res">
           {#if slide.type === 'qa'}
             <QAList questions={visibleQs} size="lg" max={preview ? 3 : 8} />
@@ -113,7 +113,7 @@
             </div>
           {/if}
         </div>
-        {#if slide.image && layout !== 'split'}<img src={slide.image} alt="" class="img corner" />{/if}
+        {#if slide.image && layout !== 'split' && slide.type !== 'pin'}<img src={slide.image} alt="" class="img corner" />{/if}
       </div>
       {#if isInteractive(slide.type) && showResults}
         <div class="foot"><Icon name="users" size={18} /> {t('screen.votes', { count: results?.respondents ?? respondents })}</div>
