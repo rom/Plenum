@@ -168,10 +168,9 @@ func clonePres(p *model.Presentation) *model.Presentation {
 	b, _ := json.Marshal(p)
 	var c model.Presentation
 	_ = json.Unmarshal(b, &c)
-	// Fresh ids so two copies never share slide ids.
-	for i := range c.Slides {
-		c.Slides[i].ID = ""
-	}
+	// Slide ids only need to be unique within a presentation (all stored
+	// results are keyed by presentation id too), so copies keep them; this
+	// makes exported documents round-trip exactly.
 	return &c
 }
 

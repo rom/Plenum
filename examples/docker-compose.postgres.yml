@@ -1,0 +1,45 @@
+# Plenum + PostgreSQL 16. Usage: see secrets/README.md, then
+#   docker compose -f examples/docker-compose.postgres.yml up -d --build
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: plenum
+      POSTGRES_USER: plenum
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets: [db_password]
+    volumes: [pg-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U plenum -d plenum"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+  plenum:
+    build:
+      context: ..
+      dockerfile: deploy/docker/Dockerfile
+    image: plenum:latest
+    ports: ["8080:8080"]
+    read_only: true
+    tmpfs: ["/tmp:size=64m,mode=1777"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      PLENUM_PUBLIC_URL: ${PLENUM_PUBLIC_URL:-http://localhost:8080}
+    restart: unless-stopped
+    command: ["serve", "-config", "/etc/plenum/plenum.yaml"]
+    depends_on:
+      db: {condition: service_healthy}
+    volumes:
+      - ./docker/plenum-postgres.yaml:/etc/plenum/plenum.yaml:ro
+      - plenum-data:/var/lib/plenum
+    secrets: [admin_password, db_dsn]
+secrets:
+  admin_password: {file: ./secrets/admin_password}
+  db_password: {file: ./secrets/db_password}
+  db_dsn: {file: ./secrets/db_dsn}
+volumes:
+  pg-data:
+  plenum-data:

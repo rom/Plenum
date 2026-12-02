@@ -1,0 +1,38 @@
+# Format: <flag|clean><TAB><text>
+# Lines that must be flagged.
+flag	fuck this
+flag	FUCK
+flag	f.u.c.k
+flag	f u c k you
+flag	sh1t happens
+flag	$h!t
+flag	you motherfucker
+flag	fuuuuuck
+flag	jävla skit
+flag	din fitta
+flag	vittu mitä
+flag	perkele
+flag	faen heller
+flag	for fanden
+flag	ｆｕｃｋ
+flag	bullshit
+flag	fuckyou
+# Lines that must not be flagged (Scunthorpe problem, Nordic words).
+clean	Scunthorpe United
+clean	class assessment
+clean	kukka on kaunis
+clean	fitting the pieces together
+clean	pikant sås
+clean	I am a big fan of this
+clean	cocktail party
+clean	Grape juice
+clean	shiitake mushrooms
+clean	Hej och välkomna
+clean	Tack för idag
+clean	Kiitos paljon
+clean	Takk for i dag
+clean	Mange tak
+clean	pass the assessment
+clean	MongoDB and Postgres
+clean	history of the 20th century
+clean	skitbra föreläsning

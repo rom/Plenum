@@ -1,0 +1,67 @@
+# Roadmap
+
+Principle: keep the niche of privacy-first, self-hosted interaction for the Nordic public sector, education and regulated organisations, while closing the gaps that matter most in everyday use. Each release keeps a single binary, the security posture and the ≥ 90 % test coverage floor.
+
+## v0.1 — MVP (done)
+
+See [MVP.md](MVP.md).
+
+## v0.2 — Polish and pilot feedback
+
+* Accessibility audit by an external party against WCAG 2.1 AA / EN 301 549. Publish an accessibility statement template (*tillgänglighetsredogörelse*).
+* Projector mode: automatic contrast boost and a font-size slider on the big screen.
+* Offline-tolerant progressive web app (PWA) for participants: an answer queue in IndexedDB and a "will send when back online" state.
+* WebSocket transport as an option (same snapshot frames) for environments with SSE-hostile proxies.
+* Presenter remote control from a phone, with next/previous and moderation.
+* Better slide conversion: speaker notes from PPTX, image extraction, Keynote and ODP via an export guide.
+* More import formats: CSV of questions, and Mentimeter/Kahoot export files (data only).
+
+## v0.3 — Integrations and teams
+
+* **PowerPoint add-in** (Office.js): embed the live big screen as a slide, and advance Plenum together with the deck.
+* **Google Slides** add-on, plus a link-based "present in Plenum" flow.
+* **Microsoft Teams** meeting app (side panel for participants, shared stage for results) and a **Zoom App**.
+* **Team sharing:** shared presentations, folders, co-owners, and view/edit/present roles per presentation.
+* Collaborative editing with presence indicators.
+* A presentation and template gallery per organisation.
+
+## v0.4 — Insight and AI (privacy-preserving)
+
+* **AI provider interface** with pluggable backends:
+  * local models (llama.cpp / Ollama)
+  * EU-hosted APIs
+  * explicitly configured commercial APIs
+
+  The AI is used for question generation from slides and documents, summarising open answers and Q&A into themes, and suggesting follow-up questions. AI is off by default; each provider is listed in the overview and the DPIA notes; prompts never include participant identifiers.
+* **Analytics over time:** compare rounds and sessions of the same presentation, trend charts, and cohort comparison (for example course runs).
+* **Video in questions:** self-hosted MP4/WebM plus allow-listed embeds (PeerTube, Vimeo, YouTube via `frame-src`, opt-in).
+* New question types: **image choice**, **pin on image**, **2×2 matrix**, **100 points** (distribute points), **number guess**, and a **slider with target**.
+
+## v0.5 — Enterprise and public sector
+
+* **SAML 2.0** SSO, and SCIM user provisioning.
+* Fine-grained permissions with groups. Delegated administration per school or department.
+* Per-presentation access policies: restricted to an organisation's domain via optional SSO for *participants* (opt-in, for exams); this never becomes the default.
+* Data export for data subject access requests.
+* Legal hold, configurable deletion workflows, and retention per presentation.
+* Signed audit log export (hash chain) for tamper evidence.
+
+## v0.6 — Scale out
+
+* Session ownership with a lease per presentation, and NATS or Redis pub/sub fan-out of snapshot frames to edge nodes that hold the SSE and WebSocket connections.
+* Shared rate limiting in Redis.
+* Helm chart. Kubernetes manifests with seccomp and AppArmor annotations matching the in-process sandbox.
+* Published load test baselines: 50 000 concurrent participants across nodes.
+
+## v1.0 — Platform
+
+* **Multi-tenancy:** tenant isolation, a **custom domain per tenant** with automatic TLS, and branding per tenant.
+* A public API with personal access tokens and webhooks (results ready, session ended).
+* Plugin system for custom question types (sandboxed web components).
+* Long-term support releases, SBOM, reproducible builds and signed releases (Sigstore).
+
+## Continuous
+
+* Security reviews, fuzzing corpus growth, dependency updates (`govulncheck`, `npm audit`).
+* New UI languages driven by the community (Icelandic, Northern Sami, German, Estonian).
+* More themes, each checked for WCAG contrast.

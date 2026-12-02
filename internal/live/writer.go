@@ -27,12 +27,12 @@ type writer struct {
 	flushReq   chan chan struct{}
 }
 
-func newWriter(apply func(context.Context, []store.Op) error, capacity int, flushEvery time.Duration, log *slog.Logger) *writer {
+func newWriter(apply func(context.Context, []store.Op) error, capacity int, flushEvery time.Duration, maxBatch int, log *slog.Logger) *writer {
 	w := &writer{
 		apply:      apply,
 		ch:         make(chan store.Op, capacity),
 		flushEvery: flushEvery,
-		maxBatch:   1000,
+		maxBatch:   maxBatch,
 		log:        log,
 		flushReq:   make(chan chan struct{}),
 	}

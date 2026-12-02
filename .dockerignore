@@ -1,0 +1,15 @@
+.git
+.github
+bin
+dist
+data
+**/node_modules
+web/coverage
+coverage.out
+coverage.html
+*.db
+*.db-wal
+*.db-shm
+secret.key
+deploy/selinux/tmp
+**/*.pp

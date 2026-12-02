@@ -106,7 +106,7 @@ func NewManager(cfg Config, st Store, filter *moderation.Filter, log *slog.Logge
 		sessions: map[string]*Session{}, loading: map[string]*loadCall{},
 		stop: make(chan struct{}), done: make(chan struct{}),
 	}
-	m.w = newWriter(st.Apply, cfg.QueueCapacity, minDur(cfg.PersistInterval, 500*time.Millisecond), log)
+	m.w = newWriter(st.Apply, cfg.QueueCapacity, minDur(cfg.PersistInterval, 500*time.Millisecond), 1000, log)
 	go m.loop()
 	return m
 }

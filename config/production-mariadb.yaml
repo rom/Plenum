@@ -1,0 +1,32 @@
+# Production with MariaDB (or MySQL 8) behind a TLS reverse proxy (nginx/Caddy).
+# Secrets come from files readable only by the plenum user.
+server:
+  listen: 127.0.0.1:8080
+  public_url: ${PLENUM_PUBLIC_URL:-https://plenum.example.org}
+  trusted_proxies: ["127.0.0.1/32", "::1/128"]
+  hsts: true
+  max_streams: 30000
+database:
+  driver: mysql
+  # e.g. plenum:…@tcp(db.internal:3306)/plenum?tls=true
+  dsn: ${PLENUM_DATABASE_DSN:-plenum:plenum@tcp(localhost:3306)/plenum}
+  max_open_conns: 25
+  max_idle_conns: 10
+auth:
+  cookie_secure: true
+  require_mfa_roles: [admin]
+  # Generated on first start in /var/lib/plenum/secret.key when empty.
+  secret_key: ${PLENUM_SECRET_KEY:-}
+privacy:
+  retention_days: 180
+  data_region: EU
+hardening:
+  data_dir: /var/lib/plenum
+  landlock: best_effort
+  seccomp: best_effort
+logging:
+  level: info
+  format: json
+metrics:
+  enabled: true
+  token: ${PLENUM_METRICS_TOKEN:-}

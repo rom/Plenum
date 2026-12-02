@@ -314,16 +314,56 @@ func (s *Server) handleThemes(w http.ResponseWriter, r *http.Request) {
 // carry scripts).
 func sniffImage(b []byte) (string, error) {
 	if len(b) >= 12 && string(b[0:4]) == "RIFF" && string(b[8:12]) == "WEBP" {
+		w, h, ok := webpSize(b)
+		if !ok {
+			return "", errors.New("unsupported image format (use PNG, JPEG, GIF or WebP)")
+		}
+		if err := checkDims(w, h); err != nil {
+			return "", err
+		}
 		return "image/webp", nil
 	}
 	cfg, format, err := image.DecodeConfig(bytes.NewReader(b))
 	if err != nil {
 		return "", errors.New("unsupported image format (use PNG, JPEG, GIF or WebP)")
 	}
-	if cfg.Width <= 0 || cfg.Height <= 0 || cfg.Width > 12000 || cfg.Height > 12000 || cfg.Width*cfg.Height > 60_000_000 {
-		return "", errors.New("image dimensions are too large")
+	if err := checkDims(cfg.Width, cfg.Height); err != nil {
+		return "", err
 	}
 	return "image/" + format, nil
+}
+
+func checkDims(w, h int) error {
+	if w <= 0 || h <= 0 || w > 12000 || h > 12000 || w*h > 60_000_000 {
+		return errors.New("image dimensions are too large")
+	}
+	return nil
+}
+
+// webpSize reads the canvas size from the first chunk of a WebP file
+// (VP8 lossy, VP8L lossless or VP8X extended).
+func webpSize(b []byte) (w, h int, ok bool) {
+	if len(b) < 30 {
+		return 0, 0, false
+	}
+	le16 := func(o int) int { return int(b[o]) | int(b[o+1])<<8 }
+	le24 := func(o int) int { return int(b[o]) | int(b[o+1])<<8 | int(b[o+2])<<16 }
+	switch string(b[12:16]) {
+	case "VP8 ":
+		if b[23] != 0x9d || b[24] != 0x01 || b[25] != 0x2a {
+			return 0, 0, false
+		}
+		return le16(26) & 0x3fff, le16(28) & 0x3fff, true
+	case "VP8L":
+		if b[20] != 0x2f {
+			return 0, 0, false
+		}
+		v := int(b[21]) | int(b[22])<<8 | int(b[23])<<16 | int(b[24])<<24
+		return v&0x3fff + 1, (v>>14)&0x3fff + 1, true
+	case "VP8X":
+		return le24(24) + 1, le24(27) + 1, true
+	}
+	return 0, 0, false
 }
 
 func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {

@@ -348,6 +348,13 @@ func (s *Server) purge(ctx context.Context) {
 		} else if n > 0 {
 			s.log.Info("retention purge", "rows", n)
 			s.audit(ctx, nil, "", "retention.purge", "system", "", "ok", map[string]any{"rows": n})
+			// Drop cached sessions that are not running so purged answers
+			// do not linger in memory; they reload from the database.
+			for _, a := range s.live.Sessions() {
+				if !a.Active {
+					s.live.Unload(a.PresentationID)
+				}
+			}
 		}
 	}
 	if d := s.cfg.Privacy.AuditRetentionDays; d > 0 {

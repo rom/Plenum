@@ -1,0 +1,331 @@
+# Using Plenum
+
+Plenum lets you run live polls, word clouds, quizzes, scales, rankings, surveys and anonymous Q&A. It works in classrooms, trainings, workshops, all-hands meetings and remote meetings. Participants join from any browser with a code or QR code. There is no app to install and no login, ever.
+
+- [Quick start](#quick-start)
+- [Your first presentation in under a minute](#your-first-presentation-in-under-a-minute)
+- [The three views](#the-three-views)
+- [Presenting](#presenting)
+- [Participating](#participating)
+- [Question types](#question-types)
+- [Quiz](#quiz)
+- [Q&A and moderation](#qa-and-moderation)
+- [Self-paced surveys](#self-paced-surveys-audience-pace)
+- [Results and export](#results-and-export)
+- [Turning slides into questions, and conversations into slides](#turning-slides-into-questions-and-conversations-into-slides)
+- [Templates](#templates)
+- [Branding, themes and layouts](#branding-themes-and-layouts)
+- [Languages](#languages)
+- [Administration](#administration)
+- [Command line reference](#command-line-reference)
+
+---
+
+## Quick start
+
+### From a binary
+
+```bash
+make build                       # builds web/ and bin/plenum (static, CGO_ENABLED=0)
+./bin/plenum serve -dev          # SQLite in ./plenum.db, http://localhost:8080
+```
+
+With `-dev`, if no users exist yet, Plenum creates an administrator account and prints its credentials once:
+
+```
+  Development admin created:
+    e-mail:   admin@localhost
+    password: xKaROEF9UdU99g_h
+```
+
+Open <http://localhost:8080/login> and sign in.
+
+### With Docker
+
+```bash
+docker build -f deploy/docker/Dockerfile -t plenum .
+docker run --rm -p 8080:8080 -v plenum-data:/var/lib/plenum \
+  -e PLENUM_CONFIG=/etc/plenum/plenum.yaml plenum
+```
+
+Docker Compose files for PostgreSQL and MariaDB are in `examples/`, and sample configurations are in `config/`. See [CONFIG.md](CONFIG.md) for every setting.
+
+### On macOS (development)
+
+Everything builds and runs natively on macOS. Linux sandboxing (Landlock and seccomp) is skipped automatically: leave `hardening.landlock` and `hardening.seccomp` at `best_effort`.
+
+```bash
+make dev    # Go server on :8080 + Vite dev server with hot reload
+```
+
+### Production
+
+Run behind a TLS-terminating reverse proxy (nginx, Caddy, HAProxy) with the hardened systemd unit in `deploy/systemd/`. Set at least:
+
+* `server.public_url` to your HTTPS address
+* `auth.cookie_secure: true`
+* `server.trusted_proxies`
+
+If your reverse proxy buffers responses, disable buffering for `/api/v1/live/` and `/api/v1/presentations/*/live/stream` (`proxy_buffering off;` in nginx). Plenum already sends `X-Accel-Buffering: no`.
+
+---
+
+## Your first presentation in under a minute
+
+1. Open the **dashboard** and click **New presentation**. You get one multiple-choice question that is ready to edit.
+2. Type your question, edit the three options (Enter adds another), and pick a chart.
+3. Click **Present**. The presenter console opens, and the big-screen view opens in a second window or tab.
+4. Participants scan the QR code, or go to your Plenum address and type the six-digit code.
+
+The defaults are designed so you rarely need to touch the settings.
+
+---
+
+## The three views
+
+| View | Who | What |
+|---|---|---|
+| **Editor** | presenter | Slide list, question editor with a live preview of both the phone view and the big-screen view, plus settings, theme and branding. Changes save automatically. |
+| **Presenter console** | presenter (laptop) | Exactly what participants see right now, the next slide, speaker notes, response counts, online count, moderation queues and all controls with keyboard shortcuts. |
+| **Big screen** | projector / shared screen | Very large text, high contrast, the join bar with code and QR, and animated results. Never shows notes or moderation queues. |
+| **Participant** | everyone (phone) | One thing per screen, large tap targets, clear confirmation. |
+
+The presenter console and the big screen are separate windows. You keep control on your laptop while the projector shows only what the audience should see.
+
+### Side by side with PowerPoint, Teams or Zoom
+
+* **In the room:** put the big-screen window on the projector (press `F` for full screen). Switch between it and PowerPoint with Alt-Tab or Cmd-Tab. Keep the presenter console on your laptop screen.
+* **Remote (Teams, Zoom, Meet):** share only the big-screen *window*. Participants answer on their phones or in another browser tab. The join code and QR code are always visible on the shared screen.
+* **Embedding:** to show Plenum inside another web app (for example a Teams tab), add that origin to `server.frame_ancestors`.
+
+---
+
+## Presenting
+
+Presenter controls:
+
+* **Next / previous question:** the server holds the presentation state. A phone that joins late or reconnects immediately sees the current question.
+* **Hide results until you reveal them:** set *hide results* for the whole presentation, or toggle results per slide.
+* **Lock voting:** freezes results while you discuss them.
+* **Reset:** starts a new round for the current slide. Earlier answers are archived, not shown.
+* **Start / stop:** before you start, and after you stop, participants see "Waiting for the presenter".
+
+### Keyboard shortcuts (presenter console and big screen)
+
+| Key | Action |
+|---|---|
+| `→`, `Space`, `PageDown` | Next slide |
+| `←`, `PageUp` | Previous slide |
+| `R` | Show / hide results |
+| `L` | Lock / unlock voting |
+| `H` | Hide / show the join bar (code and QR) |
+| `F` | Full screen |
+| `Q` | Open the Q&A panel |
+| `?` | Show all shortcuts |
+
+Press `?` in the presenter console to see the bindings for your version.
+
+Presentation clickers that send PageUp and PageDown work out of the box.
+
+---
+
+## Participating
+
+1. Scan the QR code, or open the address and type the code. `123 456` and `123-456` both work.
+2. Answer with one tap.
+3. You see **"Your vote is registered"**, and then **"Waiting for the next question"**. You never see an empty screen.
+
+Participant details:
+
+* **Anonymity:** participants are anonymous by default. A random identifier is stored in the browser so that a reload or a flaky connection does not lose your vote, and so you cannot vote twice.
+* **Changing your answer:** you can change multiple-choice, scale and ranking answers until the presenter locks voting. Quiz answers are final.
+* **Bad connections:** on poor Wi-Fi the page reconnects automatically. Answers are retried until the server confirms them.
+
+---
+
+## Question types
+
+| Type | Participant does | Big screen shows | Options |
+|---|---|---|---|
+| **Multiple choice** | Picks one option (or several with *multi-select*) | Animated bars, columns, donut, pie or dots | 1–30 options, optional images, `max_choices` |
+| **Word cloud** | Types up to N short words | A word cloud that grows as words arrive; repeated words get bigger | `max_entries` 1–10 (default 3), `max_length` 1–50 (default 25) |
+| **Open text** | Writes free text answers | Live cards or a list, newest first | `max_entries` 1–10, `max_length` up to 1000 |
+| **Scale** | Rates one or more statements on a slider | Average and distribution per statement | Range 0/1 to 2–10, end labels ("Not at all" / "Completely") |
+| **Ranking** | Orders items by preference | Items sorted by score (Borda count) with average position | 2–20 items |
+| **Quiz** | Picks the right answer against a timer | Countdown, then the correct answer and distribution | 2–8 options, 5–300 s, points |
+| **Leaderboard** | – | Top 10 by quiz score | – |
+| **Q&A** | Asks and upvotes questions | The most upvoted questions | moderation |
+| **Content** | Reads | Heading, text, image | – |
+
+Word-cloud entries are normalised: case is lowered, punctuation is trimmed, and invisible characters are removed. "Fika!" and "fika" therefore count as the same word.
+
+---
+
+## Quiz
+
+* Entering a quiz slide starts the timer on the server. Phones show the same countdown, corrected for clock skew.
+* **Scoring:** a correct answer earns between 100 % (instant) and 50 % (at the deadline) of the slide's points. A wrong answer earns 0. Each participant can answer once.
+* **Reveal:** results are revealed automatically when time is up. You can also reveal early (`reveal`) or restart the timer.
+* **Leaderboard:** add a *Leaderboard* slide. Enable *nicknames* so participants can pick a name. Otherwise they get friendly pseudonyms such as "Brave Otter".
+
+---
+
+## Q&A and moderation
+
+* Turn on **Q&A** in the settings. Participants can ask questions on any slide. A *Q&A* slide shows the questions on the big screen.
+* Participants upvote questions. The list is sorted with unanswered questions first, then by votes.
+* **Q&A moderation:** new questions wait in the presenter's queue until approved. You can mark questions *answered*, *hide* them, or delete them.
+* **Text moderation:** word-cloud and open-text entries are held in the same way.
+* **Profanity filter:** covers English, Swedish, Norwegian, Danish and Finnish, and handles leetspeak, look-alike characters and spaced-out letters.
+  * `mask` (the default) replaces offensive words with `f***`. In word clouds, offensive words are hidden entirely.
+  * `block` asks the participant to rephrase.
+  * The administrator can add or allow words in the configuration.
+* **Hide a word:** hide a single word from a live word cloud with one click.
+
+Questions are anonymous unless the participant has set a nickname and chooses to show it.
+
+---
+
+## Self-paced surveys (audience pace)
+
+Set **pace: audience** in the presentation settings. Participants can then answer all questions (except quizzes) in their own order and at their own time, which works well for course evaluations. Start the presentation, share the link, and stop it when the survey closes. See `examples/presentations/training-evaluation.yaml`.
+
+---
+
+## Results and export
+
+* The **results page** shows every slide's results and the full Q&A list.
+* **Export CSV** has a UTF-8 byte order mark, so Excel shows å, ä, ö, æ and ø correctly.
+* **Export Excel (XLSX)** contains four sheets: Summary, Responses, Text answers and Q&A. Participants appear only as pseudonyms such as `P-1a2b3c4d`.
+* **Erase results** permanently deletes all participant data of a presentation.
+* Participant data is also deleted automatically after `privacy.retention_days` (default 180).
+
+---
+
+## Turning slides into questions, and conversations into slides
+
+### Slides → questions
+
+Upload a PowerPoint `.pptx` file, or paste a Markdown or plain-text outline, in **New → From slides**. Plenum reads each slide's title and bullet points and proposes a question for each:
+
+| Slide looks like | Becomes |
+|---|---|
+| Title ends with "?" and has 2–8 bullets | Multiple choice with the bullets as options |
+| Title ends with "?" and has no or too many bullets | Open text |
+| 3–8 bullets | Ranking ("Rank: …") or multiple choice ("Which matters most: …?") |
+| More than 8 bullets | Open text ("What are your thoughts on …?") |
+| No bullets | Word cloud ("One word that comes to mind…") or a confidence scale |
+
+You can also include the original slides as content slides, add a Q&A slide, and add a closing "How useful was this session?" rating. Generated questions are phrased in the presentation's language. You review and edit the draft before saving.
+
+Outline format:
+
+```markdown
+# Our strategy for 2027
+- Customer satisfaction
+- Growth in the Nordics
+- Product quality
+---
+# What worries you most?
+```
+
+### Conversations → slides
+
+* **Recap** on a presentation analyses its open-text answers and Q&A (questions with more votes weigh more) and drafts a recap deck with these slides:
+  * "What we heard": recurring themes, each with a representative quote
+  * "Top questions"
+  * A multiple-choice follow-up: "Which theme should we prioritise?"
+  * An open question: "What did we miss?"
+* **From a conversation** does the same with a pasted meeting transcript. Speaker names (`Anna: …`) and timestamps (`[00:12:31]`) are ignored.
+
+All analysis runs locally on your server with deterministic heuristics. No text is sent to external AI services.
+
+---
+
+## Templates
+
+New presentations can start from these built-in templates (from `examples/presentations/`):
+
+| Template | Use |
+|---|---|
+| `all-hands-pulse` | Company meeting: mood word cloud, priorities, understanding scale, moderated Q&A |
+| `classroom-checkin` | Swedish lesson start (*Lektionsstart*): mood, recall word cloud, confidence |
+| `workshop-retro` | Retrospective: went well / improve, rank, commit to actions |
+| `remote-icebreaker` | Warm-up for Teams or Zoom meetings |
+| `nordic-quiz` | Timed quiz with leaderboard |
+| `training-evaluation` | Self-paced course evaluation |
+| `town-hall-qa` | Moderated anonymous Q&A |
+| `nordic-languages` | Questions in Norwegian, Danish and Finnish |
+
+You can import any YAML or JSON presentation document, and export a presentation as YAML to version it or share it.
+
+---
+
+## Branding, themes and layouts
+
+Per presentation you can set:
+
+* **Theme:** one of 22 themes, all checked for WCAG 2.1 AA contrast:
+  `light`, `dark`, `spring`, `summer`, `autumn`, `winter`, `sky`, `ocean`, `forest`, `rainbow`, `camouflage`, `sunset`, `midnight`, `nordic`, `sakura`, `desert`, `aurora`, `candy`, `coffee`, `contrast` (high contrast), `mono`, `lavender`.
+* **Font:** Inter (default), Atkinson Hyperlegible (designed for low vision), Fraunces (serif display), Space Grotesk, the system font, or monospace. All fonts are self-hosted, so no requests go to Google Fonts.
+* **Frame:** none, rounded, card, polaroid, neon or glass.
+* **Layout:** classic, split (image beside the question), focus (results only) or minimal.
+* **Background image and logo:** upload an image, or reference an `https://` URL that is allowed by `branding.image_origins`.
+* **Brand colours:** a primary and accent colour that override the theme.
+
+Organisation-wide defaults (product name, logo, colours, default theme and font, support and privacy links) are set in the `branding` configuration section.
+
+The editor previews the phone view and the big-screen view side by side while you edit.
+
+---
+
+## Languages
+
+The user interface is available in **English, Swedish (svenska), Norwegian Bokmål (norsk), Danish (dansk) and Finnish (suomi)**. Participants get the language of their browser, or the presentation's language, and can switch at any time. The presentation language also controls the phrasing of generated questions.
+
+---
+
+## Administration
+
+Administrators manage users in **Admin → Users**.
+
+### Roles
+
+| Role | Can |
+|---|---|
+| `admin` | Everything: all presentations, users, audit log, system overview |
+| `presenter` | Create, edit and present their own presentations; upload images; see and export their own results |
+| `analyst` | Read and export results of all presentations; cannot edit or present |
+
+### Users and security settings
+
+* **Users:** create, disable, change role, reset password, reset MFA. The last administrator cannot be removed or demoted.
+* **MFA:** each user can enable TOTP (any authenticator app) under **Account → Security**. Roles listed in `auth.require_mfa_roles` must enrol at their next login.
+* **Single sign-on (OIDC):** for Entra ID, Google Workspace, Keycloak, Okta and others. Roles are mapped from a group claim. See [CONFIG.md](CONFIG.md#authoidc).
+* **Audit log:** **Admin → Audit** lists logins, MFA events, user changes, presentation changes, exports, erasures, live control and moderation actions.
+
+### Monitoring
+
+* **System overview:** **Admin → Overview** shows version, uptime, database, live sessions and participants, the write queue, memory, and the sandbox status (Landlock and seccomp).
+* **Health and metrics endpoints:** `/healthz` (liveness), `/readyz` (database), `/metrics` (Prometheus).
+
+---
+
+## Command line reference
+
+```
+plenum [serve] [-config FILE] [-dev]   run the server (default command)
+plenum user add -email E -role R [-name N] [-password-file F]
+plenum user list
+plenum migrate                         apply database migrations and exit
+plenum config check                    validate the configuration and exit
+plenum config print                    print the effective configuration (secrets redacted)
+plenum healthcheck [-url URL]          exit 0 if /healthz answers (for container health checks)
+plenum version
+```
+
+* **`user add`:** reads the password from `-password-file`, or from the `PLENUM_PASSWORD` environment variable. If neither is given, it generates a password and prints it once.
+* **`-config`:** every command except `healthcheck` and `version` accepts `-config`, and otherwise uses `$PLENUM_CONFIG` or `./plenum.yaml`.
+* **`healthcheck`:** the `-url` default is `http://127.0.0.1:8080/healthz`.
+
+Load testing is covered in [TESTS.md](TESTS.md#load-testing).

@@ -205,10 +205,11 @@ func ParseOutline(text string) ([]SourceSlide, error) {
 	for _, raw := range strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n") {
 		line := strings.TrimSpace(raw)
 		switch {
-		case line == "":
-			continue
 		case strings.HasPrefix(line, "---") || strings.HasPrefix(line, "==="):
 			flush()
+		case line == "" || strings.Trim(line, "-*•–+") == "":
+			// Blank lines and empty bullet markers carry no content.
+			continue
 		case strings.HasPrefix(line, "#"):
 			flush()
 			cur = &SourceSlide{Title: textutil.Line(strings.TrimLeft(line, "# "), 300)}

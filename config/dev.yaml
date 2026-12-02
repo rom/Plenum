@@ -1,0 +1,22 @@
+# Local development (Linux and macOS). Run: make dev  (or plenum serve -dev -config config/dev.yaml)
+server:
+  listen: 127.0.0.1:8080
+  # make dev sets this to the Vite dev server (http://localhost:5173).
+  public_url: ${PLENUM_PUBLIC_URL:-http://localhost:8080}
+database:
+  driver: sqlite
+  dsn: file:data/plenum-dev.db
+auth:
+  cookie_secure: false
+rate_limit:
+  # Relaxed so you can test with many browser tabs.
+  join_per_minute_per_ip: 100000
+  respond_per_minute: 600
+  api_per_minute_per_ip: 100000
+hardening:
+  data_dir: data
+  landlock: best_effort
+  seccomp: best_effort
+logging:
+  level: debug
+  format: text

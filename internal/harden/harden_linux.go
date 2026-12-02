@@ -20,6 +20,12 @@ var allThreads = func(trap, a1, a2, a3 uintptr) (uintptr, uintptr, syscall.Errno
 	return syscall.AllThreadsSyscall(trap, a1, a2, a3)
 }
 
+// seccompCall installs a filter; replaceable in tests so the test binary
+// itself is not sandboxed.
+var seccompCall = func(a1, a2, a3 uintptr) (uintptr, uintptr, syscall.Errno) {
+	return unix.Syscall(unix.SYS_SECCOMP, a1, a2, a3)
+}
+
 // Apply enables the configured mechanisms in a safe order.
 func Apply(o Options) (*Report, error) {
 	r := &Report{Platform: runtime.GOOS + "/" + runtime.GOARCH}
@@ -249,7 +255,7 @@ func applySeccomp(denied []uintptr) (int, error) {
 	}
 	prog := buildFilter(arch, denied, enosysSyscalls(), x32)
 	fprog := unix.SockFprog{Len: uint16(len(prog)), Filter: &prog[0]}
-	if _, _, e := unix.Syscall(unix.SYS_SECCOMP, unix.SECCOMP_SET_MODE_FILTER, unix.SECCOMP_FILTER_FLAG_TSYNC, uintptr(unsafe.Pointer(&fprog))); e != 0 {
+	if _, _, e := seccompCall(unix.SECCOMP_SET_MODE_FILTER, unix.SECCOMP_FILTER_FLAG_TSYNC, uintptr(unsafe.Pointer(&fprog))); e != 0 {
 		return 0, fmt.Errorf("seccomp: %w", e)
 	}
 	runtime.KeepAlive(prog)

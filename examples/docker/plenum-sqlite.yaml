@@ -1,0 +1,15 @@
+server:
+  listen: 0.0.0.0:8080
+  public_url: ${PLENUM_PUBLIC_URL:-http://localhost:8080}
+  trusted_proxies: ["172.16.0.0/12", "10.0.0.0/8"]
+database:
+  driver: sqlite
+  dsn: file:/var/lib/plenum/plenum.db
+auth:
+  bootstrap_admin:
+    email: ${PLENUM_ADMIN_EMAIL:-admin@example.org}
+    password_file: /run/secrets/admin_password
+hardening:
+  data_dir: /var/lib/plenum
+logging:
+  format: json

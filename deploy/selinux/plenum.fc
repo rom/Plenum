@@ -1,0 +1,4 @@
+/usr/local/bin/plenum   --      gen_context(system_u:object_r:plenum_exec_t,s0)
+/usr/bin/plenum         --      gen_context(system_u:object_r:plenum_exec_t,s0)
+/etc/plenum(/.*)?               gen_context(system_u:object_r:plenum_etc_t,s0)
+/var/lib/plenum(/.*)?           gen_context(system_u:object_r:plenum_var_lib_t,s0)

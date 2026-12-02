@@ -485,6 +485,9 @@ func (s *Server) upsertOIDCUser(ctx context.Context, id *auth.Identity) (*store.
 		if err != nil {
 			return nil, err
 		}
+		if !s.cfg.Auth.OIDC.LinkByEmail {
+			return nil, errors.New("an account with this e-mail exists and linking by e-mail is disabled")
+		}
 		if u.OIDCSubject != "" && u.OIDCSubject != id.Subject {
 			return nil, errors.New("e-mail is linked to another identity")
 		}

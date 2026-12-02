@@ -1,0 +1,181 @@
+# Plenum configuration — every key with its default and an explanation.
+# Unknown keys are rejected at startup (typos are caught early).
+# Secrets: use the *_file keys, or environment references anywhere:
+#   ${MY_VAR:-fallback}  (the fallback is used when MY_VAR is unset)
+# A reference without ":-" must be set or startup fails. References are
+# expanded everywhere in the file, including comments.
+# Validate with: plenum config check -config plenum.yaml
+
+server:
+  # Address to listen on. Use 0.0.0.0:8080 behind a reverse proxy / container.
+  listen: 127.0.0.1:8080
+  # URL participants use; printed in QR codes and join links (…/j/<code>).
+  public_url: http://localhost:8080
+  read_timeout: 15s
+  # Normal responses only; realtime streams (SSE) disable this per request.
+  write_timeout: 30s
+  idle_timeout: 120s
+  # How long to wait for in-flight requests on SIGTERM.
+  shutdown_timeout: 15s
+  # Maximum JSON request body for participant answers.
+  max_body_bytes: 65536
+  # Reverse proxies whose X-Forwarded-For is trusted (CIDR). Empty = none.
+  trusted_proxies: []
+  # Who may embed Plenum in an iframe (CSP frame-ancestors), e.g.
+  # ["'self'", "https://teams.microsoft.com"].
+  frame_ancestors: ["'self'"]
+  # Built-in TLS (optional; usually terminated by the proxy).
+  tls:
+    cert_file: ""
+    key_file: ""
+  # Send Strict-Transport-Security (enable when served over HTTPS).
+  hsts: false
+  # Maximum concurrent realtime streams (≈ connected participants + screens).
+  max_streams: 20000
+
+database:
+  # sqlite | postgres | mysql (mariadb is an alias for mysql)
+  driver: sqlite
+  # sqlite:   file:/var/lib/plenum/plenum.db
+  # postgres: postgres://plenum:secret@db:5432/plenum?sslmode=verify-full
+  # mysql:    plenum:secret@tcp(db:3306)/plenum?tls=true
+  dsn: file:plenum.db
+  # Read the DSN from a file instead (overrides dsn).
+  dsn_file: ""
+  max_open_conns: 10
+  max_idle_conns: 5
+  conn_max_lifetime: 30m
+
+auth:
+  # Operator (presenter/admin) login session lifetime. Participants never log in.
+  session_ttl: 12h
+  # Mark cookies Secure. MUST be true in production (HTTPS).
+  cookie_secure: false
+  # E-mail + password login. Can be disabled when SSO is used.
+  local_enabled: true
+  password_min_length: 12
+  # Roles that must use TOTP multi-factor authentication: admin, presenter, analyst.
+  require_mfa_roles: []
+  # Issuer name shown in authenticator apps.
+  mfa_issuer: Plenum
+  # Signing key for participant tokens and SSO state (>= 32 chars). Empty:
+  # generated once and stored in <hardening.data_dir>/secret.key.
+  secret_key: ""
+  secret_key_file: ""
+  # Created on first start when no users exist.
+  bootstrap_admin:
+    email: ""
+    password: ""
+    password_file: ""
+  oidc:
+    enabled: false
+    # Button label on the login page.
+    name: Single sign-on
+    issuer: ""
+    client_id: ""
+    client_secret: ""
+    client_secret_file: ""
+    # Must be <public_url>/api/v1/auth/oidc/callback
+    redirect_url: ""
+    scopes: [openid, email, profile]
+    # Claim holding groups/roles, mapped to Plenum roles below.
+    role_claim: groups
+    role_mapping: {}
+    # Role for users without a matching group ("" = deny login).
+    default_role: presenter
+    # Only allow these e-mail domains (empty = any).
+    allowed_domains: []
+    # Treat amr=mfa/otp/hwk from the IdP as satisfying require_mfa_roles.
+    # Link a first SSO login to an existing account with the same e-mail.
+    # Set false if your IdP does not verify e-mail addresses.
+    link_by_email: true
+    trust_mfa_claim: false
+
+live:
+  # How often aggregated results are pushed to screens and phones.
+  broadcast_interval: 250ms
+  max_participants: 10000
+  # Digits in the join code.
+  code_length: 6
+  heartbeat_interval: 20s
+  # How often presenter state is saved (answers are written in batches).
+  persist_interval: 2s
+  # Unload idle sessions from memory after this long without activity.
+  idle_unload_after: 6h
+  max_open_text_per_slide: 5000
+  max_questions_per_session: 2000
+
+rate_limit:
+  enabled: true
+  # Generous: a whole school or conference may share one NAT address.
+  join_per_minute_per_ip: 1200
+  # Per participant.
+  respond_per_minute: 60
+  qa_per_minute: 6
+  upvote_per_minute: 60
+  login_per_minute_per_ip: 10
+  # Operator API, per IP.
+  api_per_minute_per_ip: 1200
+
+moderation:
+  # mask (f***), block (reject with "please rephrase") or off.
+  # Built-in lists: English, Swedish, Norwegian, Danish, Finnish.
+  profanity_filter: mask
+  # Additional words; a trailing * matches as a prefix.
+  extra_words: []
+  # Words never flagged (e.g. names that collide with the list).
+  allow_words: []
+
+privacy:
+  # Delete participant answers, Q&A and participants after N days (0 = keep).
+  retention_days: 180
+  audit_retention_days: 365
+  purge_interval: 1h
+  # Informational; shown to admins and on the info endpoint.
+  data_region: EU
+
+media:
+  # Maximum uploaded image size (PNG, JPEG, GIF, WebP; never SVG).
+  max_bytes: 5242880
+
+branding:
+  product_name: Plenum
+  logo_url: ""
+  primary_color: "#5B5BF7"
+  accent_color: "#FF7A59"
+  # Any built-in theme, e.g. light, dark, spring, autumn, sky, rainbow, camouflage …
+  default_theme: light
+  # inter | atkinson | fraunces | space | system | mono
+  default_font: inter
+  background_image: ""
+  # External origins allowed in CSP for custom fonts / images (https://host).
+  font_origins: []
+  image_origins: []
+  support_url: ""
+  privacy_url: ""
+
+hardening:
+  # Landlock file system sandbox and seccomp syscall filter (Linux):
+  # off | best_effort (warn if unsupported) | required (refuse to start).
+  landlock: best_effort
+  seccomp: best_effort
+  no_new_privs: true
+  drop_capabilities: true
+  # Writable state directory (SQLite, secret.key).
+  data_dir: .
+  # Extra paths readable / writable after sandboxing.
+  read_only_paths: []
+  read_write_paths: []
+
+logging:
+  # debug | info | warn | error
+  level: info
+  # json | text
+  format: json
+
+metrics:
+  # Prometheus endpoint at /metrics.
+  enabled: true
+  # Require "Authorization: Bearer <token>" (recommended when exposed).
+  token: ""
+  token_file: ""

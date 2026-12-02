@@ -108,6 +108,11 @@ type OIDC struct {
 	RoleMapping      map[string]string `yaml:"role_mapping"`
 	DefaultRole      string            `yaml:"default_role"`
 	AllowedDomains   []string          `yaml:"allowed_domains"`
+	// LinkByEmail links a first-time SSO login to an existing account with
+	// the same e-mail address (e.g. one an administrator pre-created). Turn
+	// it off if the identity provider does not guarantee verified e-mail
+	// addresses; such logins are then refused instead of linked.
+	LinkByEmail bool `yaml:"link_by_email"`
 	// TrustMFAClaim treats an "amr" claim containing "mfa"/"otp"/"hwk" as
 	// satisfying the MFA requirement.
 	TrustMFAClaim bool `yaml:"trust_mfa_claim"`
@@ -229,6 +234,7 @@ func Default() *Config {
 				Scopes:      []string{"openid", "email", "profile"},
 				RoleClaim:   "groups",
 				DefaultRole: "presenter",
+				LinkByEmail: true,
 			},
 		},
 		Live: Live{

@@ -49,8 +49,13 @@ exists, else built-in development defaults.
 // Main runs the command line and returns the process exit code.
 func Main(args []string, version string, stdout, stderr io.Writer) int {
 	cmd := "serve"
-	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
-		cmd, args = args[0], args[1:]
+	if len(args) > 0 {
+		switch a := args[0]; {
+		case a == "-h" || a == "--help" || a == "-help" || a == "--version" || a == "-version":
+			cmd, args = strings.TrimLeft(a, "-"), args[1:]
+		case !strings.HasPrefix(a, "-"):
+			cmd, args = a, args[1:]
+		}
 	}
 	var err error
 	switch cmd {
@@ -64,9 +69,9 @@ func Main(args []string, version string, stdout, stderr io.Writer) int {
 		err = cmdConfig(args, stdout, stderr)
 	case "healthcheck":
 		err = cmdHealthcheck(args, stdout, stderr)
-	case "version", "-version", "--version":
+	case "version":
 		fmt.Fprintln(stdout, "plenum", version)
-	case "help", "-h", "--help":
+	case "help", "h":
 		fmt.Fprint(stdout, usage)
 	default:
 		fmt.Fprintf(stderr, "unknown command %q\n\n%s", cmd, usage)
@@ -118,6 +123,13 @@ func NewLogger(c config.Logging, w io.Writer) *slog.Logger {
 }
 
 func openStore(ctx context.Context, cfg *config.Config) (*store.Store, error) {
+	if cfg.Database.Driver == "sqlite" {
+		if d := sqliteDir(cfg.Database.DSN); d != "" {
+			if err := os.MkdirAll(d, 0o750); err != nil {
+				return nil, fmt.Errorf("database directory: %w", err)
+			}
+		}
+	}
 	return store.Open(ctx, cfg.Database.Driver, cfg.Database.DSN, store.Options{
 		MaxOpenConns: cfg.Database.MaxOpenConns, MaxIdleConns: cfg.Database.MaxIdleConns, ConnMaxLifetime: cfg.Database.ConnMaxLifetime})
 }
@@ -208,13 +220,6 @@ func Build(ctx context.Context, cfg *config.Config, version string, logOut io.Wr
 	secret, err := auth.LoadOrCreateSecret(cfg.Auth.SecretKey, cfg.Hardening.DataDir)
 	if err != nil {
 		return nil, fmt.Errorf("secret: %w", err)
-	}
-	if cfg.Database.Driver == "sqlite" {
-		if d := sqliteDir(cfg.Database.DSN); d != "" {
-			if err := os.MkdirAll(d, 0o750); err != nil {
-				return nil, err
-			}
-		}
 	}
 	st, err := openStore(ctx, cfg)
 	if err != nil {

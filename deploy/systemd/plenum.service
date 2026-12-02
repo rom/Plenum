@@ -1,0 +1,91 @@
+# Plenum — systemd unit with defence-in-depth sandboxing.
+# Install: see README.md in this directory.
+[Unit]
+Description=Plenum interactive presentations (polls, quizzes, Q&A)
+Documentation=https://github.com/rom/plenum/tree/main/docs
+After=network-online.target
+Wants=network-online.target
+# Uncomment when the database runs on the same host:
+#After=postgresql.service mariadb.service
+
+[Service]
+# The binary sends READY=1 on $NOTIFY_SOCKET once it listens and is sandboxed.
+Type=notify
+NotifyAccess=main
+ExecStart=/usr/local/bin/plenum serve -config /etc/plenum/plenum.yaml
+ExecReload=/bin/kill -TERM $MAINPID
+Restart=on-failure
+RestartSec=2s
+TimeoutStopSec=30s
+
+User=plenum
+Group=plenum
+DynamicUser=no
+# /var/lib/plenum (SQLite, secret.key) and /etc/plenum, owned by systemd.
+StateDirectory=plenum
+StateDirectoryMode=0700
+ConfigurationDirectory=plenum
+ConfigurationDirectoryMode=0750
+WorkingDirectory=/var/lib/plenum
+Environment=PLENUM_CONFIG=/etc/plenum/plenum.yaml
+UMask=0077
+
+# Many concurrent Server-Sent Event connections (one per participant).
+LimitNOFILE=65536
+TasksMax=4096
+
+# ---- Privileges ---------------------------------------------------------
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+# To bind directly to :443 instead of using a reverse proxy, replace the two
+# lines above with:
+#CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+#AmbientCapabilities=CAP_NET_BIND_SERVICE
+SecureBits=noroot-locked
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+
+# ---- Filesystem ---------------------------------------------------------
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+DevicePolicy=closed
+ProtectProc=invisible
+ProcSubset=pid
+ReadWritePaths=/var/lib/plenum
+# TLS certificates (if built-in TLS is used) are read before sandboxing:
+#ReadOnlyPaths=/etc/letsencrypt/live/plenum.example.org
+
+# ---- Kernel ---------------------------------------------------------------
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+PrivateUsers=yes
+KeyringMode=private
+
+# ---- System calls -------------------------------------------------------
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources @mount @debug @module @raw-io @reboot @swap @obsolete @clock @cpu-emulation
+SystemCallErrorNumber=EPERM
+
+# ---- Network ------------------------------------------------------------
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+# Optionally restrict who may connect / what Plenum may reach. Plenum needs
+# to reach: clients (or the reverse proxy), the database and the OIDC issuer.
+#IPAddressDeny=any
+#IPAddressAllow=localhost 10.0.0.0/8 192.168.0.0/16
+#SocketBindAllow=tcp:8080
+#SocketBindDeny=any
+
+[Install]
+WantedBy=multi-user.target

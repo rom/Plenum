@@ -171,7 +171,7 @@ func WriteXLSX(w io.Writer, sheets []Sheet) error {
 				if r == 0 {
 					style = ` s="1"`
 				}
-				if f, err := strconv.ParseFloat(v, 64); err == nil && len(v) < 16 && !strings.ContainsAny(v, "eEInN") {
+				if f, err := strconv.ParseFloat(v, 64); err == nil && len(v) < 16 && !strings.ContainsAny(v, "eEInNxX_+") && !leadingZero(v) {
 					fmt.Fprintf(&sb, `<c r="%s"%s><v>%s</v></c>`, ref, style, strconv.FormatFloat(f, 'f', -1, 64))
 					continue
 				}
@@ -207,4 +207,11 @@ func WriteXLSX(w io.Writer, sheets []Sheet) error {
 		}
 	}
 	return z.Close()
+}
+
+// leadingZero reports numbers like "007" whose leading zeros are
+// significant (codes, phone numbers) and must stay text.
+func leadingZero(v string) bool {
+	v = strings.TrimPrefix(v, "-")
+	return len(v) > 1 && v[0] == '0' && v[1] != '.'
 }

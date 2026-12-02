@@ -111,6 +111,21 @@ func (f *Filter) bad(key string) bool {
 	if _, ok := f.allow[key]; ok {
 		return false
 	}
+	if f.match(key) {
+		return true
+	}
+	// Fold keeps doubled letters ("fuuck"); also try with every run of
+	// repeated letters collapsed to one so stretched words are caught.
+	if c := collapseRepeats(key); c != key {
+		if _, ok := f.allow[c]; ok {
+			return false
+		}
+		return f.match(c)
+	}
+	return false
+}
+
+func (f *Filter) match(key string) bool {
 	if _, ok := f.words[key]; ok {
 		return true
 	}
@@ -120,6 +135,18 @@ func (f *Filter) bad(key string) bool {
 		}
 	}
 	return false
+}
+
+func collapseRepeats(s string) string {
+	var b strings.Builder
+	var prev rune = -1
+	for _, r := range s {
+		if r != prev {
+			b.WriteRune(r)
+		}
+		prev = r
+	}
+	return b.String()
 }
 
 type token struct {
@@ -197,6 +224,12 @@ func (f *Filter) Mask(s string) (string, bool) {
 		changed = true
 		r, size := utf8.DecodeRuneInString(t.text)
 		n := utf8.RuneCountInString(t.text[size:])
+		if n == 0 && i > 0 && flagged[i-1] {
+			// Continuation of a spelled-out word ("f u c k"): hide the
+			// letter entirely, keeping only the first one.
+			parts[i] = "*"
+			continue
+		}
 		parts[i] = string(r) + strings.Repeat("*", n)
 	}
 	out := strings.Join(parts, " ")

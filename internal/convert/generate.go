@@ -49,6 +49,14 @@ var lang = map[string]phrases{
 		contentNote: "Luotu dioistasi — tarkista ennen esittämistä."},
 }
 
+// supportedLang returns l if supported, else English.
+func supportedLang(l string) string {
+	if _, ok := lang[l]; ok {
+		return l
+	}
+	return "en"
+}
+
 func phr(l string) phrases {
 	if p, ok := lang[l]; ok {
 		return p
@@ -87,7 +95,7 @@ type SuggestOptions struct {
 func Suggest(title string, src []SourceSlide, o SuggestOptions) *model.Presentation {
 	p := phr(o.Language)
 	pr := &model.Presentation{Title: textutil.Line(fmt.Sprintf(p.deck, trimQ(title)), model.MaxPresTitle)}
-	pr.Settings.Language = o.Language
+	pr.Settings.Language = supportedLang(o.Language)
 	pr.Settings.QAEnabled = o.AddQA
 	add := func(s model.Slide) {
 		if len(pr.Slides) < model.MaxSlides {
@@ -243,7 +251,7 @@ func isNumber(s string) bool {
 func Summarize(title string, texts []string, topQuestions []string, language string) *model.Presentation {
 	p := phr(language)
 	pr := &model.Presentation{Title: textutil.Line(fmt.Sprintf(p.recap, trimQ(title)), model.MaxPresTitle)}
-	pr.Settings.Language = language
+	pr.Settings.Language = supportedLang(language)
 	themes := Themes(texts, 6)
 	if len(themes) > 0 {
 		var body []string

@@ -1,0 +1,29 @@
+# Single sign-on with Keycloak. Client: confidential, standard flow, PKCE S256,
+# valid redirect URI <public_url>/api/v1/auth/oidc/callback. Add a "groups"
+# mapper (Group Membership, full path off) to the client scope.
+server:
+  listen: 127.0.0.1:8080
+  public_url: ${PLENUM_PUBLIC_URL:-https://plenum.example.org}
+  trusted_proxies: ["127.0.0.1/32"]
+database:
+  driver: postgres
+  dsn: ${PLENUM_DATABASE_DSN:-postgres://plenum@localhost:5432/plenum?sslmode=disable}
+auth:
+  cookie_secure: true
+  local_enabled: false
+  oidc:
+    enabled: true
+    name: Sign in with Keycloak
+    issuer: ${KEYCLOAK_ISSUER:-https://sso.example.org/realms/plenum}
+    client_id: plenum
+    client_secret: ${KEYCLOAK_CLIENT_SECRET:-}
+    redirect_url: ${PLENUM_PUBLIC_URL:-https://plenum.example.org}/api/v1/auth/oidc/callback
+    role_claim: groups
+    role_mapping:
+      plenum-admins: admin
+      plenum-presenters: presenter
+      plenum-analysts: analyst
+    default_role: presenter
+    trust_mfa_claim: true
+hardening:
+  data_dir: /var/lib/plenum

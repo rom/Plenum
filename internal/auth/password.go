@@ -36,6 +36,15 @@ var common = map[string]bool{
 	"lösenord1234": true, "salasana1234": true, "passord12345": true, "adgangskode1": true,
 }
 
+// commonBase catches a common word followed only by digits or symbols
+// ("Password2024!").
+var commonBase = map[string]bool{
+	"password": true, "passw0rd": true, "lösenord": true, "losenord": true, "salasana": true, "passord": true,
+	"adgangskode": true, "qwerty": true, "qwertyuiop": true, "welcome": true, "admin": true, "administrator": true,
+	"letmein": true, "plenum": true, "sommar": true, "kesä": true, "summer": true, "winter": true, "vinter": true,
+	"iloveyou": true, "abc": true, "": true,
+}
+
 // CheckPolicy validates a new password.
 func CheckPolicy(pw string, minLen int) error {
 	if !utf8.ValidString(pw) {
@@ -50,7 +59,8 @@ func CheckPolicy(pw string, minLen int) error {
 	if strings.TrimSpace(pw) == "" {
 		return fmt.Errorf("%w: blank", ErrPasswordPolicy)
 	}
-	if common[strings.ToLower(pw)] {
+	lower := strings.ToLower(pw)
+	if common[lower] || commonBase[strings.TrimRight(lower, "0123456789!?.#@$%&*-_ ")] {
 		return fmt.Errorf("%w: too common", ErrPasswordPolicy)
 	}
 	distinct := map[rune]bool{}
