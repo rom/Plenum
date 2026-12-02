@@ -1,0 +1,86 @@
+# Plenum — hardened systemd unit.
+# Install: cp plenum.service /etc/systemd/system/ && systemctl daemon-reload
+#          systemctl enable --now plenum
+# Check:   systemd-analyze security plenum   (target: exposure < 2.0 "OK")
+[Unit]
+Description=Plenum live interaction server
+Documentation=file:///usr/share/doc/plenum/USAGE.md
+After=network-online.target postgresql.service mariadb.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=plenum
+Group=plenum
+ExecStart=/usr/local/bin/plenum serve -config /etc/plenum/plenum.yaml
+Restart=on-failure
+RestartSec=3s
+TimeoutStopSec=30s
+KillSignal=SIGTERM
+
+# --- Filesystem ---
+StateDirectory=plenum
+StateDirectoryMode=0750
+ConfigurationDirectory=plenum
+ConfigurationDirectoryMode=0750
+LogsDirectory=plenum
+RuntimeDirectory=plenum
+WorkingDirectory=/var/lib/plenum
+UMask=0027
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ReadWritePaths=/var/lib/plenum
+ReadOnlyPaths=/etc/plenum
+InaccessiblePaths=-/root -/home -/boot -/media -/mnt
+NoExecPaths=/
+ExecPaths=/usr/local/bin/plenum /usr/lib /lib /lib64
+
+# --- Privileges ---
+NoNewPrivileges=true
+# Port 443/80 directly? Uncomment the next two lines; otherwise run behind a proxy on :8080.
+#AmbientCapabilities=CAP_NET_BIND_SERVICE
+#CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=
+AmbientCapabilities=
+SecureBits=noroot-locked
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+RemoveIPC=true
+PrivateUsers=true
+
+# --- Kernel & namespaces ---
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+IPAddressDeny=
+# Restrict outbound traffic to your DB / IdP networks if possible:
+#IPAddressAllow=10.0.0.0/8 127.0.0.0/8 ::1
+
+# --- System calls (defence in depth; plenum also loads its own seccomp filter) ---
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources @mount @debug @cpu-emulation @obsolete @raw-io @reboot @swap @module @clock
+SystemCallErrorNumber=EPERM
+
+# --- Resource limits (DoS containment) ---
+LimitNOFILE=65536
+TasksMax=4096
+MemoryMax=2G
+CPUQuota=400%
+
+# Landlock/seccomp are applied in-process (hardening: section of plenum.yaml).
+Environment=GOMAXPROCS=4
+
+[Install]
+WantedBy=multi-user.target

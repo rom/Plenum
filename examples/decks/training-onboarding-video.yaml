@@ -1,0 +1,30 @@
+# Training with a video, knowledge check and evaluation (English/Norwegian audience).
+title: Security awareness onboarding
+theme: dark
+slides:
+  - type: content
+    title: Why security matters
+    video: https://www.youtube.com/watch?v=dQw4w9WgXcQ
+  - type: quiz
+    title: Which of these is the strongest password?
+    time_limit: 30
+    options:
+      - label: Summer2024!
+      - label: correct-horse-battery-staple-91
+        correct: true
+      - label: P@ssw0rd
+  - type: multiple_choice
+    title: Where do you report a suspicious email?
+    options:
+      - label: Forward to IT security
+      - label: Delete it
+      - label: Reply and ask
+  - type: scales
+    title: Evaluate the training
+    min: 0
+    max: 10
+    min_label: Poor
+    max_label: Excellent
+    statements:
+      - label: Content
+      - label: Relevance for my job

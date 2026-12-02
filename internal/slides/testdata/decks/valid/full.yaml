@@ -1,0 +1,31 @@
+title: "  Full   deck  "
+description: Every type
+theme: ocean
+settings: {self_paced: true, language: sv, collect_nicknames: true, results_visibility: on_reveal, profanity_filter: false}
+slides:
+  - type: multiple_choice
+    title: Favourite fika?
+    options: [{label: Kanelbulle}, {label: Kardemummabulle}]
+  - type: word_cloud
+    title: One word
+  - type: open_ended
+    title: Thoughts?
+  - type: scales
+    title: Rate
+    statements: [{label: Speed}]
+  - type: ranking
+    title: Rank
+    items: [{label: A}, {label: B}]
+  - type: qa
+    title: Questions
+  - type: quiz
+    title: Capital of Sweden?
+    options: [{label: Stockholm, correct: true}, {label: Oslo}]
+  - type: leaderboard
+    title: Standings
+  - type: form
+    title: Sign up
+    fields: [{label: Name, required: true}, {label: Mail, kind: email}]
+  - type: content
+    title: Thanks ❤️ Tack Æ Ø Å
+    bullets: [one, two]

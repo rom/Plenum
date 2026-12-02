@@ -1,0 +1,35 @@
+server:
+  listen: "no-port"
+  public_url: "ftp://x"
+  tls_cert: only-cert.pem
+  trusted_proxies: ["10.0.0.1"]
+  max_body_bytes: 0
+database:
+  driver: oracle
+  dsn: ""
+storage:
+  data_dir: ""
+  max_upload_bytes: 999999999999
+auth:
+  password_min_length: 7
+  session_ttl: 30s
+  default_role: root
+  local_login: false
+  mfa:
+    required_roles: [god]
+  oidc:
+    enabled: true
+    role_mapping: {x: superuser}
+live:
+  code_length: 11
+  broadcast_interval: 10ms
+  results_retention: -1h
+  max_text_length: 5
+branding:
+  primary_color: red
+  accent_color: "#12345"
+logging:
+  level: trace
+  format: xml
+monitoring:
+  token: short

@@ -1,0 +1,31 @@
+## <summary>Plenum live interaction server.</summary>
+
+########################################
+## <summary>
+##	Read Plenum configuration files.
+## </summary>
+## <param name="domain">
+##	<summary>Domain allowed access.</summary>
+## </param>
+#
+interface(`plenum_read_config',`
+	gen_require(`
+		type plenum_conf_t;
+	')
+	read_files_pattern($1, plenum_conf_t, plenum_conf_t)
+')
+
+########################################
+## <summary>
+##	Connect to Plenum over TCP (e.g. a reverse proxy).
+## </summary>
+## <param name="domain">
+##	<summary>Domain allowed access.</summary>
+## </param>
+#
+interface(`plenum_tcp_connect',`
+	gen_require(`
+		type plenum_port_t;
+	')
+	allow $1 plenum_port_t:tcp_socket name_connect;
+')

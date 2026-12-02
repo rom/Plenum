@@ -1,0 +1,38 @@
+title: All-hands pulse
+description: Company meeting with a pulse check, anonymous moderated Q&A and a closing rating.
+category: Company
+theme: corporate
+slides:
+  - type: content
+    title: Welcome to the all-hands
+    description: Join on your phone to vote and ask questions anonymously.
+    size: large
+  - type: multiple_choice
+    title: Where are you joining from today?
+    chart: bars
+    options:
+      - label: Office
+      - label: Home
+      - label: On the road
+  - type: scales
+    title: Pulse check
+    min: 1
+    max: 5
+    min_label: Strongly disagree
+    max_label: Strongly agree
+    statements:
+      - label: I understand our priorities this quarter
+      - label: I have what I need to do my best work
+      - label: I would recommend us as a place to work
+  - type: qa
+    title: Ask leadership anything
+    description: Questions are anonymous and reviewed before they appear on screen.
+    moderation: true
+    allow_upvotes: true
+  - type: multiple_choice
+    title: How useful was this all-hands?
+    chart: columns
+    options:
+      - label: Very useful
+      - label: Somewhat useful
+      - label: Not very useful

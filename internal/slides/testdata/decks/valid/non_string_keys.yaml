@@ -1,0 +1,7 @@
+title: Weird keys
+slides:
+  - type: content
+    title: ok
+    words:
+      - {text: a, weight: 1}
+settings: null

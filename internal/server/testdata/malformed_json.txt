@@ -1,0 +1,26 @@
+# One request body per line; every one must be rejected with 400 (never 5xx).
+not json
+{
+}
+{"title":
+{"title":"unterminated
+{"title":"x"} {"title":"y"}
+{"title":"x"}garbage
+{}[]
+[]
+[{}]
+"just a string"
+42
+{"zzz_unknown_field":1}
+{"title":"x","zzz":null}
+{'single':'quotes'}
+{"title":"x",}
+{"title":"x" "theme_id":"y"}
+{title:"x"}
+{"title":"\uD800"x}
+{"title":NaN}
+{"title":Infinity}
+{"title":undefined}
+{"title":"x"}}
+{"title":"x\q"}
+/* comment */ {}

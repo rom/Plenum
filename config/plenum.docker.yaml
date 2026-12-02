@@ -1,0 +1,14 @@
+# Used by the container image. Override with env vars or mount your own file.
+server:
+  listen: "0.0.0.0:8080"
+database:
+  driver: postgres
+  dsn: "${PLENUM_DB_DSN}"
+storage:
+  data_dir: "/var/lib/plenum"
+auth:
+  bootstrap:
+    admin_email: "${PLENUM_ADMIN_EMAIL}"
+    admin_password: "${PLENUM_ADMIN_PASSWORD}"
+hardening:
+  enabled: true

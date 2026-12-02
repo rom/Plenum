@@ -1,0 +1,80 @@
+# Hardened production reference: TLS terminated by Plenum, PostgreSQL, SSO + MFA,
+# strict sandbox, tight limits, short retention. Adapt names and paths.
+server:
+  listen: "0.0.0.0:8443"
+  public_url: "https://plenum.example.org"
+  tls_cert: "/etc/plenum/tls/fullchain.pem"
+  tls_key: "/etc/plenum/tls/privkey.pem"
+  read_timeout: 15s
+  idle_timeout: 120s
+  shutdown_timeout: 20s
+  max_body_bytes: 1048576
+
+database:
+  driver: postgres
+  dsn_file: "/etc/plenum/secrets/postgres.dsn"
+  max_open_conns: 30
+
+storage:
+  data_dir: "/var/lib/plenum"
+  max_upload_bytes: 8388608
+
+auth:
+  session_ttl: 8h
+  session_idle_ttl: 1h
+  password_min_length: 14
+  lockout_threshold: 5
+  lockout_duration: 30m
+  mfa:
+    issuer: "Plenum (Example Org)"
+    required_roles: [admin, auditor, presenter]
+    encryption_key_file: "/etc/plenum/secrets/mfa.key"
+  oidc:
+    enabled: true
+    display_name: "Example Org SSO"
+    issuer: "https://idp.example.org/realms/main"
+    client_id: "plenum"
+    client_secret_file: "/etc/plenum/secrets/oidc-client-secret"
+    redirect_url: "https://plenum.example.org/api/v1/auth/oidc/callback"
+    role_mapping: { "plenum-admins": admin, "plenum-auditors": auditor }
+
+live:
+  max_participants: 5000
+  max_streams_per_ip: 200        # whole classrooms behind one NAT
+  profanity_filter: true
+  extra_blocked_words: []
+  results_retention: 720h        # 30 days
+
+branding:
+  product_name: "Example Org Live"
+  primary_color: "#0B5FFF"
+  accent_color: "#FF5C8A"
+  join_host: "live.example.org"  # what the audience types; can be a short custom domain
+
+monitoring:
+  metrics_enabled: true
+  token_file: "/etc/plenum/secrets/monitoring-token"
+
+audit:
+  enabled: true
+  hash_chain: true
+  log_to_stdout: true            # ship to your SIEM via journald
+  retention: 17520h
+
+logging:
+  level: info
+  format: json
+
+hardening:
+  enabled: true
+  landlock: true
+  seccomp: true
+  drop_capabilities: true
+  no_new_privs: true
+  strict: true
+
+limits:
+  login_per_minute: 5
+  join_per_minute: 60
+  submit_per_minute: 120
+  api_per_minute: 600

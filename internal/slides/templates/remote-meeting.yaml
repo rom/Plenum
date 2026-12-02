@@ -1,0 +1,24 @@
+title: Remote meeting energiser
+description: Keep remote and hybrid meetings interactive — use alongside Teams, Zoom or Meet.
+category: Team
+theme: sky
+slides:
+  - type: multiple_choice
+    title: How's your energy right now?
+    chart: dots
+    options:
+      - label: 🔋 Full
+      - label: 🪫 Half
+      - label: 😴 Need coffee
+  - type: word_cloud
+    title: What's one thing blocking you this week?
+  - type: multiple_choice
+    title: Which decision do we take?
+    chart: bars
+    options:
+      - label: Option A
+      - label: Option B
+      - label: Need more info
+  - type: qa
+    title: Questions for the team
+    allow_upvotes: true

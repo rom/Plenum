@@ -1,0 +1,13 @@
+[09:00] Anna: Welcome everyone. Today we need to decide on the pilot for the new booking system.
+[09:01] Ola: The pilot should start in the Malmö office, they have the most meeting rooms.
+[09:02] Mikko: Agreed. But what about the integration with the calendar system? Is it ready?
+[09:03] Anna: The integration is ready for Outlook. Google Calendar support comes in May.
+[09:04] Sara: Users complained about the old booking system being slow. Speed must be our priority.
+[09:05] Ola: We should measure booking time before and after the pilot.
+[09:06] Mikko: Who owns the budget for the pilot?
+[09:07] Anna: I will draft the budget by Friday and share it with finance.
+[09:08] Sara: We agreed to start the pilot on March 3rd in Malmö.
+[09:09] Ola: Next step is training the office managers. I'll book the sessions.
+[09:10] Mikko: How do we collect feedback from employees during the pilot?
+[09:11] Anna: We can run a Plenum survey every second week. Short and anonymous.
+[09:12] Sara: Decided then. Pilot in Malmö, budget by Friday, training next week.

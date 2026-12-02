@@ -1,0 +1,7 @@
+scrape_configs:
+  - job_name: plenum
+    metrics_path: /metrics
+    authorization:
+      credentials_file: /etc/prometheus/plenum-token
+    static_configs:
+      - targets: ["plenum.internal:8080"]

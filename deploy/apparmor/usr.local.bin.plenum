@@ -1,0 +1,61 @@
+# AppArmor profile for Plenum.
+# Install: cp usr.local.bin.plenum /etc/apparmor.d/ && apparmor_parser -r /etc/apparmor.d/usr.local.bin.plenum
+# Test in complain mode first: aa-complain /usr/local/bin/plenum
+abi <abi/3.0>,
+include <tunables/global>
+
+profile plenum /usr/local/bin/plenum flags=(enforce) {
+  include <abstractions/base>
+  include <abstractions/nameservice>
+  include <abstractions/ssl_certs>
+
+  # Networking: HTTP listener, database and OIDC provider connections.
+  network inet stream,
+  network inet6 stream,
+  network inet dgram,
+  network inet6 dgram,
+  network unix stream,
+  network netlink raw,
+
+  # Binary
+  /usr/local/bin/plenum mr,
+
+  # Configuration and secrets (read only)
+  /etc/plenum/ r,
+  /etc/plenum/** r,
+
+  # State: SQLite database, uploads, secret key, temp files
+  /var/lib/plenum/ rw,
+  /var/lib/plenum/** rwk,
+  owner /var/log/plenum/** rw,
+
+  # Time zones and system info Go reads at start
+  /usr/share/zoneinfo/** r,
+  /etc/localtime r,
+  /sys/kernel/mm/transparent_hugepage/hpage_pmd_size r,
+  /proc/sys/net/core/somaxconn r,
+  owner @{PROC}/@{pid}/cgroup r,
+  owner @{PROC}/@{pid}/mountinfo r,
+  owner @{PROC}/@{pid}/status r,
+  owner @{PROC}/@{pid}/stat r,
+  owner @{PROC}/@{pid}/fd/ r,
+  @{sys}/fs/cgroup/** r,
+
+  # Capabilities: only needed to bind ports < 1024 or drop to run_as_user.
+  capability net_bind_service,
+  capability setuid,
+  capability setgid,
+  capability setpcap,
+
+  # Never allowed
+  deny @{PROC}/sys/kernel/** w,
+  deny /** x,
+  deny capability sys_admin,
+  deny capability sys_ptrace,
+  deny capability sys_module,
+  deny capability dac_override,
+  deny ptrace,
+  deny mount,
+  deny umount,
+  deny pivot_root,
+}

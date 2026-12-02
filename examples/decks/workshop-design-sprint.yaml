@@ -1,0 +1,40 @@
+# Workshop: ideation, prioritisation, sign-up form, self-paced feedback afterwards.
+title: Design sprint — day 1
+theme: spring
+slides:
+  - type: open_ended
+    title: What problem should we solve this week?
+    max_entries: 3
+    display: wall
+  - type: word_cloud
+    title: Who are our users? (one word each)
+    max_entries: 5
+    display: tags
+  - type: ranking
+    title: Rank the problems by impact
+    show_results_to_audience: true
+    items:
+      - label: Onboarding takes too long
+      - label: Search results are irrelevant
+      - label: Mobile app crashes on login
+      - label: Pricing page is confusing
+  - type: form
+    title: Join a sprint team
+    fields:
+      - label: Name
+        kind: text
+        required: true
+      - label: Team
+        kind: radio
+        required: true
+        options: [Research, Prototype, Test]
+      - label: Email for the summary
+        kind: email
+      - label: Dietary needs
+        kind: select
+        options: [None, Vegetarian, Vegan, Gluten free, Other]
+  - type: content
+    title: Lunch break 🥗
+    image: https://images.unsplash.com/photo-1512621776951-a57141f2eefd
+    layout: image-right
+    body: Back at 13:00 sharp.
