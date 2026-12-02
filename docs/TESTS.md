@@ -68,6 +68,7 @@ go test ./internal/convert -fuzz=FuzzParseOutline -fuzztime=30s
 go test ./internal/convert -fuzz=FuzzParsePPTX -fuzztime=30s
 go test ./internal/config -fuzz=FuzzConfigParse -fuzztime=30s
 go test ./internal/model -fuzz=FuzzNormalizeAnswer -fuzztime=30s
+go test ./internal/model -fuzz=FuzzNormalizeInteractiveAnswer -fuzztime=30s
 go test ./internal/textutil -fuzz=FuzzFold -fuzztime=30s
 go test ./internal/auth -fuzz=FuzzVerify -fuzztime=30s
 go test ./internal/export -fuzz=FuzzSafeCell -fuzztime=30s

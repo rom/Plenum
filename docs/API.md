@@ -135,7 +135,7 @@ The defaults are listed in [CONFIG.md](CONFIG.md#rate_limit).
   "themes": ["light", "dark", "..."], "fonts": ["inter", "atkinson", "fraunces", "space", "system", "mono"],
   "frames": ["none", "rounded", "card", "polaroid", "neon", "glass"], "layouts": ["classic", "split", "focus", "minimal"],
   "languages": ["en", "sv", "nb", "da", "fi"],
-  "slide_types": ["multiple_choice", "word_cloud", "open_text", "scale", "ranking", "quiz", "leaderboard", "qa", "content"],
+  "slide_types": ["multiple_choice", "word_cloud", "open_text", "scale", "ranking", "points", "number", "matrix", "pin", "form", "quiz", "leaderboard", "qa", "content"],
   "data_region": "EU"
 }
 ```
@@ -210,7 +210,7 @@ The participant's own data (`MyAnswers`), used to restore "your vote is register
   "score": 950 }
 ```
 
-`answers` holds choice, scale and ranking answers for the current round. `entries` counts word-cloud and open-text submissions. `votes` lists the Q&A questions this participant has upvoted.
+`answers` holds choice, scale, ranking, points, number, matrix, pin and form answers for the current round. `entries` counts word-cloud and open-text submissions. `votes` lists the Q&A questions this participant has upvoted.
 
 ### `POST /api/v1/live/{code}/respond`
 
@@ -229,7 +229,9 @@ Which `answer` field to send depends on the slide type (see [Answer](#answer)). 
 
 Semantics:
 
-* Multiple choice, scale and ranking answers **replace** the participant's earlier answer, so people can change their mind.
+* Multiple choice, scale, ranking, points, number, matrix, pin and form answers **replace** the participant's earlier answer, so people can change their mind (a form can be edited and resubmitted).
+* Number guesses are closed (`locked`) once the presenter reveals the correct value.
+* Form text answers go through the profanity filter (`rejected` in block mode, masked in mask mode).
 * Quiz answers are accepted **once** and scored at answer time.
 * Word-cloud and open-text submissions **append** until `max_entries` is reached.
 * Errors: `closed`, `not_current`, `locked`, `time_up`, `already_answered`, `limit`, `rejected`, `invalid`, `busy`, `rejoin`.
@@ -319,7 +321,7 @@ curl -s -H "X-Participant: $TOK" -H 'Content-Type: application/json' \
 * When `active` is false, only the header fields are sent. Clients show "Waiting for the presenter".
 * `slide` is sent in presenter pace.
 * `slides` is sent in audience pace: all interactive slides except quizzes, so participants can answer in their own time.
-* `results` is included when `results_visible && (settings.results_on_phones || quiz revealed)`, and always for leaderboard slides.
+* `results` is included when `results_visible && (settings.results_on_phones || quiz or number revealed)`, and always for leaderboard slides.
 * `questions` is included when Q&A is enabled: only `visible` and `answered` questions, at most 100, sorted unanswered first, then by votes, then by age.
 * Use `server_time` together with `quiz.deadline` to show a countdown that does not depend on the phone's clock.
 
@@ -466,7 +468,7 @@ curl -b cj -H "X-CSRF-Token: $CSRF" --data-binary @deck.pptx \
 | `goto` | `index` | Jump to slide `index` (0-based) |
 | `show_results` / `hide_results` | – | Toggle result visibility on the big screen (and on phones when `results_on_phones`) |
 | `lock` / `unlock` | – | Stop or allow voting on the current slide |
-| `reveal` | – | Quiz: show the correct answer and results |
+| `reveal` | – | Quiz, or a number slide with a `correct_value`: show the correct answer and results (number guesses then close) |
 | `restart_timer` | – | Quiz: restart the countdown |
 | `reset` | `target?` (slide ID) | Start a new round for the slide (current slide by default). Old answers are kept in the database but excluded from results and export. |
 | `reset_all` | – | New round for every slide |
@@ -581,20 +583,41 @@ The audit actions are listed in [SECURITY.md](SECURITY.md#audit-trail).
 | Field | Applies to | Rules |
 |---|---|---|
 | `id` | all | `[A-Za-z0-9_-]{1,32}`, generated if empty, unique |
-| `type` | all | `multiple_choice`, `word_cloud`, `open_text`, `scale`, `ranking`, `quiz`, `leaderboard`, `qa`, `content` |
+| `type` | all | `multiple_choice`, `word_cloud`, `open_text`, `scale`, `ranking`, `points`, `number`, `matrix`, `pin`, `form`, `quiz`, `leaderboard`, `qa`, `content` |
 | `title` | all | required for interactive types, ≤ 300 characters |
 | `body` | all | ≤ 4000 characters, multi-line |
 | `image` | all | media ref |
 | `notes` | all | speaker notes (presenter only), ≤ 8000 characters |
-| `options` | multiple choice (1–30), quiz (2–8), ranking (2–20), scale statements (1–20) | `[{id, label, image?}]` |
+| `options` | multiple choice (1–30), quiz (2–8), ranking (2–20), scale statements (1–20), points (2–20), matrix items (1–20) | `[{id, label, image?}]` |
 | `multi_select`, `max_choices` | multiple choice | `max_choices` defaults to the option count |
 | `correct`, `time_limit`, `points` | quiz | ≥ 1 correct option ID; 5–300 s (default 20); 10–10000 points (default 1000) |
 | `scale_min`, `scale_max`, `min_label`, `max_label` | scale | min 0 or 1, max 2–10 (default 1–5) |
 | `max_entries`, `max_length` | word cloud (1–10 / 1–50, defaults 3 / 25), open text (1–10 / 1–1000, defaults 3 / 280) | |
 | `chart` | multiple choice | `bars` (default), `columns`, `donut`, `pie`, `dots` |
+| `budget` | points | 10–1000 (default 100), clamped |
+| `min_value`, `max_value`, `step`, `unit`, `correct_value` | number | finite, \|v\| ≤ 10¹²; `min_value` < `max_value` (default 0–100); `step` > 0 and ≤ the range (default 1), at most 10⁷ steps; `unit` ≤ 32 characters; optional `correct_value` within the range |
+| `x_label`, `y_label`, `quadrants` | matrix | axis labels; `quadrants` is empty or exactly 4 labels: top left, top right, bottom left, bottom right |
+| `max_pins` | pin | 1–10 (default 1); the pin image is `image` (optional: without one, participants pin on a blank grid) |
+| `fields` | form | 1–30 `FormField`s (below) |
 | `layout` | any | free-form hint for the UI (for example `cards` for open text) |
 
-`PublicSlide` omits `notes`, and includes `correct` only after a quiz is revealed. It adds `round`.
+`PublicSlide` omits `notes`, and includes `correct` only after a quiz is revealed and `correct_value` only after a number slide is revealed. It adds `round`.
+
+`FormField`: `{id, label, kind, required?, help?, options?, max_length?, min?, max?}`.
+
+| `kind` | Value | Rules |
+|---|---|---|
+| `short_text` | string | `max_length` 1–500 (default 200) |
+| `long_text` | string | `max_length` 1–2000 (default 1000), multi-line |
+| `number` | number | optional `min` / `max` |
+| `email` | string | valid address, ≤ 254 characters; never shown in live results, only exported |
+| `single_choice` | option id (string, or an array with one id) | 2–20 `options` |
+| `multi_choice` | array of option ids | 2–20 `options` |
+| `checkbox` | boolean | a `required` checkbox must be `true` (consent) |
+| `date` | `"YYYY-MM-DD"` | a real calendar date |
+| `rating` | integer 1–5 | |
+
+`label` is required (≤ 200), `help` ≤ 300 characters. Blank optional fields are dropped.
 
 ### Answer
 
@@ -605,6 +628,11 @@ The audit actions are listed in [SECURITY.md](SECURITY.md#audit-trail).
 | `scale` | `scores` | `{"scores":{"s1":4,"s2":2}}` (at least one statement, values within the scale range) |
 | `word_cloud` | `words` | `{"words":["fika","focus"]}` (≤ `max_entries`, each ≤ `max_length`; normalised to lower case; duplicates dropped) |
 | `open_text` | `text` | `{"text":"More breaks please"}` (≤ `max_length`) |
+| `points` | `points` | `{"points":{"a":60,"b":40}}` (whole points ≥ 0 per option; total between 1 and `budget`: spending less than the budget is allowed; zeros are dropped) |
+| `number` | `number` | `{"number":1840}` (within `min_value`..`max_value`, on the `step` grid counted from `min_value`; NaN/Inf rejected) |
+| `matrix` | `positions` | `{"positions":{"a":{"x":2.5,"y":9}}}` (at least one item; `x` and `y` 0–10, rounded to 0.1; y grows upwards) |
+| `pin` | `pins` | `{"pins":[{"x":0.25,"y":0.4}]}` (1..`max_pins` points, 0–1 relative to the image, origin top left, rounded to 4 decimals) |
+| `form` | `fields` | `{"fields":{"name":"Åsa","team":"r","langs":["go"],"ok":true,"age":42}}` (values by field id, see `FormField`; required fields must be filled; unknown ids and wrong value types are rejected) |
 
 ### Results
 
@@ -616,7 +644,16 @@ The audit actions are listed in [SECURITY.md](SECURITY.md#audit-trail).
   "entries":    [ { "id": "…", "body": "…", "status": "visible", "created_at": 0 } ],
   "statements": [ { "id": "s1", "label": "Content", "count": 30, "average": 4.2, "histogram": [0, 1, 3, 10, 16] } ],
   "ranking":    [ { "id": "a", "label": "Planning", "score": 3.4, "avg_position": 1.8, "count": 25 } ],
-  "leaderboard": [ { "rank": 1, "nickname": "Swift Fox", "score": 2875 } ]
+  "leaderboard": [ { "rank": 1, "nickname": "Swift Fox", "score": 2875 } ],
+  "points":     [ { "id": "a", "label": "Mobile app", "average": 46.7, "total": 1400, "count": 25 } ],
+  "number":     { "count": 26, "mean": 2706.9, "median": 2625, "min": 1100, "max": 4000,
+                  "bins": [ { "from": 1000, "to": 1500, "count": 2 } ], "correct": 1840 },
+  "matrix":     [ { "id": "a", "label": "Dark mode", "x": 3.4, "y": 7.1, "count": 24 } ],
+  "pins":       [ { "x": 0.25, "y": 0.4 } ],
+  "heat":       [ 0, 0, 3, "… 400 cells, 20 × 20, row by row from the top" ],
+  "fields":     [ { "id": "team", "label": "Team", "kind": "single_choice", "count": 22,
+                    "options": [ … ], "stats": { "min": 1, "max": 5, "average": 3.8 }, "texts": [ "…" ], "hidden": false } ],
+  "moderated":  false
 }
 ```
 
@@ -624,6 +661,11 @@ The audit actions are listed in [SECURITY.md](SECURITY.md#audit-trail).
 * `words`: at most 120, most frequent first. Hidden, pending and masked words are excluded.
 * `entries`: at most 300, newest first. Participants see `visible` entries only, and `status` is omitted for them.
 * Ranking `score` is the average Borda points per response (n points for first place).
+* Points: `average` is total points / respondents (people who gave an option nothing count as 0), sorted by total.
+* Number: `bins` cover the observed answers. When they span ≤ 20 step values every value gets a bar (`from` = `to`); otherwise the range is cut into about √n "nice" bins (`[from, to)`, the last one including `to`). `correct` is present for presenters, and for participants only after the presenter's **reveal** (the screen shows it once `state.revealed` is true, as for quizzes). Leaving the slide hides it again.
+* Matrix: average position per item, in option order; items nobody placed have `count` 0.
+* Pin: the most recent 1000 pins and a 20 × 20 density grid over all pins.
+* Form: per field, `options` for choice, checkbox (`true`/`false`) and rating fields, `stats` for number and rating fields, `texts` (newest first, at most 50 per field and 300 per form) for text and date fields. E-mail fields only report `count` (`hidden: true`). With text moderation on, `moderated` is true: participants never receive free-text answers and the big screen hides them; presenters see them in the results page and export.
 * Quiz scoring: `points × (1 − 0.5 × elapsed / time_limit)` for a correct answer, otherwise 0. The leaderboard shows the top 10, and ties share a rank.
 
 ### QuestionView
