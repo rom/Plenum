@@ -107,9 +107,18 @@ func (s *Session) respond(pid, slideID string, raw model.Answer, key string) (*R
 			return nil, ErrLocked
 		}
 	}
+	if sl.Type == model.Number && s.revealedFor(sl) {
+		// Once the correct value is shown, guesses are closed.
+		return nil, ErrLocked
+	}
 	ans, err := model.NormalizeAnswer(sl, raw)
 	if err != nil {
 		return nil, err
+	}
+	if sl.Type == model.Form {
+		if err := s.filterForm(sl, &ans); err != nil {
+			return nil, err
+		}
 	}
 	now := s.m.now().UnixMilli()
 	d := s.data(sl.ID)
@@ -406,7 +415,7 @@ func (s *Session) Control(c Control) error {
 		s.state.Locked = false
 	case "reveal":
 		cur := s.current()
-		if cur == nil || cur.Type != model.Quiz {
+		if cur == nil || (cur.Type != model.Quiz && (cur.Type != model.Number || cur.CorrectValue == nil)) {
 			return ErrBadAction
 		}
 		s.state.Revealed = true

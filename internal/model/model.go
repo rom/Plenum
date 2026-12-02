@@ -31,15 +31,20 @@ const (
 	Leaderboard    SlideType = "leaderboard"
 	QA             SlideType = "qa"
 	Content        SlideType = "content"
+	Points         SlideType = "points"
+	Number         SlideType = "number"
+	Matrix         SlideType = "matrix"
+	Pin            SlideType = "pin"
+	Form           SlideType = "form"
 )
 
 // SlideTypes lists all slide types in display order.
-var SlideTypes = []SlideType{MultipleChoice, WordCloud, OpenText, Scale, Ranking, Quiz, Leaderboard, QA, Content}
+var SlideTypes = []SlideType{MultipleChoice, WordCloud, OpenText, Scale, Ranking, Points, Number, Matrix, Pin, Form, Quiz, Leaderboard, QA, Content}
 
 // Interactive reports whether participants can answer the slide.
 func (t SlideType) Interactive() bool {
 	switch t {
-	case MultipleChoice, WordCloud, OpenText, Scale, Ranking, Quiz:
+	case MultipleChoice, WordCloud, OpenText, Scale, Ranking, Quiz, Points, Number, Matrix, Pin, Form:
 		return true
 	}
 	return false
@@ -101,6 +106,25 @@ type Slide struct {
 	Layout      string    `json:"layout,omitempty" yaml:"layout,omitempty"`
 	// DataChart is an optional presenter-authored chart (content slides only).
 	DataChart *DataChart `json:"data_chart,omitempty" yaml:"data_chart,omitempty"`
+
+	// Form: the fields participants fill in.
+	Fields []FormField `json:"fields,omitempty" yaml:"fields,omitempty"`
+	// Points: the budget each participant distributes over the options.
+	Budget int `json:"budget,omitempty" yaml:"budget,omitempty"`
+	// Number: the accepted range, the step, an optional correct value
+	// (hidden from participants until revealed) and a unit.
+	MinValue     float64  `json:"min_value,omitempty" yaml:"min_value,omitempty"`
+	MaxValue     float64  `json:"max_value,omitempty" yaml:"max_value,omitempty"`
+	Step         float64  `json:"step,omitempty" yaml:"step,omitempty"`
+	CorrectValue *float64 `json:"correct_value,omitempty" yaml:"correct_value,omitempty"`
+	Unit         string   `json:"unit,omitempty" yaml:"unit,omitempty"`
+	// Matrix: axis labels and the four quadrant labels (top left, top
+	// right, bottom left, bottom right).
+	XLabel    string   `json:"x_label,omitempty" yaml:"x_label,omitempty"`
+	YLabel    string   `json:"y_label,omitempty" yaml:"y_label,omitempty"`
+	Quadrants []string `json:"quadrants,omitempty" yaml:"quadrants,omitempty"`
+	// Pin: how many pins each participant may place on the image.
+	MaxPins int `json:"max_pins,omitempty" yaml:"max_pins,omitempty"`
 }
 
 // Settings controls presentation behaviour and look.
@@ -409,9 +433,14 @@ func NormalizeSlide(s *Slide, index int) error {
 		s.MaxEntries = clampDefault(s.MaxEntries, 1, 10, 3)
 		s.MaxLength = clampDefault(s.MaxLength, 1, 1000, 280)
 		s.Options = nil
+	case Points, Number, Matrix, Pin, Form:
+		if err := normalizeInteractive(s, f); err != nil {
+			return err
+		}
 	default:
 		s.Options = nil
 	}
+	clearInteractive(s)
 	if s.Type != Quiz {
 		s.Correct = nil
 		s.TimeLimit = 0
@@ -465,11 +494,16 @@ func Normalize(p *Presentation) error {
 // Answer is a participant's response to an interactive slide. Only the
 // field relevant to the slide type is used.
 type Answer struct {
-	Choices []string       `json:"choices,omitempty"`
-	Words   []string       `json:"words,omitempty"`
-	Text    string         `json:"text,omitempty"`
-	Scores  map[string]int `json:"scores,omitempty"`
-	Order   []string       `json:"order,omitempty"`
+	Choices   []string              `json:"choices,omitempty"`
+	Words     []string              `json:"words,omitempty"`
+	Text      string                `json:"text,omitempty"`
+	Scores    map[string]int        `json:"scores,omitempty"`
+	Order     []string              `json:"order,omitempty"`
+	Points    map[string]int        `json:"points,omitempty"`
+	Number    *float64              `json:"number,omitempty"`
+	Positions map[string]Point      `json:"positions,omitempty"`
+	Pins      []Point               `json:"pins,omitempty"`
+	Fields    map[string]FieldValue `json:"fields,omitempty"`
 }
 
 func optionSet(opts []Option) map[string]bool {
@@ -556,6 +590,8 @@ func NormalizeAnswer(s *Slide, a Answer) (Answer, error) {
 		if out.Text == "" {
 			return out, verr("text", "enter an answer")
 		}
+	case Points, Number, Matrix, Pin, Form:
+		return normalizeInteractiveAnswer(s, a)
 	default:
 		return out, verr("slide", "this slide does not accept answers")
 	}

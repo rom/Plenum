@@ -1,0 +1,98 @@
+# Planning workshop: register, estimate, prioritise with 100 points, place
+# ideas on an effort/impact matrix and pin where people sit.
+title: Planning workshop
+settings:
+  theme: sky
+  layout: classic
+  frame: rounded
+  results_on_phones: true
+  text_moderation: true
+  language: en
+slides:
+  - type: form
+    title: Check in
+    body: Tell us a little about yourself. Only the presenter sees e-mail addresses.
+    fields:
+      - id: name
+        label: Name or nickname
+        kind: short_text
+        required: true
+        max_length: 60
+      - id: team
+        label: Team
+        kind: single_choice
+        required: true
+        options:
+          - label: Product
+          - label: Engineering
+          - label: Design
+          - label: Sales
+      - id: topics
+        label: What would you like to work on?
+        kind: multi_choice
+        options:
+          - label: Roadmap
+          - label: Customer feedback
+          - label: Tooling
+      - id: experience
+        label: Years in the company
+        kind: number
+        min: 0
+        max: 50
+      - id: energy
+        label: Energy level today
+        kind: rating
+      - id: email
+        label: E-mail for the summary
+        kind: email
+        help: Optional. Used only to send you the workshop notes.
+      - id: start
+        label: When can you start on an action?
+        kind: date
+      - id: note
+        label: Anything we should know?
+        kind: long_text
+        max_length: 500
+      - id: consent
+        label: I agree that my answers are shared with the team
+        kind: checkbox
+        required: true
+  - type: number
+    title: How many customer requests did we get last quarter?
+    body: Your best estimate. The real number is revealed afterwards.
+    min_value: 0
+    max_value: 5000
+    step: 10
+    correct_value: 1840
+    unit: requests
+    notes: Press "Reveal answer" when everyone has guessed.
+  - type: points
+    title: Spend 100 points on next quarter's priorities
+    budget: 100
+    options:
+      - label: Faster onboarding
+      - label: Mobile app
+      - label: Reporting
+      - label: Integrations
+      - label: Performance
+  - type: matrix
+    title: Place the ideas on effort and impact
+    x_label: Effort
+    y_label: Impact
+    quadrants: [Quick wins, Big bets, Fill-ins, Money pit]
+    options:
+      - label: Single sign-on
+      - label: Dark mode
+      - label: CSV import
+      - label: New pricing page
+  - type: pin
+    title: Where are you sitting? (front of the room is at the top)
+    max_pins: 1
+  - type: scale
+    title: How useful was this workshop?
+    scale_min: 1
+    scale_max: 5
+    min_label: Not at all
+    max_label: Very
+    options:
+      - label: Overall

@@ -138,7 +138,7 @@ Presentation clickers that send PageUp and PageDown work out of the box.
 Participant details:
 
 * **Anonymity:** participants are anonymous by default. A random identifier is stored in the browser so that a reload or a flaky connection does not lose your vote, and so you cannot vote twice.
-* **Changing your answer:** you can change multiple-choice, scale and ranking answers until the presenter locks voting. Quiz answers are final.
+* **Changing your answer:** you can change multiple-choice, scale, ranking, points, number, matrix, pin and form answers until the presenter locks voting (number guesses also close when the answer is revealed). Quiz answers are final.
 * **Bad connections:** on poor Wi-Fi the page reconnects automatically, and **no answer is lost**. Every answer, question, upvote and nickname is first saved on the phone (in the browser's IndexedDB) and then sent.
   * While an answer waits, the phone shows **"Saved on your phone"** and "It will be sent when you're back online". A small counter next to the connection indicator shows how many answers are waiting. When the server confirms, the screen changes to **"Your vote is registered"**.
   * Saved answers are sent in order as soon as the connection returns, when the page is opened or reloaded, when the phone wakes up, and otherwise with growing pauses (1 s up to 30 s). Closing the tab or restarting the phone does not lose them: they are sent the next time the page is opened.
@@ -158,10 +158,17 @@ Participant details:
 | **Open text** | Writes free text answers | Live cards or a list, newest first | `max_entries` 1–10, `max_length` up to 1000 |
 | **Scale** | Rates one or more statements on a slider | Average and distribution per statement | Range 0/1 to 2–10, end labels ("Not at all" / "Completely") |
 | **Ranking** | Orders items by preference | Items sorted by score (Borda count) with average position | 2–20 items |
+| **100 points** | Shares a budget of points between options with −/+ buttons or by typing; any total from 1 up to the budget is accepted | Options sorted by average points per person | 2–20 options, budget 10–1000 (default 100) |
+| **Number guess** | Types a number or uses a slider | Answers, mean, median, range and a histogram; after **Reveal answer**, the correct value with its bar highlighted | `min_value`/`max_value`/`step` (default 0–100, step 1), unit, optional `correct_value` (hidden until revealed; guesses close at the reveal) |
+| **2×2 matrix** | Places each item on a board (tap, drag, arrow keys, or a pair of sliders) | Average position of each item on the four quadrants | 1–20 items, axis labels, four quadrant labels |
+| **Pin on image** | Taps a spot on the slide image (or a blank grid); arrow keys move a pin | Heat map and dots over the image | `max_pins` 1–10, the slide image |
+| **Form** | Fills in 1–30 fields: short/long text, number, e-mail, single/multiple choice, yes/no checkbox, date, rating 1–5; required fields are marked | Per field: bars for choices, yes/no and ratings, min/average/max for numbers, a scrollable list for text. E-mail addresses only appear in the export | Field label, kind, required, help text, options, limits |
 | **Quiz** | Picks the right answer against a timer | Countdown, then the correct answer and distribution | 2–8 options, 5–300 s, points |
 | **Leaderboard** | – | Top 10 by quiz score | – |
 | **Q&A** | Asks and upvotes questions | The most upvoted questions | moderation |
 | **Content** | Reads (and sees the chart, if any) | Heading, text, image and an optional data chart | `data_chart` (see below) |
+
+Points, number, matrix, pin and form answers can be changed (a form can be edited and resubmitted) until voting is locked. Form text answers go through the profanity filter; with *Approve open answers* on, they are kept off the big screen and phones and shown only on the results page and in the export. The export has an extra sheet per form with one column per field.
 
 Word-cloud entries are normalised: case is lowered, punctuation is trimmed, and invisible characters are removed. "Fika!" and "fika" therefore count as the same word.
 
@@ -318,6 +325,7 @@ New presentations can start from these built-in templates (from `examples/presen
 | `cinematic-movie-night` | Film club: pick the film, rate it, favourite scene |
 | `organic-sustainability-workshop` | Sustainability workshop: habits, ideas, commitments |
 | `quarterly-review-charts` | Business review with data charts: columns, donut, line, funnel, KPI gauge, waterfall, radar, stacked bars, table |
+| `planning-workshop` | Check-in form, number guess with reveal, 100 points, effort/impact matrix, pin where you sit |
 
 Each style template uses the theme of the same name and its suggested font and frame. In the template picker you can search by title, theme, font, language or question type.
 

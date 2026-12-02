@@ -30,7 +30,18 @@ type PublicSlide struct {
 	Round       int             `json:"round"`
 
 	// DataChart is the presenter-authored chart of a content slide.
-	DataChart *model.DataChart `json:"data_chart,omitempty"`
+	DataChart    *model.DataChart  `json:"data_chart,omitempty"`
+	Fields       []model.FormField `json:"fields,omitempty"`
+	Budget       int               `json:"budget,omitempty"`
+	MinValue     float64           `json:"min_value,omitempty"`
+	MaxValue     float64           `json:"max_value,omitempty"`
+	Step         float64           `json:"step,omitempty"`
+	CorrectValue *float64          `json:"correct_value,omitempty"`
+	Unit         string            `json:"unit,omitempty"`
+	XLabel       string            `json:"x_label,omitempty"`
+	YLabel       string            `json:"y_label,omitempty"`
+	Quadrants    []string          `json:"quadrants,omitempty"`
+	MaxPins      int               `json:"max_pins,omitempty"`
 }
 
 func publicSlide(s *model.Slide, round int, revealed bool) PublicSlide {
@@ -40,9 +51,12 @@ func publicSlide(s *model.Slide, round int, revealed bool) PublicSlide {
 		ScaleMin: s.ScaleMin, ScaleMax: s.ScaleMax, MinLabel: s.MinLabel, MaxLabel: s.MaxLabel,
 		MaxEntries: s.MaxEntries, MaxLength: s.MaxLength, Chart: s.Chart, Layout: s.Layout, Round: round,
 		DataChart: s.DataChart,
+		Fields:    s.Fields, Budget: s.Budget, MinValue: s.MinValue, MaxValue: s.MaxValue, Step: s.Step,
+		Unit: s.Unit, XLabel: s.XLabel, YLabel: s.YLabel, Quadrants: s.Quadrants, MaxPins: s.MaxPins,
 	}
 	if revealed {
 		p.Correct = s.Correct
+		p.CorrectValue = s.CorrectValue
 	}
 	return p
 }
@@ -180,7 +194,7 @@ func (s *Session) participantFrame() *ParticipantFrame {
 			}
 		}
 	} else if cur := s.current(); cur != nil {
-		revealed := s.state.Revealed && s.state.QuizSlide == cur.ID
+		revealed := s.revealedFor(cur)
 		ps := publicSlide(cur, s.state.Rounds[cur.ID], revealed)
 		f.Slide = &ps
 		f.Quiz = s.quizView(cur)

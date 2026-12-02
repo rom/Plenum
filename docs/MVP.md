@@ -23,7 +23,8 @@ A self-hosted tool that a teacher, trainer or meeting host can start with in min
 ### Also included
 
 * Quiz with timer, speed-based points and a leaderboard
-* 8 templates, which are also the [examples](../examples)
+* 100 points, number guess (with a revealed correct value), 2×2 matrix, pin on image and forms
+* 9 templates, which are also the [examples](../examples)
 * Import and export of presentations as YAML or JSON
 * Slides (PPTX or outline) → question drafts. Conversation (Q&A, answers, transcript) → recap slides. Both run locally with no AI service.
 * Branding: logo, colours, background, 6 fonts, 6 frames, 4 layouts, 22 WCAG-checked themes

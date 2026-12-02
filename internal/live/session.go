@@ -381,8 +381,10 @@ func (s *Session) results(sl *model.Slide, audience bool) *Results {
 	if !sl.Type.Interactive() {
 		return nil
 	}
-	reveal := sl.Type != model.Quiz || (s.state.Revealed && s.state.QuizSlide == sl.ID)
-	return tally(sl, s.data(sl.ID), hiddenSet(s.state.HiddenWords[sl.ID]), reveal, audience)
+	reveal := (sl.Type != model.Quiz && sl.Type != model.Number) || s.revealedFor(sl)
+	r := tally(sl, s.data(sl.ID), hiddenSet(s.state.HiddenWords[sl.ID]), reveal, audience)
+	s.moderateForm(r, audience)
+	return r
 }
 
 // sortedQuestions returns Q&A questions ordered by votes then age. Caller

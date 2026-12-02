@@ -25,6 +25,11 @@ Plenum is a single Go binary with an embedded Svelte app. It runs on your own se
   * open text
   * scale and rating
   * ranking
+  * 100 points (share a budget between options)
+  * number guess with a revealed correct answer
+  * 2×2 matrix (for example effort/impact)
+  * pin on image, with a heat map
+  * forms (text, number, e-mail, choices, checkbox, date, rating)
   * quiz with timer, points and leaderboard
   * Q&A
   * content slides, optionally with your own **data charts**: columns, bars, grouped and stacked, line, area, pie, donut, scatter, radar, funnel, KPI gauge, waterfall and table – paste the numbers straight from Excel or Google Sheets
