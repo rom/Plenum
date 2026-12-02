@@ -42,20 +42,20 @@ go test -race ./... -run '_Concurrency'
 |---|---|---|---|
 | **Negative** | `_Negative` | Operations that must fail cleanly | Answering a locked or non-current slide; a presenter editing someone else's presentation; disabled users; wrong TOTP code; unknown template |
 | **Logical** | `_Logic` | Business rules | Borda ranking scores; quiz scoring curve (100 % → 50 %); leaderboard ties share a rank; upvote ordering (unanswered first); rounds on reset; auto-reveal at the deadline |
-| **Regression** | `_Regression` | Bugs once found, pinned forever | ServeMux pattern conflict between `GET /` and `/api/`; invisible-character escapes in source; theme chart contrast |
+| **Regression** | `_Regression` | Bugs once found, pinned forever (`internal/server/categories_test.go`) | ServeMux pattern conflict between `GET /` and `/api/`; slide ids lost on import/duplicate; invisible-character classification; stretched profanity ("fuuuuuck"); common password bases ("Password2024!"); XLSX leading zeros; quiz answers cannot be changed |
 | **Boundary values** | `_Boundary` | Exact limits ± 1 | `max_entries`, `max_length`, scale 0/1 and 2/10, 30 vs 31 options, 200 vs 201 slides, code length 4 and 12, quiz time 5 and 300 s, body limits, password minimum length, 32-rune nickname |
 | **Malformed input** | `_Malformed` | Broken syntax | Bad JSON, trailing data, unknown fields, wrong content type, invalid YAML config, corrupt PPTX/ZIP/XML, bad hex colours, malformed `X-Forwarded-For`, bad tokens |
-| **Truncation** | `_Truncation` | Inputs cut off or shortened | Rune-safe truncation of titles and answers (never splits UTF-8), Excel 32767-character cells, truncated SSE frames, truncated signed tokens, partial multipart bodies |
-| **Unexpected data** | `_Unexpected` | Well-formed but wrong | Answer fields for another slide type, duplicate option IDs, unknown slide types, scores for unknown statements, numbers as strings, `null` arrays |
+| **Truncation** | `_Truncation` | Inputs cut off or shortened | Rune-safe truncation of titles and answers (never splits UTF-8), Excel 32767-character cells, truncated JSON bodies, truncated signed tokens, truncated PPTX archives, shortened decoder error messages |
+| **Unexpected data** | `_Unexpected` | Well-formed but wrong | Answer fields for another slide type, numbers instead of strings, `null` arrays, out-of-range numbers, duplicate option/slide ids, unknown slide types and themes, quiz answers that are not options, `javascript:`/`http:` image URLs, CSS in colour fields |
 | **Encoding** | `_Encoding` | Unicode and charsets | å ä ö æ ø, Finnish text, emoji and ZWJ sequences, combining marks, full-width forms, homoglyph folding, invalid UTF-8, CSV byte order mark, XML-illegal characters in XLSX |
 | **Whitespace** | `_Whitespace` | Spaces of all kinds | Leading/trailing/inner whitespace, tabs, CR/LF, NBSP in join codes, blank answers, newline collapsing in open text |
-| **Size / resource** | `_Size` | Bounded memory and CPU | Huge bodies → 413; zip-bomb PPTX; 10 000 words in a cloud (top 120 sent); 5 000-entry cap; rate-limiter key eviction; write queue full → `busy`; `max_streams` |
-| **Concurrency** | `_Concurrency` (run with `-race`) | Parallel access | Thousands of goroutines voting, asking and upvoting while the presenter navigates; subscribe and unsubscribe storms; concurrent session loads (single flight); limiter under contention; writer close during enqueue |
+| **Size / resource** | `_Size` | Bounded memory and CPU | Huge bodies → 413; zip-bomb and oversized PPTX; more distinct words than the cloud limit (top 120 sent) and the 300-answer feed cap; per-slide entry cap; rate-limiter key eviction; write queue full → `busy`; `max_streams` → 503; 200-slide decks and 5 MiB images on every database |
+| **Concurrency** | `_Concurrency` (run with `-race`) | Parallel access | 2 000 goroutines joining and voting while 50 subscribers read and the ticker broadcasts (no lost votes, every write persisted); SSE connect/disconnect storms (no leaked streams or subscribers); 50 concurrent session loads (single flight); concurrent writers on all three databases; limiter under contention |
 | **Determinism** | `_Determinism` | Same input → same output | Theme extraction, question suggestions, word ordering on ties, leaderboard order, `FunName`, the generated CSS, export row order |
 | **Corpus** | `_Corpus` | Table-driven data sets in `testdata/` | Profanity true and false positives per language (including Scunthorpe cases such as "Dick Smith", "kukka", "fitting"); real-world-like outlines and transcripts; PPTX samples; a config corpus of valid and invalid files |
 | **Edge** | `_Edge` | Unusual but legal | Empty presentation, presenting a content-only deck, last-slide "next", reset of a non-current slide, a participant who joined before a restart, audience pace with quizzes excluded |
 | **Resilience / graceful degradation** | `_Resilience` | Failure handling | Database down → `/readyz` 503 while live sessions keep serving; failing batch → per-op retry; stream closed by the server (`bye`) → client re-joins; OIDC discovery outage → redirect with `sso_unavailable`; Landlock/seccomp unavailable in `best_effort` |
-| **Security** | `_Security` | Attacks | CSRF (missing or wrong token, foreign Origin), IDOR across owners → 404, RBAC matrix for every route, token forgery and cross-presentation replay, TOTP replay, lockout, timing equaliser, CSP and security headers, SVG upload refused, formula injection, bidi override stripping, `X-Forwarded-For` spoofing from untrusted peers, query-string tokens not logged, sandbox subprocess tests (`execve` → EPERM, reading `/etc/passwd` blocked by Landlock) |
+| **Security** | `_Security` | Attacks | CSRF (missing or wrong token, foreign Origin), IDOR across owners → 404, RBAC matrix for every route, token forgery and cross-presentation replay, TOTP replay, lockout, timing equaliser, CSP and security headers, SVG upload refused, formula injection, bidi override stripping, `X-Forwarded-For` spoofing from untrusted peers, query-string tokens never logged, no internal errors leaked on database faults, sandbox subprocess tests (`ptrace`/`execve` → EPERM, files outside the allow-list unreadable under Landlock) |
 
 ### Fuzzing
 
@@ -74,6 +74,10 @@ go test ./internal/export -fuzz=FuzzSafeCell -fuzztime=30s
 ```
 
 The invariants checked include: output is valid UTF-8, contains no invisible characters and respects the length limit; parsing never panics; normalisation is idempotent. Crashers are committed under `testdata/fuzz/` and become regression tests.
+
+### Fault injection
+
+`internal/server/faults_test.go` makes specific database operations fail mid-flight (SQLite triggers that `RAISE(FAIL)` on chosen tables, or dropped tables) and checks that every affected endpoint answers with a clean `5xx` envelope, never leaks SQL details, and that audit-log failures never block the user's action.
 
 ### Sandbox tests
 
