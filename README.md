@@ -5,7 +5,7 @@
 <h1 align="center">Plenum</h1>
 
 <p align="center"><b>Live polls, word clouds, quizzes and anonymous Q&A — self-hosted, private, hardened.</b><br>
-For classrooms, trainings, workshops, all-hands and remote meetings.</p>
+An interactive cooperation tool for courses, trainings, exercises, conferences, workshops, all-hands and remote meetings.</p>
 
 ---
 

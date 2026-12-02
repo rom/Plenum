@@ -13,7 +13,8 @@ Wants=network-online.target
 Type=notify
 NotifyAccess=main
 ExecStart=/usr/local/bin/plenum serve -config /etc/plenum/plenum.yaml
-ExecReload=/bin/kill -TERM $MAINPID
+# No ExecReload: Plenum has no reload semantics; use `systemctl restart`
+# (live sessions resume from the database within seconds).
 Restart=on-failure
 RestartSec=2s
 TimeoutStopSec=30s

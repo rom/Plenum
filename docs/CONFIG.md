@@ -38,6 +38,8 @@ Anywhere in the file:
 | `${NAME}` | Replaced by the value of `NAME`. If `NAME` is not set, the configuration is rejected, so a missing secret is never silently empty. |
 | `${NAME:-default}` | Replaced by `NAME`, or `default` if `NAME` is unset. |
 
+Expansion runs on the raw file text before YAML parsing, so a `${NAME}` written inside a **comment** is expanded (and rejected if unset) too. Write examples in comments as `${NAME:-example}` or without the braces.
+
 Names must match `[A-Za-z_][A-Za-z0-9_]*`. Expansion happens before the YAML is parsed.
 
 ### Secrets from files (`*_file`)
