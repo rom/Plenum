@@ -44,11 +44,12 @@ type Server struct {
 	oidcMu sync.Mutex
 	oidc   *auth.OIDCProvider
 
-	loginLimiter  *limiter
-	joinLimiter   *limiter
-	submitLimiter *limiter
-	apiLimiter    *limiter
-	streamLimiter *limiter
+	loginLimiter    *limiter
+	joinLimiter     *limiter
+	submitLimiter   *limiter
+	apiLimiter      *limiter
+	streamLimiter   *limiter
+	codeMissLimiter *limiter
 
 	totpMu   sync.Mutex
 	totpSeen map[string]int64
@@ -66,12 +67,13 @@ func auditEvent(actorID, actor, action, tt, tid, ip, outcome string, d map[strin
 func New(ctx context.Context, cfg *config.Config, log *slog.Logger, st *store.Store, web fs.FS) (*Server, error) {
 	s := &Server{
 		cfg: cfg, log: log, store: st, web: web, metrics: newHTTPMetrics(), started: time.Now(),
-		loginLimiter:  newLimiter(cfg.Limits.LoginPerMinute, cfg.Limits.LoginPerMinute),
-		joinLimiter:   newLimiter(cfg.Limits.JoinPerMinute, cfg.Limits.JoinPerMinute),
-		submitLimiter: newLimiter(cfg.Limits.SubmitPerMinute, cfg.Limits.SubmitPerMinute/4+10),
-		apiLimiter:    newLimiter(cfg.Limits.APIPerMinute, cfg.Limits.APIPerMinute/2+20),
-		streamLimiter: newLimiter(cfg.Limits.JoinPerMinute*4, cfg.Limits.JoinPerMinute*2),
-		bgStop:        make(chan struct{}),
+		loginLimiter:    newLimiter(cfg.Limits.LoginPerMinute, cfg.Limits.LoginPerMinute),
+		joinLimiter:     newLimiter(cfg.Limits.JoinPerMinute, cfg.Limits.JoinPerMinute),
+		submitLimiter:   newLimiter(cfg.Limits.SubmitPerMinute, cfg.Limits.SubmitPerMinute/4+10),
+		apiLimiter:      newLimiter(cfg.Limits.APIPerMinute, cfg.Limits.APIPerMinute/2+20),
+		streamLimiter:   newLimiter(cfg.Limits.JoinPerMinute*4, cfg.Limits.JoinPerMinute*2),
+		codeMissLimiter: newLimiter(cfg.Limits.CodeMissesPerMinute, cfg.Limits.CodeMissesPerMinute),
+		bgStop:          make(chan struct{}),
 	}
 	for _, c := range cfg.Server.TrustedProxies {
 		_, n, err := net.ParseCIDR(c)
@@ -308,7 +310,7 @@ func (s *Server) maintenance() {
 			s.log.Info("retention: purged audit entries", "count", n)
 		}
 	}
-	for _, l := range []*limiter{s.loginLimiter, s.joinLimiter, s.submitLimiter, s.apiLimiter, s.streamLimiter} {
+	for _, l := range []*limiter{s.loginLimiter, s.joinLimiter, s.submitLimiter, s.apiLimiter, s.streamLimiter, s.codeMissLimiter} {
 		l.gc()
 	}
 }

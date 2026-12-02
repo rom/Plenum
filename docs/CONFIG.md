@@ -410,7 +410,7 @@ Per-presentation branding (backgrounds, fonts, logos) is done with
 | `metrics_enabled` | bool | `true` | — | Serve Prometheus metrics at `/metrics`. When `false`, `/metrics` returns 404. |
 | `token` | string | `""` | ≥ 16 characters if set | Bearer token for `/metrics` and `/api/v1/admin/overview`, for Prometheus or other scrapers. Without a token, these endpoints need a logged-in user with `system:read` (admin or auditor). |
 | `token_file` | string (path) | `""` | Secret file rules | Reads the token from a file |
-| `pprof_listen` | string | `""` | — | Reserved. The key is accepted but the current server does not use it. |
+| `pprof_listen` | string | `""` | Must be a loopback `host:port` (e.g. `127.0.0.1:6060`) | Serves Go pprof profiling handlers on a separate loopback-only listener. Empty disables it. |
 
 `/healthz` and `/readyz` are always public. See
 [API.md § Health and monitoring](API.md#2-health-and-monitoring) for the
@@ -485,6 +485,7 @@ burst sizes.
 | `join_per_minute` | int | `30` | New participants joining, per IP. Re-joins with a valid token are free. Also join-info lookups. The audience stream and polling endpoints use 4× this rate (burst 2×). |
 | `submit_per_minute` | int | `120` | Answers, questions, upvotes, reactions and nickname changes, per participant **and** per IP. Burst: `submit/4 + 10`. |
 | `api_per_minute` | int | `600` | Every authenticated API call, per user. Burst: `api/2 + 20`. |
+| `code_misses_per_minute` | int | `20` | Wrong or malformed join codes per IP on any `/api/v1/join/{code}` route (join-code enumeration guard). When spent, all code lookups from that IP get `429` until refilled. `0` disables; must be ≥ 0. |
 
 > **Shared networks.** In a classroom or at a conference, hundreds of
 > participants may share one public IP. The default `join_per_minute: 30`

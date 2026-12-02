@@ -403,15 +403,27 @@ func (s *Server) handleSessionToSlides(w http.ResponseWriter, r *http.Request) {
 var codeRe = regexp.MustCompile(`^[0-9]{6,10}$`)
 
 func (s *Server) audienceRoom(w http.ResponseWriter, r *http.Request) (*live.Room, bool) {
+	ip := s.clientIP(r)
+	// Join-code enumeration guard: every miss costs a token from a small
+	// per-IP budget; once it is spent, all code lookups from that IP get 429
+	// until it refills. Valid codes are unaffected for well-behaved clients.
+	if s.codeMissLimiter.exhausted("miss:" + ip) {
+		writeError(w, http.StatusTooManyRequests, "too many wrong codes, please wait a moment")
+		return nil, false
+	}
+	notFound := func() {
+		s.codeMissLimiter.allow("miss:" + ip)
+		writeErrorCode(w, http.StatusNotFound, "not_found", "no active session with that code")
+	}
 	code := strings.ReplaceAll(r.PathValue("code"), " ", "")
 	if !codeRe.MatchString(code) {
-		writeErrorCode(w, http.StatusNotFound, "not_found", "no active session with that code")
+		notFound()
 		return nil, false
 	}
 	room, err := s.engine.RoomByCode(r.Context(), code)
 	if err != nil {
 		if errors.Is(err, live.ErrNotFound) || errors.Is(err, live.ErrEnded) {
-			writeErrorCode(w, http.StatusNotFound, "not_found", "no active session with that code")
+			notFound()
 			return nil, false
 		}
 		s.liveError(w, err)

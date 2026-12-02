@@ -184,6 +184,8 @@ type Limits struct {
 	JoinPerMinute   int `yaml:"join_per_minute"`
 	SubmitPerMinute int `yaml:"submit_per_minute"`
 	APIPerMinute    int `yaml:"api_per_minute"`
+	// CodeMissesPerMinute caps wrong join codes per IP (join-code enumeration guard).
+	CodeMissesPerMinute int `yaml:"code_misses_per_minute"`
 }
 
 // Default returns a configuration with secure defaults suitable for development.
@@ -259,10 +261,11 @@ func Default() *Config {
 			NoNewPrivs: true,
 		},
 		Limits: Limits{
-			LoginPerMinute:  10,
-			JoinPerMinute:   30,
-			SubmitPerMinute: 120,
-			APIPerMinute:    600,
+			LoginPerMinute:      10,
+			JoinPerMinute:       30,
+			SubmitPerMinute:     120,
+			APIPerMinute:        600,
+			CodeMissesPerMinute: 20,
 		},
 	}
 }
@@ -446,6 +449,15 @@ func (c *Config) Validate() error {
 	case "json", "text":
 	default:
 		add("logging.format must be json or text")
+	}
+	if c.Limits.CodeMissesPerMinute < 0 {
+		add("limits.code_misses_per_minute must be >= 0 (0 disables the guard)")
+	}
+	if c.Monitoring.PprofListen != "" {
+		host, _, err := net.SplitHostPort(c.Monitoring.PprofListen)
+		if ip := net.ParseIP(host); err != nil || ip == nil || !ip.IsLoopback() {
+			add("monitoring.pprof_listen must be a loopback address such as 127.0.0.1:6060")
+		}
 	}
 	if c.Monitoring.Token != "" && len(c.Monitoring.Token) < 16 {
 		add("monitoring.token must be at least 16 characters")

@@ -26,6 +26,7 @@
         "bind",
         "brk",
         "capget",
+        "capset",
         "chdir",
         "clock_getres",
         "clock_gettime",
@@ -46,6 +47,7 @@
         "epoll_wait",
         "eventfd",
         "eventfd2",
+        "execve",
         "exit",
         "exit_group",
         "faccessat",
@@ -159,8 +161,11 @@
         "sendto",
         "set_robust_list",
         "set_tid_address",
+        "setgid",
+        "setgroups",
         "setitimer",
         "setsockopt",
+        "setuid",
         "shutdown",
         "sigaltstack",
         "socket",
@@ -195,7 +200,7 @@
         "writev"
       ],
       "action": "SCMP_ACT_ALLOW",
-      "comment": "Allowlist for the Plenum Go server: networking, files, threads, timers, Landlock. No exec, ptrace, mount, bpf, keyring, kernel modules."
+      "comment": "Allowlist for the Plenum Go server: networking, files, threads, timers, Landlock, seccomp. execve is allowed only because the container runtime needs it to start the entrypoint; capset/setuid/setgid/setgroups for the in-process privilege and capability drop. Plenum's own seccomp filter then denies all of them (and ptrace, mount, bpf, ...) for the life of the process."
     }
   ]
 }

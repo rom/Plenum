@@ -545,8 +545,8 @@ func (r *Room) AskQuestion(ctx context.Context, slideID string, p *store.Partici
 	if text == "" {
 		return nil, errf(slides.ErrInvalidPayload, "empty question")
 	}
-	if r.e.filter != nil {
-		text = r.e.filter.Mask(text)
+	if f := r.e.filter; f != nil && (r.settings.ProfanityFilter == nil || *r.settings.ProfanityFilter) {
+		text = f.Mask(text)
 	}
 	status := "approved"
 	if cfg.Moderation {

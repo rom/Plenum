@@ -1,0 +1,120 @@
+name: CI
+
+on:
+  push:
+    branches: [rom]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  go:
+    name: Go (lint, race tests, coverage ≥ 90%)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: gofmt
+        run: |
+          unformatted=$(gofmt -l $(git ls-files '*.go'))
+          if [ -n "$unformatted" ]; then echo "gofmt needed:"; echo "$unformatted"; exit 1; fi
+      - name: go vet
+        run: go vet ./...
+      - name: Tests (race detector)
+        run: CGO_ENABLED=1 go test -race -count=1 ./...
+      - name: Coverage gate
+        run: ./scripts/coverage.sh 90
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: |
+            coverage.out
+            coverage.html
+          if-no-files-found: ignore
+
+  web:
+    name: Web (unit tests, type check, build)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Unit tests
+        run: npx vitest run
+      - name: Type check
+        run: npx svelte-check --tsconfig ./tsconfig.json
+      - name: Build
+        run: npx vite build
+      - name: Embedded UI is up to date
+        working-directory: .
+        run: |
+          if [ -n "$(git status --porcelain internal/webui/dist)" ]; then
+            echo "internal/webui/dist is stale; run 'make web' and commit the result:"
+            git status --porcelain internal/webui/dist
+            exit 1
+          fi
+
+  build:
+    name: Build (Linux + macOS, amd64 + arm64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Cross-compile
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          for t in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do
+            GOOS=${t%/*} GOARCH=${t#*/} go vet ./...
+            GOOS=${t%/*} GOARCH=${t#*/} go build -trimpath -o /dev/null ./cmd/plenum
+            echo "built $t"
+          done
+      - name: Sample configs are valid
+        env:
+          PLENUM_ADMIN_PASSWORD: ci-placeholder
+          PLENUM_DB_DSN: postgres://ci@localhost/ci
+          PLENUM_DB_PASSWORD: ci
+        run: |
+          go build -o plenum ./cmd/plenum
+          for f in config/plenum.yaml config/plenum.mariadb.yaml config/plenum.docker.yaml; do
+            ./plenum config check -config "$f"
+          done
+
+  security:
+    name: Security scan (govulncheck)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: govulncheck
+        env:
+          GOTOOLCHAIN: auto # govulncheck may require a newer patch release than go.mod
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...

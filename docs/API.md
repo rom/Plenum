@@ -200,6 +200,7 @@ from the `limits` config section. A value of `0` disables that limiter.
 | stream | 4 × `join_per_minute` | 2 × `join_per_minute` | client IP | `GET /join/{code}/stream`, `GET /join/{code}/state` |
 | submit | `limits.submit_per_minute` (120) | `submit/4 + 10` | participant **and** client IP (both must pass) | answer, questions, upvote, react, nickname |
 | api | `limits.api_per_minute` (600) | `api/2 + 20` | user ID | every endpoint that requires login and MFA |
+| code miss | `limits.code_misses_per_minute` (20) | same | client IP | every `/join/{code}…` route: each unknown or malformed code costs a token; when spent, **all** code lookups from that IP return `429` until refilled |
 
 Separately, the number of open SSE streams per IP is capped at
 `live.max_streams_per_ip`. Above the cap, the server returns

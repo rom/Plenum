@@ -71,6 +71,9 @@ IPAddressDeny=
 SystemCallArchitectures=native
 SystemCallFilter=@system-service
 SystemCallFilter=~@privileged @resources @mount @debug @cpu-emulation @obsolete @raw-io @reboot @swap @module @clock
+# Re-allow what Plenum's own sandbox needs at startup (capability clearing,
+# Landlock, seccomp). Plenum's filter then denies capset/setuid itself.
+SystemCallFilter=capset seccomp landlock_create_ruleset landlock_add_rule landlock_restrict_self
 SystemCallErrorNumber=EPERM
 
 # --- Resource limits (DoS containment) ---

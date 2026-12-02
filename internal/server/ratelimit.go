@@ -78,3 +78,17 @@ func (l *limiter) gc() {
 	l.gcLocked(l.now())
 	l.mu.Unlock()
 }
+
+// exhausted reports whether key has no tokens left, without consuming one.
+func (l *limiter) exhausted(key string) bool {
+	if l == nil {
+		return false
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	b := l.buckets[key]
+	if b == nil {
+		return false
+	}
+	return b.tokens+l.now().Sub(b.last).Seconds()*l.rate < 1
+}

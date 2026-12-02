@@ -25,7 +25,7 @@ corenet_port(plenum_port_t)
 
 ########################################
 # Policy
-allow plenum_t self:process { signal_perms getsched };
+allow plenum_t self:process { signal_perms getsched setcap };
 allow plenum_t self:fifo_file rw_fifo_file_perms;
 allow plenum_t self:unix_stream_socket create_stream_socket_perms;
 allow plenum_t self:tcp_socket { create_stream_socket_perms listen accept };

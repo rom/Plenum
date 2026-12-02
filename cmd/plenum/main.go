@@ -16,6 +16,9 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
+	"net/http"
+	"net/http/pprof"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -271,6 +274,15 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger, st *store.
 	if err != nil {
 		return err
 	}
+	if addr := cfg.Monitoring.PprofListen; addr != "" {
+		// Profiling on a loopback-only listener (validated in config), never on the public mux.
+		pl, err := net.Listen("tcp", addr)
+		if err != nil {
+			return fmt.Errorf("pprof listener: %w", err)
+		}
+		go func() { _ = (&http.Server{Handler: pprofMux(), ReadHeaderTimeout: 5 * time.Second}).Serve(pl) }()
+		log.Info("pprof listening (loopback only)", "addr", pl.Addr().String())
+	}
 	// Sandbox only after the socket, database and files are open.
 	paths := hardening.Paths{ReadWriteDirs: []string{cfg.Storage.DataDir, tmp}}
 	for _, f := range []string{cfgPath, cfg.Server.TLSCert, cfg.Server.TLSKey} {
@@ -295,4 +307,14 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger, st *store.
 	err = srv.Serve(ctx, ln)
 	log.Info("stopped", "uptime", time.Since(start).Round(time.Second).String())
 	return err
+}
+
+func pprofMux() *http.ServeMux {
+	m := http.NewServeMux()
+	m.HandleFunc("/debug/pprof/", pprof.Index)
+	m.HandleFunc("/debug/pprof/cmdline", pprof.Cmdline)
+	m.HandleFunc("/debug/pprof/profile", pprof.Profile)
+	m.HandleFunc("/debug/pprof/symbol", pprof.Symbol)
+	m.HandleFunc("/debug/pprof/trace", pprof.Trace)
+	return m
 }

@@ -17,6 +17,12 @@ var defaultBlocked = []string{
 	"fuck", "fucking", "fucker", "shit", "bullshit", "cunt", "bitch", "bastard", "asshole",
 	"dick", "dickhead", "motherfucker", "wanker", "twat", "slut", "whore", "nigger", "faggot",
 	"retard", "kys",
+	// Swedish
+	"fitta", "kuk", "hora", "jävla", "javla", "helvete", "knulla", "neger",
+	// Norwegian / Danish
+	"faen", "fitte", "pikk", "hore", "kuk", "dritt", "pik", "kusse", "luder", "lort", "fanden",
+	// Finnish
+	"vittu", "perkele", "saatana", "huora", "kyrpä", "paska", "neekeri",
 }
 
 // NewFilter builds a filter from the default list plus extras.
