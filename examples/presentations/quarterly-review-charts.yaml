@@ -1,0 +1,118 @@
+# Quarterly business review: presenter-authored data charts on content
+# slides, mixed with a few audience questions. Doubles as a template that
+# shows several chart types (see docs/USAGE.md, "Charts on content slides").
+title: Quarterly review with charts
+settings:
+  theme: nordic
+  font: inter
+  layout: classic
+  show_join_bar: true
+  reactions: true
+  language: en
+slides:
+  - type: content
+    title: Revenue grew every quarter
+    body: Figures in million kronor, all regions.
+    notes: Point out that Q4 includes the new Oslo office.
+    data_chart:
+      type: column
+      unit: MSEK
+      labels: [Q1, Q2, Q3, Q4]
+      series:
+        - name: Revenue
+          values: [12.4, 14.1, 15.8, 19.2]
+  - type: content
+    title: Where the money comes from
+    data_chart:
+      type: donut
+      unit: "%"
+      labels: [Subscriptions, Services, Licences, Other]
+      series:
+        - name: Share of revenue
+          values: [54, 23, 15, 8]
+  - type: multiple_choice
+    title: Which number surprised you most?
+    chart: columns
+    options:
+      - label: Revenue growth
+      - label: Customer satisfaction
+      - label: The sign-up funnel
+      - label: Nothing, I read the report
+  - type: content
+    title: Active users per month
+    data_chart:
+      type: line
+      labels: [Jan, Feb, Mar, Apr, May, Jun, Jul, Aug, Sep, Oct, Nov, Dec]
+      series:
+        - name: Web
+          values: [3100, 3350, 3600, 3550, 3900, 4200, 3700, 3900, 4600, 4900, 5200, 5600]
+        - name: Mobile
+          values: [1200, 1400, 1650, 1900, 2300, 2700, 2900, 3100, 3500, 3900, 4400, 5100]
+  - type: content
+    title: From visit to customer
+    data_chart:
+      type: funnel
+      labels: [Visits, Sign-ups, Trials, Customers]
+      series:
+        - name: People
+          values: [24000, 5200, 1900, 640]
+  - type: content
+    title: Customer satisfaction
+    body: Share of customers who rate us 4 or 5 out of 5.
+    data_chart:
+      type: gauge
+      unit: "%"
+      labels: [Satisfied customers]
+      series:
+        - name: Satisfaction
+          values: [82]
+      y_min: 0
+      y_max: 90
+  - type: content
+    title: How the result was built
+    data_chart:
+      type: waterfall
+      title: Operating result, MSEK
+      unit: MSEK
+      labels: [Last year, Price changes, New customers, Churn, Costs]
+      series:
+        - name: Change
+          values: [8.5, 1.2, 4.1, -1.6, -2.4]
+  - type: content
+    title: How we compare
+    data_chart:
+      type: radar
+      labels: [Speed, Quality, Price, Support, Design]
+      series:
+        - name: Us
+          values: [8, 7, 6, 9, 7]
+        - name: Market average
+          values: [6, 7, 7, 6, 6]
+      y_min: 0
+      y_max: 10
+  - type: content
+    title: Headcount by team
+    data_chart:
+      type: stacked_bar
+      labels: [Product, Sales, Support, Operations]
+      series:
+        - name: Stockholm
+          values: [18, 9, 6, 4]
+        - name: Oslo
+          values: [6, 5, 3, 2]
+        - name: Helsinki
+          values: [4, 3, 4, 1]
+  - type: content
+    title: Key numbers
+    data_chart:
+      type: table
+      unit: MSEK
+      labels: [Revenue, Gross margin, Operating result]
+      series:
+        - name: "2025"
+          values: [52.1, 31.4, 8.5]
+        - name: "2026"
+          values: [61.5, 38.2, 9.8]
+  - type: word_cloud
+    title: One word for the year ahead?
+    max_entries: 2

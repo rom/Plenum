@@ -27,7 +27,7 @@ Plenum is a single Go binary with an embedded Svelte app. It runs on your own se
   * ranking
   * quiz with timer, points and leaderboard
   * Q&A
-  * content slides
+  * content slides, optionally with your own **data charts**: columns, bars, grouped and stacked, line, area, pie, donut, scatter, radar, funnel, KPI gauge, waterfall and table – paste the numbers straight from Excel or Google Sheets
 * **Live Q&A** with upvotes, anonymous by default, and pre-moderation.
 * **Presenter control:** next/previous, hide results until you reveal them, lock voting, reset rounds, keyboard shortcuts, speaker notes, next-slide preview.
 * **Three views:** an editor with live phone and big-screen preview, the presenter console, and the participant view.

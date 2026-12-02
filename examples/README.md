@@ -16,6 +16,7 @@ in [`presentations/`](presentations) are also built into the binary as the
 | **Training evaluation (asynchronous)** | [`training-evaluation.yaml`](presentations/training-evaluation.yaml) | *Audience pace*: participants open the link whenever they like and answer all questions in their own time; results hidden from participants |
 | **Town hall Q&A** | [`town-hall-qa.yaml`](presentations/town-hall-qa.yaml) | Anonymous questions with upvotes and moderation, high-contrast theme for large halls |
 | **Multilingual** | [`nordic-languages.yaml`](presentations/nordic-languages.yaml) | Norwegian, Danish and Finnish questions; participants' UI follows their browser language (en, sv, nb, da, fi) |
+| **Business review with numbers** | [`quarterly-review-charts.yaml`](presentations/quarterly-review-charts.yaml) | Content slides with presenter-authored data charts (columns, donut, line, funnel, KPI gauge, waterfall, radar, stacked bars, table) between audience questions |
 
 ### Working side by side with PowerPoint, Teams or Zoom
 

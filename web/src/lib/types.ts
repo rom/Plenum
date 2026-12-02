@@ -39,6 +39,25 @@ export interface Slide {
   chart?: string;
   layout?: string;
   round?: number;
+  data_chart?: DataChart;
+}
+
+/** A presenter-authored chart on a content slide (see internal/model/datachart.go). */
+export interface DataChart {
+  type: string;
+  title?: string;
+  unit?: string;
+  labels: string[];
+  series: ChartSeries[];
+  y_min?: number;
+  y_max?: number;
+  hide_values?: boolean;
+  hide_legend?: boolean;
+}
+
+export interface ChartSeries {
+  name: string;
+  values: number[];
 }
 
 export interface Settings {

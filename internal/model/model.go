@@ -99,6 +99,8 @@ type Slide struct {
 	MaxLength   int       `json:"max_length,omitempty" yaml:"max_length,omitempty"`
 	Chart       string    `json:"chart,omitempty" yaml:"chart,omitempty"`
 	Layout      string    `json:"layout,omitempty" yaml:"layout,omitempty"`
+	// DataChart is an optional presenter-authored chart (content slides only).
+	DataChart *DataChart `json:"data_chart,omitempty" yaml:"data_chart,omitempty"`
 }
 
 // Settings controls presentation behaviour and look.
@@ -417,6 +419,13 @@ func NormalizeSlide(s *Slide, index int) error {
 	}
 	if s.Type != Scale {
 		s.ScaleMin, s.ScaleMax = 0, 0
+	}
+	if s.Type != Content {
+		s.DataChart = nil
+	} else if s.DataChart != nil {
+		if err := NormalizeDataChart(s.DataChart, f("data_chart")); err != nil {
+			return err
+		}
 	}
 	if s.Type != MultipleChoice && s.Type != Quiz {
 		s.MultiSelect = false

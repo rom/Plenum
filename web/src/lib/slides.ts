@@ -1,5 +1,6 @@
 // Editor helpers for slides.
 import type { Option, Slide, SlideType } from './types';
+import { chartProblems } from './datachart';
 
 export const slideTypes: SlideType[] = ['multiple_choice', 'word_cloud', 'open_text', 'scale', 'ranking', 'quiz', 'leaderboard', 'qa', 'content'];
 
@@ -93,6 +94,7 @@ export function slideProblems(s: Slide): string[] {
     if (opts.length < min) p.push('editor.problem.options');
     if (opts.some((o) => !o.label.trim() && !o.image)) p.push('editor.problem.emptyOption');
   }
+  if (s.type === 'content' && s.data_chart) p.push(...chartProblems(s.data_chart));
   if (s.type === 'quiz' && !(s.correct && s.correct.some((c) => opts.some((o) => o.id === c)))) p.push('editor.problem.correct');
   return p;
 }

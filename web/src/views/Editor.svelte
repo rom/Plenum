@@ -2,7 +2,7 @@
   import { onDestroy } from 'svelte';
   import { flip } from 'svelte/animate';
   import { api, ApiError } from '../lib/api';
-  import type { Option, Presentation, Settings, Slide, SlideType } from '../lib/types';
+  import type { DataChart, Option, Presentation, Settings, Slide, SlideType } from '../lib/types';
   import { convertSlide, duplicateSlide, localID, move, newSlide, slideProblems, slideTypes, typeIcon, isInteractive } from '../lib/slides';
   import { sampleResults } from '../lib/sample';
   import { brandingVars, styleString } from '../lib/color';
@@ -13,6 +13,8 @@
   import Shell from '../components/Shell.svelte';
   import SlideStage from '../components/SlideStage.svelte';
   import AnswerForm from '../components/AnswerForm.svelte';
+  import DataChartEditor from '../components/DataChartEditor.svelte';
+  import DataChartView from '../components/DataChartView.svelte';
   import Icon from '../components/Icon.svelte';
 
   let { id }: { id: string } = $props();
@@ -324,6 +326,7 @@
                   {#if isInteractive(slide.type)}
                     {#key slide.id + slide.type}<AnswerForm slide={$state.snapshot(slide) as Slide} onsubmit={() => {}} />{/key}
                   {:else}
+                    {#if slide.data_chart}<div class="pchart"><DataChartView chart={$state.snapshot(slide.data_chart) as DataChart} size="sm" lang={pres.settings.language} /></div>{/if}
                     <p class="muted">{slide.type === 'qa' ? t('part.ask') : t('part.waitingNext')}</p>
                   {/if}
                 </div>
@@ -356,6 +359,7 @@
               </label>
               {#if slide.type === 'content'}
                 <label class="field"><span>{t('editor.body')}</span><textarea rows="5" bind:value={slide.body} oninput={changed} maxlength="4000"></textarea></label>
+                {#key slide.id}<DataChartEditor bind:slide={pres.slides[Math.min(sel, pres.slides.length - 1)]} onchange={changed} />{/key}
               {/if}
 
               {#if ['multiple_choice', 'quiz', 'ranking', 'scale'].includes(slide.type)}
@@ -563,6 +567,7 @@
   .pnotch { width: 40%; height: 18px; margin: 0 auto; background: #111; border-radius: 0 0 12px 12px; }
   .pcontent { padding: 0.8rem; display: grid; gap: 0.6rem; zoom: 0.82; overflow: hidden; max-height: calc(100% - 18px); }
   .pcontent h3 { font-size: 1.25rem; margin: 0; }
+  .pchart { height: 260px; display: flex; }
   .props { min-width: 0; position: sticky; top: 80px; max-height: calc(100dvh - 100px); overflow: auto; padding: 0; }
   .ptabs { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--surface); z-index: 2; }
   .ptabs button { display: flex; gap: 0.35rem; align-items: center; justify-content: center; min-height: 48px; border: 0; background: none; font: inherit; font-weight: 650; color: var(--muted); cursor: pointer; border-bottom: 3px solid transparent; }
