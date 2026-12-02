@@ -12,9 +12,11 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -33,14 +35,20 @@ import (
 const usage = `Plenum — live polls, quizzes, word clouds and Q&A.
 
 Usage:
-  plenum [serve] [-config FILE] [-dev]   run the server (default)
+  plenum [serve] [-config FILE] [-dev] [-listen HOST:PORT | -address HOST -port N] [-public-url URL]
+                                         run the server (default)
   plenum user add -email E -role R [-name N] [-password-file F]
   plenum user list
   plenum migrate                         apply database migrations and exit
-  plenum config check                    validate the configuration and exit
-  plenum config print                    print the effective configuration (secrets redacted)
-  plenum healthcheck [-url URL]          exit 0 if the server answers /healthz
+  plenum config check  [listen flags]    validate the configuration and exit
+  plenum config print  [listen flags]    print the effective configuration (secrets redacted)
+  plenum healthcheck [-url URL] [-address HOST] [-port N]
+                                         exit 0 if the server answers /healthz
   plenum version
+
+Listen flags override server.listen and server.public_url from the config
+file: -listen 0.0.0.0:8080, or -address 0.0.0.0 and/or -port 9000. When only
+the port changes and public_url points at localhost, it follows the new port.
 
 The configuration file defaults to $PLENUM_CONFIG, else ./plenum.yaml if it
 exists, else built-in development defaults.
@@ -109,6 +117,38 @@ func newFlags(name string, stderr io.Writer) (*flag.FlagSet, *string) {
 
 func loadConfig(path string) (*config.Config, error) {
 	return config.Load(configPath(path))
+}
+
+// addListenFlags registers -listen, -address, -port and -public-url and
+// returns a function that reads them after fs.Parse. Flags override
+// server.listen / server.public_url from the configuration file.
+func addListenFlags(fs *flag.FlagSet) func() config.ListenOverride {
+	listen := fs.String("listen", "", "listen address as host:port, e.g. 0.0.0.0:8080 or [::]:8443 (overrides server.listen)")
+	address := fs.String("address", "", "IP address or host name to listen on, e.g. 0.0.0.0 or :: (keeps the configured port)")
+	port := fs.Int("port", 0, "TCP port to listen on, 0 picks a free port (keeps the configured address)")
+	publicURL := fs.String("public-url", "", "public URL used in join links and QR codes (overrides server.public_url)")
+	return func() config.ListenOverride {
+		o := config.ListenOverride{Listen: *listen, Address: *address, PublicURL: *publicURL}
+		fs.Visit(func(f *flag.Flag) {
+			if f.Name == "port" {
+				p := *port
+				o.Port = &p
+			}
+		})
+		return o
+	}
+}
+
+// loadConfigWith loads the configuration and applies listen overrides.
+func loadConfigWith(path string, o config.ListenOverride) (*config.Config, error) {
+	cfg, err := loadConfig(path)
+	if err != nil {
+		return nil, err
+	}
+	if err := cfg.ApplyListen(o); err != nil {
+		return nil, err
+	}
+	return cfg, nil
 }
 
 // NewLogger builds the structured logger.
@@ -250,10 +290,11 @@ func (rt *Runtime) Close() {
 func cmdServe(args []string, version string, stdout, stderr io.Writer) error {
 	fs, cfgPath := newFlags("serve", stderr)
 	dev := fs.Bool("dev", false, "development mode: create an admin account with a random password if none exists")
+	listen := addListenFlags(fs)
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	cfg, err := loadConfig(*cfgPath)
+	cfg, err := loadConfigWith(*cfgPath, listen())
 	if err != nil {
 		return err
 	}
@@ -368,10 +409,11 @@ func cmdConfig(args []string, stdout, stderr io.Writer) error {
 	}
 	sub := args[0]
 	fs, cfgPath := newFlags("config "+sub, stderr)
+	listen := addListenFlags(fs)
 	if err := fs.Parse(args[1:]); err != nil {
 		return err
 	}
-	cfg, err := loadConfig(*cfgPath)
+	cfg, err := loadConfigWith(*cfgPath, listen())
 	if err != nil {
 		return err
 	}
@@ -456,11 +498,37 @@ func cmdHealthcheck(args []string, stdout, stderr io.Writer) error {
 	fs := flag.NewFlagSet("healthcheck", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	u := fs.String("url", "http://127.0.0.1:8080/healthz", "health endpoint")
+	address := fs.String("address", "", "host or IP to check (replaces the host in -url)")
+	port := fs.Int("port", 0, "port to check (replaces the port in -url)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
+	target, err := url.Parse(*u)
+	if err != nil || (target.Scheme != "http" && target.Scheme != "https") || target.Host == "" {
+		return fmt.Errorf("healthcheck: -url %q must be an absolute http(s) URL", *u)
+	}
+	if *address != "" || *port != 0 {
+		h, p := target.Hostname(), target.Port()
+		if *address != "" {
+			h = strings.TrimSuffix(strings.TrimPrefix(*address, "["), "]")
+		}
+		if *port != 0 {
+			if *port < 1 || *port > 65535 {
+				return fmt.Errorf("healthcheck: -port %d must be from 1 to 65535", *port)
+			}
+			p = strconv.Itoa(*port)
+		}
+		if p == "" {
+			target.Host = h
+			if strings.Contains(h, ":") {
+				target.Host = "[" + h + "]"
+			}
+		} else {
+			target.Host = net.JoinHostPort(h, p)
+		}
+	}
 	c := &http.Client{Timeout: 3 * time.Second}
-	resp, err := c.Get(*u)
+	resp, err := c.Get(target.String())
 	if err != nil {
 		return err
 	}

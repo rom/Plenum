@@ -408,3 +408,68 @@ func TestCmdServe_TLS(t *testing.T) {
 		t.Fatal("missing certificate must fail", code, errs)
 	}
 }
+
+func TestListenFlags_ConfigPrint(t *testing.T) {
+	path, _ := writeConfig(t, "")
+	code, out, errs := run("config", "print", "-config", path, "-address", "0.0.0.0", "-port", "9443", "-public-url", "https://live.example.org")
+	if code != 0 {
+		t.Fatal(code, errs)
+	}
+	for _, want := range []string{"listen: 0.0.0.0:9443", "public_url: https://live.example.org"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("missing %q in:\n%s", want, out)
+		}
+	}
+	if code, _, errs := run("config", "check", "-config", path, "-listen", "0.0.0.0:1", "-port", "2"); code != 1 || !strings.Contains(errs, "not both") {
+		t.Fatal(code, errs)
+	}
+	if code, _, errs := run("serve", "-config", path, "-port", "70000"); code != 1 || !strings.Contains(errs, "65535") {
+		t.Fatal(code, errs)
+	}
+}
+
+func TestListenFlags_ServeOnRequestedPort(t *testing.T) {
+	path, _ := writeConfig(t, "")
+	ln, _ := net.Listen("tcp", "127.0.0.1:0")
+	_, p, _ := net.SplitHostPort(ln.Addr().String())
+	ln.Close()
+	done := make(chan int, 1)
+	go func() {
+		done <- Main([]string{"serve", "-config", path, "-address", "127.0.0.1", "-port", p}, "t", io.Discard, io.Discard)
+	}()
+	waitHealthy(t, "http://127.0.0.1:"+p)
+	if code, out, errs := run("healthcheck", "-port", p); code != 0 || out != "ok\n" {
+		t.Fatal(code, errs)
+	}
+	syscall.Kill(os.Getpid(), syscall.SIGINT)
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("serve did not stop")
+	}
+}
+
+func TestHealthcheckFlags(t *testing.T) {
+	ok := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/healthz" {
+			w.WriteHeader(404)
+		}
+	}))
+	defer ok.Close()
+	_, p, _ := net.SplitHostPort(strings.TrimPrefix(ok.URL, "http://"))
+	if code, _, errs := run("healthcheck", "-address", "127.0.0.1", "-port", p); code != 0 {
+		t.Fatal(code, errs)
+	}
+	if code, _, errs := run("healthcheck", "-url", "http://example.invalid/healthz", "-address", "127.0.0.1", "-port", p); code != 0 {
+		t.Fatal("address and port must replace the URL host:", code, errs)
+	}
+	if code, _, errs := run("healthcheck", "-url", "http://localhost/healthz", "-address", "::1"); code != 1 || !strings.Contains(errs, "[::1]") {
+		t.Fatal("IPv6 without port must be bracketed:", code, errs)
+	}
+	if code, _, errs := run("healthcheck", "-port", "70000"); code != 1 || !strings.Contains(errs, "65535") {
+		t.Fatal(code, errs)
+	}
+	if code, _, errs := run("healthcheck", "-url", "notaurl"); code != 1 || !strings.Contains(errs, "absolute") {
+		t.Fatal(code, errs)
+	}
+}
