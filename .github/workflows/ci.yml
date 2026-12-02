@@ -30,10 +30,16 @@ jobs:
         env:
           TOKEN: ${{ github.token }}
           REF: ${{ github.ref }}
+          SHA: ${{ github.sha }}
         run: |
           auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')"
           git -c http.extraheader="$auth" clone --quiet --no-checkout --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" .
-          git -c http.extraheader="$auth" fetch --quiet --depth 1 origin "$REF"
+          # Fetch the exact commit this run was triggered for. A PR's merge ref
+          # (refs/pull/N/merge) is deleted when the PR is merged, so a job
+          # that starts after the merge must not depend on it.
+          if ! git -c http.extraheader="$auth" fetch --quiet --depth 1 origin "$SHA" 2>/dev/null; then
+            git -c http.extraheader="$auth" fetch --quiet --depth 1 origin "$REF"
+          fi
           git checkout --quiet --detach FETCH_HEAD
           git log -1 --format='checked out %H (%s)'
       - uses: actions/setup-go@v5
@@ -97,10 +103,16 @@ jobs:
         env:
           TOKEN: ${{ github.token }}
           REF: ${{ github.ref }}
+          SHA: ${{ github.sha }}
         run: |
           auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')"
           git -c http.extraheader="$auth" clone --quiet --no-checkout --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" .
-          git -c http.extraheader="$auth" fetch --quiet --depth 1 origin "$REF"
+          # Fetch the exact commit this run was triggered for. A PR's merge ref
+          # (refs/pull/N/merge) is deleted when the PR is merged, so a job
+          # that starts after the merge must not depend on it.
+          if ! git -c http.extraheader="$auth" fetch --quiet --depth 1 origin "$SHA" 2>/dev/null; then
+            git -c http.extraheader="$auth" fetch --quiet --depth 1 origin "$REF"
+          fi
           git checkout --quiet --detach FETCH_HEAD
           git log -1 --format='checked out %H (%s)'
       - uses: actions/setup-go@v5
@@ -125,10 +137,16 @@ jobs:
         env:
           TOKEN: ${{ github.token }}
           REF: ${{ github.ref }}
+          SHA: ${{ github.sha }}
         run: |
           auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')"
           git -c http.extraheader="$auth" clone --quiet --no-checkout --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" .
-          git -c http.extraheader="$auth" fetch --quiet --depth 1 origin "$REF"
+          # Fetch the exact commit this run was triggered for. A PR's merge ref
+          # (refs/pull/N/merge) is deleted when the PR is merged, so a job
+          # that starts after the merge must not depend on it.
+          if ! git -c http.extraheader="$auth" fetch --quiet --depth 1 origin "$SHA" 2>/dev/null; then
+            git -c http.extraheader="$auth" fetch --quiet --depth 1 origin "$REF"
+          fi
           git checkout --quiet --detach FETCH_HEAD
           git log -1 --format='checked out %H (%s)'
       - uses: actions/setup-node@v4
@@ -162,10 +180,16 @@ jobs:
         env:
           TOKEN: ${{ github.token }}
           REF: ${{ github.ref }}
+          SHA: ${{ github.sha }}
         run: |
           auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')"
           git -c http.extraheader="$auth" clone --quiet --no-checkout --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" .
-          git -c http.extraheader="$auth" fetch --quiet --depth 1 origin "$REF"
+          # Fetch the exact commit this run was triggered for. A PR's merge ref
+          # (refs/pull/N/merge) is deleted when the PR is merged, so a job
+          # that starts after the merge must not depend on it.
+          if ! git -c http.extraheader="$auth" fetch --quiet --depth 1 origin "$SHA" 2>/dev/null; then
+            git -c http.extraheader="$auth" fetch --quiet --depth 1 origin "$REF"
+          fi
           git checkout --quiet --detach FETCH_HEAD
           git log -1 --format='checked out %H (%s)'
       - uses: docker/setup-buildx-action@v3
@@ -191,10 +215,16 @@ jobs:
         env:
           TOKEN: ${{ github.token }}
           REF: ${{ github.ref }}
+          SHA: ${{ github.sha }}
         run: |
           auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')"
           git -c http.extraheader="$auth" clone --quiet --no-checkout --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" .
-          git -c http.extraheader="$auth" fetch --quiet --depth 1 origin "$REF"
+          # Fetch the exact commit this run was triggered for. A PR's merge ref
+          # (refs/pull/N/merge) is deleted when the PR is merged, so a job
+          # that starts after the merge must not depend on it.
+          if ! git -c http.extraheader="$auth" fetch --quiet --depth 1 origin "$SHA" 2>/dev/null; then
+            git -c http.extraheader="$auth" fetch --quiet --depth 1 origin "$REF"
+          fi
           git checkout --quiet --detach FETCH_HEAD
           git log -1 --format='checked out %H (%s)'
       - uses: actions/setup-go@v5
