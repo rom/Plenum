@@ -1,0 +1,35 @@
+# Self-paced course evaluation. Participants answer in their own time
+# (audience pace) — use it as an asynchronous survey after a training.
+title: Training evaluation
+settings:
+  theme: light
+  pace: audience
+  hide_results: true
+  language: en
+slides:
+  - type: scale
+    title: Rate the training
+    scale_min: 1
+    scale_max: 5
+    min_label: Poor
+    max_label: Excellent
+    options:
+      - label: Content
+      - label: Trainer
+      - label: Materials
+      - label: Pace
+  - type: multiple_choice
+    title: Would you recommend this training to a colleague?
+    options:
+      - label: Yes
+      - label: Maybe
+      - label: No
+  - type: open_text
+    title: What should we change for next time?
+  - type: ranking
+    title: Which follow-up topics interest you most?
+    options:
+      - label: Advanced techniques
+      - label: Case studies
+      - label: Hands-on lab
+      - label: Q&A session with experts

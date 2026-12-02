@@ -1,0 +1,38 @@
+# Lektionsstart för klassrummet (svenska). Visar flerspråkigt stöd.
+title: Lektionsstart – incheckning
+settings:
+  theme: spring
+  font: atkinson
+  language: sv
+  results_on_phones: true
+  text_moderation: false
+  profanity: block
+  reactions: true
+slides:
+  - type: content
+    title: Välkomna!
+    body: |
+      Gå till sidan och skriv in koden som visas längst upp.
+      Inga konton behövs – du är anonym.
+  - type: multiple_choice
+    title: Hur mår du idag?
+    chart: donut
+    options:
+      - label: 😀 Toppen
+      - label: 🙂 Bra
+      - label: 😐 Sådär
+      - label: 😴 Trött
+  - type: word_cloud
+    title: Vad kommer du ihåg från förra lektionen?
+    max_entries: 3
+  - type: scale
+    title: Hur säker känner du dig på…
+    scale_min: 1
+    scale_max: 5
+    min_label: Inte alls
+    max_label: Mycket
+    options:
+      - label: Bråkräkning
+      - label: Procent
+  - type: open_text
+    title: Vilken fråga vill du att vi tar upp idag?

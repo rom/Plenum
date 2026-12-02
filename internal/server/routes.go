@@ -1,0 +1,130 @@
+package server
+
+import (
+	"io/fs"
+	"net/http"
+	"path"
+	"strings"
+
+	"github.com/rom/plenum/internal/auth"
+)
+
+func (s *Server) routes() http.Handler {
+	mux := http.NewServeMux()
+	p := func(perm auth.Permission, h http.HandlerFunc) http.HandlerFunc { return s.requirePerm(perm, h) }
+	full := func(h http.HandlerFunc) http.HandlerFunc { return s.requireAuth(authFull, h) }
+	pre := func(h http.HandlerFunc) http.HandlerFunc { return s.requireAuth(authPreMFA, h) }
+
+	// Health, monitoring, overview.
+	mux.HandleFunc("GET /healthz", s.handleHealth)
+	mux.HandleFunc("GET /readyz", s.handleReady)
+	mux.HandleFunc("GET /metrics", s.handleMetrics)
+	mux.HandleFunc("GET /theme.css", s.handleThemeCSS)
+	mux.HandleFunc("GET /api/v1/info", s.handleInfo)
+	mux.HandleFunc("GET /api/v1/themes", s.handleThemes)
+	mux.HandleFunc("GET /api/v1/qr/{code}", s.handleQR)
+	mux.HandleFunc("GET /media/{id}", s.handleMedia)
+
+	// Participants: no login, ever.
+	mux.HandleFunc("POST /api/v1/join", s.handleJoin)
+	mux.HandleFunc("GET /api/v1/live/{code}/stream", s.withParticipant(s.handleParticipantStream))
+	mux.HandleFunc("GET /api/v1/live/{code}/state", s.withParticipant(s.handleState))
+	mux.HandleFunc("GET /api/v1/live/{code}/me", s.withParticipant(s.handleMine))
+	mux.HandleFunc("POST /api/v1/live/{code}/respond", s.withParticipant(s.handleRespond))
+	mux.HandleFunc("POST /api/v1/live/{code}/nickname", s.withParticipant(s.handleNickname))
+	mux.HandleFunc("POST /api/v1/live/{code}/questions", s.withParticipant(s.handleAsk))
+	mux.HandleFunc("POST /api/v1/live/{code}/questions/{qid}/vote", s.withParticipant(s.handleUpvote))
+	mux.HandleFunc("POST /api/v1/live/{code}/react", s.withParticipant(s.handleReact))
+
+	// Operator authentication.
+	mux.HandleFunc("POST /api/v1/auth/login", s.handleLogin)
+	mux.HandleFunc("GET /api/v1/auth/oidc/start", s.handleOIDCStart)
+	mux.HandleFunc("GET /api/v1/auth/oidc/callback", s.handleOIDCCallback)
+	mux.HandleFunc("GET /api/v1/auth/me", pre(s.handleMe))
+	mux.HandleFunc("POST /api/v1/auth/logout", pre(s.handleLogout))
+	mux.HandleFunc("POST /api/v1/auth/mfa/verify", pre(s.handleMFAVerify))
+	mux.HandleFunc("POST /api/v1/auth/mfa/setup", pre(s.handleMFASetup))
+	mux.HandleFunc("POST /api/v1/auth/mfa/enable", pre(s.handleMFAEnable))
+	mux.HandleFunc("POST /api/v1/auth/mfa/disable", full(s.handleMFADisable))
+	mux.HandleFunc("POST /api/v1/auth/password", full(s.handlePassword))
+
+	// Presentations (ownership checked per request).
+	mux.HandleFunc("GET /api/v1/presentations", p(auth.PermPresentationReadOwn, s.handleListPresentations))
+	mux.HandleFunc("POST /api/v1/presentations", p(auth.PermPresentationCreate, s.handleCreatePresentation))
+	mux.HandleFunc("POST /api/v1/presentations/import", p(auth.PermPresentationCreate, s.handleImport))
+	mux.HandleFunc("GET /api/v1/presentations/{id}", full(s.handleGetPresentation))
+	mux.HandleFunc("PUT /api/v1/presentations/{id}", full(s.handleUpdatePresentation))
+	mux.HandleFunc("DELETE /api/v1/presentations/{id}", full(s.handleDeletePresentation))
+	mux.HandleFunc("POST /api/v1/presentations/{id}/duplicate", p(auth.PermPresentationCreate, s.handleDuplicate))
+	mux.HandleFunc("GET /api/v1/presentations/{id}/document", full(s.handleExportDocument))
+	mux.HandleFunc("GET /api/v1/presentations/{id}/live", full(s.handleLiveSnapshot))
+	mux.HandleFunc("GET /api/v1/presentations/{id}/live/stream", full(s.handlePresenterStream))
+	mux.HandleFunc("POST /api/v1/presentations/{id}/live", full(s.handleControl))
+	mux.HandleFunc("GET /api/v1/presentations/{id}/results", full(s.handleResults))
+	mux.HandleFunc("GET /api/v1/presentations/{id}/results/export/{format}", full(s.handleExportResults))
+	mux.HandleFunc("DELETE /api/v1/presentations/{id}/results", full(s.handleEraseResults))
+	mux.HandleFunc("POST /api/v1/presentations/{id}/recap", full(s.handleRecap))
+	mux.HandleFunc("GET /api/v1/templates", full(s.handleTemplates))
+	mux.HandleFunc("POST /api/v1/convert/slides", p(auth.PermPresentationCreate, s.handleConvertSlides))
+	mux.HandleFunc("POST /api/v1/convert/transcript", p(auth.PermPresentationCreate, s.handleConvertTranscript))
+
+	// Media.
+	mux.HandleFunc("POST /api/v1/media", p(auth.PermMediaUpload, s.handleUpload))
+	mux.HandleFunc("GET /api/v1/media", p(auth.PermMediaUpload, s.handleListMedia))
+	mux.HandleFunc("DELETE /api/v1/media/{id}", p(auth.PermMediaUpload, s.handleDeleteMedia))
+
+	// Administration.
+	mux.HandleFunc("GET /api/v1/admin/users", p(auth.PermUsersManage, s.handleListUsers))
+	mux.HandleFunc("POST /api/v1/admin/users", p(auth.PermUsersManage, s.handleCreateUser))
+	mux.HandleFunc("PUT /api/v1/admin/users/{id}", p(auth.PermUsersManage, s.handleUpdateUser))
+	mux.HandleFunc("DELETE /api/v1/admin/users/{id}", p(auth.PermUsersManage, s.handleDeleteUser))
+	mux.HandleFunc("POST /api/v1/admin/users/{id}/reset-mfa", p(auth.PermUsersManage, s.handleResetMFA))
+	mux.HandleFunc("GET /api/v1/admin/audit", p(auth.PermAuditRead, s.handleAudit))
+	mux.HandleFunc("GET /api/v1/admin/overview", p(auth.PermSystemOverview, s.handleOverview))
+
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasPrefix(r.URL.Path, "/api/"):
+			writeErr(w, http.StatusNotFound, "not_found", "unknown endpoint")
+		case r.Method != http.MethodGet && r.Method != http.MethodHead:
+			w.Header().Set("Allow", "GET, HEAD")
+			writeErr(w, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed")
+		default:
+			s.handleStatic(w, r)
+		}
+	})
+	return s.middleware(mux)
+}
+
+// handleStatic serves the embedded single page app. Hashed assets are
+// cached forever; every other path falls back to index.html so client side
+// routes (/j/123456, /present/...) work on reload.
+func (s *Server) handleStatic(w http.ResponseWriter, r *http.Request) {
+	if s.web == nil {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		_, _ = w.Write([]byte("Plenum API is running. The web app was not built into this binary (run `make web`)."))
+		return
+	}
+	name := strings.TrimPrefix(path.Clean("/"+r.URL.Path), "/")
+	if name == "" {
+		name = "index.html"
+	}
+	if st, err := fs.Stat(s.web, name); err == nil && !st.IsDir() {
+		if strings.HasPrefix(name, "assets/") {
+			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		} else if name != "index.html" {
+			w.Header().Set("Cache-Control", "public, max-age=3600")
+		}
+		if name == "index.html" {
+			w.Header().Set("Cache-Control", "no-cache")
+		}
+		http.ServeFileFS(w, r, s.web, name)
+		return
+	}
+	if strings.Contains(path.Base(name), ".") && !strings.HasPrefix(name, "j/") {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-cache")
+	http.ServeFileFS(w, r, s.web, "index.html")
+}

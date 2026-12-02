@@ -1,0 +1,402 @@
+package server
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"image"
+	_ "image/gif"  // register decoders for upload validation
+	_ "image/jpeg" //
+	_ "image/png"  //
+	"net/http"
+	"runtime"
+	"strconv"
+	"time"
+
+	"github.com/rom/plenum/internal/auth"
+	"github.com/rom/plenum/internal/model"
+	"github.com/rom/plenum/internal/store"
+	"github.com/rom/plenum/internal/textutil"
+	"github.com/rom/plenum/internal/theme"
+)
+
+// ---- users (RBAC administration) ----
+
+type userInput struct {
+	Email    string `json:"email"`
+	Name     string `json:"name"`
+	Role     string `json:"role"`
+	Password string `json:"password"`
+	Disabled bool   `json:"disabled"`
+}
+
+func (s *Server) handleListUsers(w http.ResponseWriter, r *http.Request) {
+	users, err := s.store.ListUsers(r.Context())
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if users == nil {
+		users = []*store.User{}
+	}
+	writeJSON(w, http.StatusOK, users)
+}
+
+func validEmail(e string) bool {
+	if len(e) < 3 || len(e) > 320 {
+		return false
+	}
+	at := -1
+	for i, c := range e {
+		if c == '@' {
+			if at >= 0 {
+				return false
+			}
+			at = i
+		}
+		if c <= ' ' || c == '<' || c == '>' || c == '"' || c == ',' || c == ';' {
+			return false
+		}
+	}
+	return at > 0 && at < len(e)-1
+}
+
+// CreateUser creates an operator account (used by the API and the CLI).
+func CreateUser(ctx context.Context, st *store.Store, minLen int, in userInput) (*store.User, error) {
+	email := store.NormalizeEmail(in.Email)
+	if !validEmail(email) {
+		return nil, &model.ValidationError{Field: "email", Message: "enter a valid e-mail address"}
+	}
+	if !auth.ValidRole(in.Role) {
+		return nil, &model.ValidationError{Field: "role", Message: "unknown role"}
+	}
+	u := &store.User{ID: model.NewID(), Email: email, Name: textutil.Line(in.Name, 120), Role: in.Role, Disabled: in.Disabled}
+	if in.Password != "" {
+		if err := auth.CheckPolicy(in.Password, minLen); err != nil {
+			return nil, err
+		}
+		h, err := auth.HashPassword(in.Password)
+		if err != nil {
+			return nil, err
+		}
+		u.PasswordHash = h
+	}
+	if err := st.CreateUser(ctx, u); err != nil {
+		return nil, err
+	}
+	return u, nil
+}
+
+// NewUserInput is the exported constructor of userInput for the CLI.
+func NewUserInput(email, name, role, password string) userInput {
+	return userInput{Email: email, Name: name, Role: role, Password: password}
+}
+
+func (s *Server) handleCreateUser(w http.ResponseWriter, r *http.Request) {
+	var in userInput
+	if err := decode(w, r, 4096, &in); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	u, err := CreateUser(r.Context(), s.store, s.cfg.Auth.PasswordMinLength, in)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	s.audit(r.Context(), r, "", "user.create", "user", u.ID, "success", map[string]any{"email": u.Email, "role": u.Role})
+	writeJSON(w, http.StatusCreated, u)
+}
+
+func (s *Server) handleUpdateUser(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	u, err := s.store.GetUser(r.Context(), id)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	var in userInput
+	if err := decode(w, r, 4096, &in); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if in.Role != "" && !auth.ValidRole(in.Role) {
+		s.fail(w, r, &model.ValidationError{Field: "role", Message: "unknown role"})
+		return
+	}
+	me := principalFrom(r.Context()).user
+	demoting := u.Role == auth.RoleAdmin && ((in.Role != "" && in.Role != auth.RoleAdmin) || in.Disabled)
+	if demoting {
+		if u.ID == me.ID {
+			writeErr(w, http.StatusConflict, "self", "you cannot demote or disable yourself")
+			return
+		}
+		if n, err := s.store.CountAdmins(r.Context()); err != nil || n <= 1 {
+			writeErr(w, http.StatusConflict, "last_admin", "at least one administrator must remain")
+			return
+		}
+	}
+	before := map[string]any{"role": u.Role, "disabled": u.Disabled}
+	if in.Name != "" {
+		u.Name = textutil.Line(in.Name, 120)
+	}
+	if in.Role != "" {
+		u.Role = in.Role
+	}
+	u.Disabled = in.Disabled
+	if in.Password != "" {
+		if err := auth.CheckPolicy(in.Password, s.cfg.Auth.PasswordMinLength); err != nil {
+			s.fail(w, r, err)
+			return
+		}
+		if u.PasswordHash, err = auth.HashPassword(in.Password); err != nil {
+			s.fail(w, r, err)
+			return
+		}
+	}
+	if err := s.store.UpdateUser(r.Context(), u); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if u.Disabled || in.Password != "" {
+		_ = s.store.DeleteUserSessions(r.Context(), u.ID)
+	}
+	s.audit(r.Context(), r, "", "user.update", "user", u.ID, "success",
+		map[string]any{"before": before, "role": u.Role, "disabled": u.Disabled, "password_reset": in.Password != ""})
+	writeJSON(w, http.StatusOK, u)
+}
+
+func (s *Server) handleResetMFA(w http.ResponseWriter, r *http.Request) {
+	u, err := s.store.GetUser(r.Context(), r.PathValue("id"))
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	u.MFAEnabled, u.TOTPSecret, u.TOTPLast = false, "", 0
+	if err := s.store.UpdateUser(r.Context(), u); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	_ = s.store.DeleteUserSessions(r.Context(), u.ID)
+	s.audit(r.Context(), r, "", "user.mfa_reset", "user", u.ID, "success", nil)
+	writeJSON(w, http.StatusOK, u)
+}
+
+func (s *Server) handleDeleteUser(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	me := principalFrom(r.Context()).user
+	if id == me.ID {
+		writeErr(w, http.StatusConflict, "self", "you cannot delete yourself")
+		return
+	}
+	u, err := s.store.GetUser(r.Context(), id)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if u.Role == auth.RoleAdmin {
+		if n, err := s.store.CountAdmins(r.Context()); err != nil || n <= 1 {
+			writeErr(w, http.StatusConflict, "last_admin", "at least one administrator must remain")
+			return
+		}
+	}
+	if err := s.store.DeleteUser(r.Context(), id); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	s.audit(r.Context(), r, "", "user.delete", "user", id, "success", map[string]any{"email": u.Email})
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// ---- audit ----
+
+func (s *Server) handleAudit(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	f := store.AuditFilter{ActorID: q.Get("actor"), Action: q.Get("action"), TargetID: q.Get("target")}
+	if v, err := strconv.ParseInt(q.Get("before"), 10, 64); err == nil {
+		f.Before = v
+	}
+	if v, err := strconv.Atoi(q.Get("limit")); err == nil {
+		f.Limit = v
+	}
+	evs, err := s.store.ListAudit(r.Context(), f)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, evs)
+}
+
+// ---- overview / health ----
+
+func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+func (s *Server) handleReady(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+	defer cancel()
+	if err := s.store.Ping(ctx); err != nil {
+		s.log.Warn("readiness: database unavailable", "err", err)
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"status": "unavailable", "database": "down"})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ready", "database": "up"})
+}
+
+func (s *Server) handleMetrics(w http.ResponseWriter, r *http.Request) {
+	if !s.cfg.Metrics.Enabled {
+		writeErr(w, http.StatusNotFound, "disabled", "metrics disabled")
+		return
+	}
+	if tok := s.cfg.Metrics.Token; tok != "" && r.Header.Get("Authorization") != "Bearer "+tok {
+		writeErr(w, http.StatusUnauthorized, "unauthenticated", "metrics token required")
+		return
+	}
+	w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
+	_ = s.metrics.Write(w)
+}
+
+func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
+	counts, err := s.store.Count(r.Context())
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	ver, _ := s.store.SchemaVersion(r.Context())
+	sessions, _ := s.store.CountSessions(r.Context())
+	var ms runtime.MemStats
+	runtime.ReadMemStats(&ms)
+	cfg := s.cfg.Redacted()
+	writeJSON(w, http.StatusOK, map[string]any{
+		"version": s.version, "go": runtime.Version(), "uptime_seconds": int64(time.Since(s.started).Seconds()),
+		"goroutines": runtime.NumGoroutine(), "memory_bytes": ms.Alloc, "streams": s.streams.Load(),
+		"database": map[string]any{"driver": s.store.Driver(), "schema_version": ver, "pool": s.store.Stats()},
+		"counts":   counts, "operator_sessions": sessions, "live": s.live.Stats(), "sessions": s.live.Sessions(),
+		"hardening": s.hardening.Load(),
+		"config": map[string]any{"public_url": cfg.Server.PublicURL, "data_region": cfg.Privacy.DataRegion,
+			"retention_days": cfg.Privacy.RetentionDays, "audit_retention_days": cfg.Privacy.AuditRetentionDays,
+			"profanity_filter": cfg.Moderation.ProfanityFilter, "oidc": cfg.Auth.OIDC.Enabled, "local_login": cfg.Auth.LocalEnabled,
+			"require_mfa_roles": cfg.Auth.RequireMFARoles, "rate_limit": cfg.RateLimit.Enabled},
+	})
+}
+
+// handleInfo is public: what the login and join pages need to render.
+func (s *Server) handleInfo(w http.ResponseWriter, r *http.Request) {
+	b := s.cfg.Branding
+	oidcName := ""
+	if s.oidc != nil {
+		oidcName = s.oidc.Name()
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"product_name": b.ProductName, "logo_url": b.LogoURL, "primary_color": b.PrimaryColor, "accent_color": b.AccentColor,
+		"default_theme": b.DefaultTheme, "default_font": b.DefaultFont, "background_image": b.BackgroundImage,
+		"support_url": b.SupportURL, "privacy_url": b.PrivacyURL, "public_url": s.cfg.Server.PublicURL,
+		"local_login": s.cfg.Auth.LocalEnabled, "oidc": oidcName, "version": s.version,
+		"themes": theme.Names(), "fonts": model.Fonts, "frames": model.Frames, "layouts": model.Layouts,
+		"languages": model.Langs, "slide_types": model.SlideTypes, "data_region": s.cfg.Privacy.DataRegion,
+	})
+}
+
+func (s *Server) handleThemeCSS(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/css; charset=utf-8")
+	w.Header().Set("Cache-Control", "public, max-age=3600")
+	_, _ = w.Write([]byte(theme.CSS()))
+}
+
+func (s *Server) handleThemes(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, theme.All())
+}
+
+// ---- media ----
+
+// sniffImage validates image bytes by decoding the header with Go's image
+// decoders; only PNG, JPEG, GIF and WebP are accepted (never SVG, which can
+// carry scripts).
+func sniffImage(b []byte) (string, error) {
+	if len(b) >= 12 && string(b[0:4]) == "RIFF" && string(b[8:12]) == "WEBP" {
+		return "image/webp", nil
+	}
+	cfg, format, err := image.DecodeConfig(bytes.NewReader(b))
+	if err != nil {
+		return "", errors.New("unsupported image format (use PNG, JPEG, GIF or WebP)")
+	}
+	if cfg.Width <= 0 || cfg.Height <= 0 || cfg.Width > 12000 || cfg.Height > 12000 || cfg.Width*cfg.Height > 60_000_000 {
+		return "", errors.New("image dimensions are too large")
+	}
+	return "image/" + format, nil
+}
+
+func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
+	body, err := readBody(w, r, s.cfg.Media.MaxBytes)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	mime, err := sniffImage(body)
+	if err != nil {
+		writeErr(w, http.StatusUnsupportedMediaType, "unsupported", err.Error())
+		return
+	}
+	m := &store.Media{ID: model.NewID(), OwnerID: principalFrom(r.Context()).user.ID, MIME: mime, Data: body}
+	if err := s.store.PutMedia(r.Context(), m); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	s.audit(r.Context(), r, "", "media.upload", "media", m.ID, "success", map[string]any{"bytes": m.Size, "mime": mime})
+	writeJSON(w, http.StatusCreated, map[string]any{"id": m.ID, "url": "/media/" + m.ID, "mime": mime, "size": m.Size})
+}
+
+func (s *Server) handleListMedia(w http.ResponseWriter, r *http.Request) {
+	u := principalFrom(r.Context()).user
+	owner := u.ID
+	if u.Role == auth.RoleAdmin && r.URL.Query().Get("scope") == "all" {
+		owner = ""
+	}
+	list, err := s.store.ListMedia(r.Context(), owner)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, list)
+}
+
+func (s *Server) handleDeleteMedia(w http.ResponseWriter, r *http.Request) {
+	m, err := s.store.GetMedia(r.Context(), r.PathValue("id"))
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	u := principalFrom(r.Context()).user
+	if m.OwnerID != u.ID && u.Role != auth.RoleAdmin {
+		writeErr(w, http.StatusNotFound, "not_found", "not found")
+		return
+	}
+	if err := s.store.DeleteMedia(r.Context(), m.ID); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	s.audit(r.Context(), r, "", "media.delete", "media", m.ID, "success", nil)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// handleMedia serves uploaded images publicly (participants see them) with
+// a restrictive sandbox.
+func (s *Server) handleMedia(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if !model.ValidID(id) {
+		writeErr(w, http.StatusNotFound, "not_found", "not found")
+		return
+	}
+	m, err := s.store.GetMedia(r.Context(), id)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	h := w.Header()
+	h.Set("Content-Type", m.MIME)
+	h.Set("Cache-Control", "public, max-age=31536000, immutable")
+	h.Set("Content-Security-Policy", "default-src 'none'; sandbox")
+	h.Set("Cross-Origin-Resource-Policy", "same-site")
+	h.Set("Content-Length", strconv.Itoa(len(m.Data)))
+	_, _ = w.Write(m.Data)
+}

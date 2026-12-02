@@ -1,0 +1,347 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"fmt"
+
+	"github.com/rom/plenum/internal/model"
+)
+
+// Response is a participant's current answer to a choice/scale/ranking/quiz
+// slide in a given round.
+type Response struct {
+	PresentationID string       `json:"-"`
+	SlideID        string       `json:"slide_id"`
+	Round          int          `json:"round"`
+	ParticipantID  string       `json:"participant_id"`
+	Answer         model.Answer `json:"answer"`
+	Score          int          `json:"score"`
+	CreatedAt      int64        `json:"created_at"`
+}
+
+// Entry is a single word-cloud word or open-text answer.
+type Entry struct {
+	ID             string `json:"id"`
+	PresentationID string `json:"-"`
+	SlideID        string `json:"slide_id"`
+	Round          int    `json:"round"`
+	ParticipantID  string `json:"-"`
+	Body           string `json:"body"`
+	Status         string `json:"status"`
+	CreatedAt      int64  `json:"created_at"`
+}
+
+// Entry and question statuses.
+const (
+	StatusVisible  = "visible"
+	StatusPending  = "pending"
+	StatusHidden   = "hidden"
+	StatusAnswered = "answered"
+)
+
+// Participant is an anonymous audience member of one presentation.
+type Participant struct {
+	PresentationID string
+	ID             string
+	Nickname       string
+	CreatedAt      int64
+}
+
+// Question is a Q&A question.
+type Question struct {
+	ID             string `json:"id"`
+	PresentationID string `json:"-"`
+	ParticipantID  string `json:"-"`
+	Nickname       string `json:"nickname,omitempty"`
+	Body           string `json:"body"`
+	Status         string `json:"status"`
+	CreatedAt      int64  `json:"created_at"`
+}
+
+// QAVote is an upvote.
+type QAVote struct {
+	QuestionID     string
+	ParticipantID  string
+	PresentationID string
+}
+
+// Op is a write that can be batched into one transaction.
+type Op interface {
+	apply(ctx context.Context, tx *sql.Tx, d dialect) error
+}
+
+// PutResponse upserts a response.
+type PutResponse struct{ R Response }
+
+func (o PutResponse) apply(ctx context.Context, tx *sql.Tx, d dialect) error {
+	ans, err := json.Marshal(o.R.Answer)
+	if err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, d.rebind(d.upsert("responses",
+		[]string{"presentation_id", "slide_id", "round", "participant_id", "answer", "score", "created_at"},
+		[]string{"presentation_id", "slide_id", "round", "participant_id"},
+		[]string{"answer", "score", "created_at"})),
+		o.R.PresentationID, o.R.SlideID, o.R.Round, o.R.ParticipantID, string(ans), o.R.Score, o.R.CreatedAt)
+	return err
+}
+
+// PutEntry inserts or updates (status) a text entry.
+type PutEntry struct{ E Entry }
+
+func (o PutEntry) apply(ctx context.Context, tx *sql.Tx, d dialect) error {
+	e := o.E
+	_, err := tx.ExecContext(ctx, d.rebind(d.upsert("text_entries",
+		[]string{"id", "presentation_id", "slide_id", "round", "participant_id", "body", "status", "created_at"},
+		[]string{"id"}, []string{"status"})),
+		e.ID, e.PresentationID, e.SlideID, e.Round, e.ParticipantID, e.Body, e.Status, e.CreatedAt)
+	return err
+}
+
+// PutParticipant upserts a participant (nickname changes).
+type PutParticipant struct{ P Participant }
+
+func (o PutParticipant) apply(ctx context.Context, tx *sql.Tx, d dialect) error {
+	p := o.P
+	_, err := tx.ExecContext(ctx, d.rebind(d.upsert("participants",
+		[]string{"presentation_id", "id", "nickname", "created_at"},
+		[]string{"presentation_id", "id"}, []string{"nickname"})),
+		p.PresentationID, p.ID, p.Nickname, p.CreatedAt)
+	return err
+}
+
+// PutQuestion upserts a Q&A question (status changes).
+type PutQuestion struct{ Q Question }
+
+func (o PutQuestion) apply(ctx context.Context, tx *sql.Tx, d dialect) error {
+	q := o.Q
+	_, err := tx.ExecContext(ctx, d.rebind(d.upsert("qa_questions",
+		[]string{"id", "presentation_id", "participant_id", "nickname", "body", "status", "created_at"},
+		[]string{"id"}, []string{"status"})),
+		q.ID, q.PresentationID, q.ParticipantID, q.Nickname, q.Body, q.Status, q.CreatedAt)
+	return err
+}
+
+// DeleteQuestion removes a question and its votes.
+type DeleteQuestion struct{ ID string }
+
+func (o DeleteQuestion) apply(ctx context.Context, tx *sql.Tx, d dialect) error {
+	if _, err := tx.ExecContext(ctx, d.rebind(`DELETE FROM qa_votes WHERE question_id=?`), o.ID); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, d.rebind(`DELETE FROM qa_questions WHERE id=?`), o.ID)
+	return err
+}
+
+// SetVote adds (On) or removes an upvote.
+type SetVote struct {
+	V  QAVote
+	On bool
+}
+
+func (o SetVote) apply(ctx context.Context, tx *sql.Tx, d dialect) error {
+	if o.On {
+		_, err := tx.ExecContext(ctx, d.rebind(d.insertIgnore("qa_votes", []string{"question_id", "participant_id", "presentation_id"})),
+			o.V.QuestionID, o.V.ParticipantID, o.V.PresentationID)
+		return err
+	}
+	_, err := tx.ExecContext(ctx, d.rebind(`DELETE FROM qa_votes WHERE question_id=? AND participant_id=?`), o.V.QuestionID, o.V.ParticipantID)
+	return err
+}
+
+// Apply executes ops in a single transaction. If the batch fails, each op is
+// retried in its own transaction so that one bad row cannot lose a whole
+// batch; the returned error reports how many ops ultimately failed.
+func (s *Store) Apply(ctx context.Context, ops []Op) error {
+	if len(ops) == 0 {
+		return nil
+	}
+	if err := s.applyTx(ctx, ops); err == nil {
+		return nil
+	}
+	failed := 0
+	var last error
+	for _, op := range ops {
+		if err := s.applyTx(ctx, []Op{op}); err != nil {
+			failed++
+			last = err
+		}
+	}
+	if failed > 0 {
+		return fmt.Errorf("store: %d of %d writes failed: %w", failed, len(ops), last)
+	}
+	return nil
+}
+
+func (s *Store) applyTx(ctx context.Context, ops []Op) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	for _, op := range ops {
+		if err := op.apply(ctx, tx, s.d); err != nil {
+			tx.Rollback()
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// Results bundles all stored participant data of a presentation.
+type Results struct {
+	Responses    []Response
+	Entries      []Entry
+	Participants []Participant
+	Questions    []Question
+	Votes        []QAVote
+}
+
+// LoadResults loads all participant data of a presentation.
+func (s *Store) LoadResults(ctx context.Context, pid string) (*Results, error) {
+	r := &Results{}
+	rows, err := s.query(ctx, `SELECT slide_id,round,participant_id,answer,score,created_at FROM responses WHERE presentation_id=? ORDER BY created_at, participant_id`, pid)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		x := Response{PresentationID: pid}
+		var ans string
+		if err := rows.Scan(&x.SlideID, &x.Round, &x.ParticipantID, &ans, &x.Score, &x.CreatedAt); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		if err := json.Unmarshal([]byte(ans), &x.Answer); err != nil {
+			continue // skip corrupt row rather than failing the session
+		}
+		r.Responses = append(r.Responses, x)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	rows, err = s.query(ctx, `SELECT id,slide_id,round,participant_id,body,status,created_at FROM text_entries WHERE presentation_id=? ORDER BY created_at, id`, pid)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		e := Entry{PresentationID: pid}
+		if err := rows.Scan(&e.ID, &e.SlideID, &e.Round, &e.ParticipantID, &e.Body, &e.Status, &e.CreatedAt); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		r.Entries = append(r.Entries, e)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	rows, err = s.query(ctx, `SELECT id,nickname,created_at FROM participants WHERE presentation_id=? ORDER BY created_at, id`, pid)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		p := Participant{PresentationID: pid}
+		if err := rows.Scan(&p.ID, &p.Nickname, &p.CreatedAt); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		r.Participants = append(r.Participants, p)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	rows, err = s.query(ctx, `SELECT id,participant_id,nickname,body,status,created_at FROM qa_questions WHERE presentation_id=? ORDER BY created_at, id`, pid)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		q := Question{PresentationID: pid}
+		if err := rows.Scan(&q.ID, &q.ParticipantID, &q.Nickname, &q.Body, &q.Status, &q.CreatedAt); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		r.Questions = append(r.Questions, q)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	rows, err = s.query(ctx, `SELECT question_id,participant_id FROM qa_votes WHERE presentation_id=? ORDER BY question_id, participant_id`, pid)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		v := QAVote{PresentationID: pid}
+		if err := rows.Scan(&v.QuestionID, &v.ParticipantID); err != nil {
+			return nil, err
+		}
+		r.Votes = append(r.Votes, v)
+	}
+	return r, rows.Err()
+}
+
+// PurgeBefore deletes participant data created before cutoff (Unix ms) and
+// returns the number of rows removed. Used by the retention job.
+func (s *Store) PurgeBefore(ctx context.Context, cutoff int64) (int64, error) {
+	var total int64
+	stmts := []string{
+		`DELETE FROM responses WHERE created_at<?`,
+		`DELETE FROM text_entries WHERE created_at<?`,
+		`DELETE FROM qa_votes WHERE question_id IN (SELECT id FROM qa_questions WHERE created_at<?)`,
+		`DELETE FROM qa_questions WHERE created_at<?`,
+		`DELETE FROM participants WHERE created_at<?`,
+	}
+	if s.d.name == "mysql" {
+		// MySQL cannot delete from a table using a subquery on a table it
+		// joins with in some versions; use a multi-table delete instead.
+		stmts[2] = `DELETE v FROM qa_votes v JOIN qa_questions q ON q.id=v.question_id WHERE q.created_at<?`
+	}
+	for _, q := range stmts {
+		res, err := s.exec(ctx, q, cutoff)
+		if err != nil {
+			return total, err
+		}
+		n, _ := res.RowsAffected()
+		total += n
+	}
+	return total, nil
+}
+
+// Counts summarises table sizes for the overview API.
+type Counts struct {
+	Users         int `json:"users"`
+	Presentations int `json:"presentations"`
+	Responses     int `json:"responses"`
+	Entries       int `json:"entries"`
+	Questions     int `json:"questions"`
+	Participants  int `json:"participants"`
+	Media         int `json:"media"`
+	AuditEvents   int `json:"audit_events"`
+}
+
+// Count returns row counts of the main tables.
+func (s *Store) Count(ctx context.Context) (Counts, error) {
+	var c Counts
+	targets := []struct {
+		table string
+		dst   *int
+	}{
+		{"users", &c.Users}, {"presentations", &c.Presentations}, {"responses", &c.Responses},
+		{"text_entries", &c.Entries}, {"qa_questions", &c.Questions}, {"participants", &c.Participants},
+		{"media", &c.Media}, {"audit_log", &c.AuditEvents},
+	}
+	for _, t := range targets {
+		if err := s.queryRow(ctx, `SELECT COUNT(*) FROM `+t.table).Scan(t.dst); err != nil {
+			return c, err
+		}
+	}
+	return c, nil
+}

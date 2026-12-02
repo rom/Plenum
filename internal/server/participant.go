@@ -1,0 +1,329 @@
+package server
+
+import (
+	"context"
+	"net/http"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/rom/plenum/internal/live"
+	"github.com/rom/plenum/internal/model"
+	"github.com/rom/plenum/internal/qrcode"
+	"github.com/rom/plenum/internal/store"
+)
+
+const participantHeader = "X-Participant"
+
+var codeRe = regexp.MustCompile(`^[0-9]{4,12}$`)
+
+// normalizeCode accepts "123 456" or "123-456" as typed on a phone.
+func normalizeCode(c string) string {
+	c = strings.Map(func(r rune) rune {
+		if r == ' ' || r == '-' || r == ' ' {
+			return -1
+		}
+		return r
+	}, c)
+	if !codeRe.MatchString(c) {
+		return ""
+	}
+	return c
+}
+
+// sessionByCode finds the live session for a join code.
+func (s *Server) sessionByCode(ctx context.Context, code string) (*live.Session, error) {
+	code = normalizeCode(code)
+	if code == "" {
+		return nil, store.ErrNotFound
+	}
+	p, err := s.store.GetPresentationByCode(ctx, code)
+	if err != nil {
+		return nil, err
+	}
+	if p.Archived {
+		return nil, store.ErrNotFound
+	}
+	return s.live.Get(ctx, p.ID)
+}
+
+// participantID verifies the participant token (header, or query parameter
+// for EventSource which cannot set headers).
+func (s *Server) participantID(r *http.Request, presID string, allowQuery bool) (string, bool) {
+	tok := r.Header.Get(participantHeader)
+	if tok == "" && allowQuery {
+		tok = r.URL.Query().Get("t")
+	}
+	if tok == "" {
+		return "", false
+	}
+	return s.verifyParticipant(tok, presID)
+}
+
+func (s *Server) verifyParticipant(tok, presID string) (string, bool) {
+	payload, err := s.partSigner.Verify(tok)
+	if err != nil {
+		return "", false
+	}
+	pres, pid, ok := strings.Cut(payload, ":")
+	if !ok || pres != presID || !model.ValidID(pid) {
+		return "", false
+	}
+	return pid, true
+}
+
+type joinResponse struct {
+	Token       string              `json:"token"`
+	Participant string              `json:"participant"`
+	Code        string              `json:"code"`
+	Title       string              `json:"title"`
+	Settings    live.PublicSettings `json:"settings"`
+	Mine        *live.MyAnswers     `json:"mine"`
+}
+
+func (s *Server) handleJoin(w http.ResponseWriter, r *http.Request) {
+	if s.lim.join != nil && !s.lim.join.Allow(s.clientIP(r)) {
+		w.Header().Set("Retry-After", "5")
+		writeErr(w, http.StatusTooManyRequests, "rate_limited", "too many people joining from your network, retrying…")
+		return
+	}
+	var in struct {
+		Code  string `json:"code"`
+		Token string `json:"token"`
+	}
+	if err := decode(w, r, 4096, &in); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	sess, err := s.sessionByCode(r.Context(), in.Code)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	pid := ""
+	if in.Token != "" {
+		pid, _ = s.verifyParticipant(in.Token, sess.ID())
+	}
+	pid, err = sess.Join(pid, model.NewID())
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	mine, err := sess.Mine(pid)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	p := sess.Presentation()
+	writeJSON(w, http.StatusOK, joinResponse{
+		Token: s.partSigner.Sign(p.ID + ":" + pid), Participant: pid, Code: p.Code, Title: p.Title,
+		Settings: live.PublicSettingsOf(p.Settings), Mine: mine,
+	})
+}
+
+// withParticipant resolves code + token for participant actions.
+func (s *Server) withParticipant(h func(http.ResponseWriter, *http.Request, *live.Session, string)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		sess, err := s.sessionByCode(r.Context(), r.PathValue("code"))
+		if err != nil {
+			s.fail(w, r, err)
+			return
+		}
+		pid, ok := s.participantID(r, sess.ID(), r.Method == http.MethodGet)
+		if !ok {
+			writeErr(w, http.StatusUnauthorized, "rejoin", "please join again")
+			return
+		}
+		h(w, r, sess, pid)
+	}
+}
+
+func (s *Server) handleRespond(w http.ResponseWriter, r *http.Request, sess *live.Session, pid string) {
+	if s.lim.respond != nil && !s.lim.respond.Allow(pid) {
+		w.Header().Set("Retry-After", "2")
+		writeErr(w, http.StatusTooManyRequests, "rate_limited", "slow down a little")
+		return
+	}
+	var in struct {
+		SlideID string       `json:"slide_id"`
+		Answer  model.Answer `json:"answer"`
+	}
+	if err := decode(w, r, s.cfg.Server.MaxBodyBytes, &in); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	rc, err := sess.Respond(pid, in.SlideID, in.Answer)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, rc)
+}
+
+func (s *Server) handleMine(w http.ResponseWriter, r *http.Request, sess *live.Session, pid string) {
+	m, err := sess.Mine(pid)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, m)
+}
+
+func (s *Server) handleState(w http.ResponseWriter, r *http.Request, sess *live.Session, pid string) {
+	writeJSON(w, http.StatusOK, sess.ParticipantSnapshot())
+}
+
+func (s *Server) handleNickname(w http.ResponseWriter, r *http.Request, sess *live.Session, pid string) {
+	if s.lim.qa != nil && !s.lim.qa.Allow("nick:"+pid) {
+		writeErr(w, http.StatusTooManyRequests, "rate_limited", "slow down a little")
+		return
+	}
+	var in struct {
+		Nickname string `json:"nickname"`
+	}
+	if err := decode(w, r, 1024, &in); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	name, err := sess.SetNickname(pid, in.Nickname)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"nickname": name})
+}
+
+func (s *Server) handleAsk(w http.ResponseWriter, r *http.Request, sess *live.Session, pid string) {
+	if s.lim.qa != nil && !s.lim.qa.Allow(pid) {
+		w.Header().Set("Retry-After", "10")
+		writeErr(w, http.StatusTooManyRequests, "rate_limited", "you are asking very quickly — wait a moment")
+		return
+	}
+	var in struct {
+		Text      string `json:"text"`
+		Anonymous bool   `json:"anonymous"`
+	}
+	if err := decode(w, r, 8192, &in); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	q, err := sess.Ask(pid, in.Text, in.Anonymous)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, q)
+}
+
+func (s *Server) handleUpvote(w http.ResponseWriter, r *http.Request, sess *live.Session, pid string) {
+	if s.lim.upvote != nil && !s.lim.upvote.Allow(pid) {
+		writeErr(w, http.StatusTooManyRequests, "rate_limited", "slow down a little")
+		return
+	}
+	var in struct {
+		On bool `json:"on"`
+	}
+	if err := decode(w, r, 1024, &in); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	n, err := sess.Upvote(pid, r.PathValue("qid"), in.On)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"votes": n, "on": in.On})
+}
+
+func (s *Server) handleReact(w http.ResponseWriter, r *http.Request, sess *live.Session, pid string) {
+	if s.lim.react != nil && !s.lim.react.Allow(pid) {
+		writeErr(w, http.StatusTooManyRequests, "rate_limited", "slow down a little")
+		return
+	}
+	var in struct {
+		Kind string `json:"kind"`
+	}
+	if err := decode(w, r, 1024, &in); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if err := sess.React(pid, in.Kind); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// stream serves Server-Sent Events from a subscriber until the client
+// disconnects. Every frame is a complete snapshot, so a reconnecting client
+// is immediately up to date.
+func (s *Server) stream(w http.ResponseWriter, r *http.Request, sess *live.Session, a live.Audience) {
+	if s.streams.Add(1) > int64(s.cfg.Server.MaxStreams) {
+		s.streams.Add(-1)
+		w.Header().Set("Retry-After", "5")
+		writeErr(w, http.StatusServiceUnavailable, "busy", "server busy, retrying")
+		return
+	}
+	defer s.streams.Add(-1)
+	rc := http.NewResponseController(w)
+	_ = rc.SetWriteDeadline(time.Time{})
+	h := w.Header()
+	h.Set("Content-Type", "text/event-stream")
+	h.Set("Cache-Control", "no-cache, no-transform")
+	h.Set("Connection", "keep-alive")
+	h.Set("X-Accel-Buffering", "no")
+	w.WriteHeader(http.StatusOK)
+	sub := sess.Subscribe(a)
+	defer sess.Unsubscribe(sub)
+	if _, err := w.Write([]byte("retry: 1500\n\n")); err != nil {
+		return
+	}
+	for {
+		select {
+		case <-r.Context().Done():
+			return
+		case frame, ok := <-sub.C:
+			if !ok {
+				_, _ = w.Write([]byte("event: bye\ndata: {}\n\n"))
+				_ = rc.Flush()
+				return
+			}
+			_ = rc.SetWriteDeadline(time.Now().Add(30 * time.Second))
+			if _, err := w.Write([]byte("data: ")); err != nil {
+				return
+			}
+			if _, err := w.Write(frame); err != nil {
+				return
+			}
+			if _, err := w.Write([]byte("\n\n")); err != nil {
+				return
+			}
+			if err := rc.Flush(); err != nil {
+				return
+			}
+			_ = rc.SetWriteDeadline(time.Time{})
+		}
+	}
+}
+
+func (s *Server) handleParticipantStream(w http.ResponseWriter, r *http.Request, sess *live.Session, pid string) {
+	s.stream(w, r, sess, live.AudienceParticipant)
+}
+
+// handleQR renders the join QR code for a presentation code.
+func (s *Server) handleQR(w http.ResponseWriter, r *http.Request) {
+	code := normalizeCode(strings.TrimSuffix(r.PathValue("code"), ".svg"))
+	if code == "" {
+		writeErr(w, http.StatusNotFound, "not_found", "not found")
+		return
+	}
+	svg, err := qrcode.SVG(strings.TrimRight(s.cfg.Server.PublicURL, "/")+"/j/"+code, "", "")
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	w.Header().Set("Content-Type", "image/svg+xml")
+	w.Header().Set("Cache-Control", "public, max-age=86400")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox")
+	_, _ = w.Write(svg)
+}

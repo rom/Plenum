@@ -1,0 +1,578 @@
+// Package config loads, defaults and validates the Plenum YAML configuration.
+//
+// Configuration is read from a single YAML file. Unknown keys are rejected so
+// that typos are caught at startup rather than silently ignored. Secrets can
+// be supplied indirectly through "*_file" keys or ${ENV} references so they do
+// not need to live in the configuration file itself.
+package config
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/url"
+	"os"
+	"regexp"
+	"strings"
+	"time"
+
+	"gopkg.in/yaml.v3"
+)
+
+// MaxConfigBytes bounds the size of a configuration file.
+const MaxConfigBytes = 1 << 20
+
+// Config is the root configuration document.
+type Config struct {
+	Server     Server     `yaml:"server"`
+	Database   Database   `yaml:"database"`
+	Auth       Auth       `yaml:"auth"`
+	Live       Live       `yaml:"live"`
+	RateLimit  RateLimit  `yaml:"rate_limit"`
+	Moderation Moderation `yaml:"moderation"`
+	Privacy    Privacy    `yaml:"privacy"`
+	Media      Media      `yaml:"media"`
+	Branding   Branding   `yaml:"branding"`
+	Hardening  Hardening  `yaml:"hardening"`
+	Logging    Logging    `yaml:"logging"`
+	Metrics    Metrics    `yaml:"metrics"`
+}
+
+// Server holds HTTP listener settings.
+type Server struct {
+	Listen          string        `yaml:"listen"`
+	PublicURL       string        `yaml:"public_url"`
+	ReadTimeout     time.Duration `yaml:"read_timeout"`
+	WriteTimeout    time.Duration `yaml:"write_timeout"`
+	IdleTimeout     time.Duration `yaml:"idle_timeout"`
+	ShutdownTimeout time.Duration `yaml:"shutdown_timeout"`
+	MaxBodyBytes    int64         `yaml:"max_body_bytes"`
+	TrustedProxies  []string      `yaml:"trusted_proxies"`
+	FrameAncestors  []string      `yaml:"frame_ancestors"`
+	TLS             TLS           `yaml:"tls"`
+	HSTS            bool          `yaml:"hsts"`
+	MaxStreams      int           `yaml:"max_streams"`
+}
+
+// TLS configures optional built-in TLS termination.
+type TLS struct {
+	CertFile string `yaml:"cert_file"`
+	KeyFile  string `yaml:"key_file"`
+}
+
+// Database selects the SQL backend.
+type Database struct {
+	Driver          string        `yaml:"driver"`
+	DSN             string        `yaml:"dsn"`
+	DSNFile         string        `yaml:"dsn_file"`
+	MaxOpenConns    int           `yaml:"max_open_conns"`
+	MaxIdleConns    int           `yaml:"max_idle_conns"`
+	ConnMaxLifetime time.Duration `yaml:"conn_max_lifetime"`
+}
+
+// Auth configures operator (presenter/admin) authentication. Participants
+// never authenticate.
+type Auth struct {
+	SessionTTL        time.Duration  `yaml:"session_ttl"`
+	CookieSecure      bool           `yaml:"cookie_secure"`
+	LocalEnabled      bool           `yaml:"local_enabled"`
+	PasswordMinLength int            `yaml:"password_min_length"`
+	RequireMFARoles   []string       `yaml:"require_mfa_roles"`
+	MFAIssuer         string         `yaml:"mfa_issuer"`
+	BootstrapAdmin    BootstrapAdmin `yaml:"bootstrap_admin"`
+	OIDC              OIDC           `yaml:"oidc"`
+	SecretKey         string         `yaml:"secret_key"`
+	SecretKeyFile     string         `yaml:"secret_key_file"`
+}
+
+// BootstrapAdmin creates the first administrator when the user table is empty.
+type BootstrapAdmin struct {
+	Email        string `yaml:"email"`
+	Password     string `yaml:"password"`
+	PasswordFile string `yaml:"password_file"`
+}
+
+// OIDC configures single sign-on with an OpenID Connect provider.
+type OIDC struct {
+	Enabled          bool              `yaml:"enabled"`
+	Name             string            `yaml:"name"`
+	Issuer           string            `yaml:"issuer"`
+	ClientID         string            `yaml:"client_id"`
+	ClientSecret     string            `yaml:"client_secret"`
+	ClientSecretFile string            `yaml:"client_secret_file"`
+	RedirectURL      string            `yaml:"redirect_url"`
+	Scopes           []string          `yaml:"scopes"`
+	RoleClaim        string            `yaml:"role_claim"`
+	RoleMapping      map[string]string `yaml:"role_mapping"`
+	DefaultRole      string            `yaml:"default_role"`
+	AllowedDomains   []string          `yaml:"allowed_domains"`
+	// TrustMFAClaim treats an "amr" claim containing "mfa"/"otp"/"hwk" as
+	// satisfying the MFA requirement.
+	TrustMFAClaim bool `yaml:"trust_mfa_claim"`
+}
+
+// Live configures the realtime engine.
+type Live struct {
+	BroadcastInterval      time.Duration `yaml:"broadcast_interval"`
+	MaxParticipants        int           `yaml:"max_participants"`
+	CodeLength             int           `yaml:"code_length"`
+	HeartbeatInterval      time.Duration `yaml:"heartbeat_interval"`
+	PersistInterval        time.Duration `yaml:"persist_interval"`
+	IdleUnloadAfter        time.Duration `yaml:"idle_unload_after"`
+	MaxOpenTextPerSlide    int           `yaml:"max_open_text_per_slide"`
+	MaxQuestionsPerSession int           `yaml:"max_questions_per_session"`
+}
+
+// RateLimit configures abuse protection for anonymous endpoints.
+type RateLimit struct {
+	Enabled             bool    `yaml:"enabled"`
+	JoinPerMinutePerIP  float64 `yaml:"join_per_minute_per_ip"`
+	RespondPerMinute    float64 `yaml:"respond_per_minute"`
+	QAPerMinute         float64 `yaml:"qa_per_minute"`
+	UpvotePerMinute     float64 `yaml:"upvote_per_minute"`
+	LoginPerMinutePerIP float64 `yaml:"login_per_minute_per_ip"`
+	APIPerMinutePerIP   float64 `yaml:"api_per_minute_per_ip"`
+}
+
+// Moderation configures text filtering.
+type Moderation struct {
+	// ProfanityFilter is one of "mask", "block" or "off".
+	ProfanityFilter string   `yaml:"profanity_filter"`
+	ExtraWords      []string `yaml:"extra_words"`
+	AllowWords      []string `yaml:"allow_words"`
+}
+
+// Privacy configures GDPR related data handling.
+type Privacy struct {
+	RetentionDays      int           `yaml:"retention_days"`
+	AuditRetentionDays int           `yaml:"audit_retention_days"`
+	PurgeInterval      time.Duration `yaml:"purge_interval"`
+	DataRegion         string        `yaml:"data_region"`
+}
+
+// Media configures uploads of images used in slides and branding.
+type Media struct {
+	MaxBytes int64 `yaml:"max_bytes"`
+}
+
+// Branding configures organisation wide look and feel.
+type Branding struct {
+	ProductName     string   `yaml:"product_name"`
+	LogoURL         string   `yaml:"logo_url"`
+	PrimaryColor    string   `yaml:"primary_color"`
+	AccentColor     string   `yaml:"accent_color"`
+	DefaultTheme    string   `yaml:"default_theme"`
+	DefaultFont     string   `yaml:"default_font"`
+	BackgroundImage string   `yaml:"background_image"`
+	FontOrigins     []string `yaml:"font_origins"`
+	ImageOrigins    []string `yaml:"image_origins"`
+	SupportURL      string   `yaml:"support_url"`
+	PrivacyURL      string   `yaml:"privacy_url"`
+}
+
+// Hardening configures in-process sandboxing on Linux.
+type Hardening struct {
+	// Landlock and Seccomp take "off", "best_effort" or "required".
+	Landlock         string   `yaml:"landlock"`
+	Seccomp          string   `yaml:"seccomp"`
+	NoNewPrivs       bool     `yaml:"no_new_privs"`
+	DropCapabilities bool     `yaml:"drop_capabilities"`
+	DataDir          string   `yaml:"data_dir"`
+	ReadOnlyPaths    []string `yaml:"read_only_paths"`
+	ReadWritePaths   []string `yaml:"read_write_paths"`
+}
+
+// Logging configures structured logging.
+type Logging struct {
+	Level  string `yaml:"level"`
+	Format string `yaml:"format"`
+}
+
+// Metrics configures the Prometheus endpoint.
+type Metrics struct {
+	Enabled   bool   `yaml:"enabled"`
+	Token     string `yaml:"token"`
+	TokenFile string `yaml:"token_file"`
+}
+
+// Default returns a configuration with secure, development friendly defaults.
+func Default() *Config {
+	return &Config{
+		Server: Server{
+			Listen:          "127.0.0.1:8080",
+			PublicURL:       "http://localhost:8080",
+			ReadTimeout:     15 * time.Second,
+			WriteTimeout:    30 * time.Second,
+			IdleTimeout:     120 * time.Second,
+			ShutdownTimeout: 15 * time.Second,
+			MaxBodyBytes:    64 << 10,
+			FrameAncestors:  []string{"'self'"},
+			MaxStreams:      20000,
+		},
+		Database: Database{
+			Driver:          "sqlite",
+			DSN:             "file:plenum.db",
+			MaxOpenConns:    10,
+			MaxIdleConns:    5,
+			ConnMaxLifetime: 30 * time.Minute,
+		},
+		Auth: Auth{
+			SessionTTL:        12 * time.Hour,
+			CookieSecure:      false,
+			LocalEnabled:      true,
+			PasswordMinLength: 12,
+			MFAIssuer:         "Plenum",
+			OIDC: OIDC{
+				Name:        "Single sign-on",
+				Scopes:      []string{"openid", "email", "profile"},
+				RoleClaim:   "groups",
+				DefaultRole: "presenter",
+			},
+		},
+		Live: Live{
+			BroadcastInterval:      250 * time.Millisecond,
+			MaxParticipants:        10000,
+			CodeLength:             6,
+			HeartbeatInterval:      20 * time.Second,
+			PersistInterval:        2 * time.Second,
+			IdleUnloadAfter:        6 * time.Hour,
+			MaxOpenTextPerSlide:    5000,
+			MaxQuestionsPerSession: 2000,
+		},
+		RateLimit: RateLimit{
+			Enabled:             true,
+			JoinPerMinutePerIP:  1200,
+			RespondPerMinute:    60,
+			QAPerMinute:         6,
+			UpvotePerMinute:     60,
+			LoginPerMinutePerIP: 10,
+			APIPerMinutePerIP:   1200,
+		},
+		Moderation: Moderation{ProfanityFilter: "mask"},
+		Privacy: Privacy{
+			RetentionDays:      180,
+			AuditRetentionDays: 365,
+			PurgeInterval:      time.Hour,
+			DataRegion:         "EU",
+		},
+		Media: Media{MaxBytes: 5 << 20},
+		Branding: Branding{
+			ProductName:  "Plenum",
+			PrimaryColor: "#5B5BF7",
+			AccentColor:  "#FF7A59",
+			DefaultTheme: "light",
+			DefaultFont:  "inter",
+		},
+		Hardening: Hardening{
+			Landlock:         "best_effort",
+			Seccomp:          "best_effort",
+			NoNewPrivs:       true,
+			DropCapabilities: true,
+			DataDir:          ".",
+		},
+		Logging: Logging{Level: "info", Format: "json"},
+		Metrics: Metrics{Enabled: true},
+	}
+}
+
+// Load reads, expands, decodes and validates a configuration file. An empty
+// path returns the defaults (after validation).
+func Load(path string) (*Config, error) {
+	if path == "" {
+		c := Default()
+		return c, c.finalize()
+	}
+	f, err := os.Open(path) // #nosec G304 -- operator supplied path
+	if err != nil {
+		return nil, fmt.Errorf("config: %w", err)
+	}
+	defer f.Close()
+	return Parse(f)
+}
+
+// Parse decodes configuration from r on top of the defaults.
+func Parse(r io.Reader) (*Config, error) {
+	data, err := io.ReadAll(io.LimitReader(r, MaxConfigBytes+1))
+	if err != nil {
+		return nil, fmt.Errorf("config: read: %w", err)
+	}
+	if len(data) > MaxConfigBytes {
+		return nil, errors.New("config: file too large")
+	}
+	expanded, err := expandEnv(string(data))
+	if err != nil {
+		return nil, err
+	}
+	c := Default()
+	dec := yaml.NewDecoder(bytes.NewReader([]byte(expanded)))
+	dec.KnownFields(true)
+	if err := dec.Decode(c); err != nil && !errors.Is(err, io.EOF) {
+		return nil, fmt.Errorf("config: decode: %w", err)
+	}
+	if err := c.finalize(); err != nil {
+		return nil, err
+	}
+	return c, nil
+}
+
+var envRef = regexp.MustCompile(`\$\{([A-Za-z_][A-Za-z0-9_]*)(:-([^}]*))?\}`)
+
+// expandEnv replaces ${NAME} and ${NAME:-default}. Unset variables without a
+// default are an error, so a missing secret is never silently empty.
+func expandEnv(s string) (string, error) {
+	var missing []string
+	out := envRef.ReplaceAllStringFunc(s, func(m string) string {
+		sub := envRef.FindStringSubmatch(m)
+		if v, ok := os.LookupEnv(sub[1]); ok {
+			return v
+		}
+		if sub[2] != "" {
+			return sub[3]
+		}
+		missing = append(missing, sub[1])
+		return ""
+	})
+	if len(missing) > 0 {
+		return "", fmt.Errorf("config: environment variable(s) not set: %s", strings.Join(missing, ", "))
+	}
+	return out, nil
+}
+
+func readSecretFile(path string) (string, error) {
+	st, err := os.Stat(path)
+	if err != nil {
+		return "", err
+	}
+	if st.Size() > 64<<10 {
+		return "", errors.New("secret file too large")
+	}
+	b, err := os.ReadFile(path) // #nosec G304 -- operator supplied path
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(string(b)), nil
+}
+
+func (c *Config) finalize() error {
+	var errs []error
+	add := func(format string, a ...any) { errs = append(errs, fmt.Errorf(format, a...)) }
+
+	secret := func(dst *string, file, name string) {
+		if file == "" {
+			return
+		}
+		v, err := readSecretFile(file)
+		if err != nil {
+			add("%s: %v", name, err)
+			return
+		}
+		*dst = v
+	}
+	secret(&c.Database.DSN, c.Database.DSNFile, "database.dsn_file")
+	secret(&c.Auth.SecretKey, c.Auth.SecretKeyFile, "auth.secret_key_file")
+	secret(&c.Auth.BootstrapAdmin.Password, c.Auth.BootstrapAdmin.PasswordFile, "auth.bootstrap_admin.password_file")
+	secret(&c.Auth.OIDC.ClientSecret, c.Auth.OIDC.ClientSecretFile, "auth.oidc.client_secret_file")
+	secret(&c.Metrics.Token, c.Metrics.TokenFile, "metrics.token_file")
+
+	if _, _, err := net.SplitHostPort(c.Server.Listen); err != nil {
+		add("server.listen: %v", err)
+	}
+	if u, err := url.Parse(c.Server.PublicURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		add("server.public_url: must be an absolute http(s) URL")
+	}
+	for _, p := range c.Server.TrustedProxies {
+		if _, _, err := net.ParseCIDR(p); err != nil {
+			add("server.trusted_proxies: %q is not a CIDR", p)
+		}
+	}
+	for _, fa := range c.Server.FrameAncestors {
+		if strings.ContainsAny(fa, ";,\r\n") || fa == "" {
+			add("server.frame_ancestors: invalid source %q", fa)
+		}
+	}
+	if (c.Server.TLS.CertFile == "") != (c.Server.TLS.KeyFile == "") {
+		add("server.tls: cert_file and key_file must both be set")
+	}
+	if c.Server.MaxBodyBytes < 1024 || c.Server.MaxBodyBytes > 16<<20 {
+		add("server.max_body_bytes: must be between 1KiB and 16MiB")
+	}
+	if c.Server.MaxStreams < 1 {
+		add("server.max_streams: must be positive")
+	}
+	positive := map[string]time.Duration{
+		"server.read_timeout":        c.Server.ReadTimeout,
+		"server.idle_timeout":        c.Server.IdleTimeout,
+		"server.shutdown_timeout":    c.Server.ShutdownTimeout,
+		"auth.session_ttl":           c.Auth.SessionTTL,
+		"live.heartbeat_interval":    c.Live.HeartbeatInterval,
+		"live.persist_interval":      c.Live.PersistInterval,
+		"live.idle_unload_after":     c.Live.IdleUnloadAfter,
+		"privacy.purge_interval":     c.Privacy.PurgeInterval,
+		"server.write_timeout":       c.Server.WriteTimeout,
+		"database.conn_max_lifetime": c.Database.ConnMaxLifetime,
+	}
+	for name, d := range positive {
+		if d <= 0 {
+			add("%s: must be a positive duration", name)
+		}
+	}
+	switch c.Database.Driver {
+	case "sqlite", "postgres", "mysql":
+	case "mariadb":
+		c.Database.Driver = "mysql"
+	case "postgresql", "pgx":
+		c.Database.Driver = "postgres"
+	default:
+		add("database.driver: must be sqlite, postgres or mysql/mariadb")
+	}
+	if c.Database.DSN == "" {
+		add("database.dsn: required")
+	}
+	if c.Database.MaxOpenConns < 1 || c.Database.MaxIdleConns < 0 {
+		add("database: connection pool sizes must be positive")
+	}
+	if c.Auth.PasswordMinLength < 8 || c.Auth.PasswordMinLength > 128 {
+		add("auth.password_min_length: must be between 8 and 128")
+	}
+	for _, r := range c.Auth.RequireMFARoles {
+		if !validRole(r) {
+			add("auth.require_mfa_roles: unknown role %q", r)
+		}
+	}
+	if c.Auth.SecretKey != "" && len(c.Auth.SecretKey) < 32 {
+		add("auth.secret_key: must be at least 32 characters")
+	}
+	if !c.Auth.LocalEnabled && !c.Auth.OIDC.Enabled {
+		add("auth: at least one of local_enabled or oidc.enabled must be true")
+	}
+	if o := c.Auth.OIDC; o.Enabled {
+		if u, err := url.Parse(o.Issuer); err != nil || u.Scheme == "" || u.Host == "" {
+			add("auth.oidc.issuer: must be an absolute URL")
+		}
+		if o.ClientID == "" {
+			add("auth.oidc.client_id: required")
+		}
+		if o.RedirectURL == "" {
+			add("auth.oidc.redirect_url: required")
+		}
+		if !validRole(o.DefaultRole) && o.DefaultRole != "" {
+			add("auth.oidc.default_role: unknown role %q", o.DefaultRole)
+		}
+		for k, v := range o.RoleMapping {
+			if !validRole(v) {
+				add("auth.oidc.role_mapping[%s]: unknown role %q", k, v)
+			}
+		}
+	}
+	if c.Auth.BootstrapAdmin.Email != "" && len(c.Auth.BootstrapAdmin.Password) < c.Auth.PasswordMinLength {
+		add("auth.bootstrap_admin.password: shorter than password_min_length")
+	}
+	if c.Live.BroadcastInterval < 50*time.Millisecond || c.Live.BroadcastInterval > 5*time.Second {
+		add("live.broadcast_interval: must be between 50ms and 5s")
+	}
+	if c.Live.CodeLength < 4 || c.Live.CodeLength > 12 {
+		add("live.code_length: must be between 4 and 12")
+	}
+	if c.Live.MaxParticipants < 1 || c.Live.MaxOpenTextPerSlide < 1 || c.Live.MaxQuestionsPerSession < 1 {
+		add("live: limits must be positive")
+	}
+	rl := c.RateLimit
+	for name, v := range map[string]float64{
+		"join_per_minute_per_ip":  rl.JoinPerMinutePerIP,
+		"respond_per_minute":      rl.RespondPerMinute,
+		"qa_per_minute":           rl.QAPerMinute,
+		"upvote_per_minute":       rl.UpvotePerMinute,
+		"login_per_minute_per_ip": rl.LoginPerMinutePerIP,
+		"api_per_minute_per_ip":   rl.APIPerMinutePerIP,
+	} {
+		if v <= 0 {
+			add("rate_limit.%s: must be positive", name)
+		}
+	}
+	switch c.Moderation.ProfanityFilter {
+	case "mask", "block", "off":
+	default:
+		add("moderation.profanity_filter: must be mask, block or off")
+	}
+	if c.Privacy.RetentionDays < 0 || c.Privacy.AuditRetentionDays < 0 {
+		add("privacy: retention days cannot be negative")
+	}
+	if c.Media.MaxBytes < 1024 || c.Media.MaxBytes > 64<<20 {
+		add("media.max_bytes: must be between 1KiB and 64MiB")
+	}
+	for _, col := range []string{c.Branding.PrimaryColor, c.Branding.AccentColor} {
+		if !hexColor.MatchString(col) {
+			add("branding: invalid colour %q (use #RRGGBB)", col)
+		}
+	}
+	for _, o := range append(append([]string{}, c.Branding.FontOrigins...), c.Branding.ImageOrigins...) {
+		u, err := url.Parse(o)
+		if err != nil || u.Scheme != "https" || u.Host == "" || u.Path != "" || strings.ContainsAny(o, " ;'\"") {
+			add("branding: origin %q must look like https://host", o)
+		}
+	}
+	for _, m := range []string{c.Hardening.Landlock, c.Hardening.Seccomp} {
+		switch m {
+		case "off", "best_effort", "required":
+		default:
+			add("hardening: mode %q must be off, best_effort or required", m)
+		}
+	}
+	switch c.Logging.Level {
+	case "debug", "info", "warn", "error":
+	default:
+		add("logging.level: must be debug, info, warn or error")
+	}
+	switch c.Logging.Format {
+	case "json", "text":
+	default:
+		add("logging.format: must be json or text")
+	}
+	return errors.Join(errs...)
+}
+
+var hexColor = regexp.MustCompile(`^#[0-9A-Fa-f]{6}$`)
+
+// Roles known to the RBAC system. Kept here so config validation does not
+// depend on the auth package.
+var Roles = []string{"admin", "presenter", "analyst"}
+
+func validRole(r string) bool {
+	for _, x := range Roles {
+		if x == r {
+			return true
+		}
+	}
+	return false
+}
+
+// RequiresMFA reports whether operators with role must use MFA.
+func (c *Config) RequiresMFA(role string) bool {
+	for _, r := range c.Auth.RequireMFARoles {
+		if r == role {
+			return true
+		}
+	}
+	return false
+}
+
+// Redacted returns a copy with secrets removed, for logging and the overview
+// API.
+func (c *Config) Redacted() Config {
+	r := *c
+	r.Database.DSN = redact(r.Database.DSN)
+	r.Auth.SecretKey = redact(r.Auth.SecretKey)
+	r.Auth.BootstrapAdmin.Password = redact(r.Auth.BootstrapAdmin.Password)
+	r.Auth.OIDC.ClientSecret = redact(r.Auth.OIDC.ClientSecret)
+	r.Metrics.Token = redact(r.Metrics.Token)
+	return r
+}
+
+func redact(s string) string {
+	if s == "" {
+		return ""
+	}
+	return "REDACTED"
+}
