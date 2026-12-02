@@ -161,9 +161,47 @@ Participant details:
 | **Quiz** | Picks the right answer against a timer | Countdown, then the correct answer and distribution | 2–8 options, 5–300 s, points |
 | **Leaderboard** | – | Top 10 by quiz score | – |
 | **Q&A** | Asks and upvotes questions | The most upvoted questions | moderation |
-| **Content** | Reads | Heading, text, image | – |
+| **Content** | Reads (and sees the chart, if any) | Heading, text, image and an optional data chart | `data_chart` (see below) |
 
 Word-cloud entries are normalised: case is lowered, punctuation is trimmed, and invisible characters are removed. "Fika!" and "fika" therefore count as the same word.
+
+---
+
+## Charts on content slides
+
+Content slides can show **your own numbers** as a chart – a sales trend, a budget split, a KPI – between the audience questions. In the editor, select a content slide and choose **Chart → Add chart**, then pick a type. The chart starts with sample data so you immediately see it in the preview; replace it with yours.
+
+| Type | Best for | Data used |
+|---|---|---|
+| Columns / Bars | Comparing a few categories | first series |
+| Grouped | Comparing series side by side per category | all series |
+| Stacked / Stacked bars | Parts of a total per category (negatives stack downwards) | all series |
+| Line | Trends over time (axis does not have to start at zero) | all series |
+| Area / Stacked area | Volume over time | all series |
+| Pie / Donut | Shares of one whole (values must be ≥ 0) | first series |
+| Scatter | Relation between two measures; each row is a point | first series = X, the others = Y |
+| Radar | Profiles across 3 or more dimensions | all series |
+| Funnel | Conversion steps; shows each step's share of the first | first series |
+| KPI gauge | One big number; with a *target* it gets a progress ring | first value |
+| Waterfall | How a start value changes step by step; a total bar is added | first series (first value = start) |
+| Table | The exact numbers | all series |
+
+**Editing data.** The grid works like a small spreadsheet: rows are labels (categories, months, slices, funnel steps), columns are series. *Enter* moves down and adds a row at the end; *Add row* / *Add series* grow the table (up to 50 rows and 8 series). Set a *unit* (`%`, `kr`, `$`, `MSEK`…) to show it with every value, fix the axis with *Axis from / to*, and hide value labels or the legend when a slide gets crowded.
+
+**Pasting from Excel, Numbers or Google Sheets.** Copy a block of cells and paste it into any grid cell (or into *Paste from Excel or Google Sheets*). The first column becomes the labels and, if the first row is text, it becomes the series names. Tab, comma and semicolon separated text and "quoted" cells are understood. *Copy data* puts the table on the clipboard as tab-separated text for the way back.
+
+Numbers are read with this rule, so both Nordic and English spreadsheets work:
+
+* spaces (also no-break and thin spaces), `'` and `_` group digits and are ignored: `1 234,5` → 1234.5;
+* a trailing `%`, a currency sign (`$ € £ ¥`, `kr`) and accounting brackets `(120)` → −120 are understood;
+* if both `.` and `,` occur, the **last** one is the decimal separator: `1,234.5` and `1.234,5` → 1234.5;
+* a single `,` is a **decimal comma** (`1,5`, `0,125`, `12,50`) – except when exactly three digits follow a 1–3 digit integer part, which is read as a thousands separator: `1,500` → 1500;
+* several `,` or several `.` are thousands separators: `1,234,567`, `1.234.567`;
+* a single `.` is always a decimal point: `1.500` → 1.5.
+
+Cells that are empty or not numbers become 0.
+
+**On the big screen** charts are drawn as SVG in the theme's chart colours and font, with large labels, nice round axis ticks and short animations (none when the viewer prefers reduced motion). Participants see the same chart on their phones. Every chart carries a hidden data table for screen readers; lines and legends use different marker shapes, slices are labelled with percentages, and colours beyond the sixth series are hatched so colour is never the only cue.
 
 ---
 
@@ -279,6 +317,7 @@ New presentations can start from these built-in templates (from `examples/presen
 | `futuristic-hackathon-ideation` | Hackathon ideation: pitches, challenge vote, roles |
 | `cinematic-movie-night` | Film club: pick the film, rate it, favourite scene |
 | `organic-sustainability-workshop` | Sustainability workshop: habits, ideas, commitments |
+| `quarterly-review-charts` | Business review with data charts: columns, donut, line, funnel, KPI gauge, waterfall, radar, stacked bars, table |
 
 Each style template uses the theme of the same name and its suggested font and frame. In the template picker you can search by title, theme, font, language or question type.
 

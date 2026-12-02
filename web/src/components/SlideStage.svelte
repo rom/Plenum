@@ -10,6 +10,7 @@
   import QAList from './QAList.svelte';
   import Reactions from './Reactions.svelte';
   import Icon from './Icon.svelte';
+  import DataChartView from './DataChartView.svelte';
 
   let {
     slide,
@@ -78,6 +79,17 @@
       </div>
     {:else if !slide}
       <div class="hero"><h1 class="title">{t('screen.ended')}</h1></div>
+    {:else if slide.type === 'content' && slide.data_chart}
+      <div class="content-chart" class:with-image={!!slide.image}>
+        <header class="cc-head">
+          {#if slide.title}<h1 class="title">{slide.title}</h1>{/if}
+          {#if slide.body}<p class="text small">{slide.body}</p>{/if}
+        </header>
+        <div class="cc-main">
+          <div class="cc-chart"><DataChartView chart={slide.data_chart} size="lg" {lang} /></div>
+          {#if slide.image}<img src={slide.image} alt="" class="img cc-img" />{/if}
+        </div>
+      </div>
     {:else if slide.type === 'content'}
       <div class="content" class:with-image={!!slide.image}>
         <div>
@@ -151,6 +163,12 @@
   .content.with-image { grid-template-columns: 1fr 1fr; align-items: center; }
   .content .img { width: 100%; max-height: 70cqh; }
   .content .title { font-size: clamp(16px, 5.4cqw, 116px); }
+  .content-chart { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 2cqh; height: 100%; min-height: 0; grid-row: 1 / -1; }
+  .content-chart .title { font-size: clamp(14px, 4cqw, 88px); }
+  .cc-head .text { margin-top: 0.8cqh; }
+  .cc-main { display: flex; gap: 3cqw; min-height: 0; }
+  .cc-chart { flex: 1; min-width: 0; min-height: 0; display: flex; }
+  .cc-img { width: 26%; max-height: 100%; align-self: center; }
   .waiting { text-align: center; color: var(--muted); font-size: clamp(11px, 2cqw, 40px); animation: pulse 2s infinite; position: absolute; inset: auto 0 0; }
   .hidden-res { display: grid; place-items: center; gap: 2cqh; text-align: center; }
   .hidden-res p { font-size: clamp(11px, 2.2cqw, 44px); color: var(--muted); margin: 0; font-weight: 650; }

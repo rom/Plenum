@@ -40,6 +40,9 @@ describe('slides', () => {
     expect(slideProblems({ ...q, correct: ['nope'] })).toContain('editor.problem.correct');
     expect(slideProblems({ ...q, correct: undefined })).toContain('editor.problem.correct');
     expect(slideProblems({ ...newSlide('ranking', t), options: [{ id: 'a', label: 'x' }] })).toContain('editor.problem.options');
+    const ct = newSlide('content', t);
+    expect(slideProblems({ ...ct, data_chart: { type: 'radar', labels: ['a'], series: [{ name: 's', values: [1] }] } })).toContain('chart.problem.radar');
+    expect(slideProblems({ ...ct, data_chart: { type: 'column', labels: ['a'], series: [{ name: 's', values: [1] }] } })).toEqual([]);
   });
   it('converts between types keeping compatible data', () => {
     const mc = { ...newSlide('multiple_choice', t), title: 'Q', notes: 'n' };

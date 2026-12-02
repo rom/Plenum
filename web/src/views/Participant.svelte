@@ -15,6 +15,7 @@
   import { decorationOf, loadThemes } from '../state/themes.svelte';
   import AnswerForm from '../components/AnswerForm.svelte';
   import ResultsView from '../components/ResultsView.svelte';
+  import DataChartView from '../components/DataChartView.svelte';
   import QAList from '../components/QAList.svelte';
   import Countdown from '../components/Countdown.svelte';
   import Icon from '../components/Icon.svelte';
@@ -523,6 +524,7 @@
             {/if}
           {:else if slide.type === 'content'}
             {#if slide.body}<p class="qbody pre">{slide.body}</p>{/if}
+            {#if slide.data_chart}<div class="phone-chart"><DataChartView chart={slide.data_chart} size="sm" lang={lang()} /></div>{/if}
             <p class="waiting"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>{t('part.waitingNext')}</p>
           {:else if slide.type === 'leaderboard'}
             <ResultsView {slide} results={frame.results} size="sm" lang={lang()} />
@@ -585,6 +587,7 @@
   .qhead { display: flex; justify-content: space-between; gap: 0.8rem; align-items: flex-start; }
   .qtitle { font-size: clamp(1.45rem, 6vw, 2rem); margin: 0; overflow-wrap: anywhere; }
   .qbody { margin: 0; color: var(--muted); font-size: 1.05rem; }
+  .phone-chart { height: min(62dvh, 420px); display: flex; margin: 0.4rem 0 0.6rem; }
   .pre { white-space: pre-line; }
   .qimg { border-radius: var(--radius); max-height: 34vh; object-fit: cover; width: 100%; }
   .state { min-height: 55dvh; display: grid; place-content: center; justify-items: center; text-align: center; gap: 0.8rem; }

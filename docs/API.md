@@ -330,7 +330,7 @@ curl -s -H "X-Participant: $TOK" -H 'Content-Type: application/json' -H "Idempot
 ```
 
 * When `active` is false, only the header fields are sent. Clients show "Waiting for the presenter".
-* `slide` is sent in presenter pace.
+* `slide` is sent in presenter pace. Content slides include their `data_chart` (see [Content slide charts](#content-slide-charts-data_chart)).
 * `slides` is sent in audience pace: all interactive slides except quizzes, so participants can answer in their own time.
 * `results` is included when `results_visible && (settings.results_on_phones || quiz revealed)`, and always for leaderboard slides.
 * `questions` is included when Q&A is enabled: only `visible` and `answered` questions, at most 100, sorted unanswered first, then by votes, then by age.
@@ -447,6 +447,43 @@ Import a YAML document:
 curl -b cj -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/yaml' \
      --data-binary @examples/presentations/all-hands-pulse.yaml $B/api/v1/presentations/import
 ```
+
+### Content slide charts (`data_chart`)
+
+A slide of type `content` may carry a presenter-authored chart. It is ignored (dropped) on other slide types, sent to big screens, presenter consoles and participant phones, and round-trips through YAML/JSON export and import.
+
+```yaml
+- type: content
+  title: Revenue per quarter
+  data_chart:
+    type: grouped_column      # see the list below
+    title: Revenue, MSEK      # optional, ≤ 200 characters
+    unit: MSEK                # optional, ≤ 16 characters, shown with values
+    labels: [Q1, Q2, Q3, Q4]  # 1–50 rows, each 1–80 characters
+    series:                   # 1–8 series
+      - name: "2025"          # 1–80 characters
+        values: [10.5, 12, 11.2, 14]   # exactly one number per label
+      - name: "2026"
+        values: [12.1, 13.4, 15, 17.8]
+    y_min: 0                  # optional axis start (gauge: ring start)
+    y_max: 20                 # optional axis end (gauge: target); must be > y_min
+    hide_values: false        # optional: hide value labels
+    hide_legend: false        # optional: hide the legend
+```
+
+| `type` | Uses | Extra rules |
+|---|---|---|
+| `column`, `bar` | first series | – |
+| `grouped_column`, `stacked_column`, `stacked_bar` | all series | – |
+| `line`, `area`, `stacked_area` | all series | – |
+| `pie`, `donut`, `funnel` | first series | first series values ≥ 0 with a total > 0 |
+| `scatter` | each label is a point: series 1 = x, others = y | ≥ 2 series |
+| `radar` | all series, labels are the axes | ≥ 3 labels |
+| `gauge` | first value of the first series | – |
+| `waterfall` | first series: start value, then changes; a total is appended | – |
+| `table` | all series | – |
+
+Validation (`400 invalid` with `field` such as `slides[3].data_chart.series[0].values[2]`): unknown types (case-sensitive), empty labels or names, a values array whose length differs from `labels`, and values (or `y_min`/`y_max`) that are not finite or exceed ±1e15 are rejected. YAML `.nan`/`.inf` are rejected; JSON cannot express them. Text is cleaned like other slide text (control and invisible characters removed, whitespace collapsed, truncated to the limits) and `-0` becomes `0`.
 
 Convert a PowerPoint file to questions:
 

@@ -28,6 +28,9 @@ type PublicSlide struct {
 	Chart       string          `json:"chart,omitempty"`
 	Layout      string          `json:"layout,omitempty"`
 	Round       int             `json:"round"`
+
+	// DataChart is the presenter-authored chart of a content slide.
+	DataChart *model.DataChart `json:"data_chart,omitempty"`
 }
 
 func publicSlide(s *model.Slide, round int, revealed bool) PublicSlide {
@@ -36,6 +39,7 @@ func publicSlide(s *model.Slide, round int, revealed bool) PublicSlide {
 		MultiSelect: s.MultiSelect, MaxChoices: s.MaxChoices, TimeLimit: s.TimeLimit,
 		ScaleMin: s.ScaleMin, ScaleMax: s.ScaleMax, MinLabel: s.MinLabel, MaxLabel: s.MaxLabel,
 		MaxEntries: s.MaxEntries, MaxLength: s.MaxLength, Chart: s.Chart, Layout: s.Layout, Round: round,
+		DataChart: s.DataChart,
 	}
 	if revealed {
 		p.Correct = s.Correct
