@@ -229,3 +229,15 @@ func FuzzConfigParse(f *testing.F) {
 		}
 	})
 }
+
+func TestValidate_CodeMissesNegativeRejected(t *testing.T) {
+	c := Default()
+	c.RateLimit.CodeMissesPerMinutePerIP = -1
+	if c.finalize() == nil {
+		t.Fatal("negative code_misses_per_minute_per_ip must be rejected")
+	}
+	c.RateLimit.CodeMissesPerMinutePerIP = 0
+	if err := c.finalize(); err != nil {
+		t.Fatalf("0 disables the guard and must be valid: %v", err)
+	}
+}

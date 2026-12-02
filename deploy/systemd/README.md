@@ -24,7 +24,8 @@ The unit is one of several independent layers:
 
 1. **systemd sandbox** (this unit): read-only OS, private /tmp and /dev, no
    capabilities, syscall allow-list (`@system-service` minus privileged
-   groups), only IPv4/IPv6/Unix sockets, `MemoryDenyWriteExecute` (Go does not
+   groups, plus `@sandbox` so the in-process Landlock and seccomp layers can
+   be installed), only IPv4/IPv6/Unix sockets, `MemoryDenyWriteExecute` (Go does not
    need W+X memory).
 2. **In-process hardening** (`hardening:` in the config): `no_new_privs`,
    capability drop, Landlock (file system limited to the state directory,

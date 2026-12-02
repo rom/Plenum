@@ -139,6 +139,9 @@ type RateLimit struct {
 	UpvotePerMinute     float64 `yaml:"upvote_per_minute"`
 	LoginPerMinutePerIP float64 `yaml:"login_per_minute_per_ip"`
 	APIPerMinutePerIP   float64 `yaml:"api_per_minute_per_ip"`
+	// CodeMissesPerMinutePerIP caps unknown join codes per IP across all
+	// audience endpoints (join-code enumeration guard). 0 disables it.
+	CodeMissesPerMinutePerIP float64 `yaml:"code_misses_per_minute_per_ip"`
 }
 
 // Moderation configures text filtering.
@@ -248,13 +251,14 @@ func Default() *Config {
 			MaxQuestionsPerSession: 2000,
 		},
 		RateLimit: RateLimit{
-			Enabled:             true,
-			JoinPerMinutePerIP:  1200,
-			RespondPerMinute:    60,
-			QAPerMinute:         6,
-			UpvotePerMinute:     60,
-			LoginPerMinutePerIP: 10,
-			APIPerMinutePerIP:   1200,
+			Enabled:                  true,
+			JoinPerMinutePerIP:       1200,
+			RespondPerMinute:         60,
+			QAPerMinute:              6,
+			UpvotePerMinute:          60,
+			LoginPerMinutePerIP:      10,
+			APIPerMinutePerIP:        1200,
+			CodeMissesPerMinutePerIP: 30,
 		},
 		Moderation: Moderation{ProfanityFilter: "mask"},
 		Privacy: Privacy{
@@ -496,6 +500,9 @@ func (c *Config) finalize() error {
 		if v <= 0 {
 			add("rate_limit.%s: must be positive", name)
 		}
+	}
+	if rl.CodeMissesPerMinutePerIP < 0 {
+		add("rate_limit.code_misses_per_minute_per_ip: must be >= 0 (0 disables)")
 	}
 	switch c.Moderation.ProfanityFilter {
 	case "mask", "block", "off":

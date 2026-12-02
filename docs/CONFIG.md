@@ -194,6 +194,7 @@ Token buckets, keyed by client IP (`*_per_ip`) or by participant ID (the others)
 | `upvote_per_minute` | float | `60` | Per participant. |
 | `login_per_minute_per_ip` | float | `10` | Also used for MFA attempts, keyed per user. |
 | `api_per_minute_per_ip` | float | `1200` | All `/api/` routes except `/api/v1/live/…`. |
+| `code_misses_per_minute_per_ip` | float | `30` | Join-code enumeration guard. Each unknown code on `POST /api/v1/join` or any `/api/v1/live/{code}/…` route costs one token per IP. When the budget is spent, **all** code lookups from that IP return `429` (valid codes too) until it refills, so the code space cannot be swept. Valid codes never cost anything. `0` disables it; must be ≥ 0. |
 
 All values must be > 0. Reactions have a fixed limit of 120 per minute per participant.
 

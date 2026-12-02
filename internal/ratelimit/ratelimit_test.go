@@ -124,3 +124,28 @@ func TestLimiter_Determinism(t *testing.T) {
 		t.Fatal("non-deterministic")
 	}
 }
+
+func TestExhausted_PeekDoesNotConsume(t *testing.T) {
+	now := time.Unix(1000, 0)
+	l := New(60, 2, 1000)
+	l.SetClock(func() time.Time { return now })
+	if l.Exhausted("k") {
+		t.Fatal("unknown key is not exhausted")
+	}
+	l.Allow("k")
+	if l.Exhausted("k") || l.Exhausted("k") {
+		t.Fatal("one token left; peeking must not consume it")
+	}
+	l.Allow("k")
+	if !l.Exhausted("k") {
+		t.Fatal("bucket empty")
+	}
+	now = now.Add(time.Second) // 60/min refills one token per second
+	if l.Exhausted("k") {
+		t.Fatal("refilled")
+	}
+	var nl *Limiter
+	if nl.Exhausted("k") {
+		t.Fatal("nil limiter is never exhausted")
+	}
+}

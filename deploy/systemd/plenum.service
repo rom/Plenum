@@ -77,6 +77,11 @@ KeyringMode=private
 SystemCallArchitectures=native
 SystemCallFilter=@system-service
 SystemCallFilter=~@privileged @resources @mount @debug @module @raw-io @reboot @swap @obsolete @clock @cpu-emulation
+# @system-service does not include @sandbox (landlock_*, seccomp). Plenum
+# installs its own Landlock ruleset and seccomp filter at startup, so allow
+# exactly those; without this line they fail with EPERM and
+# hardening.landlock/seccomp: required refuses to start.
+SystemCallFilter=@sandbox
 SystemCallErrorNumber=EPERM
 
 # ---- Network ------------------------------------------------------------
