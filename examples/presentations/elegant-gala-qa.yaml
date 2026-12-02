@@ -1,0 +1,47 @@
+# Elegant: guest interaction at a gala dinner or wedding reception. Warm
+# wishes, a little couple trivia and moderated questions for the speakers.
+title: Gala evening guest moments
+settings:
+  theme: elegant
+  font: playfair
+  frame: rounded
+  layout: classic
+  qa_enabled: true
+  qa_moderation: true
+  text_moderation: true
+  profanity: block
+  nicknames: true
+  language: en
+slides:
+  - type: content
+    title: Welcome to the evening
+    body: Join with the code on your table card and share the moment with us.
+  - type: word_cloud
+    title: One word for the happy couple
+    max_entries: 2
+  - type: quiz
+    title: Where did Anna and Erik first meet?
+    time_limit: 20
+    options:
+      - {id: a, label: At university}
+      - {id: b, label: On a train to Gothenburg}
+      - {id: c, label: At a friend's wedding}
+      - {id: d, label: In a bookshop}
+    correct: [b]
+    notes: Replace the names and answers with your own story.
+  - type: multiple_choice
+    title: Which song should open the dance floor?
+    chart: donut
+    options:
+      - label: Dancing Queen
+      - label: September
+      - label: Can't Help Falling in Love
+      - label: Shut Up and Dance
+  - type: open_text
+    title: Your wishes for the years ahead
+    max_entries: 1
+    layout: cards
+  - type: qa
+    title: Questions and toasts for the speakers
+  - type: leaderboard
+    title: Who knows the couple best?

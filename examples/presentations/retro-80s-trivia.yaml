@@ -1,0 +1,59 @@
+# Retro: an 80s-themed team trivia night with neon frames and a leaderboard.
+title: Totally 80s team trivia
+settings:
+  theme: retro
+  font: space
+  frame: neon
+  layout: classic
+  nicknames: true
+  reactions: true
+  language: en
+slides:
+  - type: content
+    title: Totally 80s trivia
+    body: Pick your best 80s nickname. Faster correct answers score more points!
+  - type: quiz
+    title: Which console did Nintendo launch in North America in 1985?
+    time_limit: 20
+    options:
+      - {id: a, label: Game Boy}
+      - {id: b, label: NES}
+      - {id: c, label: Super Nintendo}
+      - {id: d, label: Virtual Boy}
+    correct: [b]
+  - type: quiz
+    title: Which band recorded "Take On Me"?
+    time_limit: 20
+    options:
+      - {id: a, label: Duran Duran}
+      - {id: b, label: Roxette}
+      - {id: c, label: a-ha}
+      - {id: d, label: Europe}
+    correct: [c]
+  - type: quiz
+    title: In "Back to the Future", what speed must the DeLorean reach to time travel?
+    time_limit: 20
+    options:
+      - {id: a, label: 66 mph}
+      - {id: b, label: 88 mph}
+      - {id: c, label: 99 mph}
+      - {id: d, label: 121 mph}
+    correct: [b]
+  - type: quiz
+    title: Which puzzle cube became a worldwide craze in the early 80s?
+    time_limit: 15
+    options:
+      - {id: a, label: Rubik's Cube}
+      - {id: b, label: Tetris Cube}
+      - {id: c, label: Soma Cube}
+    correct: [a]
+  - type: leaderboard
+    title: High scores
+  - type: multiple_choice
+    title: Best 80s invention?
+    chart: columns
+    options:
+      - label: The Walkman
+      - label: The compact disc
+      - label: The personal computer
+      - label: Leg warmers

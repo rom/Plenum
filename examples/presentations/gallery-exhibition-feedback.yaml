@@ -1,0 +1,49 @@
+# Gallery: visitor feedback on a QR code by the exit. Audience pace, so
+# visitors answer whenever they pass by; results stay hidden from phones.
+title: Exhibition visitor feedback
+settings:
+  theme: gallery
+  font: raleway
+  frame: polaroid
+  layout: split
+  pace: audience
+  hide_results: true
+  text_moderation: true
+  language: en
+slides:
+  - type: content
+    title: Thank you for visiting
+    body: Tell us about your visit. It takes about two minutes and is completely anonymous.
+  - type: multiple_choice
+    title: Which room stayed with you the most?
+    options:
+      - label: "Room 1: Light and landscape"
+      - label: "Room 2: Portraits"
+      - label: "Room 3: Material and form"
+      - label: "Room 4: The video installation"
+  - type: word_cloud
+    title: Describe the exhibition in one word
+    max_entries: 1
+  - type: scale
+    title: How would you rate …
+    scale_min: 1
+    scale_max: 5
+    min_label: Poor
+    max_label: Excellent
+    options:
+      - label: The works on display
+      - label: Wall texts and labels
+      - label: Accessibility of the venue
+      - label: Value for money
+  - type: multiple_choice
+    title: How did you hear about us?
+    chart: bars
+    options:
+      - label: Friends or family
+      - label: Social media
+      - label: Newspaper or radio
+      - label: Walking past
+  - type: open_text
+    title: Anything you would like to tell the curators?
+    max_entries: 1
+    layout: list

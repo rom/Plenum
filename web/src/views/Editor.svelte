@@ -7,6 +7,8 @@
   import { sampleResults } from '../lib/sample';
   import { brandingVars, styleString } from '../lib/color';
   import { languageNames, supported } from '../lib/i18n';
+  import { fontById, fontsByCategory } from '../lib/fonts';
+  import { themeStyleChanges, type StyleKey } from '../lib/themestyle';
   import { app, errorText, navigate, toast } from '../state/app.svelte';
   import { t } from '../state/i18n.svelte';
   import { decorationOf, loadThemes, themes } from '../state/themes.svelte';
@@ -208,12 +210,28 @@
     changed();
   }
 
+  // Font, frame and layout the user picked by hand in this session; a theme's
+  // suggestions never override them.
+  const pinned = new Set<StyleKey>();
+  function pickStyle(k: StyleKey, v: string) {
+    pinned.add(k);
+    setSetting(k, v);
+  }
+  function pickTheme(name: string) {
+    if (!pres) return;
+    const find = (n: string) => themes.list.find((x) => x.name === n);
+    const s = pres.settings;
+    const ch = themeStyleChanges({ font: s.font, frame: s.frame, layout: s.layout }, find(s.theme), find(name), pinned);
+    Object.assign(pres.settings, ch);
+    setSetting('theme', name);
+  }
+
   function numberInput(e: Event): number {
     const v = parseInt((e.currentTarget as HTMLInputElement).value, 10);
     return Number.isFinite(v) ? v : 0;
   }
 
-  const fonts = ['inter', 'atkinson', 'fraunces', 'space', 'system', 'mono'];
+  const fontGroups = fontsByCategory();
   const frames = ['none', 'rounded', 'card', 'polaroid', 'neon', 'glass'];
   const layouts = ['classic', 'split', 'focus', 'minimal'];
   const charts = ['bars', 'columns', 'donut', 'pie', 'dots'];
@@ -440,24 +458,32 @@
             <div class="field"><span class="label">{t('editor.theme')}</span>
               <div class="themes" role="radiogroup" aria-label={t('editor.theme')}>
                 {#each themes.list as th (th.name)}
-                  <button role="radio" aria-checked={pres.settings.theme === th.name} class="swatch" class:on={pres.settings.theme === th.name} onclick={() => setSetting('theme', th.name)} style:background="linear-gradient(135deg, {th.gradient.join(',')})" title={th.name}>
-                    <span class="sw-title" style:color={th.text}>Aa</span>
+                  <button role="radio" aria-checked={pres.settings.theme === th.name} class="swatch" class:on={pres.settings.theme === th.name} onclick={() => pickTheme(th.name)} style:background="linear-gradient(135deg, {th.gradient.join(',')})" title={th.font ? `${th.name} · ${fontById(th.font).name}` : th.name}>
+                    <span class="sw-title" style:color={th.text} style:font-family={th.font ? fontById(th.font).stack : undefined}>Aa</span>
                     <span class="sw-bars">{#each th.chart.slice(0, 3) as c, k (k)}<i style:background={c}></i>{/each}</span>
                     <span class="sw-name" style:color={th.text}>{th.name}</span>
                   </button>
                 {/each}
               </div>
             </div>
-            <label class="field"><span>{t('editor.font')}</span>
-              <select value={pres.settings.font} onchange={(e) => setSetting('font', (e.currentTarget as HTMLSelectElement).value)}>
-                {#each fonts as f (f)}<option value={f}>{t('font.' + f)}</option>{/each}
-              </select>
-            </label>
+            <p class="hint">{t('editor.themeHint')}</p>
+            <div class="field"><span class="label" id="font-label">{t('editor.font')}</span>
+              <div class="fonts" role="radiogroup" aria-labelledby="font-label">
+                {#each fontGroups as g (g.category)}
+                  <span class="fcat">{t('fontcat.' + g.category)}</span>
+                  {#each g.fonts as f (f.id)}
+                    <button role="radio" aria-checked={pres.settings.font === f.id} class="fopt" class:on={pres.settings.font === f.id} onclick={() => pickStyle('font', f.id)} style:font-family={f.stack}>
+                      <span class="fname">{f.name}</span><span class="fsample" aria-hidden="true">Åäö Ææø 123</span>
+                    </button>
+                  {/each}
+                {/each}
+              </div>
+            </div>
             <div class="field"><span class="label">{t('editor.layout')}</span>
-              <div class="seg-wrap">{#each layouts as l (l)}<button class="btn sm" class:on={pres.settings.layout === l} aria-pressed={pres.settings.layout === l} onclick={() => setSetting('layout', l)}>{t('layout.' + l)}</button>{/each}</div>
+              <div class="seg-wrap">{#each layouts as l (l)}<button class="btn sm" class:on={pres.settings.layout === l} aria-pressed={pres.settings.layout === l} onclick={() => pickStyle('layout', l)}>{t('layout.' + l)}</button>{/each}</div>
             </div>
             <div class="field"><span class="label">{t('editor.frame')}</span>
-              <div class="seg-wrap">{#each frames as f (f)}<button class="btn sm" class:on={pres.settings.frame === f} aria-pressed={pres.settings.frame === f} onclick={() => setSetting('frame', f)}>{t('frame.' + f)}</button>{/each}</div>
+              <div class="seg-wrap">{#each frames as f (f)}<button class="btn sm" class:on={pres.settings.frame === f} aria-pressed={pres.settings.frame === f} onclick={() => pickStyle('frame', f)}>{t('frame.' + f)}</button>{/each}</div>
             </div>
             <div class="grid2">
               <div class="field"><span class="label">{t('editor.primaryColor')}</span>
@@ -592,6 +618,12 @@
   .sw-bars i { width: 8px; height: 14px; border-radius: 2px; }
   .sw-bars i:nth-child(2) { height: 20px; }
   .sw-name { font-size: 0.68rem; font-weight: 700; text-transform: capitalize; }
+  .fonts { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 0.35rem; max-height: 360px; overflow: auto; padding: 0.15rem; }
+  .fcat { grid-column: 1 / -1; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin-top: 0.35rem; }
+  .fopt { display: grid; gap: 0.1rem; text-align: start; padding: 0.4rem 0.55rem; min-height: 44px; border-radius: var(--radius-sm); border: 1.5px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; }
+  .fopt.on { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+  .fname { font-size: 1rem; font-weight: 650; line-height: 1.2; }
+  .fsample { font-size: 0.75rem; color: var(--muted); }
   .group { border: 0; padding: 0; margin: 0 0 0.6rem; }
   .group legend { font-weight: 650; padding: 0; }
   .indent { padding-left: 1.8rem; }

@@ -1,10 +1,13 @@
 package examples
 
 import (
+	"regexp"
+	"strings"
 	"testing"
 	"testing/fstest"
 
 	"github.com/rom/plenum/internal/model"
+	"github.com/rom/plenum/internal/theme"
 )
 
 func TestLoad_AllExamplesValid(t *testing.T) {
@@ -37,6 +40,48 @@ func TestLoad_AllExamplesValid(t *testing.T) {
 		if !langs[l] {
 			t.Errorf("no example in %s", l)
 		}
+	}
+}
+
+// TestLoad_StyleTemplates checks that every style theme has a matching
+// template (file name prefixed with the theme) that uses the theme's
+// suggested font, frame and layout and has a useful length.
+func TestLoad_StyleTemplates(t *testing.T) {
+	ex, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	byTheme := map[string]Example{}
+	for _, e := range ex {
+		if !regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`).MatchString(e.ID) {
+			t.Errorf("%s: template ids are kebab-case", e.ID)
+		}
+		prefix, _, _ := strings.Cut(e.ID, "-")
+		if prefix == e.Presentation.Settings.Theme {
+			byTheme[prefix] = e
+		}
+	}
+	for _, name := range []string{"professional", "executive", "corporate", "minimal", "academic", "technical", "artisan", "studio",
+		"gallery", "playful", "bold", "elegant", "classic", "retro", "futuristic", "cinematic", "organic"} {
+		e, ok := byTheme[name]
+		if !ok {
+			t.Errorf("no template for style %s", name)
+			continue
+		}
+		th, ok := theme.Get(name)
+		if !ok {
+			t.Fatalf("unknown theme %s", name)
+		}
+		s := e.Presentation.Settings
+		if s.Font != th.Font || s.Frame != th.Frame || (th.Layout != "" && s.Layout != th.Layout) {
+			t.Errorf("%s: uses %s/%s/%s, theme suggests %s/%s/%s", e.ID, s.Font, s.Frame, s.Layout, th.Font, th.Frame, th.Layout)
+		}
+		if n := len(e.Presentation.Slides); n < 5 || n > 8 {
+			t.Errorf("%s: %d slides, want 5–8", e.ID, n)
+		}
+	}
+	if len(ex) < 25 {
+		t.Errorf("want at least 25 templates, have %d", len(ex))
 	}
 }
 

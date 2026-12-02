@@ -315,4 +315,9 @@ export interface ThemeDef {
   accent: string;
   border: string;
   chart: string[];
+  decoration?: string;
+  /** Suggested font, frame and layout applied when the theme is picked. */
+  font?: string;
+  frame?: string;
+  layout?: string;
 }

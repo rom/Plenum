@@ -1,0 +1,60 @@
+# Futuristic: ideation at an innovation day or hackathon. Generate ideas,
+# vote on them and form teams.
+title: Innovation hackathon ideation
+settings:
+  theme: futuristic
+  font: orbitron
+  frame: glass
+  layout: classic
+  reactions: true
+  text_moderation: true
+  language: en
+slides:
+  - type: content
+    title: Hack the future
+    body: |
+      48 hours. Small teams. Real problems.
+      Join with the code and share your boldest ideas.
+  - type: word_cloud
+    title: Which technology will change our work most by 2030?
+    max_entries: 3
+  - type: open_text
+    title: Pitch your idea in one sentence
+    max_entries: 2
+    max_length: 200
+    layout: cards
+    notes: Pre-moderate so duplicates can be merged before they hit the screen.
+  - type: multiple_choice
+    title: Vote for the challenges to hack on (pick three)
+    multi_select: true
+    max_choices: 3
+    options:
+      - label: AI assistant for customer support
+      - label: Energy dashboard for our offices
+      - label: Accessible onboarding for new users
+      - label: Smarter internal search
+      - label: Carbon-aware scheduling
+      - label: Voice interface for field staff
+  - type: ranking
+    title: What matters most when judging the demos?
+    options:
+      - label: Impact on users
+      - label: Technical ambition
+      - label: Feasibility
+      - label: Wow factor
+  - type: multiple_choice
+    title: Which role will you play in your team?
+    chart: donut
+    options:
+      - label: Builder
+      - label: Designer
+      - label: Data and AI
+      - label: Pitch and product
+  - type: scale
+    title: How ready are you to start hacking?
+    scale_min: 1
+    scale_max: 10
+    min_label: Booting up
+    max_label: Warp speed
+    options:
+      - label: Readiness

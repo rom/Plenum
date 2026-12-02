@@ -17,6 +17,30 @@ in [`presentations/`](presentations) are also built into the binary as the
 | **Town hall Q&A** | [`town-hall-qa.yaml`](presentations/town-hall-qa.yaml) | Anonymous questions with upvotes and moderation, high-contrast theme for large halls |
 | **Multilingual** | [`nordic-languages.yaml`](presentations/nordic-languages.yaml) | Norwegian, Danish and Finnish questions; participants' UI follows their browser language (en, sv, nb, da, fi) |
 
+### Style templates
+
+One template per style theme. Each uses the theme of the same name with its suggested font and frame.
+
+| Style | Presentation | Scenario |
+|---|---|---|
+| Professional | [`professional-client-kickoff.yaml`](presentations/professional-client-kickoff.yaml) | Client workshop kickoff: success word cloud, 90-day outcome, risk ranking, confidence scale, Q&A |
+| Executive | [`executive-leadership-pulse.yaml`](presentations/executive-leadership-pulse.yaml) | Board/leadership briefing pulse with results hidden until revealed |
+| Corporate | [`corporate-quarterly-all-hands.yaml`](presentations/corporate-quarterly-all-hands.yaml) | Quarterly all-hands with a numbers quiz, priorities, engagement statements and moderated Q&A |
+| Minimal | [`minimal-daily-standup.yaml`](presentations/minimal-daily-standup.yaml) | Five-minute daily stand-up check-in, results on phones |
+| Academic | [`academic-seminar.yaml`](presentations/academic-seminar.yaml) | University seminar: prior knowledge, concept quiz, muddiest point |
+| Technical | [`technical-incident-review.yaml`](presentations/technical-incident-review.yaml) | Blameless incident review: detection, contributing factors, follow-ups |
+| Artisan | [`artisan-workshop-feedback.yaml`](presentations/artisan-workshop-feedback.yaml) | Craft workshop feedback |
+| Studio | [`studio-design-critique.yaml`](presentations/studio-design-critique.yaml) | Design critique with "I like / I wish" cards and a fix-first ranking |
+| Gallery | [`gallery-exhibition-feedback.yaml`](presentations/gallery-exhibition-feedback.yaml) | Self-paced exhibition visitor feedback by the exit |
+| Playful | [`playful-classroom-quiz.yaml`](presentations/playful-classroom-quiz.yaml) | Kids' animal quiz with nicknames, profanity blocked |
+| Bold | [`bold-product-launch.yaml`](presentations/bold-product-launch.yaml) | Product launch hype: teaser quiz, excitement scale, Q&A |
+| Elegant | [`elegant-gala-qa.yaml`](presentations/elegant-gala-qa.yaml) | Gala or wedding: wishes, couple trivia, moderated toasts |
+| Classic | [`classic-board-meeting.yaml`](presentations/classic-board-meeting.yaml) | Formal annual board meeting with anonymous votes per agenda item |
+| Retro | [`retro-80s-trivia.yaml`](presentations/retro-80s-trivia.yaml) | 80s team trivia night with leaderboard |
+| Futuristic | [`futuristic-hackathon-ideation.yaml`](presentations/futuristic-hackathon-ideation.yaml) | Hackathon ideation: pitches, challenge vote, judging criteria, roles |
+| Cinematic | [`cinematic-movie-night.yaml`](presentations/cinematic-movie-night.yaml) | Film club: vote on the film, rate it, favourite scene |
+| Organic | [`organic-sustainability-workshop.yaml`](presentations/organic-sustainability-workshop.yaml) | Sustainability workshop: quiz, habits, ideas, commitments |
+
 ### Working side by side with PowerPoint, Teams or Zoom
 
 1. Open the presentation in Plenum and choose **Present**. You get two windows:

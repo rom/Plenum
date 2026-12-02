@@ -256,6 +256,25 @@ New presentations can start from these built-in templates (from `examples/presen
 | `training-evaluation` | Self-paced course evaluation |
 | `town-hall-qa` | Moderated anonymous Q&A |
 | `nordic-languages` | Questions in Norwegian, Danish and Finnish |
+| `professional-client-kickoff` | Client workshop kickoff: success, risks, confidence, Q&A |
+| `executive-leadership-pulse` | Board or leadership briefing pulse with hidden results |
+| `corporate-quarterly-all-hands` | Quarterly all-hands: mood, numbers quiz, priorities, Q&A |
+| `minimal-daily-standup` | Five-minute daily stand-up check-in |
+| `academic-seminar` | University seminar with a concept quiz and muddiest point |
+| `technical-incident-review` | Blameless incident review or engineering retro |
+| `artisan-workshop-feedback` | Feedback after a hands-on craft workshop |
+| `studio-design-critique` | Structured design critique ("I like / I wish") |
+| `gallery-exhibition-feedback` | Self-paced exhibition visitor feedback |
+| `playful-classroom-quiz` | Kids' classroom quiz with nicknames and a leaderboard |
+| `bold-product-launch` | Product launch hype: teaser quiz, reactions, Q&A |
+| `elegant-gala-qa` | Gala or wedding: wishes, couple trivia, moderated toasts |
+| `classic-board-meeting` | Formal board meeting with anonymous votes per agenda item |
+| `retro-80s-trivia` | 80s-themed team trivia night |
+| `futuristic-hackathon-ideation` | Hackathon ideation: pitches, challenge vote, roles |
+| `cinematic-movie-night` | Film club: pick the film, rate it, favourite scene |
+| `organic-sustainability-workshop` | Sustainability workshop: habits, ideas, commitments |
+
+Each style template uses the theme of the same name and its suggested font and frame. In the template picker you can search by title, theme, font, language or question type.
 
 You can import any YAML or JSON presentation document, and export a presentation as YAML to version it or share it.
 
@@ -265,9 +284,23 @@ You can import any YAML or JSON presentation document, and export a presentation
 
 Per presentation you can set:
 
-* **Theme:** one of 22 themes, all checked for WCAG 2.1 AA contrast:
-  `light`, `dark`, `spring`, `summer`, `autumn`, `winter`, `sky`, `ocean`, `forest`, `rainbow`, `camouflage`, `sunset`, `midnight`, `nordic`, `sakura`, `desert`, `aurora`, `candy`, `coffee`, `contrast` (high contrast), `mono`, `lavender`.
-* **Font:** Inter (default), Atkinson Hyperlegible (designed for low vision), Fraunces (serif display), Space Grotesk, the system font, or monospace. All fonts are self-hosted, so no requests go to Google Fonts.
+* **Theme:** one of 39 themes, all checked for WCAG 2.1 AA contrast:
+  * colour and nature themes: `light`, `dark`, `spring`, `summer`, `autumn`, `winter`, `sky`, `ocean`, `forest`, `rainbow`, `camouflage`, `sunset`, `midnight`, `nordic`, `sakura`, `desert`, `aurora`, `candy`, `coffee`, `contrast` (high contrast), `mono`, `lavender`;
+  * style themes, each with a matching template: `professional`, `executive`, `corporate`, `minimal`, `academic`, `technical`, `artisan`, `studio`, `gallery`, `playful`, `bold`, `elegant`, `classic`, `retro`, `futuristic`, `cinematic`, `organic`.
+
+  A style theme suggests a font, frame and layout (for example `futuristic` → Orbitron in a glass frame, `cinematic` → Oswald with the focus layout). Picking the theme applies them, but a font, frame or layout you chose yourself is kept.
+* **Font:** one of 21 fonts, previewed in the editor in their own typeface:
+
+  | Style | Fonts (id) |
+  |---|---|
+  | Sans serif | Inter (`inter`, default), Space Grotesk (`space`), Montserrat (`montserrat`), Nunito (`nunito`), Raleway (`raleway`), IBM Plex Sans (`plex`), Outfit (`outfit`), Work Sans (`worksans`), system font (`system`) |
+  | Serif | Fraunces (`fraunces`), Lora (`lora`), Playfair Display (`playfair`), Source Serif 4 (`sourceserif`), EB Garamond (`garamond`) |
+  | Display | Oswald (`oswald`), Orbitron (`orbitron`) |
+  | Handwriting | Caveat (`caveat`) |
+  | Monospace | JetBrains Mono (`mono`), IBM Plex Mono (`plexmono`) |
+  | Extra legible | Atkinson Hyperlegible (`atkinson`, designed for low vision), Lexend (`lexend`) |
+
+  All fonts are self-hosted (Latin and Latin Extended), so no requests go to Google Fonts, and a font file is only downloaded when text in that font is shown.
 * **Frame:** none, rounded, card, polaroid, neon or glass.
 * **Layout:** classic, split (image beside the question), focus (results only) or minimal.
 * **Background image and logo:** upload an image, or reference an `https://` URL that is allowed by `branding.image_origins`.

@@ -1,0 +1,48 @@
+# Artisan: feedback at the end of a hands-on craft workshop (ceramics,
+# woodwork, bread baking …). Warm and handwritten in feel.
+title: Craft workshop feedback
+settings:
+  theme: artisan
+  font: caveat
+  frame: rounded
+  layout: classic
+  results_on_phones: true
+  reactions: true
+  language: en
+slides:
+  - type: content
+    title: Thank you for making with us today!
+    body: A few quick questions help us plan the next workshop. It takes two minutes.
+  - type: word_cloud
+    title: One word for how today felt
+    max_entries: 2
+  - type: scale
+    title: How did we do?
+    scale_min: 1
+    scale_max: 5
+    min_label: Not great
+    max_label: Wonderful
+    options:
+      - label: Instruction and demonstrations
+      - label: Pace of the session
+      - label: Tools and materials
+      - label: Atmosphere
+  - type: multiple_choice
+    title: Which technique would you like to go deeper into?
+    chart: donut
+    options:
+      - label: Throwing on the wheel
+      - label: Hand building
+      - label: Glazing and colour
+      - label: Surface decoration
+  - type: open_text
+    title: What are you most proud of making today?
+    max_entries: 1
+    layout: cards
+  - type: multiple_choice
+    title: Would you come back for a follow-up session?
+    chart: bars
+    options:
+      - label: Yes, sign me up
+      - label: Maybe
+      - label: Not this season

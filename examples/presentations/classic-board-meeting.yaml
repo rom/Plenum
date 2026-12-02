@@ -1,0 +1,56 @@
+# Classic: a formal board or association meeting with anonymous votes on
+# agenda items. Results stay hidden until the chair announces them.
+title: Annual board meeting
+settings:
+  theme: classic
+  font: garamond
+  frame: card
+  layout: classic
+  hide_results: true
+  qa_enabled: true
+  qa_moderation: true
+  language: en
+slides:
+  - type: content
+    title: Annual meeting of the board
+    body: |
+      Votes are anonymous and one per member.
+      The chair reveals each result before the next item.
+    notes: Check the quorum before item 1. Lock voting after each item.
+  - type: multiple_choice
+    title: "Item 1: Approve the minutes of the previous meeting"
+    chart: bars
+    options:
+      - label: Approve
+      - label: Reject
+      - label: Abstain
+  - type: multiple_choice
+    title: "Item 2: Adopt the annual report and accounts"
+    chart: bars
+    options:
+      - label: Approve
+      - label: Reject
+      - label: Abstain
+  - type: multiple_choice
+    title: "Item 3: Discharge the board from liability for the financial year"
+    chart: bars
+    options:
+      - label: Approve
+      - label: Reject
+      - label: Abstain
+  - type: multiple_choice
+    title: "Item 4: Election of the chair"
+    chart: bars
+    options:
+      - label: Candidate A
+      - label: Candidate B
+      - label: Abstain
+  - type: ranking
+    title: "Item 5: Prioritise next year's initiatives"
+    options:
+      - label: Member services
+      - label: Digital infrastructure
+      - label: Sustainability programme
+      - label: Reserve fund
+  - type: qa
+    title: Other business and questions to the board

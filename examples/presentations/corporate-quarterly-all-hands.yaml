@@ -1,0 +1,60 @@
+# Corporate: quarterly all-hands with a pulse check, a light quiz on the
+# numbers and moderated Q&A for the leadership team.
+title: Quarterly all-hands
+settings:
+  theme: corporate
+  font: worksans
+  frame: card
+  layout: classic
+  qa_enabled: true
+  qa_moderation: true
+  show_join_bar: true
+  reactions: true
+  language: en
+slides:
+  - type: content
+    title: Q3 all-hands
+    body: |
+      Results, priorities and your questions.
+      Scan the QR code or enter the code to join. No login needed.
+  - type: word_cloud
+    title: Describe the last quarter in one word
+    max_entries: 1
+  - type: quiz
+    title: How many new customers did we welcome this quarter?
+    time_limit: 20
+    options:
+      - {id: a, label: About 50}
+      - {id: b, label: About 120}
+      - {id: c, label: About 300}
+      - {id: d, label: More than 500}
+    correct: [b]
+    notes: Replace the options with your own numbers before the meeting.
+  - type: multiple_choice
+    title: Which priority for next quarter excites you most?
+    chart: donut
+    options:
+      - label: Launching the new self-service portal
+      - label: Expanding to Norway and Denmark
+      - label: Faster customer support
+      - label: Internal tools that save time
+  - type: scale
+    title: How much do you agree?
+    scale_min: 1
+    scale_max: 5
+    min_label: Disagree
+    max_label: Agree
+    options:
+      - label: I know how my work contributes to our goals
+      - label: I get the information I need to do my job
+      - label: I would recommend us as a workplace
+  - type: qa
+    title: Ask the leadership team anything
+  - type: scale
+    title: How useful was this all-hands?
+    scale_min: 1
+    scale_max: 5
+    min_label: Not useful
+    max_label: Very useful
+    options:
+      - label: Overall

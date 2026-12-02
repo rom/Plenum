@@ -1,0 +1,62 @@
+# Technical: a blameless incident review or engineering retrospective.
+# Answers are anonymous and pre-moderated so people speak freely.
+title: Incident review (blameless)
+settings:
+  theme: technical
+  font: plexmono
+  frame: none
+  layout: classic
+  text_moderation: true
+  language: en
+slides:
+  - type: content
+    title: "Post-incident review: INC-0000"
+    body: |
+      Blameless format: we look at systems and processes, not people.
+      Timeline, impact and contributing factors are in the incident doc.
+    notes: Replace INC-0000 with the incident number and link the document.
+  - type: multiple_choice
+    title: How did you first learn about the incident?
+    chart: bars
+    options:
+      - label: Automated alert
+      - label: Customer report
+      - label: A colleague
+      - label: Dashboard or logs
+      - label: I did not know until now
+  - type: ranking
+    title: Rank the contributing factors
+    options:
+      - label: Missing or noisy alerting
+      - label: Insufficient test coverage
+      - label: Risky deploy without canary
+      - label: Unclear runbook
+      - label: Capacity limits
+  - type: scale
+    title: Rate our response
+    scale_min: 1
+    scale_max: 5
+    min_label: Poor
+    max_label: Excellent
+    options:
+      - label: Time to detect
+      - label: Time to mitigate
+      - label: Communication during the incident
+      - label: Customer communication
+  - type: open_text
+    title: What went well during the response?
+    max_entries: 3
+    layout: cards
+  - type: open_text
+    title: Which action would most reduce the risk of a repeat?
+    max_entries: 3
+    layout: cards
+  - type: multiple_choice
+    title: Which follow-ups do we commit to this sprint? (pick two)
+    multi_select: true
+    max_choices: 2
+    options:
+      - label: Add an alert on error-budget burn
+      - label: Canary deploys for the service
+      - label: Update and test the runbook
+      - label: Load test before the next release

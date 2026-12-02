@@ -17,6 +17,9 @@ export default defineConfig({
     sourcemap: false,
     target: 'es2020',
     chunkSizeWarningLimit: 600,
+    // Never inline fonts as data: URIs: each file must stay separate so the
+    // browser only downloads it when its unicode-range is actually used.
+    assetsInlineLimit: (file: string) => (/\.(woff2?|ttf|otf)$/.test(file) ? false : undefined),
   },
   test: {
     include: ['tests/**/*.test.ts'],
