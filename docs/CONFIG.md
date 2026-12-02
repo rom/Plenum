@@ -62,8 +62,8 @@ This works well with systemd `LoadCredential=`, Docker/Kubernetes secrets and Va
 
 | Key | Type | Default | Validation / notes |
 |---|---|---|---|
-| `listen` | string | `127.0.0.1:8080` | Must be `host:port`. Use `0.0.0.0:8080` (or `:8080`) to listen on all interfaces. |
-| `public_url` | string | `http://localhost:8080` | Absolute `http(s)` URL with a host. The QR code and join links are built from it (`<public_url>/j/<code>`). It is also an accepted `Origin` for CSRF checks. |
+| `listen` | string | `127.0.0.1:8080` | Must be `host:port`. Use `0.0.0.0:8080` (or `:8080`) to listen on all interfaces. Can be overridden with `-listen`, `-address` and `-port` ([USAGE.md](USAGE.md#listen-address-and-port)). |
+| `public_url` | string | `http://localhost:8080` | Can be overridden with `-public-url`. Absolute `http(s)` URL with a host. The QR code and join links are built from it (`<public_url>/j/<code>`). It is also an accepted `Origin` for CSRF checks. |
 | `read_timeout` | duration | `15s` | > 0 |
 | `write_timeout` | duration | `30s` | > 0. Realtime streams lift the deadline per connection, so this does not cut off SSE. |
 | `idle_timeout` | duration | `120s` | > 0 |

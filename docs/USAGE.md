@@ -314,18 +314,39 @@ Administrators manage users in **Admin → Users**.
 ## Command line reference
 
 ```
-plenum [serve] [-config FILE] [-dev]   run the server (default command)
+plenum [serve] [-config FILE] [-dev] [LISTEN FLAGS]
+                                       run the server (default command)
 plenum user add -email E -role R [-name N] [-password-file F]
 plenum user list
 plenum migrate                         apply database migrations and exit
-plenum config check                    validate the configuration and exit
-plenum config print                    print the effective configuration (secrets redacted)
-plenum healthcheck [-url URL]          exit 0 if /healthz answers (for container health checks)
+plenum config check [LISTEN FLAGS]     validate the configuration and exit
+plenum config print [LISTEN FLAGS]     print the effective configuration (secrets redacted)
+plenum healthcheck [-url URL] [-address HOST] [-port N]
+                                       exit 0 if /healthz answers (for container health checks)
 plenum version
 ```
 
 * **`user add`:** reads the password from `-password-file`, or from the `PLENUM_PASSWORD` environment variable. If neither is given, it generates a password and prints it once.
 * **`-config`:** every command except `healthcheck` and `version` accepts `-config`, and otherwise uses `$PLENUM_CONFIG` or `./plenum.yaml`.
-* **`healthcheck`:** the `-url` default is `http://127.0.0.1:8080/healthz`.
+* **`healthcheck`:** the `-url` default is `http://127.0.0.1:8080/healthz`. `-address` and `-port` replace the host and port in that URL, e.g. `plenum healthcheck -port 9000`.
+
+### Listen address and port
+
+`serve`, `config check` and `config print` accept these flags. They override `server.listen` and `server.public_url` from the configuration file:
+
+| Flag | Example | Effect |
+|---|---|---|
+| `-listen HOST:PORT` | `-listen 0.0.0.0:8080`, `-listen [::]:8443`, `-listen :9000` | Replaces `server.listen`. An empty host means all interfaces. |
+| `-address HOST` | `-address 0.0.0.0`, `-address ::`, `-address 192.0.2.10` | Changes only the address and keeps the configured port. |
+| `-port N` | `-port 9000` | Changes only the port and keeps the configured address. `0` picks a free port; the chosen address is logged. |
+| `-public-url URL` | `-public-url https://live.example.org` | Replaces `server.public_url`, which is used for join links and QR codes. |
+
+`-listen` can't be combined with `-address` or `-port`. If only the port changes and `server.public_url` points at `localhost` or `127.0.0.1` on the old port (the development default), the public URL follows the new port so QR codes keep working. Any other public URL is left as is.
+
+```bash
+./bin/plenum serve -dev -port 9000                      # http://localhost:9000
+./bin/plenum serve -config plenum.yaml -address 0.0.0.0 # all interfaces, configured port
+./bin/plenum config print -listen 0.0.0.0:443 -public-url https://live.example.org
+```
 
 Load testing is covered in [TESTS.md](TESTS.md#load-testing).
