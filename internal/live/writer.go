@@ -4,118 +4,133 @@ import (
 	"context"
 	"log/slog"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/rom/plenum/internal/store"
 )
 
-// op is one pending database mutation. Ops are applied strictly in order.
-type op struct {
-	insert *store.Response
-	del    *delKey
-	clear  *delKey // participantID empty: clear whole slide
+// writer batches database writes so that a burst of thousands of votes
+// becomes a handful of transactions. Votes are applied to in-memory state
+// immediately; persistence lags by at most flushEvery.
+type writer struct {
+	apply      func(context.Context, []store.Op) error
+	ch         chan store.Op
+	flushEvery time.Duration
+	maxBatch   int
+	log        *slog.Logger
+	wg         sync.WaitGroup
+	mu         sync.RWMutex // guards closed against concurrent send/close
+	closed     atomic.Bool
+	failed     atomic.Int64
+	written    atomic.Int64
+	flushReq   chan chan struct{}
 }
 
-type delKey struct{ session, slide, participant string }
-
-// batchWriter persists responses in batches so a burst of thousands of
-// votes costs a handful of transactions instead of thousands of fsyncs.
-type batchWriter struct {
-	st       *store.Store
-	log      *slog.Logger
-	m        *Metrics
-	mu       sync.Mutex
-	pending  []op
-	flushMu  sync.Mutex
-	kick     chan struct{}
-	maxBatch int
+func newWriter(apply func(context.Context, []store.Op) error, capacity int, flushEvery time.Duration, maxBatch int, log *slog.Logger) *writer {
+	w := &writer{
+		apply:      apply,
+		ch:         make(chan store.Op, capacity),
+		flushEvery: flushEvery,
+		maxBatch:   maxBatch,
+		log:        log,
+		flushReq:   make(chan chan struct{}),
+	}
+	w.wg.Add(1)
+	go w.run()
+	return w
 }
 
-const flushInterval = 200 * time.Millisecond
-
-func newBatchWriter(st *store.Store, log *slog.Logger, m *Metrics) *batchWriter {
-	return &batchWriter{st: st, log: log, m: m, kick: make(chan struct{}, 1), maxBatch: 2000}
-}
-
-func (w *batchWriter) enqueue(o op) {
-	w.mu.Lock()
-	w.pending = append(w.pending, o)
-	n := len(w.pending)
-	w.mu.Unlock()
-	if n >= w.maxBatch {
-		select {
-		case w.kick <- struct{}{}:
-		default:
-		}
+// enqueue adds an op without blocking. It returns false when the queue is
+// full (the database is not keeping up) or the writer is closed.
+func (w *writer) enqueue(op store.Op) bool {
+	w.mu.RLock()
+	defer w.mu.RUnlock()
+	if w.closed.Load() {
+		return false
+	}
+	select {
+	case w.ch <- op:
+		return true
+	default:
+		return false
 	}
 }
 
-func (w *batchWriter) run(ctx context.Context) {
-	t := time.NewTicker(flushInterval)
+func (w *writer) run() {
+	defer w.wg.Done()
+	t := time.NewTicker(w.flushEvery)
 	defer t.Stop()
+	batch := make([]store.Op, 0, w.maxBatch)
+	flush := func() {
+		if len(batch) == 0 {
+			return
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		err := w.apply(ctx, batch)
+		cancel()
+		if err != nil {
+			w.failed.Add(int64(len(batch)))
+			w.log.Error("persisting results failed", "ops", len(batch), "err", err)
+		} else {
+			w.written.Add(int64(len(batch)))
+		}
+		batch = batch[:0]
+	}
 	for {
 		select {
-		case <-ctx.Done():
-			return
+		case op, ok := <-w.ch:
+			if !ok {
+				flush()
+				return
+			}
+			batch = append(batch, op)
+			if len(batch) >= w.maxBatch {
+				flush()
+			}
 		case <-t.C:
-		case <-w.kick:
+			flush()
+		case done := <-w.flushReq:
+			// Drain what is queued right now, then flush.
+			for {
+				select {
+				case op := <-w.ch:
+					batch = append(batch, op)
+					if len(batch) >= w.maxBatch {
+						flush()
+					}
+					continue
+				default:
+				}
+				break
+			}
+			flush()
+			close(done)
 		}
-		w.flush(ctx)
 	}
 }
 
-// flush writes all pending ops. On failure the batch is retried once op by
-// op so one bad row cannot drop the others (graceful degradation).
-func (w *batchWriter) flush(ctx context.Context) {
-	w.flushMu.Lock()
-	defer w.flushMu.Unlock()
+// Flush synchronously persists everything queued so far.
+func (w *writer) Flush() {
+	w.mu.RLock()
+	defer w.mu.RUnlock()
+	if w.closed.Load() {
+		return
+	}
+	done := make(chan struct{})
+	w.flushReq <- done
+	<-done
+}
+
+func (w *writer) close() {
 	w.mu.Lock()
-	batch := w.pending
-	w.pending = nil
+	if w.closed.Swap(true) {
+		w.mu.Unlock()
+		return
+	}
+	close(w.ch)
 	w.mu.Unlock()
-	if len(batch) == 0 {
-		return
-	}
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
-	defer cancel()
-	if err := w.apply(ctx, batch); err != nil {
-		w.log.Warn("batch write failed, retrying individually", "ops", len(batch), "err", err)
-		for _, o := range batch {
-			if err := w.apply(ctx, []op{o}); err != nil {
-				w.m.FlushErrors.Add(1)
-				w.log.Error("dropping response write", "err", err)
-			}
-		}
-		return
-	}
-	w.m.FlushedWrites.Add(int64(len(batch)))
+	w.wg.Wait()
 }
 
-func (w *batchWriter) apply(ctx context.Context, batch []op) error {
-	tx, err := w.st.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback() }()
-	q := w.st.Rebind
-	for _, o := range batch {
-		switch {
-		case o.insert != nil:
-			r := o.insert
-			if _, err := tx.ExecContext(ctx, q(`INSERT INTO responses (id, session_id, slide_id, participant_id, payload, created_at) VALUES (?,?,?,?,?,?)`),
-				r.ID, r.SessionID, r.SlideID, r.ParticipantID, string(r.Payload), r.CreatedAt); err != nil {
-				return err
-			}
-		case o.del != nil:
-			if _, err := tx.ExecContext(ctx, q(`DELETE FROM responses WHERE session_id=? AND slide_id=? AND participant_id=?`),
-				o.del.session, o.del.slide, o.del.participant); err != nil {
-				return err
-			}
-		case o.clear != nil:
-			if _, err := tx.ExecContext(ctx, q(`DELETE FROM responses WHERE session_id=? AND slide_id=?`), o.clear.session, o.clear.slide); err != nil {
-				return err
-			}
-		}
-	}
-	return tx.Commit()
-}
+func (w *writer) queued() int { return len(w.ch) }

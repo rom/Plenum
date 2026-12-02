@@ -1,46 +1,99 @@
 package auth
 
-// Permission is a fine-grained capability checked by HTTP handlers.
-type Permission string
-
-// Permissions understood by the server.
+// Role names.
 const (
-	PermPresentationOwn Permission = "presentation:own" // create/edit/run own presentations
-	PermPresentationAll Permission = "presentation:all" // manage anyone's presentations
-	PermThemeOwn        Permission = "theme:own"        // create own themes
-	PermThemeShared     Permission = "theme:shared"     // manage instance-wide themes
-	PermUserManage      Permission = "user:manage"      // create/update/delete users
-	PermAuditRead       Permission = "audit:read"       // read and verify the audit trail
-	PermSystemRead      Permission = "system:read"      // overview and monitoring
-	PermResultsAll      Permission = "results:all"      // read results of any session
+	RoleAdmin     = "admin"
+	RolePresenter = "presenter"
+	RoleAnalyst   = "analyst"
 )
 
-// Roles map to permission sets. Roles are deliberately coarse; the
-// permission layer lets new roles be added without touching handlers.
-var Roles = map[string][]Permission{
-	"admin": {
-		PermPresentationOwn, PermPresentationAll, PermThemeOwn, PermThemeShared,
-		PermUserManage, PermAuditRead, PermSystemRead, PermResultsAll,
-	},
-	"presenter": {PermPresentationOwn, PermThemeOwn},
-	"auditor":   {PermAuditRead, PermSystemRead, PermResultsAll},
+// Permission is an action an operator may perform.
+type Permission string
+
+// Permissions. "Own" variants apply to presentations the user owns, "Any"
+// variants to all presentations.
+const (
+	PermPresentationCreate   Permission = "presentation.create"
+	PermPresentationReadOwn  Permission = "presentation.read.own"
+	PermPresentationReadAny  Permission = "presentation.read.any"
+	PermPresentationWriteOwn Permission = "presentation.write.own"
+	PermPresentationWriteAny Permission = "presentation.write.any"
+	PermPresentOwn           Permission = "presentation.present.own"
+	PermPresentAny           Permission = "presentation.present.any"
+	PermResultsOwn           Permission = "results.read.own"
+	PermResultsAny           Permission = "results.read.any"
+	PermMediaUpload          Permission = "media.upload"
+	PermUsersManage          Permission = "users.manage"
+	PermAuditRead            Permission = "audit.read"
+	PermSystemOverview       Permission = "system.overview"
+)
+
+var rolePerms = map[string]map[Permission]bool{
+	RoleAdmin: set(PermPresentationCreate, PermPresentationReadOwn, PermPresentationReadAny,
+		PermPresentationWriteOwn, PermPresentationWriteAny, PermPresentOwn, PermPresentAny,
+		PermResultsOwn, PermResultsAny, PermMediaUpload, PermUsersManage, PermAuditRead, PermSystemOverview),
+	RolePresenter: set(PermPresentationCreate, PermPresentationReadOwn, PermPresentationWriteOwn,
+		PermPresentOwn, PermResultsOwn, PermMediaUpload),
+	RoleAnalyst: set(PermPresentationReadOwn, PermPresentationReadAny, PermResultsOwn, PermResultsAny),
 }
+
+func set(ps ...Permission) map[Permission]bool {
+	m := make(map[Permission]bool, len(ps))
+	for _, p := range ps {
+		m[p] = true
+	}
+	return m
+}
+
+// ValidRole reports whether r is a known role.
+func ValidRole(r string) bool { _, ok := rolePerms[r]; return ok }
 
 // Can reports whether role has permission p.
-func Can(role string, p Permission) bool {
-	for _, x := range Roles[role] {
-		if x == p {
-			return true
-		}
+func Can(role string, p Permission) bool { return rolePerms[role][p] }
+
+// Action is an operation on a presentation.
+type Action int
+
+// Presentation actions.
+const (
+	ActRead Action = iota
+	ActWrite
+	ActPresent
+	ActResults
+)
+
+// CanOnPresentation decides access for a user with role and id to a
+// presentation owned by ownerID.
+func CanOnPresentation(role, userID, ownerID string, a Action) bool {
+	own := userID != "" && userID == ownerID
+	var ownP, anyP Permission
+	switch a {
+	case ActRead:
+		ownP, anyP = PermPresentationReadOwn, PermPresentationReadAny
+	case ActWrite:
+		ownP, anyP = PermPresentationWriteOwn, PermPresentationWriteAny
+	case ActPresent:
+		ownP, anyP = PermPresentOwn, PermPresentAny
+	case ActResults:
+		ownP, anyP = PermResultsOwn, PermResultsAny
+	default:
+		return false
 	}
-	return false
+	if Can(role, anyP) {
+		return true
+	}
+	return own && Can(role, ownP)
 }
 
-// PermissionsOf lists a role's permissions.
-func PermissionsOf(role string) []Permission {
-	out := append([]Permission(nil), Roles[role]...)
-	if out == nil {
-		out = []Permission{}
+// Permissions lists the permissions of a role (for the UI).
+func Permissions(role string) []Permission {
+	var out []Permission
+	for _, p := range []Permission{PermPresentationCreate, PermPresentationReadOwn, PermPresentationReadAny,
+		PermPresentationWriteOwn, PermPresentationWriteAny, PermPresentOwn, PermPresentAny,
+		PermResultsOwn, PermResultsAny, PermMediaUpload, PermUsersManage, PermAuditRead, PermSystemOverview} {
+		if Can(role, p) {
+			out = append(out, p)
+		}
 	}
 	return out
 }

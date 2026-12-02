@@ -1,0 +1,597 @@
+package server
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"mime"
+	"net/http"
+	"strings"
+	"time"
+
+	"gopkg.in/yaml.v3"
+
+	"github.com/rom/plenum/internal/auth"
+	"github.com/rom/plenum/internal/convert"
+	"github.com/rom/plenum/internal/export"
+	"github.com/rom/plenum/internal/live"
+	"github.com/rom/plenum/internal/model"
+	"github.com/rom/plenum/internal/store"
+	"github.com/rom/plenum/internal/textutil"
+)
+
+// MaxDocumentBytes bounds an imported or saved presentation document.
+const MaxDocumentBytes = 2 << 20
+
+// loadPres loads a presentation and checks the caller may perform a.
+func (s *Server) loadPres(w http.ResponseWriter, r *http.Request, a auth.Action) (*model.Presentation, bool) {
+	id := r.PathValue("id")
+	if !model.ValidID(id) {
+		writeErr(w, http.StatusNotFound, "not_found", "not found")
+		return nil, false
+	}
+	p, err := s.store.GetPresentation(r.Context(), id)
+	if err != nil {
+		s.fail(w, r, err)
+		return nil, false
+	}
+	u := principalFrom(r.Context()).user
+	if !auth.CanOnPresentation(u.Role, u.ID, p.OwnerID, a) {
+		// Do not reveal existence of other users' presentations.
+		writeErr(w, http.StatusNotFound, "not_found", "not found")
+		return nil, false
+	}
+	return p, true
+}
+
+type presSummary struct {
+	ID        string `json:"id"`
+	Title     string `json:"title"`
+	Code      string `json:"code"`
+	OwnerID   string `json:"owner_id"`
+	Slides    int    `json:"slides"`
+	Theme     string `json:"theme"`
+	UpdatedAt int64  `json:"updated_at"`
+	CreatedAt int64  `json:"created_at"`
+	Archived  bool   `json:"archived"`
+	Live      bool   `json:"live"`
+	Online    int    `json:"online"`
+}
+
+func (s *Server) handleListPresentations(w http.ResponseWriter, r *http.Request) {
+	u := principalFrom(r.Context()).user
+	owner := u.ID
+	if auth.Can(u.Role, auth.PermPresentationReadAny) && r.URL.Query().Get("scope") == "all" {
+		owner = ""
+	}
+	list, err := s.store.ListPresentations(r.Context(), owner)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	live := map[string]live.ActiveSummary{}
+	for _, a := range s.live.Sessions() {
+		live[a.PresentationID] = a
+	}
+	out := make([]presSummary, 0, len(list))
+	for _, p := range list {
+		a := live[p.ID]
+		out = append(out, presSummary{ID: p.ID, Title: p.Title, Code: p.Code, OwnerID: p.OwnerID, Slides: len(p.Slides),
+			Theme: p.Settings.Theme, UpdatedAt: p.UpdatedAt, CreatedAt: p.CreatedAt, Archived: p.Archived, Live: a.Active, Online: a.Online})
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// defaultPresentation is what "New presentation" creates: one multiple
+// choice question ready to edit, so a presenter reaches a first question in
+// seconds.
+func (s *Server) defaultPresentation(title, lang string) *model.Presentation {
+	p := &model.Presentation{Title: title}
+	p.Settings = model.Settings{Theme: s.cfg.Branding.DefaultTheme, Font: s.cfg.Branding.DefaultFont, Language: lang,
+		QAEnabled: true, ShowJoinBar: true, Reactions: true}
+	return p
+}
+
+func (s *Server) createPresentation(w http.ResponseWriter, r *http.Request, p *model.Presentation, action string) {
+	u := principalFrom(r.Context()).user
+	p.ID, p.OwnerID = model.NewID(), u.ID
+	if !model.ValidMediaRef(p.Settings.Background) {
+		p.Settings.Background = ""
+	}
+	if err := model.Normalize(p); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if err := s.store.CreatePresentation(r.Context(), p, s.cfg.Live.CodeLength); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	s.audit(r.Context(), r, "", action, "presentation", p.ID, "success", map[string]any{"title": p.Title})
+	writeJSON(w, http.StatusCreated, p)
+}
+
+func (s *Server) handleCreatePresentation(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Title    string `json:"title"`
+		Language string `json:"language"`
+		Template string `json:"template"`
+	}
+	if err := decode(w, r, 8192, &in); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if in.Template != "" {
+		for _, t := range s.templates {
+			if t.ID == in.Template {
+				p := clonePres(t.Presentation)
+				if in.Title != "" {
+					p.Title = in.Title
+				}
+				s.createPresentation(w, r, p, "presentation.create")
+				return
+			}
+		}
+		writeErr(w, http.StatusNotFound, "not_found", "unknown template")
+		return
+	}
+	title := textutil.Line(in.Title, model.MaxPresTitle)
+	if title == "" {
+		title = "Untitled presentation"
+	}
+	lang := in.Language
+	if lang == "" {
+		lang = "en"
+	}
+	p := s.defaultPresentation(title, lang)
+	p.Slides = []model.Slide{{Type: model.MultipleChoice, Title: "",
+		Options: []model.Option{{Label: "Option 1"}, {Label: "Option 2"}, {Label: "Option 3"}}}}
+	// Normalize requires a title on questions; give the starter one a
+	// localised placeholder the presenter overwrites.
+	p.Slides[0].Title = starterQuestion[lang]
+	if p.Slides[0].Title == "" {
+		p.Slides[0].Title = starterQuestion["en"]
+	}
+	s.createPresentation(w, r, p, "presentation.create")
+}
+
+var starterQuestion = map[string]string{
+	"en": "What would you like to ask your audience?",
+	"sv": "Vad vill du fråga din publik?",
+	"nb": "Hva vil du spørre publikum om?",
+	"da": "Hvad vil du spørge dit publikum om?",
+	"fi": "Mitä haluat kysyä yleisöltäsi?",
+}
+
+func clonePres(p *model.Presentation) *model.Presentation {
+	b, _ := json.Marshal(p)
+	var c model.Presentation
+	_ = json.Unmarshal(b, &c)
+	// Slide ids only need to be unique within a presentation (all stored
+	// results are keyed by presentation id too), so copies keep them; this
+	// makes exported documents round-trip exactly.
+	return &c
+}
+
+func (s *Server) handleGetPresentation(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.loadPres(w, r, auth.ActRead)
+	if !ok {
+		return
+	}
+	writeJSON(w, http.StatusOK, p)
+}
+
+func (s *Server) handleUpdatePresentation(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.loadPres(w, r, auth.ActWrite)
+	if !ok {
+		return
+	}
+	var in struct {
+		model.Presentation
+		ExpectUpdated int64 `json:"expect_updated_at"`
+	}
+	if err := decode(w, r, MaxDocumentBytes, &in); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	p.Title, p.Settings, p.Slides, p.Archived = in.Title, in.Settings, in.Slides, in.Archived
+	if p.Slides == nil {
+		p.Slides = []model.Slide{}
+	}
+	if err := model.Normalize(p); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if err := s.store.UpdatePresentation(r.Context(), p, in.ExpectUpdated); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if sess := s.live.Loaded(p.ID); sess != nil {
+		cp := *p
+		sess.UpdatePresentation(&cp)
+	}
+	s.audit(r.Context(), r, "", "presentation.update", "presentation", p.ID, "success", map[string]any{"slides": len(p.Slides)})
+	writeJSON(w, http.StatusOK, p)
+}
+
+func (s *Server) handleDeletePresentation(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.loadPres(w, r, auth.ActWrite)
+	if !ok {
+		return
+	}
+	s.live.Flush()
+	s.live.Discard(p.ID)
+	if err := s.store.DeletePresentation(r.Context(), p.ID); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	s.audit(r.Context(), r, "", "presentation.delete", "presentation", p.ID, "success", map[string]any{"title": p.Title})
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) handleDuplicate(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.loadPres(w, r, auth.ActRead)
+	if !ok {
+		return
+	}
+	c := clonePres(p)
+	c.Title = textutil.Line("Copy of "+p.Title, model.MaxPresTitle)
+	c.Archived = false
+	s.createPresentation(w, r, c, "presentation.duplicate")
+}
+
+// parseDocument accepts a presentation as JSON or YAML.
+func parseDocument(ct string, body []byte) (*model.Presentation, error) {
+	var p model.Presentation
+	mt, _, _ := mime.ParseMediaType(ct)
+	if mt == "application/json" || (mt == "" && bytes.HasPrefix(bytes.TrimSpace(body), []byte("{"))) {
+		dec := json.NewDecoder(bytes.NewReader(body))
+		dec.DisallowUnknownFields()
+		if err := dec.Decode(&p); err != nil {
+			return nil, fmt.Errorf("%w: %s", errBadJSON, sanitizeJSONErr(err))
+		}
+		return &p, nil
+	}
+	dec := yaml.NewDecoder(bytes.NewReader(body))
+	dec.KnownFields(true)
+	if err := dec.Decode(&p); err != nil {
+		msg := err.Error()
+		if len(msg) > 160 {
+			msg = msg[:160]
+		}
+		return nil, fmt.Errorf("%w: %s", errBadJSON, msg)
+	}
+	return &p, nil
+}
+
+func readBody(w http.ResponseWriter, r *http.Request, limit int64) ([]byte, error) {
+	b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, limit))
+	var mbe *http.MaxBytesError
+	if errors.As(err, &mbe) {
+		return nil, errBodyTooLarge
+	}
+	return b, err
+}
+
+func (s *Server) handleImport(w http.ResponseWriter, r *http.Request) {
+	body, err := readBody(w, r, MaxDocumentBytes)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	p, err := parseDocument(r.Header.Get("Content-Type"), body)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	s.createPresentation(w, r, clonePres(p), "presentation.import")
+}
+
+func (s *Server) handleExportDocument(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.loadPres(w, r, auth.ActRead)
+	if !ok {
+		return
+	}
+	name := safeFilename(p.Title)
+	if r.URL.Query().Get("format") == "json" {
+		w.Header().Set("Content-Disposition", `attachment; filename="`+name+`.json"`)
+		writeJSON(w, http.StatusOK, p)
+		return
+	}
+	b, err := yaml.Marshal(p)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/yaml; charset=utf-8")
+	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`.yaml"`)
+	_, _ = w.Write(b)
+}
+
+// safeFilename returns an ASCII file name for Content-Disposition.
+func safeFilename(title string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(title) {
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
+			b.WriteRune(r)
+		case r == 'å' || r == 'ä' || r == 'æ':
+			b.WriteRune('a')
+		case r == 'ö' || r == 'ø':
+			b.WriteRune('o')
+		default:
+			if b.Len() > 0 && !strings.HasSuffix(b.String(), "-") {
+				b.WriteByte('-')
+			}
+		}
+		if b.Len() >= 60 {
+			break
+		}
+	}
+	out := strings.Trim(b.String(), "-")
+	if out == "" {
+		out = "presentation"
+	}
+	return out
+}
+
+// ---- live control ----
+
+func (s *Server) handlePresenterStream(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.loadPres(w, r, auth.ActPresent)
+	if !ok {
+		return
+	}
+	sess, err := s.live.Get(r.Context(), p.ID)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	s.stream(w, r, sess, live.AudiencePresenter)
+}
+
+func (s *Server) handleLiveSnapshot(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.loadPres(w, r, auth.ActPresent)
+	if !ok {
+		return
+	}
+	sess, err := s.live.Get(r.Context(), p.ID)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, sess.Snapshot())
+}
+
+// auditedControls are presenter actions worth an audit record.
+var auditedControls = map[string]bool{"start": true, "stop": true, "reset": true, "reset_all": true,
+	"entry_status": true, "question_status": true, "question_delete": true, "hide_word": true, "show_word": true}
+
+func (s *Server) handleControl(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.loadPres(w, r, auth.ActPresent)
+	if !ok {
+		return
+	}
+	var c live.Control
+	if err := decode(w, r, 4096, &c); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	sess, err := s.live.Get(r.Context(), p.ID)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if err := sess.Control(c); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if auditedControls[c.Action] {
+		s.audit(r.Context(), r, "", "live."+c.Action, "presentation", p.ID, "success",
+			map[string]any{"target": textutil.Line(c.Target, 64), "status": textutil.Line(c.Status, 16)})
+	}
+	writeJSON(w, http.StatusOK, sess.Snapshot())
+}
+
+// ---- results ----
+
+type slideResults struct {
+	Slide   model.Slide   `json:"slide"`
+	Results *live.Results `json:"results"`
+}
+
+func (s *Server) collectResults(r *http.Request, p *model.Presentation) (*live.Session, map[string]*live.Results, []slideResults, error) {
+	sess, err := s.live.Get(r.Context(), p.ID)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	byID := map[string]*live.Results{}
+	var list []slideResults
+	for _, sl := range p.Slides {
+		res, err := sess.ResultsFor(sl.ID)
+		if err != nil {
+			continue
+		}
+		byID[sl.ID] = res
+		list = append(list, slideResults{Slide: sl, Results: res})
+	}
+	return sess, byID, list, nil
+}
+
+func (s *Server) handleResults(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.loadPres(w, r, auth.ActResults)
+	if !ok {
+		return
+	}
+	sess, _, list, err := s.collectResults(r, p)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	snap := sess.Snapshot()
+	writeJSON(w, http.StatusOK, map[string]any{"presentation": p, "slides": list, "questions": snap.Questions, "participants": snap.Participants})
+}
+
+func (s *Server) handleExportResults(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.loadPres(w, r, auth.ActResults)
+	if !ok {
+		return
+	}
+	format := r.PathValue("format")
+	if format != "csv" && format != "xlsx" {
+		writeErr(w, http.StatusNotFound, "not_found", "unknown format")
+		return
+	}
+	sess, byID, _, err := s.collectResults(r, p)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	s.live.Flush()
+	stored, err := s.store.LoadResults(r.Context(), p.ID)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	sheets := export.Build(p, stored, sess.State().Rounds, byID)
+	name := safeFilename(p.Title) + "-results-" + s.now().UTC().Format("20060102")
+	var buf bytes.Buffer
+	if format == "csv" {
+		err = export.WriteCSV(&buf, sheets)
+		w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	} else {
+		err = export.WriteXLSX(&buf, sheets)
+		w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+	}
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	w.Header().Set("Content-Disposition", `attachment; filename="`+name+"."+format+`"`)
+	w.Header().Set("Cache-Control", "no-store")
+	s.audit(r.Context(), r, "", "results.export", "presentation", p.ID, "success", map[string]any{"format": format})
+	_, _ = w.Write(buf.Bytes())
+}
+
+func (s *Server) handleEraseResults(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.loadPres(w, r, auth.ActWrite)
+	if !ok {
+		return
+	}
+	s.live.Flush()
+	s.live.Discard(p.ID)
+	if err := s.store.DeleteResults(r.Context(), p.ID); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	s.audit(r.Context(), r, "", "results.erase", "presentation", p.ID, "success", nil)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// ---- conversion ----
+
+func (s *Server) handleConvertSlides(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	opts := convert.SuggestOptions{Language: q.Get("language"), IncludeContent: q.Get("include_content") == "1",
+		AddQA: q.Get("qa") != "0", AddRating: q.Get("rating") != "0"}
+	if !validLang(opts.Language) {
+		opts.Language = "en"
+	}
+	body, err := readBody(w, r, convert.MaxPPTXBytes)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	title := textutil.Line(q.Get("title"), 120)
+	var src []convert.SourceSlide
+	if bytes.HasPrefix(body, []byte("PK\x03\x04")) {
+		src, err = convert.ParsePPTX(body)
+	} else {
+		src, err = convert.ParseOutline(string(body))
+	}
+	if err != nil {
+		writeErr(w, http.StatusUnprocessableEntity, "unsupported", err.Error())
+		return
+	}
+	if title == "" {
+		title = src[0].Title
+	}
+	p := convert.Suggest(title, src, opts)
+	if err := model.Normalize(p); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"source": src, "presentation": p})
+}
+
+func validLang(l string) bool {
+	for _, x := range model.Langs {
+		if x == l {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Server) handleConvertTranscript(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Title    string `json:"title"`
+		Text     string `json:"text"`
+		Language string `json:"language"`
+	}
+	if err := decode(w, r, convert.MaxOutlineBytes, &in); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if !validLang(in.Language) {
+		in.Language = "en"
+	}
+	lines := convert.SplitTranscript(in.Text)
+	if len(lines) == 0 {
+		writeErr(w, http.StatusUnprocessableEntity, "empty", "paste a conversation first")
+		return
+	}
+	title := textutil.Line(in.Title, 120)
+	if title == "" {
+		title = time.Now().Format("2006-01-02")
+	}
+	p := convert.Summarize(title, lines, nil, in.Language)
+	if err := model.Normalize(p); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"themes": convert.Themes(lines, 8), "presentation": p})
+}
+
+// handleRecap turns a presentation's open answers and Q&A into a recap
+// presentation draft.
+func (s *Server) handleRecap(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.loadPres(w, r, auth.ActResults)
+	if !ok {
+		return
+	}
+	sess, err := s.live.Get(r.Context(), p.ID)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	var top []string
+	for _, q := range sess.Snapshot().Questions {
+		if q.Status != store.StatusHidden && q.Status != store.StatusPending {
+			top = append(top, q.Body)
+		}
+	}
+	texts := sess.Transcript()
+	rp := convert.Summarize(p.Title, texts, top, p.Settings.Language)
+	rp.Settings.Theme = p.Settings.Theme
+	if err := model.Normalize(rp); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"themes": convert.Themes(texts, 8), "presentation": rp})
+}
+
+func (s *Server) handleTemplates(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, s.templates)
+}

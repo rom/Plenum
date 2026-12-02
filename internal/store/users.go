@@ -2,107 +2,85 @@ package store
 
 import (
 	"context"
-	"database/sql"
 	"strings"
 )
 
-// User is an authenticated account (presenter, admin or auditor).
+// User is an operator account (admin, presenter or analyst).
 type User struct {
-	ID            string `json:"id"`
-	Email         string `json:"email"`
-	Name          string `json:"name"`
-	Role          string `json:"role"`
-	PasswordHash  string `json:"-"`
-	TOTPSecret    string `json:"-"`
-	TOTPEnabled   bool   `json:"mfa_enabled"`
-	RecoveryCodes string `json:"-"`
-	OIDCIssuer    string `json:"oidc_issuer,omitempty"`
-	OIDCSubject   string `json:"-"`
-	Disabled      bool   `json:"disabled"`
-	FailedLogins  int    `json:"-"`
-	LockedUntil   int64  `json:"locked_until,omitempty"`
-	CreatedAt     int64  `json:"created_at"`
-	UpdatedAt     int64  `json:"updated_at"`
-	LastLoginAt   int64  `json:"last_login_at"`
+	ID           string `json:"id"`
+	Email        string `json:"email"`
+	Name         string `json:"name"`
+	Role         string `json:"role"`
+	PasswordHash string `json:"-"`
+	TOTPSecret   string `json:"-"`
+	TOTPLast     int64  `json:"-"`
+	MFAEnabled   bool   `json:"mfa_enabled"`
+	OIDCSubject  string `json:"oidc_subject,omitempty"`
+	Disabled     bool   `json:"disabled"`
+	FailedLogins int    `json:"-"`
+	LockedUntil  int64  `json:"-"`
+	CreatedAt    int64  `json:"created_at"`
+	LastLogin    int64  `json:"last_login"`
 }
 
-const userCols = `id, email, name, role, password_hash, totp_secret, totp_enabled, COALESCE(recovery_codes,''),
-	oidc_issuer, oidc_subject, disabled, failed_logins, locked_until, created_at, updated_at, last_login_at`
+const userCols = `id,email,name,role,password_hash,totp_secret,totp_last,mfa_enabled,oidc_subject,disabled,failed_logins,locked_until,created_at,last_login`
 
-type scanner interface{ Scan(dest ...any) error }
-
-func scanUser(r scanner) (*User, error) {
+func scanUser(sc interface{ Scan(...any) error }) (*User, error) {
 	var u User
-	var totp, dis int
-	err := r.Scan(&u.ID, &u.Email, &u.Name, &u.Role, &u.PasswordHash, &u.TOTPSecret, &totp, &u.RecoveryCodes,
-		&u.OIDCIssuer, &u.OIDCSubject, &dis, &u.FailedLogins, &u.LockedUntil, &u.CreatedAt, &u.UpdatedAt, &u.LastLoginAt)
+	var mfa, dis int
+	err := sc.Scan(&u.ID, &u.Email, &u.Name, &u.Role, &u.PasswordHash, &u.TOTPSecret, &u.TOTPLast, &mfa, &u.OIDCSubject, &dis, &u.FailedLogins, &u.LockedUntil, &u.CreatedAt, &u.LastLogin)
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, notFound(err)
 	}
-	u.TOTPEnabled, u.Disabled = totp == 1, dis == 1
+	u.MFAEnabled, u.Disabled = mfa == 1, dis == 1
 	return &u, nil
 }
 
-// NormalizeEmail lower-cases and trims an email address.
+// NormalizeEmail lower-cases and trims an e-mail address.
 func NormalizeEmail(e string) string { return strings.ToLower(strings.TrimSpace(e)) }
 
-// CreateUser inserts a new user. ID and timestamps are filled in.
+// CreateUser inserts u. ID and CreatedAt must be set by the caller or are
+// filled in.
 func (s *Store) CreateUser(ctx context.Context, u *User) error {
-	if u.ID == "" {
-		u.ID = NewID()
+	if u.CreatedAt == 0 {
+		u.CreatedAt = s.ms()
 	}
 	u.Email = NormalizeEmail(u.Email)
-	now := Now()
-	u.CreatedAt, u.UpdatedAt = now, now
-	_, err := s.exec(ctx, `INSERT INTO users (id, email, name, role, password_hash, totp_secret, totp_enabled, recovery_codes,
-		oidc_issuer, oidc_subject, disabled, failed_logins, locked_until, created_at, updated_at, last_login_at)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-		u.ID, u.Email, u.Name, u.Role, u.PasswordHash, u.TOTPSecret, boolInt(u.TOTPEnabled), u.RecoveryCodes,
-		u.OIDCIssuer, u.OIDCSubject, boolInt(u.Disabled), 0, 0, now, now, 0)
-	return err
+	_, err := s.exec(ctx, `INSERT INTO users (`+userCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		u.ID, u.Email, u.Name, u.Role, u.PasswordHash, u.TOTPSecret, u.TOTPLast, b2i(u.MFAEnabled), u.OIDCSubject, b2i(u.Disabled), u.FailedLogins, u.LockedUntil, u.CreatedAt, u.LastLogin)
+	return s.conflict(err)
 }
 
-// UpdateUser persists mutable user fields.
+// UpdateUser writes all mutable fields of u.
 func (s *Store) UpdateUser(ctx context.Context, u *User) error {
-	u.UpdatedAt = Now()
-	res, err := s.exec(ctx, `UPDATE users SET email=?, name=?, role=?, password_hash=?, totp_secret=?, totp_enabled=?,
-		recovery_codes=?, oidc_issuer=?, oidc_subject=?, disabled=?, failed_logins=?, locked_until=?, updated_at=?, last_login_at=?
-		WHERE id=?`,
-		NormalizeEmail(u.Email), u.Name, u.Role, u.PasswordHash, u.TOTPSecret, boolInt(u.TOTPEnabled), u.RecoveryCodes,
-		u.OIDCIssuer, u.OIDCSubject, boolInt(u.Disabled), u.FailedLogins, u.LockedUntil, u.UpdatedAt, u.LastLoginAt, u.ID)
+	u.Email = NormalizeEmail(u.Email)
+	res, err := s.exec(ctx, `UPDATE users SET email=?,name=?,role=?,password_hash=?,totp_secret=?,totp_last=?,mfa_enabled=?,oidc_subject=?,disabled=?,failed_logins=?,locked_until=?,last_login=? WHERE id=?`,
+		u.Email, u.Name, u.Role, u.PasswordHash, u.TOTPSecret, u.TOTPLast, b2i(u.MFAEnabled), u.OIDCSubject, b2i(u.Disabled), u.FailedLogins, u.LockedUntil, u.LastLogin, u.ID)
 	if err != nil {
-		return err
+		return s.conflict(err)
 	}
-	return mustAffect(res)
+	return affected(res, nil)
 }
 
-func mustAffect(res sql.Result) error {
-	n, err := res.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if n == 0 {
-		return ErrNotFound
-	}
-	return nil
-}
-
-// UserByID loads a user.
-func (s *Store) UserByID(ctx context.Context, id string) (*User, error) {
+// GetUser loads a user by id.
+func (s *Store) GetUser(ctx context.Context, id string) (*User, error) {
 	return scanUser(s.queryRow(ctx, `SELECT `+userCols+` FROM users WHERE id=?`, id))
 }
 
-// UserByEmail loads a user by normalised email.
-func (s *Store) UserByEmail(ctx context.Context, email string) (*User, error) {
+// GetUserByEmail loads a user by e-mail (case-insensitive).
+func (s *Store) GetUserByEmail(ctx context.Context, email string) (*User, error) {
 	return scanUser(s.queryRow(ctx, `SELECT `+userCols+` FROM users WHERE email=?`, NormalizeEmail(email)))
 }
 
-// UserByOIDC loads a user by issuer + subject.
-func (s *Store) UserByOIDC(ctx context.Context, issuer, subject string) (*User, error) {
-	return scanUser(s.queryRow(ctx, `SELECT `+userCols+` FROM users WHERE oidc_issuer=? AND oidc_subject=?`, issuer, subject))
+// GetUserByOIDC loads a user by OIDC "iss|sub" subject key.
+func (s *Store) GetUserByOIDC(ctx context.Context, subject string) (*User, error) {
+	if subject == "" {
+		return nil, ErrNotFound
+	}
+	return scanUser(s.queryRow(ctx, `SELECT `+userCols+` FROM users WHERE oidc_subject=?`, subject))
 }
 
-// ListUsers returns all users ordered by email.
+// ListUsers returns all users ordered by e-mail.
 func (s *Store) ListUsers(ctx context.Context) ([]*User, error) {
 	rows, err := s.query(ctx, `SELECT `+userCols+` FROM users ORDER BY email`)
 	if err != nil {
@@ -120,97 +98,89 @@ func (s *Store) ListUsers(ctx context.Context) ([]*User, error) {
 	return out, rows.Err()
 }
 
-// DeleteUser removes a user and (by cascade) their content.
-func (s *Store) DeleteUser(ctx context.Context, id string) error {
-	res, err := s.exec(ctx, `DELETE FROM users WHERE id=?`, id)
-	if err != nil {
-		return err
-	}
-	return mustAffect(res)
-}
-
-// CountUsers returns the number of accounts.
+// CountUsers returns the number of users.
 func (s *Store) CountUsers(ctx context.Context) (int, error) {
 	var n int
 	err := s.queryRow(ctx, `SELECT COUNT(*) FROM users`).Scan(&n)
 	return n, err
 }
 
-// UserSession is a server-side login session. Only the SHA-256 of the
-// session token is stored so a database leak does not leak live sessions.
-type UserSession struct {
-	IDHash    string
+// CountAdmins returns the number of enabled administrators.
+func (s *Store) CountAdmins(ctx context.Context) (int, error) {
+	var n int
+	err := s.queryRow(ctx, `SELECT COUNT(*) FROM users WHERE role='admin' AND disabled=0`).Scan(&n)
+	return n, err
+}
+
+// DeleteUser removes a user and their sessions.
+func (s *Store) DeleteUser(ctx context.Context, id string) error {
+	if _, err := s.exec(ctx, `DELETE FROM auth_sessions WHERE user_id=?`, id); err != nil {
+		return err
+	}
+	return affected(s.exec(ctx, `DELETE FROM users WHERE id=?`, id))
+}
+
+// Session is an authenticated operator session. The ID stored is a hash of
+// the cookie value; the raw token never touches the database.
+type Session struct {
+	ID        string
 	UserID    string
-	CSRF      string
-	MFAPassed bool
 	CreatedAt int64
 	ExpiresAt int64
-	LastSeen  int64
-	IP        string
+	MFAOK     bool
+	CSRF      string
 	UserAgent string
 }
 
-// CreateUserSession stores a new login session.
-func (s *Store) CreateUserSession(ctx context.Context, us *UserSession) error {
-	_, err := s.exec(ctx, `INSERT INTO user_sessions (id_hash, user_id, csrf, mfa_passed, created_at, expires_at, last_seen, ip, user_agent)
-		VALUES (?,?,?,?,?,?,?,?,?)`, us.IDHash, us.UserID, us.CSRF, boolInt(us.MFAPassed), us.CreatedAt, us.ExpiresAt, us.LastSeen, us.IP, truncate(us.UserAgent, 255))
-	return err
+// CreateSession stores a new session.
+func (s *Store) CreateSession(ctx context.Context, se *Session) error {
+	_, err := s.exec(ctx, `INSERT INTO auth_sessions (id,user_id,created_at,expires_at,mfa_ok,csrf,user_agent) VALUES (?,?,?,?,?,?,?)`,
+		se.ID, se.UserID, se.CreatedAt, se.ExpiresAt, b2i(se.MFAOK), se.CSRF, se.UserAgent)
+	return s.conflict(err)
 }
 
-// UserSessionByHash loads a session by token hash.
-func (s *Store) UserSessionByHash(ctx context.Context, h string) (*UserSession, error) {
-	var us UserSession
+// GetSession loads an unexpired session.
+func (s *Store) GetSession(ctx context.Context, id string) (*Session, error) {
+	var se Session
 	var mfa int
-	err := s.queryRow(ctx, `SELECT id_hash, user_id, csrf, mfa_passed, created_at, expires_at, last_seen, ip, user_agent
-		FROM user_sessions WHERE id_hash=?`, h).Scan(&us.IDHash, &us.UserID, &us.CSRF, &mfa, &us.CreatedAt, &us.ExpiresAt, &us.LastSeen, &us.IP, &us.UserAgent)
+	err := s.queryRow(ctx, `SELECT id,user_id,created_at,expires_at,mfa_ok,csrf,user_agent FROM auth_sessions WHERE id=? AND expires_at>?`, id, s.ms()).
+		Scan(&se.ID, &se.UserID, &se.CreatedAt, &se.ExpiresAt, &mfa, &se.CSRF, &se.UserAgent)
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, notFound(err)
 	}
-	us.MFAPassed = mfa == 1
-	return &us, nil
+	se.MFAOK = mfa == 1
+	return &se, nil
 }
 
-// TouchUserSession updates last_seen and the MFA flag.
-func (s *Store) TouchUserSession(ctx context.Context, h string, lastSeen int64, mfa bool) error {
-	_, err := s.exec(ctx, `UPDATE user_sessions SET last_seen=?, mfa_passed=? WHERE id_hash=?`, lastSeen, boolInt(mfa), h)
+// MarkSessionMFA records that the session passed MFA.
+func (s *Store) MarkSessionMFA(ctx context.Context, id string) error {
+	return affected(s.exec(ctx, `UPDATE auth_sessions SET mfa_ok=1 WHERE id=?`, id))
+}
+
+// DeleteSession removes one session (logout).
+func (s *Store) DeleteSession(ctx context.Context, id string) error {
+	_, err := s.exec(ctx, `DELETE FROM auth_sessions WHERE id=?`, id)
 	return err
 }
 
-// DeleteUserSession logs a session out.
-func (s *Store) DeleteUserSession(ctx context.Context, h string) error {
-	_, err := s.exec(ctx, `DELETE FROM user_sessions WHERE id_hash=?`, h)
+// DeleteUserSessions removes all sessions of a user.
+func (s *Store) DeleteUserSessions(ctx context.Context, userID string) error {
+	_, err := s.exec(ctx, `DELETE FROM auth_sessions WHERE user_id=?`, userID)
 	return err
 }
 
-// DeleteUserSessionsForUser revokes every session of a user.
-func (s *Store) DeleteUserSessionsForUser(ctx context.Context, userID string) error {
-	_, err := s.exec(ctx, `DELETE FROM user_sessions WHERE user_id=?`, userID)
-	return err
-}
-
-// PurgeExpiredSessions removes expired login sessions.
-func (s *Store) PurgeExpiredSessions(ctx context.Context, now, idleBefore int64) (int64, error) {
-	res, err := s.exec(ctx, `DELETE FROM user_sessions WHERE expires_at < ? OR last_seen < ?`, now, idleBefore)
+// PurgeExpiredSessions deletes expired sessions and returns how many.
+func (s *Store) PurgeExpiredSessions(ctx context.Context) (int64, error) {
+	res, err := s.exec(ctx, `DELETE FROM auth_sessions WHERE expires_at<=?`, s.ms())
 	if err != nil {
 		return 0, err
 	}
 	return res.RowsAffected()
 }
 
-// CountActiveUserSessions counts login sessions.
-func (s *Store) CountActiveUserSessions(ctx context.Context, now int64) (int, error) {
+// CountSessions returns the number of live operator sessions.
+func (s *Store) CountSessions(ctx context.Context) (int, error) {
 	var n int
-	err := s.queryRow(ctx, `SELECT COUNT(*) FROM user_sessions WHERE expires_at > ?`, now).Scan(&n)
+	err := s.queryRow(ctx, `SELECT COUNT(*) FROM auth_sessions WHERE expires_at>?`, s.ms()).Scan(&n)
 	return n, err
-}
-
-func truncate(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	// Avoid cutting a UTF-8 sequence in half.
-	for n > 0 && (s[n]&0xC0) == 0x80 {
-		n--
-	}
-	return s[:n]
 }

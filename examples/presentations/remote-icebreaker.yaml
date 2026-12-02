@@ -1,0 +1,29 @@
+# Remote meeting icebreaker. Works next to Teams/Zoom: share the screen view,
+# participants answer on their phones or in a second browser tab.
+title: Remote meeting warm-up
+settings:
+  theme: sky
+  layout: focus
+  reactions: true
+  nicknames: true
+  language: en
+slides:
+  - type: multiple_choice
+    title: Where are you joining from today?
+    chart: pie
+    options:
+      - label: Home office
+      - label: The office
+      - label: Café or co-working
+      - label: Somewhere surprising
+  - type: word_cloud
+    title: What is on your desk right now?
+  - type: multiple_choice
+    title: Camera on or off?
+    chart: columns
+    options:
+      - label: Always on
+      - label: Depends on the meeting
+      - label: Off, please
+  - type: qa
+    title: Questions for the agenda

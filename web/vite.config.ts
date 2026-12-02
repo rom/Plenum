@@ -1,18 +1,32 @@
-import { defineConfig } from 'vite';
+import { defineConfig } from 'vitest/config';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
+
+const backend = process.env.PLENUM_BACKEND ?? 'http://127.0.0.1:8080';
+const proxy = Object.fromEntries(
+  ['/api', '/media', '/theme.css', '/metrics', '/healthz', '/readyz'].map((p) => [p, { target: backend, changeOrigin: false }]),
+);
 
 export default defineConfig({
   plugins: [svelte()],
+  server: { port: 5173, proxy },
+  preview: { proxy },
   build: {
-    outDir: '../internal/webui/dist',
+    outDir: 'dist',
     emptyOutDir: true,
+    assetsDir: 'assets',
+    sourcemap: false,
     target: 'es2020',
-    assetsInlineLimit: 0, // keep CSP strict: no data: script URLs
     chunkSizeWarningLimit: 600,
   },
-  server: {
-    port: 5173,
-    proxy: { '/api': { target: 'http://127.0.0.1:8080', changeOrigin: false } },
+  test: {
+    include: ['tests/**/*.test.ts'],
+    environment: 'node',
+    coverage: {
+      provider: 'v8',
+      include: ['src/lib/**/*.ts'],
+      reporter: ['text', 'text-summary', 'html'],
+      reportsDirectory: 'coverage',
+      thresholds: { lines: 90, functions: 90, branches: 90, statements: 90 },
+    },
   },
-  test: { environment: 'node', include: ['src/**/*.test.ts'] },
 });

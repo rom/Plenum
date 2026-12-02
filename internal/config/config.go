@@ -1,17 +1,19 @@
-// Package config loads and validates the Plenum YAML configuration.
+// Package config loads, defaults and validates the Plenum YAML configuration.
 //
-// Every field has a safe default; Load() applies defaults, expands
-// ${ENV_VAR} references and validates the result. Secrets may be supplied
-// through *_file fields so they never live in the YAML itself.
+// Configuration is read from a single YAML file. Unknown keys are rejected so
+// that typos are caught at startup rather than silently ignored. Secrets can
+// be supplied indirectly through "*_file" keys or ${ENV} references so they do
+// not need to live in the configuration file itself.
 package config
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/url"
 	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -19,85 +21,83 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+// MaxConfigBytes bounds the size of a configuration file.
+const MaxConfigBytes = 1 << 20
+
 // Config is the root configuration document.
 type Config struct {
 	Server     Server     `yaml:"server"`
 	Database   Database   `yaml:"database"`
-	Storage    Storage    `yaml:"storage"`
 	Auth       Auth       `yaml:"auth"`
 	Live       Live       `yaml:"live"`
+	RateLimit  RateLimit  `yaml:"rate_limit"`
+	Moderation Moderation `yaml:"moderation"`
+	Privacy    Privacy    `yaml:"privacy"`
+	Media      Media      `yaml:"media"`
 	Branding   Branding   `yaml:"branding"`
-	Monitoring Monitoring `yaml:"monitoring"`
-	Audit      Audit      `yaml:"audit"`
-	Logging    Logging    `yaml:"logging"`
 	Hardening  Hardening  `yaml:"hardening"`
-	Limits     Limits     `yaml:"limits"`
+	Logging    Logging    `yaml:"logging"`
+	Metrics    Metrics    `yaml:"metrics"`
 }
 
-// Server configures listeners and HTTP behaviour.
+// Server holds HTTP listener settings.
 type Server struct {
 	Listen          string        `yaml:"listen"`
 	PublicURL       string        `yaml:"public_url"`
-	TLSCert         string        `yaml:"tls_cert"`
-	TLSKey          string        `yaml:"tls_key"`
-	TrustedProxies  []string      `yaml:"trusted_proxies"`
 	ReadTimeout     time.Duration `yaml:"read_timeout"`
 	WriteTimeout    time.Duration `yaml:"write_timeout"`
 	IdleTimeout     time.Duration `yaml:"idle_timeout"`
 	ShutdownTimeout time.Duration `yaml:"shutdown_timeout"`
 	MaxBodyBytes    int64         `yaml:"max_body_bytes"`
-	// DevCORSOrigin allows a Vite dev server to call the API. Never set in production.
-	DevCORSOrigin string `yaml:"dev_cors_origin"`
+	TrustedProxies  []string      `yaml:"trusted_proxies"`
+	FrameAncestors  []string      `yaml:"frame_ancestors"`
+	TLS             TLS           `yaml:"tls"`
+	HSTS            bool          `yaml:"hsts"`
+	MaxStreams      int           `yaml:"max_streams"`
+}
+
+// TLS configures optional built-in TLS termination.
+type TLS struct {
+	CertFile string `yaml:"cert_file"`
+	KeyFile  string `yaml:"key_file"`
 }
 
 // Database selects the SQL backend.
 type Database struct {
-	Driver          string        `yaml:"driver"` // sqlite | postgres | mysql (MariaDB)
+	Driver          string        `yaml:"driver"`
 	DSN             string        `yaml:"dsn"`
 	DSNFile         string        `yaml:"dsn_file"`
 	MaxOpenConns    int           `yaml:"max_open_conns"`
 	MaxIdleConns    int           `yaml:"max_idle_conns"`
 	ConnMaxLifetime time.Duration `yaml:"conn_max_lifetime"`
-	AutoMigrate     bool          `yaml:"auto_migrate"`
 }
 
-// Storage configures where uploads live.
-type Storage struct {
-	DataDir        string   `yaml:"data_dir"`
-	MaxUploadBytes int64    `yaml:"max_upload_bytes"`
-	AllowedTypes   []string `yaml:"allowed_types"`
-}
-
-// Auth configures authentication and session policy.
+// Auth configures operator (presenter/admin) authentication. Participants
+// never authenticate.
 type Auth struct {
-	SessionTTL        time.Duration `yaml:"session_ttl"`
-	SessionIdleTTL    time.Duration `yaml:"session_idle_ttl"`
-	CookieName        string        `yaml:"cookie_name"`
-	CookieSecure      *bool         `yaml:"cookie_secure"`
-	PasswordMinLength int           `yaml:"password_min_length"`
-	LocalLogin        bool          `yaml:"local_login"`
-	LockoutThreshold  int           `yaml:"lockout_threshold"`
-	LockoutDuration   time.Duration `yaml:"lockout_duration"`
-	MFA               MFA           `yaml:"mfa"`
-	OIDC              OIDC          `yaml:"oidc"`
-	Bootstrap         Bootstrap     `yaml:"bootstrap"`
-	DefaultRole       string        `yaml:"default_role"`
+	SessionTTL        time.Duration  `yaml:"session_ttl"`
+	CookieSecure      bool           `yaml:"cookie_secure"`
+	LocalEnabled      bool           `yaml:"local_enabled"`
+	PasswordMinLength int            `yaml:"password_min_length"`
+	RequireMFARoles   []string       `yaml:"require_mfa_roles"`
+	MFAIssuer         string         `yaml:"mfa_issuer"`
+	BootstrapAdmin    BootstrapAdmin `yaml:"bootstrap_admin"`
+	OIDC              OIDC           `yaml:"oidc"`
+	SecretKey         string         `yaml:"secret_key"`
+	SecretKeyFile     string         `yaml:"secret_key_file"`
 }
 
-// MFA policy.
-type MFA struct {
-	Issuer         string   `yaml:"issuer"`
-	RequiredRoles  []string `yaml:"required_roles"`
-	TrustIdPMFA    bool     `yaml:"trust_idp_mfa"`
-	RecoveryCodes  int      `yaml:"recovery_codes"`
-	EncryptionKey  string   `yaml:"encryption_key"`
-	EncryptionFile string   `yaml:"encryption_key_file"`
+// BootstrapAdmin creates the first administrator when the user table is empty.
+type BootstrapAdmin struct {
+	Email        string `yaml:"email"`
+	Password     string `yaml:"password"`
+	PasswordFile string `yaml:"password_file"`
 }
 
-// OIDC single-sign-on configuration.
+// OIDC configures single sign-on with an OpenID Connect provider.
 type OIDC struct {
 	Enabled          bool              `yaml:"enabled"`
-	DisplayName      string            `yaml:"display_name"`
+	Name             string            `yaml:"name"`
 	Issuer           string            `yaml:"issuer"`
 	ClientID         string            `yaml:"client_id"`
 	ClientSecret     string            `yaml:"client_secret"`
@@ -106,369 +106,479 @@ type OIDC struct {
 	Scopes           []string          `yaml:"scopes"`
 	RoleClaim        string            `yaml:"role_claim"`
 	RoleMapping      map[string]string `yaml:"role_mapping"`
-	AutoProvision    bool              `yaml:"auto_provision"`
+	DefaultRole      string            `yaml:"default_role"`
 	AllowedDomains   []string          `yaml:"allowed_domains"`
+	// LinkByEmail links a first-time SSO login to an existing account with
+	// the same e-mail address (e.g. one an administrator pre-created). Turn
+	// it off if the identity provider does not guarantee verified e-mail
+	// addresses; such logins are then refused instead of linked.
+	LinkByEmail bool `yaml:"link_by_email"`
+	// TrustMFAClaim treats an "amr" claim containing "mfa"/"otp"/"hwk" as
+	// satisfying the MFA requirement.
+	TrustMFAClaim bool `yaml:"trust_mfa_claim"`
 }
 
-// Bootstrap creates the first admin account on an empty database.
-type Bootstrap struct {
-	AdminEmail        string `yaml:"admin_email"`
-	AdminPassword     string `yaml:"admin_password"`
-	AdminPasswordFile string `yaml:"admin_password_file"`
-}
-
-// Live controls the real-time engine.
+// Live configures the realtime engine.
 type Live struct {
-	CodeLength        int           `yaml:"code_length"`
-	BroadcastInterval time.Duration `yaml:"broadcast_interval"`
-	MaxParticipants   int           `yaml:"max_participants"`
-	MaxStreamsPerIP   int           `yaml:"max_streams_per_ip"`
-	HeartbeatInterval time.Duration `yaml:"heartbeat_interval"`
-	SessionExpiry     time.Duration `yaml:"session_expiry"`
-	ProfanityFilter   bool          `yaml:"profanity_filter"`
-	ExtraBlockedWords []string      `yaml:"extra_blocked_words"`
-	MaxTextLength     int           `yaml:"max_text_length"`
-	// ResultsRetention deletes ended sessions (participants, answers,
-	// questions) after this long. 0 keeps them forever. GDPR: keep short.
-	ResultsRetention time.Duration `yaml:"results_retention"`
+	BroadcastInterval      time.Duration `yaml:"broadcast_interval"`
+	MaxParticipants        int           `yaml:"max_participants"`
+	CodeLength             int           `yaml:"code_length"`
+	HeartbeatInterval      time.Duration `yaml:"heartbeat_interval"`
+	PersistInterval        time.Duration `yaml:"persist_interval"`
+	IdleUnloadAfter        time.Duration `yaml:"idle_unload_after"`
+	MaxOpenTextPerSlide    int           `yaml:"max_open_text_per_slide"`
+	MaxQuestionsPerSession int           `yaml:"max_questions_per_session"`
 }
 
-// Branding defines the instance-wide look.
+// RateLimit configures abuse protection for anonymous endpoints.
+type RateLimit struct {
+	Enabled             bool    `yaml:"enabled"`
+	JoinPerMinutePerIP  float64 `yaml:"join_per_minute_per_ip"`
+	RespondPerMinute    float64 `yaml:"respond_per_minute"`
+	QAPerMinute         float64 `yaml:"qa_per_minute"`
+	UpvotePerMinute     float64 `yaml:"upvote_per_minute"`
+	LoginPerMinutePerIP float64 `yaml:"login_per_minute_per_ip"`
+	APIPerMinutePerIP   float64 `yaml:"api_per_minute_per_ip"`
+}
+
+// Moderation configures text filtering.
+type Moderation struct {
+	// ProfanityFilter is one of "mask", "block" or "off".
+	ProfanityFilter string   `yaml:"profanity_filter"`
+	ExtraWords      []string `yaml:"extra_words"`
+	AllowWords      []string `yaml:"allow_words"`
+}
+
+// Privacy configures GDPR related data handling.
+type Privacy struct {
+	RetentionDays      int           `yaml:"retention_days"`
+	AuditRetentionDays int           `yaml:"audit_retention_days"`
+	PurgeInterval      time.Duration `yaml:"purge_interval"`
+	DataRegion         string        `yaml:"data_region"`
+}
+
+// Media configures uploads of images used in slides and branding.
+type Media struct {
+	MaxBytes int64 `yaml:"max_bytes"`
+}
+
+// Branding configures organisation wide look and feel.
 type Branding struct {
-	ProductName  string `yaml:"product_name"`
-	PrimaryColor string `yaml:"primary_color"`
-	AccentColor  string `yaml:"accent_color"`
-	LogoURL      string `yaml:"logo_url"`
-	JoinHost     string `yaml:"join_host"`
-	SupportURL   string `yaml:"support_url"`
-	FooterText   string `yaml:"footer_text"`
+	ProductName     string   `yaml:"product_name"`
+	LogoURL         string   `yaml:"logo_url"`
+	PrimaryColor    string   `yaml:"primary_color"`
+	AccentColor     string   `yaml:"accent_color"`
+	DefaultTheme    string   `yaml:"default_theme"`
+	DefaultFont     string   `yaml:"default_font"`
+	BackgroundImage string   `yaml:"background_image"`
+	FontOrigins     []string `yaml:"font_origins"`
+	ImageOrigins    []string `yaml:"image_origins"`
+	SupportURL      string   `yaml:"support_url"`
+	PrivacyURL      string   `yaml:"privacy_url"`
 }
 
-// Monitoring exposes health, metrics and overview endpoints.
-type Monitoring struct {
-	MetricsEnabled bool   `yaml:"metrics_enabled"`
-	Token          string `yaml:"token"`
-	TokenFile      string `yaml:"token_file"`
-	PprofListen    string `yaml:"pprof_listen"`
-}
-
-// Audit trail configuration.
-type Audit struct {
-	Enabled     bool          `yaml:"enabled"`
-	Retention   time.Duration `yaml:"retention"`
-	LogToStdout bool          `yaml:"log_to_stdout"`
-	HashChain   bool          `yaml:"hash_chain"`
-}
-
-// Logging configuration.
-type Logging struct {
-	Level  string `yaml:"level"`  // debug | info | warn | error
-	Format string `yaml:"format"` // json | text
-}
-
-// Hardening controls in-process OS sandboxing (Linux only; no-ops elsewhere).
+// Hardening configures in-process sandboxing on Linux.
 type Hardening struct {
-	Enabled       bool   `yaml:"enabled"`
-	Landlock      bool   `yaml:"landlock"`
-	Seccomp       bool   `yaml:"seccomp"`
-	DropCaps      bool   `yaml:"drop_capabilities"`
-	NoNewPrivs    bool   `yaml:"no_new_privs"`
-	RunAsUser     string `yaml:"run_as_user"`
-	RunAsGroup    string `yaml:"run_as_group"`
-	StrictFailure bool   `yaml:"strict"`
+	// Landlock and Seccomp take "off", "best_effort" or "required".
+	Landlock         string   `yaml:"landlock"`
+	Seccomp          string   `yaml:"seccomp"`
+	NoNewPrivs       bool     `yaml:"no_new_privs"`
+	DropCapabilities bool     `yaml:"drop_capabilities"`
+	DataDir          string   `yaml:"data_dir"`
+	ReadOnlyPaths    []string `yaml:"read_only_paths"`
+	ReadWritePaths   []string `yaml:"read_write_paths"`
 }
 
-// Limits contains per-client rate limits.
-type Limits struct {
-	LoginPerMinute  int `yaml:"login_per_minute"`
-	JoinPerMinute   int `yaml:"join_per_minute"`
-	SubmitPerMinute int `yaml:"submit_per_minute"`
-	APIPerMinute    int `yaml:"api_per_minute"`
-	// CodeMissesPerMinute caps wrong join codes per IP (join-code enumeration guard).
-	CodeMissesPerMinute int `yaml:"code_misses_per_minute"`
+// Logging configures structured logging.
+type Logging struct {
+	Level  string `yaml:"level"`
+	Format string `yaml:"format"`
 }
 
-// Default returns a configuration with secure defaults suitable for development.
+// Metrics configures the Prometheus endpoint.
+type Metrics struct {
+	Enabled   bool   `yaml:"enabled"`
+	Token     string `yaml:"token"`
+	TokenFile string `yaml:"token_file"`
+}
+
+// Default returns a configuration with secure, development friendly defaults.
 func Default() *Config {
 	return &Config{
 		Server: Server{
 			Listen:          "127.0.0.1:8080",
+			PublicURL:       "http://localhost:8080",
 			ReadTimeout:     15 * time.Second,
-			WriteTimeout:    0, // SSE streams need unbounded write time; per-handler deadlines are used instead.
+			WriteTimeout:    30 * time.Second,
 			IdleTimeout:     120 * time.Second,
 			ShutdownTimeout: 15 * time.Second,
-			MaxBodyBytes:    1 << 20,
+			MaxBodyBytes:    64 << 10,
+			FrameAncestors:  []string{"'self'"},
+			MaxStreams:      20000,
 		},
 		Database: Database{
 			Driver:          "sqlite",
-			DSN:             "file:plenum.db?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)",
+			DSN:             "file:plenum.db",
 			MaxOpenConns:    10,
 			MaxIdleConns:    5,
 			ConnMaxLifetime: 30 * time.Minute,
-			AutoMigrate:     true,
-		},
-		Storage: Storage{
-			DataDir:        "./data",
-			MaxUploadBytes: 8 << 20,
-			AllowedTypes:   []string{"image/png", "image/jpeg", "image/gif", "image/webp", "font/woff2", "font/woff", "font/ttf", "font/otf"},
 		},
 		Auth: Auth{
 			SessionTTL:        12 * time.Hour,
-			SessionIdleTTL:    2 * time.Hour,
-			CookieName:        "plenum_session",
+			CookieSecure:      false,
+			LocalEnabled:      true,
 			PasswordMinLength: 12,
-			LocalLogin:        true,
-			LockoutThreshold:  10,
-			LockoutDuration:   15 * time.Minute,
-			DefaultRole:       "presenter",
-			MFA: MFA{
-				Issuer:        "Plenum",
-				RequiredRoles: []string{"admin"},
-				TrustIdPMFA:   true,
-				RecoveryCodes: 10,
-			},
+			MFAIssuer:         "Plenum",
 			OIDC: OIDC{
-				DisplayName:   "Single sign-on",
-				Scopes:        []string{"openid", "profile", "email"},
-				RoleClaim:     "groups",
-				AutoProvision: true,
+				Name:        "Single sign-on",
+				Scopes:      []string{"openid", "email", "profile"},
+				RoleClaim:   "groups",
+				DefaultRole: "presenter",
+				LinkByEmail: true,
 			},
 		},
 		Live: Live{
-			CodeLength:        6,
-			BroadcastInterval: 250 * time.Millisecond,
-			MaxParticipants:   10000,
-			MaxStreamsPerIP:   50,
-			HeartbeatInterval: 20 * time.Second,
-			SessionExpiry:     72 * time.Hour,
-			ProfanityFilter:   true,
-			MaxTextLength:     280,
-			ResultsRetention:  180 * 24 * time.Hour,
+			BroadcastInterval:      250 * time.Millisecond,
+			MaxParticipants:        10000,
+			CodeLength:             6,
+			HeartbeatInterval:      20 * time.Second,
+			PersistInterval:        2 * time.Second,
+			IdleUnloadAfter:        6 * time.Hour,
+			MaxOpenTextPerSlide:    5000,
+			MaxQuestionsPerSession: 2000,
 		},
+		RateLimit: RateLimit{
+			Enabled:             true,
+			JoinPerMinutePerIP:  1200,
+			RespondPerMinute:    60,
+			QAPerMinute:         6,
+			UpvotePerMinute:     60,
+			LoginPerMinutePerIP: 10,
+			APIPerMinutePerIP:   1200,
+		},
+		Moderation: Moderation{ProfanityFilter: "mask"},
+		Privacy: Privacy{
+			RetentionDays:      180,
+			AuditRetentionDays: 365,
+			PurgeInterval:      time.Hour,
+			DataRegion:         "EU",
+		},
+		Media: Media{MaxBytes: 5 << 20},
 		Branding: Branding{
 			ProductName:  "Plenum",
-			PrimaryColor: "#5B3DF5",
-			AccentColor:  "#FF5C8A",
+			PrimaryColor: "#5B5BF7",
+			AccentColor:  "#FF7A59",
+			DefaultTheme: "light",
+			DefaultFont:  "inter",
 		},
-		Monitoring: Monitoring{MetricsEnabled: true},
-		Audit:      Audit{Enabled: true, Retention: 365 * 24 * time.Hour, HashChain: true},
-		Logging:    Logging{Level: "info", Format: "json"},
 		Hardening: Hardening{
-			Enabled:    true,
-			Landlock:   true,
-			Seccomp:    true,
-			DropCaps:   true,
-			NoNewPrivs: true,
+			Landlock:         "best_effort",
+			Seccomp:          "best_effort",
+			NoNewPrivs:       true,
+			DropCapabilities: true,
+			DataDir:          ".",
 		},
-		Limits: Limits{
-			LoginPerMinute:      10,
-			JoinPerMinute:       30,
-			SubmitPerMinute:     120,
-			APIPerMinute:        600,
-			CodeMissesPerMinute: 20,
-		},
+		Logging: Logging{Level: "info", Format: "json"},
+		Metrics: Metrics{Enabled: true},
 	}
 }
 
-var envRef = regexp.MustCompile(`\$\{([A-Z0-9_]+)\}`)
-
-// expandEnv replaces ${VAR} with environment values. Only the braced form is
-// supported so a literal '$' in passwords is not mangled.
-func expandEnv(s string) string {
-	return envRef.ReplaceAllStringFunc(s, func(m string) string {
-		return os.Getenv(envRef.FindStringSubmatch(m)[1])
-	})
-}
-
-// Load reads, expands, defaults and validates a YAML config file.
-// An empty path returns the defaults (useful for development).
+// Load reads, expands, decodes and validates a configuration file. An empty
+// path returns the defaults (after validation).
 func Load(path string) (*Config, error) {
-	cfg := Default()
-	if path != "" {
-		raw, err := os.ReadFile(filepath.Clean(path))
-		if err != nil {
-			return nil, fmt.Errorf("read config: %w", err)
-		}
-		if len(raw) > 1<<20 {
-			return nil, errors.New("config file too large")
-		}
-		dec := yaml.NewDecoder(strings.NewReader(expandEnv(string(raw))))
-		dec.KnownFields(true) // typos in keys are errors, not silent no-ops
-		if err := dec.Decode(cfg); err != nil {
-			return nil, fmt.Errorf("parse config %s: %w", path, err)
-		}
+	if path == "" {
+		c := Default()
+		return c, c.finalize()
 	}
-	if err := cfg.resolveSecrets(); err != nil {
-		return nil, err
+	f, err := os.Open(path) // #nosec G304 -- operator supplied path
+	if err != nil {
+		return nil, fmt.Errorf("config: %w", err)
 	}
-	if err := cfg.Validate(); err != nil {
-		return nil, err
-	}
-	return cfg, nil
+	defer f.Close()
+	return Parse(f)
 }
 
-func readSecret(path string) (string, error) {
-	if path == "" {
-		return "", nil
-	}
-	fi, err := os.Stat(path)
+// Parse decodes configuration from r on top of the defaults.
+func Parse(r io.Reader) (*Config, error) {
+	data, err := io.ReadAll(io.LimitReader(r, MaxConfigBytes+1))
 	if err != nil {
-		return "", fmt.Errorf("secret file: %w", err)
+		return nil, fmt.Errorf("config: read: %w", err)
 	}
-	if fi.Mode().Perm()&0o077 != 0 && os.Getenv("PLENUM_ALLOW_INSECURE_SECRET_PERMS") == "" {
-		return "", fmt.Errorf("secret file %s must not be group/world accessible (mode %v)", path, fi.Mode().Perm())
+	if len(data) > MaxConfigBytes {
+		return nil, errors.New("config: file too large")
 	}
-	b, err := os.ReadFile(path)
+	expanded, err := expandEnv(string(data))
+	if err != nil {
+		return nil, err
+	}
+	c := Default()
+	dec := yaml.NewDecoder(bytes.NewReader([]byte(expanded)))
+	dec.KnownFields(true)
+	if err := dec.Decode(c); err != nil && !errors.Is(err, io.EOF) {
+		return nil, fmt.Errorf("config: decode: %w", err)
+	}
+	if err := c.finalize(); err != nil {
+		return nil, err
+	}
+	return c, nil
+}
+
+var envRef = regexp.MustCompile(`\$\{([A-Za-z_][A-Za-z0-9_]*)(:-([^}]*))?\}`)
+
+// expandEnv replaces ${NAME} and ${NAME:-default}. Unset variables without a
+// default are an error, so a missing secret is never silently empty.
+func expandEnv(s string) (string, error) {
+	var missing []string
+	out := envRef.ReplaceAllStringFunc(s, func(m string) string {
+		sub := envRef.FindStringSubmatch(m)
+		if v, ok := os.LookupEnv(sub[1]); ok {
+			return v
+		}
+		if sub[2] != "" {
+			return sub[3]
+		}
+		missing = append(missing, sub[1])
+		return ""
+	})
+	if len(missing) > 0 {
+		return "", fmt.Errorf("config: environment variable(s) not set: %s", strings.Join(missing, ", "))
+	}
+	return out, nil
+}
+
+func readSecretFile(path string) (string, error) {
+	st, err := os.Stat(path)
+	if err != nil {
+		return "", err
+	}
+	if st.Size() > 64<<10 {
+		return "", errors.New("secret file too large")
+	}
+	b, err := os.ReadFile(path) // #nosec G304 -- operator supplied path
 	if err != nil {
 		return "", err
 	}
 	return strings.TrimSpace(string(b)), nil
 }
 
-func (c *Config) resolveSecrets() error {
-	type pair struct {
-		dst  *string
-		file string
-	}
-	for _, p := range []pair{
-		{&c.Database.DSN, c.Database.DSNFile},
-		{&c.Auth.OIDC.ClientSecret, c.Auth.OIDC.ClientSecretFile},
-		{&c.Auth.Bootstrap.AdminPassword, c.Auth.Bootstrap.AdminPasswordFile},
-		{&c.Auth.MFA.EncryptionKey, c.Auth.MFA.EncryptionFile},
-		{&c.Monitoring.Token, c.Monitoring.TokenFile},
-	} {
-		if p.file == "" {
-			continue
-		}
-		v, err := readSecret(p.file)
-		if err != nil {
-			return err
-		}
-		*p.dst = v
-	}
-	return nil
-}
-
-var hexColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
-
-// ValidRoles lists the RBAC roles understood by the server.
-var ValidRoles = map[string]bool{"admin": true, "presenter": true, "auditor": true}
-
-// Validate checks the configuration for unsafe or inconsistent values.
-func (c *Config) Validate() error {
+func (c *Config) finalize() error {
 	var errs []error
 	add := func(format string, a ...any) { errs = append(errs, fmt.Errorf(format, a...)) }
+
+	secret := func(dst *string, file, name string) {
+		if file == "" {
+			return
+		}
+		v, err := readSecretFile(file)
+		if err != nil {
+			add("%s: %v", name, err)
+			return
+		}
+		*dst = v
+	}
+	secret(&c.Database.DSN, c.Database.DSNFile, "database.dsn_file")
+	secret(&c.Auth.SecretKey, c.Auth.SecretKeyFile, "auth.secret_key_file")
+	secret(&c.Auth.BootstrapAdmin.Password, c.Auth.BootstrapAdmin.PasswordFile, "auth.bootstrap_admin.password_file")
+	secret(&c.Auth.OIDC.ClientSecret, c.Auth.OIDC.ClientSecretFile, "auth.oidc.client_secret_file")
+	secret(&c.Metrics.Token, c.Metrics.TokenFile, "metrics.token_file")
 
 	if _, _, err := net.SplitHostPort(c.Server.Listen); err != nil {
 		add("server.listen: %v", err)
 	}
-	if c.Server.PublicURL != "" {
-		u, err := url.Parse(c.Server.PublicURL)
-		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-			add("server.public_url must be an absolute http(s) URL")
-		}
-	}
-	if (c.Server.TLSCert == "") != (c.Server.TLSKey == "") {
-		add("server.tls_cert and server.tls_key must be set together")
+	if u, err := url.Parse(c.Server.PublicURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		add("server.public_url: must be an absolute http(s) URL")
 	}
 	for _, p := range c.Server.TrustedProxies {
 		if _, _, err := net.ParseCIDR(p); err != nil {
 			add("server.trusted_proxies: %q is not a CIDR", p)
 		}
 	}
-	if c.Server.MaxBodyBytes <= 0 || c.Server.MaxBodyBytes > 64<<20 {
-		add("server.max_body_bytes must be in (0, 64MiB]")
+	for _, fa := range c.Server.FrameAncestors {
+		if strings.ContainsAny(fa, ";,\r\n") || fa == "" {
+			add("server.frame_ancestors: invalid source %q", fa)
+		}
+	}
+	if (c.Server.TLS.CertFile == "") != (c.Server.TLS.KeyFile == "") {
+		add("server.tls: cert_file and key_file must both be set")
+	}
+	if c.Server.MaxBodyBytes < 1024 || c.Server.MaxBodyBytes > 16<<20 {
+		add("server.max_body_bytes: must be between 1KiB and 16MiB")
+	}
+	if c.Server.MaxStreams < 1 {
+		add("server.max_streams: must be positive")
+	}
+	positive := map[string]time.Duration{
+		"server.read_timeout":        c.Server.ReadTimeout,
+		"server.idle_timeout":        c.Server.IdleTimeout,
+		"server.shutdown_timeout":    c.Server.ShutdownTimeout,
+		"auth.session_ttl":           c.Auth.SessionTTL,
+		"live.heartbeat_interval":    c.Live.HeartbeatInterval,
+		"live.persist_interval":      c.Live.PersistInterval,
+		"live.idle_unload_after":     c.Live.IdleUnloadAfter,
+		"privacy.purge_interval":     c.Privacy.PurgeInterval,
+		"server.write_timeout":       c.Server.WriteTimeout,
+		"database.conn_max_lifetime": c.Database.ConnMaxLifetime,
+	}
+	for name, d := range positive {
+		if d <= 0 {
+			add("%s: must be a positive duration", name)
+		}
 	}
 	switch c.Database.Driver {
 	case "sqlite", "postgres", "mysql":
 	case "mariadb":
 		c.Database.Driver = "mysql"
+	case "postgresql", "pgx":
+		c.Database.Driver = "postgres"
 	default:
-		add("database.driver must be sqlite, postgres, mysql or mariadb")
+		add("database.driver: must be sqlite, postgres or mysql/mariadb")
 	}
 	if c.Database.DSN == "" {
-		add("database.dsn (or dsn_file) is required")
+		add("database.dsn: required")
 	}
-	if c.Storage.DataDir == "" {
-		add("storage.data_dir is required")
+	if c.Database.MaxOpenConns < 1 || c.Database.MaxIdleConns < 0 {
+		add("database: connection pool sizes must be positive")
 	}
-	if c.Storage.MaxUploadBytes <= 0 || c.Storage.MaxUploadBytes > 256<<20 {
-		add("storage.max_upload_bytes must be in (0, 256MiB]")
+	if c.Auth.PasswordMinLength < 8 || c.Auth.PasswordMinLength > 128 {
+		add("auth.password_min_length: must be between 8 and 128")
 	}
-	if c.Auth.PasswordMinLength < 8 {
-		add("auth.password_min_length must be >= 8")
-	}
-	if c.Auth.SessionTTL < time.Minute || c.Auth.SessionIdleTTL < time.Minute {
-		add("auth.session_ttl and auth.session_idle_ttl must be >= 1m")
-	}
-	if !ValidRoles[c.Auth.DefaultRole] {
-		add("auth.default_role %q is not a valid role", c.Auth.DefaultRole)
-	}
-	for _, r := range c.Auth.MFA.RequiredRoles {
-		if !ValidRoles[r] {
-			add("auth.mfa.required_roles: unknown role %q", r)
+	for _, r := range c.Auth.RequireMFARoles {
+		if !validRole(r) {
+			add("auth.require_mfa_roles: unknown role %q", r)
 		}
 	}
-	if !c.Auth.LocalLogin && !c.Auth.OIDC.Enabled {
-		add("at least one of auth.local_login or auth.oidc.enabled must be true")
+	if c.Auth.SecretKey != "" && len(c.Auth.SecretKey) < 32 {
+		add("auth.secret_key: must be at least 32 characters")
 	}
-	if c.Auth.OIDC.Enabled {
-		if c.Auth.OIDC.Issuer == "" || c.Auth.OIDC.ClientID == "" || c.Auth.OIDC.RedirectURL == "" {
-			add("auth.oidc: issuer, client_id and redirect_url are required when enabled")
+	if !c.Auth.LocalEnabled && !c.Auth.OIDC.Enabled {
+		add("auth: at least one of local_enabled or oidc.enabled must be true")
+	}
+	if o := c.Auth.OIDC; o.Enabled {
+		if u, err := url.Parse(o.Issuer); err != nil || u.Scheme == "" || u.Host == "" {
+			add("auth.oidc.issuer: must be an absolute URL")
 		}
-		for k, v := range c.Auth.OIDC.RoleMapping {
-			if !ValidRoles[v] {
+		if o.ClientID == "" {
+			add("auth.oidc.client_id: required")
+		}
+		if o.RedirectURL == "" {
+			add("auth.oidc.redirect_url: required")
+		}
+		if !validRole(o.DefaultRole) && o.DefaultRole != "" {
+			add("auth.oidc.default_role: unknown role %q", o.DefaultRole)
+		}
+		for k, v := range o.RoleMapping {
+			if !validRole(v) {
 				add("auth.oidc.role_mapping[%s]: unknown role %q", k, v)
 			}
 		}
 	}
-	if c.Live.CodeLength < 6 || c.Live.CodeLength > 10 {
-		add("live.code_length must be between 6 and 10")
+	if c.Auth.BootstrapAdmin.Email != "" && len(c.Auth.BootstrapAdmin.Password) < c.Auth.PasswordMinLength {
+		add("auth.bootstrap_admin.password: shorter than password_min_length")
 	}
-	if c.Live.BroadcastInterval < 50*time.Millisecond {
-		add("live.broadcast_interval must be >= 50ms")
+	if c.Live.BroadcastInterval < 50*time.Millisecond || c.Live.BroadcastInterval > 5*time.Second {
+		add("live.broadcast_interval: must be between 50ms and 5s")
 	}
-	if c.Live.ResultsRetention < 0 {
-		add("live.results_retention must be >= 0")
+	if c.Live.CodeLength < 4 || c.Live.CodeLength > 12 {
+		add("live.code_length: must be between 4 and 12")
 	}
-	if c.Live.MaxTextLength < 10 || c.Live.MaxTextLength > 4000 {
-		add("live.max_text_length must be between 10 and 4000")
+	if c.Live.MaxParticipants < 1 || c.Live.MaxOpenTextPerSlide < 1 || c.Live.MaxQuestionsPerSession < 1 {
+		add("live: limits must be positive")
 	}
-	if c.Branding.PrimaryColor != "" && !hexColor.MatchString(c.Branding.PrimaryColor) {
-		add("branding.primary_color must be #RRGGBB")
+	rl := c.RateLimit
+	for name, v := range map[string]float64{
+		"join_per_minute_per_ip":  rl.JoinPerMinutePerIP,
+		"respond_per_minute":      rl.RespondPerMinute,
+		"qa_per_minute":           rl.QAPerMinute,
+		"upvote_per_minute":       rl.UpvotePerMinute,
+		"login_per_minute_per_ip": rl.LoginPerMinutePerIP,
+		"api_per_minute_per_ip":   rl.APIPerMinutePerIP,
+	} {
+		if v <= 0 {
+			add("rate_limit.%s: must be positive", name)
+		}
 	}
-	if c.Branding.AccentColor != "" && !hexColor.MatchString(c.Branding.AccentColor) {
-		add("branding.accent_color must be #RRGGBB")
+	switch c.Moderation.ProfanityFilter {
+	case "mask", "block", "off":
+	default:
+		add("moderation.profanity_filter: must be mask, block or off")
+	}
+	if c.Privacy.RetentionDays < 0 || c.Privacy.AuditRetentionDays < 0 {
+		add("privacy: retention days cannot be negative")
+	}
+	if c.Media.MaxBytes < 1024 || c.Media.MaxBytes > 64<<20 {
+		add("media.max_bytes: must be between 1KiB and 64MiB")
+	}
+	for _, col := range []string{c.Branding.PrimaryColor, c.Branding.AccentColor} {
+		if !hexColor.MatchString(col) {
+			add("branding: invalid colour %q (use #RRGGBB)", col)
+		}
+	}
+	for _, o := range append(append([]string{}, c.Branding.FontOrigins...), c.Branding.ImageOrigins...) {
+		u, err := url.Parse(o)
+		if err != nil || u.Scheme != "https" || u.Host == "" || u.Path != "" || strings.ContainsAny(o, " ;'\"") {
+			add("branding: origin %q must look like https://host", o)
+		}
+	}
+	for _, m := range []string{c.Hardening.Landlock, c.Hardening.Seccomp} {
+		switch m {
+		case "off", "best_effort", "required":
+		default:
+			add("hardening: mode %q must be off, best_effort or required", m)
+		}
 	}
 	switch c.Logging.Level {
 	case "debug", "info", "warn", "error":
 	default:
-		add("logging.level must be debug, info, warn or error")
+		add("logging.level: must be debug, info, warn or error")
 	}
 	switch c.Logging.Format {
 	case "json", "text":
 	default:
-		add("logging.format must be json or text")
-	}
-	if c.Limits.CodeMissesPerMinute < 0 {
-		add("limits.code_misses_per_minute must be >= 0 (0 disables the guard)")
-	}
-	if c.Monitoring.PprofListen != "" {
-		host, _, err := net.SplitHostPort(c.Monitoring.PprofListen)
-		if ip := net.ParseIP(host); err != nil || ip == nil || !ip.IsLoopback() {
-			add("monitoring.pprof_listen must be a loopback address such as 127.0.0.1:6060")
-		}
-	}
-	if c.Monitoring.Token != "" && len(c.Monitoring.Token) < 16 {
-		add("monitoring.token must be at least 16 characters")
+		add("logging.format: must be json or text")
 	}
 	return errors.Join(errs...)
 }
 
-// SecureCookies reports whether cookies should carry the Secure attribute.
-func (c *Config) SecureCookies() bool {
-	if c.Auth.CookieSecure != nil {
-		return *c.Auth.CookieSecure
+var hexColor = regexp.MustCompile(`^#[0-9A-Fa-f]{6}$`)
+
+// Roles known to the RBAC system. Kept here so config validation does not
+// depend on the auth package.
+var Roles = []string{"admin", "presenter", "analyst"}
+
+func validRole(r string) bool {
+	for _, x := range Roles {
+		if x == r {
+			return true
+		}
 	}
-	return c.Server.TLSCert != "" || strings.HasPrefix(c.Server.PublicURL, "https://")
+	return false
+}
+
+// RequiresMFA reports whether operators with role must use MFA.
+func (c *Config) RequiresMFA(role string) bool {
+	for _, r := range c.Auth.RequireMFARoles {
+		if r == role {
+			return true
+		}
+	}
+	return false
+}
+
+// Redacted returns a copy with secrets removed, for logging and the overview
+// API.
+func (c *Config) Redacted() Config {
+	r := *c
+	r.Database.DSN = redact(r.Database.DSN)
+	r.Auth.SecretKey = redact(r.Auth.SecretKey)
+	r.Auth.BootstrapAdmin.Password = redact(r.Auth.BootstrapAdmin.Password)
+	r.Auth.OIDC.ClientSecret = redact(r.Auth.OIDC.ClientSecret)
+	r.Metrics.Token = redact(r.Metrics.Token)
+	return r
+}
+
+func redact(s string) string {
+	if s == "" {
+		return ""
+	}
+	return "REDACTED"
 }

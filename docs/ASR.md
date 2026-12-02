@@ -1,109 +1,114 @@
-# Architecturally Significant Requirements (ASR)
+# Architecturally significant requirements
 
-Requirements that shape the architecture, each with a quality-attribute
-scenario, the decision it drove and how it is verified. IDs refer to
-[REQUIREMENTS.md](REQUIREMENTS.md).
+Each requirement lists its rationale, the decision taken, and how it is verified.
 
-## Contents
+## ASR-1 Burst load on slide change
 
-1. [Summary](#summary)
-2. [ASR scenarios](#asr-scenarios)
-3. [Architecture decision records](#architecture-decision-records)
-4. [Trade-offs and sensitivity points](#trade-offs-and-sensitivity-points)
+* **Requirement:** when the presenter moves to the next question, every participant (thousands of them) receives it and votes within a few seconds. The server must stay responsive, and the big screen must keep updating smoothly.
+* **Rationale:** this is the defining load pattern of live polling. Load is spiky, not steady.
+* **Decisions:**
+  * Votes are aggregated in memory in the server's single live session.
+  * Snapshots are broadcast on a fixed tick (`live.broadcast_interval`, 250 ms) rather than once per vote, and each frame is encoded once per audience and shared by all subscribers.
+  * Database writes are batched (one transaction per 500 ms or 1000 operations).
+  * Subscriber buffers hold one frame with "latest wins" semantics.
+* **Verification:**
+  * concurrency tests with thousands of simulated voters in `internal/live` and `internal/server`;
+  * `cmd/plenum-loadtest` (thousands of SSE clients plus voters);
+  * metrics `plenum_live_broadcasts_total`, `plenum_live_dropped_frames_total`, `plenum_live_write_queue_depth` and `plenum_http_request_duration_seconds`.
 
-## Summary
+## ASR-2 Unreliable networks
 
-| ASR | Quality attribute | Source | Priority |
-|---|---|---|---|
-| ASR-1 | Performance under burst load | TE-7 | High |
-| ASR-2 | Availability on unstable networks | TE-8 | High |
-| ASR-3 | Consistency of the shared state | TE-9 | High |
-| ASR-4 | Usability: vote in < 10 s, no login | NH-1, DP-1, DP-7 | High |
-| ASR-5 | Security: least privilege on the host | SE-1…SE-8 | High |
-| ASR-6 | Security: identity, access and accountability | TE-6 | High |
-| ASR-7 | Privacy and data residency | LT-1 | High |
-| ASR-8 | Accessibility | LT-2, A11Y-1 | High |
-| ASR-9 | Portability (DBs, OS) | TE-2, TE-3 | Medium |
-| ASR-10 | Integrity of audience input on the big screen | SE-9, SE-10 | High |
-| ASR-11 | Testability (≥ 90 % coverage, categories) | TS-1…TS-17 | High |
-| ASR-12 | Deployability and operability | TE-4, TE-5 | Medium |
-| ASR-13 | Brandability without security regressions | BR-1, BR-2 | Medium |
+* **Requirement:** conference Wi-Fi drops connections. Participants must reconnect automatically without losing their vote, and the client must stay light.
+* **Decisions:**
+  * Server-Sent Events, which reconnect natively (`retry: 1500` plus client jitter).
+  * Every frame is a full snapshot, so there is no state to resynchronise.
+  * The participant token is persisted in the browser and re-presented on join, which restores identity and `MyAnswers`.
+  * Answers are idempotent upserts keyed by participant, so retries are safe. The server answers `busy` with `Retry-After` instead of failing silently.
+  * The web app is small, with self-hosted fonts and no third-party requests.
+* **Verification:** resilience tests (stream closed mid-session, re-join with an old token, retried answers); frontend unit tests of the reconnect and retry logic.
 
-## ASR scenarios
+## ASR-3 Single source of truth
 
-### ASR-1 Burst load
-- **Stimulus:** the presenter advances; 2,000 participants vote within ~2 s.
-- **Environment:** single instance, SQLite (WAL), 2 vCPU.
-- **Response:** every vote accepted or rejected with a clear status; big screen updates smoothly.
-- **Measure:** vote request p99 < 100 ms; result latency on screen ≤ broadcast interval + 100 ms; zero lost votes.
-- **Decisions:** in-memory Room per session; **server-side aggregation**; coalesced snapshot broadcast every `live.broadcast_interval` (250 ms) instead of per vote; write-behind batch writer (one transaction per 200 ms); audience snapshots only change when state changes (votes do not fan out to 2,000 phones unless results are visible to them).
-- **Verification:** `plenum-loadtest` (measured: 6,000 votes, 0 errors, p99 5 ms); concurrency tests with exact tallies under `-race`.
+* **Requirement:** the presentation's current state has exactly one authoritative copy, so a newly joined participant immediately sees the right question.
+* **Decision:** one `live.Session` per presentation in the server process. Presenter commands mutate it, and its state is persisted (`live_state`) for restart recovery.
+* **Verification:** a late-join test asserts that the first frame shows the current slide; a restart test reloads state and results from the database.
 
-### ASR-2 Unstable networks
-- **Stimulus:** a participant's wifi drops for 20 s, during which they vote.
-- **Response:** the vote is delivered when the connection returns; the UI shows it as registered; no double vote.
-- **Decisions:** SSE with client backoff + jitter and polling fallback; full idempotent snapshots (a missed message heals with the next one); offline answer queue on the device; `GET /join/{code}/me` restores answered state; server-side one-answer rules make retries safe.
-- **Verification:** resilience tests (reconnect receives current snapshot), slow-consumer drop tests.
+## ASR-4 Latency budget
 
-### ASR-3 Single source of truth
-- **Stimulus:** a participant joins mid-session or reloads.
-- **Response:** sees the current question within one round-trip.
-- **Decisions:** presenter-controlled `State` lives in the Room, is persisted on every change and sent in full on subscribe; versioned saves prevent stale writes; rooms are rebuilt from the database after a restart.
-- **Verification:** restart/reload tests in `internal/live`.
+| Path | Target (p95, single node) |
+|---|---|
+| Answer → acknowledged | < 50 ms |
+| Answer → visible on the big screen | ≤ 1 broadcast interval + network (≈ 300–500 ms) |
+| Presenter "next" → phones updated | ≤ 1 interval |
 
-### ASR-4 Frictionless participation
-- **Stimulus:** a first-time participant scans the QR code.
-- **Response:** answers within 10 s with one tap; confirmation shown.
-- **Decisions:** no accounts for participants ever; anonymous device token issued silently; one question per screen; single-choice votes submit on tap; code-split bundle so presenter/admin code is not downloaded by phones.
+* **Verification:** HTTP latency histogram; load test report.
 
-### ASR-5 Least privilege on the host
-- **Stimulus:** remote code execution in a dependency.
-- **Response:** attacker cannot exec programs, read outside config/data, load modules, ptrace or escalate.
-- **Decisions:** in-process sandbox after binding sockets (privilege drop → no_new_privs → capabilities → Landlock → seccomp); systemd sandboxing; AppArmor and SELinux policies; distroless non-root container with seccomp allowlist; pure-Go SQLite (no cgo) to enable static binaries and all-thread syscalls.
-- **Verification:** child-process tests that the filters are active (exec denied, paths blocked).
+## ASR-5 Availability during a session
 
-### ASR-6 Identity, access, accountability
-- **Decisions:** RBAC with permissions (not role checks) in handlers; OIDC with PKCE/nonce; TOTP MFA required per role; CSRF synchronizer tokens; hash-chained audit log with verification API/CLI.
-- **Verification:** security test suite (authz matrix, IDOR, CSRF, MFA replay, lockout).
+* **Requirement:** a database hiccup must not end a live session.
+* **Decision:** the session is served from memory, and writes queue up to 65 536 operations. When the queue is full, Plenum refuses answers explicitly (`busy`). `/readyz` reflects the database state. Shutdown is graceful: streams end, then the queue is flushed and state saved.
+* **Verification:** resilience tests with a failing store (writes fail and are counted, the session keeps serving); shutdown flush test.
 
-### ASR-7 Privacy and residency
-- **Decisions:** self-hosted only (data never leaves the customer's infrastructure); participants stored as random IDs and hashed tokens — no IP addresses, no user agents, no names unless the presenter asks for nicknames; exports use pseudonyms; retention jobs (`live.results_retention`, `audit.retention`).
+## ASR-6 Security by default
 
-### ASR-8 Accessibility
-- **Decisions:** semantic HTML and native controls, visible focus, 44 px targets, screen-reader alternatives for every chart, keyboard alternatives for drag-and-drop ranking, `prefers-reduced-motion` and an account-level reduce-motion switch, theme contrast validated in tests and warned about in the designer.
+* **Requirement:** safe to expose on the Internet. Hardening as required by the brief: SELinux, AppArmor, seccomp, Landlock, capabilities, systemd, defensive programming.
+* **Decision:** layered controls (see [SECURITY.md](SECURITY.md)): in-process sandbox after bind, a hardened systemd unit, MAC profiles, RBAC, MFA, OIDC, audit, strict CSP, strict input handling.
+* **Verification:**
+  * security test cases (CSRF, IDOR, authz matrix, CSP headers, injection, upload validation, formula injection, token forgery, replay);
+  * sandbox subprocess tests asserting that `execve` and out-of-policy file access fail;
+  * `systemd-analyze security`.
 
-### ASR-9 Portability
-- **Decisions:** `database/sql` with a dialect layer (placeholder rebinding, DDL type tokens); SQL kept portable; Linux-specific hardening behind build tags with macOS no-ops.
+## ASR-7 Privacy and GDPR
 
-### ASR-10 Integrity of what appears on the big screen
-- **Decisions:** profanity masking on word clouds, open answers, Q&A and nicknames; optional pre-moderation of Q&A; reset and hide controls; per-IP and per-participant rate limits; join flood limits.
+* **Requirement:** data minimisation, retention, a processor agreement, data residency (EU/Sweden).
+* **Decision:** no participant personal data (not even IP addresses) is persisted; pseudonymous exports; configurable retention purge; erase-results; fully self-hostable with no outbound calls except the database and IdP.
+* **Verification:** tests that participants' tables hold no IP or user-agent columns, that the purge deletes old rows, and that exports contain pseudonyms only.
 
-### ASR-11 Testability
-- **Decisions:** pure packages (`slides`, `export`, `audit`) separated from I/O; deterministic generators and layouts; injectable clocks in rate limiters; coverage gate in `make coverage`.
+## ASR-8 Accessibility
 
-### ASR-12 Operability
-- **Decisions:** one static binary with embedded UI; YAML config with strict unknown-key detection and `config check`; health/readiness/metrics/overview endpoints; structured JSON logs.
+* **Requirement:** WCAG 2.1 AA, which public procurement in Sweden often requires (DOS-lagen / EN 301 549).
+* **Decisions:**
+  * All 22 themes are machine-checked for contrast: text 4.5:1 and non-text 3:1.
+  * Semantic HTML, keyboard operation, focus visibility and ARIA live regions for results and confirmations.
+  * `prefers-reduced-motion` is respected, and touch targets are at least 44 px.
+  * A high-contrast theme and the Atkinson Hyperlegible font are available.
+* **Verification:** `internal/theme` contrast tests; frontend a11y checks; manual audit (see the [roadmap](ROADMAP.md)).
 
-### ASR-13 Brandability without CSS injection
-- **Decisions:** themes are data, not CSS: every value validated against allow-lists (hex colours, font-name charset, uploaded-asset or plain https URLs) and applied as CSS custom properties.
+## ASR-9 Internationalisation
 
-## Architecture decision records
+* **Requirement:** English, Swedish, Norwegian, Danish and Finnish.
+* **Decision:** UI strings live in per-language JSON catalogues with identical keys. Generated questions are phrased per language. The profanity filter and stop-word lists cover all five languages. Nordic characters are kept when folding text, and CSV exports carry a byte order mark so Excel shows them correctly.
+* **Verification:** a key-parity test across catalogues; encoding tests (å ä ö æ ø, emoji, combining marks).
 
-| ADR | Decision | Alternatives considered | Rationale |
-|---|---|---|---|
-| ADR-1 | Go + embedded Svelte 5 SPA | Node/Next.js, Elixir/Phoenix | Single static binary, small memory, strong stdlib HTTP; Svelte gives fine-grained reactivity and transitions with a small runtime |
-| ADR-2 | Server-Sent Events + REST POST | WebSockets | Works through strict proxies, automatic browser reconnect, one-way fan-out is all we need; POSTs get normal HTTP rate limiting and status codes |
-| ADR-3 | Full snapshots, coalesced | Event deltas per vote | Idempotent, self-healing after drops/reconnects; bounded message rate independent of vote rate |
-| ADR-4 | In-memory Room + write-behind batches | Write-through per vote | Absorbs bursts (one fsync per batch); trade-off: ≤ 200 ms of votes at risk on a crash |
-| ADR-5 | Pure-Go SQLite (modernc) | mattn/go-sqlite3 (cgo) | No cgo: static builds, cross-compilation to macOS, `AllThreadsSyscall` for capability dropping |
-| ADR-6 | Hash-chained audit table | External log only | Tamper evidence inside the same trust domain; verifiable via API/CLI; can also stream to stdout/SIEM |
-| ADR-7 | Deterministic heuristic generators | LLM-only | Offline, private, testable; LLMs become an opt-in provider later (roadmap) |
-| ADR-8 | Numeric join codes, 6 digits | Words, longer codes | Fast to type on phones and read from the back row; guessing mitigated by rate limits and short session lifetime |
-| ADR-9 | Container-query units on the slide stage | Viewport units, JS scaling | Same markup renders projector, preview and thumbnail; thumbnails are 1280×720 scaled for fidelity |
+## ASR-10 Portability
 
-## Trade-offs and sensitivity points
+* **Requirement:** the target is Linux; development must work on macOS.
+* **Decision:** pure Go with `CGO_ENABLED=0` (including the SQLite driver). Linux-specific hardening sits behind build tags with a no-op on other platforms, where `required` fails closed.
+* **Verification:** CI builds for linux/amd64, linux/arm64 and darwin.
 
-- **No-login voting vs. ballot stuffing (SE-10):** device token + cookie + per-IP rate limits stop casual double voting and naive scripts; a determined attacker with many IPs can still add votes. Mitigations on the roadmap: proof-of-work joins, presenter-side anomaly alerts. Organisations that need one-person-one-vote should use SSO-protected sessions (roadmap).
-- **Broadcast interval:** lower = livelier, higher = cheaper. 250 ms keeps perceived latency low while capping message rate at 4/s per stream.
-- **Per-IP limits vs. NAT:** whole classrooms share one IP; `live.max_streams_per_ip` and `limits.join_per_minute` must be raised for large venues behind one NAT, and `server.trusted_proxies` configured behind proxies.
-- **Single instance:** simple and fast; scaling out needs pub/sub and room ownership (release 0.3).
+## ASR-11 Database portability
+
+* **Requirement:** SQLite, MariaDB and PostgreSQL.
+* **Decision:** one schema with dialect type tokens, `?` placeholders rebound for PostgreSQL, dialect-specific upserts, timestamps as Unix milliseconds, documents as JSON text.
+* **Verification:** the store test suite runs on SQLite always, and on PostgreSQL and MariaDB when `PLENUM_TEST_POSTGRES_DSN` / `PLENUM_TEST_MYSQL_DSN` are set (in CI they are).
+
+## ASR-12 Operability
+
+* **Requirement:** health, monitoring and overview APIs; audit trails; simple configuration.
+* **Decision:**
+  * `/healthz`, `/readyz` and `/metrics` (Prometheus), plus the admin overview API.
+  * Structured JSON logs with request IDs.
+  * A single YAML file that rejects unknown keys and supports secrets from files.
+  * `plenum config check`, `plenum healthcheck` and systemd notify.
+* **Verification:** tests for config validation, health endpoints and the metrics format.
+
+## ASR-13 Ease of use (product quality attribute)
+
+* **Requirement:** a participant can vote in under 10 seconds, and a presenter can go from an empty presentation to the first question in under a minute.
+* **Decisions:**
+  * no participant login;
+  * numeric codes that tolerate spaces and hyphens, plus a QR code;
+  * a starter question in every new presentation;
+  * templates;
+  * sensible defaults.
+* **Verification:** end-to-end UI tests of the join → vote flow; usability sessions.

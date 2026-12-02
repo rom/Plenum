@@ -1,0 +1,23 @@
+# One question per supported language (no, da, fi) — a multilingual demo.
+title: Nordisk / Pohjoismainen
+settings:
+  theme: winter
+  language: nb
+slides:
+  - type: multiple_choice
+    title: Hvilken årstid liker du best? (norsk)
+    options:
+      - label: Vår
+      - label: Sommer
+      - label: Høst
+      - label: Vinter
+  - type: word_cloud
+    title: Hvad forbinder du med hygge? (dansk)
+  - type: scale
+    title: Kuinka paljon pidät saunasta? (suomi)
+    scale_min: 1
+    scale_max: 5
+    min_label: En yhtään
+    max_label: Todella paljon
+    options:
+      - label: Sauna

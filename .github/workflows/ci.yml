@@ -2,9 +2,8 @@ name: CI
 
 on:
   push:
-    branches: [rom]
+    branches: [main, master]
   pull_request:
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -15,39 +14,76 @@ concurrency:
 
 jobs:
   go:
-    name: Go (lint, race tests, coverage ≥ 90%)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    name: Go (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-          cache: true
       - name: gofmt
         run: |
-          unformatted=$(gofmt -l $(git ls-files '*.go'))
-          if [ -n "$unformatted" ]; then echo "gofmt needed:"; echo "$unformatted"; exit 1; fi
+          out=$(gofmt -l cmd internal examples web/embed.go)
+          if [ -n "$out" ]; then echo "gofmt needed:"; echo "$out"; exit 1; fi
       - name: go vet
         run: go vet ./...
-      - name: Tests (race detector)
-        run: CGO_ENABLED=1 go test -race -count=1 ./...
-      - name: Coverage gate
-        run: ./scripts/coverage.sh 90
-      - name: Upload coverage report
-        if: always()
-        uses: actions/upload-artifact@v4
+      - name: Build (CGO disabled, static)
+        run: CGO_ENABLED=0 go build -trimpath ./...
+      - name: Tests with race detector
+        run: go test -race -count=1 ./...
+      - name: Coverage floor (90%)
+        run: scripts/coverage.sh
+      - name: Validate sample configurations
+        run: |
+          CGO_ENABLED=0 go build -o plenum ./cmd/plenum
+          for f in config/*.yaml; do ./plenum config check -config "$f"; done
+      - uses: actions/upload-artifact@v4
+        if: matrix.os == 'ubuntu-latest'
         with:
           name: coverage
-          path: |
-            coverage.out
-            coverage.html
-          if-no-files-found: ignore
+          path: coverage.html
+
+  databases:
+    name: Store tests on PostgreSQL and MariaDB
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: plenum
+          POSTGRES_PASSWORD: plenum
+          POSTGRES_DB: plenum
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U plenum" --health-interval 5s --health-timeout 3s --health-retries 20
+      mariadb:
+        image: mariadb:11
+        env:
+          MARIADB_USER: plenum
+          MARIADB_PASSWORD: plenum
+          MARIADB_DATABASE: plenum
+          MARIADB_ROOT_PASSWORD: root
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 5s --health-timeout 3s --health-retries 30
+    env:
+      PLENUM_TEST_POSTGRES_DSN: postgres://plenum:plenum@localhost:5432/plenum?sslmode=disable
+      PLENUM_TEST_MYSQL_DSN: plenum:plenum@tcp(localhost:3306)/plenum
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Store and server tests against real databases
+        run: go test -count=1 ./internal/store/... ./internal/server/... ./internal/live/...
 
   web:
-    name: Web (unit tests, type check, build)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    name: Web app
+    runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: web
@@ -59,62 +95,45 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci --no-audit --no-fund
-      - name: Unit tests
-        run: npx vitest run
       - name: Type check
-        run: npx svelte-check --tsconfig ./tsconfig.json
+        run: npm run check
+      - name: Unit tests with coverage thresholds (90%)
+        run: npm run coverage
       - name: Build
-        run: npx vite build
-      - name: Embedded UI is up to date
-        working-directory: .
-        run: |
-          if [ -n "$(git status --porcelain internal/webui/dist)" ]; then
-            echo "internal/webui/dist is stale; run 'make web' and commit the result:"
-            git status --porcelain internal/webui/dist
-            exit 1
-          fi
+        run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          path: web/dist
 
-  build:
-    name: Build (Linux + macOS, amd64 + arm64)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
+  docker:
+    name: Container image
+    runs-on: ubuntu-latest
+    needs: [go, web]
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: docker/setup-buildx-action@v3
+      - name: Build
+        uses: docker/build-push-action@v6
         with:
-          go-version-file: go.mod
-          cache: true
-      - name: Cross-compile
-        env:
-          CGO_ENABLED: "0"
-        run: |
-          for t in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do
-            GOOS=${t%/*} GOARCH=${t#*/} go vet ./...
-            GOOS=${t%/*} GOARCH=${t#*/} go build -trimpath -o /dev/null ./cmd/plenum
-            echo "built $t"
-          done
-      - name: Sample configs are valid
-        env:
-          PLENUM_ADMIN_PASSWORD: ci-placeholder
-          PLENUM_DB_DSN: postgres://ci@localhost/ci
-          PLENUM_DB_PASSWORD: ci
-        run: |
-          go build -o plenum ./cmd/plenum
-          for f in config/plenum.yaml config/plenum.mariadb.yaml config/plenum.docker.yaml; do
-            ./plenum config check -config "$f"
-          done
+          context: .
+          file: deploy/docker/Dockerfile
+          push: false
+          tags: plenum:ci
+          build-args: VERSION=${{ github.sha }}
 
   security:
-    name: Security scan (govulncheck)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    name: govulncheck
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-          cache: true
       - name: govulncheck
-        env:
-          GOTOOLCHAIN: auto # govulncheck may require a newer patch release than go.mod
-        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          govulncheck ./...
+      - name: npm audit (production dependencies)
+        working-directory: web
+        run: npm audit --omit=dev --audit-level=high

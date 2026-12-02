@@ -1,41 +1,55 @@
-// Deterministic sample results for editor previews ("Show sample results").
-export function sampleResults(type: string, c: any): any {
-  const seq = (i: number) => [12, 7, 18, 4, 9, 14, 3, 11][i % 8];
-  switch (type) {
+// Deterministic sample results so editor previews show what a chart will
+// look like before anyone has answered.
+import type { Results, Slide } from './types';
+import { hash } from './wordcloud';
+
+const sampleWords = ['inspiring', 'teamwork', 'growth', 'clarity', 'fun', 'focus', 'energy', 'trust', 'speed', 'quality', 'learning', 'balance'];
+
+export function sampleResults(s: Slide): Results {
+  const seed = hash(s.id || s.title || 'x');
+  const n = (i: number, max = 20) => 1 + ((seed >>> (i % 24)) + i * 7) % max;
+  const base: Results = { slide_id: s.id, type: s.type, round: 0, respondents: 24 };
+  const opts = s.options ?? [];
+  switch (s.type) {
     case 'multiple_choice':
     case 'quiz': {
-      const options = (c.options || []).map((o: any, i: number) => ({ ...o, count: seq(i) }));
-      return { type, options, respondents: options.reduce((a: number, o: any) => a + o.count, 0) };
+      const counts = opts.map((_, i) => n(i));
+      const total = counts.reduce((a, b) => a + b, 0) || 1;
+      return {
+        ...base,
+        respondents: total,
+        options: opts.map((o, i) => ({ id: o.id, label: o.label || '…', count: counts[i], percent: Math.round((counts[i] / total) * 1000) / 10, correct: s.correct?.includes(o.id) })),
+      };
     }
-    case 'word_cloud': {
-      const w = ['inspiring', 'energy', 'teamwork', 'focus', 'fun', 'clarity', 'growth', 'together', 'ideas', 'coffee', 'learning', 'curious', 'calm', 'bold', 'trust'];
-      return { type, words: w.map((text, i) => ({ text, count: 16 - i })), respondents: 40 };
+    case 'word_cloud':
+      return { ...base, words: sampleWords.map((w, i) => ({ text: w, count: n(i, 12) })).sort((a, b) => b.count - a.count) };
+    case 'open_text':
+      return {
+        ...base,
+        entries: ['Great session!', 'More time for questions, please.', 'Loved the examples.', 'Can we get the slides afterwards?'].map((b, i) => ({ id: 'e' + i, body: b, created_at: 0, status: 'visible' })),
+      };
+    case 'scale': {
+      const span = (s.scale_max ?? 5) - (s.scale_min ?? 1) + 1;
+      return {
+        ...base,
+        statements: opts.map((o, i) => {
+          const hist = Array.from({ length: span }, (_, k) => n(i * 3 + k, 9));
+          const cnt = hist.reduce((a, b) => a + b, 0);
+          const sum = hist.reduce((a, b, k) => a + b * ((s.scale_min ?? 1) + k), 0);
+          return { id: o.id, label: o.label || '…', count: cnt, average: Math.round((sum / cnt) * 10) / 10, histogram: hist };
+        }),
+      };
     }
-    case 'open_ended':
-      return { type, respondents: 4, texts: ['More hands-on exercises, please!', 'Great pace and clear examples.', 'Could we get the slides afterwards?', 'Loved the group discussion 💡'].map((text, i) => ({ id: String(i), text, ts: i })) };
-    case 'scales': {
-      const span = (c.max ?? 5) - (c.min ?? 1) + 1;
-      return { type, respondents: 20, scales: (c.statements || []).map((s: any, i: number) => {
-        const dist = Array.from({ length: span }, (_, k) => ((k + i) * 7) % 9);
-        const n = dist.reduce((a, b) => a + b, 0) || 1;
-        const avg = dist.reduce((a, d, k) => a + d * ((c.min ?? 1) + k), 0) / n;
-        return { ...s, n, avg: Math.round(avg * 10) / 10, dist };
-      }) };
-    }
-    case 'ranking': {
-      const n = (c.items || []).length;
-      return { type, respondents: 15, ranking: (c.items || []).map((it: any, i: number) => ({ ...it, score: Math.max(0.5, n - i * 0.7), avg_pos: i + 1, firsts: n - i })) };
-    }
-    case 'form':
-      return { type, responses: 12, respondents: 12, field_stats: Object.fromEntries((c.fields || []).filter((f: any) => f.options?.length).map((f: any) => [f.id, Object.fromEntries(f.options.map((o: string, i: number) => [o, seq(i)]))])), rows: [] };
+    case 'ranking':
+      return {
+        ...base,
+        ranking: opts
+          .map((o, i) => ({ id: o.id, label: o.label || '…', score: n(i, 40) / 10, avg_position: 1 + (i % opts.length), count: 24 }))
+          .sort((a, b) => b.score - a.score),
+      };
     case 'leaderboard':
-      return { type, leaderboard: ['Nova', 'Pixel', 'Echo', 'Maple', 'Zed'].map((nickname, i) => ({ nickname, points: 4200 - i * 650, correct: 4 - Math.floor(i / 2), rank: i + 1 })) };
+      return { ...base, leaderboard: ['Swift Otter', 'Brave Lynx', 'Calm Puffin', 'Lucky Moose', 'Witty Fox'].map((nm, i) => ({ rank: i + 1, nickname: nm, score: 4200 - i * 650 })) };
+    default:
+      return base;
   }
-  return null;
 }
-
-export const sampleQuestions = [
-  { id: 'q1', text: 'How will this affect our roadmap?', status: 'approved', upvotes: 14 },
-  { id: 'q2', text: 'Can we get the recording afterwards?', status: 'approved', upvotes: 9 },
-  { id: 'q3', text: 'What does success look like in 6 months?', status: 'answered', upvotes: 6 },
-];

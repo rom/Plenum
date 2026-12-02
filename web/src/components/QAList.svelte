@@ -1,0 +1,74 @@
+<script lang="ts">
+  import { flip } from 'svelte/animate';
+  import type { QuestionView } from '../lib/types';
+  import Icon from './Icon.svelte';
+  import { t } from '../state/i18n.svelte';
+
+  let {
+    questions,
+    myVotes,
+    onvote,
+    moderate,
+    size = 'md',
+    max = 100,
+  }: {
+    questions: QuestionView[];
+    myVotes?: Set<string>;
+    onvote?: (id: string, on: boolean) => void;
+    moderate?: (id: string, action: string) => void;
+    size?: string;
+    max?: number;
+  } = $props();
+</script>
+
+{#if questions.length === 0}
+  <p class="empty muted">{t('part.noQuestions')}</p>
+{:else}
+  <ul class="qa {size}">
+    {#each questions.slice(0, max) as q (q.id)}
+      <li animate:flip={{ duration: 500 }} class:answered={q.status === 'answered'} class:pending={q.status === 'pending'} class:hidden={q.status === 'hidden'}>
+        {#if onvote}
+          {@const on = myVotes?.has(q.id) ?? false}
+          <button class="vote" class:on type="button" aria-pressed={on} aria-label="{on ? t('part.removeUpvote') : t('part.upvote')} ({q.votes})" onclick={() => onvote?.(q.id, !on)}>
+            <Icon name="thumbs-up" size={20} /><span>{q.votes}</span>
+          </button>
+        {:else}
+          <div class="vote static" aria-label="{q.votes} {t('a11y.votes')}"><Icon name="thumbs-up" size={18} /><span>{q.votes}</span></div>
+        {/if}
+        <div class="body">
+          <p>{q.body}</p>
+          <div class="meta">
+            {#if q.nickname}<span>{q.nickname}</span>{/if}
+            {#if q.status === 'answered'}<span class="pill ok">{t('part.answeredQ')}</span>{/if}
+            {#if q.status === 'pending'}<span class="pill">{t('present.pending')}</span>{/if}
+          </div>
+          {#if moderate}
+            <div class="row mod">
+              {#if q.status !== 'visible'}<button class="btn sm" type="button" onclick={() => moderate?.(q.id, 'visible')}>{q.status === 'pending' ? t('present.approve') : t('present.show')}</button>{/if}
+              {#if q.status !== 'answered'}<button class="btn sm" type="button" onclick={() => moderate?.(q.id, 'answered')}><Icon name="check" size={16} />{t('present.markAnswered')}</button>{/if}
+              {#if q.status !== 'hidden'}<button class="btn sm" type="button" onclick={() => moderate?.(q.id, 'hidden')}><Icon name="eye-off" size={16} />{t('present.hide')}</button>{/if}
+              <button class="btn sm danger icon" type="button" aria-label={t('present.deleteQuestion')} onclick={() => moderate?.(q.id, 'delete')}><Icon name="trash" size={16} /></button>
+            </div>
+          {/if}
+        </div>
+      </li>
+    {/each}
+  </ul>
+{/if}
+
+<style>
+  .qa { --fs: 1rem; list-style: none; margin: 0; padding: 0; display: grid; gap: 0.7em; font-size: var(--fs); }
+  .qa.lg { --fs: var(--stage-fs, clamp(1rem, 1.8vw, 2rem)); }
+  li { display: grid; grid-template-columns: auto 1fr; gap: 0.9em; align-items: start; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.8em 1em; box-shadow: var(--shadow); }
+  li.answered { opacity: 0.6; }
+  li.pending { border-style: dashed; }
+  li.hidden { opacity: 0.45; }
+  .vote { display: grid; justify-items: center; gap: 0.1em; min-width: 3.2em; min-height: 3.2em; padding: 0.35em; border-radius: var(--radius-sm); border: 1.5px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; font-weight: 800; cursor: pointer; }
+  .vote.on { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+  .vote:not(.static):active { transform: scale(0.94); }
+  .vote.static { cursor: default; }
+  .body p { margin: 0; font-weight: 600; overflow-wrap: anywhere; white-space: pre-line; }
+  .meta { display: flex; gap: 0.6em; color: var(--muted); font-size: 0.85em; margin-top: 0.25em; }
+  .mod { margin-top: 0.5em; }
+  .empty { text-align: center; padding: 2em 1em; }
+</style>

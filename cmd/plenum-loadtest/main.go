@@ -1,13 +1,11 @@
-// Command plenum-loadtest simulates thousands of phones joining a live
-// session, holding an SSE stream open and voting the moment the presenter
-// changes question — the load peak described in docs/REQUIREMENTS.md (TE-7).
+// Command plenum-loadtest simulates many participants joining a running
+// presentation, keeping a realtime stream open and voting on every new
+// question, and reports latency percentiles. Optionally it also acts as the
+// presenter and advances slides, measuring how fast a slide change reaches
+// every phone.
 //
-//	plenum-loadtest -url http://127.0.0.1:8080 -code 123456 -clients 2000 -ramp 10s
-//
-// The presenter (a human, or -presenter-* flags) moves to an interactive
-// slide; each client votes as soon as its stream shows a new question.
-// Reports join latency, time-to-first-snapshot, vote latency percentiles and
-// error counts.
+//	plenum-loadtest -url http://localhost:8080 -code 123456 -participants 2000
+//	plenum-loadtest -code 123456 -admin-email admin@localhost -presentation <id> -advance 8s
 package main
 
 import (
@@ -20,257 +18,502 @@ import (
 	"fmt"
 	"io"
 	"math/rand/v2"
+	"net"
 	"net/http"
+	"net/http/cookiejar"
 	"os"
 	"os/signal"
+	"runtime"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 )
 
+type option struct {
+	ID string `json:"id"`
+}
+
+type slide struct {
+	ID         string   `json:"id"`
+	Type       string   `json:"type"`
+	Options    []option `json:"options"`
+	MaxChoices int      `json:"max_choices"`
+	ScaleMin   int      `json:"scale_min"`
+	ScaleMax   int      `json:"scale_max"`
+	MaxEntries int      `json:"max_entries"`
+	Round      int      `json:"round"`
+}
+
+type frame struct {
+	Type   string  `json:"type"`
+	Active bool    `json:"active"`
+	Locked bool    `json:"locked"`
+	Slide  *slide  `json:"slide"`
+	Slides []slide `json:"slides"`
+}
+
+type recorder struct {
+	mu   sync.Mutex
+	vals []time.Duration
+}
+
+func (r *recorder) add(d time.Duration) { r.mu.Lock(); r.vals = append(r.vals, d); r.mu.Unlock() }
+
+func (r *recorder) summary() string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if len(r.vals) == 0 {
+		return "n=0"
+	}
+	v := append([]time.Duration(nil), r.vals...)
+	sort.Slice(v, func(i, j int) bool { return v[i] < v[j] })
+	p := func(q float64) time.Duration {
+		return v[min(len(v)-1, int(q*float64(len(v))))].Round(100 * time.Microsecond)
+	}
+	return fmt.Sprintf("n=%d p50=%v p95=%v p99=%v max=%v", len(v), p(0.50), p(0.95), p(0.99), v[len(v)-1].Round(100*time.Microsecond))
+}
+
 type stats struct {
-	mu        sync.Mutex
-	join      []time.Duration
-	firstSnap []time.Duration
-	vote      []time.Duration
-	reaction  []time.Duration // slide change seen → vote accepted
-	errs      map[string]int
-	joined    atomic.Int64
-	streaming atomic.Int64
-	votes     atomic.Int64
-	snapshots atomic.Int64
+	join, vote, propagate recorder
+	frames, votesOK       atomic.Int64
+	streams, joined       atomic.Int64
+	mu                    sync.Mutex
+	errs                  map[string]int
 }
 
-func (s *stats) add(dst *[]time.Duration, d time.Duration) {
-	s.mu.Lock()
-	*dst = append(*dst, d)
-	s.mu.Unlock()
-}
-
-func (s *stats) fail(kind string) {
+func (s *stats) err(kind string) {
 	s.mu.Lock()
 	s.errs[kind]++
 	s.mu.Unlock()
 }
 
-func pct(d []time.Duration, p float64) time.Duration {
-	if len(d) == 0 {
-		return 0
-	}
-	c := append([]time.Duration(nil), d...)
-	sort.Slice(c, func(i, j int) bool { return c[i] < c[j] })
-	return c[min(len(c)-1, int(float64(len(c))*p))]
+type cfg struct {
+	base         string
+	code         string
+	participants int
+	ramp         time.Duration
+	voteDelay    time.Duration
+	duration     time.Duration
+	adminEmail   string
+	adminPass    string
+	presID       string
+	advance      time.Duration
 }
 
-type snapshot struct {
-	Status string `json:"status"`
-	Slide  *struct {
-		ID     string `json:"id"`
-		Type   string `json:"type"`
-		Config struct {
-			Options    []struct{ ID string } `json:"options"`
-			Statements []struct{ ID string } `json:"statements"`
-			Items      []struct{ ID string } `json:"items"`
-			Min        int                   `json:"min"`
-			Max        int                   `json:"max"`
-		} `json:"config"`
-	} `json:"slide"`
-	Locked bool `json:"locked"`
-}
+var words = []string{"energy", "focus", "fun", "growth", "calm", "busy", "curious", "teamwork", "coffee", "sunny"}
 
-func payloadFor(s *snapshot, r *rand.Rand) (any, bool) {
-	c := s.Slide.Config
-	switch s.Slide.Type {
+// answer builds a random valid answer for a slide.
+func answer(s *slide, r *rand.Rand) map[string]any {
+	switch s.Type {
 	case "multiple_choice", "quiz":
-		if len(c.Options) == 0 {
-			return nil, false
+		if len(s.Options) == 0 {
+			return nil
 		}
-		return map[string]any{"choices": []string{c.Options[r.IntN(len(c.Options))].ID}}, true
-	case "word_cloud":
-		words := []string{"energy", "focus", "fika", "growth", "teamwork", "clarity", "fun", "lagom"}
-		return map[string]any{"words": []string{words[r.IntN(len(words))]}}, true
-	case "open_ended":
-		return map[string]any{"text": fmt.Sprintf("load test answer %d", r.IntN(1000))}, true
-	case "scales":
-		rt := map[string]int{}
-		for _, st := range c.Statements {
-			rt[st.ID] = c.Min + r.IntN(c.Max-c.Min+1)
-		}
-		return map[string]any{"ratings": rt}, len(rt) > 0
+		return map[string]any{"choices": []string{s.Options[r.IntN(len(s.Options))].ID}}
 	case "ranking":
-		ids := make([]string, len(c.Items))
-		for i, it := range c.Items {
-			ids[i] = it.ID
+		ids := make([]string, len(s.Options))
+		for i, o := range s.Options {
+			ids[i] = o.ID
 		}
 		r.Shuffle(len(ids), func(i, j int) { ids[i], ids[j] = ids[j], ids[i] })
-		return map[string]any{"order": ids}, len(ids) > 0
+		return map[string]any{"order": ids}
+	case "scale":
+		sc := map[string]int{}
+		for _, o := range s.Options {
+			sc[o.ID] = s.ScaleMin + r.IntN(s.ScaleMax-s.ScaleMin+1)
+		}
+		return map[string]any{"scores": sc}
+	case "word_cloud":
+		return map[string]any{"words": []string{words[r.IntN(len(words))]}}
+	case "open_text":
+		return map[string]any{"text": "Load test answer " + strconv.Itoa(r.IntN(1000))}
 	}
-	return nil, false
+	return nil
 }
 
-func client(ctx context.Context, hc *http.Client, base, code string, id int, st *stats) {
-	r := rand.New(rand.NewPCG(uint64(id), 42))
-	t0 := time.Now()
-	req, _ := http.NewRequestWithContext(ctx, "POST", base+"/api/v1/join/"+code, strings.NewReader(`{}`))
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("X-Forwarded-For", fmt.Sprintf("10.%d.%d.%d", id>>16&255, id>>8&255, id&255))
-	res, err := hc.Do(req)
-	if err != nil {
-		st.fail("join:" + errKind(err))
-		return
+func retryAfter(resp *http.Response) time.Duration {
+	if s, err := strconv.Atoi(resp.Header.Get("Retry-After")); err == nil && s > 0 {
+		return time.Duration(s) * time.Second
 	}
-	var j struct{ Token string }
-	_ = json.NewDecoder(res.Body).Decode(&j)
-	res.Body.Close()
-	if res.StatusCode != 200 || j.Token == "" {
-		st.fail(fmt.Sprintf("join:http%d", res.StatusCode))
-		return
-	}
-	st.add(&st.join, time.Since(t0))
-	st.joined.Add(1)
+	return time.Second
+}
 
-	voted := map[string]bool{}
-	for ctx.Err() == nil {
-		t1 := time.Now()
-		sreq, _ := http.NewRequestWithContext(ctx, "GET", base+"/api/v1/join/"+code+"/stream", nil)
-		sres, err := hc.Do(sreq)
+type participant struct {
+	c     *cfg
+	st    *stats
+	http  *http.Client
+	sse   *http.Client
+	token string
+	rng   *rand.Rand
+	seen  map[string]bool
+	marks *marks
+}
+
+// marks records when the presenter advanced, keyed by the new slide id.
+type marks struct {
+	mu sync.Mutex
+	at map[string]time.Time
+}
+
+func (m *marks) get(id string) (time.Time, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	t, ok := m.at[id]
+	return t, ok
+}
+
+func (p *participant) join(ctx context.Context) error {
+	body, _ := json.Marshal(map[string]string{"code": p.c.code})
+	for attempt := 0; attempt < 20; attempt++ {
+		start := time.Now()
+		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, p.c.base+"/api/v1/join", bytes.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := p.http.Do(req)
 		if err != nil {
-			if ctx.Err() == nil {
-				st.fail("stream:" + errKind(err))
-				time.Sleep(time.Second)
+			p.st.err("join_net")
+			if ctx.Err() != nil {
+				return err
 			}
-			continue
-		}
-		if sres.StatusCode != 200 {
-			st.fail(fmt.Sprintf("stream:http%d", sres.StatusCode))
-			sres.Body.Close()
 			time.Sleep(time.Second)
 			continue
 		}
-		st.streaming.Add(1)
-		first := true
-		sc := bufio.NewScanner(sres.Body)
-		sc.Buffer(make([]byte, 64<<10), 4<<20)
-		for sc.Scan() {
-			line := sc.Text()
-			if !strings.HasPrefix(line, "data: ") {
-				continue
+		data, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		switch {
+		case resp.StatusCode == http.StatusOK:
+			var j struct {
+				Token string `json:"token"`
 			}
-			st.snapshots.Add(1)
-			if first {
-				st.add(&st.firstSnap, time.Since(t1))
-				first = false
+			if err := json.Unmarshal(data, &j); err != nil || j.Token == "" {
+				p.st.err("join_body")
+				return errors.New("bad join response")
 			}
-			var s snapshot
-			if json.Unmarshal([]byte(line[6:]), &s) != nil || s.Status == "ended" {
-				continue
-			}
-			if s.Slide == nil || s.Locked || voted[s.Slide.ID] {
-				continue
-			}
-			p, ok := payloadFor(&s, r)
-			if !ok {
-				continue
-			}
-			voted[s.Slide.ID] = true
-			seen := time.Now()
-			// Humans need a moment; spread votes over ~2 s like a real room.
-			go func(slideID string, p any) {
-				time.Sleep(time.Duration(r.IntN(2000)) * time.Millisecond)
-				body, _ := json.Marshal(map[string]any{"slide_id": slideID, "payload": p})
-				vreq, _ := http.NewRequestWithContext(ctx, "POST", base+"/api/v1/join/"+code+"/answer", bytes.NewReader(body))
-				vreq.Header.Set("Content-Type", "application/json")
-				vreq.Header.Set("Authorization", "Bearer "+j.Token)
-				vreq.Header.Set("X-Forwarded-For", fmt.Sprintf("10.%d.%d.%d", id>>16&255, id>>8&255, id&255))
-				tv := time.Now()
-				vres, err := hc.Do(vreq)
-				if err != nil {
-					st.fail("vote:" + errKind(err))
-					return
-				}
-				_, _ = io.Copy(io.Discard, vres.Body)
-				vres.Body.Close()
-				if vres.StatusCode != 200 {
-					st.fail(fmt.Sprintf("vote:http%d", vres.StatusCode))
-					return
-				}
-				st.add(&st.vote, time.Since(tv))
-				st.add(&st.reaction, time.Since(seen))
-				st.votes.Add(1)
-			}(s.Slide.ID, p)
+			p.token = j.Token
+			p.st.join.add(time.Since(start))
+			p.st.joined.Add(1)
+			return nil
+		case resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusServiceUnavailable:
+			p.st.err("join_" + strconv.Itoa(resp.StatusCode))
+			time.Sleep(retryAfter(resp))
+		default:
+			p.st.err("join_" + strconv.Itoa(resp.StatusCode))
+			return fmt.Errorf("join: %d", resp.StatusCode)
 		}
-		sres.Body.Close()
-		st.streaming.Add(-1)
+	}
+	return errors.New("join: gave up")
+}
+
+func (p *participant) vote(ctx context.Context, s slide) {
+	ans := answer(&s, p.rng)
+	if ans == nil {
+		return
+	}
+	if p.c.voteDelay > 0 {
+		select {
+		case <-time.After(time.Duration(p.rng.Int64N(int64(p.c.voteDelay)))):
+		case <-ctx.Done():
+			return
+		}
+	}
+	body, _ := json.Marshal(map[string]any{"slide_id": s.ID, "answer": ans})
+	for attempt := 0; attempt < 5; attempt++ {
+		start := time.Now()
+		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, p.c.base+"/api/v1/live/"+p.c.code+"/respond", bytes.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-Participant", p.token)
+		resp, err := p.http.Do(req)
+		if err != nil {
+			if ctx.Err() != nil {
+				return
+			}
+			p.st.err("vote_net")
+			time.Sleep(500 * time.Millisecond)
+			continue
+		}
+		io.Copy(io.Discard, resp.Body)
+		resp.Body.Close()
+		switch resp.StatusCode {
+		case http.StatusOK:
+			p.st.vote.add(time.Since(start))
+			p.st.votesOK.Add(1)
+			return
+		case http.StatusTooManyRequests, http.StatusServiceUnavailable:
+			p.st.err("vote_" + strconv.Itoa(resp.StatusCode))
+			time.Sleep(retryAfter(resp))
+		default:
+			// 409 (closed/locked/not current) is expected when slides move fast.
+			p.st.err("vote_" + strconv.Itoa(resp.StatusCode))
+			return
+		}
 	}
 }
 
-func errKind(err error) string {
-	switch {
-	case errors.Is(err, context.DeadlineExceeded):
-		return "timeout"
-	case strings.Contains(err.Error(), "connection refused"):
-		return "refused"
-	case strings.Contains(err.Error(), "too many open files"):
-		return "emfile"
+func (p *participant) handle(ctx context.Context, f *frame) {
+	if f.Type != "state" || !f.Active || f.Locked {
+		return
 	}
-	return "net"
+	var todo []slide
+	if f.Slide != nil {
+		todo = append(todo, *f.Slide)
+		if t, ok := p.marks.get(f.Slide.ID); ok && !p.seen[f.Slide.ID+"#seen"] {
+			p.seen[f.Slide.ID+"#seen"] = true
+			p.st.propagate.add(time.Since(t))
+		}
+	}
+	todo = append(todo, f.Slides...)
+	for _, s := range todo {
+		key := s.ID + "/" + strconv.Itoa(s.Round)
+		if p.seen[key] {
+			continue
+		}
+		p.seen[key] = true
+		go p.vote(ctx, s)
+	}
+}
+
+func (p *participant) stream(ctx context.Context) {
+	backoff := 500 * time.Millisecond
+	for ctx.Err() == nil {
+		req, _ := http.NewRequestWithContext(ctx, http.MethodGet, p.c.base+"/api/v1/live/"+p.c.code+"/stream?t="+p.token, nil)
+		resp, err := p.sse.Do(req)
+		if err != nil {
+			if ctx.Err() != nil {
+				return
+			}
+			p.st.err("stream_net")
+		} else if resp.StatusCode != http.StatusOK {
+			p.st.err("stream_" + strconv.Itoa(resp.StatusCode))
+			resp.Body.Close()
+		} else {
+			p.st.streams.Add(1)
+			backoff = 500 * time.Millisecond
+			sc := bufio.NewScanner(resp.Body)
+			sc.Buffer(make([]byte, 64<<10), 4<<20)
+			for sc.Scan() {
+				line := sc.Bytes()
+				if !bytes.HasPrefix(line, []byte("data: ")) {
+					continue
+				}
+				p.st.frames.Add(1)
+				var f frame
+				if json.Unmarshal(line[6:], &f) == nil {
+					p.handle(ctx, &f)
+				}
+			}
+			resp.Body.Close()
+			p.st.streams.Add(-1)
+			if ctx.Err() == nil {
+				p.st.err("stream_closed")
+			}
+		}
+		// Jittered exponential backoff, like the real client.
+		select {
+		case <-time.After(backoff + time.Duration(p.rng.Int64N(int64(backoff)))):
+		case <-ctx.Done():
+			return
+		}
+		backoff = min(backoff*2, 10*time.Second)
+	}
+}
+
+// presenter logs in and advances slides at a fixed interval.
+type presenter struct {
+	c      *cfg
+	client *http.Client
+	csrf   string
+	marks  *marks
+}
+
+func (pr *presenter) do(ctx context.Context, method, path string, body any) (map[string]any, error) {
+	var rd io.Reader
+	if body != nil {
+		b, _ := json.Marshal(body)
+		rd = bytes.NewReader(b)
+	}
+	req, _ := http.NewRequestWithContext(ctx, method, pr.c.base+path, rd)
+	req.Header.Set("Content-Type", "application/json")
+	if pr.csrf != "" {
+		req.Header.Set("X-CSRF-Token", pr.csrf)
+	}
+	resp, err := pr.client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	var out map[string]any
+	_ = json.NewDecoder(resp.Body).Decode(&out)
+	if resp.StatusCode >= 300 {
+		return out, fmt.Errorf("%s %s: %d %v", method, path, resp.StatusCode, out["error"])
+	}
+	return out, nil
+}
+
+func (pr *presenter) login(ctx context.Context) error {
+	if _, err := pr.do(ctx, http.MethodPost, "/api/v1/auth/login", map[string]string{"email": pr.c.adminEmail, "password": pr.c.adminPass}); err != nil {
+		return err
+	}
+	me, err := pr.do(ctx, http.MethodGet, "/api/v1/auth/me", nil)
+	if err != nil {
+		return err
+	}
+	pr.csrf, _ = me["csrf"].(string)
+	return nil
+}
+
+func slideIDOf(snap map[string]any) string {
+	if s, ok := snap["slide"].(map[string]any); ok {
+		id, _ := s["id"].(string)
+		return id
+	}
+	return ""
+}
+
+func (pr *presenter) run(ctx context.Context) {
+	path := "/api/v1/presentations/" + pr.c.presID + "/live"
+	if _, err := pr.do(ctx, http.MethodPost, path, map[string]string{"action": "start"}); err != nil {
+		fmt.Fprintln(os.Stderr, "presenter start:", err)
+		return
+	}
+	t := time.NewTicker(pr.c.advance)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			sent := time.Now()
+			snap, err := pr.do(ctx, http.MethodPost, path, map[string]string{"action": "next"})
+			if err != nil {
+				// Last slide: wrap around to keep the load going.
+				sent = time.Now()
+				snap, err = pr.do(ctx, http.MethodPost, path, map[string]any{"action": "goto", "index": 0})
+				if err != nil {
+					continue
+				}
+			}
+			if id := slideIDOf(snap); id != "" {
+				pr.marks.mu.Lock()
+				pr.marks.at[id] = sent
+				pr.marks.mu.Unlock()
+			}
+		}
+	}
 }
 
 func main() {
-	base := flag.String("url", "http://127.0.0.1:8080", "server base URL")
-	code := flag.String("code", "", "join code of an active session (required)")
-	clients := flag.Int("clients", 1000, "number of simulated participants")
-	ramp := flag.Duration("ramp", 10*time.Second, "time over which clients join")
-	dur := flag.Duration("duration", 60*time.Second, "total test duration")
+	var c cfg
+	flag.StringVar(&c.base, "url", "http://localhost:8080", "Plenum base URL")
+	flag.StringVar(&c.code, "code", "", "join code of a running presentation (required)")
+	flag.IntVar(&c.participants, "participants", 500, "number of simulated participants")
+	flag.DurationVar(&c.ramp, "ramp", 10*time.Second, "spread joins over this duration")
+	flag.DurationVar(&c.voteDelay, "vote-delay", 3*time.Second, "random delay (0..d) before voting on a new question")
+	flag.DurationVar(&c.duration, "duration", time.Minute, "test duration after ramp-up")
+	flag.StringVar(&c.adminEmail, "admin-email", "", "optional: presenter login to advance slides")
+	flag.StringVar(&c.presID, "presentation", "", "presentation id to drive (with -admin-email)")
+	flag.DurationVar(&c.advance, "advance", 8*time.Second, "advance to the next slide this often (with -admin-email)")
 	flag.Parse()
-	if *code == "" {
-		fmt.Fprintln(os.Stderr, "-code is required (start a session in the presenter view first)")
+	c.adminPass = os.Getenv("PLENUM_PASSWORD")
+	c.base = strings.TrimRight(c.base, "/")
+	if c.code == "" || c.participants < 1 {
+		fmt.Fprintln(os.Stderr, "usage: plenum-loadtest -code 123456 [-participants N] (see -h)")
 		os.Exit(2)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), *dur)
-	defer cancel()
-	ctx, stop := signal.NotifyContext(ctx, os.Interrupt)
+	nofile := raiseFileLimit()
+	if nofile > 0 && nofile < uint64(c.participants*2+100) {
+		fmt.Fprintf(os.Stderr, "warning: open files limit %d may be too low for %d participants\n", nofile, c.participants)
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
-	tr := &http.Transport{MaxIdleConns: *clients * 2, MaxIdleConnsPerHost: *clients * 2, MaxConnsPerHost: 0, IdleConnTimeout: 90 * time.Second}
-	hc := &http.Client{Transport: tr, Timeout: 0}
+	ctx, cancel := context.WithTimeout(ctx, c.ramp+c.duration)
+	defer cancel()
+
+	dialer := &net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}
+	tr := &http.Transport{DialContext: dialer.DialContext, MaxIdleConns: 4096, MaxIdleConnsPerHost: 4096, IdleConnTimeout: 90 * time.Second}
+	api := &http.Client{Transport: tr, Timeout: 15 * time.Second}
+	sseTr := &http.Transport{DialContext: dialer.DialContext, MaxIdleConnsPerHost: 1, DisableCompression: true}
+	sse := &http.Client{Transport: sseTr}
+
 	st := &stats{errs: map[string]int{}}
-	var wg sync.WaitGroup
+	mk := &marks{at: map[string]time.Time{}}
+	if c.adminEmail != "" && c.presID != "" {
+		jar, _ := cookiejar.New(nil)
+		pr := &presenter{c: &c, client: &http.Client{Jar: jar, Timeout: 15 * time.Second}, marks: mk}
+		if err := pr.login(ctx); err != nil {
+			fmt.Fprintln(os.Stderr, "presenter login failed:", err)
+			os.Exit(1)
+		}
+		go func() {
+			select {
+			case <-time.After(c.ramp):
+				pr.run(ctx)
+			case <-ctx.Done():
+			}
+		}()
+	}
+
+	fmt.Printf("plenum-loadtest: %d participants against %s code %s (ramp %v, duration %v, CPUs %d)\n",
+		c.participants, c.base, c.code, c.ramp, c.duration, runtime.NumCPU())
 	start := time.Now()
+	var wg sync.WaitGroup
+	interval := c.ramp / time.Duration(c.participants)
+	for i := 0; i < c.participants; i++ {
+		p := &participant{c: &c, st: st, http: api, sse: sse, rng: rand.New(rand.NewPCG(uint64(i), uint64(time.Now().UnixNano()))), seen: map[string]bool{}, marks: mk}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if err := p.join(ctx); err != nil {
+				return
+			}
+			p.stream(ctx)
+		}()
+		if interval > 0 {
+			select {
+			case <-time.After(interval):
+			case <-ctx.Done():
+			}
+		}
+	}
+	progress := time.NewTicker(5 * time.Second)
 	go func() {
-		t := time.NewTicker(2 * time.Second)
-		defer t.Stop()
 		for {
 			select {
+			case <-progress.C:
+				fmt.Printf("  t=%4.0fs joined=%d streams=%d frames=%d votes=%d\n", time.Since(start).Seconds(),
+					st.joined.Load(), st.streams.Load(), st.frames.Load(), st.votesOK.Load())
 			case <-ctx.Done():
 				return
-			case <-t.C:
-				fmt.Printf("[%5.1fs] joined=%d streaming=%d votes=%d snapshots=%d\n", time.Since(start).Seconds(),
-					st.joined.Load(), st.streaming.Load(), st.votes.Load(), st.snapshots.Load())
 			}
 		}
 	}()
-	for i := 0; i < *clients; i++ {
-		wg.Add(1)
-		go func(i int) {
-			defer wg.Done()
-			client(ctx, hc, strings.TrimRight(*base, "/"), *code, i, st)
-		}(i)
-		time.Sleep(*ramp / time.Duration(max(1, *clients)))
-	}
 	<-ctx.Done()
 	wg.Wait()
-	fmt.Printf("\n=== plenum-loadtest: %d clients, %s ===\n", *clients, time.Since(start).Round(time.Second))
-	fmt.Printf("joined %d, votes accepted %d, snapshots received %d\n", st.joined.Load(), st.votes.Load(), st.snapshots.Load())
-	for _, row := range []struct {
-		name string
-		d    []time.Duration
-	}{{"join", st.join}, {"first snapshot", st.firstSnap}, {"vote request", st.vote}, {"question→vote ok", st.reaction}} {
-		fmt.Printf("%-18s n=%-6d p50=%-8v p95=%-8v p99=%-8v max=%v\n", row.name, len(row.d),
-			pct(row.d, .5).Round(time.Millisecond), pct(row.d, .95).Round(time.Millisecond), pct(row.d, .99).Round(time.Millisecond), pct(row.d, 1).Round(time.Millisecond))
+	progress.Stop()
+	el := time.Since(start).Seconds()
+
+	fmt.Println("\nResults")
+	fmt.Printf("  joined            %d / %d\n", st.joined.Load(), c.participants)
+	fmt.Printf("  join latency      %s\n", st.join.summary())
+	fmt.Printf("  vote latency      %s\n", st.vote.summary())
+	fmt.Printf("  slide propagation %s\n", st.propagate.summary())
+	fmt.Printf("  votes accepted    %d\n", st.votesOK.Load())
+	fmt.Printf("  frames received   %d (%.0f/s)\n", st.frames.Load(), float64(st.frames.Load())/el)
+	st.mu.Lock()
+	keys := make([]string, 0, len(st.errs))
+	for k := range st.errs {
+		keys = append(keys, k)
 	}
-	if len(st.errs) > 0 {
-		fmt.Println("errors:", st.errs)
+	sort.Strings(keys)
+	fmt.Print("  errors           ")
+	if len(keys) == 0 {
+		fmt.Print(" none")
 	}
+	for _, k := range keys {
+		fmt.Printf(" %s=%d", k, st.errs[k])
+	}
+	fmt.Println()
+	st.mu.Unlock()
 }

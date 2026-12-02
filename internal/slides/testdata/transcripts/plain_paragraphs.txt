@@ -1,4 +1,0 @@
-This is a plain paragraph without speakers. It talks about onboarding and mentoring for new hires.
-It continues on the next line about mentoring sessions.
-
-Another paragraph: Should mentoring be mandatory?

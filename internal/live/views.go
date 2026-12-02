@@ -1,0 +1,230 @@
+package live
+
+import (
+	"encoding/json"
+
+	"github.com/rom/plenum/internal/model"
+)
+
+// PublicSlide is the participant-safe projection of a slide: no speaker
+// notes and no correct answers until they are revealed.
+type PublicSlide struct {
+	ID          string          `json:"id"`
+	Type        model.SlideType `json:"type"`
+	Title       string          `json:"title"`
+	Body        string          `json:"body,omitempty"`
+	Image       string          `json:"image,omitempty"`
+	Options     []model.Option  `json:"options,omitempty"`
+	MultiSelect bool            `json:"multi_select,omitempty"`
+	MaxChoices  int             `json:"max_choices,omitempty"`
+	Correct     []string        `json:"correct,omitempty"`
+	TimeLimit   int             `json:"time_limit,omitempty"`
+	ScaleMin    int             `json:"scale_min,omitempty"`
+	ScaleMax    int             `json:"scale_max,omitempty"`
+	MinLabel    string          `json:"min_label,omitempty"`
+	MaxLabel    string          `json:"max_label,omitempty"`
+	MaxEntries  int             `json:"max_entries,omitempty"`
+	MaxLength   int             `json:"max_length,omitempty"`
+	Chart       string          `json:"chart,omitempty"`
+	Layout      string          `json:"layout,omitempty"`
+	Round       int             `json:"round"`
+}
+
+func publicSlide(s *model.Slide, round int, revealed bool) PublicSlide {
+	p := PublicSlide{
+		ID: s.ID, Type: s.Type, Title: s.Title, Body: s.Body, Image: s.Image, Options: s.Options,
+		MultiSelect: s.MultiSelect, MaxChoices: s.MaxChoices, TimeLimit: s.TimeLimit,
+		ScaleMin: s.ScaleMin, ScaleMax: s.ScaleMax, MinLabel: s.MinLabel, MaxLabel: s.MaxLabel,
+		MaxEntries: s.MaxEntries, MaxLength: s.MaxLength, Chart: s.Chart, Layout: s.Layout, Round: round,
+	}
+	if revealed {
+		p.Correct = s.Correct
+	}
+	return p
+}
+
+// PublicSettings are the presentation settings participants need.
+type PublicSettings struct {
+	Theme           string `json:"theme"`
+	Font            string `json:"font"`
+	Background      string `json:"background,omitempty"`
+	Frame           string `json:"frame"`
+	Layout          string `json:"layout"`
+	Logo            string `json:"logo,omitempty"`
+	PrimaryColor    string `json:"primary_color,omitempty"`
+	AccentColor     string `json:"accent_color,omitempty"`
+	Pace            string `json:"pace"`
+	ResultsOnPhones bool   `json:"results_on_phones"`
+	QAEnabled       bool   `json:"qa_enabled"`
+	Language        string `json:"language"`
+	Nicknames       bool   `json:"nicknames"`
+	Reactions       bool   `json:"reactions"`
+}
+
+// PublicSettingsOf projects settings for participants.
+func PublicSettingsOf(s model.Settings) PublicSettings { return publicSettings(s) }
+
+func publicSettings(s model.Settings) PublicSettings {
+	return PublicSettings{Theme: s.Theme, Font: s.Font, Background: s.Background, Frame: s.Frame, Layout: s.Layout,
+		Logo: s.Logo, PrimaryColor: s.PrimaryColor, AccentColor: s.AccentColor, Pace: s.Pace,
+		ResultsOnPhones: s.ResultsOnPhones, QAEnabled: s.QAEnabled, Language: s.Language,
+		Nicknames: s.Nicknames, Reactions: s.Reactions}
+}
+
+// QuestionView is a Q&A question as shown in feeds.
+type QuestionView struct {
+	ID        string `json:"id"`
+	Body      string `json:"body"`
+	Nickname  string `json:"nickname,omitempty"`
+	Status    string `json:"status"`
+	Votes     int    `json:"votes"`
+	CreatedAt int64  `json:"created_at"`
+}
+
+// QuizView carries timer information for the current quiz slide.
+type QuizView struct {
+	StartedAt int64 `json:"started_at"`
+	Deadline  int64 `json:"deadline"`
+	Revealed  bool  `json:"revealed"`
+}
+
+// ParticipantFrame is broadcast to all participants.
+type ParticipantFrame struct {
+	Type           string         `json:"type"`
+	Version        uint64         `json:"version"`
+	ServerTime     int64          `json:"server_time"`
+	Title          string         `json:"title"`
+	Code           string         `json:"code"`
+	Settings       PublicSettings `json:"settings"`
+	Active         bool           `json:"active"`
+	SlideIndex     int            `json:"slide_index"`
+	SlideCount     int            `json:"slide_count"`
+	Slide          *PublicSlide   `json:"slide,omitempty"`
+	Slides         []PublicSlide  `json:"slides,omitempty"`
+	Locked         bool           `json:"locked"`
+	ResultsVisible bool           `json:"results_visible"`
+	Results        *Results       `json:"results,omitempty"`
+	Quiz           *QuizView      `json:"quiz,omitempty"`
+	Questions      []QuestionView `json:"questions,omitempty"`
+}
+
+// PresenterFrame is broadcast to presenter consoles and big screens.
+type PresenterFrame struct {
+	Type         string         `json:"type"`
+	Version      uint64         `json:"version"`
+	ServerTime   int64          `json:"server_time"`
+	ID           string         `json:"id"`
+	Title        string         `json:"title"`
+	Code         string         `json:"code"`
+	Settings     model.Settings `json:"settings"`
+	State        State          `json:"state"`
+	SlideCount   int            `json:"slide_count"`
+	Slide        *model.Slide   `json:"slide,omitempty"`
+	Next         *model.Slide   `json:"next,omitempty"`
+	Results      *Results       `json:"results,omitempty"`
+	Respondents  map[string]int `json:"respondents"`
+	Online       int            `json:"online"`
+	Participants int            `json:"participants"`
+	Questions    []QuestionView `json:"questions"`
+	Quiz         *QuizView      `json:"quiz,omitempty"`
+	Reactions    map[string]int `json:"reactions,omitempty"`
+	HiddenWords  []string       `json:"hidden_words,omitempty"`
+}
+
+// MaxQuestionsInFeed bounds Q&A items sent to participants.
+const MaxQuestionsInFeed = 100
+
+func (s *Session) quizView(cur *model.Slide) *QuizView {
+	if cur == nil || cur.Type != model.Quiz || s.state.QuizSlide != cur.ID {
+		return nil
+	}
+	return &QuizView{StartedAt: s.state.QuizStart, Deadline: s.state.QuizStart + int64(cur.TimeLimit)*1000, Revealed: s.state.Revealed}
+}
+
+// frame serializes the view for an audience. Caller holds s.mu.
+func (s *Session) frame(a Audience) []byte {
+	var v any
+	if a == AudiencePresenter {
+		v = s.presenterFrame()
+	} else {
+		v = s.participantFrame()
+	}
+	b, err := json.Marshal(v)
+	if err != nil {
+		s.m.log.Error("encoding frame failed", "err", err)
+		return []byte(`{"type":"error"}`)
+	}
+	return b
+}
+
+func (s *Session) participantFrame() *ParticipantFrame {
+	set := s.pres.Settings
+	f := &ParticipantFrame{
+		Type: "state", Version: s.version, ServerTime: s.m.now().UnixMilli(),
+		Title: s.pres.Title, Code: s.pres.Code, Settings: publicSettings(set),
+		Active: s.state.Active, SlideIndex: s.state.SlideIndex, SlideCount: len(s.pres.Slides),
+		Locked: s.state.Locked, ResultsVisible: s.state.ResultsVisible,
+	}
+	if !s.state.Active {
+		return f
+	}
+	if set.Pace == "audience" {
+		for i := range s.pres.Slides {
+			sl := &s.pres.Slides[i]
+			if sl.Type.Interactive() && sl.Type != model.Quiz {
+				f.Slides = append(f.Slides, publicSlide(sl, s.state.Rounds[sl.ID], false))
+			}
+		}
+	} else if cur := s.current(); cur != nil {
+		revealed := s.state.Revealed && s.state.QuizSlide == cur.ID
+		ps := publicSlide(cur, s.state.Rounds[cur.ID], revealed)
+		f.Slide = &ps
+		f.Quiz = s.quizView(cur)
+		showResults := s.state.ResultsVisible && (set.ResultsOnPhones || revealed)
+		if cur.Type == model.Leaderboard || showResults {
+			f.Results = s.results(cur, true)
+		}
+	}
+	if set.QAEnabled {
+		qs := s.sortedQuestions(true)
+		if len(qs) > MaxQuestionsInFeed {
+			qs = qs[:MaxQuestionsInFeed]
+		}
+		f.Questions = qs
+	}
+	return f
+}
+
+func (s *Session) presenterFrame() *PresenterFrame {
+	f := &PresenterFrame{
+		Type: "presenter", Version: s.version, ServerTime: s.m.now().UnixMilli(),
+		ID: s.pres.ID, Title: s.pres.Title, Code: s.pres.Code, Settings: s.pres.Settings,
+		State: s.state, SlideCount: len(s.pres.Slides), Online: s.online, Participants: len(s.participants),
+		Respondents: map[string]int{}, Questions: s.sortedQuestions(false),
+	}
+	f.State.Rounds, f.State.HiddenWords = nil, nil
+	for i := range s.pres.Slides {
+		sl := &s.pres.Slides[i]
+		if d, ok := s.slides[sl.ID]; ok && d.round == s.state.Rounds[sl.ID] {
+			f.Respondents[sl.ID] = d.respondents()
+		}
+	}
+	if cur := s.current(); cur != nil {
+		c := *cur
+		f.Slide = &c
+		f.Results = s.results(cur, false)
+		f.Quiz = s.quizView(cur)
+		f.HiddenWords = s.state.HiddenWords[cur.ID]
+		if s.state.SlideIndex+1 < len(s.pres.Slides) {
+			n := s.pres.Slides[s.state.SlideIndex+1]
+			f.Next = &n
+		}
+	}
+	if len(s.reactions) > 0 {
+		f.Reactions = make(map[string]int, len(s.reactions))
+		for k, v := range s.reactions {
+			f.Reactions[k] = v
+		}
+	}
+	return f
+}

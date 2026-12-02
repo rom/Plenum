@@ -6,9 +6,8 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
-	"time"
+	"sync"
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"golang.org/x/oauth2"
@@ -16,136 +15,159 @@ import (
 	"github.com/rom/plenum/internal/config"
 )
 
-// OIDCProvider wraps discovery, the OAuth2 config and ID token verification.
-type OIDCProvider struct {
-	cfg      config.OIDC
+// Identity is the result of a successful OIDC login.
+type Identity struct {
+	Subject string // "issuer|sub", stable per user
+	Email   string
+	Name    string
+	Role    string
+	MFA     bool
+}
+
+// OIDC is an OpenID Connect relying party. Provider discovery happens lazily
+// so a temporarily unreachable IdP does not prevent the server starting.
+type OIDC struct {
+	cfg config.OIDC
+
+	mu       sync.Mutex
 	provider *oidc.Provider
-	oauth    *oauth2.Config
 	verifier *oidc.IDTokenVerifier
+	oauth    *oauth2.Config
 }
 
-// OIDCIdentity is the normalised result of a successful login.
-type OIDCIdentity struct {
-	Issuer   string
-	Subject  string
-	Email    string
-	Name     string
-	Groups   []string
-	MFA      bool // the IdP asserted multi-factor authentication (amr/acr)
-	Verified bool
-}
+// NewOIDC creates a relying party from configuration.
+func NewOIDC(cfg config.OIDC) *OIDC { return &OIDC{cfg: cfg} }
 
-// NewOIDCProvider performs discovery against the issuer.
-func NewOIDCProvider(ctx context.Context, cfg config.OIDC) (*OIDCProvider, error) {
-	dctx, cancel := context.WithTimeout(ctx, 15*time.Second)
-	defer cancel()
-	p, err := oidc.NewProvider(dctx, cfg.Issuer)
+// Name is the display name of the provider.
+func (o *OIDC) Name() string { return o.cfg.Name }
+
+func (o *OIDC) init(ctx context.Context) error {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.provider != nil {
+		return nil
+	}
+	p, err := oidc.NewProvider(ctx, o.cfg.Issuer)
 	if err != nil {
-		return nil, fmt.Errorf("oidc discovery: %w", err)
+		return fmt.Errorf("oidc: discovery: %w", err)
 	}
-	scopes := cfg.Scopes
-	if !slices.Contains(scopes, oidc.ScopeOpenID) {
-		scopes = append([]string{oidc.ScopeOpenID}, scopes...)
+	o.provider = p
+	o.verifier = p.Verifier(&oidc.Config{ClientID: o.cfg.ClientID})
+	o.oauth = &oauth2.Config{
+		ClientID:     o.cfg.ClientID,
+		ClientSecret: o.cfg.ClientSecret,
+		RedirectURL:  o.cfg.RedirectURL,
+		Endpoint:     p.Endpoint(),
+		Scopes:       o.cfg.Scopes,
 	}
-	return &OIDCProvider{
-		cfg:      cfg,
-		provider: p,
-		oauth: &oauth2.Config{
-			ClientID: cfg.ClientID, ClientSecret: cfg.ClientSecret, RedirectURL: cfg.RedirectURL,
-			Endpoint: p.Endpoint(), Scopes: scopes,
-		},
-		verifier: p.Verifier(&oidc.Config{ClientID: cfg.ClientID}),
-	}, nil
+	return nil
 }
 
-// PKCEChallenge returns the S256 challenge for a verifier.
+// PKCEChallenge derives the S256 code challenge for a verifier.
 func PKCEChallenge(verifier string) string {
-	h := sha256.Sum256([]byte(verifier))
-	return base64.RawURLEncoding.EncodeToString(h[:])
+	sum := sha256.Sum256([]byte(verifier))
+	return base64.RawURLEncoding.EncodeToString(sum[:])
 }
 
-// AuthURL builds the redirect URL with state, nonce and PKCE.
-func (o *OIDCProvider) AuthURL(state, nonce, verifier string) string {
-	return o.oauth.AuthCodeURL(state, oidc.Nonce(nonce),
+// AuthURL returns the URL to redirect the browser to.
+func (o *OIDC) AuthURL(ctx context.Context, state, nonce, verifier string) (string, error) {
+	if err := o.init(ctx); err != nil {
+		return "", err
+	}
+	return o.oauth.AuthCodeURL(state,
+		oidc.Nonce(nonce),
 		oauth2.SetAuthURLParam("code_challenge", PKCEChallenge(verifier)),
-		oauth2.SetAuthURLParam("code_challenge_method", "S256"))
+		oauth2.SetAuthURLParam("code_challenge_method", "S256"),
+	), nil
 }
 
-// Exchange trades the code for tokens and verifies the ID token and nonce.
-func (o *OIDCProvider) Exchange(ctx context.Context, code, nonce, verifier string) (*OIDCIdentity, error) {
-	ectx, cancel := context.WithTimeout(ctx, 15*time.Second)
-	defer cancel()
-	tok, err := o.oauth.Exchange(ectx, code, oauth2.SetAuthURLParam("code_verifier", verifier))
+// Exchange redeems an authorization code and validates the ID token.
+func (o *OIDC) Exchange(ctx context.Context, code, verifier, nonce string) (*Identity, error) {
+	if err := o.init(ctx); err != nil {
+		return nil, err
+	}
+	tok, err := o.oauth.Exchange(ctx, code, oauth2.SetAuthURLParam("code_verifier", verifier))
 	if err != nil {
-		return nil, fmt.Errorf("token exchange: %w", err)
+		return nil, fmt.Errorf("oidc: exchange: %w", err)
 	}
 	raw, ok := tok.Extra("id_token").(string)
-	if !ok {
-		return nil, errors.New("no id_token in response")
+	if !ok || raw == "" {
+		return nil, errors.New("oidc: no id_token in response")
 	}
-	idt, err := o.verifier.Verify(ectx, raw)
+	idt, err := o.verifier.Verify(ctx, raw)
 	if err != nil {
-		return nil, fmt.Errorf("verify id_token: %w", err)
+		return nil, fmt.Errorf("oidc: verify: %w", err)
 	}
 	if idt.Nonce != nonce {
-		return nil, errors.New("nonce mismatch")
+		return nil, errors.New("oidc: nonce mismatch")
 	}
 	var claims map[string]any
 	if err := idt.Claims(&claims); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("oidc: claims: %w", err)
 	}
-	id := &OIDCIdentity{Issuer: idt.Issuer, Subject: idt.Subject}
-	id.Email, _ = claims["email"].(string)
-	id.Name, _ = claims["name"].(string)
-	id.Verified, _ = claims["email_verified"].(bool)
-	if v, ok := claims[o.cfg.RoleClaim]; ok {
-		switch g := v.(type) {
-		case []any:
-			for _, x := range g {
-				if s, ok := x.(string); ok {
-					id.Groups = append(id.Groups, s)
-				}
+	return o.identity(idt.Issuer, idt.Subject, claims)
+}
+
+func claimStrings(v any) []string {
+	switch t := v.(type) {
+	case string:
+		return []string{t}
+	case []any:
+		var out []string
+		for _, x := range t {
+			if s, ok := x.(string); ok {
+				out = append(out, s)
 			}
-		case string:
-			id.Groups = append(id.Groups, g)
+		}
+		return out
+	}
+	return nil
+}
+
+// identity maps verified claims to an Identity, applying domain and role
+// policy. Exposed for tests through the same package.
+func (o *OIDC) identity(issuer, sub string, claims map[string]any) (*Identity, error) {
+	email, _ := claims["email"].(string)
+	email = strings.ToLower(strings.TrimSpace(email))
+	if email == "" {
+		return nil, errors.New("oidc: provider did not return an e-mail address")
+	}
+	if v, ok := claims["email_verified"].(bool); ok && !v {
+		return nil, errors.New("oidc: e-mail address is not verified")
+	}
+	if len(o.cfg.AllowedDomains) > 0 {
+		at := strings.LastIndexByte(email, '@')
+		dom := email[at+1:]
+		allowed := false
+		for _, d := range o.cfg.AllowedDomains {
+			if strings.EqualFold(d, dom) {
+				allowed = true
+			}
+		}
+		if !allowed {
+			return nil, fmt.Errorf("oidc: domain %q is not allowed", dom)
 		}
 	}
-	if amr, ok := claims["amr"].([]any); ok {
-		for _, m := range amr {
-			if s, ok := m.(string); ok && (s == "mfa" || s == "otp" || s == "hwk" || s == "swk" || s == "fido") {
+	name, _ := claims["name"].(string)
+	id := &Identity{Subject: issuer + "|" + sub, Email: email, Name: name, Role: o.cfg.DefaultRole}
+	// Highest privilege mapping wins.
+	rank := map[string]int{RoleAnalyst: 1, RolePresenter: 2, RoleAdmin: 3}
+	best := 0
+	for _, g := range claimStrings(claims[o.cfg.RoleClaim]) {
+		if r, ok := o.cfg.RoleMapping[g]; ok && rank[r] > best {
+			best, id.Role = rank[r], r
+		}
+	}
+	if id.Role == "" {
+		return nil, errors.New("oidc: user has no role mapping and no default role is configured")
+	}
+	if o.cfg.TrustMFAClaim {
+		for _, m := range claimStrings(claims["amr"]) {
+			switch m {
+			case "mfa", "otp", "hwk", "swk", "fido", "sms", "totp":
 				id.MFA = true
 			}
 		}
 	}
-	if acr, ok := claims["acr"].(string); ok && strings.Contains(strings.ToLower(acr), "mfa") {
-		id.MFA = true
-	}
-	if len(o.cfg.AllowedDomains) > 0 {
-		at := strings.LastIndexByte(id.Email, '@')
-		if at < 0 || !slices.Contains(o.cfg.AllowedDomains, strings.ToLower(id.Email[at+1:])) {
-			return nil, errors.New("email domain not allowed")
-		}
-	}
-	if id.Email == "" {
-		return nil, errors.New("identity provider did not return an email claim")
-	}
 	return id, nil
 }
-
-// MapRole maps IdP groups to a Plenum role; highest privilege wins.
-func (o *OIDCProvider) MapRole(groups []string, fallback string) string {
-	rank := map[string]int{"auditor": 1, "presenter": 2, "admin": 3}
-	best := ""
-	for _, g := range groups {
-		if r, ok := o.cfg.RoleMapping[g]; ok && rank[r] > rank[best] {
-			best = r
-		}
-	}
-	if best == "" {
-		return fallback
-	}
-	return best
-}
-
-// DisplayName is the login button label.
-func (o *OIDCProvider) DisplayName() string { return o.cfg.DisplayName }

@@ -1,71 +1,88 @@
-# SELinux type enforcement policy for Plenum.
-# Build & install:  make -f /usr/share/selinux/devel/Makefile plenum.pp
-#                   semodule -i plenum.pp
-#                   restorecon -Rv /usr/local/bin/plenum /etc/plenum /var/lib/plenum
-#                   semanage port -a -t plenum_port_t -p tcp 8080
 policy_module(plenum, 1.0.0)
 
 ########################################
+#
 # Declarations
+#
+
 type plenum_t;
 type plenum_exec_t;
 init_daemon_domain(plenum_t, plenum_exec_t)
 
-type plenum_conf_t;
-files_config_file(plenum_conf_t)
+type plenum_etc_t;
+files_config_file(plenum_etc_t)
 
 type plenum_var_lib_t;
 files_type(plenum_var_lib_t)
 
-type plenum_log_t;
-logging_log_file(plenum_log_t)
+type plenum_tmp_t;
+files_tmp_file(plenum_tmp_t)
 
+# Dedicated port type. Label the listen port with:
+#   semanage port -a -t plenum_port_t -p tcp 8080
 type plenum_port_t;
 corenet_port(plenum_port_t)
 
 ########################################
-# Policy
-allow plenum_t self:process { signal_perms getsched setcap };
+#
+# Local policy
+#
+
+# No capabilities at all; the process also drops them itself.
+dontaudit plenum_t self:capability { dac_override dac_read_search sys_resource net_admin };
+allow plenum_t self:process { signal_perms setrlimit getsched };
 allow plenum_t self:fifo_file rw_fifo_file_perms;
 allow plenum_t self:unix_stream_socket create_stream_socket_perms;
+allow plenum_t self:unix_dgram_socket create_socket_perms;
 allow plenum_t self:tcp_socket { create_stream_socket_perms listen accept };
 allow plenum_t self:udp_socket create_socket_perms;
-allow plenum_t self:netlink_route_socket r_netlink_socket_perms;
-dontaudit plenum_t self:capability { sys_admin sys_ptrace dac_override };
-# setuid/setgid only for optional run_as_user privilege drop
-allow plenum_t self:capability { setuid setgid setpcap net_bind_service };
 
-# Config (read-only)
-read_files_pattern(plenum_t, plenum_conf_t, plenum_conf_t)
-list_dirs_pattern(plenum_t, plenum_conf_t, plenum_conf_t)
+# Configuration (read only).
+read_files_pattern(plenum_t, plenum_etc_t, plenum_etc_t)
+list_dirs_pattern(plenum_t, plenum_etc_t, plenum_etc_t)
 
-# State (database, uploads, key)
+# State directory: SQLite database, WAL, secret.key.
 manage_dirs_pattern(plenum_t, plenum_var_lib_t, plenum_var_lib_t)
 manage_files_pattern(plenum_t, plenum_var_lib_t, plenum_var_lib_t)
-files_var_lib_filetrans(plenum_t, plenum_var_lib_t, { dir file })
+files_var_lib_filetrans(plenum_t, plenum_var_lib_t, dir)
 
-# Logs
-manage_files_pattern(plenum_t, plenum_log_t, plenum_log_t)
-logging_log_filetrans(plenum_t, plenum_log_t, file)
+# Temporary files.
+manage_files_pattern(plenum_t, plenum_tmp_t, plenum_tmp_t)
+manage_dirs_pattern(plenum_t, plenum_tmp_t, plenum_tmp_t)
+files_tmp_filetrans(plenum_t, plenum_tmp_t, { file dir })
 
-# Network: listen on plenum_port_t / http ports; connect to DB and HTTPS (OIDC)
+# Listening port.
 allow plenum_t plenum_port_t:tcp_socket name_bind;
 corenet_tcp_bind_generic_node(plenum_t)
-corenet_tcp_bind_http_port(plenum_t)
+corenet_tcp_sendrecv_generic_if(plenum_t)
+corenet_tcp_sendrecv_generic_node(plenum_t)
+
+# Outbound: PostgreSQL, MySQL/MariaDB and HTTPS (OIDC provider).
 corenet_tcp_connect_postgresql_port(plenum_t)
 corenet_tcp_connect_mysqld_port(plenum_t)
 corenet_tcp_connect_http_port(plenum_t)
-corenet_tcp_sendrecv_generic_if(plenum_t)
-corenet_tcp_sendrecv_generic_node(plenum_t)
-sysnet_dns_name_resolve(plenum_t)
+postgresql_stream_connect(plenum_t)
+mysql_stream_connect(plenum_t)
 
-# Read system state Go needs
+# DNS, /etc/hosts, TLS trust store, time zones.
+sysnet_dns_name_resolve(plenum_t)
+miscfiles_read_generic_certs(plenum_t)
+miscfiles_read_localization(plenum_t)
+files_read_etc_files(plenum_t)
+
+# Go runtime and hardening introspection.
 kernel_read_system_state(plenum_t)
-kernel_read_net_sysctls(plenum_t)
+kernel_read_kernel_sysctls(plenum_t)
+kernel_read_vm_sysctls(plenum_t)
+fs_getattr_all_fs(plenum_t)
+fs_read_cgroup_files(plenum_t)
 dev_read_urand(plenum_t)
 dev_read_sysfs(plenum_t)
-miscfiles_read_localization(plenum_t)
-miscfiles_read_generic_certs(plenum_t)
-fs_getattr_all_fs(plenum_t)
 
+# systemd notification (Type=notify) and journal logging.
+init_dgram_send(plenum_t)
 logging_send_syslog_msg(plenum_t)
+
+# Quiet expected, harmless denials.
+dontaudit plenum_t self:capability net_bind_service;
+kernel_dontaudit_search_kernel_sysctl(plenum_t)

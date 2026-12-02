@@ -1,0 +1,6 @@
+[00:00:01] Anna: We need better onboarding documentation for new developers.
+[00:00:09] Björn: Yes, onboarding documentation is the biggest problem.
+00:12 Chen: The release process is too slow and the release process is manual.
+Dana: Onboarding documentation would also help support.
+Erik: I think the release process could be automated.
+Fatima: Coffee machine is broken again.

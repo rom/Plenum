@@ -1,7 +1,7 @@
-# AppArmor profile for Plenum.
-# Install: cp usr.local.bin.plenum /etc/apparmor.d/ && apparmor_parser -r /etc/apparmor.d/usr.local.bin.plenum
-# Test in complain mode first: aa-complain /usr/local/bin/plenum
+# AppArmor profile for Plenum (enforce mode).
+# Install: sudo cp usr.local.bin.plenum /etc/apparmor.d/ && sudo apparmor_parser -r /etc/apparmor.d/usr.local.bin.plenum
 abi <abi/3.0>,
+
 include <tunables/global>
 
 profile plenum /usr/local/bin/plenum flags=(enforce) {
@@ -9,53 +9,70 @@ profile plenum /usr/local/bin/plenum flags=(enforce) {
   include <abstractions/nameservice>
   include <abstractions/ssl_certs>
 
-  # Networking: HTTP listener, database and OIDC provider connections.
+  # Network: HTTP listener, database, OIDC provider. No raw/packet sockets.
   network inet stream,
   network inet6 stream,
-  network inet dgram,
-  network inet6 dgram,
-  network unix stream,
-  network netlink raw,
+  network inet dgram,          # DNS
+  network inet6 dgram,         # DNS
+  network unix dgram,          # sd_notify READY=1
+  network unix stream,         # local PostgreSQL/MariaDB sockets
+  deny network raw,
+  deny network packet,
 
-  # Binary
+  # The binary itself (read + map, never write).
   /usr/local/bin/plenum mr,
 
-  # Configuration and secrets (read only)
+  # Configuration and secrets (read only).
   /etc/plenum/ r,
   /etc/plenum/** r,
 
-  # State: SQLite database, uploads, secret key, temp files
+  # State: SQLite database, WAL files, generated secret.key.
   /var/lib/plenum/ rw,
   /var/lib/plenum/** rwk,
-  owner /var/log/plenum/** rw,
 
-  # Time zones and system info Go reads at start
+  # Temporary files (SQLite may spill).
+  /tmp/ r,
+  owner /tmp/** rwk,
+
+  # Time zones, resolver, MIME types.
   /usr/share/zoneinfo/** r,
   /etc/localtime r,
-  /sys/kernel/mm/transparent_hugepage/hpage_pmd_size r,
-  /proc/sys/net/core/somaxconn r,
+  /etc/mime.types r,
+  /etc/gai.conf r,
+  /run/systemd/resolve/* r,
+  /run/systemd/notify w,
+
+  # Database sockets on the same host.
+  /run/postgresql/.s.PGSQL.* rw,
+  /run/mysqld/mysqld.sock rw,
+
+  # Runtime introspection used by the Go runtime and hardening checks.
+  @{PROC}/sys/kernel/hostname r,
+  @{PROC}/sys/net/core/somaxconn r,
+  @{PROC}/sys/kernel/mm/transparent_hugepage/** r,
+  /sys/kernel/mm/transparent_hugepage/** r,
+  /sys/fs/cgroup/** r,
+  owner @{PROC}/@{pid}/status r,
   owner @{PROC}/@{pid}/cgroup r,
   owner @{PROC}/@{pid}/mountinfo r,
-  owner @{PROC}/@{pid}/status r,
-  owner @{PROC}/@{pid}/stat r,
-  owner @{PROC}/@{pid}/fd/ r,
-  @{sys}/fs/cgroup/** r,
+  owner @{PROC}/@{pid}/maps r,
+  /dev/urandom r,
+  /dev/null rw,
 
-  # Capabilities: only needed to bind ports < 1024 or drop to run_as_user.
-  capability net_bind_service,
-  capability setuid,
-  capability setgid,
-  capability setpcap,
-
-  # Never allowed
-  deny @{PROC}/sys/kernel/** w,
-  deny /** x,
-  deny capability sys_admin,
-  deny capability sys_ptrace,
-  deny capability sys_module,
-  deny capability dac_override,
+  # Never: run other programs, debug or reconfigure the system.
+  deny /bin/** x,
+  deny /usr/bin/** x,
+  deny /usr/sbin/** x,
+  deny /sbin/** x,
   deny ptrace,
   deny mount,
   deny umount,
   deny pivot_root,
+  deny capability,
+  deny /etc/shadow r,
+  deny /etc/gshadow r,
+  deny @{HOME}/** rwx,
+  deny /root/** rwx,
+  deny @{PROC}/sys/kernel/** w,
+  deny /sys/** w,
 }

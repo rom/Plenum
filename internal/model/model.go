@@ -1,0 +1,554 @@
+// Package model defines Plenum's domain types and their validation rules.
+//
+// Validation both checks and normalises: user supplied text is cleaned, IDs
+// are assigned where missing and numeric settings are given sensible
+// defaults. A presentation that passes Normalize is safe to store and render.
+package model
+
+import (
+	"crypto/rand"
+	"encoding/base32"
+	"errors"
+	"fmt"
+	"net/url"
+	"regexp"
+	"strings"
+
+	"github.com/rom/plenum/internal/textutil"
+)
+
+// SlideType enumerates the kinds of slides.
+type SlideType string
+
+// Slide types.
+const (
+	MultipleChoice SlideType = "multiple_choice"
+	WordCloud      SlideType = "word_cloud"
+	OpenText       SlideType = "open_text"
+	Scale          SlideType = "scale"
+	Ranking        SlideType = "ranking"
+	Quiz           SlideType = "quiz"
+	Leaderboard    SlideType = "leaderboard"
+	QA             SlideType = "qa"
+	Content        SlideType = "content"
+)
+
+// SlideTypes lists all slide types in display order.
+var SlideTypes = []SlideType{MultipleChoice, WordCloud, OpenText, Scale, Ranking, Quiz, Leaderboard, QA, Content}
+
+// Interactive reports whether participants can answer the slide.
+func (t SlideType) Interactive() bool {
+	switch t {
+	case MultipleChoice, WordCloud, OpenText, Scale, Ranking, Quiz:
+		return true
+	}
+	return false
+}
+
+// Valid reports whether t is a known slide type.
+func (t SlideType) Valid() bool {
+	for _, x := range SlideTypes {
+		if x == t {
+			return true
+		}
+	}
+	return false
+}
+
+// Limits on presentation content.
+const (
+	MaxSlides       = 200
+	MaxOptions      = 30
+	MaxTitleRunes   = 300
+	MaxBodyRunes    = 4000
+	MaxLabelRunes   = 200
+	MaxNotesRunes   = 8000
+	MaxPresTitle    = 200
+	MaxURLLength    = 2048
+	MaxNicknameRune = 32
+	MaxQuestionRune = 500
+)
+
+// Option is a choice in a multiple choice, ranking or quiz slide, or a
+// statement in a scale slide.
+type Option struct {
+	ID    string `json:"id" yaml:"id,omitempty"`
+	Label string `json:"label" yaml:"label"`
+	Image string `json:"image,omitempty" yaml:"image,omitempty"`
+}
+
+// Slide is one step of a presentation.
+type Slide struct {
+	ID          string    `json:"id" yaml:"id,omitempty"`
+	Type        SlideType `json:"type" yaml:"type"`
+	Title       string    `json:"title" yaml:"title"`
+	Body        string    `json:"body,omitempty" yaml:"body,omitempty"`
+	Image       string    `json:"image,omitempty" yaml:"image,omitempty"`
+	Notes       string    `json:"notes,omitempty" yaml:"notes,omitempty"`
+	Options     []Option  `json:"options,omitempty" yaml:"options,omitempty"`
+	MultiSelect bool      `json:"multi_select,omitempty" yaml:"multi_select,omitempty"`
+	MaxChoices  int       `json:"max_choices,omitempty" yaml:"max_choices,omitempty"`
+	Correct     []string  `json:"correct,omitempty" yaml:"correct,omitempty"`
+	TimeLimit   int       `json:"time_limit,omitempty" yaml:"time_limit,omitempty"`
+	Points      int       `json:"points,omitempty" yaml:"points,omitempty"`
+	ScaleMin    int       `json:"scale_min,omitempty" yaml:"scale_min,omitempty"`
+	ScaleMax    int       `json:"scale_max,omitempty" yaml:"scale_max,omitempty"`
+	MinLabel    string    `json:"min_label,omitempty" yaml:"min_label,omitempty"`
+	MaxLabel    string    `json:"max_label,omitempty" yaml:"max_label,omitempty"`
+	MaxEntries  int       `json:"max_entries,omitempty" yaml:"max_entries,omitempty"`
+	MaxLength   int       `json:"max_length,omitempty" yaml:"max_length,omitempty"`
+	Chart       string    `json:"chart,omitempty" yaml:"chart,omitempty"`
+	Layout      string    `json:"layout,omitempty" yaml:"layout,omitempty"`
+}
+
+// Settings controls presentation behaviour and look.
+type Settings struct {
+	Theme           string `json:"theme" yaml:"theme,omitempty"`
+	Font            string `json:"font" yaml:"font,omitempty"`
+	Background      string `json:"background,omitempty" yaml:"background,omitempty"`
+	Frame           string `json:"frame" yaml:"frame,omitempty"`
+	Layout          string `json:"layout" yaml:"layout,omitempty"`
+	Logo            string `json:"logo,omitempty" yaml:"logo,omitempty"`
+	PrimaryColor    string `json:"primary_color,omitempty" yaml:"primary_color,omitempty"`
+	AccentColor     string `json:"accent_color,omitempty" yaml:"accent_color,omitempty"`
+	Pace            string `json:"pace" yaml:"pace,omitempty"`
+	ResultsOnPhones bool   `json:"results_on_phones" yaml:"results_on_phones,omitempty"`
+	HideResults     bool   `json:"hide_results" yaml:"hide_results,omitempty"`
+	QAEnabled       bool   `json:"qa_enabled" yaml:"qa_enabled,omitempty"`
+	QAModeration    bool   `json:"qa_moderation" yaml:"qa_moderation,omitempty"`
+	TextModeration  bool   `json:"text_moderation" yaml:"text_moderation,omitempty"`
+	Profanity       string `json:"profanity" yaml:"profanity,omitempty"`
+	ShowJoinBar     bool   `json:"show_join_bar" yaml:"show_join_bar,omitempty"`
+	Language        string `json:"language" yaml:"language,omitempty"`
+	Nicknames       bool   `json:"nicknames" yaml:"nicknames,omitempty"`
+	Reactions       bool   `json:"reactions" yaml:"reactions,omitempty"`
+}
+
+// Presentation is an editable deck of slides.
+type Presentation struct {
+	ID        string   `json:"id" yaml:"-"`
+	OwnerID   string   `json:"owner_id" yaml:"-"`
+	Title     string   `json:"title" yaml:"title"`
+	Code      string   `json:"code" yaml:"-"`
+	Settings  Settings `json:"settings" yaml:"settings"`
+	Slides    []Slide  `json:"slides" yaml:"slides"`
+	CreatedAt int64    `json:"created_at" yaml:"-"`
+	UpdatedAt int64    `json:"updated_at" yaml:"-"`
+	Archived  bool     `json:"archived" yaml:"-"`
+}
+
+// SlideByID returns the slide with id and its index, or nil, -1.
+func (p *Presentation) SlideByID(id string) (*Slide, int) {
+	for i := range p.Slides {
+		if p.Slides[i].ID == id {
+			return &p.Slides[i], i
+		}
+	}
+	return nil, -1
+}
+
+// Enumerations for settings.
+var (
+	Themes  = []string{"light", "dark", "spring", "summer", "autumn", "winter", "sky", "ocean", "forest", "rainbow", "camouflage", "sunset", "midnight", "nordic", "sakura", "desert", "aurora", "candy", "coffee", "contrast", "mono", "lavender"}
+	Fonts   = []string{"inter", "atkinson", "fraunces", "space", "system", "mono"}
+	Frames  = []string{"none", "rounded", "card", "polaroid", "neon", "glass"}
+	Layouts = []string{"classic", "split", "focus", "minimal"}
+	Charts  = []string{"bars", "columns", "donut", "pie", "dots"}
+	Paces   = []string{"presenter", "audience"}
+	Langs   = []string{"en", "sv", "nb", "da", "fi"}
+	Filters = []string{"inherit", "mask", "block", "off"}
+)
+
+func oneOf(v string, set []string) bool {
+	for _, s := range set {
+		if s == v {
+			return true
+		}
+	}
+	return false
+}
+
+// ValidationError describes an invalid field.
+type ValidationError struct {
+	Field   string `json:"field"`
+	Message string `json:"message"`
+}
+
+func (e *ValidationError) Error() string { return e.Field + ": " + e.Message }
+
+func verr(field, format string, a ...any) error {
+	return &ValidationError{Field: field, Message: fmt.Sprintf(format, a...)}
+}
+
+// IsValidation reports whether err is (or wraps) a ValidationError.
+func IsValidation(err error) bool {
+	var v *ValidationError
+	return errors.As(err, &v)
+}
+
+var idRe = regexp.MustCompile(`^[A-Za-z0-9_-]{1,32}$`)
+var colorRe = regexp.MustCompile(`^#[0-9A-Fa-f]{6}$`)
+
+// ValidID reports whether s is acceptable as a client supplied identifier.
+func ValidID(s string) bool { return idRe.MatchString(s) }
+
+var idEnc = base32.NewEncoding("abcdefghijkmnpqrstuvwxyz23456789").WithPadding(base32.NoPadding)
+
+// NewID returns a random 16 character identifier (80 bits of entropy).
+func NewID() string {
+	var b [10]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		panic("crypto/rand failed: " + err.Error())
+	}
+	return idEnc.EncodeToString(b[:])
+}
+
+// ValidMediaRef reports whether s is an acceptable image reference: empty,
+// a local media path (/media/<id>) or an absolute https URL.
+func ValidMediaRef(s string) bool {
+	if s == "" {
+		return true
+	}
+	if len(s) > MaxURLLength || strings.ContainsAny(s, " \"'<>\\`\r\n\t") {
+		return false
+	}
+	if strings.HasPrefix(s, "/media/") {
+		return ValidID(strings.TrimPrefix(s, "/media/"))
+	}
+	if strings.HasPrefix(s, "/static/") {
+		rest := strings.TrimPrefix(s, "/static/")
+		return rest != "" && !strings.Contains(rest, "..")
+	}
+	u, err := url.Parse(s)
+	return err == nil && u.Scheme == "https" && u.Host != "" && u.User == nil
+}
+
+func clampDefault(v, lo, hi, def int) int {
+	if v == 0 {
+		return def
+	}
+	if v < lo {
+		return lo
+	}
+	if v > hi {
+		return hi
+	}
+	return v
+}
+
+// NormalizeSettings validates settings and applies defaults.
+func NormalizeSettings(s *Settings) error {
+	if s.Theme == "" {
+		s.Theme = "light"
+	}
+	if !oneOf(s.Theme, Themes) {
+		return verr("settings.theme", "unknown theme %q", s.Theme)
+	}
+	if s.Font == "" {
+		s.Font = "inter"
+	}
+	if !oneOf(s.Font, Fonts) {
+		return verr("settings.font", "unknown font %q", s.Font)
+	}
+	if s.Frame == "" {
+		s.Frame = "none"
+	}
+	if !oneOf(s.Frame, Frames) {
+		return verr("settings.frame", "unknown frame %q", s.Frame)
+	}
+	if s.Layout == "" {
+		s.Layout = "classic"
+	}
+	if !oneOf(s.Layout, Layouts) {
+		return verr("settings.layout", "unknown layout %q", s.Layout)
+	}
+	if s.Pace == "" {
+		s.Pace = "presenter"
+	}
+	if !oneOf(s.Pace, Paces) {
+		return verr("settings.pace", "must be presenter or audience")
+	}
+	if s.Language == "" {
+		s.Language = "en"
+	}
+	if !oneOf(s.Language, Langs) {
+		return verr("settings.language", "unsupported language %q", s.Language)
+	}
+	if s.Profanity == "" {
+		s.Profanity = "inherit"
+	}
+	if !oneOf(s.Profanity, Filters) {
+		return verr("settings.profanity", "must be inherit, mask, block or off")
+	}
+	for name, c := range map[string]string{"settings.primary_color": s.PrimaryColor, "settings.accent_color": s.AccentColor} {
+		if c != "" && !colorRe.MatchString(c) {
+			return verr(name, "must be #RRGGBB")
+		}
+	}
+	if !ValidMediaRef(s.Background) {
+		return verr("settings.background", "must be an uploaded image or https URL")
+	}
+	if !ValidMediaRef(s.Logo) {
+		return verr("settings.logo", "must be an uploaded image or https URL")
+	}
+	return nil
+}
+
+func normalizeOptions(field string, opts []Option, min, max int) ([]Option, error) {
+	if len(opts) > max {
+		return nil, verr(field, "at most %d items", max)
+	}
+	seen := map[string]bool{}
+	out := make([]Option, 0, len(opts))
+	for i, o := range opts {
+		o.Label = textutil.Line(o.Label, MaxLabelRunes)
+		if o.ID == "" {
+			o.ID = NewID()
+		}
+		if !ValidID(o.ID) {
+			return nil, verr(fmt.Sprintf("%s[%d].id", field, i), "invalid id")
+		}
+		if seen[o.ID] {
+			return nil, verr(fmt.Sprintf("%s[%d].id", field, i), "duplicate id")
+		}
+		if !ValidMediaRef(o.Image) {
+			return nil, verr(fmt.Sprintf("%s[%d].image", field, i), "invalid image reference")
+		}
+		if o.Label == "" && o.Image == "" {
+			return nil, verr(fmt.Sprintf("%s[%d].label", field, i), "label is required")
+		}
+		seen[o.ID] = true
+		out = append(out, o)
+	}
+	if len(out) < min {
+		return nil, verr(field, "at least %d items required", min)
+	}
+	return out, nil
+}
+
+// NormalizeSlide validates a slide in place. Index is used for error paths.
+func NormalizeSlide(s *Slide, index int) error {
+	f := func(name string) string { return fmt.Sprintf("slides[%d].%s", index, name) }
+	if !s.Type.Valid() {
+		return verr(f("type"), "unknown slide type %q", s.Type)
+	}
+	if s.ID == "" {
+		s.ID = NewID()
+	}
+	if !ValidID(s.ID) {
+		return verr(f("id"), "invalid id")
+	}
+	s.Title = textutil.Line(s.Title, MaxTitleRunes)
+	s.Body = textutil.Block(s.Body, MaxBodyRunes)
+	s.Notes = textutil.Block(s.Notes, MaxNotesRunes)
+	s.MinLabel = textutil.Line(s.MinLabel, MaxLabelRunes)
+	s.MaxLabel = textutil.Line(s.MaxLabel, MaxLabelRunes)
+	if !ValidMediaRef(s.Image) {
+		return verr(f("image"), "must be an uploaded image or https URL")
+	}
+	if s.Chart != "" && !oneOf(s.Chart, Charts) {
+		return verr(f("chart"), "unknown chart %q", s.Chart)
+	}
+	s.Layout = textutil.Line(s.Layout, 32)
+	var err error
+	switch s.Type {
+	case MultipleChoice:
+		if s.Options, err = normalizeOptions(f("options"), s.Options, 1, MaxOptions); err != nil {
+			return err
+		}
+		if s.Chart == "" {
+			s.Chart = "bars"
+		}
+		if s.MultiSelect {
+			s.MaxChoices = clampDefault(s.MaxChoices, 1, len(s.Options), len(s.Options))
+		} else {
+			s.MaxChoices = 1
+		}
+	case Quiz:
+		if s.Options, err = normalizeOptions(f("options"), s.Options, 2, 8); err != nil {
+			return err
+		}
+		if len(s.Correct) == 0 {
+			return verr(f("correct"), "mark at least one correct answer")
+		}
+		ids := map[string]bool{}
+		for _, o := range s.Options {
+			ids[o.ID] = true
+		}
+		seen := map[string]bool{}
+		for _, c := range s.Correct {
+			if !ids[c] || seen[c] {
+				return verr(f("correct"), "unknown or duplicate option %q", c)
+			}
+			seen[c] = true
+		}
+		s.TimeLimit = clampDefault(s.TimeLimit, 5, 300, 20)
+		s.Points = clampDefault(s.Points, 10, 10000, 1000)
+		s.MaxChoices = 1
+	case Ranking:
+		if s.Options, err = normalizeOptions(f("options"), s.Options, 2, 20); err != nil {
+			return err
+		}
+	case Scale:
+		if s.Options, err = normalizeOptions(f("options"), s.Options, 1, 20); err != nil {
+			return err
+		}
+		if s.ScaleMin == 0 && s.ScaleMax == 0 {
+			s.ScaleMin, s.ScaleMax = 1, 5
+		}
+		if s.ScaleMin < 0 || s.ScaleMin > 1 || s.ScaleMax < 2 || s.ScaleMax > 10 || s.ScaleMin >= s.ScaleMax {
+			return verr(f("scale_max"), "scale must start at 0 or 1 and end between 2 and 10")
+		}
+	case WordCloud:
+		s.MaxEntries = clampDefault(s.MaxEntries, 1, 10, 3)
+		s.MaxLength = clampDefault(s.MaxLength, 1, 50, 25)
+		s.Options = nil
+	case OpenText:
+		s.MaxEntries = clampDefault(s.MaxEntries, 1, 10, 3)
+		s.MaxLength = clampDefault(s.MaxLength, 1, 1000, 280)
+		s.Options = nil
+	default:
+		s.Options = nil
+	}
+	if s.Type != Quiz {
+		s.Correct = nil
+		s.TimeLimit = 0
+		s.Points = 0
+	}
+	if s.Type != Scale {
+		s.ScaleMin, s.ScaleMax = 0, 0
+	}
+	if s.Type != MultipleChoice && s.Type != Quiz {
+		s.MultiSelect = false
+		s.MaxChoices = 0
+	}
+	if s.Title == "" && s.Type != Content && s.Type != Leaderboard && s.Type != QA {
+		return verr(f("title"), "a question is required")
+	}
+	return nil
+}
+
+// Normalize validates and normalises a presentation in place.
+func Normalize(p *Presentation) error {
+	p.Title = textutil.Line(p.Title, MaxPresTitle)
+	if p.Title == "" {
+		return verr("title", "is required")
+	}
+	if err := NormalizeSettings(&p.Settings); err != nil {
+		return err
+	}
+	if len(p.Slides) > MaxSlides {
+		return verr("slides", "at most %d slides", MaxSlides)
+	}
+	seen := map[string]bool{}
+	for i := range p.Slides {
+		if err := NormalizeSlide(&p.Slides[i], i); err != nil {
+			return err
+		}
+		if seen[p.Slides[i].ID] {
+			return verr(fmt.Sprintf("slides[%d].id", i), "duplicate id")
+		}
+		seen[p.Slides[i].ID] = true
+	}
+	return nil
+}
+
+// Answer is a participant's response to an interactive slide. Only the
+// field relevant to the slide type is used.
+type Answer struct {
+	Choices []string       `json:"choices,omitempty"`
+	Words   []string       `json:"words,omitempty"`
+	Text    string         `json:"text,omitempty"`
+	Scores  map[string]int `json:"scores,omitempty"`
+	Order   []string       `json:"order,omitempty"`
+}
+
+func optionSet(opts []Option) map[string]bool {
+	m := make(map[string]bool, len(opts))
+	for _, o := range opts {
+		m[o.ID] = true
+	}
+	return m
+}
+
+func uniqueValid(field string, ids []string, valid map[string]bool, min, max int) ([]string, error) {
+	if len(ids) < min {
+		return nil, verr(field, "choose at least %d", min)
+	}
+	if len(ids) > max {
+		return nil, verr(field, "choose at most %d", max)
+	}
+	seen := map[string]bool{}
+	for _, id := range ids {
+		if !valid[id] {
+			return nil, verr(field, "unknown option")
+		}
+		if seen[id] {
+			return nil, verr(field, "duplicate option")
+		}
+		seen[id] = true
+	}
+	return append([]string(nil), ids...), nil
+}
+
+// NormalizeAnswer validates a raw answer against a slide and returns a
+// cleaned copy containing only the relevant field. Profanity filtering is
+// applied separately by the caller.
+func NormalizeAnswer(s *Slide, a Answer) (Answer, error) {
+	var out Answer
+	var err error
+	switch s.Type {
+	case MultipleChoice, Quiz:
+		out.Choices, err = uniqueValid("choices", a.Choices, optionSet(s.Options), 1, max(1, s.MaxChoices))
+	case Ranking:
+		out.Order, err = uniqueValid("order", a.Order, optionSet(s.Options), 1, len(s.Options))
+	case Scale:
+		if len(a.Scores) == 0 {
+			return out, verr("scores", "rate at least one statement")
+		}
+		valid := optionSet(s.Options)
+		out.Scores = make(map[string]int, len(a.Scores))
+		for k, v := range a.Scores {
+			if !valid[k] {
+				return Answer{}, verr("scores", "unknown statement")
+			}
+			if v < s.ScaleMin || v > s.ScaleMax {
+				return Answer{}, verr("scores", "value out of range %d-%d", s.ScaleMin, s.ScaleMax)
+			}
+			out.Scores[k] = v
+		}
+	case WordCloud:
+		if len(a.Words) == 0 {
+			return out, verr("words", "enter a word")
+		}
+		if len(a.Words) > s.MaxEntries {
+			return out, verr("words", "at most %d words", s.MaxEntries)
+		}
+		seen := map[string]bool{}
+		for _, w := range a.Words {
+			if textutil.RuneLen(textutil.Line(w, 0)) > s.MaxLength {
+				return Answer{}, verr("words", "a word is longer than %d characters", s.MaxLength)
+			}
+			n := textutil.NormalizeWord(w, s.MaxLength)
+			if n == "" || seen[n] {
+				continue
+			}
+			seen[n] = true
+			out.Words = append(out.Words, n)
+		}
+		if len(out.Words) == 0 {
+			return Answer{}, verr("words", "enter a word")
+		}
+	case OpenText:
+		if textutil.RuneLen(a.Text) > s.MaxLength*4+64 {
+			return out, verr("text", "too long")
+		}
+		out.Text = textutil.Block(a.Text, s.MaxLength)
+		if out.Text == "" {
+			return out, verr("text", "enter an answer")
+		}
+	default:
+		return out, verr("slide", "this slide does not accept answers")
+	}
+	return out, err
+}

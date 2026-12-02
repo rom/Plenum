@@ -1,0 +1,32 @@
+import { describe, expect, it } from 'vitest';
+import { match, needsAuth } from '../src/lib/router';
+
+describe('router', () => {
+  it('matches routes with params', () => {
+    expect(match('/')).toEqual({ name: 'home', params: {} });
+    expect(match('/j/123456')).toEqual({ name: 'join', params: { code: '123456' } });
+    expect(match('/join/123456')).toEqual({ name: 'join', params: { code: '123456' } });
+    expect(match('/edit/abc')).toEqual({ name: 'edit', params: { id: 'abc' } });
+    expect(match('/present/abc/')).toEqual({ name: 'present', params: { id: 'abc' } });
+    expect(match('//screen//abc')).toEqual({ name: 'screen', params: { id: 'abc' } });
+    expect(match('/results/x?y=1#z')).toEqual({ name: 'results', params: { id: 'x' } });
+  });
+  it('decodes params and rejects malformed encodings', () => {
+    expect(match('/edit/a%20b').params.id).toBe('a b');
+    expect(match('/edit/%E0%A4%A').name).toBe('notfound');
+  });
+  it('treats a bare code as a join shortcut', () => {
+    expect(match('/123456')).toEqual({ name: 'join', params: { code: '123456' } });
+    expect(match('/123').name).toBe('notfound');
+  });
+  it('returns notfound for unknown paths', () => {
+    expect(match('/nope').name).toBe('notfound');
+    expect(match('/edit').name).toBe('notfound');
+    expect(match('').name).toBe('home');
+  });
+  it('knows which views need auth', () => {
+    expect(needsAuth('dashboard')).toBe(true);
+    expect(needsAuth('join')).toBe(false);
+    expect(needsAuth('home')).toBe(false);
+  });
+});

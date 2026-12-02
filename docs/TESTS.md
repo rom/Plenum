@@ -1,177 +1,127 @@
-# Plenum Tests
+# Testing
 
-How Plenum is tested, how to run the suites, what each required test category
-covers, and the latest measured results.
-
-## Contents
-
-1. [Running the tests](#running-the-tests)
-2. [Coverage](#coverage)
-3. [Test categories](#test-categories)
-4. [Security tests](#security-tests)
-5. [Load and performance tests](#load-and-performance-tests)
-6. [Frontend tests](#frontend-tests)
-7. [Database matrix](#database-matrix)
-8. [Bugs found by the test suite](#bugs-found-by-the-test-suite)
-9. [Manual test checklist](#manual-test-checklist)
+Plenum treats tests as part of the product. A live session cannot be repeated, so the suite concentrates on bursts, broken input, hostile input and failure modes.
 
 ## Running the tests
 
-| Command | What it does |
-|---|---|
-| `make test` | All Go tests (`go test ./...`) |
-| `make test-race` | All Go tests with the race detector (needs cgo) |
-| `make coverage` | All Go tests with coverage; fails below the floor (`COVERAGE_FLOOR`, default **90**); writes `coverage.html` |
-| `make test-web` | Vitest unit tests + `svelte-check` type check |
-| `make check` | Lint, race tests, coverage gate, frontend tests — what CI should run |
-| `make security` | govulncheck, gosec, npm audit |
-| `bin/plenum-loadtest …` | Load test against a running server |
-
-Optional integration tests run against real databases when these are set:
-`PLENUM_TEST_POSTGRES_DSN`, `PLENUM_TEST_MYSQL_DSN`.
-
-## Coverage
-
-Floor: **90 %** statement coverage (TS-1), enforced by `scripts/coverage.sh`.
-Latest run (`make coverage`):
-
-| Package | Coverage |
-|---|---|
-| `cmd/plenum` | 93.8 % |
-| `cmd/plenum-loadtest` | tested (fake server) |
-| `internal/audit` | 100.0 % |
-| `internal/auth` | 96.2 % |
-| `internal/config` | 100.0 % |
-| `internal/export` | 97.8 % |
-| `internal/hardening` | 89.5 % (sandbox applied in child processes; counters merged via `-test.gocoverdir`) |
-| `internal/live` | 98.1 % |
-| `internal/server` | 96.1 % |
-| `internal/slides` | 99.0 % |
-| `internal/store` | 96.9 % |
-| **Total** | **96.0 %** |
-
-Not covered by design: `main()` (calls `os.Exit`), syscall error branches that
-cannot be triggered from tests, and the TLS serve path with a real certificate.
-
-## Test categories
-
-Every category requested in REQUIREMENTS.md (TS-2 … TS-16) is represented;
-test and subtest names carry the category (e.g. `TestValidatePayload_Boundary`,
-`TestParseDeck_Malformed`) so `go test -run 'Boundary'` selects a category.
-
-| Category | Examples |
-|---|---|
-| Negative | Wrong passwords, unknown users, answers to non-current slides, invalid control actions, foreign session tokens, disabled accounts |
-| Logical | Borda ranking scores, scale averages and distributions, quiz scoring with speed bonus, leaderboard tie-breaking, Q&A ordering, RBAC permission matrix |
-| Regression | One test per fixed bug (see below), failing on the commit before the fix |
-| Boundary-value | Code length 6/10, scale span 20, 300-slide limit, `max_body_bytes` ±1, word count limits, quiz time limit + grace, TOTP ±1 step window |
-| Malformed input | Non-JSON, trailing data, unknown fields, wrong content type (415), broken YAML decks, corrupt PPTX/ZIP, invalid XML, bad argon2 hash strings |
-| Truncation | UTF-8-safe truncation in the store and generators, `CleanText` rune limits, 32,767-char XLSX cells, sheet names |
-| Unexpected data | Corrupt payload rows in the database (rooms still load), ratings outside an edited scale, empty decks, unknown slide types |
-| Encoding | Nordic letters (åäöæøÅÄÖÆØ), emoji, ZWJ sequences, RTL text, invalid UTF-8, NUL, CSV UTF-8 BOM, XML escaping |
-| Whitespace | Tabs/CR/LF normalisation, codes typed with spaces, padded emails, whitespace-only answers rejected |
-| Size / resource | 64 MiB zip bombs and lying size headers in PPTX, deck size limits, upload limits, rate-limiter key flooding, per-IP stream caps |
-| Concurrency | 2,000+ goroutines joining and voting on one room under `-race` with exact tallies after flush **and** after reloading from the database; controls during voting; subscribe/unsubscribe churn; concurrent audit chain writes then verification |
-| Determinism | Generators, keyword extraction, aggregation and word-cloud layout produce identical output across runs and input orderings |
-| Corpus | `testdata/` corpora: outlines, English and Swedish transcripts, valid/invalid decks, hostile strings, malformed JSON, formula-injection cells |
-| Edge | First/last slide navigation, goto out of range, single-slide decks, empty word clouds, sessions with no answers |
-| Resilience / graceful degradation | Engine restart rebuilds rooms without losing votes; batch writer retries individually when one op fails; slow subscribers are dropped but receive later snapshots; `/readyz` reports 503 when the DB is down; OIDC discovery failure keeps local login working; DB faults injected with SQLite triggers |
-
-## Security tests
-
-`internal/server/*security*_test.go`, `mfa_test.go`, `oidc_test.go` and package tests cover:
-
-- **AuthN/AuthZ:** every presenter/admin route returns 401 without a session; RBAC matrix (presenter vs. admin vs. auditor); IDOR — another user's presentations, slides, sessions, exports and assets return 404.
-- **CSRF:** state-changing requests without or with a wrong `X-CSRF-Token` → 403.
-- **Login:** uniform errors for unknown user vs. wrong password, timing equalisation, lockout, rate limiting, disabled accounts, session revocation on password change.
-- **MFA:** enrollment required for configured roles, TOTP replay rejected, recovery codes single-use, disable requires password + code.
-- **OIDC:** in-process identity provider signing RS256 tokens; state/nonce/PKCE checks, unverified-email linking refused, domain allow-list, role mapping.
-- **Headers:** CSP without `unsafe-eval`, `nosniff`, frame options, referrer policy, HSTS only with secure cookies; cookies HttpOnly + SameSite.
-- **Uploads:** HTML/SVG/polyglots disguised as images rejected (415); assets served with a sandbox CSP and sniffed MIME.
-- **Audience:** quiz answers never leak before reveal (snapshot, answer response and `/me`); pending Q&A invisible; profanity masked; join floods → 429; `X-Forwarded-For` ignored unless from a trusted proxy.
-- **Exports:** no formula-leading cells from audience input; participants pseudonymised.
-- **Themes:** CSS-injection payloads in colours, fonts and URLs rejected.
-- **Audit:** security-relevant actions recorded; tampering (modify/delete a row) detected by verification.
-- **Sandbox:** in child processes: `execve` denied by seccomp, Landlock blocks reads outside allowed paths, privilege drop is irreversible.
-
-## Load and performance tests
-
-`cmd/plenum-loadtest` simulates phones: join, hold an SSE stream, vote 0–2 s
-after each new question (like a real room).
-
 ```bash
-make server loadtest
-./bin/plenum serve -config config/plenum.yaml          # server.trusted_proxies must include 127.0.0.1
-./bin/plenum-loadtest -url http://127.0.0.1:8080 -code <code> -clients 2000 -ramp 8s -duration 40s
+make test               # go vet + go test -race ./... + coverage floor + frontend unit tests
+go test ./...           # quick run
+go test -race ./...     # with the race detector (needs cgo for -race only; the product is built without cgo)
+scripts/coverage.sh     # coverage profile for internal/... and enforcement of the 90 % floor
+cd web && npm test      # frontend unit tests (vitest) with coverage thresholds
 ```
 
-The tool sends a distinct `X-Forwarded-For` per client so per-IP limits apply
-per simulated phone; configure `server.trusted_proxies: ["127.0.0.1/32"]` and
-raise `limits.*` / `live.max_streams_per_ip` for the test.
+### Coverage floor: 90 %
 
-**Latest result** (single process, SQLite WAL, container with 4 vCPU):
+`scripts/coverage.sh` runs `go test -covermode=atomic -coverpkg=./internal/... -coverprofile=coverage.out ./...`, prints the per-function report and **fails if the total is below 90 %**. CI runs it on every push. `cmd/` and `web/` (the embed shim) are excluded because they only wire things together; their behaviour is covered through `internal/app`. The frontend's `web/src/lib` (pure logic: reconnect and backoff, word-cloud layout, formatting, i18n, API client) has its own 90 % threshold in the vitest configuration.
 
-| Metric | Result |
-|---|---|
-| Clients joined | 2,000 (ramp 8 s) |
-| Votes (3 questions) | 6,000 accepted, **0 errors** |
-| Tallies | Exactly 2,000 respondents per question |
-| Join latency | p50 1 ms · p99 13 ms · max 107 ms |
-| First snapshot after connect | p99 1 ms |
-| Vote request latency | p50 1 ms · p95 2 ms · p99 5 ms |
-| Server memory (RSS) | ~135 MB |
+### Database matrix
 
-## Frontend tests
+The store and integration suites always run on SQLite. Set these variables to run the same suites against real servers (CI does this with service containers):
 
-`web/src/**/*.test.ts` (Vitest): WCAG contrast maths, theme backgrounds,
-word-cloud layout (deterministic, order-independent, no overlaps, in bounds,
-Unicode), and locale parity (identical keys and placeholders for en/sv/nb/da/fi,
-no empty strings). `svelte-check` type-checks all components. End-to-end flows
-(presenter + five phones + big screen) were exercised with Playwright during
-development; a committed Playwright suite is on the roadmap.
+```bash
+export PLENUM_TEST_POSTGRES_DSN='postgres://plenum:plenum@localhost:5432/plenum_test?sslmode=disable'
+export PLENUM_TEST_MYSQL_DSN='plenum:plenum@tcp(localhost:3306)/plenum_test'
+go test ./internal/store/... ./internal/server/...
+```
 
-## Database matrix
+Each test creates and drops its own tables or database, so the suites can be run repeatedly.
 
-| Backend | Tested |
-|---|---|
-| SQLite (modernc, pure Go) | Always — the whole suite |
-| PostgreSQL | `PLENUM_TEST_POSTGRES_DSN=postgres://… go test ./internal/store` |
-| MariaDB / MySQL | `PLENUM_TEST_MYSQL_DSN=user:pass@tcp(host:3306)/db go test ./internal/store` |
+## Test categories and naming
 
-Dialect-specific SQL (placeholder rebinding, DDL type tokens, DSN parameters)
-is unit-tested for all three dialects without a server.
+Tests are grouped by category in their names: `Test<Unit>_<Category><Case>`. For example `TestClean_WhitespaceCollapses`, `TestRespond_BoundaryMaxEntries`, `TestJoin_MalformedJSON`. Run one category across the codebase with `-run`:
 
-## Bugs found by the test suite
+```bash
+go test ./... -run '_Boundary'
+go test ./... -run '_Security'
+go test -race ./... -run '_Concurrency'
+```
 
-Each fix has a regression test.
+| Category | Run with | What it covers | Examples |
+|---|---|---|---|
+| **Negative** | `_Negative` | Operations that must fail cleanly | Answering a locked or non-current slide; a presenter editing someone else's presentation; disabled users; wrong TOTP code; unknown template |
+| **Logical** | `_Logic` | Business rules | Borda ranking scores; quiz scoring curve (100 % → 50 %); leaderboard ties share a rank; upvote ordering (unanswered first); rounds on reset; auto-reveal at the deadline |
+| **Regression** | `_Regression` | Bugs once found, pinned forever (`internal/server/categories_test.go`) | ServeMux pattern conflict between `GET /` and `/api/`; slide ids lost on import/duplicate; invisible-character classification; stretched profanity ("fuuuuuck"); common password bases ("Password2024!"); XLSX leading zeros; quiz answers cannot be changed |
+| **Boundary values** | `_Boundary` | Exact limits ± 1 | `max_entries`, `max_length`, scale 0/1 and 2/10, 30 vs 31 options, 200 vs 201 slides, code length 4 and 12, quiz time 5 and 300 s, body limits, password minimum length, 32-rune nickname |
+| **Malformed input** | `_Malformed` | Broken syntax | Bad JSON, trailing data, unknown fields, wrong content type, invalid YAML config, corrupt PPTX/ZIP/XML, bad hex colours, malformed `X-Forwarded-For`, bad tokens |
+| **Truncation** | `_Truncation` | Inputs cut off or shortened | Rune-safe truncation of titles and answers (never splits UTF-8), Excel 32767-character cells, truncated JSON bodies, truncated signed tokens, truncated PPTX archives, shortened decoder error messages |
+| **Unexpected data** | `_Unexpected` | Well-formed but wrong | Answer fields for another slide type, numbers instead of strings, `null` arrays, out-of-range numbers, duplicate option/slide ids, unknown slide types and themes, quiz answers that are not options, `javascript:`/`http:` image URLs, CSS in colour fields |
+| **Encoding** | `_Encoding` | Unicode and charsets | å ä ö æ ø, Finnish text, emoji and ZWJ sequences, combining marks, full-width forms, homoglyph folding, invalid UTF-8, CSV byte order mark, XML-illegal characters in XLSX |
+| **Whitespace** | `_Whitespace` | Spaces of all kinds | Leading/trailing/inner whitespace, tabs, CR/LF, NBSP in join codes, blank answers, newline collapsing in open text |
+| **Size / resource** | `_Size` | Bounded memory and CPU | Huge bodies → 413; zip-bomb and oversized PPTX; more distinct words than the cloud limit (top 120 sent) and the 300-answer feed cap; per-slide entry cap; rate-limiter key eviction; write queue full → `busy`; `max_streams` → 503; 200-slide decks and 5 MiB images on every database |
+| **Concurrency** | `_Concurrency` (run with `-race`) | Parallel access | 2 000 goroutines joining and voting while 50 subscribers read and the ticker broadcasts (no lost votes, every write persisted); SSE connect/disconnect storms (no leaked streams or subscribers); 50 concurrent session loads (single flight); concurrent writers on all three databases; limiter under contention |
+| **Determinism** | `_Determinism` | Same input → same output | Theme extraction, question suggestions, word ordering on ties, leaderboard order, `FunName`, the generated CSS, export row order |
+| **Corpus** | `_Corpus` | Table-driven data sets in `testdata/` | Profanity true and false positives per language (including Scunthorpe cases such as "Dick Smith", "kukka", "fitting"); real-world-like outlines and transcripts; PPTX samples; a config corpus of valid and invalid files |
+| **Edge** | `_Edge` | Unusual but legal | Empty presentation, presenting a content-only deck, last-slide "next", reset of a non-current slide, a participant who joined before a restart, audience pace with quizzes excluded |
+| **Resilience / graceful degradation** | `_Resilience` | Failure handling | Database down → `/readyz` 503 while live sessions keep serving; failing batch → per-op retry; stream closed by the server (`bye`) → client re-joins; OIDC discovery outage → redirect with `sso_unavailable`; Landlock/seccomp unavailable in `best_effort` |
+| **Security** | `_Security` | Attacks | CSRF (missing or wrong token, foreign Origin), IDOR across owners → 404, RBAC matrix for every route, token forgery and cross-presentation replay, TOTP replay, lockout, timing equaliser, CSP and security headers, SVG upload refused, formula injection, bidi override stripping, `X-Forwarded-For` spoofing from untrusted peers, query-string tokens never logged, no internal errors leaked on database faults, sandbox subprocess tests (`ptrace`/`execve` → EPERM, files outside the allow-list unreadable under Landlock) |
 
-| Area | Bug |
-|---|---|
-| slides/themes | Validating a user theme mutated the shared built-in palette slices (data race + corrupted built-ins) |
-| slides/results | Panic in the leaderboard for very short participant IDs |
-| slides/results | Panic when a stored rating was outside a scale edited after answers arrived |
-| slides/results | Tabs/CR were removed instead of becoming spaces in `CleanText` |
-| slides/results | Word-cloud display spelling depended on submission order |
-| auth | `t=0` argon2 parameters in a stored hash caused a panic |
-| live | Data race: presenter snapshot shared live state maps with the JSON encoder |
-| live | Data race: Q&A upvote read status outside the lock |
-| live | Concurrent presenter controls could persist an older state version |
-| live | Streams did not receive a final "ended" snapshot |
-| store | SQLite pragmas only applied to one pooled connection → SQLITE_BUSY and lost joins under a 2,400-client storm |
-| server | Quiz correctness/points leaked in answer responses before reveal |
-| server | 413 reported as 400 for oversized trailing data |
-| server | Metrics recorded every request as unmatched |
-| server | Live engine not closed when bootstrap failed |
+### Fuzzing
 
-## Manual test checklist
+Go native fuzz targets cover parsers and sanitisers:
 
-Before a release:
+```bash
+go test ./internal/textutil -fuzz=FuzzClean -fuzztime=30s
+go test ./internal/moderation -fuzz=FuzzMask -fuzztime=30s
+go test ./internal/convert -fuzz=FuzzParseOutline -fuzztime=30s
+go test ./internal/convert -fuzz=FuzzParsePPTX -fuzztime=30s
+go test ./internal/config -fuzz=FuzzConfigParse -fuzztime=30s
+go test ./internal/model -fuzz=FuzzNormalizeAnswer -fuzztime=30s
+go test ./internal/textutil -fuzz=FuzzFold -fuzztime=30s
+go test ./internal/auth -fuzz=FuzzVerify -fuzztime=30s
+go test ./internal/export -fuzz=FuzzSafeCell -fuzztime=30s
+```
 
-- [ ] Join with QR on iOS Safari and Android Chrome; vote in < 10 s.
-- [ ] Airplane mode mid-vote → reconnect → vote registered once.
-- [ ] Projector in a lit room: back-row readability for every built-in theme.
-- [ ] Keyboard-only presenter session; clicker (PageUp/PageDown).
-- [ ] Screen readers: VoiceOver (iOS), TalkBack, NVDA.
-- [ ] All five languages on a phone.
-- [ ] `systemd-analyze security plenum` exposure < 2.0; AppArmor/SELinux in enforcing mode.
-- [ ] Excel opens the `.xlsx` and the CSV shows Nordic characters correctly.
+The invariants checked include: output is valid UTF-8, contains no invisible characters and respects the length limit; parsing never panics; normalisation is idempotent. Crashers are committed under `testdata/fuzz/` and become regression tests.
+
+### Fault injection
+
+`internal/server/faults_test.go` makes specific database operations fail mid-flight (SQLite triggers that `RAISE(FAIL)` on chosen tables, or dropped tables) and checks that every affected endpoint answers with a clean `5xx` envelope, never leaks SQL details, and that audit-log failures never block the user's action.
+
+### Sandbox tests
+
+`internal/harden` tests apply real restrictions in a **subprocess** (the test binary re-executes itself), because Landlock and seccomp cannot be undone. The subprocess verifies that `execve` fails with `EPERM` and that files outside the allow-list are unreadable. If the kernel lacks support, the tests are skipped and `best_effort` degradation is verified instead. In-process tests cover filter construction, ABI masks and `/proc/self/status` parsing.
+
+### Frontend tests
+
+`web/` uses **vitest**:
+
+* unit tests for `src/lib`: the SSE client with backoff and jitter, the answer retry queue, word-cloud layout (determinism, no overlaps, bounds), chart scaling, i18n catalogue parity (all five languages have the same keys), formatting and the theme loader;
+* component tests for the participant flows ("vote registered", "waiting");
+* coverage thresholds of 90 % on `src/lib`.
+
+## Load testing
+
+`cmd/plenum-loadtest` simulates a full audience against a running server:
+
+```bash
+go run ./cmd/plenum-loadtest -h    # all flags (URL, join code, participants, ramp-up, think time)
+```
+
+The tool:
+
+1. joins N participants (ramped);
+2. opens an SSE stream per participant;
+3. waits for each new slide and answers it after a random human-like delay;
+4. reports join, answer and frame latency percentiles and errors.
+
+Run it while presenting from the console to watch the big screen under load, and watch `/metrics`:
+
+* `plenum_live_dropped_frames_total`
+* `plenum_live_write_queue_depth`
+* `plenum_http_request_duration_seconds`
+
+In addition, `internal/live` and `internal/server` include in-process concurrency tests with thousands of simulated participants, so the burst behaviour is covered on every CI run.
+
+Raise the open-file limit before large runs: `ulimit -n 65536`.
+
+## Continuous integration
+
+`.github/workflows/ci.yml` runs:
+
+* `gofmt` and `go vet`
+* `go test -race` with the coverage floor, on SQLite, PostgreSQL and MariaDB
+* frontend lint, unit tests and build
+* builds for linux/amd64, linux/arm64 and darwin
+* `govulncheck`

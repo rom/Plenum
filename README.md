@@ -1,73 +1,102 @@
-<p align="center"><img src="assets/logo.svg" alt="Plenum" width="300"></p>
+<p align="center">
+  <img src="assets/logo.svg" alt="Plenum" width="120">
+</p>
 
-# Plenum
+<h1 align="center">Plenum</h1>
 
-Interactive cooperation tool for courses, trainings, exercises, conferences, etc.
+<p align="center"><b>Live polls, word clouds, quizzes and anonymous Q&A — self-hosted, private, hardened.</b><br>
+An interactive cooperation tool for courses, trainings, exercises, conferences, workshops, all-hands and remote meetings.</p>
 
-Live polls, word clouds, quizzes, scales, rankings, forms and anonymous Q&A —
-participants join with a code or QR in the browser, **no app and no login**,
-while results animate live on the big screen. Self-hosted, security-hardened
-and data-sovereign: your data stays on your servers.
+---
 
-* **Participants:** scan → tap → "Your vote is registered", in under ten seconds; auto-reconnect and offline answer queue for bad conference wifi.
-* **Presenters:** editor with live preview and templates, presenter view separate from the audience screen, hide results until reveal, lock, reset, quiz answer reveal, Q&A moderation, keyboard/clicker shortcuts; works next to PowerPoint or in Teams/Zoom.
-* **Turn slides into questions** (outline, Markdown, PowerPoint) and **conversations into slides** (transcripts, session answers).
-* **Results:** live charts, CSV and Excel export.
-* **Branding:** 25 built-in themes, custom backgrounds, frames, fonts, logos, layouts.
-* **Enterprise:** RBAC, OIDC SSO, TOTP MFA, hash-chained audit trail, health/metrics APIs, SQLite/PostgreSQL/MariaDB.
-* **Hardening:** Landlock, seccomp, capability dropping, privilege drop, systemd, AppArmor and SELinux policies.
-* **Languages:** English, Svenska, Norsk, Dansk, Suomi. WCAG 2.1 AA.
+People join with a **code or QR code, directly in the browser. No app, no login, ever.** They vote in under ten seconds, and results animate live on the big screen while you keep full control from a separate presenter console.
+
+Plenum is a single Go binary with an embedded Svelte app. It runs on your own server, in Sweden, the EU or on premises, and stores no personal data about participants.
+
+| Participant (phone) | Big screen | Presenter console |
+|---|---|---|
+| ![Participant](docs/screenshots/participant-vote-registered.png) | ![Big screen](docs/screenshots/screen-word-cloud.png) | ![Presenter](docs/screenshots/presenter-console.png) |
+
+## Features
+
+* **Question types:**
+  * multiple choice (bars, columns, donut, pie, dots)
+  * word cloud (it grows live)
+  * open text
+  * scale and rating
+  * ranking
+  * quiz with timer, points and leaderboard
+  * Q&A
+  * content slides
+* **Live Q&A** with upvotes, anonymous by default, and pre-moderation.
+* **Presenter control:** next/previous, hide results until you reveal them, lock voting, reset rounds, keyboard shortcuts, speaker notes, next-slide preview.
+* **Three views:** an editor with live phone and big-screen preview, the presenter console, and the participant view.
+* **Real-time engine:** votes are aggregated on the server and broadcast as snapshots every 250 ms over Server-Sent Events. It handles thousands of people voting at once and reconnects automatically on bad Wi-Fi.
+* **Anonymous, with double-vote protection:** a signed participant token, one answer per person, and rate limits.
+* **Moderation:** profanity filter for English, Swedish, Norwegian, Danish and Finnish (handles leetspeak and look-alike characters), hide words, pre-moderate text.
+* **Export** to CSV or Excel (pseudonymous, safe against formula injection).
+* **Slides → questions:** import PowerPoint (.pptx) or an outline. **Conversations → slides:** recap decks from Q&A, open answers or transcripts. Both run locally, with no AI service.
+* **Branding:** logo, colours, backgrounds, frames, fonts, layouts, templates, previews, and **22 themes** (light, dark, spring, autumn, sky, rainbow, camouflage and 15 more), all checked for WCAG 2.1 AA contrast.
+* **Languages:** English, svenska, norsk, dansk, suomi.
+* **Self-paced surveys:** audience pace, for asynchronous use.
+* **Operators:**
+  * RBAC (admin, presenter, analyst)
+  * TOTP MFA
+  * OIDC SSO (Entra ID, Google, Keycloak, …)
+  * audit trail
+* **Operations:**
+  * `/healthz`, `/readyz` and Prometheus `/metrics`
+  * admin overview API
+  * YAML configuration
+  * SQLite, PostgreSQL or MariaDB
+* **Hardened:**
+  * Landlock, seccomp and dropped capabilities in-process
+  * a hardened systemd unit
+  * AppArmor and SELinux policies
+  * strict CSP and defensive input handling
+* **GDPR:** no participant personal data, retention purge, erase results, data residency through self-hosting.
 
 ## Quick start
 
-Requirements: Go 1.26+ and Node 22+ (Linux or macOS).
-
 ```bash
 make build
+./bin/plenum serve -dev      # prints an admin login, then open http://localhost:8080
 ```
+
+Or with Docker:
 
 ```bash
-PLENUM_ADMIN_PASSWORD='Choose-a-strong-one-42' ./bin/plenum serve -config config/plenum.yaml
+docker build -f deploy/docker/Dockerfile -t plenum .
+docker run --rm -p 8080:8080 -v plenum-data:/var/lib/plenum plenum
 ```
 
-Open <http://localhost:8080/login>, sign in as `admin@example.org`, create a
-presentation and press **Present**. Participants go to
-`http://<host>:8080/<code>`.
+Create a presentation (it starts with a question ready to edit) and click **Present**. Show the big-screen window on the projector, and ask people to scan the QR code.
 
 ## Documentation
 
 | Document | Contents |
 |---|---|
-| [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) | Initial requirements |
-| [docs/MVP.md](docs/MVP.md) | MVP scope and how requirements are met |
-| [docs/ROADMAP.md](docs/ROADMAP.md) | What comes next |
-| [docs/USAGE.md](docs/USAGE.md) | Guide for participants, presenters and administrators |
-| [docs/API.md](docs/API.md) | HTTP API reference |
-| [docs/CONFIG.md](docs/CONFIG.md) | Every configuration key |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | System architecture |
-| [docs/ASR.md](docs/ASR.md) | Architecturally significant requirements and decisions |
-| [docs/DESIGN.md](docs/DESIGN.md) | Interaction and visual design, accessibility, i18n |
-| [docs/SECURITY.md](docs/SECURITY.md) | Security architecture and operator guide |
-| [docs/THREATMODEL.md](docs/THREATMODEL.md) | STRIDE threat model |
-| [docs/TESTS.md](docs/TESTS.md) | Test strategy, coverage, load test results |
+| [USAGE.md](docs/USAGE.md) | Getting started, presenting, question types, export, admin, CLI |
+| [CONFIG.md](docs/CONFIG.md) | Every configuration key; sample files in [`config/`](config) |
+| [API.md](docs/API.md) | HTTP API and realtime protocol |
+| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Components, data flow, persistence, scaling |
+| [ASR.md](docs/ASR.md) | Architecturally significant requirements |
+| [DESIGN.md](docs/DESIGN.md) | UX principles, visual design, accessibility, positioning |
+| [SECURITY.md](docs/SECURITY.md) | Hardening, authentication, RBAC, privacy and GDPR |
+| [THREATMODEL.md](docs/THREATMODEL.md) | STRIDE threat model and abuse cases |
+| [TESTS.md](docs/TESTS.md) | Test strategy, categories, coverage, load testing |
+| [MVP.md](docs/MVP.md) | MVP scope and acceptance criteria |
+| [ROADMAP.md](docs/ROADMAP.md) | What comes next |
 
-## Repository layout
+Examples of use (all-hands, classroom, workshop, remote meeting, quiz, survey, town hall) are in [`examples/`](examples). Deployment files (systemd, AppArmor, SELinux, Docker) are in [`deploy/`](deploy).
 
-```
-cmd/plenum            server + admin CLI
-cmd/plenum-loadtest   load generator (thousands of simulated phones)
-internal/             config, store, auth, audit, live engine, slides, export, server, hardening, webui
-web/                  Svelte 5 + TypeScript UI (built into internal/webui/dist)
-config/               sample YAML configurations
-deploy/               systemd, AppArmor, SELinux, seccomp, Docker, Kubernetes, nginx
-examples/             example decks, generator inputs, branding, API scripts
-assets/               logotype and icons
-docs/                 documentation
-```
+## Tech stack
 
-## Development
+* **Backend:** Go (standard library `net/http`, `log/slog`), with SQLite (`modernc.org/sqlite`, pure Go), PostgreSQL (`pgx`) or MariaDB/MySQL. Static binary, `CGO_ENABLED=0`.
+* **Frontend:** Svelte 5, TypeScript and Vite. Custom SVG charts and word-cloud layout, self-hosted fonts, no third-party requests.
+* **Realtime:** Server-Sent Events with server-side aggregation; answers are idempotent `POST`s.
+* **Platforms:** runs on Linux (amd64 and arm64); develop on Linux or macOS.
 
-```bash
-make dev        # Go backend + Vite dev server with hot reload
-make check      # lint, race tests, coverage gate (≥ 90 %), frontend tests
-```
+## License
+
+[MIT](LICENSE) © Plenum contributors. Security issues: see [SECURITY.md](SECURITY.md).

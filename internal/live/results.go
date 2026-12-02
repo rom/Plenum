@@ -1,0 +1,263 @@
+package live
+
+import (
+	"math"
+	"sort"
+
+	"github.com/rom/plenum/internal/model"
+	"github.com/rom/plenum/internal/store"
+)
+
+// OptionResult is the tally of one choice.
+type OptionResult struct {
+	ID      string  `json:"id"`
+	Label   string  `json:"label"`
+	Image   string  `json:"image,omitempty"`
+	Count   int     `json:"count"`
+	Percent float64 `json:"percent"`
+	Correct bool    `json:"correct,omitempty"`
+}
+
+// WordCount is a word cloud entry.
+type WordCount struct {
+	Text  string `json:"text"`
+	Count int    `json:"count"`
+}
+
+// EntryView is an open text answer as shown to an audience.
+type EntryView struct {
+	ID        string `json:"id"`
+	Body      string `json:"body"`
+	Status    string `json:"status,omitempty"`
+	CreatedAt int64  `json:"created_at"`
+}
+
+// StatementResult is the result of one scale statement.
+type StatementResult struct {
+	ID        string  `json:"id"`
+	Label     string  `json:"label"`
+	Count     int     `json:"count"`
+	Average   float64 `json:"average"`
+	Histogram []int   `json:"histogram"`
+}
+
+// RankResult is the aggregate position of a ranking item.
+type RankResult struct {
+	ID          string  `json:"id"`
+	Label       string  `json:"label"`
+	Score       float64 `json:"score"`
+	AvgPosition float64 `json:"avg_position"`
+	Count       int     `json:"count"`
+}
+
+// LeaderEntry is a row on the quiz leaderboard.
+type LeaderEntry struct {
+	Rank     int    `json:"rank"`
+	Nickname string `json:"nickname"`
+	Score    int    `json:"score"`
+}
+
+// Results is the aggregated, display-ready result of a slide.
+type Results struct {
+	SlideID     string            `json:"slide_id"`
+	Type        model.SlideType   `json:"type"`
+	Round       int               `json:"round"`
+	Respondents int               `json:"respondents"`
+	Options     []OptionResult    `json:"options,omitempty"`
+	Words       []WordCount       `json:"words,omitempty"`
+	Entries     []EntryView       `json:"entries,omitempty"`
+	Statements  []StatementResult `json:"statements,omitempty"`
+	Ranking     []RankResult      `json:"ranking,omitempty"`
+	Leaderboard []LeaderEntry     `json:"leaderboard,omitempty"`
+}
+
+// MaxWords bounds the number of distinct words sent to clients.
+const MaxWords = 120
+
+// MaxEntriesShown bounds open text answers sent to clients.
+const MaxEntriesShown = 300
+
+func round1(f float64) float64 { return math.Round(f*10) / 10 }
+
+// slideData holds the live answers to one slide in the current round.
+type slideData struct {
+	round     int
+	responses map[string]*store.Response // by participant
+	entries   []*store.Entry
+	perPart   map[string]int // entry count by participant
+	byID      map[string]*store.Entry
+}
+
+func newSlideData(round int) *slideData {
+	return &slideData{round: round, responses: map[string]*store.Response{}, perPart: map[string]int{}, byID: map[string]*store.Entry{}}
+}
+
+func (d *slideData) addEntry(e *store.Entry) {
+	d.entries = append(d.entries, e)
+	d.perPart[e.ParticipantID]++
+	d.byID[e.ID] = e
+}
+
+// respondents counts distinct participants who answered.
+func (d *slideData) respondents() int {
+	if len(d.perPart) == 0 {
+		return len(d.responses)
+	}
+	return len(d.perPart)
+}
+
+// tally computes Results for slide s. audienceView hides pending/hidden
+// entries and the correct answer unless revealed.
+func tally(s *model.Slide, d *slideData, hidden map[string]bool, revealCorrect, audienceView bool) *Results {
+	r := &Results{SlideID: s.ID, Type: s.Type, Round: d.round, Respondents: d.respondents()}
+	switch s.Type {
+	case model.MultipleChoice, model.Quiz:
+		counts := map[string]int{}
+		for _, resp := range d.responses {
+			for _, c := range resp.Answer.Choices {
+				counts[c]++
+			}
+		}
+		correct := map[string]bool{}
+		if revealCorrect || !audienceView {
+			for _, c := range s.Correct {
+				correct[c] = true
+			}
+		}
+		for _, o := range s.Options {
+			or := OptionResult{ID: o.ID, Label: o.Label, Image: o.Image, Count: counts[o.ID], Correct: correct[o.ID]}
+			if r.Respondents > 0 {
+				or.Percent = round1(100 * float64(or.Count) / float64(r.Respondents))
+			}
+			r.Options = append(r.Options, or)
+		}
+	case model.WordCloud:
+		counts := map[string]int{}
+		for _, e := range d.entries {
+			if e.Status != store.StatusVisible || hidden[e.Body] {
+				continue
+			}
+			counts[e.Body]++
+		}
+		for w, c := range counts {
+			r.Words = append(r.Words, WordCount{Text: w, Count: c})
+		}
+		sort.Slice(r.Words, func(i, j int) bool {
+			if r.Words[i].Count != r.Words[j].Count {
+				return r.Words[i].Count > r.Words[j].Count
+			}
+			return r.Words[i].Text < r.Words[j].Text
+		})
+		if len(r.Words) > MaxWords {
+			r.Words = r.Words[:MaxWords]
+		}
+	case model.OpenText:
+		for i := len(d.entries) - 1; i >= 0 && len(r.Entries) < MaxEntriesShown; i-- {
+			e := d.entries[i]
+			if audienceView && e.Status != store.StatusVisible {
+				continue
+			}
+			v := EntryView{ID: e.ID, Body: e.Body, CreatedAt: e.CreatedAt}
+			if !audienceView {
+				v.Status = e.Status
+			}
+			r.Entries = append(r.Entries, v)
+		}
+	case model.Scale:
+		span := s.ScaleMax - s.ScaleMin + 1
+		for _, st := range s.Options {
+			sr := StatementResult{ID: st.ID, Label: st.Label, Histogram: make([]int, span)}
+			sum := 0
+			for _, resp := range d.responses {
+				v, ok := resp.Answer.Scores[st.ID]
+				if !ok || v < s.ScaleMin || v > s.ScaleMax {
+					continue
+				}
+				sr.Count++
+				sum += v
+				sr.Histogram[v-s.ScaleMin]++
+			}
+			if sr.Count > 0 {
+				sr.Average = round1(float64(sum) / float64(sr.Count))
+			}
+			r.Statements = append(r.Statements, sr)
+		}
+	case model.Ranking:
+		n := len(s.Options)
+		points := map[string]float64{}
+		pos := map[string]int{}
+		cnt := map[string]int{}
+		for _, resp := range d.responses {
+			for i, id := range resp.Answer.Order {
+				points[id] += float64(n - i) // Borda count
+				pos[id] += i + 1
+				cnt[id]++
+			}
+		}
+		for _, o := range s.Options {
+			rr := RankResult{ID: o.ID, Label: o.Label, Count: cnt[o.ID]}
+			if len(d.responses) > 0 {
+				rr.Score = round1(points[o.ID] / float64(len(d.responses)))
+			}
+			if cnt[o.ID] > 0 {
+				rr.AvgPosition = round1(float64(pos[o.ID]) / float64(cnt[o.ID]))
+			}
+			r.Ranking = append(r.Ranking, rr)
+		}
+		sort.SliceStable(r.Ranking, func(i, j int) bool { return r.Ranking[i].Score > r.Ranking[j].Score })
+	}
+	return r
+}
+
+// quizScore awards points for a quiz answer: full points for an instant
+// correct answer, decreasing linearly to half points at the deadline.
+func quizScore(s *model.Slide, choices []string, elapsedMS int64) int {
+	correct := map[string]bool{}
+	for _, c := range s.Correct {
+		correct[c] = true
+	}
+	if len(choices) != 1 || !correct[choices[0]] {
+		return 0
+	}
+	limit := int64(s.TimeLimit) * 1000
+	if elapsedMS < 0 {
+		elapsedMS = 0
+	}
+	if elapsedMS > limit {
+		elapsedMS = limit
+	}
+	frac := 1 - 0.5*float64(elapsedMS)/float64(limit)
+	return int(math.Round(float64(s.Points) * frac))
+}
+
+// leaderboard ranks participants by total quiz score (ties share a rank).
+func leaderboard(scores map[string]int, names func(string) string, limit int) []LeaderEntry {
+	type row struct {
+		pid   string
+		score int
+	}
+	rows := make([]row, 0, len(scores))
+	for pid, sc := range scores {
+		rows = append(rows, row{pid, sc})
+	}
+	sort.Slice(rows, func(i, j int) bool {
+		if rows[i].score != rows[j].score {
+			return rows[i].score > rows[j].score
+		}
+		return rows[i].pid < rows[j].pid
+	})
+	var out []LeaderEntry
+	rank := 0
+	prev := -1
+	for i, r := range rows {
+		if i >= limit {
+			break
+		}
+		if r.score != prev {
+			rank = i + 1
+			prev = r.score
+		}
+		out = append(out, LeaderEntry{Rank: rank, Nickname: names(r.pid), Score: r.score})
+	}
+	return out
+}

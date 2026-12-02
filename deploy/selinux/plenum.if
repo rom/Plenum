@@ -1,8 +1,25 @@
-## <summary>Plenum live interaction server.</summary>
+## <summary>Plenum interactive presentation server.</summary>
 
 ########################################
 ## <summary>
-##	Read Plenum configuration files.
+##	Execute plenum in the plenum domain.
+## </summary>
+## <param name="domain">
+##	<summary>Domain allowed to transition.</summary>
+## </param>
+#
+interface(`plenum_domtrans',`
+	gen_require(`
+		type plenum_t, plenum_exec_t;
+	')
+
+	corecmd_search_bin($1)
+	domtrans_pattern($1, plenum_exec_t, plenum_t)
+')
+
+########################################
+## <summary>
+##	Read plenum configuration files.
 ## </summary>
 ## <param name="domain">
 ##	<summary>Domain allowed access.</summary>
@@ -10,14 +27,16 @@
 #
 interface(`plenum_read_config',`
 	gen_require(`
-		type plenum_conf_t;
+		type plenum_etc_t;
 	')
-	read_files_pattern($1, plenum_conf_t, plenum_conf_t)
+
+	files_search_etc($1)
+	read_files_pattern($1, plenum_etc_t, plenum_etc_t)
 ')
 
 ########################################
 ## <summary>
-##	Connect to Plenum over TCP (e.g. a reverse proxy).
+##	Connect to plenum over TCP (e.g. a reverse proxy domain).
 ## </summary>
 ## <param name="domain">
 ##	<summary>Domain allowed access.</summary>
@@ -27,5 +46,6 @@ interface(`plenum_tcp_connect',`
 	gen_require(`
 		type plenum_port_t;
 	')
+
 	allow $1 plenum_port_t:tcp_socket name_connect;
 ')

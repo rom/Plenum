@@ -1,4 +1,0 @@
-slides:
-  - type: content
-    title: x
-    onclick: alert(1)

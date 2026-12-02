@@ -1,0 +1,38 @@
+# All-hands pulse: a 15 minute interactive segment for a company meeting.
+title: All-hands pulse
+settings:
+  theme: aurora
+  font: inter
+  layout: classic
+  qa_enabled: true
+  qa_moderation: true
+  show_join_bar: true
+  reactions: true
+  language: en
+slides:
+  - type: word_cloud
+    title: In one word, how does this quarter feel?
+    max_entries: 2
+  - type: multiple_choice
+    title: Which company goal matters most to your team right now?
+    chart: bars
+    options:
+      - label: Customer satisfaction
+      - label: Growth in the Nordics
+      - label: Product quality
+      - label: Wellbeing and workload
+  - type: scale
+    title: How well do you understand…
+    scale_min: 1
+    scale_max: 5
+    min_label: Not at all
+    max_label: Completely
+    options:
+      - label: Our strategy for next year
+      - label: How my work contributes
+      - label: Where to find information
+  - type: qa
+    title: Ask the leadership team anything
+  - type: open_text
+    title: What is one thing we should stop doing?
+    max_entries: 2

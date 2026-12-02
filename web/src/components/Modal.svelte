@@ -1,9 +1,11 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import Icon from './Icon.svelte';
-  import { t } from '../lib/i18n.svelte';
+  import { t } from '../state/i18n.svelte';
+
   let { open = $bindable(false), title, wide = false, children, footer }: { open?: boolean; title: string; wide?: boolean; children: Snippet; footer?: Snippet } = $props();
   let dlg: HTMLDialogElement | undefined = $state();
+
   $effect(() => {
     if (!dlg) return;
     if (open && !dlg.open) dlg.showModal();
@@ -11,67 +13,27 @@
   });
 </script>
 
-<dialog bind:this={dlg} class:wide onclose={() => (open = false)} aria-labelledby="dlg-title">
+<dialog bind:this={dlg} class:wide onclose={() => (open = false)} aria-labelledby="dlg-title" onclick={(e) => e.target === dlg && (open = false)}>
   {#if open}
-    <header>
-      <h2 id="dlg-title">{title}</h2>
-      <button class="btn ghost icon sm" onclick={() => (open = false)} aria-label={t('common.close')}><Icon name="x" /></button>
-    </header>
-    <div class="content">{@render children()}</div>
-    {#if footer}<footer>{@render footer()}</footer>{/if}
+    <div class="inner">
+      <header>
+        <h2 id="dlg-title">{title}</h2>
+        <button class="btn ghost icon" type="button" aria-label={t('common.close')} onclick={() => (open = false)}><Icon name="x" /></button>
+      </header>
+      <div class="content">{@render children()}</div>
+      {#if footer}<footer>{@render footer()}</footer>{/if}
+    </div>
   {/if}
 </dialog>
 
 <style>
-  dialog {
-    border: none;
-    border-radius: 20px;
-    padding: 0;
-    width: min(94vw, 520px);
-    max-height: 90vh;
-    background: var(--surface);
-    color: var(--ink);
-    box-shadow: var(--shadow-lg);
-    overflow: hidden;
-  }
-  dialog.wide {
-    width: min(96vw, 860px);
-  }
-  dialog[open] {
-    display: flex;
-    flex-direction: column;
-    animation: pop 0.25s var(--spring);
-  }
-  dialog::backdrop {
-    background: rgba(15, 12, 40, 0.55);
-    backdrop-filter: blur(3px);
-  }
-  @keyframes pop {
-    from {
-      transform: scale(0.94);
-      opacity: 0;
-    }
-  }
-  header {
-    display: flex;
-    align-items: center;
-    padding: 18px 20px 6px 24px;
-  }
-  h2 {
-    flex: 1;
-    margin: 0;
-    font-size: 20px;
-  }
-  .content {
-    padding: 12px 24px 20px;
-    overflow: auto;
-  }
-  footer {
-    display: flex;
-    justify-content: flex-end;
-    gap: 10px;
-    padding: 14px 24px;
-    border-top: 1px solid var(--line);
-    background: var(--surface-2);
-  }
+  dialog { border: 0; padding: 0; border-radius: var(--radius-lg); background: var(--surface); color: var(--text); box-shadow: var(--shadow-lg); width: min(560px, 100vw - 1.5rem); max-height: min(90dvh, 900px); }
+  dialog.wide { width: min(960px, 100vw - 1.5rem); }
+  dialog::backdrop { background: rgb(10 10 30 / 0.45); backdrop-filter: blur(3px); }
+  dialog[open] { animation: rise 0.25s var(--ease); }
+  .inner { display: grid; grid-template-rows: auto 1fr auto; max-height: inherit; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 1rem 1rem 0.5rem 1.4rem; }
+  header h2 { margin: 0; font-size: 1.25rem; }
+  .content { padding: 0.5rem 1.4rem 1.2rem; overflow: auto; }
+  footer { display: flex; justify-content: flex-end; gap: 0.6rem; padding: 0.9rem 1.4rem; border-top: 1px solid var(--border); }
 </style>

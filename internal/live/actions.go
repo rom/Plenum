@@ -1,0 +1,581 @@
+package live
+
+import (
+	"strings"
+
+	"github.com/rom/plenum/internal/model"
+	"github.com/rom/plenum/internal/moderation"
+	"github.com/rom/plenum/internal/store"
+	"github.com/rom/plenum/internal/textutil"
+)
+
+// quizGraceMS tolerates network latency at the quiz deadline.
+const quizGraceMS = 1500
+
+// Reactions accepted from participants.
+var Reactions = []string{"like", "love", "laugh", "wow", "clap"}
+
+func (s *Session) filterMode() moderation.Mode {
+	switch s.pres.Settings.Profanity {
+	case "mask", "block", "off":
+		return moderation.Mode(s.pres.Settings.Profanity)
+	}
+	return s.m.cfg.ProfanityMode
+}
+
+// Join registers a participant. If pid is unknown (or empty) a new
+// participant is created with newPID. It returns the effective id.
+func (s *Session) Join(pid, newPID string) (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := s.m.now().UnixMilli()
+	if pid != "" {
+		if p, ok := s.participants[pid]; ok {
+			p.lastSeen = now
+			return pid, nil
+		}
+	} else {
+		pid = newPID
+	}
+	if len(s.participants) >= s.m.cfg.MaxParticipants {
+		return "", ErrFull
+	}
+	if !s.m.w.enqueue(store.PutParticipant{P: store.Participant{PresentationID: s.pres.ID, ID: pid, CreatedAt: now}}) {
+		return "", ErrBusy
+	}
+	s.participants[pid] = &participant{joined: now, lastSeen: now}
+	s.touch(false)
+	return pid, nil
+}
+
+// SetNickname sets a participant's display name (filtered).
+func (s *Session) SetNickname(pid, name string) (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p, ok := s.participants[pid]
+	if !ok {
+		return "", ErrNotParticipant
+	}
+	name = textutil.Line(name, model.MaxNicknameRune)
+	if s.m.filter.Contains(name) {
+		return "", ErrRejected
+	}
+	if !s.m.w.enqueue(store.PutParticipant{P: store.Participant{PresentationID: s.pres.ID, ID: pid, Nickname: name, CreatedAt: p.joined}}) {
+		return "", ErrBusy
+	}
+	p.nickname = name
+	s.touch(false)
+	if name == "" {
+		return FunName(pid), nil
+	}
+	return name, nil
+}
+
+// Receipt confirms an accepted answer.
+type Receipt struct {
+	SlideID   string `json:"slide_id"`
+	Round     int    `json:"round"`
+	Remaining int    `json:"remaining"`
+	Pending   bool   `json:"pending,omitempty"`
+}
+
+// Respond records an answer from participant pid.
+func (s *Session) Respond(pid, slideID string, raw model.Answer) (*Receipt, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.participants[pid]; !ok {
+		return nil, ErrNotParticipant
+	}
+	if !s.state.Active {
+		return nil, ErrClosed
+	}
+	sl, _ := s.pres.SlideByID(slideID)
+	if sl == nil || !sl.Type.Interactive() {
+		return nil, ErrNotCurrent
+	}
+	audiencePace := s.pres.Settings.Pace == "audience" && sl.Type != model.Quiz
+	if !audiencePace {
+		if cur := s.current(); cur == nil || cur.ID != slideID {
+			return nil, ErrNotCurrent
+		}
+		if s.state.Locked {
+			return nil, ErrLocked
+		}
+	}
+	ans, err := model.NormalizeAnswer(sl, raw)
+	if err != nil {
+		return nil, err
+	}
+	now := s.m.now().UnixMilli()
+	d := s.data(sl.ID)
+	rc := &Receipt{SlideID: sl.ID, Round: d.round}
+
+	switch sl.Type {
+	case model.WordCloud, model.OpenText:
+		var bodies []string
+		if sl.Type == model.WordCloud {
+			bodies = ans.Words
+		} else {
+			bodies = []string{ans.Text}
+		}
+		used := d.perPart[pid]
+		if used+len(bodies) > sl.MaxEntries {
+			return nil, ErrLimit
+		}
+		if len(d.entries)+len(bodies) > s.m.cfg.MaxOpenTextPerSlide {
+			return nil, ErrLimit
+		}
+		mode := s.filterMode()
+		entries := make([]*store.Entry, 0, len(bodies))
+		pending := s.pres.Settings.TextModeration
+		for _, b := range bodies {
+			status := store.StatusVisible
+			if pending {
+				status = store.StatusPending
+			}
+			out, rejected, modified := s.m.filter.Apply(mode, b)
+			if rejected {
+				return nil, ErrRejected
+			}
+			if modified && sl.Type == model.WordCloud {
+				// A masked word is meaningless in a cloud: keep it for the
+				// moderator but never show it.
+				status = store.StatusHidden
+			}
+			entries = append(entries, &store.Entry{ID: model.NewID(), PresentationID: s.pres.ID, SlideID: sl.ID,
+				Round: d.round, ParticipantID: pid, Body: out, Status: status, CreatedAt: now})
+		}
+		for _, e := range entries {
+			if !s.m.w.enqueue(store.PutEntry{E: *e}) {
+				return nil, ErrBusy
+			}
+		}
+		for _, e := range entries {
+			d.addEntry(e)
+		}
+		rc.Remaining = sl.MaxEntries - d.perPart[pid]
+		rc.Pending = pending
+	default:
+		score := 0
+		if sl.Type == model.Quiz {
+			if _, done := d.responses[pid]; done {
+				return nil, ErrAlreadyAnswered
+			}
+			if s.state.QuizSlide != sl.ID || s.state.Revealed {
+				return nil, ErrTimeUp
+			}
+			elapsed := now - s.state.QuizStart
+			if elapsed > int64(sl.TimeLimit)*1000+quizGraceMS {
+				return nil, ErrTimeUp
+			}
+			score = quizScore(sl, ans.Choices, elapsed)
+		}
+		r := &store.Response{PresentationID: s.pres.ID, SlideID: sl.ID, Round: d.round, ParticipantID: pid,
+			Answer: ans, Score: score, CreatedAt: now}
+		if !s.m.w.enqueue(store.PutResponse{R: *r}) {
+			return nil, ErrBusy
+		}
+		d.responses[pid] = r
+	}
+	s.m.responses.Add(1)
+	s.touch(false)
+	return rc, nil
+}
+
+// MyAnswers returns pid's answers in the current rounds, keyed by slide id,
+// so a reconnecting phone can restore "your vote is registered".
+type MyAnswers struct {
+	Nickname string                  `json:"nickname"`
+	Answers  map[string]model.Answer `json:"answers"`
+	Entries  map[string]int          `json:"entries"`
+	Votes    []string                `json:"votes"`
+	Score    int                     `json:"score"`
+}
+
+// Mine returns the participant's own data.
+func (s *Session) Mine(pid string) (*MyAnswers, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.participants[pid]; !ok {
+		return nil, ErrNotParticipant
+	}
+	out := &MyAnswers{Answers: map[string]model.Answer{}, Entries: map[string]int{}, Votes: []string{}}
+	out.Nickname = s.nickname(pid)
+	for id, d := range s.slides {
+		if d.round != s.state.Rounds[id] {
+			continue
+		}
+		if r, ok := d.responses[pid]; ok {
+			out.Answers[id] = r.Answer
+		}
+		if n := d.perPart[pid]; n > 0 {
+			out.Entries[id] = n
+		}
+	}
+	for _, id := range s.qOrder {
+		if s.questions[id].votes[pid] {
+			out.Votes = append(out.Votes, id)
+		}
+	}
+	out.Score = s.scores()[pid]
+	return out, nil
+}
+
+// Ask submits a Q&A question.
+func (s *Session) Ask(pid, text string, anonymous bool) (*QuestionView, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p, ok := s.participants[pid]
+	if !ok {
+		return nil, ErrNotParticipant
+	}
+	if !s.pres.Settings.QAEnabled {
+		return nil, ErrQADisabled
+	}
+	if len(s.questions) >= s.m.cfg.MaxQuestionsSession() {
+		return nil, ErrLimit
+	}
+	body := textutil.Block(text, model.MaxQuestionRune)
+	if body == "" {
+		return nil, &model.ValidationError{Field: "text", Message: "enter a question"}
+	}
+	out, rejected, _ := s.m.filter.Apply(s.filterMode(), body)
+	if rejected {
+		return nil, ErrRejected
+	}
+	status := store.StatusVisible
+	if s.pres.Settings.QAModeration {
+		status = store.StatusPending
+	}
+	nick := ""
+	if !anonymous && p.nickname != "" {
+		nick = p.nickname
+	}
+	q := store.Question{ID: model.NewID(), PresentationID: s.pres.ID, ParticipantID: pid, Nickname: nick,
+		Body: out, Status: status, CreatedAt: s.m.now().UnixMilli()}
+	if !s.m.w.enqueue(store.PutQuestion{Q: q}) {
+		return nil, ErrBusy
+	}
+	s.questions[q.ID] = &question{q: q, votes: map[string]bool{}}
+	s.qOrder = append(s.qOrder, q.ID)
+	s.touch(false)
+	return &QuestionView{ID: q.ID, Body: q.Body, Nickname: nick, Status: status, CreatedAt: q.CreatedAt}, nil
+}
+
+// MaxQuestionsSession returns the configured cap with a sane default.
+func (c Config) MaxQuestionsSession() int {
+	if c.MaxQuestionsPerSession <= 0 {
+		return 2000
+	}
+	return c.MaxQuestionsPerSession
+}
+
+// Upvote toggles pid's vote on a question. Participants cannot vote for
+// hidden or pending questions.
+func (s *Session) Upvote(pid, qid string, on bool) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.participants[pid]; !ok {
+		return 0, ErrNotParticipant
+	}
+	if !s.pres.Settings.QAEnabled {
+		return 0, ErrQADisabled
+	}
+	q, ok := s.questions[qid]
+	if !ok || (q.q.Status != store.StatusVisible && q.q.Status != store.StatusAnswered) {
+		return 0, ErrNotFound
+	}
+	if q.votes[pid] == on {
+		return len(q.votes), nil
+	}
+	if !s.m.w.enqueue(store.SetVote{V: store.QAVote{QuestionID: qid, ParticipantID: pid, PresentationID: s.pres.ID}, On: on}) {
+		return 0, ErrBusy
+	}
+	if on {
+		q.votes[pid] = true
+	} else {
+		delete(q.votes, pid)
+	}
+	s.touch(false)
+	return len(q.votes), nil
+}
+
+// React records an emoji reaction shown on the big screen.
+func (s *Session) React(pid, kind string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.participants[pid]; !ok {
+		return ErrNotParticipant
+	}
+	if !s.pres.Settings.Reactions || !s.state.Active {
+		return ErrClosed
+	}
+	valid := false
+	for _, r := range Reactions {
+		if r == kind {
+			valid = true
+		}
+	}
+	if !valid {
+		return ErrBadAction
+	}
+	s.reactions[kind]++
+	s.version++
+	return nil
+}
+
+// Control is a presenter command.
+type Control struct {
+	Action string `json:"action"`
+	Index  int    `json:"index,omitempty"`
+	Target string `json:"target,omitempty"`
+	Status string `json:"status,omitempty"`
+	Word   string `json:"word,omitempty"`
+}
+
+// enterSlide resets per-slide presenter state after navigation. Caller
+// holds s.mu.
+func (s *Session) enterSlide(idx int) {
+	if idx < 0 || idx >= len(s.pres.Slides) {
+		return
+	}
+	s.state.SlideIndex = idx
+	s.state.Locked = false
+	s.state.Revealed = false
+	sl := &s.pres.Slides[idx]
+	s.state.ResultsVisible = !s.pres.Settings.HideResults
+	if sl.Type == model.Quiz {
+		s.state.ResultsVisible = false
+		s.state.QuizSlide = sl.ID
+		s.state.QuizStart = s.m.now().UnixMilli()
+		if len(s.data(sl.ID).responses) > 0 {
+			// Re-entering an answered quiz question shows it as finished;
+			// reset the slide to play it again.
+			s.state.Revealed = true
+			s.state.ResultsVisible = true
+		}
+	}
+}
+
+// Control applies a presenter command.
+func (s *Session) Control(c Control) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := len(s.pres.Slides)
+	switch c.Action {
+	case "start":
+		if !s.state.Active {
+			s.state.Active = true
+			s.state.StartedAt = s.m.now().UnixMilli()
+			s.enterSlide(s.state.SlideIndex)
+		}
+	case "stop":
+		s.state.Active = false
+	case "goto":
+		if c.Index < 0 || c.Index >= n {
+			return ErrBadAction
+		}
+		s.enterSlide(c.Index)
+	case "next":
+		if s.state.SlideIndex+1 >= n {
+			return ErrBadAction
+		}
+		s.enterSlide(s.state.SlideIndex + 1)
+	case "prev":
+		if s.state.SlideIndex <= 0 {
+			return ErrBadAction
+		}
+		s.enterSlide(s.state.SlideIndex - 1)
+	case "show_results":
+		s.state.ResultsVisible = true
+	case "hide_results":
+		s.state.ResultsVisible = false
+	case "lock":
+		s.state.Locked = true
+	case "unlock":
+		s.state.Locked = false
+	case "reveal":
+		cur := s.current()
+		if cur == nil || cur.Type != model.Quiz {
+			return ErrBadAction
+		}
+		s.state.Revealed = true
+		s.state.ResultsVisible = true
+	case "restart_timer":
+		cur := s.current()
+		if cur == nil || cur.Type != model.Quiz {
+			return ErrBadAction
+		}
+		s.state.QuizSlide = cur.ID
+		s.state.QuizStart = s.m.now().UnixMilli()
+		s.state.Revealed = false
+		s.state.ResultsVisible = false
+	case "reset":
+		cur := s.current()
+		if cur == nil {
+			return ErrBadAction
+		}
+		id := cur.ID
+		if c.Target != "" {
+			if sl, _ := s.pres.SlideByID(c.Target); sl != nil {
+				id = sl.ID
+			} else {
+				return ErrBadAction
+			}
+		}
+		s.state.Rounds[id]++
+		delete(s.state.HiddenWords, id)
+		delete(s.slides, id)
+		if cur.ID == id {
+			s.enterSlide(s.state.SlideIndex)
+		}
+	case "reset_all":
+		for _, sl := range s.pres.Slides {
+			s.state.Rounds[sl.ID]++
+		}
+		s.state.HiddenWords = map[string][]string{}
+		s.slides = map[string]*slideData{}
+		s.enterSlide(s.state.SlideIndex)
+	case "entry_status":
+		return s.setEntryStatus(c.Target, c.Status)
+	case "hide_word", "show_word":
+		cur := s.current()
+		w := textutil.NormalizeWord(c.Word, 50)
+		if cur == nil || cur.Type != model.WordCloud || w == "" {
+			return ErrBadAction
+		}
+		list := s.state.HiddenWords[cur.ID]
+		out := list[:0:0]
+		for _, x := range list {
+			if x != w {
+				out = append(out, x)
+			}
+		}
+		if c.Action == "hide_word" {
+			out = append(out, w)
+		}
+		s.state.HiddenWords[cur.ID] = out
+	case "question_status":
+		return s.setQuestionStatus(c.Target, c.Status)
+	case "question_delete":
+		if _, ok := s.questions[c.Target]; !ok {
+			return ErrNotFound
+		}
+		if !s.m.w.enqueue(store.DeleteQuestion{ID: c.Target}) {
+			return ErrBusy
+		}
+		delete(s.questions, c.Target)
+		for i, id := range s.qOrder {
+			if id == c.Target {
+				s.qOrder = append(s.qOrder[:i], s.qOrder[i+1:]...)
+				break
+			}
+		}
+	default:
+		return ErrBadAction
+	}
+	s.touch(true)
+	return nil
+}
+
+func validStatus(st string, allowAnswered bool) bool {
+	switch st {
+	case store.StatusVisible, store.StatusHidden, store.StatusPending:
+		return true
+	case store.StatusAnswered:
+		return allowAnswered
+	}
+	return false
+}
+
+// setEntryStatus moderates an open text or word cloud entry. Caller holds
+// s.mu.
+func (s *Session) setEntryStatus(id, status string) error {
+	if !validStatus(status, false) {
+		return ErrBadAction
+	}
+	for _, d := range s.slides {
+		if e, ok := d.byID[id]; ok {
+			upd := *e
+			upd.Status = status
+			if !s.m.w.enqueue(store.PutEntry{E: upd}) {
+				return ErrBusy
+			}
+			e.Status = status
+			s.touch(false)
+			return nil
+		}
+	}
+	return ErrNotFound
+}
+
+func (s *Session) setQuestionStatus(id, status string) error {
+	if !validStatus(status, true) {
+		return ErrBadAction
+	}
+	q, ok := s.questions[id]
+	if !ok {
+		return ErrNotFound
+	}
+	upd := q.q
+	upd.Status = status
+	if !s.m.w.enqueue(store.PutQuestion{Q: upd}) {
+		return ErrBusy
+	}
+	q.q.Status = status
+	s.touch(false)
+	return nil
+}
+
+// ResultsFor returns presenter-view results for any slide (export, editor
+// preview).
+func (s *Session) ResultsFor(slideID string) (*Results, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	sl, _ := s.pres.SlideByID(slideID)
+	if sl == nil {
+		return nil, ErrNotFound
+	}
+	return s.results(sl, false), nil
+}
+
+// Snapshot returns the presenter frame (used by the REST API).
+func (s *Session) Snapshot() *PresenterFrame {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.presenterFrame()
+}
+
+// ParticipantSnapshot returns the participant frame (REST fallback for
+// clients that cannot keep a stream open).
+func (s *Session) ParticipantSnapshot() *ParticipantFrame {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.participantFrame()
+}
+
+// Transcript returns visible open text entries and Q&A questions, used to
+// turn a conversation into slides.
+func (s *Session) Transcript() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []string
+	for _, sl := range s.pres.Slides {
+		d, ok := s.slides[sl.ID]
+		if !ok || d.round != s.state.Rounds[sl.ID] {
+			continue
+		}
+		for _, e := range d.entries {
+			if e.Status == store.StatusVisible {
+				out = append(out, e.Body)
+			}
+		}
+	}
+	for _, id := range s.qOrder {
+		q := s.questions[id]
+		if q.q.Status != store.StatusHidden && q.q.Status != store.StatusPending {
+			out = append(out, strings.Repeat(q.q.Body+"\n", 1+min(len(q.votes), 3)))
+		}
+	}
+	return out
+}

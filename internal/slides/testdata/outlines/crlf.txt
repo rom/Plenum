@@ -1,6 +1,0 @@
-# Windows line endings
-- one
-- two
-- three
-
-# Old Mac- a- b

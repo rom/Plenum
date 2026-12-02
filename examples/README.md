@@ -1,31 +1,68 @@
 # Examples
 
-| Folder / file | What it shows |
+Ready-made presentations, deployment recipes and API scripts. The YAML files
+in [`presentations/`](presentations) are also built into the binary as the
+**templates** offered under *New → From template* in the editor.
+
+## Use cases
+
+| Scenario | Presentation | What it shows |
+|---|---|---|
+| **All-hands meeting** (hundreds of people, one big screen) | [`all-hands-pulse.yaml`](presentations/all-hands-pulse.yaml) | Word cloud mood check, multiple choice priorities, scale statements, moderated anonymous Q&A for leadership, open "stop doing" answers |
+| **Classroom** (Swedish UI, phones in class) | [`classroom-checkin.yaml`](presentations/classroom-checkin.yaml) | Lesson start check-in, results on phones, profanity *block* mode, Atkinson Hyperlegible font for readability |
+| **Workshop / retrospective** | [`workshop-retro.yaml`](presentations/workshop-retro.yaml) | Open answers as cards with *pre-moderation* (nothing reaches the screen before approval), ranking of improvement areas, multi-select commitments |
+| **Remote meeting next to Teams / Zoom / PowerPoint** | [`remote-icebreaker.yaml`](presentations/remote-icebreaker.yaml) | Short warm-up; share the *screen view* window in the call, keep the *presenter view* on your own monitor, participants answer in a browser tab or on their phone |
+| **Quiz** | [`nordic-quiz.yaml`](presentations/nordic-quiz.yaml) | Timed questions, speed-based points, nicknames, automatic reveal and leaderboard |
+| **Training evaluation (asynchronous)** | [`training-evaluation.yaml`](presentations/training-evaluation.yaml) | *Audience pace*: participants open the link whenever they like and answer all questions in their own time; results hidden from participants |
+| **Town hall Q&A** | [`town-hall-qa.yaml`](presentations/town-hall-qa.yaml) | Anonymous questions with upvotes and moderation, high-contrast theme for large halls |
+| **Multilingual** | [`nordic-languages.yaml`](presentations/nordic-languages.yaml) | Norwegian, Danish and Finnish questions; participants' UI follows their browser language (en, sv, nb, da, fi) |
+
+### Working side by side with PowerPoint, Teams or Zoom
+
+1. Open the presentation in Plenum and choose **Present**. You get two windows:
+   the **presenter view** (controls, speaker notes, what participants see,
+   moderation queue) and the **screen view** (`Open screen` button).
+2. Put the screen view on the projector or share *that window* in Teams/Zoom.
+   Keep PowerPoint in another window; switch with Alt-Tab / Cmd-Tab.
+3. Drive everything from the presenter view with its keyboard shortcuts
+   (next/previous, show/hide results, lock voting — see docs/USAGE.md).
+4. Remote participants scan the QR code from the shared screen or type the
+   code at the join page — no app, no account.
+
+## Running Plenum
+
+| File | |
 |---|---|
-| `decks/classroom-swedish-history.yaml` | Classroom quiz in Swedish with nicknames, speed bonus, leaderboard, moderated Q&A |
-| `decks/all-hands-q4.yaml` | All-hands for 1,000+ people: word cloud, hidden-until-reveal poll, moderated anonymous Q&A, reactions |
-| `decks/workshop-design-sprint.yaml` | Workshop: idea wall, tag cloud, ranking, sign-up form, image slide |
-| `decks/remote-retro-self-paced.yaml` | Asynchronous (self-paced) retro to share in Teams/Slack |
-| `decks/training-onboarding-video.yaml` | Training with video, knowledge-check quiz and evaluation scales |
-| `generate/strategy-outline.md` | Outline to turn into questions (mixed, poll or quiz mode) |
-| `generate/meeting-transcript.txt`, `generate/samtal-svenska.txt` | Conversations to turn into summary slides (English, Swedish) |
-| `branding/` | Custom theme JSON, logo/font upload notes |
-| `api/full-flow.sh` | Complete API walkthrough with curl + jq |
-| `api/monitoring.sh`, `api/prometheus.yml` | Health, metrics and overview endpoints |
+| [`docker-compose.sqlite.yml`](docker-compose.sqlite.yml) | One container, SQLite volume — simplest production-like setup |
+| [`docker-compose.postgres.yml`](docker-compose.postgres.yml) | Plenum + PostgreSQL 16 |
+| [`docker-compose.mariadb.yml`](docker-compose.mariadb.yml) | Plenum + MariaDB 11 |
+| [`docker/`](docker) | Container configuration files used by the compose files |
+| [`secrets/`](secrets) | How to create the secret files (never committed) |
+| [`nginx/plenum.conf`](nginx/plenum.conf) | TLS reverse proxy with unbuffered Server-Sent Events |
+| [`caddy/Caddyfile`](caddy/Caddyfile) | Caddy with automatic HTTPS, `flush_interval -1` for SSE |
+| [`kubernetes/plenum.yaml`](kubernetes/plenum.yaml) | Deployment (non-root, read-only rootfs, RuntimeDefault seccomp), Service, Ingress with SSE annotations |
+| [`loadtest/RESULTS.md`](loadtest/RESULTS.md) | Load test results (thousands of simultaneous participants) |
 
-Import any deck:
-
-```bash
-plenum import -config config/plenum.yaml -owner admin@example.org examples/decks/*.yaml
-```
-
-or paste the YAML into **Dashboard → Import YAML/JSON**. Built-in templates
-(icebreaker, retrospective, all-hands, classroom quiz, workshop kickoff,
-training feedback, remote meeting) are available from the dashboard.
-
-Load test a running session (see docs/TESTS.md):
+All containers run as non-root with all capabilities dropped,
+`no-new-privileges`, and a read-only root file system.
 
 ```bash
-make loadtest
-./bin/plenum-loadtest -url http://127.0.0.1:8080 -code 123456 -clients 2000 -ramp 10s
+# quick start with SQLite
+openssl rand -base64 24 > examples/secrets/admin_password
+docker compose -f examples/docker-compose.sqlite.yml up -d --build
+# sign in at http://localhost:8080/login as admin@example.org with that password
 ```
+
+## API scripts
+
+```bash
+cd examples/api
+. ./login.sh admin@example.org                      # exports BASE, COOKIES, CSRF
+./create-from-yaml.sh ../presentations/nordic-quiz.yaml   # import + start, prints join code
+./join-and-vote.sh 123456                           # act as a participant, stream live updates
+./export-results.sh <presentation-id>               # download .xlsx and .csv
+```
+
+Write your own presentations in YAML using the same structure as the files in
+`presentations/`; the format is documented in [docs/USAGE.md](../docs/USAGE.md)
+and [docs/API.md](../docs/API.md).

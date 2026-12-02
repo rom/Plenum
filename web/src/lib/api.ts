@@ -1,79 +1,122 @@
-// Thin fetch wrapper: JSON in/out, CSRF header for presenter calls,
-// participant bearer token for audience calls, typed errors.
+// HTTP client for the Plenum API. All requests are JSON; operator mutations
+// carry the CSRF token; participant requests carry the X-Participant token.
+
+import { backoffDelay, retryAfterMs, type BackoffOptions } from './backoff';
 
 export class ApiError extends Error {
-  status: number;
-  code: string;
-  constructor(status: number, message: string, code = '') {
+  constructor(
+    public status: number,
+    public code: string,
+    message: string,
+    public field?: string,
+  ) {
     super(message);
-    this.status = status;
-    this.code = code;
+    this.name = 'ApiError';
+  }
+  get retryable(): boolean {
+    return this.status === 0 || this.status === 429 || this.status === 502 || this.status === 503 || this.status === 504;
   }
 }
 
-let csrf = '';
-export function setCSRF(token: string) {
-  csrf = token;
-}
+export type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 
-export interface RequestOpts {
+export interface RequestOptions {
+  method?: string;
   body?: unknown;
-  token?: string; // participant token
-  raw?: BodyInit; // raw body (FormData, text)
+  raw?: BodyInit;
   contentType?: string;
+  headers?: Record<string, string>;
   signal?: AbortSignal;
 }
 
-export async function request<T = any>(method: string, path: string, opts: RequestOpts = {}): Promise<T> {
-  const headers: Record<string, string> = { Accept: 'application/json' };
-  let body: BodyInit | undefined;
-  if (opts.raw !== undefined) {
-    body = opts.raw;
-    if (opts.contentType) headers['Content-Type'] = opts.contentType;
-  } else if (opts.body !== undefined) {
-    body = JSON.stringify(opts.body);
-    headers['Content-Type'] = 'application/json';
+export class Api {
+  csrf = '';
+  constructor(
+    private fetchFn: Fetch = (i, init) => fetch(i, init),
+    private base = '',
+  ) {}
+
+  async request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
+    const method = opts.method ?? (opts.body !== undefined || opts.raw !== undefined ? 'POST' : 'GET');
+    const headers: Record<string, string> = { Accept: 'application/json', ...opts.headers };
+    let body: BodyInit | undefined;
+    if (opts.raw !== undefined) {
+      body = opts.raw;
+      if (opts.contentType) headers['Content-Type'] = opts.contentType;
+    } else if (opts.body !== undefined) {
+      body = JSON.stringify(opts.body);
+      headers['Content-Type'] = 'application/json';
+    }
+    if (method !== 'GET' && method !== 'HEAD' && this.csrf) headers['X-CSRF-Token'] = this.csrf;
+    let res: Response;
+    try {
+      res = await this.fetchFn(this.base + path, { method, headers, body, credentials: 'same-origin', signal: opts.signal });
+    } catch (e) {
+      if ((e as Error)?.name === 'AbortError') throw e;
+      throw new ApiError(0, 'network', 'network error');
+    }
+    return parseResponse<T>(res);
   }
-  if (method !== 'GET' && csrf) headers['X-CSRF-Token'] = csrf;
-  if (opts.token) headers['Authorization'] = 'Bearer ' + opts.token;
-  let res: Response;
-  try {
-    res = await fetch(path, { method, headers, body, credentials: 'same-origin', signal: opts.signal });
-  } catch (e) {
-    if ((e as Error).name === 'AbortError') throw e;
-    throw new ApiError(0, 'network', 'network');
+
+  get<T>(path: string, headers?: Record<string, string>) {
+    return this.request<T>(path, { headers });
   }
-  const ct = res.headers.get('Content-Type') || '';
-  const data = ct.includes('application/json') ? await res.json().catch(() => ({})) : await res.text();
+  post<T>(path: string, body?: unknown, headers?: Record<string, string>) {
+    return this.request<T>(path, { method: 'POST', body: body ?? {}, headers });
+  }
+  put<T>(path: string, body: unknown) {
+    return this.request<T>(path, { method: 'PUT', body });
+  }
+  del<T>(path: string) {
+    return this.request<T>(path, { method: 'DELETE' });
+  }
+}
+
+export async function parseResponse<T>(res: Response): Promise<T> {
+  if (res.status === 204) return undefined as T;
+  const ct = res.headers.get('Content-Type') ?? '';
+  let data: unknown = null;
+  if (ct.includes('application/json')) {
+    try {
+      data = await res.json();
+    } catch {
+      data = null;
+    }
+  } else {
+    data = await res.text().catch(() => '');
+  }
   if (!res.ok) {
-    const msg = typeof data === 'object' && data && 'error' in data ? (data as any).error : res.statusText;
-    const code = typeof data === 'object' && data && 'code' in data ? (data as any).code : '';
-    throw new ApiError(res.status, msg, code);
+    const err = (data as { error?: { code?: string; message?: string; field?: string } } | null)?.error;
+    const e = new ApiError(res.status, err?.code ?? 'http_' + res.status, err?.message ?? res.statusText ?? 'error', err?.field);
+    (e as ApiError & { retryAfter?: number | null }).retryAfter = retryAfterMs(res.headers.get('Retry-After'));
+    throw e;
   }
   return data as T;
 }
 
-export const api = {
-  get: <T = any>(p: string, o?: RequestOpts) => request<T>('GET', p, o),
-  post: <T = any>(p: string, body?: unknown, o?: RequestOpts) => request<T>('POST', p, { ...o, body: body ?? {} }),
-  put: <T = any>(p: string, body?: unknown, o?: RequestOpts) => request<T>('PUT', p, { ...o, body: body ?? {} }),
-  del: <T = any>(p: string, o?: RequestOpts) => request<T>('DELETE', p, o),
-};
-
-/** Retry a request with exponential backoff while the network is down. */
-export async function withRetry<T>(fn: () => Promise<T>, onRetry?: (attempt: number) => void, max = 8): Promise<T> {
-  let attempt = 0;
-  for (;;) {
+/**
+ * Runs fn, retrying network failures, 429 and 5xx with backoff. Use only
+ * for idempotent operations (voting replaces your previous vote).
+ */
+export async function withRetry<T>(
+  fn: () => Promise<T>,
+  opts: { attempts?: number; backoff?: BackoffOptions; sleep?: (ms: number) => Promise<void>; onRetry?: (attempt: number, err: ApiError) => void } = {},
+): Promise<T> {
+  const attempts = opts.attempts ?? 5;
+  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  let last: unknown;
+  for (let i = 0; i < attempts; i++) {
     try {
       return await fn();
     } catch (e) {
-      const err = e as ApiError;
-      const transient = err.status === 0 || err.status === 502 || err.status === 503 || err.status === 504 || err.status === 429;
-      if (!transient || attempt >= max) throw e;
-      attempt++;
-      onRetry?.(attempt);
-      const delay = Math.min(8000, 400 * 2 ** attempt) * (0.7 + Math.random() * 0.6);
-      await new Promise((r) => setTimeout(r, delay));
+      last = e;
+      if (!(e instanceof ApiError) || !e.retryable || i === attempts - 1) throw e;
+      opts.onRetry?.(i + 1, e);
+      const ra = (e as ApiError & { retryAfter?: number | null }).retryAfter;
+      await sleep(ra ?? backoffDelay(i, opts.backoff));
     }
   }
+  throw last;
 }
+
+export const api = new Api();

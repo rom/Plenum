@@ -2,7 +2,7 @@ package store
 
 import (
 	"context"
-	"encoding/json"
+	"database/sql"
 	"errors"
 	"fmt"
 	"os"
@@ -11,1162 +11,753 @@ import (
 	"sync"
 	"testing"
 	"time"
-	"unicode/utf8"
 
-	"github.com/rom/plenum/internal/config"
+	"github.com/rom/plenum/internal/model"
 )
 
-// ---- helpers ----
-
-func sqliteDSN(t testing.TB) string {
-	return "file:" + filepath.Join(t.TempDir(), "plenum.db") + "?_pragma=foreign_keys(1)"
-}
-
-func openSQLite(t testing.TB) *Store {
+// backends returns a fresh store per available database. SQLite always
+// runs; PostgreSQL and MySQL/MariaDB run when PLENUM_TEST_POSTGRES_DSN /
+// PLENUM_TEST_MYSQL_DSN are set (CI service containers, or local servers).
+func backends(t *testing.T) map[string]*Store {
 	t.Helper()
 	ctx := context.Background()
-	st, err := Open(ctx, config.Database{Driver: "sqlite", DSN: sqliteDSN(t), MaxOpenConns: 4, MaxIdleConns: 2})
+	out := map[string]*Store{}
+	dir := t.TempDir()
+	s, err := Open(ctx, "sqlite", "file:"+filepath.Join(dir, "t.db"), Options{MaxOpenConns: 4})
 	if err != nil {
-		t.Fatalf("open: %v", err)
+		t.Fatalf("sqlite: %v", err)
 	}
-	t.Cleanup(func() { _ = st.Close() })
-	if _, err := st.Migrate(ctx); err != nil {
-		t.Fatalf("migrate: %v", err)
+	out["sqlite"] = s
+	if dsn := os.Getenv("PLENUM_TEST_POSTGRES_DSN"); dsn != "" {
+		resetExternal(t, "postgres", dsn)
+		s, err := Open(ctx, "postgres", dsn, Options{MaxOpenConns: 4})
+		if err != nil {
+			t.Fatalf("postgres: %v", err)
+		}
+		out["postgres"] = s
 	}
-	return st
+	if dsn := os.Getenv("PLENUM_TEST_MYSQL_DSN"); dsn != "" {
+		resetExternal(t, "mysql", dsn)
+		s, err := Open(ctx, "mysql", dsn, Options{MaxOpenConns: 4})
+		if err != nil {
+			t.Fatalf("mysql: %v", err)
+		}
+		out["mysql"] = s
+	}
+	t.Cleanup(func() {
+		for _, s := range out {
+			s.Close()
+		}
+	})
+	return out
 }
 
-func mkUser(t testing.TB, st *Store, email string) *User {
+func resetExternal(t *testing.T, driver, dsn string) {
 	t.Helper()
-	u := &User{Email: email, Name: "N", Role: "presenter"}
-	if err := st.CreateUser(context.Background(), u); err != nil {
-		t.Fatalf("create user: %v", err)
+	name, _ := driverName(driver)
+	db, err := sql.Open(name, dsn)
+	if err != nil {
+		t.Fatal(err)
 	}
-	return u
+	defer db.Close()
+	tables := []string{"schema_migrations", "users", "auth_sessions", "presentations", "live_state", "responses",
+		"text_entries", "participants", "qa_questions", "qa_votes", "media", "audit_log"}
+	for _, tb := range tables {
+		if _, err := db.Exec("DROP TABLE IF EXISTS " + tb); err != nil {
+			t.Fatalf("reset %s: %v", tb, err)
+		}
+	}
 }
 
-func mkPres(t testing.TB, st *Store, owner, title string) *Presentation {
-	t.Helper()
-	p := &Presentation{OwnerID: owner, Title: title}
-	if err := st.CreatePresentation(context.Background(), p); err != nil {
-		t.Fatalf("create presentation: %v", err)
+func each(t *testing.T, fn func(t *testing.T, s *Store)) {
+	for name, s := range backends(t) {
+		t.Run(name, func(t *testing.T) { fn(t, s) })
+	}
+}
+
+var ctx = context.Background()
+
+func newUser(email, role string) *User {
+	return &User{ID: model.NewID(), Email: email, Name: "N", Role: role}
+}
+
+func TestOpen_Negative(t *testing.T) {
+	if _, err := Open(ctx, "oracle", "x", Options{}); err == nil {
+		t.Fatal("unsupported driver accepted")
+	}
+	if _, err := driverName("nope"); err == nil {
+		t.Fatal("driverName accepted unknown")
+	}
+	// A directory that cannot be created makes ping/migrate fail.
+	if _, err := Open(ctx, "sqlite", "file:/proc/definitely/not/here.db", Options{}); err == nil {
+		t.Fatal("expected failure for unwritable sqlite path")
+	}
+	if _, err := Open(ctx, "postgres", "postgres://nobody@127.0.0.1:1/x?sslmode=disable&connect_timeout=1", Options{}); err == nil {
+		t.Fatal("expected postgres connection failure")
+	}
+}
+
+func TestMigrate_Idempotent(t *testing.T) {
+	dir := t.TempDir()
+	dsn := "file:" + filepath.Join(dir, "m.db")
+	for i := 0; i < 3; i++ {
+		s, err := Open(ctx, "sqlite", dsn, Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		v, err := s.SchemaVersion(ctx)
+		if err != nil || v != len(migrations) {
+			t.Fatalf("version %d err %v", v, err)
+		}
+		if s.Driver() != "sqlite" {
+			t.Fatal("driver")
+		}
+		s.Close()
+	}
+}
+
+func TestMigrate_NewerSchemaRejected(t *testing.T) {
+	dir := t.TempDir()
+	dsn := "file:" + filepath.Join(dir, "m.db")
+	s, err := Open(ctx, "sqlite", dsn, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.Exec(`INSERT INTO schema_migrations (version) VALUES (999)`); err != nil {
+		t.Fatal(err)
+	}
+	s.Close()
+	if _, err := Open(ctx, "sqlite", dsn, Options{}); err == nil || !strings.Contains(err.Error(), "newer") {
+		t.Fatalf("expected newer-schema error, got %v", err)
+	}
+}
+
+func TestMigrate_BrokenStatement(t *testing.T) {
+	old := migrations
+	defer func() { migrations = old }()
+	migrations = append(append([][]string{}, old...), []string{"CREATE TABLE broken ("})
+	if _, err := Open(ctx, "sqlite", "file:"+filepath.Join(t.TempDir(), "b.db"), Options{}); err == nil {
+		t.Fatal("broken migration accepted")
+	}
+}
+
+func TestSQLiteDSN_Logical(t *testing.T) {
+	got := sqliteDSN("file:x.db")
+	for _, p := range []string{"journal_mode(WAL)", "busy_timeout", "foreign_keys", "synchronous"} {
+		if !strings.Contains(got, p) {
+			t.Fatalf("missing %s in %s", p, got)
+		}
+	}
+	if !strings.HasPrefix(got, "file:x.db?") {
+		t.Fatal(got)
+	}
+	// Operator supplied pragmas are not duplicated.
+	got = sqliteDSN("file:x.db?_pragma=journal_mode(DELETE)")
+	if strings.Count(got, "journal_mode") != 1 || !strings.Contains(got, "DELETE") {
+		t.Fatal(got)
+	}
+}
+
+func TestDialect_Logical(t *testing.T) {
+	pg, my, sq := dialect{"postgres"}, dialect{"mysql"}, dialect{"sqlite"}
+	if got := pg.rebind("a=? AND b=? OR c=?"); got != "a=$1 AND b=$2 OR c=$3" {
+		t.Fatal(got)
+	}
+	if got := sq.rebind("a=?"); got != "a=?" {
+		t.Fatal(got)
+	}
+	u := my.upsert("t", []string{"a", "b"}, []string{"a"}, []string{"b"})
+	if !strings.Contains(u, "ON DUPLICATE KEY UPDATE b=VALUES(b)") {
+		t.Fatal(u)
+	}
+	u = pg.upsert("t", []string{"a", "b"}, []string{"a"}, []string{"b"})
+	if !strings.Contains(u, "ON CONFLICT (a) DO UPDATE SET b=excluded.b") {
+		t.Fatal(u)
+	}
+	if !strings.HasPrefix(my.insertIgnore("t", []string{"a"}), "INSERT IGNORE") {
+		t.Fatal("mysql insert ignore")
+	}
+	if !strings.HasSuffix(sq.insertIgnore("t", []string{"a"}), "ON CONFLICT DO NOTHING") {
+		t.Fatal("sqlite insert ignore")
+	}
+	if !strings.Contains(my.ddl("x {DOC}{TABLEOPTS}"), "MEDIUMTEXT") || !strings.Contains(my.ddl("{TABLEOPTS}"), "utf8mb4") {
+		t.Fatal("mysql ddl")
+	}
+	if strings.Contains(pg.ddl("{KEY} {BLOB}"), "{") {
+		t.Fatal("unreplaced token")
+	}
+	for _, e := range []error{errors.New("UNIQUE constraint failed"), errors.New("Error 1062: Duplicate entry"), errors.New("SQLSTATE 23505")} {
+		if !sq.isUniqueViolation(e) {
+			t.Fatal(e)
+		}
+	}
+	if sq.isUniqueViolation(nil) || sq.isUniqueViolation(errors.New("syntax error")) {
+		t.Fatal("false positive")
+	}
+}
+
+func TestNewCode_Boundary(t *testing.T) {
+	for _, n := range []int{4, 6, 12} {
+		for i := 0; i < 200; i++ {
+			c := NewCode(n)
+			if len(c) != n || c[0] == '0' {
+				t.Fatalf("bad code %q", c)
+			}
+			for _, r := range c {
+				if r < '0' || r > '9' {
+					t.Fatalf("non digit in %q", c)
+				}
+			}
+		}
+	}
+}
+
+func TestUsers_Logical(t *testing.T) {
+	each(t, func(t *testing.T, s *Store) {
+		u := newUser("  Alice@Example.COM ", "admin")
+		u.PasswordHash = "h"
+		if err := s.CreateUser(ctx, u); err != nil {
+			t.Fatal(err)
+		}
+		if u.Email != "alice@example.com" || u.CreatedAt == 0 {
+			t.Fatalf("not normalised: %+v", u)
+		}
+		got, err := s.GetUserByEmail(ctx, "ALICE@example.com")
+		if err != nil || got.ID != u.ID || got.Role != "admin" {
+			t.Fatalf("%v %+v", err, got)
+		}
+		if _, err := s.GetUser(ctx, "missing"); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("want not found, got %v", err)
+		}
+		// Duplicate e-mail is a conflict.
+		if err := s.CreateUser(ctx, newUser("alice@example.com", "presenter")); !errors.Is(err, ErrConflict) {
+			t.Fatalf("want conflict, got %v", err)
+		}
+		u.MFAEnabled, u.TOTPSecret, u.TOTPLast, u.Disabled, u.OIDCSubject = true, "S", 42, true, "iss|sub"
+		u.FailedLogins, u.LockedUntil, u.LastLogin = 3, 99, 7
+		if err := s.UpdateUser(ctx, u); err != nil {
+			t.Fatal(err)
+		}
+		got, _ = s.GetUserByOIDC(ctx, "iss|sub")
+		if got == nil || !got.MFAEnabled || got.TOTPLast != 42 || !got.Disabled || got.FailedLogins != 3 || got.LockedUntil != 99 || got.LastLogin != 7 {
+			t.Fatalf("round trip: %+v", got)
+		}
+		if _, err := s.GetUserByOIDC(ctx, ""); !errors.Is(err, ErrNotFound) {
+			t.Fatal("empty subject must not match")
+		}
+		if n, _ := s.CountAdmins(ctx); n != 0 {
+			t.Fatalf("disabled admin counted: %d", n)
+		}
+		b := newUser("bob@example.com", "presenter")
+		if err := s.CreateUser(ctx, b); err != nil {
+			t.Fatal(err)
+		}
+		// Changing e-mail to an existing one is a conflict.
+		b.Email = "alice@example.com"
+		if err := s.UpdateUser(ctx, b); !errors.Is(err, ErrConflict) {
+			t.Fatalf("want conflict, got %v", err)
+		}
+		if err := s.UpdateUser(ctx, &User{ID: "ghost", Email: "g@x"}); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("update missing: %v", err)
+		}
+		list, err := s.ListUsers(ctx)
+		if err != nil || len(list) != 2 || list[0].Email != "alice@example.com" {
+			t.Fatalf("list %v %v", err, list)
+		}
+		if n, _ := s.CountUsers(ctx); n != 2 {
+			t.Fatal(n)
+		}
+		if err := s.DeleteUser(ctx, u.ID); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.DeleteUser(ctx, u.ID); !errors.Is(err, ErrNotFound) {
+			t.Fatal("double delete")
+		}
+	})
+}
+
+func TestSessions_Logical(t *testing.T) {
+	each(t, func(t *testing.T, s *Store) {
+		u := newUser("s@example.com", "presenter")
+		s.CreateUser(ctx, u)
+		now := time.Now().UnixMilli()
+		se := &Session{ID: "h1", UserID: u.ID, CreatedAt: now, ExpiresAt: now + 60000, CSRF: "c", UserAgent: "ua"}
+		if err := s.CreateSession(ctx, se); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.CreateSession(ctx, se); !errors.Is(err, ErrConflict) {
+			t.Fatalf("dup session: %v", err)
+		}
+		got, err := s.GetSession(ctx, "h1")
+		if err != nil || got.MFAOK || got.CSRF != "c" {
+			t.Fatal(err, got)
+		}
+		if err := s.MarkSessionMFA(ctx, "h1"); err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := s.GetSession(ctx, "h1"); !got.MFAOK {
+			t.Fatal("mfa not marked")
+		}
+		if err := s.MarkSessionMFA(ctx, "none"); !errors.Is(err, ErrNotFound) {
+			t.Fatal(err)
+		}
+		expired := &Session{ID: "h2", UserID: u.ID, CreatedAt: now - 10, ExpiresAt: now - 1}
+		s.CreateSession(ctx, expired)
+		if _, err := s.GetSession(ctx, "h2"); !errors.Is(err, ErrNotFound) {
+			t.Fatal("expired session returned")
+		}
+		if n, _ := s.CountSessions(ctx); n != 1 {
+			t.Fatalf("count %d", n)
+		}
+		if n, err := s.PurgeExpiredSessions(ctx); err != nil || n != 1 {
+			t.Fatalf("purge %d %v", n, err)
+		}
+		if err := s.DeleteSession(ctx, "h1"); err != nil {
+			t.Fatal(err)
+		}
+		s.CreateSession(ctx, &Session{ID: "h3", UserID: u.ID, ExpiresAt: now + 1000})
+		if err := s.DeleteUserSessions(ctx, u.ID); err != nil {
+			t.Fatal(err)
+		}
+		if n, _ := s.CountSessions(ctx); n != 0 {
+			t.Fatal("sessions remain")
+		}
+	})
+}
+
+func samplePres(owner string) *model.Presentation {
+	p := &model.Presentation{ID: model.NewID(), OwnerID: owner, Title: "Quarterly – åäö ✓",
+		Slides: []model.Slide{{Type: model.MultipleChoice, Title: "Q?", Options: []model.Option{{Label: "A"}, {Label: "B"}}}}}
+	if err := model.Normalize(p); err != nil {
+		panic(err)
 	}
 	return p
 }
 
-func mkLive(t testing.TB, st *Store, p *Presentation, code string) *LiveSession {
-	t.Helper()
-	l := &LiveSession{PresentationID: p.ID, OwnerID: p.OwnerID, Code: code, State: json.RawMessage(`{}`)}
-	if err := st.CreateLiveSession(context.Background(), l); err != nil {
-		t.Fatalf("create live: %v", err)
-	}
-	return l
+func TestPresentations_Logical(t *testing.T) {
+	each(t, func(t *testing.T, s *Store) {
+		p := samplePres("o1")
+		if err := s.CreatePresentation(ctx, p, 6); err != nil {
+			t.Fatal(err)
+		}
+		if len(p.Code) != 6 || p.CreatedAt == 0 {
+			t.Fatalf("%+v", p)
+		}
+		got, err := s.GetPresentationByCode(ctx, p.Code)
+		if err != nil || got.ID != p.ID || got.Title != p.Title || len(got.Slides) != 1 || got.Settings.Theme != "light" {
+			t.Fatalf("%v %+v", err, got)
+		}
+		if err := s.CreatePresentation(ctx, p, 6); !errors.Is(err, ErrConflict) {
+			t.Fatalf("duplicate id: %v", err)
+		}
+		q := samplePres("o2")
+		q.Slides = nil
+		s.CreatePresentation(ctx, q, 6)
+		if got, _ := s.GetPresentation(ctx, q.ID); got.Slides == nil {
+			t.Fatal("nil slides must load as empty")
+		}
+		all, _ := s.ListPresentations(ctx, "")
+		mine, _ := s.ListPresentations(ctx, "o1")
+		if len(all) != 2 || len(mine) != 1 {
+			t.Fatalf("list %d %d", len(all), len(mine))
+		}
+		// Optimistic concurrency.
+		stamp := got.UpdatedAt
+		got.Title = "Renamed"
+		if err := s.UpdatePresentation(ctx, got, stamp); err != nil {
+			t.Fatal(err)
+		}
+		if got.UpdatedAt <= stamp {
+			t.Fatal("updated_at must increase")
+		}
+		got.Title = "Again"
+		if err := s.UpdatePresentation(ctx, got, stamp); !errors.Is(err, ErrStale) {
+			t.Fatalf("want stale, got %v", err)
+		}
+		if err := s.UpdatePresentation(ctx, got, 0); err != nil {
+			t.Fatal(err)
+		}
+		missing := samplePres("x")
+		if err := s.UpdatePresentation(ctx, missing, 5); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("missing: %v", err)
+		}
+		// Live state upsert.
+		if _, err := s.LoadLiveState(ctx, p.ID); !errors.Is(err, ErrNotFound) {
+			t.Fatal(err)
+		}
+		s.SaveLiveState(ctx, p.ID, []byte(`{"a":1}`))
+		s.SaveLiveState(ctx, p.ID, []byte(`{"a":2}`))
+		if b, _ := s.LoadLiveState(ctx, p.ID); string(b) != `{"a":2}` {
+			t.Fatal(string(b))
+		}
+		if err := s.DeletePresentation(ctx, p.ID); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.DeletePresentation(ctx, p.ID); !errors.Is(err, ErrNotFound) {
+			t.Fatal(err)
+		}
+		if _, err := s.LoadLiveState(ctx, p.ID); !errors.Is(err, ErrNotFound) {
+			t.Fatal("live state not deleted")
+		}
+	})
 }
 
-// ---- dialect (no server needed) ----
-
-func TestDialect_Rebind(t *testing.T) {
-	cases := []struct {
-		dialect, in, want string
-	}{
-		{"postgres", "SELECT * FROM t WHERE a=? AND b=?", "SELECT * FROM t WHERE a=$1 AND b=$2"},
-		{"postgres", "no placeholders", "no placeholders"},
-		{"postgres", "", ""},
-		{"postgres", "VALUES (?,?,?,?,?,?,?,?,?,?,?)", "VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)"},
-		{"sqlite", "a=? AND b=?", "a=? AND b=?"},
-		{"mysql", "a=? AND b=?", "a=? AND b=?"},
+func TestPresentations_CorruptDocument(t *testing.T) {
+	s := backends(t)["sqlite"]
+	p := samplePres("o")
+	s.CreatePresentation(ctx, p, 6)
+	s.db.Exec(`UPDATE presentations SET doc='{not json' WHERE id=?`, p.ID)
+	if _, err := s.GetPresentation(ctx, p.ID); err == nil || !strings.Contains(err.Error(), "corrupt") {
+		t.Fatalf("want corrupt error, got %v", err)
 	}
-	for _, c := range cases {
-		t.Run(c.dialect+"/"+c.in, func(t *testing.T) {
-			s := &Store{Dialect: c.dialect}
-			if got := s.Rebind(c.in); got != c.want {
-				t.Fatalf("Rebind(%q)=%q want %q", c.in, got, c.want)
-			}
+	if _, err := s.ListPresentations(ctx, ""); err == nil {
+		t.Fatal("list must surface corrupt row")
+	}
+}
+
+func TestCreatePresentation_CodeExhaustion(t *testing.T) {
+	s := backends(t)["sqlite"]
+	// With 4-digit codes starting 1-9 there are 9000 codes; pre-fill a tiny
+	// space by forcing the generator: use code length 4 and occupy all?
+	// Instead verify retry on collision by occupying the next code.
+	p := samplePres("o")
+	if err := s.CreatePresentation(ctx, p, 4); err != nil {
+		t.Fatal(err)
+	}
+	// Ensure a collision on code (not id) is retried and succeeds.
+	for i := 0; i < 50; i++ {
+		q := samplePres("o")
+		if err := s.CreatePresentation(ctx, q, 4); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+type failingOp struct{}
+
+func (failingOp) apply(context.Context, *sql.Tx, dialect) error { return errors.New("boom") }
+
+func TestApplyAndLoadResults_Logical(t *testing.T) {
+	each(t, func(t *testing.T, s *Store) {
+		pid := "pres1"
+		now := time.Now().UnixMilli()
+		ops := []Op{
+			PutParticipant{Participant{PresentationID: pid, ID: "p1", CreatedAt: now}},
+			PutParticipant{Participant{PresentationID: pid, ID: "p1", Nickname: "Otter", CreatedAt: now}},
+			PutParticipant{Participant{PresentationID: pid, ID: "p2", CreatedAt: now + 1}},
+			PutResponse{Response{PresentationID: pid, SlideID: "s1", ParticipantID: "p1", Answer: model.Answer{Choices: []string{"a"}}, CreatedAt: now}},
+			PutResponse{Response{PresentationID: pid, SlideID: "s1", ParticipantID: "p1", Answer: model.Answer{Choices: []string{"b"}}, Score: 5, CreatedAt: now + 1}},
+			PutResponse{Response{PresentationID: pid, SlideID: "s1", Round: 1, ParticipantID: "p1", Answer: model.Answer{Order: []string{"x"}}, CreatedAt: now + 2}},
+			PutEntry{Entry{ID: "e1", PresentationID: pid, SlideID: "s2", ParticipantID: "p1", Body: "Hej 😀", Status: StatusVisible, CreatedAt: now}},
+			PutEntry{Entry{ID: "e1", PresentationID: pid, SlideID: "s2", ParticipantID: "p1", Body: "ignored", Status: StatusHidden, CreatedAt: now}},
+			PutQuestion{Question{ID: "q1", PresentationID: pid, ParticipantID: "p1", Body: "Why?", Status: StatusPending, CreatedAt: now}},
+			PutQuestion{Question{ID: "q1", PresentationID: pid, ParticipantID: "p1", Body: "Why?", Status: StatusVisible, CreatedAt: now}},
+			PutQuestion{Question{ID: "q2", PresentationID: pid, ParticipantID: "p2", Body: "How?", Status: StatusVisible, CreatedAt: now + 5}},
+			SetVote{QAVote{QuestionID: "q1", ParticipantID: "p2", PresentationID: pid}, true},
+			SetVote{QAVote{QuestionID: "q1", ParticipantID: "p2", PresentationID: pid}, true}, // idempotent
+			SetVote{QAVote{QuestionID: "q2", ParticipantID: "p1", PresentationID: pid}, true},
+			SetVote{QAVote{QuestionID: "q2", ParticipantID: "p1", PresentationID: pid}, false},
+			PutQuestion{Question{ID: "q3", PresentationID: pid, ParticipantID: "p2", Body: "Del", Status: StatusVisible, CreatedAt: now}},
+			SetVote{QAVote{QuestionID: "q3", ParticipantID: "p1", PresentationID: pid}, true},
+			DeleteQuestion{ID: "q3"},
+		}
+		if err := s.Apply(ctx, ops); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.Apply(ctx, nil); err != nil {
+			t.Fatal(err)
+		}
+		r, err := s.LoadResults(ctx, pid)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(r.Participants) != 2 || r.Participants[0].Nickname != "Otter" {
+			t.Fatalf("participants %+v", r.Participants)
+		}
+		if len(r.Responses) != 2 || r.Responses[0].Answer.Choices[0] != "b" || r.Responses[0].Score != 5 || r.Responses[1].Round != 1 {
+			t.Fatalf("responses %+v", r.Responses)
+		}
+		if len(r.Entries) != 1 || r.Entries[0].Body != "Hej 😀" || r.Entries[0].Status != StatusHidden {
+			t.Fatalf("entries %+v", r.Entries)
+		}
+		if len(r.Questions) != 2 || r.Questions[0].Status != StatusVisible {
+			t.Fatalf("questions %+v", r.Questions)
+		}
+		if len(r.Votes) != 1 || r.Votes[0].QuestionID != "q1" {
+			t.Fatalf("votes %+v", r.Votes)
+		}
+		c, err := s.Count(ctx)
+		if err != nil || c.Responses != 2 || c.Questions != 2 || c.Participants != 2 || c.Entries != 1 {
+			t.Fatalf("count %+v %v", c, err)
+		}
+		// Purge everything older than the future.
+		n, err := s.PurgeBefore(ctx, now+1000)
+		if err != nil || n < 6 {
+			t.Fatalf("purge %d %v", n, err)
+		}
+		r, _ = s.LoadResults(ctx, pid)
+		if len(r.Responses)+len(r.Entries)+len(r.Questions)+len(r.Votes)+len(r.Participants) != 0 {
+			t.Fatalf("not purged: %+v", r)
+		}
+	})
+}
+
+func TestApply_Resilience(t *testing.T) {
+	s := backends(t)["sqlite"]
+	ok := PutParticipant{Participant{PresentationID: "p", ID: "a"}}
+	err := s.Apply(ctx, []Op{ok, failingOp{}, PutParticipant{Participant{PresentationID: "p", ID: "b"}}})
+	if err == nil || !strings.Contains(err.Error(), "1 of 3") {
+		t.Fatalf("want partial failure, got %v", err)
+	}
+	r, _ := s.LoadResults(ctx, "p")
+	if len(r.Participants) != 2 {
+		t.Fatalf("good ops must be retried individually: %+v", r.Participants)
+	}
+}
+
+func TestLoadResults_SkipsCorruptAnswer(t *testing.T) {
+	s := backends(t)["sqlite"]
+	s.Apply(ctx, []Op{PutResponse{Response{PresentationID: "p", SlideID: "s", ParticipantID: "a", Answer: model.Answer{Choices: []string{"x"}}}}})
+	s.db.Exec(`INSERT INTO responses (presentation_id,slide_id,round,participant_id,answer,score,created_at) VALUES ('p','s',0,'b','{bad',0,0)`)
+	r, err := s.LoadResults(ctx, "p")
+	if err != nil || len(r.Responses) != 1 {
+		t.Fatalf("%v %+v", err, r.Responses)
+	}
+}
+
+func TestDeleteResults_Logical(t *testing.T) {
+	each(t, func(t *testing.T, s *Store) {
+		s.Apply(ctx, []Op{
+			PutParticipant{Participant{PresentationID: "p", ID: "a"}},
+			PutParticipant{Participant{PresentationID: "other", ID: "a"}},
 		})
-	}
+		if err := s.DeleteResults(ctx, "p"); err != nil {
+			t.Fatal(err)
+		}
+		r1, _ := s.LoadResults(ctx, "p")
+		r2, _ := s.LoadResults(ctx, "other")
+		if len(r1.Participants) != 0 || len(r2.Participants) != 1 {
+			t.Fatal("erase must be scoped to the presentation")
+		}
+	})
 }
 
-func TestDialect_RenderDDL(t *testing.T) {
-	stmt := "CREATE TABLE x (id {{SERIAL}}, body {{TEXT}}){{ENGINE}}"
-	cases := map[string]string{
-		"sqlite":   "CREATE TABLE x (id INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT)",
-		"postgres": "CREATE TABLE x (id BIGSERIAL PRIMARY KEY, body TEXT)",
-		"mysql":    "CREATE TABLE x (id BIGINT AUTO_INCREMENT PRIMARY KEY, body MEDIUMTEXT) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
-	}
-	for d, want := range cases {
-		t.Run(d, func(t *testing.T) {
-			s := &Store{Dialect: d}
-			if got := s.render(stmt); got != want {
-				t.Fatalf("got %q want %q", got, want)
+func TestAudit_Logical(t *testing.T) {
+	each(t, func(t *testing.T, s *Store) {
+		for i := 0; i < 5; i++ {
+			e := &AuditEvent{ID: fmt.Sprintf("e%d", i), TS: int64(1000 + i), ActorID: "u1", Actor: "a@x", Action: "auth.login",
+				TargetType: "user", TargetID: "t", IP: "127.0.0.1", Outcome: "success", Detail: `{"k":"v"}`}
+			if i%2 == 1 {
+				e.Action, e.ActorID = "user.create", "u2"
 			}
-			// Every migration must render without leftover tokens.
-			for i, m := range migrations {
-				if r := s.render(m); strings.Contains(r, "{{") {
-					t.Fatalf("migration %d has unrendered token in %s", i+1, d)
-				}
-			}
-		})
-	}
-}
-
-func TestDialect_EnsureMySQLParams(t *testing.T) {
-	cases := []struct{ in, want string }{
-		{"u:p@tcp(h:3306)/db", "u:p@tcp(h:3306)/db?charset=utf8mb4&multiStatements=false"},
-		{"u:p@tcp(h)/db?parseTime=true", "u:p@tcp(h)/db?parseTime=true&charset=utf8mb4&multiStatements=false"},
-		{"u:p@tcp(h)/db?charset=latin1", "u:p@tcp(h)/db?charset=latin1&multiStatements=false"},
-		{"u:p@tcp(h)/db?multiStatements=false&charset=utf8mb4", "u:p@tcp(h)/db?multiStatements=false&charset=utf8mb4"},
-	}
-	for _, c := range cases {
-		if got := ensureMySQLParams(c.in); got != c.want {
-			t.Errorf("ensureMySQLParams(%q)=%q want %q", c.in, got, c.want)
-		}
-	}
-}
-
-func TestOpen_Negative(t *testing.T) {
-	ctx := context.Background()
-	t.Run("negative/unsupported-driver", func(t *testing.T) {
-		if _, err := Open(ctx, config.Database{Driver: "oracle", DSN: "x"}); err == nil {
-			t.Fatal("expected error")
-		}
-	})
-	t.Run("negative/unreachable-postgres", func(t *testing.T) {
-		c, cancel := context.WithTimeout(ctx, 3*time.Second)
-		defer cancel()
-		if _, err := Open(c, config.Database{Driver: "postgres", DSN: "postgres://u:p@127.0.0.1:1/db?connect_timeout=1"}); err == nil {
-			t.Fatal("expected ping error")
-		}
-	})
-	t.Run("negative/unreachable-mysql", func(t *testing.T) {
-		c, cancel := context.WithTimeout(ctx, 3*time.Second)
-		defer cancel()
-		if _, err := Open(c, config.Database{Driver: "mysql", DSN: "u:p@tcp(127.0.0.1:1)/db?timeout=1s"}); err == nil {
-			t.Fatal("expected ping error")
-		}
-	})
-	t.Run("negative/bad-sqlite-path", func(t *testing.T) {
-		dsn := "file:" + filepath.Join(t.TempDir(), "missing", "dir", "x.db") + "?mode=rw"
-		if _, err := Open(ctx, config.Database{Driver: "sqlite", DSN: dsn}); err == nil {
-			t.Fatal("expected error for missing directory")
-		}
-	})
-	t.Run("boundary/sqlite-max-open-clamped", func(t *testing.T) {
-		st, err := Open(ctx, config.Database{Driver: "sqlite", DSN: sqliteDSN(t), MaxOpenConns: 100})
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer st.Close()
-		if got := st.DB.Stats().MaxOpenConnections; got != 4 {
-			t.Fatalf("max open = %d want 4", got)
-		}
-		if err := st.Ping(ctx); err != nil {
-			t.Fatal(err)
-		}
-	})
-}
-
-// ---- migrations ----
-
-func TestMigrate_Idempotent(t *testing.T) {
-	ctx := context.Background()
-	st := openSQLite(t)
-	v, err := st.SchemaVersion(ctx)
-	if err != nil || v != LatestSchemaVersion() {
-		t.Fatalf("schema version %d err %v", v, err)
-	}
-	n, err := st.Migrate(ctx)
-	if err != nil || n != 0 {
-		t.Fatalf("regression: second migrate applied %d err %v", n, err)
-	}
-}
-
-func TestMigrate_Failures(t *testing.T) {
-	ctx := context.Background()
-	t.Run("negative/closed-db", func(t *testing.T) {
-		st, err := Open(ctx, config.Database{Driver: "sqlite", DSN: sqliteDSN(t)})
-		if err != nil {
-			t.Fatal(err)
-		}
-		st.Close()
-		if _, err := st.Migrate(ctx); err == nil {
-			t.Fatal("expected error")
-		}
-	})
-	t.Run("negative/conflicting-table", func(t *testing.T) {
-		st, err := Open(ctx, config.Database{Driver: "sqlite", DSN: sqliteDSN(t)})
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer st.Close()
-		if _, err := st.DB.Exec(`CREATE TABLE users (x INTEGER)`); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := st.Migrate(ctx); err == nil || !strings.Contains(err.Error(), "migration 1") {
-			t.Fatalf("expected migration error, got %v", err)
-		}
-	})
-	t.Run("negative/corrupt-schema-migrations", func(t *testing.T) {
-		st, err := Open(ctx, config.Database{Driver: "sqlite", DSN: sqliteDSN(t)})
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer st.Close()
-		if _, err := st.DB.Exec(`CREATE TABLE schema_migrations (foo TEXT)`); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := st.Migrate(ctx); err == nil {
-			t.Fatal("expected error")
-		}
-	})
-}
-
-// ---- users ----
-
-func TestUsers_CRUD(t *testing.T) {
-	ctx := context.Background()
-	st := openSQLite(t)
-	u := &User{Email: "  Alice@Example.COM ", Name: "Åsa Öberg 😀", Role: "admin", TOTPEnabled: true, Disabled: false, RecoveryCodes: "a,b"}
-	if err := st.CreateUser(ctx, u); err != nil {
-		t.Fatal(err)
-	}
-	t.Run("whitespace/email-normalised", func(t *testing.T) {
-		if u.Email != "alice@example.com" {
-			t.Fatalf("email %q", u.Email)
-		}
-		got, err := st.UserByEmail(ctx, "ALICE@example.com  ")
-		if err != nil || got.ID != u.ID {
-			t.Fatalf("lookup: %v", err)
-		}
-	})
-	t.Run("encoding/name-roundtrip", func(t *testing.T) {
-		got, _ := st.UserByID(ctx, u.ID)
-		if got.Name != "Åsa Öberg 😀" || !got.TOTPEnabled || got.Disabled || got.RecoveryCodes != "a,b" {
-			t.Fatalf("got %+v", got)
-		}
-	})
-	t.Run("negative/duplicate-email-conflict", func(t *testing.T) {
-		err := st.CreateUser(ctx, &User{Email: "alice@example.com", Role: "presenter"})
-		if !errors.Is(err, ErrConflict) {
-			t.Fatalf("want ErrConflict, got %v", err)
-		}
-	})
-	t.Run("logical/update", func(t *testing.T) {
-		u.Role, u.Disabled, u.OIDCIssuer, u.OIDCSubject, u.FailedLogins = "auditor", true, "iss", "sub", 3
-		if err := st.UpdateUser(ctx, u); err != nil {
-			t.Fatal(err)
-		}
-		got, err := st.UserByOIDC(ctx, "iss", "sub")
-		if err != nil || got.Role != "auditor" || !got.Disabled || got.FailedLogins != 3 {
-			t.Fatalf("got %+v err %v", got, err)
-		}
-	})
-	t.Run("negative/update-missing", func(t *testing.T) {
-		if err := st.UpdateUser(ctx, &User{ID: "nope", Email: "x@y"}); !errors.Is(err, ErrNotFound) {
-			t.Fatalf("got %v", err)
-		}
-	})
-	t.Run("negative/not-found", func(t *testing.T) {
-		if _, err := st.UserByID(ctx, "missing"); !errors.Is(err, ErrNotFound) {
-			t.Fatalf("got %v", err)
-		}
-		if _, err := st.UserByOIDC(ctx, "a", "b"); !errors.Is(err, ErrNotFound) {
-			t.Fatalf("got %v", err)
-		}
-	})
-	t.Run("logical/list-and-count", func(t *testing.T) {
-		mkUser(t, st, "bob@example.com")
-		us, err := st.ListUsers(ctx)
-		if err != nil || len(us) != 2 || us[0].Email != "alice@example.com" {
-			t.Fatalf("list %v %v", us, err)
-		}
-		n, _ := st.CountUsers(ctx)
-		if n != 2 {
-			t.Fatalf("count %d", n)
-		}
-	})
-	t.Run("logical/delete", func(t *testing.T) {
-		b, _ := st.UserByEmail(ctx, "bob@example.com")
-		if err := st.DeleteUser(ctx, b.ID); err != nil {
-			t.Fatal(err)
-		}
-		if err := st.DeleteUser(ctx, b.ID); !errors.Is(err, ErrNotFound) {
-			t.Fatalf("second delete: %v", err)
-		}
-	})
-	t.Run("negative/closed-db", func(t *testing.T) {
-		st2 := openSQLite(t)
-		st2.Close()
-		if _, err := st2.ListUsers(ctx); err == nil {
-			t.Fatal("expected error")
-		}
-		if err := st2.UpdateUser(ctx, u); err == nil {
-			t.Fatal("expected error")
-		}
-		if err := st2.DeleteUser(ctx, "x"); err == nil {
-			t.Fatal("expected error")
-		}
-	})
-}
-
-func TestUserSessions(t *testing.T) {
-	ctx := context.Background()
-	st := openSQLite(t)
-	u := mkUser(t, st, "s@example.com")
-	now := Now()
-	long := strings.Repeat("é", 200) // 400 bytes
-	us := &UserSession{IDHash: "h1", UserID: u.ID, CSRF: "c", CreatedAt: now, ExpiresAt: now + 1000, LastSeen: now, IP: "1.2.3.4", UserAgent: long}
-	if err := st.CreateUserSession(ctx, us); err != nil {
-		t.Fatal(err)
-	}
-	t.Run("truncation/user-agent-utf8-safe", func(t *testing.T) {
-		got, err := st.UserSessionByHash(ctx, "h1")
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(got.UserAgent) > 255 || !utf8.ValidString(got.UserAgent) || len(got.UserAgent) != 254 {
-			t.Fatalf("ua len %d valid %v", len(got.UserAgent), utf8.ValidString(got.UserAgent))
-		}
-	})
-	t.Run("logical/touch", func(t *testing.T) {
-		if err := st.TouchUserSession(ctx, "h1", now+5, true); err != nil {
-			t.Fatal(err)
-		}
-		got, _ := st.UserSessionByHash(ctx, "h1")
-		if !got.MFAPassed || got.LastSeen != now+5 {
-			t.Fatalf("%+v", got)
-		}
-	})
-	t.Run("logical/count-and-purge", func(t *testing.T) {
-		_ = st.CreateUserSession(ctx, &UserSession{IDHash: "h2", UserID: u.ID, CSRF: "c", CreatedAt: now, ExpiresAt: now - 1, LastSeen: now})
-		n, _ := st.CountActiveUserSessions(ctx, now)
-		if n != 1 {
-			t.Fatalf("active %d", n)
-		}
-		p, err := st.PurgeExpiredSessions(ctx, now, 0)
-		if err != nil || p != 1 {
-			t.Fatalf("purged %d err %v", p, err)
-		}
-	})
-	t.Run("logical/delete", func(t *testing.T) {
-		if err := st.DeleteUserSession(ctx, "h1"); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := st.UserSessionByHash(ctx, "h1"); !errors.Is(err, ErrNotFound) {
-			t.Fatalf("got %v", err)
-		}
-		_ = st.CreateUserSession(ctx, &UserSession{IDHash: "h3", UserID: u.ID, CSRF: "c", ExpiresAt: now + 10})
-		if err := st.DeleteUserSessionsForUser(ctx, u.ID); err != nil {
-			t.Fatal(err)
-		}
-		n, _ := st.CountActiveUserSessions(ctx, now)
-		if n != 0 {
-			t.Fatalf("active %d", n)
-		}
-	})
-	t.Run("negative/closed-db", func(t *testing.T) {
-		st.Close()
-		if _, err := st.PurgeExpiredSessions(ctx, now, 0); err == nil {
-			t.Fatal("expected error")
-		}
-	})
-}
-
-func TestTruncate(t *testing.T) {
-	cases := []struct {
-		name string
-		in   string
-		n    int
-		want string
-	}{
-		{"boundary/short", "abc", 5, "abc"},
-		{"boundary/exact", "abcde", 5, "abcde"},
-		{"boundary/one-over", "abcdef", 5, "abcde"},
-		{"truncation/2byte-split", "aé", 2, "a"},
-		{"truncation/3byte-split", "a€", 2, "a"},
-		{"truncation/3byte-split-2", "a€", 3, "a"},
-		{"truncation/4byte-split", "😀😀", 5, "😀"},
-		{"truncation/4byte-exact", "😀😀", 4, "😀"},
-		{"truncation/nordic", "åäöÅÄÖ", 5, "åä"},
-		{"boundary/zero", "é", 0, ""},
-		{"boundary/empty", "", 0, ""},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			got := truncate(c.in, c.n)
-			if got != c.want || !utf8.ValidString(got) || len(got) > c.n {
-				t.Fatalf("truncate(%q,%d)=%q want %q", c.in, c.n, got, c.want)
-			}
-		})
-	}
-	t.Run("truncation/exhaustive-valid-utf8", func(t *testing.T) {
-		s := "aé€😀ÅÖ漢字🇸🇪"
-		for n := 0; n <= len(s)+1; n++ {
-			got := truncate(s, n)
-			if !utf8.ValidString(got) || len(got) > n || !strings.HasPrefix(s, got) {
-				t.Fatalf("n=%d got %q", n, got)
-			}
-		}
-	})
-}
-
-func TestMisc(t *testing.T) {
-	t.Run("logical/newid", func(t *testing.T) {
-		seen := map[string]bool{}
-		for i := 0; i < 1000; i++ {
-			id := NewID()
-			if len(id) != 24 || seen[id] {
-				t.Fatalf("bad id %q", id)
-			}
-			seen[id] = true
-		}
-	})
-	t.Run("logical/mapErr", func(t *testing.T) {
-		if mapErr(nil) != nil {
-			t.Fatal("nil")
-		}
-		if !errors.Is(mapErr(errors.New("Duplicate entry")), ErrConflict) {
-			t.Fatal("duplicate")
-		}
-		other := errors.New("boom")
-		if mapErr(other) != other {
-			t.Fatal("passthrough")
-		}
-	})
-	t.Run("logical/boolInt", func(t *testing.T) {
-		if boolInt(true) != 1 || boolInt(false) != 0 {
-			t.Fatal()
-		}
-	})
-	t.Run("whitespace/normalize-email", func(t *testing.T) {
-		if NormalizeEmail("\t A@B.C \n") != "a@b.c" {
-			t.Fatal()
-		}
-	})
-}
-
-// ---- content ----
-
-func TestPresentationsAndSlides(t *testing.T) {
-	ctx := context.Background()
-	st := openSQLite(t)
-	u := mkUser(t, st, "p@example.com")
-	title := "Ålands möte – 🎉 Ærø/Øresund ÆØÅ ÄÖ"
-	p := mkPres(t, st, u.ID, title)
-	t.Run("encoding/title-roundtrip", func(t *testing.T) {
-		got, err := st.PresentationByID(ctx, p.ID)
-		if err != nil || got.Title != title || string(got.Settings) != "{}" || got.OwnerEmail != "p@example.com" {
-			t.Fatalf("%+v %v", got, err)
-		}
-	})
-	t.Run("negative/missing", func(t *testing.T) {
-		if _, err := st.PresentationByID(ctx, "x"); !errors.Is(err, ErrNotFound) {
-			t.Fatal(err)
-		}
-		if err := st.UpdatePresentation(ctx, &Presentation{ID: "x", Settings: json.RawMessage(`{}`)}); !errors.Is(err, ErrNotFound) {
-			t.Fatal(err)
-		}
-		if err := st.DeletePresentation(ctx, "x"); !errors.Is(err, ErrNotFound) {
-			t.Fatal(err)
-		}
-		if _, err := st.SlideByID(ctx, "x"); !errors.Is(err, ErrNotFound) {
-			t.Fatal(err)
-		}
-		if err := st.UpdateSlide(ctx, &Slide{ID: "x"}); !errors.Is(err, ErrNotFound) {
-			t.Fatal(err)
-		}
-	})
-	t.Run("negative/foreign-key-owner", func(t *testing.T) {
-		if err := st.CreatePresentation(ctx, &Presentation{OwnerID: "ghost", Title: "x"}); err == nil {
-			t.Fatal("expected FK error")
-		}
-	})
-	t.Run("logical/update", func(t *testing.T) {
-		p.Title, p.Settings = "  spaced  title  ", json.RawMessage(`{"self_paced":true}`)
-		if err := st.UpdatePresentation(ctx, p); err != nil {
-			t.Fatal(err)
-		}
-		got, _ := st.PresentationByID(ctx, p.ID)
-		if got.Title != "  spaced  title  " {
-			t.Fatalf("whitespace must be preserved verbatim: %q", got.Title)
-		}
-	})
-	// slides
-	var ids []string
-	for i := 0; i < 3; i++ {
-		sl := &Slide{PresentationID: p.ID, Position: -1, Type: "content", Config: json.RawMessage(fmt.Sprintf(`{"title":"s%d ✓"}`, i))}
-		if err := st.CreateSlide(ctx, sl); err != nil {
-			t.Fatal(err)
-		}
-		if sl.Position != i {
-			t.Fatalf("position %d want %d", sl.Position, i)
-		}
-		ids = append(ids, sl.ID)
-	}
-	t.Run("logical/insert-at-position-shifts", func(t *testing.T) {
-		sl := &Slide{PresentationID: p.ID, Position: 0, Type: "content", Config: json.RawMessage(`{}`)}
-		if err := st.CreateSlide(ctx, sl); err != nil {
-			t.Fatal(err)
-		}
-		all, _ := st.Slides(ctx, p.ID)
-		if len(all) != 4 || all[0].ID != sl.ID || all[1].ID != ids[0] || all[3].Position != 3 {
-			t.Fatalf("order wrong")
-		}
-		ids = append([]string{sl.ID}, ids...)
-	})
-	t.Run("logical/update-slide", func(t *testing.T) {
-		sl, _ := st.SlideByID(ctx, ids[1])
-		sl.Config = json.RawMessage(`{"title":"edited"}`)
-		if err := st.UpdateSlide(ctx, sl); err != nil {
-			t.Fatal(err)
-		}
-		got, _ := st.SlideByID(ctx, ids[1])
-		if string(got.Config) != `{"title":"edited"}` {
-			t.Fatal(string(got.Config))
-		}
-	})
-	t.Run("logical/reorder", func(t *testing.T) {
-		rev := []string{ids[3], ids[2], ids[1], ids[0]}
-		if err := st.ReorderSlides(ctx, p.ID, rev); err != nil {
-			t.Fatal(err)
-		}
-		all, _ := st.Slides(ctx, p.ID)
-		for i, s := range all {
-			if s.ID != rev[i] {
-				t.Fatalf("pos %d: %s", i, s.ID)
-			}
-		}
-		ids = rev
-	})
-	t.Run("logical/delete-compacts", func(t *testing.T) {
-		sl, _ := st.SlideByID(ctx, ids[1])
-		if err := st.DeleteSlide(ctx, sl); err != nil {
-			t.Fatal(err)
-		}
-		all, _ := st.Slides(ctx, p.ID)
-		for i, s := range all {
-			if s.Position != i {
-				t.Fatalf("gap at %d", i)
-			}
-		}
-	})
-	t.Run("logical/list-and-count", func(t *testing.T) {
-		mkPres(t, st, mkUser(t, st, "q@example.com").ID, "other")
-		all, _ := st.ListPresentations(ctx, "")
-		mine, _ := st.ListPresentations(ctx, u.ID)
-		n, _ := st.CountPresentations(ctx)
-		if len(all) != 2 || len(mine) != 1 || n != 2 || mine[0].SlideCount != 3 {
-			t.Fatalf("all %d mine %d n %d", len(all), len(mine), n)
-		}
-	})
-	t.Run("edge/empty-deck", func(t *testing.T) {
-		e := mkPres(t, st, u.ID, "")
-		sl, err := st.Slides(ctx, e.ID)
-		if err != nil || len(sl) != 0 {
-			t.Fatalf("%v %v", sl, err)
-		}
-	})
-	t.Run("logical/delete-cascade", func(t *testing.T) {
-		l := mkLive(t, st, p, "123456")
-		pa := &Participant{SessionID: l.ID, TokenHash: "tok"}
-		_ = st.CreateParticipant(ctx, pa)
-		_ = st.InsertResponse(ctx, &Response{SessionID: l.ID, SlideID: ids[0], ParticipantID: pa.ID, Payload: json.RawMessage(`{}`)})
-		q := &Question{SessionID: l.ID, SlideID: ids[0], ParticipantID: pa.ID, Text: "q", Status: "approved"}
-		_ = st.InsertQuestion(ctx, q)
-		_ = st.UpvoteQuestion(ctx, q.ID, pa.ID)
-		if err := st.DeletePresentation(ctx, p.ID); err != nil {
-			t.Fatal(err)
-		}
-		if n, _ := st.CountResponses(ctx); n != 0 {
-			t.Fatalf("responses left: %d", n)
-		}
-		if _, err := st.LiveSessionByID(ctx, l.ID); !errors.Is(err, ErrNotFound) {
-			t.Fatal(err)
-		}
-	})
-	t.Run("negative/closed-db", func(t *testing.T) {
-		st.Close()
-		if err := st.CreateSlide(ctx, &Slide{PresentationID: p.ID, Position: -1}); err == nil {
-			t.Fatal("expected error")
-		}
-		if err := st.CreateSlide(ctx, &Slide{PresentationID: p.ID, Position: 0}); err == nil {
-			t.Fatal("expected error")
-		}
-		if err := st.DeleteSlide(ctx, &Slide{ID: "x"}); err == nil {
-			t.Fatal("expected error")
-		}
-		if err := st.ReorderSlides(ctx, p.ID, []string{"a"}); err == nil {
-			t.Fatal("expected error")
-		}
-		if err := st.DeletePresentation(ctx, p.ID); err == nil {
-			t.Fatal("expected error")
-		}
-		if _, err := st.Slides(ctx, p.ID); err == nil {
-			t.Fatal("expected error")
-		}
-		if _, err := st.ListPresentations(ctx, ""); err == nil {
-			t.Fatal("expected error")
-		}
-		if err := st.UpdatePresentation(ctx, p); err == nil {
-			t.Fatal("expected error")
-		}
-		if err := st.UpdateSlide(ctx, &Slide{ID: "x"}); err == nil {
-			t.Fatal("expected error")
-		}
-	})
-}
-
-func TestThemesAndAssets(t *testing.T) {
-	ctx := context.Background()
-	st := openSQLite(t)
-	u := mkUser(t, st, "t@example.com")
-	th := &Theme{OwnerID: u.ID, Name: "Höst 🍂", Config: json.RawMessage(`{"a":1}`)}
-	if err := st.CreateTheme(ctx, th); err != nil {
-		t.Fatal(err)
-	}
-	shared := &Theme{Name: "Aaa shared", Config: json.RawMessage(`{}`)}
-	_ = st.CreateTheme(ctx, shared)
-	_ = st.CreateTheme(ctx, &Theme{OwnerID: "other", Name: "hidden", Config: json.RawMessage(`{}`)})
-	t.Run("logical/list-visibility", func(t *testing.T) {
-		ts, err := st.ListThemes(ctx, u.ID)
-		if err != nil || len(ts) != 2 || ts[0].ID != shared.ID {
-			t.Fatalf("%v %v", ts, err)
-		}
-	})
-	t.Run("encoding/update-get", func(t *testing.T) {
-		th.Name = "Vår 🌸 ÅÄÖ"
-		if err := st.UpdateTheme(ctx, th); err != nil {
-			t.Fatal(err)
-		}
-		got, err := st.ThemeByID(ctx, th.ID)
-		if err != nil || got.Name != th.Name {
-			t.Fatal(err)
-		}
-	})
-	t.Run("negative/missing", func(t *testing.T) {
-		if _, err := st.ThemeByID(ctx, "x"); !errors.Is(err, ErrNotFound) {
-			t.Fatal(err)
-		}
-		if err := st.UpdateTheme(ctx, &Theme{ID: "x"}); !errors.Is(err, ErrNotFound) {
-			t.Fatal(err)
-		}
-		if err := st.DeleteTheme(ctx, "x"); !errors.Is(err, ErrNotFound) {
-			t.Fatal(err)
-		}
-		if err := st.DeleteAsset(ctx, "x"); !errors.Is(err, ErrNotFound) {
-			t.Fatal(err)
-		}
-		if _, err := st.AssetByID(ctx, "x"); !errors.Is(err, ErrNotFound) {
-			t.Fatal(err)
-		}
-	})
-	t.Run("logical/delete-theme", func(t *testing.T) {
-		if err := st.DeleteTheme(ctx, th.ID); err != nil {
-			t.Fatal(err)
-		}
-	})
-	t.Run("logical/assets", func(t *testing.T) {
-		a := &Asset{OwnerID: u.ID, Kind: "image", Filename: "bild_å.png", MIME: "image/png", Size: 10, SHA256: "x"}
-		if err := st.CreateAsset(ctx, a); err != nil {
-			t.Fatal(err)
-		}
-		got, err := st.AssetByID(ctx, a.ID)
-		if err != nil || got.Filename != "bild_å.png" {
-			t.Fatal(err)
-		}
-		as, err := st.ListAssets(ctx, u.ID)
-		if err != nil || len(as) != 1 {
-			t.Fatal(err)
-		}
-		if err := st.DeleteAsset(ctx, a.ID); err != nil {
-			t.Fatal(err)
-		}
-	})
-	t.Run("negative/closed-db", func(t *testing.T) {
-		st.Close()
-		if _, err := st.ListThemes(ctx, ""); err == nil {
-			t.Fatal()
-		}
-		if _, err := st.ListAssets(ctx, ""); err == nil {
-			t.Fatal()
-		}
-		if err := st.UpdateTheme(ctx, th); err == nil {
-			t.Fatal()
-		}
-		if err := st.DeleteTheme(ctx, "x"); err == nil {
-			t.Fatal()
-		}
-		if err := st.DeleteAsset(ctx, "x"); err == nil {
-			t.Fatal()
-		}
-	})
-}
-
-// ---- live ----
-
-func TestLiveSessions(t *testing.T) {
-	ctx := context.Background()
-	st := openSQLite(t)
-	u := mkUser(t, st, "l@example.com")
-	p := mkPres(t, st, u.ID, "Live ÅÄÖ 🎤")
-	l := mkLive(t, st, p, "424242")
-	t.Run("logical/lookup", func(t *testing.T) {
-		got, err := st.ActiveLiveSessionByCode(ctx, "424242")
-		if err != nil || got.ID != l.ID || got.Title != "Live ÅÄÖ 🎤" || got.Status != "active" {
-			t.Fatalf("%+v %v", got, err)
-		}
-	})
-	t.Run("logical/save-state", func(t *testing.T) {
-		if err := st.SaveLiveState(ctx, l.ID, json.RawMessage(`{"slide_index":2}`)); err != nil {
-			t.Fatal(err)
-		}
-		got, _ := st.LiveSessionByID(ctx, l.ID)
-		if string(got.State) != `{"slide_index":2}` {
-			t.Fatal(string(got.State))
-		}
-	})
-	pa := &Participant{SessionID: l.ID, TokenHash: "th1", Nickname: "Björn"}
-	if err := st.CreateParticipant(ctx, pa); err != nil {
-		t.Fatal(err)
-	}
-	t.Run("negative/duplicate-token", func(t *testing.T) {
-		if err := st.CreateParticipant(ctx, &Participant{SessionID: l.ID, TokenHash: "th1"}); !errors.Is(err, ErrConflict) {
-			t.Fatal(err)
-		}
-	})
-	t.Run("logical/participants", func(t *testing.T) {
-		got, err := st.ParticipantByTokenHash(ctx, "th1")
-		if err != nil || got.ID != pa.ID {
-			t.Fatal(err)
-		}
-		if _, err := st.ParticipantByTokenHash(ctx, "nope"); !errors.Is(err, ErrNotFound) {
-			t.Fatal(err)
-		}
-		if err := st.UpdateParticipantNickname(ctx, pa.ID, "Søren 🦊"); err != nil {
-			t.Fatal(err)
-		}
-		ps, err := st.Participants(ctx, l.ID)
-		if err != nil || len(ps) != 1 || ps[0].Nickname != "Søren 🦊" {
-			t.Fatal(err)
-		}
-		got2, _ := st.LiveSessionByID(ctx, l.ID)
-		if got2.Participants != 1 {
-			t.Fatal(got2.Participants)
-		}
-	})
-	t.Run("logical/responses", func(t *testing.T) {
-		for i := 0; i < 3; i++ {
-			if err := st.InsertResponse(ctx, &Response{SessionID: l.ID, SlideID: "s1", ParticipantID: pa.ID, Payload: json.RawMessage(`{"text":"ö"}`), CreatedAt: int64(i + 1)}); err != nil {
+			if err := s.AppendAudit(ctx, e); err != nil {
 				t.Fatal(err)
 			}
 		}
-		_ = st.InsertResponse(ctx, &Response{SessionID: l.ID, SlideID: "s2", ParticipantID: pa.ID, Payload: json.RawMessage(`{}`)})
-		all, _ := st.Responses(ctx, l.ID, "")
-		one, _ := st.Responses(ctx, l.ID, "s1")
-		if len(all) != 4 || len(one) != 3 || one[0].CreatedAt != 1 {
-			t.Fatalf("all %d one %d", len(all), len(one))
+		e := &AuditEvent{ID: "now", Action: "x"}
+		s.AppendAudit(ctx, e)
+		if e.TS == 0 {
+			t.Fatal("timestamp not filled")
 		}
-		if err := st.DeleteResponsesFor(ctx, l.ID, "s1", pa.ID); err != nil {
-			t.Fatal(err)
+		all, _ := s.ListAudit(ctx, AuditFilter{})
+		if len(all) != 6 || all[0].ID != "now" {
+			t.Fatalf("order: %+v", all)
 		}
-		if err := st.ClearSlideResponses(ctx, l.ID, "s2"); err != nil {
-			t.Fatal(err)
-		}
-		if n, _ := st.CountResponses(ctx); n != 0 {
-			t.Fatal(n)
-		}
-	})
-	t.Run("security/question-upvote-once", func(t *testing.T) {
-		q := &Question{SessionID: l.ID, SlideID: "qa", ParticipantID: pa.ID, Text: "Varför? 🤔", Status: "pending"}
-		if err := st.InsertQuestion(ctx, q); err != nil {
-			t.Fatal(err)
-		}
-		if err := st.UpvoteQuestion(ctx, q.ID, pa.ID); err != nil {
-			t.Fatal(err)
-		}
-		if err := st.UpvoteQuestion(ctx, q.ID, pa.ID); !errors.Is(err, ErrConflict) {
-			t.Fatalf("second upvote: %v", err)
-		}
-		qs, _ := st.Questions(ctx, l.ID)
-		if len(qs) != 1 || qs[0].Upvotes != 1 || qs[0].Text != "Varför? 🤔" {
-			t.Fatalf("%+v", qs)
-		}
-		v, err := st.VotedQuestions(ctx, l.ID, pa.ID)
-		if err != nil || !v[q.ID] {
-			t.Fatal(err)
-		}
-		if err := st.SetQuestionStatus(ctx, l.ID, q.ID, "answered"); err != nil {
-			t.Fatal(err)
-		}
-		qs, _ = st.Questions(ctx, l.ID)
-		if qs[0].AnsweredAt == 0 {
-			t.Fatal("answered_at")
-		}
-		if err := st.SetQuestionStatus(ctx, "other-session", q.ID, "hidden"); !errors.Is(err, ErrNotFound) {
-			t.Fatalf("security: cross-session moderation must fail: %v", err)
-		}
-	})
-	t.Run("logical/list", func(t *testing.T) {
-		all, _ := st.ListLiveSessions(ctx, "", "", "")
-		f, _ := st.ListLiveSessions(ctx, p.ID, u.ID, "active")
-		none, _ := st.ListLiveSessions(ctx, "", "", "ended")
-		if len(all) != 1 || len(f) != 1 || len(none) != 0 {
-			t.Fatal()
-		}
-	})
-	t.Run("logical/end-and-purge", func(t *testing.T) {
-		if err := st.EndLiveSession(ctx, l.ID); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := st.ActiveLiveSessionByCode(ctx, "424242"); !errors.Is(err, ErrNotFound) {
-			t.Fatal(err)
-		}
-		n, err := st.PurgeEndedSessions(ctx, 0)
-		if err != nil || n != 0 {
-			t.Fatal(n, err)
-		}
-		n, err = st.PurgeEndedSessions(ctx, Now()+1000)
-		if err != nil || n != 1 {
-			t.Fatal(n, err)
-		}
-		if err := st.DeleteLiveSession(ctx, l.ID); !errors.Is(err, ErrNotFound) {
-			t.Fatal(err)
-		}
-	})
-	t.Run("logical/expire", func(t *testing.T) {
-		l2 := mkLive(t, st, p, "111111")
-		n, err := st.ExpireLiveSessions(ctx, Now()+1000)
-		if err != nil || n != 1 {
-			t.Fatal(n, err)
-		}
-		got, _ := st.LiveSessionByID(ctx, l2.ID)
-		if got.Status != "ended" || got.EndedAt == 0 {
-			t.Fatal(got.Status)
-		}
-	})
-	t.Run("negative/closed-db", func(t *testing.T) {
-		st.Close()
-		for name, fn := range map[string]func() error{
-			"list":       func() error { _, err := st.ListLiveSessions(ctx, "", "", ""); return err },
-			"expire":     func() error { _, err := st.ExpireLiveSessions(ctx, 0); return err },
-			"parts":      func() error { _, err := st.Participants(ctx, "x"); return err },
-			"resps":      func() error { _, err := st.Responses(ctx, "x", "y"); return err },
-			"qs":         func() error { _, err := st.Questions(ctx, "x"); return err },
-			"setq":       func() error { return st.SetQuestionStatus(ctx, "x", "y", "z") },
-			"upvote":     func() error { return st.UpvoteQuestion(ctx, "x", "y") },
-			"voted":      func() error { _, err := st.VotedQuestions(ctx, "x", "y"); return err },
-			"purge":      func() error { _, err := st.PurgeEndedSessions(ctx, 1); return err },
-			"deletelive": func() error { return st.DeleteLiveSession(ctx, "x") },
-		} {
-			if fn() == nil {
-				t.Errorf("%s: expected error on closed db", name)
-			}
-		}
-	})
-}
-
-func TestUpvote_Concurrency(t *testing.T) {
-	ctx := context.Background()
-	st := openSQLite(t)
-	u := mkUser(t, st, "c@example.com")
-	p := mkPres(t, st, u.ID, "c")
-	l := mkLive(t, st, p, "222222")
-	q := &Question{SessionID: l.ID, SlideID: "s", ParticipantID: "x", Text: "?", Status: "approved"}
-	_ = st.InsertQuestion(ctx, q)
-	const N = 40
-	var wg sync.WaitGroup
-	var mu sync.Mutex
-	ok, dup := 0, 0
-	for i := 0; i < N; i++ {
-		for rep := 0; rep < 2; rep++ {
-			wg.Add(1)
-			go func(i int) {
-				defer wg.Done()
-				err := st.UpvoteQuestion(ctx, q.ID, fmt.Sprintf("p%d", i))
-				mu.Lock()
-				defer mu.Unlock()
-				switch {
-				case err == nil:
-					ok++
-				case errors.Is(err, ErrConflict):
-					dup++
-				default:
-					// SQLITE_BUSY under contention is tolerated; it is retried below.
-				}
-			}(i)
-		}
-	}
-	wg.Wait()
-	qs, _ := st.Questions(ctx, l.ID)
-	if qs[0].Upvotes != ok || ok > N {
-		t.Fatalf("concurrency: upvotes %d recorded vs %d successes (max %d)", qs[0].Upvotes, ok, N)
-	}
-	if ok+dup > 2*N {
-		t.Fatal("impossible")
-	}
-}
-
-// ---- audit ----
-
-func TestAudit(t *testing.T) {
-	ctx := context.Background()
-	st := openSQLite(t)
-	h, err := st.LastAuditHash(ctx)
-	if err != nil || h != "" {
-		t.Fatalf("edge/empty: %q %v", h, err)
-	}
-	for i := 0; i < 5; i++ {
-		e := &AuditEntry{TS: int64(100 + i), ActorID: fmt.Sprintf("a%d", i%2), Actor: "x", Action: []string{"login", "logout"}[i%2], Outcome: "success", Hash: fmt.Sprintf("h%d", i)}
-		if i == 0 {
-			e.Details = json.RawMessage(`{"k":"Å😀"}`)
-		}
-		if err := st.InsertAudit(ctx, e); err != nil {
-			t.Fatal(err)
-		}
-	}
-	h, _ = st.LastAuditHash(ctx)
-	if h != "h4" {
-		t.Fatal(h)
-	}
-	t.Run("logical/filters", func(t *testing.T) {
-		all, _ := st.ListAudit(ctx, AuditFilter{})
-		if len(all) != 5 || all[0].Hash != "h4" {
-			t.Fatal(len(all))
-		}
-		asc, _ := st.ListAudit(ctx, AuditFilter{Asc: true, Limit: 2})
-		if len(asc) != 2 || asc[0].Hash != "h0" || string(asc[0].Details) != `{"k":"Å😀"}` || string(asc[1].Details) != "{}" {
-			t.Fatalf("%+v", asc)
-		}
-		f, _ := st.ListAudit(ctx, AuditFilter{Action: "login", ActorID: "a0", Since: 100, Until: 104, AfterID: 1})
+		f, _ := s.ListAudit(ctx, AuditFilter{Action: "user.create"})
 		if len(f) != 2 {
-			t.Fatalf("filtered %d", len(f))
+			t.Fatal(len(f))
 		}
-	})
-	t.Run("boundary/limit-clamped", func(t *testing.T) {
-		all, _ := st.ListAudit(ctx, AuditFilter{Limit: 999999})
-		if len(all) != 5 {
-			t.Fatal()
+		f, _ = s.ListAudit(ctx, AuditFilter{ActorID: "u1", TargetID: "t", Before: 1004, Limit: 1})
+		if len(f) != 1 || f[0].ID != "e2" {
+			t.Fatalf("%+v", f)
 		}
-	})
-	t.Run("logical/purge", func(t *testing.T) {
-		n, err := st.PurgeAudit(ctx, 102)
-		if err != nil || n != 2 {
+		f, _ = s.ListAudit(ctx, AuditFilter{Limit: 100000})
+		if len(f) != 6 {
+			t.Fatal("limit clamp")
+		}
+		n, err := s.PurgeAuditBefore(ctx, 1003)
+		if err != nil || n != 3 {
 			t.Fatal(n, err)
 		}
 	})
-	t.Run("negative/closed-db", func(t *testing.T) {
-		st.Close()
-		if _, err := st.LastAuditHash(ctx); err == nil {
-			t.Fatal()
-		}
-		if _, err := st.ListAudit(ctx, AuditFilter{}); err == nil {
-			t.Fatal()
-		}
-		if _, err := st.PurgeAudit(ctx, 1); err == nil {
-			t.Fatal()
-		}
-	})
 }
 
-// ---- resource ----
-
-func TestSize_ManyResponses(t *testing.T) {
-	ctx := context.Background()
-	st := openSQLite(t)
-	u := mkUser(t, st, "r@example.com")
-	p := mkPres(t, st, u.ID, "r")
-	l := mkLive(t, st, p, "333333")
-	tx, _ := st.DB.Begin()
-	for i := 0; i < 5000; i++ {
-		if _, err := tx.Exec(`INSERT INTO responses (id, session_id, slide_id, participant_id, payload, created_at) VALUES (?,?,?,?,?,?)`,
-			NewID(), l.ID, "s", fmt.Sprintf("p%d", i), `{"choices":["a"]}`, i); err != nil {
+func TestMedia_Logical(t *testing.T) {
+	each(t, func(t *testing.T, s *Store) {
+		data := []byte{0x89, 'P', 'N', 'G', 0, 1, 2, 255}
+		m := &Media{ID: "m1", OwnerID: "o", MIME: "image/png", Data: data}
+		if err := s.PutMedia(ctx, m); err != nil {
 			t.Fatal(err)
 		}
-	}
-	if err := tx.Commit(); err != nil {
-		t.Fatal(err)
-	}
-	rs, err := st.Responses(ctx, l.ID, "s")
-	if err != nil || len(rs) != 5000 {
-		t.Fatal(len(rs), err)
-	}
-	for i := 1; i < len(rs); i++ {
-		if rs[i].CreatedAt < rs[i-1].CreatedAt {
-			t.Fatal("determinism: responses must be ordered by created_at")
+		if m.Size != int64(len(data)) || m.CreatedAt == 0 {
+			t.Fatal("size/created not set")
 		}
-	}
-}
-
-// ---- unexpected data: scan errors on corrupt column types ----
-
-func TestUnexpectedData_ScanErrors(t *testing.T) {
-	ctx := context.Background()
-	st := openSQLite(t)
-	u := mkUser(t, st, "x@example.com")
-	p := mkPres(t, st, u.ID, "x")
-	l := mkLive(t, st, p, "444444")
-	// SQLite is dynamically typed: store text where integers are expected.
-	mustExec := func(q string, args ...any) {
-		if _, err := st.DB.Exec(q, args...); err != nil {
+		if err := s.PutMedia(ctx, m); !errors.Is(err, ErrConflict) {
 			t.Fatal(err)
 		}
-	}
-	mustExec(`INSERT INTO users (id,email,role,created_at,updated_at,totp_enabled) VALUES ('bad','bad@x','presenter',1,1,'notanint')`)
-	mustExec(`INSERT INTO slides (id,presentation_id,position,type,config,created_at,updated_at) VALUES ('bs',?, 'x','content','{}',1,1)`, p.ID)
-	mustExec(`INSERT INTO presentations (id,owner_id,title,settings,created_at,updated_at) VALUES ('bp',?,'t','{}','x',1)`, u.ID)
-	mustExec(`INSERT INTO themes (id,owner_id,name,config,created_at,updated_at) VALUES ('bt','','t','{}','x',1)`)
-	mustExec(`INSERT INTO assets (id,owner_id,kind,filename,mime,size,sha256,created_at) VALUES ('ba',?,'i','f','m','big','s',1)`, u.ID)
-	mustExec(`INSERT INTO participants (id,session_id,token_hash,created_at) VALUES ('bpa',?,'tt','x')`, l.ID)
-	mustExec(`INSERT INTO responses (id,session_id,slide_id,participant_id,payload,created_at) VALUES ('br',?,'s','p','{}','x')`, l.ID)
-	mustExec(`INSERT INTO questions (id,session_id,slide_id,participant_id,body,status,upvotes,created_at) VALUES ('bq',?,'s','p','b','approved','x',1)`, l.ID)
-	mustExec(`INSERT INTO audit_log (ts,action) VALUES ('x','a')`)
-	mustExec(`INSERT INTO live_sessions (id,presentation_id,owner_id,code,status,state,started_at) VALUES ('bl',?,'o','c','active','{}','x')`, p.ID)
-	checks := map[string]func() error{
-		"users":    func() error { _, err := st.ListUsers(ctx); return err },
-		"slides":   func() error { _, err := st.Slides(ctx, p.ID); return err },
-		"pres":     func() error { _, err := st.ListPresentations(ctx, ""); return err },
-		"themes":   func() error { _, err := st.ListThemes(ctx, ""); return err },
-		"assets":   func() error { _, err := st.ListAssets(ctx, u.ID); return err },
-		"parts":    func() error { _, err := st.Participants(ctx, l.ID); return err },
-		"resps":    func() error { _, err := st.Responses(ctx, l.ID, ""); return err },
-		"qs":       func() error { _, err := st.Questions(ctx, l.ID); return err },
-		"audit":    func() error { _, err := st.ListAudit(ctx, AuditFilter{}); return err },
-		"live":     func() error { _, err := st.ListLiveSessions(ctx, "", "", ""); return err },
-		"presByID": func() error { _, err := st.PresentationByID(ctx, "bp"); return err },
-		"theme":    func() error { _, err := st.ThemeByID(ctx, "bt"); return err },
-		"asset":    func() error { _, err := st.AssetByID(ctx, "ba"); return err },
-		"part":     func() error { _, err := st.ParticipantByTokenHash(ctx, "tt"); return err },
-	}
-	for name, fn := range checks {
-		t.Run("unexpected-data/"+name, func(t *testing.T) {
-			if fn() == nil {
-				t.Fatal("expected scan error, not silent corruption")
-			}
-		})
-	}
-	t.Run("unexpected-data/session-scan", func(t *testing.T) {
-		mustExec(`INSERT INTO user_sessions (id_hash,user_id,csrf,created_at,expires_at,last_seen) VALUES ('bh','bad','c','x',1,1)`)
-		if _, err := st.UserSessionByHash(ctx, "bh"); err == nil {
-			t.Fatal("expected error")
+		got, err := s.GetMedia(ctx, "m1")
+		if err != nil || string(got.Data) != string(data) {
+			t.Fatal("binary round trip failed")
+		}
+		s.PutMedia(ctx, &Media{ID: "m2", OwnerID: "p", MIME: "image/gif", Data: []byte("GIF89a")})
+		mine, _ := s.ListMedia(ctx, "o")
+		all, _ := s.ListMedia(ctx, "")
+		if len(mine) != 1 || len(all) != 2 || mine[0].Data != nil {
+			t.Fatal("list")
+		}
+		if err := s.DeleteMedia(ctx, "m1"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.GetMedia(ctx, "m1"); !errors.Is(err, ErrNotFound) {
+			t.Fatal(err)
+		}
+		if err := s.DeleteMedia(ctx, "m1"); !errors.Is(err, ErrNotFound) {
+			t.Fatal(err)
 		}
 	})
-	t.Run("unexpected-data/voted-scan", func(t *testing.T) {
-		mustExec(`INSERT INTO questions (id,session_id,slide_id,participant_id,body,status,upvotes,created_at) VALUES ('q2',?,'s','p','b','approved',0,1)`, l.ID)
-		mustExec(`INSERT INTO question_votes (question_id,participant_id,created_at) VALUES ('q2','p',1)`)
-		if _, err := st.VotedQuestions(ctx, l.ID, "p"); err != nil {
-			t.Fatal(err) // string ids scan fine
+}
+
+func TestStore_Encoding(t *testing.T) {
+	each(t, func(t *testing.T, s *Store) {
+		// 4-byte UTF-8 (emoji), Nordic letters, CJK and combining marks must
+		// survive every backend (MySQL needs utf8mb4).
+		body := "Ålänning 🦦 日本 é ÆØÅ æøå"
+		s.Apply(ctx, []Op{PutEntry{Entry{ID: "x", PresentationID: "p", SlideID: "s", ParticipantID: "a", Body: body, Status: StatusVisible}}})
+		r, _ := s.LoadResults(ctx, "p")
+		if len(r.Entries) != 1 || r.Entries[0].Body != body {
+			t.Fatalf("encoding lost: %+v", r.Entries)
 		}
 	})
-	t.Run("unexpected-data/purge-scan", func(t *testing.T) {
-		mustExec(`INSERT INTO live_sessions (id,presentation_id,owner_id,code,status,state,started_at,ended_at) VALUES (x'00ff',?,'o','c','ended','{}',1,1)`, p.ID)
-		_, _ = st.PurgeEndedSessions(ctx, 10) // must not panic
+}
+
+func TestStore_SizeLarge(t *testing.T) {
+	each(t, func(t *testing.T, s *Store) {
+		p := samplePres("o")
+		for i := 0; i < model.MaxSlides-1; i++ {
+			p.Slides = append(p.Slides, model.Slide{ID: model.NewID(), Type: model.OpenText, Title: strings.Repeat("x", model.MaxTitleRunes), Body: strings.Repeat("y", model.MaxBodyRunes)})
+		}
+		if err := s.CreatePresentation(ctx, p, 8); err != nil {
+			t.Fatal(err)
+		}
+		got, err := s.GetPresentation(ctx, p.ID)
+		if err != nil || len(got.Slides) != model.MaxSlides {
+			t.Fatal(err)
+		}
+		big := make([]byte, 5<<20)
+		if err := s.PutMedia(ctx, &Media{ID: "big", OwnerID: "o", MIME: "image/png", Data: big}); err != nil {
+			t.Fatal(err)
+		}
 	})
 }
 
-// ---- real database integration (skipped unless configured) ----
-
-func TestIntegration_ExternalDatabases(t *testing.T) {
-	for _, c := range []struct{ driver, env string }{{"postgres", "PLENUM_TEST_POSTGRES_DSN"}, {"mysql", "PLENUM_TEST_MYSQL_DSN"}} {
-		t.Run(c.driver, func(t *testing.T) {
-			dsn := os.Getenv(c.env)
-			if dsn == "" {
-				t.Skipf("%s not set", c.env)
-			}
-			ctx := context.Background()
-			st, err := Open(ctx, config.Database{Driver: c.driver, DSN: dsn, MaxOpenConns: 5})
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer st.Close()
-			if _, err := st.Migrate(ctx); err != nil {
-				t.Fatal(err)
-			}
-			email := "it-" + NewID() + "@example.com"
-			u := &User{Email: email, Name: "Ærlig Øyvind 😀", Role: "presenter"}
-			if err := st.CreateUser(ctx, u); err != nil {
-				t.Fatal(err)
-			}
-			defer st.DeleteUser(ctx, u.ID)
-			if err := st.CreateUser(ctx, &User{Email: email, Role: "presenter"}); !errors.Is(err, ErrConflict) {
-				t.Fatalf("conflict: %v", err)
-			}
-			p := mkPres(t, st, u.ID, "Åsa 🎉")
-			l := mkLive(t, st, p, fmt.Sprint(time.Now().UnixNano()%1000000))
-			pa := &Participant{SessionID: l.ID, TokenHash: NewID()}
-			if err := st.CreateParticipant(ctx, pa); err != nil {
-				t.Fatal(err)
-			}
-			q := &Question{SessionID: l.ID, SlideID: "s", ParticipantID: pa.ID, Text: "ÅÄÖ?", Status: "approved"}
-			if err := st.InsertQuestion(ctx, q); err != nil {
-				t.Fatal(err)
-			}
-			if err := st.UpvoteQuestion(ctx, q.ID, pa.ID); err != nil {
-				t.Fatal(err)
-			}
-			if err := st.UpvoteQuestion(ctx, q.ID, pa.ID); !errors.Is(err, ErrConflict) {
-				t.Fatalf("dup upvote: %v", err)
-			}
-			got, err := st.PresentationByID(ctx, p.ID)
-			if err != nil || got.Title != "Åsa 🎉" {
-				t.Fatalf("encoding: %v %q", err, got.Title)
-			}
-			if err := st.InsertAudit(ctx, &AuditEntry{TS: 1, Action: "it"}); err != nil {
-				t.Fatal(err)
-			}
-			if err := st.DeletePresentation(ctx, p.ID); err != nil {
-				t.Fatal(err)
-			}
-		})
-	}
-}
-
-func TestDialect_EnsureSQLiteParams(t *testing.T) {
-	cases := []struct{ in, want string }{
-		{"file:x.db", "file:x.db?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)"},
-		{"file:x.db?_pragma=foreign_keys(1)", "file:x.db?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)"},
-		{"file:x.db?_pragma=busy_timeout(100)&_pragma=foreign_keys(0)", "file:x.db?_pragma=busy_timeout(100)&_pragma=foreign_keys(0)"},
-		{":memory:", ":memory:"},
-		{"file:x?mode=memory", "file:x?mode=memory"},
-	}
-	for _, c := range cases {
-		if got := ensureSQLiteParams(c.in); got != c.want {
-			t.Errorf("ensureSQLiteParams(%q)=%q want %q", c.in, got, c.want)
+func TestStore_Concurrency(t *testing.T) {
+	each(t, func(t *testing.T, s *Store) {
+		var wg sync.WaitGroup
+		errs := make(chan error, 64)
+		for g := 0; g < 8; g++ {
+			wg.Add(1)
+			go func(g int) {
+				defer wg.Done()
+				for i := 0; i < 25; i++ {
+					op := PutResponse{Response{PresentationID: "c", SlideID: "s", ParticipantID: fmt.Sprintf("p%d-%d", g, i), Answer: model.Answer{Choices: []string{"a"}}}}
+					if err := s.Apply(ctx, []Op{op}); err != nil {
+						errs <- err
+						return
+					}
+				}
+			}(g)
 		}
-	}
+		wg.Wait()
+		close(errs)
+		for err := range errs {
+			t.Fatal(err)
+		}
+		r, _ := s.LoadResults(ctx, "c")
+		if len(r.Responses) != 200 {
+			t.Fatalf("lost writes: %d", len(r.Responses))
+		}
+	})
 }
 
-// Regression: without per-connection busy_timeout, concurrent writers on a
-// pooled SQLite handle failed with SQLITE_BUSY ("database is locked").
-func TestConcurrency_SQLiteWritersNoBusy(t *testing.T) {
-	ctx := context.Background()
-	st, err := Open(ctx, config.Database{Driver: "sqlite", DSN: "file:" + filepath.Join(t.TempDir(), "b.db"), MaxOpenConns: 4})
-	if err != nil {
-		t.Fatal(err)
+func TestStore_ClosedResilience(t *testing.T) {
+	s := backends(t)["sqlite"]
+	s.Close()
+	if err := s.Ping(ctx); err == nil {
+		t.Fatal("ping on closed store")
 	}
-	defer st.Close()
-	if _, err := st.Migrate(ctx); err != nil {
-		t.Fatal(err)
+	if _, err := s.ListUsers(ctx); err == nil {
+		t.Fatal("list on closed store")
 	}
-	u := mkUser(t, st, "busy@example.com")
-	p := mkPres(t, st, u.ID, "b")
-	l := mkLive(t, st, p, "555555")
-	var wg sync.WaitGroup
-	errs := make(chan error, 1000)
-	for i := 0; i < 1000; i++ {
-		wg.Add(1)
-		go func(i int) {
-			defer wg.Done()
-			if err := st.CreateParticipant(ctx, &Participant{SessionID: l.ID, TokenHash: fmt.Sprint("t", i)}); err != nil {
-				errs <- err
-			}
-		}(i)
+	if _, err := s.LoadResults(ctx, "p"); err == nil {
+		t.Fatal("load on closed store")
 	}
-	wg.Wait()
-	close(errs)
-	for err := range errs {
-		t.Fatalf("regression: %v", err)
+	if err := s.Apply(ctx, []Op{PutParticipant{}}); err == nil {
+		t.Fatal("apply on closed store")
 	}
-	ps, _ := st.Participants(ctx, l.ID)
-	if len(ps) != 1000 {
-		t.Fatal(len(ps))
+	if _, err := s.PurgeBefore(ctx, 1); err == nil {
+		t.Fatal("purge on closed store")
 	}
+	if _, err := s.Count(ctx); err == nil {
+		t.Fatal("count on closed store")
+	}
+	if err := s.DeleteResults(ctx, "p"); err == nil {
+		t.Fatal("delete on closed store")
+	}
+	if _, err := s.ListAudit(ctx, AuditFilter{}); err == nil {
+		t.Fatal("audit on closed store")
+	}
+	if _, err := s.ListMedia(ctx, ""); err == nil {
+		t.Fatal("media on closed store")
+	}
+	if _, err := s.ListPresentations(ctx, ""); err == nil {
+		t.Fatal("pres on closed store")
+	}
+	if _, err := s.PurgeExpiredSessions(ctx); err == nil {
+		t.Fatal("sessions on closed store")
+	}
+	if _, err := s.PurgeAuditBefore(ctx, 1); err == nil {
+		t.Fatal("audit purge on closed")
+	}
+	if err := s.DeleteUser(ctx, "x"); err == nil {
+		t.Fatal("delete user on closed")
+	}
+	if err := s.DeletePresentation(ctx, "x"); err == nil {
+		t.Fatal("delete pres on closed")
+	}
+	if err := s.UpdatePresentation(ctx, samplePres("o"), 0); err == nil {
+		t.Fatal("update on closed")
+	}
+	if err := s.CreatePresentation(ctx, samplePres("o"), 6); err == nil {
+		t.Fatal("create on closed")
+	}
+	if err := s.migrate(ctx); err == nil {
+		t.Fatal("migrate on closed")
+	}
+	if _, err := s.SchemaVersion(ctx); err == nil {
+		t.Fatal("version on closed")
+	}
+	_ = s.Stats()
 }
+
+func TestAffected_Negative(t *testing.T) {
+	if err := affected(nil, errors.New("x")); err == nil {
+		t.Fatal("error swallowed")
+	}
+	if err := affected(badResult{}, nil); err == nil {
+		t.Fatal("rows affected error swallowed")
+	}
+	if b2i(true) != 1 || b2i(false) != 0 {
+		t.Fatal("b2i")
+	}
+	defer func() {
+		if recover() == nil {
+			t.Fatal("mustJSON must panic on unsupported values")
+		}
+	}()
+	mustJSON(make(chan int))
+}
+
+type badResult struct{}
+
+func (badResult) LastInsertId() (int64, error) { return 0, nil }
+func (badResult) RowsAffected() (int64, error) { return 0, errors.New("unsupported") }

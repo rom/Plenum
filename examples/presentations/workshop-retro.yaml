@@ -1,0 +1,43 @@
+# Workshop retrospective: collect, prioritise and agree on actions.
+title: Team retrospective
+settings:
+  theme: nordic
+  layout: split
+  frame: card
+  qa_enabled: false
+  text_moderation: true
+  language: en
+slides:
+  - type: open_text
+    title: What went well?
+    max_entries: 5
+    layout: cards
+  - type: open_text
+    title: What could be improved?
+    max_entries: 5
+    layout: cards
+  - type: ranking
+    title: Rank the improvement areas
+    options:
+      - label: Planning and estimates
+      - label: Code review turnaround
+      - label: Meetings
+      - label: Onboarding
+      - label: Documentation
+  - type: multiple_choice
+    title: Which actions do we commit to? (pick two)
+    multi_select: true
+    max_choices: 2
+    options:
+      - label: No-meeting Wednesdays
+      - label: Review within 24 hours
+      - label: Shared onboarding checklist
+      - label: Monthly demo
+  - type: scale
+    title: How was this retro?
+    scale_min: 1
+    scale_max: 5
+    min_label: Waste of time
+    max_label: Very valuable
+    options:
+      - label: Overall
