@@ -56,6 +56,8 @@ func describe(sl *model.Slide, a model.Answer) string {
 			}
 		}
 		return strings.Join(out, "; ")
+	case model.Points, model.Number, model.Matrix, model.Pin, model.Form:
+		return describeInteractive(sl, a)
 	}
 	return ""
 }
@@ -79,6 +81,10 @@ func Build(p *model.Presentation, res *store.Results, rounds map[string]int, cur
 			continue
 		}
 		t := string(sl.Type)
+		if rows, ok := summaryInteractive(n, &sl, r); ok {
+			summary.Rows = append(summary.Rows, rows...)
+			continue
+		}
 		switch {
 		case len(r.Options) > 0:
 			for _, o := range r.Options {
@@ -140,5 +146,5 @@ func Build(p *model.Presentation, res *store.Results, rounds map[string]int, cur
 			qa.Rows = append(qa.Rows, []string{q.Body, strconv.Itoa(votes[q.ID]), q.Status, q.Nickname, ts(q.CreatedAt)})
 		}
 	}
-	return []Sheet{summary, responses, texts, qa}
+	return append([]Sheet{summary, responses, texts, qa}, formSheets(p, res, rounds)...)
 }

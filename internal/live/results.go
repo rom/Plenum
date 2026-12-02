@@ -69,6 +69,15 @@ type Results struct {
 	Statements  []StatementResult `json:"statements,omitempty"`
 	Ranking     []RankResult      `json:"ranking,omitempty"`
 	Leaderboard []LeaderEntry     `json:"leaderboard,omitempty"`
+	Points      []PointsResult    `json:"points,omitempty"`
+	Number      *NumberResult     `json:"number,omitempty"`
+	Matrix      []MatrixResult    `json:"matrix,omitempty"`
+	Pins        []model.Point     `json:"pins,omitempty"`
+	Heat        []int             `json:"heat,omitempty"`
+	Fields      []FieldResult     `json:"fields,omitempty"`
+	// Moderated is set on form results when text moderation is on: free
+	// text answers are then kept off public displays.
+	Moderated bool `json:"moderated,omitempty"`
 }
 
 // MaxWords bounds the number of distinct words sent to clients.
@@ -205,6 +214,8 @@ func tally(s *model.Slide, d *slideData, hidden map[string]bool, revealCorrect, 
 			r.Ranking = append(r.Ranking, rr)
 		}
 		sort.SliceStable(r.Ranking, func(i, j int) bool { return r.Ranking[i].Score > r.Ranking[j].Score })
+	case model.Points, model.Number, model.Matrix, model.Pin, model.Form:
+		tallyInteractive(r, s, d, revealCorrect || !audienceView)
 	}
 	return r
 }
