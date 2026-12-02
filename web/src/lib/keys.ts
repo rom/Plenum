@@ -1,0 +1,92 @@
+// Presenter keyboard shortcuts.
+
+export type ShortcutAction =
+  | 'next'
+  | 'prev'
+  | 'toggle_results'
+  | 'hide_results'
+  | 'toggle_lock'
+  | 'fullscreen'
+  | 'toggle_qa'
+  | 'help'
+  | 'close'
+  | 'start_stop'
+  | `goto:${number}`;
+
+export interface KeyLike {
+  key: string;
+  ctrlKey?: boolean;
+  metaKey?: boolean;
+  altKey?: boolean;
+  shiftKey?: boolean;
+  target?: unknown;
+}
+
+const TYPING = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
+
+/** True when the event comes from a text field, where shortcuts must not fire. */
+export function isTyping(target: unknown): boolean {
+  if (!target || typeof target !== 'object') return false;
+  const t = target as { tagName?: string; isContentEditable?: boolean; type?: string };
+  if (t.isContentEditable) return true;
+  const tag = (t.tagName ?? '').toUpperCase();
+  if (tag === 'INPUT') return !['button', 'checkbox', 'radio', 'range', 'submit'].includes((t.type ?? 'text').toLowerCase());
+  return TYPING.has(tag);
+}
+
+export function shortcutFor(e: KeyLike): ShortcutAction | null {
+  if (e.ctrlKey || e.metaKey || e.altKey) return null;
+  if (isTyping(e.target)) return e.key === 'Escape' ? 'close' : null;
+  const k = e.key;
+  switch (k) {
+    case 'ArrowRight':
+    case 'PageDown':
+    case ' ':
+    case 'n':
+    case 'N':
+      return 'next';
+    case 'ArrowLeft':
+    case 'PageUp':
+    case 'p':
+    case 'P':
+      return 'prev';
+    case 'r':
+    case 'R':
+      return 'toggle_results';
+    case 'h':
+    case 'H':
+      return 'hide_results';
+    case 'l':
+    case 'L':
+      return 'toggle_lock';
+    case 'f':
+    case 'F':
+      return 'fullscreen';
+    case 'q':
+    case 'Q':
+      return 'toggle_qa';
+    case '?':
+      return 'help';
+    case 'Escape':
+      return 'close';
+    case 's':
+    case 'S':
+      return 'start_stop';
+  }
+  if (/^[1-9]$/.test(k)) return `goto:${parseInt(k, 10) - 1}`;
+  return null;
+}
+
+/** Shortcut list for the help overlay (i18n keys). */
+export const shortcutHelp: Array<[string, string]> = [
+  ['→ / Space / PgDn', 'shortcut.next'],
+  ['← / PgUp', 'shortcut.prev'],
+  ['R', 'shortcut.results'],
+  ['H', 'shortcut.hide'],
+  ['L', 'shortcut.lock'],
+  ['S', 'shortcut.startStop'],
+  ['F', 'shortcut.fullscreen'],
+  ['Q', 'shortcut.qa'],
+  ['1–9', 'shortcut.goto'],
+  ['?', 'shortcut.help'],
+];

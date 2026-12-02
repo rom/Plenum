@@ -15,7 +15,7 @@ Plenum is a single Go binary with an embedded Svelte app. It runs on your own se
 
 | Participant (phone) | Big screen | Presenter console |
 |---|---|---|
-| ![Participant](docs/screenshots/participant.png) | ![Big screen](docs/screenshots/screen.png) | ![Presenter](docs/screenshots/presenter.png) |
+| ![Participant](docs/screenshots/participant-vote-registered.png) | ![Big screen](docs/screenshots/screen-word-cloud.png) | ![Presenter](docs/screenshots/presenter-console.png) |
 
 ## Features
 

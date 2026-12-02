@@ -1,0 +1,608 @@
+<script lang="ts">
+  import { onDestroy } from 'svelte';
+  import { flip } from 'svelte/animate';
+  import { api, ApiError } from '../lib/api';
+  import type { Option, Presentation, Settings, Slide, SlideType } from '../lib/types';
+  import { convertSlide, duplicateSlide, localID, move, newSlide, slideProblems, slideTypes, typeIcon, isInteractive } from '../lib/slides';
+  import { sampleResults } from '../lib/sample';
+  import { brandingVars, styleString } from '../lib/color';
+  import { languageNames, supported } from '../lib/i18n';
+  import { app, errorText, navigate, toast } from '../state/app.svelte';
+  import { t } from '../state/i18n.svelte';
+  import { decorationOf, loadThemes, themes } from '../state/themes.svelte';
+  import Shell from '../components/Shell.svelte';
+  import SlideStage from '../components/SlideStage.svelte';
+  import AnswerForm from '../components/AnswerForm.svelte';
+  import Icon from '../components/Icon.svelte';
+
+  let { id }: { id: string } = $props();
+
+  let pres = $state<Presentation | null>(null);
+  let loadError = $state('');
+  let sel = $state(0);
+  let panel = $state<'content' | 'design' | 'settings'>('content');
+  let status = $state<'saved' | 'saving' | 'dirty' | 'error' | 'conflict'>('saved');
+  let saveError = $state('');
+  let addOpen = $state(false);
+  let uploading = $state('');
+  let dragFrom = $state<number | null>(null);
+  let dragOver = $state<number | null>(null);
+  let previewMode = $state<'both' | 'screen' | 'phone'>('both');
+
+  loadThemes();
+  (async () => {
+    try {
+      pres = await api.get<Presentation>('/api/v1/presentations/' + id);
+    } catch (e) {
+      loadError = errorText(e, t('common.error'));
+    }
+  })();
+
+  const slide = $derived(pres?.slides[Math.min(sel, (pres?.slides.length ?? 1) - 1)]);
+  const tr = (k: string) => t(k);
+
+  // ---------- autosave with optimistic concurrency ----------
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let inflight = false;
+  let again = false;
+
+  function changed() {
+    if (status === 'conflict') return;
+    status = 'dirty';
+    clearTimeout(timer);
+    timer = setTimeout(save, 700);
+  }
+
+  async function save() {
+    if (!pres) return;
+    if (inflight) {
+      again = true;
+      return;
+    }
+    inflight = true;
+    status = 'saving';
+    const snapshot = $state.snapshot(pres);
+    try {
+      const saved = await api.put<Presentation>('/api/v1/presentations/' + id, { ...snapshot, expect_updated_at: snapshot.updated_at });
+      pres.updated_at = saved.updated_at;
+      pres.code = saved.code;
+      status = again ? 'dirty' : 'saved';
+      saveError = '';
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'stale') status = 'conflict';
+      else {
+        status = 'error';
+        saveError = e instanceof ApiError && e.status === 400 ? e.message + (e.field ? ` (${e.field})` : '') : t('editor.saveError');
+        if (!(e instanceof ApiError) || e.status !== 400) timer = setTimeout(save, 4000);
+      }
+    } finally {
+      inflight = false;
+      if (again) {
+        again = false;
+        save();
+      }
+    }
+  }
+
+  async function flush() {
+    if (status === 'dirty') {
+      clearTimeout(timer);
+      await save();
+    }
+  }
+
+  onDestroy(() => {
+    if (status === 'dirty') save();
+    clearTimeout(timer);
+  });
+
+  // ---------- slide operations ----------
+  function addSlide(type: SlideType) {
+    if (!pres) return;
+    const s = newSlide(type, tr);
+    pres.slides.splice(sel + 1, 0, s);
+    sel = Math.min(sel + 1, pres.slides.length - 1);
+    if (pres.slides.length === 1) sel = 0;
+    addOpen = false;
+    panel = 'content';
+    changed();
+    queueMicrotask(() => document.getElementById('q-title')?.focus());
+  }
+  function moveSlide(from: number, to: number) {
+    if (!pres || to < 0 || to >= pres.slides.length) return;
+    pres.slides = move(pres.slides, from, to);
+    sel = to;
+    app.announce = t('editor.moved', { n: to + 1 });
+    changed();
+  }
+  function removeSlide(i: number) {
+    if (!pres) return;
+    pres.slides.splice(i, 1);
+    sel = Math.max(0, Math.min(sel, pres.slides.length - 1));
+    changed();
+  }
+  function dupSlide(i: number) {
+    if (!pres) return;
+    pres.slides.splice(i + 1, 0, duplicateSlide(pres.slides[i]));
+    sel = i + 1;
+    changed();
+  }
+  function changeType(type: SlideType) {
+    if (!pres || !slide) return;
+    pres.slides[sel] = convertSlide(slide, type, tr);
+    changed();
+  }
+  function listKey(e: KeyboardEvent, i: number) {
+    if (e.altKey && e.key === 'ArrowUp') {
+      e.preventDefault();
+      moveSlide(i, i - 1);
+      queueMicrotask(() => document.getElementById('slide-item-' + (i - 1))?.focus());
+    } else if (e.altKey && e.key === 'ArrowDown') {
+      e.preventDefault();
+      moveSlide(i, i + 1);
+      queueMicrotask(() => document.getElementById('slide-item-' + (i + 1))?.focus());
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const j = i + (e.key === 'ArrowDown' ? 1 : -1);
+      if (pres && j >= 0 && j < pres.slides.length) {
+        sel = j;
+        document.getElementById('slide-item-' + j)?.focus();
+      }
+    } else if (e.key === 'Delete' && e.shiftKey) removeSlide(i);
+  }
+
+  // options
+  function addOption() {
+    if (!slide) return;
+    const isScale = slide.type === 'scale';
+    slide.options = [...(slide.options ?? []), { id: localID('o'), label: `${isScale ? t('editor.statement') : t('editor.option')} ${(slide.options?.length ?? 0) + 1}` }];
+    changed();
+    queueMicrotask(() => {
+      const inputs = document.querySelectorAll<HTMLInputElement>('.opt-input');
+      inputs[inputs.length - 1]?.select();
+    });
+  }
+  function removeOption(o: Option) {
+    if (!slide) return;
+    slide.options = slide.options?.filter((x) => x.id !== o.id);
+    if (slide.correct) slide.correct = slide.correct.filter((c) => c !== o.id);
+    changed();
+  }
+  function moveOption(i: number, d: number) {
+    if (!slide?.options) return;
+    slide.options = move(slide.options, i, i + d);
+    changed();
+  }
+  function toggleCorrect(o: Option) {
+    if (!slide) return;
+    slide.correct = [o.id];
+    changed();
+  }
+  function optKey(e: KeyboardEvent, i: number) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (i === (slide?.options?.length ?? 0) - 1) addOption();
+      else (document.querySelectorAll<HTMLInputElement>('.opt-input')[i + 1])?.focus();
+    }
+  }
+
+  async function upload(e: Event, apply: (url: string) => void, key: string) {
+    const f = (e.currentTarget as HTMLInputElement).files?.[0];
+    if (!f) return;
+    uploading = key;
+    try {
+      const r = await api.request<{ url: string }>('/api/v1/media', { method: 'POST', raw: f, contentType: f.type || 'application/octet-stream' });
+      apply(r.url);
+      changed();
+    } catch {
+      toast(t('editor.uploadError'), 'error');
+    } finally {
+      uploading = '';
+      (e.currentTarget as HTMLInputElement).value = '';
+    }
+  }
+
+  function setSetting<K extends keyof Settings>(k: K, v: Settings[K]) {
+    if (!pres) return;
+    pres.settings[k] = v;
+    changed();
+  }
+
+  function numberInput(e: Event): number {
+    const v = parseInt((e.currentTarget as HTMLInputElement).value, 10);
+    return Number.isFinite(v) ? v : 0;
+  }
+
+  const fonts = ['inter', 'atkinson', 'fraunces', 'space', 'system', 'mono'];
+  const frames = ['none', 'rounded', 'card', 'polaroid', 'neon', 'glass'];
+  const layouts = ['classic', 'split', 'focus', 'minimal'];
+  const charts = ['bars', 'columns', 'donut', 'pie', 'dots'];
+  const publicURL = $derived(app.info?.public_url ?? location.origin);
+  const preview = $derived(slide ? sampleResults($state.snapshot(slide) as Slide) : undefined);
+  const statusText = $derived(
+    { saved: t('editor.saved'), saving: t('editor.saving'), dirty: t('editor.saving'), error: saveError || t('editor.saveError'), conflict: t('editor.conflict') }[status],
+  );
+</script>
+
+<svelte:window
+  onbeforeunload={(e) => { if (status === 'dirty' || status === 'saving') e.preventDefault(); }}
+  onkeydown={(e) => { if (e.key === 'Escape') addOpen = false; }}
+/>
+
+<Shell wide>
+  {#if loadError}
+    <div class="card center pad"><p class="error-text">{loadError}</p><a class="btn" href="/dashboard">{t('common.back')}</a></div>
+  {:else if !pres}
+    <div class="center pad"><span class="spinner"></span></div>
+  {:else}
+    <div class="topbar">
+      <a class="btn ghost icon" href="/dashboard" aria-label={t('common.back')}><Icon name="chevron-left" /></a>
+      <label class="sr-only" for="pres-title">{t('editor.title')}</label>
+      <input id="pres-title" class="title-input" bind:value={pres.title} oninput={changed} maxlength="200" />
+      <span class="status {status}" role="status" aria-live="polite">
+        {#if status === 'saved'}<Icon name="check" size={16} />{:else if status === 'saving' || status === 'dirty'}<span class="spinner small"></span>{/if}
+        {statusText}
+      </span>
+      {#if status === 'conflict'}<button class="btn sm" onclick={() => location.reload()}>{t('editor.reload')}</button>{/if}
+      <span class="spacer"></span>
+      <a class="btn sm ghost" href="/api/v1/presentations/{pres.id}/document?format=yaml" download><Icon name="download" size={16} />YAML</a>
+      <a class="btn sm" href="/results/{pres.id}" onclick={flush}><Icon name="bars" size={16} />{t('dash.results')}</a>
+      <a class="btn sm primary" href="/present/{pres.id}" onclick={flush}><Icon name="play" size={16} />{t('dash.present')}</a>
+    </div>
+
+    <div class="editor">
+      <!-- slide list -->
+      <aside class="list" aria-label={t('a11y.slideList')}>
+        <div class="list-head">
+          <h2>{t('editor.slides')}</h2>
+          <div class="addwrap">
+            <button class="btn primary sm" aria-haspopup="menu" aria-expanded={addOpen} onclick={() => (addOpen = !addOpen)}><Icon name="plus" size={16} />{t('editor.addSlide')}</button>
+            {#if addOpen}
+              <div class="addmenu card" role="menu">
+                {#each slideTypes as ty (ty)}
+                  <button role="menuitem" onclick={() => addSlide(ty)}>
+                    <span class="ticon"><Icon name={typeIcon[ty]} size={20} /></span>
+                    <span><strong>{t('type.' + ty)}</strong><small>{t('typeDesc.' + ty)}</small></span>
+                  </button>
+                {/each}
+              </div>
+            {/if}
+          </div>
+        </div>
+        <p class="hint">{t('editor.dragHint')}</p>
+        <ol class="slides">
+          {#each pres.slides as s, i (s.id)}
+            {@const probs = slideProblems(s)}
+            <li
+              animate:flip={{ duration: 200 }}
+              class:over={dragOver === i}
+              draggable="true"
+              ondragstart={(e) => { dragFrom = i; e.dataTransfer?.setData('text/plain', String(i)); }}
+              ondragover={(e) => { e.preventDefault(); dragOver = i; }}
+              ondragleave={() => (dragOver = null)}
+              ondrop={(e) => { e.preventDefault(); if (dragFrom !== null) moveSlide(dragFrom, i); dragFrom = dragOver = null; }}
+              ondragend={() => (dragFrom = dragOver = null)}
+            >
+              <button
+                id="slide-item-{i}"
+                class="sitem"
+                class:active={i === sel}
+                aria-current={i === sel ? 'true' : undefined}
+                onclick={() => (sel = i)}
+                onkeydown={(e) => listKey(e, i)}
+              >
+                <span class="num">{i + 1}</span>
+                <span class="ticon"><Icon name={typeIcon[s.type]} size={18} /></span>
+                <span class="stitle"><span class="ell">{s.title || t('editor.untitled')}</span><small>{t('type.' + s.type)}</small></span>
+                {#if probs.length}<span class="warn" title={t(probs[0])} aria-label={t(probs[0])}>!</span>{/if}
+                <span class="grip" aria-hidden="true"><Icon name="grip" size={16} /></span>
+              </button>
+            </li>
+          {/each}
+        </ol>
+      </aside>
+
+      <!-- previews -->
+      <section class="previews" aria-label={t('dash.preview')}>
+        <div class="pv-tabs" role="group">
+          <button class="btn sm" class:on={previewMode === 'both'} aria-pressed={previewMode === 'both'} onclick={() => (previewMode = 'both')}>{t('editor.previewScreen')} + {t('editor.previewPhone')}</button>
+          <button class="btn sm" class:on={previewMode === 'screen'} aria-pressed={previewMode === 'screen'} onclick={() => (previewMode = 'screen')}><Icon name="monitor" size={16} />{t('editor.previewScreen')}</button>
+          <button class="btn sm" class:on={previewMode === 'phone'} aria-pressed={previewMode === 'phone'} onclick={() => (previewMode = 'phone')}><Icon name="user" size={16} />{t('editor.previewPhone')}</button>
+        </div>
+        <div class="pv {previewMode}">
+          {#if previewMode !== 'phone'}
+            <div class="screen-pv" aria-hidden="true">
+              <SlideStage {slide} settings={pres.settings} results={preview} resultsVisible={true} revealed={true} code={pres.code} {publicURL} preview title={pres.title} respondents={preview?.respondents ?? 0} />
+            </div>
+          {/if}
+          {#if previewMode !== 'screen' && slide}
+            <div class="phone" aria-hidden="true">
+              <div class="phone-in stage" data-theme={pres.settings.theme} data-font={pres.settings.font} data-decoration={decorationOf(pres.settings.theme)} style={styleString(brandingVars(pres.settings.primary_color, pres.settings.accent_color))} inert>
+                <div class="pnotch"></div>
+                <div class="pcontent">
+                  <h3>{slide.title}</h3>
+                  {#if isInteractive(slide.type)}
+                    {#key slide.id + slide.type}<AnswerForm slide={$state.snapshot(slide) as Slide} onsubmit={() => {}} />{/key}
+                  {:else}
+                    <p class="muted">{slide.type === 'qa' ? t('part.ask') : t('part.waitingNext')}</p>
+                  {/if}
+                </div>
+              </div>
+            </div>
+          {/if}
+        </div>
+      </section>
+
+      <!-- properties panel -->
+      <section class="props card" aria-label={t('editor.behaviour')}>
+        <div class="ptabs" role="tablist">
+          <button role="tab" aria-selected={panel === 'content'} onclick={() => (panel = 'content')}><Icon name="edit" size={16} />{t('editor.content')}</button>
+          <button role="tab" aria-selected={panel === 'design'} onclick={() => (panel = 'design')}><Icon name="palette" size={16} />{t('editor.design')}</button>
+          <button role="tab" aria-selected={panel === 'settings'} onclick={() => (panel = 'settings')}><Icon name="settings" size={16} />{t('editor.behaviour')}</button>
+        </div>
+
+        <div class="pbody" role="tabpanel">
+          {#if panel === 'content'}
+            {#if !slide}
+              <button class="btn primary" onclick={() => addSlide('multiple_choice')}><Icon name="plus" />{t('editor.addSlide')}</button>
+            {:else}
+              <label class="field"><span>{t('editor.changeType')}</span>
+                <select value={slide.type} onchange={(e) => changeType((e.currentTarget as HTMLSelectElement).value as SlideType)}>
+                  {#each slideTypes as ty (ty)}<option value={ty}>{t('type.' + ty)}</option>{/each}
+                </select>
+              </label>
+              <label class="field"><span>{slide.type === 'content' ? t('editor.heading') : t('editor.question')}</span>
+                <textarea id="q-title" class="qinput" rows="2" bind:value={slide.title} oninput={changed} maxlength="300"></textarea>
+              </label>
+              {#if slide.type === 'content'}
+                <label class="field"><span>{t('editor.body')}</span><textarea rows="5" bind:value={slide.body} oninput={changed} maxlength="4000"></textarea></label>
+              {/if}
+
+              {#if ['multiple_choice', 'quiz', 'ranking', 'scale'].includes(slide.type)}
+                <fieldset class="opts">
+                  <legend>{slide.type === 'scale' ? t('editor.statements') : t('editor.options')}</legend>
+                  {#each slide.options ?? [] as o, i (o.id)}
+                    <div class="opt" animate:flip={{ duration: 180 }}>
+                      {#if slide.type === 'quiz'}
+                        <button class="correct" class:on={slide.correct?.includes(o.id)} aria-pressed={slide.correct?.includes(o.id)} aria-label={t('editor.markCorrect', { option: o.label })} title={t('editor.correct')} onclick={() => toggleCorrect(o)}><Icon name="check" size={16} /></button>
+                      {:else}
+                        <span class="dot" style:background="var(--chart-{(i % 6) + 1})"></span>
+                      {/if}
+                      <label class="sr-only" for="opt-{o.id}">{t('editor.option')} {i + 1}</label>
+                      <input id="opt-{o.id}" class="opt-input" bind:value={o.label} oninput={changed} onkeydown={(e) => optKey(e, i)} maxlength="200" />
+                      <button class="btn sm ghost icon" aria-label={t('editor.moveUp')} disabled={i === 0} onclick={() => moveOption(i, -1)}><Icon name="chevron-up" size={16} /></button>
+                      <button class="btn sm ghost icon" aria-label={t('editor.moveDown')} disabled={i === (slide.options?.length ?? 0) - 1} onclick={() => moveOption(i, 1)}><Icon name="chevron-down" size={16} /></button>
+                      <button class="btn sm ghost icon" aria-label="{t('editor.remove')} {o.label}" onclick={() => removeOption(o)}><Icon name="x" size={16} /></button>
+                    </div>
+                  {/each}
+                  <button class="btn sm" onclick={addOption}><Icon name="plus" size={16} />{slide.type === 'scale' ? t('editor.addStatement') : t('editor.addOption')}</button>
+                </fieldset>
+              {/if}
+
+              {#if slide.type === 'multiple_choice'}
+                <label class="check"><input type="checkbox" bind:checked={slide.multi_select} onchange={changed} />{t('editor.multi')}</label>
+                {#if slide.multi_select}
+                  <label class="field small"><span>{t('editor.maxChoices')}</span><input type="number" min="1" max={slide.options?.length ?? 1} value={slide.max_choices ?? slide.options?.length} oninput={(e) => { slide.max_choices = numberInput(e); changed(); }} /></label>
+                {/if}
+                <div class="field"><span class="label">{t('editor.chart')}</span>
+                  <div class="seg-wrap">
+                    {#each charts as c (c)}<button class="btn sm" class:on={(slide.chart || 'bars') === c} aria-pressed={(slide.chart || 'bars') === c} onclick={() => { slide.chart = c; changed(); }}>{t('editor.chart.' + c)}</button>{/each}
+                  </div>
+                </div>
+              {/if}
+              {#if slide.type === 'quiz'}
+                <div class="grid2">
+                  <label class="field"><span>{t('editor.timeLimit')}</span><input type="number" min="5" max="300" value={slide.time_limit ?? 20} oninput={(e) => { slide.time_limit = numberInput(e); changed(); }} /></label>
+                  <label class="field"><span>{t('editor.points')}</span><input type="number" min="10" max="10000" step="10" value={slide.points ?? 1000} oninput={(e) => { slide.points = numberInput(e); changed(); }} /></label>
+                </div>
+              {/if}
+              {#if slide.type === 'scale'}
+                <div class="grid2">
+                  <label class="field"><span>{t('editor.scaleMin')}</span><select value={String(slide.scale_min ?? 1)} onchange={(e) => { slide.scale_min = numberInput(e); changed(); }}><option value="0">0</option><option value="1">1</option></select></label>
+                  <label class="field"><span>{t('editor.scaleMax')}</span><input type="number" min="2" max="10" value={slide.scale_max ?? 5} oninput={(e) => { slide.scale_max = numberInput(e); changed(); }} /></label>
+                  <label class="field"><span>{t('editor.minLabel')}</span><input bind:value={slide.min_label} oninput={changed} maxlength="200" /></label>
+                  <label class="field"><span>{t('editor.maxLabel')}</span><input bind:value={slide.max_label} oninput={changed} maxlength="200" /></label>
+                </div>
+              {/if}
+              {#if slide.type === 'word_cloud' || slide.type === 'open_text'}
+                <div class="grid2">
+                  <label class="field"><span>{t('editor.maxEntries')}</span><input type="number" min="1" max="10" value={slide.max_entries ?? 3} oninput={(e) => { slide.max_entries = numberInput(e); changed(); }} /></label>
+                  <label class="field"><span>{t('editor.maxLength')}</span><input type="number" min="1" max={slide.type === 'word_cloud' ? 50 : 1000} value={slide.max_length ?? (slide.type === 'word_cloud' ? 25 : 280)} oninput={(e) => { slide.max_length = numberInput(e); changed(); }} /></label>
+                </div>
+              {/if}
+              {#if slide.type === 'open_text'}
+                <div class="field"><span class="label">{t('editor.wall')}</span>
+                  <div class="seg-wrap">
+                    {#each ['cards', 'list'] as l (l)}<button class="btn sm" class:on={(slide.layout || 'cards') === l} aria-pressed={(slide.layout || 'cards') === l} onclick={() => { slide.layout = l; changed(); }}>{t('editor.wall.' + l)}</button>{/each}
+                  </div>
+                </div>
+              {/if}
+
+              <div class="field"><span class="label">{t('editor.image')}</span>
+                {#if slide.image}
+                  <div class="imgrow"><img src={slide.image} alt={t('editor.imageAlt')} /><button class="btn sm danger" onclick={() => { slide.image = ''; changed(); }}><Icon name="trash" size={16} />{t('editor.remove')}</button></div>
+                {:else}
+                  <label class="btn sm upload"><Icon name="image" size={16} />{uploading === 'slide' ? t('editor.uploading') : t('editor.upload')}<input type="file" accept="image/png,image/jpeg,image/gif,image/webp" class="sr-only" onchange={(e) => upload(e, (u) => (slide.image = u), 'slide')} /></label>
+                {/if}
+              </div>
+              {#if slide.type !== 'content'}
+                <label class="field"><span>{t('editor.body')} <small class="muted">({t('common.optional')})</small></span><textarea rows="2" bind:value={slide.body} oninput={changed} maxlength="4000"></textarea></label>
+              {/if}
+              <label class="field"><span>{t('editor.notes')}</span><textarea rows="3" bind:value={slide.notes} oninput={changed} maxlength="8000"></textarea><small class="hint">{t('editor.notesHint')}</small></label>
+              {@const probs = slideProblems(slide)}
+              {#if probs.length}<ul class="problems" role="status">{#each probs as p (p)}<li>{t(p)}</li>{/each}</ul>{/if}
+              <div class="row slide-actions">
+                <button class="btn sm" onclick={() => dupSlide(sel)}><Icon name="copy" size={16} />{t('editor.duplicate')}</button>
+                <button class="btn sm danger" onclick={() => removeSlide(sel)}><Icon name="trash" size={16} />{t('editor.delete')}</button>
+              </div>
+            {/if}
+          {:else if panel === 'design'}
+            <div class="field"><span class="label">{t('editor.theme')}</span>
+              <div class="themes" role="radiogroup" aria-label={t('editor.theme')}>
+                {#each themes.list as th (th.name)}
+                  <button role="radio" aria-checked={pres.settings.theme === th.name} class="swatch" class:on={pres.settings.theme === th.name} onclick={() => setSetting('theme', th.name)} style:background="linear-gradient(135deg, {th.gradient.join(',')})" title={th.name}>
+                    <span class="sw-title" style:color={th.text}>Aa</span>
+                    <span class="sw-bars">{#each th.chart.slice(0, 3) as c, k (k)}<i style:background={c}></i>{/each}</span>
+                    <span class="sw-name" style:color={th.text}>{th.name}</span>
+                  </button>
+                {/each}
+              </div>
+            </div>
+            <label class="field"><span>{t('editor.font')}</span>
+              <select value={pres.settings.font} onchange={(e) => setSetting('font', (e.currentTarget as HTMLSelectElement).value)}>
+                {#each fonts as f (f)}<option value={f}>{t('font.' + f)}</option>{/each}
+              </select>
+            </label>
+            <div class="field"><span class="label">{t('editor.layout')}</span>
+              <div class="seg-wrap">{#each layouts as l (l)}<button class="btn sm" class:on={pres.settings.layout === l} aria-pressed={pres.settings.layout === l} onclick={() => setSetting('layout', l)}>{t('layout.' + l)}</button>{/each}</div>
+            </div>
+            <div class="field"><span class="label">{t('editor.frame')}</span>
+              <div class="seg-wrap">{#each frames as f (f)}<button class="btn sm" class:on={pres.settings.frame === f} aria-pressed={pres.settings.frame === f} onclick={() => setSetting('frame', f)}>{t('frame.' + f)}</button>{/each}</div>
+            </div>
+            <div class="grid2">
+              <div class="field"><span class="label">{t('editor.primaryColor')}</span>
+                <div class="row">
+                  <input type="color" value={pres.settings.primary_color || '#4B4BE0'} oninput={(e) => setSetting('primary_color', (e.currentTarget as HTMLInputElement).value.toUpperCase())} aria-label={t('editor.primaryColor')} />
+                  {#if pres.settings.primary_color}<button class="btn sm ghost" onclick={() => setSetting('primary_color', '')}>{t('editor.useTheme')}</button>{/if}
+                </div>
+              </div>
+              <div class="field"><span class="label">{t('editor.accentColor')}</span>
+                <div class="row">
+                  <input type="color" value={pres.settings.accent_color || '#C2410C'} oninput={(e) => setSetting('accent_color', (e.currentTarget as HTMLInputElement).value.toUpperCase())} aria-label={t('editor.accentColor')} />
+                  {#if pres.settings.accent_color}<button class="btn sm ghost" onclick={() => setSetting('accent_color', '')}>{t('editor.useTheme')}</button>{/if}
+                </div>
+              </div>
+            </div>
+            {#each [['background', 'editor.background'], ['logo', 'editor.logo']] as [key, label] (key)}
+              {@const val = pres.settings[key as 'background' | 'logo']}
+              <div class="field"><span class="label">{t(label)}</span>
+                {#if val}
+                  <div class="imgrow"><img src={val} alt="" /><button class="btn sm danger" onclick={() => setSetting(key as 'background', '')}><Icon name="trash" size={16} />{t('editor.remove')}</button></div>
+                {:else}
+                  <label class="btn sm upload"><Icon name="image" size={16} />{uploading === key ? t('editor.uploading') : t('editor.upload')}<input type="file" accept="image/png,image/jpeg,image/gif,image/webp" class="sr-only" onchange={(e) => upload(e, (u) => setSetting(key as 'background', u), key)} /></label>
+                {/if}
+              </div>
+            {/each}
+          {:else}
+            <fieldset class="group">
+              <legend>{t('editor.pace')}</legend>
+              <label class="check"><input type="radio" name="pace" checked={pres.settings.pace !== 'audience'} onchange={() => setSetting('pace', 'presenter')} />{t('editor.pace.presenter')}</label>
+              <label class="check"><input type="radio" name="pace" checked={pres.settings.pace === 'audience'} onchange={() => setSetting('pace', 'audience')} />{t('editor.pace.audience')}</label>
+            </fieldset>
+            <label class="check"><input type="checkbox" checked={pres.settings.results_on_phones} onchange={(e) => setSetting('results_on_phones', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.resultsOnPhones')}</label>
+            <label class="check"><input type="checkbox" checked={!!pres.settings.hide_results} onchange={(e) => setSetting('hide_results', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.hideResults')}</label>
+            <label class="check"><input type="checkbox" checked={pres.settings.show_join_bar !== false} onchange={(e) => setSetting('show_join_bar', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.showJoinBar')}</label>
+            <label class="check"><input type="checkbox" checked={pres.settings.qa_enabled} onchange={(e) => setSetting('qa_enabled', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.qaEnabled')}</label>
+            {#if pres.settings.qa_enabled}<label class="check indent"><input type="checkbox" checked={!!pres.settings.qa_moderation} onchange={(e) => setSetting('qa_moderation', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.qaModeration')}</label>{/if}
+            <label class="check"><input type="checkbox" checked={!!pres.settings.text_moderation} onchange={(e) => setSetting('text_moderation', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.textModeration')}</label>
+            <label class="check"><input type="checkbox" checked={pres.settings.reactions} onchange={(e) => setSetting('reactions', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.reactions')}</label>
+            <label class="check"><input type="checkbox" checked={pres.settings.nicknames} onchange={(e) => setSetting('nicknames', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.nicknames')}</label>
+            <label class="field"><span>{t('editor.profanity')}</span>
+              <select value={pres.settings.profanity || 'inherit'} onchange={(e) => setSetting('profanity', (e.currentTarget as HTMLSelectElement).value)}>
+                {#each ['inherit', 'mask', 'block', 'off'] as p (p)}<option value={p}>{t('editor.profanity.' + p)}</option>{/each}
+              </select>
+            </label>
+            <label class="field"><span>{t('editor.language')}</span>
+              <select value={pres.settings.language} onchange={(e) => setSetting('language', (e.currentTarget as HTMLSelectElement).value)}>
+                {#each supported as l (l)}<option value={l}>{languageNames[l]}</option>{/each}
+              </select>
+            </label>
+            <label class="check"><input type="checkbox" bind:checked={pres.archived} onchange={changed} />{t('editor.archived')}</label>
+            <div class="row">
+              <a class="btn sm" href="/api/v1/presentations/{pres.id}/document?format=json" download><Icon name="download" size={16} />{t('editor.exportJSON')}</a>
+              <a class="btn sm" href="/api/v1/presentations/{pres.id}/document?format=yaml" download><Icon name="download" size={16} />{t('editor.exportYAML')}</a>
+            </div>
+          {/if}
+        </div>
+      </section>
+    </div>
+  {/if}
+</Shell>
+
+
+<style>
+  .pad { padding: 3rem; }
+  .topbar { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 1rem; flex-wrap: wrap; }
+  .title-input { flex: 0 1 420px; font-size: 1.3rem; font-weight: 800; border-color: transparent; background: transparent; }
+  .title-input:hover { border-color: var(--border); }
+  .status { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.85rem; color: var(--muted); font-weight: 600; }
+  .status.error, .status.conflict { color: var(--danger); }
+  .spinner.small { width: 0.9em; height: 0.9em; border-width: 2px; }
+  .editor { display: grid; grid-template-columns: 260px minmax(0, 1fr) 380px; gap: 1.2rem; align-items: start; }
+  .list { position: sticky; top: 80px; max-height: calc(100dvh - 100px); overflow: hidden auto; padding: 0.2rem; min-width: 0; }
+  .list-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+  .list-head h2 { font-size: 1rem; margin: 0; }
+  .addwrap { position: relative; }
+  .addmenu { position: absolute; z-index: 40; top: calc(100% + 6px); left: 0; width: 300px; padding: 0.4rem; display: grid; }
+  .addmenu button { display: flex; gap: 0.7rem; align-items: center; text-align: start; padding: 0.55rem; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text); font: inherit; cursor: pointer; }
+  .addmenu button:hover, .addmenu button:focus-visible { background: var(--surface-2); }
+  .addmenu small { display: block; color: var(--muted); font-size: 0.8rem; }
+  .ticon { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; background: var(--primary-soft); color: var(--primary); flex: none; }
+  .hint { font-size: 0.78rem; color: var(--muted); margin: 0.4rem 0 0.6rem; }
+  .slides { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.4rem; }
+  .slides li { min-width: 0; }
+  .slides li.over { outline: 2px dashed var(--primary); border-radius: var(--radius); }
+  .sitem { width: 100%; min-width: 0; display: flex; align-items: center; gap: 0.55rem; padding: 0.55rem 0.6rem; border-radius: var(--radius); border: 1.5px solid var(--border); background: var(--surface); color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+  .sitem.active { border-color: var(--primary); background: var(--primary-soft); }
+  .num { font-weight: 800; color: var(--muted); width: 1.3rem; text-align: center; font-size: 0.85rem; }
+  .sitem .ticon { width: 30px; height: 30px; }
+  .stitle { flex: 1; min-width: 0; font-weight: 650; font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: grid; }
+  .ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .stitle small { color: var(--muted); font-weight: 500; font-size: 0.75rem; }
+  .warn { width: 20px; height: 20px; border-radius: 50%; background: var(--danger); color: #fff; font-size: 0.75rem; font-weight: 900; display: grid; place-items: center; }
+  .grip { color: var(--muted); cursor: grab; }
+  .previews { display: grid; gap: 0.8rem; min-width: 0; }
+  .pv-tabs { display: flex; gap: 0.3rem; flex-wrap: wrap; }
+  .pv { display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 1rem; align-items: start; }
+  .pv.screen { grid-template-columns: 1fr; }
+  .pv.phone { grid-template-columns: 1fr; justify-items: center; }
+  .screen-pv { aspect-ratio: 16 / 9; border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow-lg); border: 1px solid var(--border); }
+  .phone { width: 230px; aspect-ratio: 9 / 18.5; border-radius: 34px; padding: 9px; background: #111; box-shadow: var(--shadow-lg); }
+  .pv.phone .phone { width: 300px; }
+  .phone-in { width: 100%; height: 100%; border-radius: 26px; overflow: hidden; background: var(--bg-gradient); font-size: 12px; position: relative; }
+  .pnotch { width: 40%; height: 18px; margin: 0 auto; background: #111; border-radius: 0 0 12px 12px; }
+  .pcontent { padding: 0.8rem; display: grid; gap: 0.6rem; zoom: 0.82; overflow: hidden; max-height: calc(100% - 18px); }
+  .pcontent h3 { font-size: 1.25rem; margin: 0; }
+  .props { min-width: 0; position: sticky; top: 80px; max-height: calc(100dvh - 100px); overflow: auto; padding: 0; }
+  .ptabs { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--surface); z-index: 2; }
+  .ptabs button { display: flex; gap: 0.35rem; align-items: center; justify-content: center; min-height: 48px; border: 0; background: none; font: inherit; font-weight: 650; color: var(--muted); cursor: pointer; border-bottom: 3px solid transparent; }
+  .ptabs button[aria-selected='true'] { color: var(--text); border-bottom-color: var(--primary); }
+  .pbody { padding: 1rem 1.1rem 1.4rem; }
+  .qinput { font-size: 1.1rem; font-weight: 650; min-height: 3.5rem; }
+  .opts { border: 0; padding: 0; margin: 0 0 1rem; display: grid; gap: 0.4rem; }
+  .opts legend { font-weight: 650; font-size: 0.92rem; margin-bottom: 0.4rem; padding: 0; }
+  .opt { display: flex; align-items: center; gap: 0.25rem; }
+  .opt input { min-height: 40px; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; margin: 0 0.3rem; }
+  .correct { width: 30px; height: 30px; flex: none; border-radius: 50%; border: 2px solid var(--border); background: var(--surface); color: transparent; display: grid; place-items: center; cursor: pointer; }
+  .correct.on { background: var(--success); border-color: var(--success); color: #fff; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 0.7rem; }
+  .small input { max-width: 120px; }
+  .seg-wrap { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+  .imgrow { display: flex; align-items: center; gap: 0.6rem; }
+  .imgrow img { width: 96px; height: 60px; object-fit: cover; border-radius: var(--radius-sm); border: 1px solid var(--border); }
+  .upload { cursor: pointer; justify-self: start; }
+  .problems { color: var(--danger); font-weight: 600; font-size: 0.9rem; padding-left: 1.1rem; }
+  .slide-actions { margin-top: 0.5rem; }
+  .themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 0.45rem; }
+  .swatch { position: relative; aspect-ratio: 4 / 3; border-radius: var(--radius-sm); border: 2px solid var(--border); padding: 0.35rem; cursor: pointer; display: grid; grid-template-rows: auto 1fr auto; text-align: start; overflow: hidden; }
+  .swatch.on { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+  .sw-title { font-weight: 800; font-size: 0.95rem; }
+  .sw-bars { display: flex; gap: 3px; align-items: flex-end; }
+  .sw-bars i { width: 8px; height: 14px; border-radius: 2px; }
+  .sw-bars i:nth-child(2) { height: 20px; }
+  .sw-name { font-size: 0.68rem; font-weight: 700; text-transform: capitalize; }
+  .group { border: 0; padding: 0; margin: 0 0 0.6rem; }
+  .group legend { font-weight: 650; padding: 0; }
+  .indent { padding-left: 1.8rem; }
+  @media (max-width: 1280px) {
+    .editor { grid-template-columns: 220px minmax(0, 1fr) 340px; }
+    .pv { grid-template-columns: 1fr; }
+    .phone { display: none; }
+    .pv.phone .phone { display: block; }
+  }
+  @media (max-width: 980px) {
+    .editor { grid-template-columns: 1fr; }
+    .list, .props { position: static; max-height: none; }
+  }
+</style>

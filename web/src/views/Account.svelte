@@ -1,0 +1,106 @@
+<script lang="ts">
+  import { api } from '../lib/api';
+  import type { Me } from '../lib/types';
+  import { app, errorText, toast } from '../state/app.svelte';
+  import { t } from '../state/i18n.svelte';
+  import Shell from '../components/Shell.svelte';
+  import Icon from '../components/Icon.svelte';
+
+  let current = $state('');
+  let next = $state('');
+  let pwError = $state('');
+  let enrolling = $state<{ secret: string; qr: string } | null>(null);
+  let code = $state('');
+  let disablePw = $state('');
+  let mfaError = $state('');
+
+  async function changePassword(e: SubmitEvent) {
+    e.preventDefault();
+    pwError = '';
+    try {
+      await api.post('/api/v1/auth/password', { current, new: next });
+      current = next = '';
+      toast(t('account.passwordChanged'));
+    } catch (err) {
+      pwError = errorText(err, t('common.error'));
+    }
+  }
+
+  async function startMFA() {
+    mfaError = '';
+    try {
+      const r = await api.post<{ secret: string; qr_svg: string }>('/api/v1/auth/mfa/setup');
+      enrolling = { secret: r.secret, qr: URL.createObjectURL(new Blob([r.qr_svg], { type: 'image/svg+xml' })) };
+    } catch (err) {
+      mfaError = errorText(err, t('common.error'));
+    }
+  }
+  async function enable(e: SubmitEvent) {
+    e.preventDefault();
+    try {
+      app.me = await api.post<Me>('/api/v1/auth/mfa/enable', { code: code.replace(/\s/g, '') });
+      enrolling = null;
+      code = '';
+      toast(t('account.mfaEnabled'));
+    } catch (err) {
+      mfaError = errorText(err, t('common.error'));
+    }
+  }
+  async function disable(e: SubmitEvent) {
+    e.preventDefault();
+    try {
+      app.me = await api.post<Me>('/api/v1/auth/mfa/disable', { password: disablePw });
+      disablePw = '';
+    } catch (err) {
+      mfaError = errorText(err, t('common.error'));
+    }
+  }
+</script>
+
+<Shell>
+  <h1>{t('account.title')}</h1>
+  {#if app.me}
+    <p class="muted">{app.me.user.email} · {t('account.role', { role: t('admin.role.' + app.me.user.role) })}</p>
+    <div class="grid">
+      <section class="card">
+        <h2><Icon name="lock" /> {t('account.changePassword')}</h2>
+        <form onsubmit={changePassword}>
+          <input type="text" autocomplete="username" value={app.me.user.email} hidden readonly />
+          <label class="field"><span>{t('account.current')}</span><input type="password" bind:value={current} autocomplete="current-password" /></label>
+          <label class="field"><span>{t('account.new')}</span><input type="password" bind:value={next} autocomplete="new-password" minlength="12" required aria-describedby="pw-hint" /><small id="pw-hint" class="hint">{t('account.passwordHint')}</small></label>
+          {#if pwError}<p class="error-text" role="alert">{pwError}</p>{/if}
+          <button class="btn primary" type="submit">{t('common.save')}</button>
+        </form>
+      </section>
+      <section class="card">
+        <h2><Icon name="shield" /> {t('account.mfa')} <span class="pill" class:ok={app.me.user.mfa_enabled}>{app.me.user.mfa_enabled ? t('account.mfaOn') : t('account.mfaOff')}</span></h2>
+        {#if enrolling}
+          <p class="muted">{t('login.enrollHint')}</p>
+          <img class="qr" src={enrolling.qr} alt="QR" width="180" height="180" />
+          <p class="hint">{t('login.secret')} <code>{enrolling.secret}</code></p>
+          <form onsubmit={enable} class="row">
+            <label class="sr-only" for="mfa-code">{t('login.code')}</label>
+            <input id="mfa-code" bind:value={code} inputmode="numeric" autocomplete="one-time-code" maxlength="7" style="max-width: 10rem" />
+            <button class="btn primary" type="submit">{t('login.enable')}</button>
+          </form>
+        {:else if app.me.user.mfa_enabled}
+          {#if !app.me.mfa_required || !app.me.mfa_enrollment}
+            <form onsubmit={disable}>
+              <label class="field"><span>{t('login.password')}</span><input type="password" bind:value={disablePw} autocomplete="current-password" /></label>
+              <button class="btn danger" type="submit">{t('account.disableMfa')}</button>
+            </form>
+          {/if}
+        {:else}
+          <button class="btn primary" onclick={startMFA}>{t('account.enableMfa')}</button>
+        {/if}
+        {#if mfaError}<p class="error-text" role="alert">{mfaError}</p>{/if}
+      </section>
+    </div>
+  {/if}
+</Shell>
+
+<style>
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1rem; }
+  h2 { display: flex; align-items: center; gap: 0.5rem; font-size: 1.15rem; }
+  .qr { background: #fff; padding: 8px; border-radius: var(--radius-sm); }
+</style>
