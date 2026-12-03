@@ -135,14 +135,26 @@ Work towards v0.2. Items are added here as each pull request is merged.
   - Ingress with SSE/WebSocket-friendly ingress-nginx settings, NetworkPolicy, PodDisruptionBudget, HorizontalPodAutoscaler, ServiceMonitor, `helm test`
   - non-root, read-only root filesystem, no capabilities, `Localhost` seccomp and AppArmor profiles (or `RuntimeDefault`)
 - **Kubernetes manifests** (v0.6) in `deploy/kubernetes`: a kustomize base and a three-replica PostgreSQL + Redis overlay, a seccomp allow-list generated from the systemd unit's `SystemCallFilter` and the sandbox deny-list, a container AppArmor profile, and a DaemonSet or security-profiles-operator objects to install them on nodes. CI lints and renders them and validates them with `kubeconform -strict`. See [KUBERNETES.md](KUBERNETES.md).
+- **Signed, reproducible releases** (v0.7): a release workflow for `v*` tags ([RELEASES.md](RELEASES.md)):
+  - static binaries for Linux, macOS (amd64, arm64) and Windows (amd64), rebuilt in a second directory on every release to prove they are byte-identical; `make repro-check` and a CI job do the same for linux/amd64
+  - `SHA256SUMS` signed with Sigstore cosign (keyless, GitHub OIDC), SLSA build provenance and SBOM attestations
+  - SBOMs in SPDX and CycloneDX JSON for the Go binary and the npm web build, plus an SPDX SBOM of the image
+  - a signed multi-arch image `ghcr.io/rom/plenum` that contains the release binary itself (`deploy/docker/Dockerfile.release`)
+  - verification steps, the versioning and deprecation policy and a proposed support/LTS policy in [RELEASES.md](RELEASES.md)
+- **Upgrade and rollback guide** (v0.7): [UPGRADING.md](UPGRADING.md) covers backups (SQLite online and offline, `pg_dump`, `mysqldump`), how migrations behave, upgrades for systemd, Docker, Helm and cluster mode (mixed versions during a rolling upgrade), rollback and post-upgrade checks.
+- **`plenum version`** (v0.7) also prints the source commit, the build date (the commit time, `SOURCE_DATE_EPOCH`) and the Go toolchain; `-json` for scripts. The first line is unchanged.
+- **`plenum_build_info`** metric (v0.7) with `version`, `commit` and `goversion` labels, to see the versions of all nodes during a rolling upgrade.
 
 ### Changed
+- **Builds** (v0.7): `make build`, the Dockerfile and the release builds clear the Go build ID and stamp the commit and its time, so a build no longer depends on when or where it ran. The Dockerfile takes `COMMIT` and `SOURCE_DATE_EPOCH` build arguments (`make docker` passes them).
 - **Framing** (v0.3): `server.frame_ancestors` now defaults to `'none'`. Only embed and integration pages can be framed, by `'self'` and the hosts in `integrations.frame_ancestors`. If you frame the whole app elsewhere, set `server.frame_ancestors` explicitly.
 - **Go version** (#4): Go 1.26.11 is now required. It fixes standard-library vulnerabilities in `net/http` and `crypto/x509` that the code reaches (GO-2026-6859, GO-2026-6809, GO-2026-6617 and others).
 - **Dependencies** (#7): `github.com/go-jose/go-jose/v4` updated (Dependabot).
 
 ### Fixed
 - **CI checkout** (#3, #6): repository checkout works with SHA-256 object IDs, and jobs that start after a PR is merged no longer fail at checkout.
+- **Concurrent migrations** (v0.7): cluster nodes that start together against a PostgreSQL or MySQL/MariaDB database that needs migrating no longer fail with duplicate-object errors and restart. Migrations now run under a database lock (`pg_advisory_lock`, `GET_LOCK`), so one node applies them and the others wait.
+- **Newer schema** (v0.7): starting an older binary against a database migrated by a newer release still fails, now with an error that names both schema versions and the way out (run the newer release or restore the backup).
 
 ### Security
 - **Join-code enumeration** (#3): unknown join codes on any audience endpoint now spend a per-IP miss budget (`rate_limit.code_misses_per_minute_per_ip`, default 30). Before this, all codes could be swept without throttling.
