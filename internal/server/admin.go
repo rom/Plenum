@@ -360,6 +360,7 @@ func (s *Server) handleInfo(w http.ResponseWriter, r *http.Request) {
 		"mail": s.mailer.enabled, "password_reset": s.passwordResetEnabled(),
 		"realtime": s.realtimeInfo(), "video": s.videoInfo(),
 		"embed": s.cfg.Integrations.Embed.Enabled, "answer_durability": s.live.Durability(), "lti": s.lti != nil,
+		"integrations": s.integrationFlags(),
 	})
 }
 

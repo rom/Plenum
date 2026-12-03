@@ -346,6 +346,13 @@ integrations:
     allowed_hosts: [docs.google.com, "*.googleusercontent.com"]
     max_bytes: 52428800
     timeout: 30s
+  # Signed-in Google Slides import (OAuth 2.0 with PKCE; off while
+  # client_id is empty). Redirect URI: <public_url>/import/google.
+  google:
+    client_id: ""
+    # client_secret_file: /run/credentials/plenum.service/google_client_secret
+    # drive.readonly (any deck the user can open) | drive.file
+    scope: drive.readonly
 scim:
   # SCIM 2.0 provisioning at <public_url>/scim/v2 (Entra ID, Okta, ...).
   enabled: false

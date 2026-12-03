@@ -101,16 +101,19 @@ type Server struct {
 	ai         *ai.Client
 	aiLim      *ratelimit.Limiter
 	// rl makes the limiters: shared through Redis, or local when nil.
-	rl         *ratelimit.Shared
-	videos     *videoCache
-	embed      *auth.Signer
-	integ      integState
-	collab     *collab.Hub  // editors' presence and soft locks
-	rbac       *auth.Policy // role permissions plus configured grants
-	saml       *auth.SAML
-	samlSigner *auth.Signer
-	scim       *scimState
-	ssoErr     error
+	rl     *ratelimit.Shared
+	videos *videoCache
+	embed  *auth.Signer
+	integ  integState
+	google *googleImport // signed-in Google Slides import (nil: off)
+	// checkClient makes the optional outbound set-up tests (nil: default).
+	checkClient *http.Client
+	collab      *collab.Hub  // editors' presence and soft locks
+	rbac        *auth.Policy // role permissions plus configured grants
+	saml        *auth.SAML
+	samlSigner  *auth.Signer
+	scim        *scimState
+	ssoErr      error
 	// groups is the group directory (see store.GroupDirectory).
 	groups store.GroupDirectory
 	// partSSO signs participant sign-in state and cookies; partPseudo
@@ -198,6 +201,7 @@ func New(d Deps) *Server {
 	s.initCompliance(d)
 	s.csp = buildCSP(cfg)
 	s.initIntegrations(d.Integrations)
+	s.initGoogleImport(d.Secret)
 	s.initLTI(d.Secret)
 	s.schedKick = make(chan struct{}, 1)
 	s.initSchedule(d.Secret)
@@ -517,6 +521,9 @@ func (s *Server) purge(ctx context.Context) {
 	s.purgeTokens(ctx)
 	s.purgeSSO(ctx)
 	s.purgeLTI(ctx)
+	if _, err := s.store.PurgeOAuthStates(ctx, now); err != nil {
+		s.log.Error("purging OAuth states failed", "err", err)
+	}
 	if n, err := s.store.PurgeResultShares(ctx, now); err != nil {
 		s.log.Error("purging result links failed", "err", err)
 	} else if n > 0 {

@@ -213,14 +213,35 @@ func (f *Fetcher) client() *http.Client {
 	}
 }
 
+// Client returns an HTTP client with the fetcher's protections: public
+// addresses only, no proxies, timeouts, and redirects only to https
+// allow-listed hosts. Callers check the first URL themselves.
+func (f *Fetcher) Client() *http.Client { return f.client() }
+
+// StatusError is a non-200 answer of the remote server.
+type StatusError struct{ Code int }
+
+func (e *StatusError) Error() string { return fmt.Sprintf("status %d", e.Code) }
+
 // Fetch downloads u (already checked with CheckURL) up to MaxBytes.
 func (f *Fetcher) Fetch(ctx context.Context, u *url.URL) ([]byte, error) {
+	return f.FetchWith(ctx, u, http.Header{
+		"User-Agent": {"Plenum-PresentFrom/1"},
+		"Accept":     {"application/vnd.openxmlformats-officedocument.presentationml.presentation, application/octet-stream;q=0.9, */*;q=0.1"},
+	})
+}
+
+// FetchWith is Fetch with the given request headers (for example a bearer
+// token, which the HTTP client drops on redirects to another host). A
+// non-200 answer is an ErrFetch that wraps a *StatusError.
+func (f *Fetcher) FetchWith(ctx context.Context, u *url.URL, h http.Header) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
 		return nil, ErrBadURL
 	}
-	req.Header.Set("User-Agent", "Plenum-PresentFrom/1")
-	req.Header.Set("Accept", "application/vnd.openxmlformats-officedocument.presentationml.presentation, application/octet-stream;q=0.9, */*;q=0.1")
+	for k, v := range h {
+		req.Header[k] = v
+	}
 	resp, err := f.client().Do(req)
 	if err != nil {
 		for _, e := range []error{ErrBadURL, ErrHost, ErrPrivate, ErrRedirects} {
@@ -232,7 +253,7 @@ func (f *Fetcher) Fetch(ctx context.Context, u *url.URL) ([]byte, error) {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("%w: status %d", ErrFetch, resp.StatusCode)
+		return nil, fmt.Errorf("%w: %w", ErrFetch, &StatusError{Code: resp.StatusCode})
 	}
 	if resp.ContentLength > f.MaxBytes {
 		return nil, ErrTooLarge

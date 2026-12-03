@@ -25,7 +25,37 @@ type Integrations struct {
 	Teams        Teams         `yaml:"teams"`
 	Zoom         Toggle        `yaml:"zoom"`
 	PresentFrom  PresentFrom   `yaml:"present_from"`
+	// Google configures the signed-in Google Slides import (OAuth 2.0
+	// with PKCE). It is off while client_id is empty.
+	Google GoogleImport `yaml:"google"`
 }
+
+// GoogleImport configures the signed-in Google Slides import: Plenum asks
+// the user for read access to Google Drive, exports the deck as PowerPoint
+// and imports it. Tokens are used for one import only and never stored.
+type GoogleImport struct {
+	// ClientID and ClientSecret are the OAuth client ("Web application")
+	// of a Google Cloud project. Prefer client_secret_file.
+	ClientID         string `yaml:"client_id"`
+	ClientSecret     string `yaml:"client_secret"`
+	ClientSecretFile string `yaml:"client_secret_file"`
+	// Scope is the Drive scope asked for: "drive.readonly" (any deck the
+	// user can open; a restricted scope) or "drive.file" (only decks
+	// opened with Plenum from Google Drive's "Open with" menu).
+	Scope string `yaml:"scope"`
+}
+
+// Google Drive scopes the import may ask for.
+const (
+	GoogleScopeReadonly = "drive.readonly"
+	GoogleScopeFile     = "drive.file"
+)
+
+// Enabled reports whether the signed-in import is configured.
+func (g GoogleImport) Enabled() bool { return g.ClientID != "" }
+
+// ScopeURL is the full OAuth scope.
+func (g GoogleImport) ScopeURL() string { return "https://www.googleapis.com/auth/" + g.Scope }
 
 // Toggle switches an integration on or off.
 type Toggle struct {
@@ -93,6 +123,7 @@ func defaultIntegrations() Integrations {
 		Zoom:           Toggle{Enabled: true},
 		PresentFrom: PresentFrom{Enabled: true, AllowedHosts: append([]string{}, DefaultPresentFromHosts...),
 			MaxBytes: 50 << 20, Timeout: 30 * time.Second},
+		Google: GoogleImport{Scope: GoogleScopeReadonly},
 	}
 }
 
@@ -139,5 +170,18 @@ func (c *Config) finalizeIntegrations(add func(string, ...any)) {
 	}
 	if pf.Timeout < time.Second || pf.Timeout > 5*time.Minute {
 		add("integrations.present_from.timeout: must be between 1s and 5m")
+	}
+	g := &in.Google
+	g.ClientID = strings.TrimSpace(g.ClientID)
+	if g.Scope != GoogleScopeReadonly && g.Scope != GoogleScopeFile {
+		add("integrations.google.scope: must be %s or %s", GoogleScopeReadonly, GoogleScopeFile)
+	}
+	if g.ClientID != "" {
+		if len(g.ClientID) > 200 || strings.ContainsAny(g.ClientID, " \t\r\n/?#&") {
+			add("integrations.google.client_id: not a valid OAuth client id")
+		}
+		if g.ClientSecret == "" {
+			add("integrations.google: client_secret (or client_secret_file) is required with client_id")
+		}
 	}
 }
