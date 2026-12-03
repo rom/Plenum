@@ -125,6 +125,9 @@ type Slide struct {
 	Quadrants []string `json:"quadrants,omitempty" yaml:"quadrants,omitempty"`
 	// Pin: how many pins each participant may place on the image.
 	MaxPins int `json:"max_pins,omitempty" yaml:"max_pins,omitempty"`
+	// MergeWords (word clouds): merge similar entries ("Climate",
+	// "climates") by default; the presenter can toggle it live.
+	MergeWords bool `json:"merge_words,omitempty" yaml:"merge_words,omitempty"`
 }
 
 // Settings controls presentation behaviour and look.

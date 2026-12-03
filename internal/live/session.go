@@ -24,6 +24,10 @@ type State struct {
 	QuizSlide      string              `json:"quiz_slide,omitempty"`
 	QuizStart      int64               `json:"quiz_start,omitempty"`
 	StartedAt      int64               `json:"started_at,omitempty"`
+	// MergeWords overrides a word cloud slide's merge_words setting;
+	// Unmerged lists spellings the presenter split off a merged word.
+	MergeWords map[string]bool     `json:"merge_words,omitempty"`
+	Unmerged   map[string][]string `json:"unmerged,omitempty"`
 }
 
 func (st *State) normalize(slides int) {
@@ -38,6 +42,12 @@ func (st *State) normalize(slides int) {
 	}
 	if st.HiddenWords == nil {
 		st.HiddenWords = map[string][]string{}
+	}
+	if st.MergeWords == nil {
+		st.MergeWords = map[string]bool{}
+	}
+	if st.Unmerged == nil {
+		st.Unmerged = map[string][]string{}
 	}
 }
 
@@ -384,6 +394,7 @@ func (s *Session) results(sl *model.Slide, audience bool) *Results {
 	reveal := (sl.Type != model.Quiz && sl.Type != model.Number) || s.revealedFor(sl)
 	r := tally(sl, s.data(sl.ID), hiddenSet(s.state.HiddenWords[sl.ID]), reveal, audience)
 	s.moderateForm(r, audience)
+	s.groupWords(sl, r, audience)
 	return r
 }
 
