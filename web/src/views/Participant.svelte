@@ -5,9 +5,10 @@
   import { backoffDelay } from '../lib/backoff';
   import { normalizeCode, formatCode } from '../lib/code';
   import { brandingVars, styleString } from '../lib/color';
-  import { LiveStream, type ConnState } from '../lib/sse';
+  import { LiveStream, realtimeOptions, type ConnState } from '../lib/sse';
   import { openQueueStore, Outbox, type QueuedAction } from '../lib/outbox';
-  import { store } from '../lib/storage';
+  import { pickStorage, store } from '../lib/storage';
+  import { loadFrame, saveFrame } from '../lib/framecache';
   import { isInteractive } from '../lib/slides';
   import { END_SURVEY, surveyPath } from '../lib/branching';
   import { teamById } from '../lib/teams';
@@ -61,6 +62,15 @@
 
   loadThemes();
   const headers = () => ({ 'X-Participant': token });
+  // Last frame on the phone: an offline reload shows the question again.
+  const frameKV = pickStorage(() => window.localStorage);
+  let frameSavedAt = 0;
+  function rememberFrame(f: ParticipantFrame) {
+    const now = Date.now();
+    if (now - frameSavedAt < 1000) return;
+    frameSavedAt = now;
+    saveFrame(frameKV, code, f, now);
+  }
   const myVotes = $derived(new Set(mine.votes));
 
   async function join() {
@@ -92,6 +102,8 @@
         return;
       }
       // Network trouble or rate limiting: keep trying with jittered backoff.
+      // Meanwhile show the last known question so answers can be queued.
+      if (!frame) frame = loadFrame<ParticipantFrame>(frameKV, code);
       phase = 'joining';
       retrying = true;
       setTimeout(join, (e as ApiError & { retryAfter?: number }).retryAfter ?? backoffDelay(joinAttempt++));
@@ -114,10 +126,12 @@
     stream?.stop();
     stream = new LiveStream<ParticipantFrame>({
       url: `/api/v1/live/${code}/stream?t=${encodeURIComponent(token)}`,
+      ...realtimeOptions(app.info?.realtime, `/api/v1/live/${code}/ws?t=${encodeURIComponent(token)}`, location, typeof WebSocket !== 'undefined'),
       onFrame: (f) => {
         if (f.type !== 'state') return;
         const prevSlide = frame?.slide?.id;
         frame = f;
+        rememberFrame(f);
         retrying = false;
         if (f.slide && f.slide.id !== prevSlide) {
           editing = null;
@@ -464,7 +478,7 @@
   data-decoration={decorationOf(settings?.theme ?? 'light')}
   style={vars}
 >
-  <header class="phead">
+  <header class="phead" inert={showNick}>
     <div class="pinfo">
       {#if settings?.logo}<img class="plogo" src={settings.logo} alt="" />{:else}<img class="plogo" src="/logo-mark.svg" alt="" />{/if}
       <div class="ptitle">
@@ -491,7 +505,7 @@
   {/if}
 
   {#if settings?.qa_enabled && phase === 'ready' && frame?.active}
-    <div class="tabs" role="tablist" aria-label={frame.title}>
+    <div class="tabs" role="tablist" inert={showNick} aria-label={frame.title}>
       <button role="tab" type="button" aria-selected={tab === 'vote'} onclick={() => (tab = 'vote')}><Icon name="bars" size={18} />{t('part.vote')}</button>
       <button role="tab" type="button" aria-selected={tab === 'qa'} onclick={() => (tab = 'qa')}>
         <Icon name="question" size={18} />{t('part.qa')}
@@ -500,14 +514,14 @@
     </div>
   {/if}
 
-  <main id="main" tabindex="-1" class="pbody">
+  <main id="main" tabindex="-1" class="pbody" inert={showNick}>
     {#if phase === 'invalid'}
       <div class="state"><h1>{t('home.invalid')}</h1><a class="btn primary big" href="/">{t('common.goHome')}</a></div>
     {:else if phase === 'notfound'}
       <div class="state"><div class="tick lock" aria-hidden="true"><Icon name="search" size={40} /></div><h1>{t('home.notFound')}</h1><a class="btn primary big" href="/">{t('common.back')}</a></div>
     {:else if phase === 'error'}
       <div class="state"><h1>{message}</h1><button class="btn primary big" onclick={join}>{t('common.retry')}</button></div>
-    {:else if phase === 'joining' || !frame}
+    {:else if !frame}
       <div class="state" aria-busy="true">
         <span class="spinner big-spin"></span><p>{t('part.joining')}</p>
         {#if queuedAnswers}<p class="muted" role="status">{t('queue.savedCount', { count: queuedAnswers })}</p>{/if}
@@ -601,7 +615,7 @@
   </main>
 
   {#if settings?.reactions && frame?.active && phase === 'ready'}
-    <footer class="reacts" aria-label={t('part.react')}>
+    <footer class="reacts" inert={showNick} aria-label={t('part.react')}>
       {#each reactions as [k, e] (k)}
         <button type="button" aria-label={t('reaction.' + k)} onclick={(ev) => { react(k); (ev.currentTarget as HTMLElement).animate([{ transform: 'scale(1)' }, { transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: 300 }); }}>{e}</button>
       {/each}
@@ -626,7 +640,7 @@
   {/if}
 
   {#if showNick}
-    <div class="nick-overlay" role="dialog" aria-modal="true" aria-labelledby="nick-h" transition:fade>
+    <div class="nick-overlay" role="dialog" aria-modal="true" aria-labelledby="nick-h" tabindex="-1" transition:fade onkeydown={(e) => e.key === 'Escape' && saveNick()}>
       <form class="card nick" onsubmit={saveNick}>
         <h2 id="nick-h">{t('part.nickname')}</h2>
         <p class="muted">{t('part.nicknameHint')}</p>

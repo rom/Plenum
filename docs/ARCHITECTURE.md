@@ -54,7 +54,7 @@ flowchart LR
 | `internal/export` | CSV and a dependency-free XLSX writer, result sheets; results reports (one layout engine drawing PDF and PowerPoint pages, plus Markdown) |
 | `internal/pdf` | Small PDF 1.4 writer: vector shapes, standard Helvetica text (WinAnsi), PNG/JPEG images |
 | `internal/wordgroup` | Deterministic merging of similar words (folding, plural stemming, typo distance) and keyword themes for open text |
-| `internal/convert` | PPTX and outline parsing, question suggestion, theme extraction, recaps |
+| `internal/convert` | PPTX and outline parsing (speaker notes, pictures), question suggestion, theme extraction, recaps, question-file import (CSV, XLSX, Kahoot, Mentimeter), Plenum Markdown |
 | `internal/theme` | 22 colour themes, WCAG contrast checks, CSS generation |
 | `internal/qrcode` | SVG QR codes |
 | `internal/metrics` | Minimal Prometheus registry |
@@ -175,7 +175,19 @@ sequenceDiagram
 * **Reconnection is built in.** `EventSource` reconnects automatically, which matters on conference Wi-Fi.
 * **The client stays light.** There is no socket library or protocol framing. The frame is the state.
 
-A WebSocket transport is on the [roadmap](ROADMAP.md) for environments that need it. The snapshot model works the same over either transport.
+For environments that need it there is an optional **WebSocket transport** (`internal/server/ws.go`, using `github.com/coder/websocket`). It subscribes to the same `live.Subscriber` and writes the same frames, so nothing in the live session knows about it. It is read-only (a data message from the client closes it), checks the `Origin`, limits connections per address, counts towards `server.max_streams`, and pings for keepalive. The client (`web/src/lib/sse.ts`) starts with SSE (or WebSocket when `server.websocket.prefer` is set), switches transport after two failures, sticks to the one that worked, and polls the REST snapshot as a last resort.
+
+## Phone remote
+
+A presenter's phone drives a presentation through a signed link instead of a login (`internal/server/remote.go`). The token binds presentation, user, expiry and a random **remote generation** kept in the persisted live state (`State.RemoteKey`, stripped from frames); revoking rotates it. Each request re-verifies the user and their right to present, then calls the same `Session.Control` as the console, restricted to a non-destructive allow-list, and is audited.
+
+## Projector mode
+
+`internal/theme` derives a boosted variant of every theme (`theme.Boost`: solid background, black/white text, other colours pushed until they meet 7:1 for text and 4.5:1 for graphics) and appends it to `/theme.css` under `[data-projector]`. Tests check every theme against those targets. The big screen sets `data-projector` from `settings.projector_mode` and a text-scale variable from `settings.projector_scale`; `web/src/projector.css` removes decorations and thickens chart strokes.
+
+## Installable app and offline shell
+
+`web/src/sw.ts` is built to `/sw.js` by a small Vite plugin, which also derives the cache version and precache list from the build (policy in `web/src/lib/swpolicy.ts`). The worker precaches the entry page, its hashed assets, the translations, `/theme.css`, the manifest and `offline.html`. Participant pages (`/j/…`) are network-first with the cached shell, then `offline.html`, as fallback; `/assets/*` are cache-first; API calls, streams, WebSockets, media and all presenter/admin pages are never handled, so operators never run stale code. A new build installs a new cache and deletes the old ones. The server serves `/sw.js` with `no-cache` and `Service-Worker-Allowed: /` under the normal CSP (`worker-src 'self'`). Together with the offline answer queue and the last frame kept in `localStorage`, a participant who reloads without network sees the question and their queued answers.
 
 ## Persistence model
 

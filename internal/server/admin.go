@@ -318,6 +318,7 @@ func (s *Server) handleInfo(w http.ResponseWriter, r *http.Request) {
 		"themes": theme.Names(), "fonts": model.Fonts, "frames": model.Frames, "layouts": model.Layouts,
 		"languages": model.Langs, "slide_types": model.SlideTypes, "data_region": s.cfg.Privacy.DataRegion,
 		"mail": s.mailer.enabled, "password_reset": s.passwordResetEnabled(),
+		"realtime": s.realtimeInfo(),
 	})
 }
 

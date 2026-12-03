@@ -472,7 +472,7 @@
         </div>
         <div class="pv {previewMode}">
           {#if previewMode !== 'phone'}
-            <div class="screen-pv" aria-hidden="true">
+            <div class="screen-pv" aria-hidden="true" inert>
               <SlideStage {slide} settings={pres.settings} results={preview} resultsVisible={true} revealed={true} code={pres.code} {publicURL} preview title={pres.title} respondents={preview?.respondents ?? 0} />
             </div>
           {/if}
@@ -748,6 +748,7 @@
             <div class="row">
               <a class="btn sm" href="/api/v1/presentations/{pres.id}/document?format=json" download><Icon name="download" size={16} />{t('editor.exportJSON')}</a>
               <a class="btn sm" href="/api/v1/presentations/{pres.id}/document?format=yaml" download><Icon name="download" size={16} />{t('editor.exportYAML')}</a>
+              <a class="btn sm" href="/api/v1/presentations/{pres.id}/document?format=md" download><Icon name="download" size={16} />{t('editor.exportMarkdown')}</a>
             </div>
           {/if}
         </div>

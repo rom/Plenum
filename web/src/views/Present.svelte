@@ -3,10 +3,11 @@
   import { api } from '../lib/api';
   import { formatCode, joinURL } from '../lib/code';
   import { shortcutFor, shortcutHelp } from '../lib/keys';
+  import { clampScale, stepScale, SCALE_MAX, SCALE_MIN } from '../lib/projector';
   import { isInteractive, typeIcon } from '../lib/slides';
   import { visibleStep } from '../lib/timer';
   import type { Presentation } from '../lib/types';
-  import { app, uiTheme } from '../state/app.svelte';
+  import { app, errorText, toast, uiTheme } from '../state/app.svelte';
   import { t, lang } from '../state/i18n.svelte';
   import { presenterLive } from '../state/presenter.svelte';
   import SlideStage from '../components/SlideStage.svelte';
@@ -101,6 +102,15 @@
       case 'toggle_qa':
         showQA = !showQA;
         break;
+      case 'toggle_projector':
+        live.projector({ enabled: !f?.settings.projector_mode });
+        break;
+      case 'text_bigger':
+        bump(1);
+        break;
+      case 'text_smaller':
+        bump(-1);
+        break;
       case 'help':
         help = !help;
         break;
@@ -111,6 +121,42 @@
         if (a.startsWith('goto:')) act('goto', { index: parseInt(a.slice(5), 10) });
     }
   }
+
+  // Big screen: projector mode and text size, switched live (persisted).
+  const scale = $derived(clampScale(f?.settings.projector_scale));
+  function bump(dir: 1 | -1) {
+    if (f) live.projector({ scale: stepScale(f.settings.projector_scale, dir) });
+  }
+
+  // Phone remote: a signed, expiring link shown as a QR code.
+  let remoteOpen = $state(false);
+  let remote = $state<{ url: string; qr: string; expires_at: number } | null>(null);
+  let remoteBusy = $state(false);
+  async function openRemote() {
+    remoteOpen = true;
+    if (remote && remote.expires_at > Date.now() + 60_000) return;
+    remoteBusy = true;
+    try {
+      remote = await api.post('/api/v1/presentations/' + id + '/remote', {});
+    } catch (e) {
+      toast(errorText(e, t('common.error')), 'error');
+      remoteOpen = false;
+    } finally {
+      remoteBusy = false;
+    }
+  }
+  async function revokeRemote() {
+    if (!confirm(t('remote.revokeConfirm'))) return;
+    try {
+      await api.del('/api/v1/presentations/' + id + '/remote');
+      remote = null;
+      remoteOpen = false;
+      toast(t('remote.revoked'));
+    } catch (e) {
+      toast(errorText(e, t('common.error')), 'error');
+    }
+  }
+  const expiresText = $derived(remote ? new Intl.DateTimeFormat(lang(), { dateStyle: 'medium', timeStyle: 'short' }).format(remote.expires_at) : '');
 
   function moderateQ(qid: string, action: string) {
     if (action === 'delete') act('question_delete', { target: qid });
@@ -142,6 +188,7 @@
     {/if}
     <a class="btn sm ghost" href="/edit/{id}"><Icon name="edit" size={16} />{t('present.edit')}</a>
     <button class="btn sm" onclick={openScreen}><Icon name="screen" size={16} />{t('present.openScreen')}</button>
+    <button class="btn sm ghost" onclick={openRemote}><Icon name="phone" size={16} />{t('remote.open')}</button>
     <button class="btn sm ghost icon" aria-label={t('present.shortcuts')} title={t('present.shortcuts')} onclick={() => (help = true)}><Icon name="keyboard" size={18} /></button>
     {#if st}
       {#if st.active}
@@ -152,6 +199,7 @@
     {/if}
   </header>
 
+  <main id="main" tabindex="-1" class="pmain">
   {#if live.error}
     <div class="center pad"><p class="error-text">{live.error}</p><a class="btn" href="/dashboard">{t('common.back')}</a></div>
   {:else if !f || !st}
@@ -233,6 +281,19 @@
       </section>
 
       <aside class="side">
+        <section class="card bigscreen" aria-labelledby="big-h">
+          <h2 id="big-h">{t('projector.title')}</h2>
+          <button class="btn sm toggle" class:on={f.settings.projector_mode} aria-pressed={!!f.settings.projector_mode} onclick={() => live.projector({ enabled: !f.settings.projector_mode })}>
+            <Icon name="sun" size={16} />{t('projector.mode')}
+          </button>
+          <p class="hint">{t('projector.hint')}</p>
+          <div class="scale" role="group" aria-labelledby="scale-l">
+            <span id="scale-l">{t('projector.textSize')}</span>
+            <button class="btn sm icon" aria-label={t('projector.smaller')} disabled={scale <= SCALE_MIN} onclick={() => bump(-1)}><Icon name="minus" size={16} /></button>
+            <output aria-live="polite">{scale} %</output>
+            <button class="btn sm icon" aria-label={t('projector.bigger')} disabled={scale >= SCALE_MAX} onclick={() => bump(1)}><Icon name="plus" size={16} /></button>
+          </div>
+        </section>
         <section class="card next">
           <h2>{t('present.upNext')}</h2>
           {#if f.next}
@@ -298,7 +359,25 @@
       {/if}
     </div>
   {/if}
+  </main>
 </div>
+
+<Modal bind:open={remoteOpen} title={t('remote.open')}>
+  {#if remoteBusy || !remote}
+    <div class="center"><span class="spinner"></span></div>
+  {:else}
+    <div class="remote-box">
+      <img class="qr" src={remote.qr} alt={t('remote.qrAlt')} width="240" height="240" />
+      <p>{t('remote.scan')}</p>
+      <p class="muted">{t('remote.validUntil', { time: expiresText })}</p>
+      <p class="warn" role="note"><Icon name="shield" size={16} />{t('remote.warning')}</p>
+      <div class="row">
+        <button class="btn sm" onclick={() => navigator.clipboard?.writeText(remote!.url).then(() => toast(t('present.copied')), () => {})}><Icon name="copy" size={16} />{t('remote.copy')}</button>
+        <button class="btn sm danger" onclick={revokeRemote}><Icon name="x" size={16} />{t('remote.revoke')}</button>
+      </div>
+    </div>
+  {/if}
+</Modal>
 
 <Modal bind:open={help} title={t('present.shortcuts')}>
   <dl class="keys">
@@ -307,6 +386,7 @@
 </Modal>
 
 <style>
+  .pmain { display: contents; }
   .present { min-height: 100dvh; background: var(--bg); color: var(--text); }
   .bar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 1rem; background: var(--surface); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
   .ttl { display: flex; align-items: center; gap: 0.7rem; min-width: 0; }
@@ -354,6 +434,16 @@
   .keys { display: grid; grid-template-columns: auto 1fr; gap: 0.5rem 1rem; margin: 0; }
   .keys dd { margin: 0; }
   kbd { font-family: var(--font-mono); background: var(--surface-2); border: 1px solid var(--border); border-bottom-width: 3px; border-radius: 6px; padding: 0.1rem 0.45rem; font-size: 0.85rem; white-space: nowrap; }
+  .bigscreen { display: grid; gap: 0.5rem; }
+  .bigscreen .toggle { justify-self: start; }
+  .scale { display: flex; align-items: center; gap: 0.4rem; font-weight: 650; font-size: 0.9rem; }
+  .scale span { flex: 1; }
+  .scale output { min-width: 3.5em; text-align: center; font-variant-numeric: tabular-nums; font-weight: 800; }
+  .scale .btn { min-width: 44px; min-height: 44px; }
+  .remote-box { display: grid; justify-items: center; gap: 0.6rem; text-align: center; }
+  .remote-box p { margin: 0; }
+  .qr { background: #fff; padding: 10px; border-radius: var(--radius-sm); width: min(240px, 70vw); height: auto; }
+  .warn { display: flex; gap: 0.4rem; align-items: center; font-size: 0.9rem; font-weight: 650; }
   @media (max-width: 1100px) {
     .layout { grid-template-columns: 1fr; grid-template-areas: 'now' 'mod' 'side'; }
   }

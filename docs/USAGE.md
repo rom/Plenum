@@ -13,6 +13,7 @@ Plenum lets you run live polls, word clouds, quizzes, scales, rankings, surveys 
 - [Self-paced surveys](#self-paced-surveys-audience-pace)
 - [Results and export](#results-and-export)
 - [Turning slides into questions, and conversations into slides](#turning-slides-into-questions-and-conversations-into-slides)
+- [Importing questions](#importing-questions) (CSV, Excel, Kahoot, Mentimeter, Markdown)
 - [Templates](#templates)
 - [Branding, themes and layouts](#branding-themes-and-layouts)
 - [Languages](#languages)
@@ -148,11 +149,30 @@ Presenter controls:
 | `F` | Full screen |
 | `Q` | Open the Q&A panel |
 | `T` | Start / pause the voting timer |
+| `C` | Projector mode on / off (high contrast on the big screen) |
+| `+` / `-` | Larger / smaller text on the big screen (80–160 %) |
 | `?` | Show all shortcuts |
 
 Press `?` in the presenter console to see the bindings for your version.
 
 Presentation clickers that send PageUp and PageDown work out of the box.
+
+### Projector mode and text size
+
+Projectors in bright rooms wash out colours. The **Big screen** card in the presenter console has:
+
+* **Projector mode:** the big screen switches to a high-contrast variant of the current theme: a solid white (or, for dark themes, black) background with no gradient, pattern or background image, black (or white) text, muted text and every chart colour darkened or lightened until they meet at least 7:1 (text) and 4.5:1 (charts, buttons) contrast, thicker chart lines and outlined bars. Custom brand colours are ignored while it is on, because they are not contrast-checked.
+* **Text size:** 80–160 % in steps of 10 for all text on the big screen.
+
+Both are saved with the presentation and reach every open big screen at once. On the big screen itself press `C` to toggle projector mode and `+` / `-` to change the text size.
+
+### Phone remote
+
+Click **Phone remote** in the presenter console and scan the QR code with your phone. The phone shows big **Previous / Next** buttons, start/stop, show/hide results, close voting, reveal and restart timer for quizzes, the slide title, your speaker notes, the next slide, the number of participants online, and the audience questions with **Approve**, **Mark answered** and **Hide**. Destructive actions (reset, delete) stay in the console.
+
+* The link is personal: it acts as you, for this one presentation only, and is valid for 12 hours (`auth.remote_ttl`). If your account is disabled or loses the right to present, the link stops working at once.
+* **Revoke all remote links** in the same dialog invalidates every remote link of the presentation immediately (also after a server restart). Create a new one afterwards.
+* The secret part of the link is after `#`, so it never reaches server logs; the phone removes it from the address bar after opening. Every action from the phone is written to the audit log with `"via": "remote"`.
 
 ---
 
@@ -173,6 +193,7 @@ Participant details:
   * An answer that can no longer be accepted is discarded with a short message such as "Your answer was not sent: the question is no longer open." This happens when the presenter has moved on, locked voting or stopped the presentation, when the quiz time ran out, or when the answer was rejected. Saved answers older than 12 hours are discarded too.
   * In private browsing, or when the phone's storage is full, the queue lives only in the open page, and the phone says "Keep this page open until it has been sent."
   * Emoji reactions are best-effort and are not queued.
+* **Install and offline:** Plenum can be installed as an app ("Add to home screen"). After the first visit the phone keeps the participant page itself, so a participant who loses the connection and reloads still sees the last question and the answers waiting on the phone, and can keep answering into the queue. Presenter and admin pages are never served from this offline copy. Without any saved copy the phone shows a short "You are offline" page.
 
 ---
 
@@ -338,6 +359,7 @@ In YAML, give slides an `id` and refer to it:
 * **Paths and teams:** self-paced surveys with skip logic add a *Paths* sheet (the slide numbers each participant visited). Team play adds *Teams* (rank, members, total, average and score per team) and *Team members* (team and points per participant). Participants are pseudonyms here too.
 * **Export Excel (XLSX)** contains four sheets: Summary, Responses, Text answers and Q&A, plus one sheet per form slide and one sheet per content slide with a chart (`Chart 3` holds the data table of slide 3). The CSV export has the same sections. Participants appear only as pseudonyms such as `P-1a2b3c4d`.
 * **Erase results** permanently deletes all participant data of a presentation.
+* The presentation itself (not its results) can be downloaded from the editor's settings as YAML, JSON or [Markdown](#markdown), and imported again with **Import file**.
 * Participant data is also deleted automatically after `privacy.retention_days` (default 180).
 
 ---
@@ -346,7 +368,7 @@ In YAML, give slides an `id` and refer to it:
 
 ### Slides → questions
 
-Upload a PowerPoint `.pptx` file, or paste a Markdown or plain-text outline, in **New → From slides**. Plenum reads each slide's title and bullet points and proposes a question for each:
+Upload a PowerPoint `.pptx` file or a Markdown/plain-text outline (`.md`, `.txt`), or paste an outline, in **Slides → questions** on the dashboard. Plenum reads each slide's title and bullet points and proposes a question for each:
 
 | Slide looks like | Becomes |
 |---|---|
@@ -357,6 +379,26 @@ Upload a PowerPoint `.pptx` file, or paste a Markdown or plain-text outline, in 
 | No bullets | Word cloud ("One word that comes to mind…") or a confidence scale |
 
 You can also include the original slides as content slides, add a Q&A slide, and add a closing "How useful was this session?" rating. Generated questions are phrased in the presentation's language. You review and edit the draft before saving.
+
+From PowerPoint files Plenum also takes:
+
+* **Speaker notes.** They become the notes of the content slide (or of the generated question when you do not keep the original slides), and are shown in the presenter console.
+* **The main picture** of each slide (the largest one). With *Keep the original slides as content slides* it is placed on the content slide and added to your media library. Pictures are checked and re-encoded first: only PNG, JPEG and GIF up to 8192 px per side and 16.7 megapixels are used, metadata such as GPS positions is removed, and vector graphics (SVG, EMF, WMF) are skipped. The preview tells you how many pictures were added and skipped.
+
+Charts, tables, SmartArt, animations and layouts are not converted.
+
+#### Keynote, LibreOffice Impress (ODP) and Google Slides
+
+Plenum reads PowerPoint files only. Export to PowerPoint first; titles, bullet points, speaker notes and pictures come along:
+
+| From | How to export |
+|---|---|
+| **Keynote** (Mac, iPad) | *File → Export To → PowerPoint…* and choose `.pptx`. On iPad: *Share → Export and Send → PowerPoint*. |
+| **LibreOffice Impress** (`.odp`) | *File → Save As…* and choose *PowerPoint 2007–365 (.pptx)*. Or from a terminal: `soffice --headless --convert-to pptx deck.odp`. |
+| **Google Slides** | *File → Download → Microsoft PowerPoint (.pptx)*. |
+| **PDF** | Not supported: a PDF has no slide structure. Paste an outline instead. |
+
+Keynote puts presenter notes into the PowerPoint speaker notes. Use real title placeholders in your slides (not free text boxes) so Plenum can tell titles from bullets.
 
 Outline format:
 
@@ -378,7 +420,127 @@ Outline format:
   * An open question: "What did we miss?"
 * **From a conversation** does the same with a pasted meeting transcript. Speaker names (`Anna: …`) and timestamps (`[00:12:31]`) are ignored.
 
+You can also upload the transcript as a text file (`.txt`, `.md`, `.vtt`, `.srt`).
+
 All analysis runs locally on your server with deterministic heuristics. No text is sent to external AI services.
+
+---
+
+## Importing questions
+
+**Import file** on the dashboard reads four kinds of files. For spreadsheets you first see a preview: the slides that will be created, the rows that were skipped (with row number and reason) and any changes made. Nothing is saved until you click **Create presentation**. Only questions, options and correct answers are imported, never results or participants' answers.
+
+| Format | Files | What becomes what |
+|---|---|---|
+| Plenum document | `.yaml`, `.json`, `.md` | The whole presentation, exactly as exported (see [Markdown](#markdown)) |
+| Questions in CSV or Excel | `.csv`, `.tsv`, `.txt`, `.xlsx` | One row per slide, see [CSV columns](#csv-columns) |
+| Kahoot quiz spreadsheet | `.xlsx`, `.csv` | One quiz question per row, see [Kahoot](#kahoot) |
+| Mentimeter results export | `.xlsx`, `.csv` | Question titles, types and options, see [Mentimeter](#mentimeter) |
+
+Limits: 10 MB per file, 2000 rows, 64 columns, 200 slides and 32 worksheets. Formulas in `.xlsx` files are never run; Plenum uses the value Excel saved with the file.
+
+### CSV columns
+
+The first non-empty row is a header that names the columns. Column names are case-insensitive and may come in any order; unknown columns are reported and ignored. Only `title` is required.
+
+| Column | Aliases | Meaning |
+|---|---|---|
+| `type` | `slide_type`, `question_type`, `kind` | `multiple_choice` (or `poll`, `mc`), `quiz`, `word_cloud`, `open_text` (or `open`), `scale` (or `rating`), `ranking`, `points`, `number`, `qa` (or `q&a`), `content`, `leaderboard`. When empty: options with a correct answer make a quiz, options alone a poll, otherwise an open question. |
+| `title` | `question`, `heading` | The question or slide title |
+| `options` | `answers`, `choices`, `alternatives`, `items`, `statements` | Options separated by `\|` (a backslash before a bar keeps it in the text). For a scale: the statements to rate. |
+| `correct` | `correct_answer(s)`, `right_answer` | Quiz: the correct options by text or number (`1` = first), separated by `\|`. Number questions: the correct value. |
+| `time_limit` | `time`, `seconds`, `timer` | Quiz time limit in seconds (5–300, default 20) |
+| `points` | `score` | Quiz points (default 1000); for `points` slides, the budget to distribute |
+| `body` | `text`, `description` | Text of a content slide, or extra text under a question |
+| `notes` | `speaker_notes` | Presenter notes |
+| `image` | `image_url`, `picture` | An `https://` image link or `/media/<id>` |
+| `multi_select` | `multiple` | `yes`, `true`, `1`, `x` or `ja` allows several choices |
+| `min_label`, `max_label`, `scale_min`, `scale_max` | | Scale labels and range |
+| `min`, `max`, `unit` | | Number questions: range and unit |
+
+Plenum accepts what spreadsheet programs write: comma, semicolon or tab as separator (detected from the header row), quoted fields with separators, quotes (`""`) and line breaks inside, a UTF-8 byte order mark, UTF-16 ("Unicode text") and Windows-1252 (Excel's "CSV (semicolon delimited)" on Nordic Windows). Decimal commas (`12,5`) work in number columns. An `.xlsx` file with the same columns in its first worksheet works too.
+
+```csv
+type;title;options;correct;time_limit
+quiz;Vilken är Sveriges största sjö?;Vänern|Vättern|Mälaren;Vänern;30
+poll;Vilken dag passar bäst?;Måndag|Onsdag|Fredag;;
+word_cloud;Ett ord om hösten;;;
+open_text;Vad ska vi förbättra?;;;
+```
+
+Rows that fail (an unknown type, a correct answer that is not an option, a quiz without a correct answer, a ranking with one item…) are listed with their line number and skipped; the other rows are imported.
+
+### Kahoot
+
+Use Kahoot's public **quiz spreadsheet template** (`KahootQuizTemplate.xlsx`, linked from Kahoot's *Import spreadsheet* dialog). Plenum finds the header row by its texts (*Question*, *Answer 1* … *Answer 4*, *Time limit*, *Correct answer(s)*), so the instruction rows above it, extra answer columns (up to *Answer 8*) and the column order do not matter. Each filled row becomes a quiz question:
+
+* answers keep their numbers, so *Correct answer(s)* `1,3` marks the first and third answers even if *Answer 2* is empty;
+* time limits are kept (Plenum allows 5–300 seconds; other values are adjusted with a warning);
+* an *Image link* column with `https://` links is used as the question image.
+
+The same layout saved as CSV is accepted.
+
+### Mentimeter
+
+Mentimeter does not export a presentation's questions; its **results export** (*Results → Export → Spreadsheet (XLSX)*, paid plans) is the closest thing, and Plenum reads the question data from it. Mentimeter documents the file's tabs (*Participants* and *By Question*) but not the exact cell layout, so this import is **best effort**:
+
+* In the *By Question* tab, Plenum looks for a header row with a *Question title* (or *Question*/*Title*) column and, if present, *Question type* and *Question number* columns. Each row with a title is a question; the text cells to its right are its options (percentages and counts are ignored). Rows without a title continue the previous question, so options listed one per row work too. A question repeated for later sessions is imported once, with the options of all sessions.
+* Without such a tab, only the column headers of the *Participants* tab are used (one open question per column). Participants' answers are never read.
+* Types: multiple choice, word cloud, open ended, scales, ranking, Q&A, 100 points, 2 × 2 grid, guess the number, leaderboard and content slides (heading, paragraph, bullets, quote, image) map to their Plenum counterparts. **Quiz questions become multiple choice** because the export has no correct answers; mark them in the editor. *Pin on image* is skipped because the image is not in the export.
+
+Check the preview and the warnings, and report layouts that do not import well.
+
+### Markdown
+
+Plenum Markdown is a readable text form of a whole presentation. **Export Markdown** in the editor's settings downloads it, and **Import file → Plenum document** reads it back, so you can write or review presentations in any text editor and keep them in version control. Every slide type and every setting survives the round trip.
+
+```markdown
+---
+settings:
+  theme: ocean
+  language: sv
+---
+
+# Kickoff 2027
+
+## Vilken dag passar bäst?
+<!-- type: multiple_choice -->
+<!-- config: {"chart":"donut","id":"s1","option_ids":["a","b","c"]} -->
+
+- Måndag
+- Onsdag
+- Fredag
+
+> Notes: Läs upp alternativen högt.
+
+## Vad är 2 + 2?
+<!-- type: quiz -->
+<!-- config: {"time_limit":20} -->
+
+- [ ] 3
+- [x] 4
+
+## Försäljning
+<!-- type: content -->
+
+Siffror per kvartal.
+
+| | 2026 |
+|---|---|
+| Q1 | 12 |
+| Q2 | 17,5 |
+```
+
+* `# ` is the presentation title; every `## ` heading starts a slide (`##` alone is a slide without a title).
+* The optional front matter between `---` lines holds the presentation [settings](#branding-themes-and-layouts) as YAML (and optionally `title:`); unknown keys are ignored.
+* `<!-- type: … -->` names the slide type. `<!-- config: {…} -->` holds every other field as JSON (ids, time limits, scale ranges, form fields, number and matrix settings, chart type…); it can be left out, and unknown keys are ignored.
+* List items (`-`, `*`, `+` or `1.`) are the options. In a quiz, `[x]` marks correct answers and `[ ]` the others. `- ![label](https://…)` is an option with a picture. On slides without options (content, open text, …) list items become bullet points of the text.
+* A picture alone on a line before the text, `![](https://…)` or `![](/media/…)`, is the slide image.
+* Other lines are the slide text. Start a line with `\` to keep it as text when it would otherwise look like Markdown syntax (the export does this for you).
+* `> ` quote lines are the speaker notes (`Notes:` at the start is optional).
+* A table on a content slide is its [chart](#charts-on-content-slides) data: the header row names the series, each row is a label and its values.
+
+Without a type comment the type is inferred: options with a checked box make a quiz, options under a title ending in "?" a poll, a title ending in "?" alone an open question, anything else a content slide. A document without any `## ` heading is read as a plain outline, like in [Slides → questions](#slides--questions): each `# ` heading (or `---` separator) is a slide, a question with bullets becomes a poll and other slides content.
 
 ---
 

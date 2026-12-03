@@ -8,14 +8,14 @@ See [MVP.md](MVP.md).
 
 ## v0.2 — Polish and pilot feedback
 
-* Accessibility audit by an external party against WCAG 2.1 AA / EN 301 549. Publish an accessibility statement template (*tillgänglighetsredogörelse*).
-* Projector mode: automatic contrast boost and a font-size slider on the big screen.
+* Accessibility audit by an external party against WCAG 2.1 AA / EN 301 549. ~~Publish an accessibility statement template (*tillgänglighetsredogörelse*).~~ **Done:** statement templates in Swedish and English, automated axe-core checks of every view in CI (see [ACCESSIBILITY.md](ACCESSIBILITY.md)). Still open: the external audit.
+* ~~Projector mode: automatic contrast boost and a font-size slider on the big screen.~~ **Done:** a WCAG-checked high-contrast variant of every theme and a 80–160 % text scale, switchable live (see [USAGE.md](USAGE.md#projector-mode-and-text-size)).
 * ~~Everyday editing and presenting: undo/redo in the editor, voting timers on every interactive question type, hidden slides, dashboard folders and tags, charts in the results page and exports.~~ **Done** (see [USAGE](USAGE.md#undo-and-redo-in-the-editor) and [API](API.md#voting-timers)).
-* ~~Offline answer queue for participants in IndexedDB, with a "will send when back online" state.~~ **Done:** a durable offline queue with server-side idempotency keys (see [ARCHITECTURE.md](ARCHITECTURE.md#offline-answer-queue)). Still open: an installable PWA with an offline app shell.
-* WebSocket transport as an option (same snapshot frames) for environments with SSE-hostile proxies.
-* Presenter remote control from a phone, with next/previous and moderation.
-* Better slide conversion: speaker notes from PPTX, image extraction, Keynote and ODP via an export guide.
-* More import formats: CSV of questions, and Mentimeter/Kahoot export files (data only).
+* ~~Offline answer queue for participants in IndexedDB, with a "will send when back online" state.~~ **Done:** a durable offline queue with server-side idempotency keys (see [ARCHITECTURE.md](ARCHITECTURE.md#offline-answer-queue)), and an installable PWA with an offline participant shell (see [ARCHITECTURE.md](ARCHITECTURE.md#installable-app-and-offline-shell)).
+* ~~WebSocket transport as an option (same snapshot frames) for environments with SSE-hostile proxies.~~ **Done:** `server.websocket` (see [API.md](API.md#websocket-transport)).
+* ~~Presenter remote control from a phone, with next/previous and moderation.~~ **Done:** signed, expiring, revocable remote links (see [USAGE.md](USAGE.md#phone-remote)).
+* ~~Better slide conversion: speaker notes from PPTX, image extraction, Keynote and ODP via an export guide.~~ **Done** (see [USAGE.md](USAGE.md#slides--questions)).
+* ~~More import formats: CSV of questions, and Mentimeter/Kahoot export files (data only).~~ **Done**, plus Markdown import and export of whole presentations (see [USAGE.md](USAGE.md#importing-questions)).
 * ~~Skip logic for self-paced surveys.~~ **Done:** per-question rules evaluated and enforced on the server, forward-only jumps, a sentence-style editor and a flow overview (see [USAGE](USAGE.md#skip-logic-branching)).
 * ~~Team play for quizzes.~~ **Done:** 2–12 teams, chosen or auto-balanced, average or sum scoring, a team leaderboard and team columns in exports (see [USAGE](USAGE.md#team-play)).
 

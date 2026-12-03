@@ -36,6 +36,9 @@ type State struct {
 	TimerDeadline  int64  `json:"timer_deadline,omitempty"`
 	TimerRemaining int64  `json:"timer_remaining,omitempty"`
 	TimerExpired   bool   `json:"timer_expired,omitempty"`
+	// RemoteKey is the secret generation of phone remote links; rotating
+	// it revokes every link issued before. Never sent to clients.
+	RemoteKey string `json:"remote_key,omitempty"`
 }
 
 func (st *State) normalize(slides int) {

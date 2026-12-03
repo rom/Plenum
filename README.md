@@ -37,12 +37,13 @@ Plenum is a single Go binary with an embedded Svelte app. It runs on your own se
 * **Presenter control:** next/previous, hide results until you reveal them, lock voting, reset rounds, keyboard shortcuts, speaker notes, next-slide preview.
 * **Editing:** undo and redo, voting timers on every question, hidden slides that next/previous skips, personal folders and tags.
 * **Sharing:** give colleagues viewer, editor or co-owner access. Optional e-mail for forgotten passwords, invitations and share notifications.
+* **Projector mode** (high contrast, larger text), a **phone remote** for the presenter, an installable participant app (PWA), and an optional WebSocket transport.
 * **Three views:** an editor with live phone and big-screen preview, the presenter console, and the participant view.
 * **Real-time engine:** votes are aggregated on the server and broadcast as snapshots every 250 ms over Server-Sent Events. It handles thousands of people voting at once and reconnects automatically on bad Wi-Fi; answers are saved on the phone until the server confirms them, so none are lost when the connection drops.
 * **Anonymous, with double-vote protection:** a signed participant token, one answer per person, and rate limits.
 * **Moderation:** profanity filter for English, Swedish, Norwegian, Danish and Finnish (handles leetspeak and look-alike characters), hide words, pre-moderate text.
 * **Export** to CSV or Excel with chart data, and results reports as PDF, PowerPoint or Markdown (all pseudonymous, safe against formula injection).
-* **Slides → questions:** import PowerPoint (.pptx) or an outline. **Conversations → slides:** recap decks from Q&A, open answers or transcripts. Both run locally, with no AI service.
+* **Slides → questions:** import PowerPoint (.pptx, with speaker notes and pictures), an outline, Markdown, CSV, Excel, Kahoot or Mentimeter files. **Conversations → slides:** recap decks from Q&A, open answers or transcripts. Both run locally, with no AI service.
 * **Branding:** logo, colours, backgrounds, frames, layouts, previews, **39 themes** (light, dark, seasonal and nature themes, plus 17 style themes from *professional* and *executive* to *retro*, *futuristic* and *cinematic*), all checked for WCAG 2.1 AA contrast, and **21 self-hosted fonts** (sans, serif, display, handwriting, monospace and extra-legible).
 * **27 built-in templates:** ready-made decks for all-hands, classrooms, retros, board votes, design crits, incident reviews, trivia nights, galas, hackathons, data-driven reviews, planning workshops and more, each with a matching theme and font.
 * **Languages:** English, svenska, norsk, dansk, suomi.
@@ -99,6 +100,7 @@ Create a presentation (it starts with a question ready to edit) and click **Pres
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Components, data flow, persistence, scaling |
 | [ASR.md](docs/ASR.md) | Architecturally significant requirements |
 | [DESIGN.md](docs/DESIGN.md) | UX principles, visual design, accessibility, positioning |
+| [ACCESSIBILITY.md](docs/ACCESSIBILITY.md) | WCAG 2.1 AA testing and accessibility statement templates |
 | [SECURITY.md](docs/SECURITY.md) | Hardening, authentication, RBAC, privacy and GDPR |
 | [THREATMODEL.md](docs/THREATMODEL.md) | STRIDE threat model and abuse cases |
 | [TESTS.md](docs/TESTS.md) | Test strategy, categories, coverage, load testing |

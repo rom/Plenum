@@ -103,6 +103,7 @@ All fonts are OFL-licensed and self-hosted from `@fontsource` packages. Only the
 * Colour is never the only carrier of meaning. All themes meet the contrast rules above.
 * Language is set via `lang`, both for the UI and for the presentation content.
 * Error messages are specific ("Choose at most 2", "Time is up") and are linked to their fields.
+* Every view is checked with axe-core in CI; conformance target, known limitations and an accessibility statement template are in [ACCESSIBILITY.md](ACCESSIBILITY.md).
 
 ## Internationalisation
 

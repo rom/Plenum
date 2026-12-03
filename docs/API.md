@@ -209,6 +209,10 @@ Archived presentations and unknown codes return `404`.
 
 A Server-Sent Events stream of `ParticipantFrame` snapshots. See [Realtime protocol](#realtime-protocol-sse).
 
+### `GET /api/v1/live/{code}/ws`
+
+The same frames over WebSocket (see [Realtime protocol](#realtime-protocol-sse)). Token as `?t=`. `404` when `server.websocket.enabled` is false.
+
 ### `GET /api/v1/live/{code}/state`
 
 The current `ParticipantFrame`, as a REST fallback for clients that cannot keep a stream open.
@@ -336,6 +340,16 @@ curl -s -H "X-Participant: $TOK" -H 'Content-Type: application/json' -H "Idempot
 * **End:** `event: bye` followed by `data: {}` when the session is unloaded or the presentation is deleted. The client should re-join.
 * **Capacity:** at most `server.max_streams` concurrent streams. Beyond that the server answers `503 busy` with `Retry-After: 5`.
 
+### WebSocket transport
+
+For networks whose proxies buffer or cut SSE, every stream also exists as a WebSocket: `GET /api/v1/live/{code}/ws?t=<token>`, `GET /api/v1/presentations/{id}/live/ws` (session cookie) and `GET /api/v1/remote/ws?t=<remote token>`.
+
+* **Frames:** one text message per frame, exactly the JSON of the SSE `data:` lines (including `{"type":"ping"}`). The end of a session is `{"type":"bye"}` followed by close code `1001`.
+* **Read-only:** clients send nothing; answers still use the `POST` endpoints. Any data message, or one over 512 bytes, closes the socket (`1008` / `1009`).
+* **Keepalive:** the server pings every `server.websocket.ping_interval` (25 s) and drops peers that do not answer.
+* **Checks:** the `Origin` must be this host or `server.public_url` (otherwise `403 csrf`); at most `server.websocket.max_per_ip` sockets per client address (`429`); the sockets count towards `server.max_streams` (`503`). Refusals are counted in `plenum_ws_rejected_total{reason}`.
+* **Discovery:** `GET /api/v1/info` contains `"realtime": {"websocket": true, "prefer": "sse" | "websocket"}`. The web app tries the preferred transport first, switches to the other after two failed attempts, sticks to whichever worked, and falls back to polling the REST snapshot when both fail.
+
 ### `ParticipantFrame` (`type: "state"`)
 
 ```json
@@ -460,14 +474,15 @@ The *Permission* column refers to [RBAC](SECURITY.md#rbac). For per-presentation
 |---|---|---|
 | `GET /api/v1/presentations[?scope=all\|shared][&folder=][&tag=][&q=]` | `presentation.read.own` | Summaries of your presentations. `scope=all` needs `presentation.read.any`. `scope=shared` lists presentations other people shared with you; those items also carry `access` (`viewer`, `editor`, `co-owner`), `owner_email` and `owner_name`. Optional filters: `folder` (one of your folder IDs, or `none` for unfiled), `tag` (normalised like stored tags; invalid → `400`), `q` (title, join code or tag substring). |
 | `POST /api/v1/presentations` | `presentation.create` | `{title?, language?, template?}` → `201 Presentation`. Without a template, creates one starter multiple-choice question. |
-| `POST /api/v1/presentations/import` | `presentation.create` | Body: a presentation document as JSON or YAML (≤ 2 MiB). Slide IDs are regenerated. → `201` |
+| `POST /api/v1/presentations/import[?format=md]` | `presentation.create` | Body: a presentation document as JSON, YAML or [Plenum Markdown](USAGE.md#markdown) (≤ 2 MiB). Markdown is selected by `Content-Type: text/markdown` (or `text/x-markdown`) or `?format=md`; it must be UTF-8 (a BOM is fine). → `201` |
 | `GET /api/v1/presentations/{id}` | read | `Presentation` |
 | `PUT /api/v1/presentations/{id}` | write | `Presentation` fields plus optional `expect_updated_at` (optimistic lock → `409 stale`). Fully normalised and validated. Live sessions pick up changes immediately. |
 | `DELETE /api/v1/presentations/{id}` | delete | Deletes the presentation, all its results and its access list. `204` |
 | `POST /api/v1/presentations/{id}/duplicate` | `presentation.create` + read | `201` with a "Copy of …" title and a new code |
-| `GET /api/v1/presentations/{id}/document[?format=json]` | read | Download as YAML (default) or JSON |
+| `GET /api/v1/presentations/{id}/document[?format=json\|md]` | read | Download as YAML (default), JSON or Markdown (`format=md` or `markdown`, `text/markdown; charset=utf-8`). All three round-trip through import. |
 | `GET /api/v1/templates` | logged in | `[{id, presentation}]`: the built-in templates from `examples/presentations` |
-| `POST /api/v1/convert/slides?language=&title=&include_content=1&qa=0&rating=0` | `presentation.create` | Body: a `.pptx` file (detected by its ZIP signature) or a Markdown/plain-text outline. → `{source:[{title,bullets}], presentation}` (a draft; not saved) |
+| `POST /api/v1/convert/slides?language=&title=&include_content=1&qa=0&rating=0` | `presentation.create` | Body: a `.pptx` file (detected by its ZIP signature, ≤ 50 MiB) or a Markdown/plain-text outline. → `{source:[{title,bullets,notes,image}], presentation, images:{found,stored,skipped}}` (a draft; not saved). Speaker notes become slide notes. With `include_content=1`, each slide's main picture is validated, re-encoded and stored as your media (`media.upload`), then shown on the content slide; see [pictures from PowerPoint](#pictures-from-powerpoint). |
+| `POST /api/v1/convert/questions?format=&language=&title=` | `presentation.create` | Preview an import of a question file (≤ 10 MiB). `format`: `csv`, `kahoot`, `mentimeter` or `markdown`. Body: the raw file (CSV text or `.xlsx`). → `{presentation, errors:[{row,sheet,column,message}], warnings:[…], encoding}` (a draft; nothing is stored). Save it with `POST /presentations/import`. `422 unsupported` when the file cannot be read or yields no questions; see [question files](#question-files). |
 | `POST /api/v1/convert/transcript` | `presentation.create` | `{title, text, language}` → `{themes:[{term,count,example}], presentation}` (draft) |
 | `POST /api/v1/presentations/{id}/recap` | results | Turns this presentation's open answers and Q&A into a recap draft: `{themes, presentation}` |
 | `PUT /api/v1/presentations/{id}/folder` | read | `{folder_id}`: file the presentation in one of **your** folders (`""` unfiles it) → `{folder_id}`. A malformed, unknown or foreign folder is `400 invalid`. |
@@ -569,6 +584,33 @@ A slide of type `content` may carry a presenter-authored chart. It is ignored (d
 
 Validation (`400 invalid` with `field` such as `slides[3].data_chart.series[0].values[2]`): unknown types (case-sensitive), empty labels or names, a values array whose length differs from `labels`, and values (or `y_min`/`y_max`) that are not finite or exceed ±1e15 are rejected. YAML `.nan`/`.inf` are rejected; JSON cannot express them. Text is cleaned like other slide text (control and invisible characters removed, whitespace collapsed, truncated to the limits) and `-0` becomes `0`.
 
+#### Pictures from PowerPoint
+
+A slide's main picture is the largest `p:pic` on the slide whose relationship points to a part under `ppt/media/`. Pictures are only stored when `include_content=1` (they appear on the generated content slides) and are processed like this:
+
+1. read with a bounded reader (≤ 16 MiB per picture, ≤ 96 MiB per file; larger ones are skipped);
+2. decoded only if the header says PNG, JPEG or GIF of at most 8192 px per side and 16.7 megapixels (SVG, EMF/WMF, TIFF and WebP are skipped);
+3. re-encoded (JPEG stays JPEG, PNG and GIF become PNG), which removes EXIF and GPS data, comments and trailing bytes;
+4. checked again by the upload validator and against `media.max_bytes`, then stored once per distinct picture and audited as `media.upload` with `source: pptx`.
+
+Relationship targets that leave the package (`../../`, absolute paths outside `ppt/`, `TargetMode="External"`, URLs), archive entries with unclean names, more than 5000 parts, oversize XML parts and DTD entities are rejected or ignored.
+
+#### Question files
+
+`POST /api/v1/convert/questions` turns spreadsheets into draft slides. Rows that cannot be imported are skipped and listed in `errors` with their row number (CSV line or spreadsheet row), sheet and column; `warnings` describe changes (for example a clamped time limit). Formulas in `.xlsx` files are never evaluated: the value Excel saved is used. The formats are described in [USAGE.md](USAGE.md#importing-questions).
+
+```bash
+curl -b cj -H "X-CSRF-Token: $CSRF" -H 'Content-Type: text/csv' --data-binary @questions.csv \
+     "$B/api/v1/convert/questions?format=csv&language=sv" | jq '{errors, slides: [.presentation.slides[].title]}'
+```
+
+Export and re-import as Markdown:
+
+```bash
+curl -b cj "$B/api/v1/presentations/$ID/document?format=md" -o deck.md
+curl -b cj -H "X-CSRF-Token: $CSRF" -H 'Content-Type: text/markdown' --data-binary @deck.md $B/api/v1/presentations/import
+```
+
 Convert a PowerPoint file to questions:
 
 ```bash
@@ -585,6 +627,10 @@ curl -b cj -H "X-CSRF-Token: $CSRF" --data-binary @deck.pptx \
 | `GET /api/v1/presentations/{id}/live` | present | Current `PresenterFrame` |
 | `GET /api/v1/presentations/{id}/live/stream` | present | SSE stream of `PresenterFrame` |
 | `POST /api/v1/presentations/{id}/live` | present | Send a `Control`. Returns the new `PresenterFrame`. |
+| `GET /api/v1/presentations/{id}/live/ws` | present | WebSocket stream of `PresenterFrame` |
+| `POST /api/v1/presentations/{id}/projector` | present | Big screen display: `{"enabled": bool?, "scale": 80–160?}` (omitted fields keep their value; at least one is required). Saved in `settings.projector_mode` / `settings.projector_scale`, audited as `live.projector`. Returns the new `PresenterFrame`. |
+| `POST /api/v1/presentations/{id}/remote` | present | Create a phone remote link. `201` with `{"url", "token", "expires_at" (ms), "qr" (data: URI of an SVG QR code)}`, `Cache-Control: no-store`. Audited. |
+| `DELETE /api/v1/presentations/{id}/remote` | present | Revoke every remote link of the presentation. `204`. Audited. |
 
 `Control`:
 
@@ -640,6 +686,21 @@ A slide with `hidden: true` is skipped by `next` and `prev` (and by *Up next*), 
 curl -b cj -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' \
      -d '{"action":"next"}' $B/api/v1/presentations/$ID/live
 ```
+
+---
+
+### Phone remote API
+
+A remote link is `<public_url>/remote#<token>`. The token is HMAC-signed (purpose `remote`) and names the presentation, the user who created it, its expiry (`auth.remote_ttl`, default 12 h) and the presentation's current remote generation. Revoking rotates the generation, which is stored with the live state, so revoked links stay dead after a restart. Every request re-checks that the user exists, is enabled and may present the presentation, and that it is not archived; any failure is `401 remote_invalid`.
+
+Send the token in the `X-Remote-Token` header. It carries no ambient credentials, so no CSRF token is needed; cross-origin `POST`s are still refused (`403 csrf`). Only `GET` requests (the event stream) accept it as `?t=`.
+
+| Method & path | Description |
+|---|---|
+| `GET /api/v1/remote` | Current `PresenterFrame` (`Cache-Control: no-store`) |
+| `GET /api/v1/remote/stream?t=` | SSE stream of `PresenterFrame` |
+| `GET /api/v1/remote/ws?t=` | The same over WebSocket |
+| `POST /api/v1/remote/control` | A `Control`, limited to `start`, `stop`, `next`, `prev`, `goto`, `show_results`, `hide_results`, `lock`, `unlock`, `reveal`, `restart_timer` and `question_status` with `visible`, `hidden` or `answered`. Other actions: `403 forbidden` (audited as `remote.denied`). Every action is audited as `live.<action>` with `"via": "remote"`. |
 
 ---
 
@@ -740,6 +801,8 @@ The audit actions are listed in [SECURITY.md](SECURITY.md#audit-trail).
 | `show_join_bar`, `nicknames`, `reactions` | bool | |
 | `language` | string | `en` (default), `sv`, `nb`, `da`, `fi` |
 | `teams` | `TeamSettings` | optional quiz team play (below) |
+| `projector_mode` | bool | big screen uses the high-contrast projector variant of the theme |
+| `projector_scale` | int | big screen text size in percent, 80–160, default 100 |
 
 `PublicSettings` (sent to participants) is the subset `theme, font, background, frame, layout, logo, primary_color, accent_color, pace, results_on_phones, qa_enabled, language, nicknames, reactions`, plus `teams` when team play is enabled.
 

@@ -107,9 +107,22 @@ func Suggest(title string, src []SourceSlide, o SuggestOptions) *model.Presentat
 		if t == "" {
 			continue
 		}
+		// Speaker notes travel with the source slide: onto its content
+		// slide when one is generated, else onto the question.
+		notes := s.Notes
 		if o.IncludeContent {
-			add(model.Slide{Type: model.Content, Title: s.Title, Body: "• " + strings.Join(s.Bullets, "\n• "), Notes: p.contentNote})
+			body := ""
+			if len(s.Bullets) > 0 {
+				body = "• " + strings.Join(s.Bullets, "\n• ")
+			}
+			cn := p.contentNote
+			if notes != "" {
+				cn = notes + "\n\n" + p.contentNote
+			}
+			add(model.Slide{Type: model.Content, Title: s.Title, Body: body, Image: s.Image, Notes: cn})
+			notes = ""
 		}
+		before := len(pr.Slides)
 		n := len(s.Bullets)
 		switch {
 		case strings.HasSuffix(strings.TrimSpace(s.Title), "?") && n >= 2 && n <= 8:
@@ -127,6 +140,9 @@ func Suggest(title string, src []SourceSlide, o SuggestOptions) *model.Presentat
 		default:
 			add(model.Slide{Type: model.Scale, Title: fmt.Sprintf(p.confidence, t),
 				Options: []model.Option{{Label: t}}, ScaleMin: 1, ScaleMax: 5, MinLabel: p.notConfident, MaxLabel: p.veryConfident})
+		}
+		if notes != "" && len(pr.Slides) > before {
+			pr.Slides[len(pr.Slides)-1].Notes = notes
 		}
 	}
 	if o.AddQA {

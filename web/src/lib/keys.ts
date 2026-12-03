@@ -12,6 +12,9 @@ export type ShortcutAction =
   | 'close'
   | 'start_stop'
   | 'toggle_timer'
+  | 'toggle_projector'
+  | 'text_bigger'
+  | 'text_smaller'
   | `goto:${number}`;
 
 export interface KeyLike {
@@ -76,6 +79,15 @@ export function shortcutFor(e: KeyLike): ShortcutAction | null {
     case 't':
     case 'T':
       return 'toggle_timer';
+    case 'c':
+    case 'C':
+      return 'toggle_projector';
+    case '+':
+    case '=':
+      return 'text_bigger';
+    case '-':
+    case '_':
+      return 'text_smaller';
   }
   if (/^[1-9]$/.test(k)) return `goto:${parseInt(k, 10) - 1}`;
   return null;
@@ -92,6 +104,8 @@ export const shortcutHelp: Array<[string, string]> = [
   ['T', 'shortcut.timer'],
   ['F', 'shortcut.fullscreen'],
   ['Q', 'shortcut.qa'],
+  ['C', 'shortcut.projector'],
+  ['+ / −', 'shortcut.textSize'],
   ['1–9', 'shortcut.goto'],
   ['?', 'shortcut.help'],
 ];

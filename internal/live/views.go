@@ -257,6 +257,7 @@ func (s *Session) presenterFrame() *PresenterFrame {
 	}
 	f.State.Rounds, f.State.HiddenWords, f.State.Teams = nil, nil, nil
 	f.State.MergeWords, f.State.Unmerged = nil, nil
+	f.State.RemoteKey = ""
 	f.TeamSizes = s.teamSizes()
 	for i := range s.pres.Slides {
 		sl := &s.pres.Slides[i]

@@ -29,8 +29,9 @@
       <li animate:flip={{ duration: 500 }} class:answered={q.status === 'answered'} class:pending={q.status === 'pending'} class:hidden={q.status === 'hidden'}>
         {#if onvote}
           {@const on = myVotes?.has(q.id) ?? false}
-          <button class="vote" class:on type="button" aria-pressed={on} aria-label="{on ? t('part.removeUpvote') : t('part.upvote')} ({q.votes})" onclick={() => onvote?.(q.id, !on)}>
-            <Icon name="thumbs-up" size={20} /><span>{q.votes}</span>
+          <!-- The visible count is part of the accessible name (WCAG 2.5.3). -->
+          <button class="vote" class:on type="button" aria-pressed={on} onclick={() => onvote?.(q.id, !on)}>
+            <Icon name="thumbs-up" size={20} /><span>{q.votes}</span><span class="sr-only">{on ? t('part.removeUpvote') : t('part.upvote')}</span>
           </button>
         {:else}
           <div class="vote static" aria-label="{q.votes} {t('a11y.votes')}"><Icon name="thumbs-up" size={18} /><span>{q.votes}</span></div>
