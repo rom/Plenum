@@ -353,6 +353,8 @@ export interface Update {
   settings: boolean;
   order: boolean;
   at: number;
+  /** A slide inserted from the presenter console ("Ask follow-up"). */
+  followup?: string;
 }
 
 export interface PresenceFrame {
@@ -396,4 +398,16 @@ export function slideNumber(slides: { id: string }[], id?: string): number {
 /** Whether the user is actively editing: a change within `windowMs`. */
 export function isEditing(lastEditAt: number, now: number, windowMs = 15000): boolean {
   return lastEditAt > 0 && now - lastEditAt < windowMs;
+}
+
+/**
+ * The server document to merge into the editor's undo history. A follow-up
+ * question the user inserted from the presenter console (and that this
+ * copy did not have yet) is left out of the earlier steps, so it becomes
+ * an undo step of its own; everything else, including other people's
+ * inserts, is merged into every step so undo never reverts their work.
+ */
+export function historyRemote(remote: ServerDoc, ownFollowUp: string, localIDs: string[]): { remote: ServerDoc; undoable: boolean } {
+  const undoable = !!ownFollowUp && !localIDs.includes(ownFollowUp) && remote.slides.some((s) => s.id === ownFollowUp);
+  return { remote: undoable ? { ...remote, slides: remote.slides.filter((s) => s.id !== ownFollowUp) } : remote, undoable };
 }

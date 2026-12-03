@@ -3,6 +3,7 @@
   // page and the editor's insert panel. Results are a list of items: with
   // `selectable` each has a checkbox (multi-select), and activating an item
   // calls `onopen` (preview or details).
+  import { untrack } from 'svelte';
   import { api } from '../lib/api';
   import type { CatalogueItem, CatalogueList } from '../lib/types';
   import { catalogueQuery, catalogueSorts, maxDifficulty, pageSize, parseTags, type CatalogueFilter } from '../lib/catalogue';
@@ -18,6 +19,7 @@
     selected = $bindable([]),
     current = '',
     onopen,
+    onstarter,
     list = $bindable(null),
     reload = 0,
     idPrefix = 'cat',
@@ -28,6 +30,7 @@
     selected?: string[];
     current?: string;
     onopen?: (it: CatalogueItem) => void;
+    onstarter?: () => void;
     list?: CatalogueList | null;
     reload?: number;
     idPrefix?: string;
@@ -75,7 +78,9 @@
     const f = filter;
     void reload;
     clearTimeout(timer);
-    timer = setTimeout(() => load(f), list ? 250 : 0);
+    // untrack: reading list here would make every finished load start
+    // the next one (a reload every 250 ms that never settles).
+    timer = setTimeout(() => load(f), untrack(() => list) ? 250 : 0);
     return () => clearTimeout(timer);
   });
 
@@ -84,6 +89,14 @@
     void q, kind, slideType, language, difficulty, status, scope, tags, mine, sort;
     offset = 0;
   });
+
+  // " (n)" after a filter value: how many visible items have it.
+  function count(facet: 'kinds' | 'slide_types' | 'languages', v: string): string {
+    const n = list?.facets?.[facet]?.[v];
+    return n === undefined ? '' : ` (${n})`;
+  }
+
+  const filtered = $derived(!!(q.trim() || kind || slideType || language || difficulty || status || scope || tags.trim() || mine));
 
   function toggle(id: string) {
     selected = selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id];
@@ -99,14 +112,14 @@
     <label class="search"><Icon name="search" size={18} /><span class="sr-only">{t('catalogue.search')}</span><input id="{idPrefix}-q" type="search" bind:value={q} placeholder={t('catalogue.searchHint')} maxlength="200" /></label>
     {#if kinds.length > 1}
       <label class="field"><span>{t('catalogue.kind')}</span>
-        <select bind:value={kind}><option value="">{t('catalogue.any')}</option>{#each kinds as k (k)}<option value={k}>{t('catalogue.kind.' + k)}</option>{/each}</select>
+        <select bind:value={kind}><option value="">{t('catalogue.any')}</option>{#each kinds as k (k)}<option value={k}>{t('catalogue.kind.' + k)}{count('kinds', k)}</option>{/each}</select>
       </label>
     {/if}
     <label class="field"><span>{t('catalogue.slideType')}</span>
-      <select bind:value={slideType}><option value="">{t('catalogue.any')}</option>{#each list?.slide_types ?? [] as st (st)}<option value={st}>{t('type.' + st)}</option>{/each}</select>
+      <select bind:value={slideType}><option value="">{t('catalogue.any')}</option>{#each list?.slide_types ?? [] as st (st)}<option value={st}>{t('type.' + st)}{count('slide_types', st)}</option>{/each}</select>
     </label>
     <label class="field"><span>{t('gallery.language')}</span>
-      <select bind:value={language}><option value="">{t('catalogue.any')}</option>{#each list?.languages ?? [] as l (l)}<option value={l}>{languageNames[l as 'en'] ?? l}</option>{/each}</select>
+      <select bind:value={language}><option value="">{t('catalogue.any')}</option>{#each list?.languages ?? [] as l (l)}<option value={l}>{languageNames[l as 'en'] ?? l}{count('languages', l)}</option>{/each}</select>
     </label>
     <label class="field"><span>{t('catalogue.difficulty')}</span>
       <select bind:value={difficulty}><option value={0}>{t('catalogue.any')}</option>{#each Array.from({ length: maxDifficulty }, (_, i) => i + 1) as d (d)}<option value={d}>{d}</option>{/each}</select>
@@ -154,7 +167,14 @@
           </button>
         </li>
       {:else}
-        <li class="muted empty">{t('catalogue.empty')}</li>
+        <li class="muted empty">
+          {#if filtered}
+            {t('catalogue.emptyFiltered')}
+          {:else}
+            <p>{t('catalogue.emptyAll')}</p>
+            {#if list.can.starter && onstarter}<button class="btn sm primary" type="button" onclick={onstarter}>{t('catalogue.addStarter')}</button>{/if}
+          {/if}
+        </li>
       {/each}
     </ul>
     {#if pages > 1}

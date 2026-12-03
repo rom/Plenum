@@ -248,6 +248,33 @@ func TestParseFollowUps_LogicAndCaps(t *testing.T) {
 	}
 }
 
+func TestFollowUps_LogicFocusAndTypes(t *testing.T) {
+	text := `{"suggestions":[{"type":"word_cloud","title":"One word","rationale":"r"},{"type":"open_text","title":"Why?","rationale":"r"}]}`
+	fs, err := ParseFollowUps(text, "en", "open_text", "multiple_choice")
+	if err != nil || len(fs) != 1 || fs[0].Slide.Type != model.OpenText {
+		t.Fatalf("%+v %v", fs, err)
+	}
+	if _, err := ParseFollowUps(`{"suggestions":[{"type":"word_cloud","title":"x","rationale":""}]}`, "en", "open_text"); !errors.Is(err, ErrInvalidOutput) {
+		t.Fatalf("got %v", err)
+	}
+	// Unknown or duplicate types fall back to the known ones.
+	if got := followUpTypes([]string{"quiz", "open_text", "open_text"}); strings.Join(got, ",") != "open_text" {
+		t.Fatalf("%v", got)
+	}
+	if got := followUpTypes([]string{"quiz"}); len(got) != len(FollowUpTypes) {
+		t.Fatalf("%v", got)
+	}
+	req := FollowUpRequest(FollowUpInput{Title: "Retro", Focus: "Call me at 070-123 45 67 about Pick", Types: []string{"open_text"}, Language: "sv"})
+	user := req.Messages[0].Content
+	if !strings.Contains(user, "Current question: Call me at [phone]") || !strings.Contains(req.System, "follow-up to the question they are showing now") ||
+		strings.Contains(string(req.Schema), "word_cloud") || !strings.Contains(req.System, "Swedish") {
+		t.Fatalf("%s\n%s\n%s", req.System, user, req.Schema)
+	}
+	if plain := FollowUpRequest(FollowUpInput{Title: "Retro"}); strings.Contains(plain.Messages[0].Content, "Current question") || string(plain.Schema) != FollowUpSchema {
+		t.Fatal("unfocused request changed")
+	}
+}
+
 func TestFollowUps_LogicEndToEnd(t *testing.T) {
 	var c capture
 	srv := fakeServer(t, 200, anthropicReply(`{"suggestions":[{"type":"open_text","title":"Why?","rationale":"Dig deeper."}]}`), &c)

@@ -204,6 +204,11 @@ func (s *Server) handleSearchCatalogue(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	facets, err := s.store.Facets(ctx, q)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
 	out := make([]catalogueSummary, 0, len(list))
 	for _, it := range list {
 		out = append(out, s.summarize(c, it, approvedOnly))
@@ -211,10 +216,24 @@ func (s *Server) handleSearchCatalogue(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"items": out, "total": total, "limit": q.Limit, "offset": q.Offset, "approved_only": approvedOnly,
 		"kinds": model.CatalogueKinds, "statuses": model.CatalogueStatuses, "scopes": model.CatalogueScopes,
-		"slide_types": model.SlideTypes, "quiz_kinds": model.QuizKinds, "languages": model.Langs, "categories": TemplateCategories,
+		"slide_types": present(model.SlideTypes, facets.SlideTypes, q.SlideType), "quiz_kinds": model.QuizKinds,
+		"languages": present(model.Langs, facets.Languages, q.Language), "categories": TemplateCategories, "facets": facets,
 		"can": map[string]any{"publish_org": c.actor.PublishOrg, "review": c.actor.Reviewer, "units": c.publishUnits(),
+			"starter":  c.actor.PublishOrg && c.actor.Reviewer,
 			"settings": s.rbac.Can(c.user.Role, auth.PermUsersManage)},
 	})
+}
+
+// present keeps the values of all (in its order) that some visible item
+// has, plus the current filter value so a selection never disappears.
+func present[T ~string](all []T, counts map[string]int, current string) []T {
+	out := []T{}
+	for _, v := range all {
+		if counts[string(v)] > 0 || string(v) == current {
+			out = append(out, v)
+		}
+	}
+	return out
 }
 
 // ---- input ----

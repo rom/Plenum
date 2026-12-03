@@ -10,6 +10,12 @@ All notable changes to Plenum are listed here. The format follows
 Work towards v0.2. Items are added here as each pull request is merged.
 
 ### Added
+- **Ask a follow-up from the presenter console (v0.7):** a small dialog creates an open-text or multiple choice question (2–8 options, several choices allowed or not, answers per participant), inserts it after the current slide and can show it at once with voting open, all without the editor:
+  - an atomic server-side "insert slide after X" (`POST /api/v1/presentations/{id}/live/followup`) that merges with concurrent editor changes instead of saving the whole deck; co-editors see the slide appear live and keep their unsaved edits; a moved current slide is followed, a deleted one puts the question last with a message
+  - idempotent per client request id (double clicks and retries insert once, also after a restart), routed to the owner node in cluster mode, and the running session takes the slide without restarting
+  - needs edit *and* present rights; moderators and viewers cannot insert (negative tests); the phone remote has the same action (`/api/v1/remote/followup`) when its presenter may edit
+  - **Suggest** proposes follow-ups from the current question's results (and Q&A if ticked) through the existing AI privacy rules (`ai/followups?slide=…&qa=1`); suggestions only prefill the form, and AI-assisted inserts are audited as such
+  - the user's own insert is an undo step in their editor; keyboard and screen-reader support with announcements; all five languages
 - **Q&A moderation (v0.7):** a complete moderator tool, during the event and after it:
   - written replies under questions: public answers participants see, or private notes for moderators
   - labels per presentation (fixed palette, each colour ≥ 4.5:1 contrast), assigning questions to a speaker or panelist, filters by label, assignee, status and follow-up, and a speaker view of "my questions" (`/speaker/{id}`)
@@ -203,6 +209,7 @@ Work towards v0.2. Items are added here as each pull request is merged.
 - **Answer latency** (v0.7): with the default `live.durability: durable`, answer requests wait for the database commit, about 10–15 ms more per answer in the load test. Set `live.durability: fast` for the old behaviour, which now says *sent*, not *saved*. SQLite runs with `synchronous=FULL` in durable mode.
 
 ### Fixed
+- **Content catalogue looked empty or broken** (v0.7): the list reloaded itself every 250 ms (its load effect read its own result), so results flickered and filter changes seemed to do nothing; it now loads once per change. Filters offer only the slide types and languages that exist, with item counts, and the empty states say whether filters hide everything or the catalogue is empty. A new installation gets **starter content**: the built-in examples' questions and quiz sets as approved organisation items tagged `starter`, added once (`catalogue.starter_content`, default on; **Add starter content** and `POST /api/v1/catalogue/starter` for administrators). The list response has a new `facets` object with counts by kind, slide type and language.
 - **CSV import** (v0.7): the `explanation` column is now also read for plain choice quizzes, and tags may be separated by `;` or `,` as well as `|`.
 - **CI checkout** (#3, #6): repository checkout works with SHA-256 object IDs, and jobs that start after a PR is merged no longer fail at checkout.
 - **Lost answers after a crash** (v0.7): before, a crash could lose up to about 0.5 s of answers that phones had already shown as registered. After a restart, a session whose saved state is older than its stored answers now adopts the newer round instead of hiding them.

@@ -2,7 +2,9 @@ package ai
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/rom/plenum/internal/model"
@@ -337,6 +339,39 @@ type FollowUpInput struct {
 	Results  []ResultLine
 	Items    []Item
 	Language string
+	// Focus, when set, is the question the presenter is on: suggestions
+	// follow up on that question only ("Ask follow-up" in the console).
+	Focus string
+	// Types limits the suggested question types (default FollowUpTypes).
+	Types []string
+}
+
+// FollowUpTypes are the question types FollowUps may suggest.
+var FollowUpTypes = []string{"multiple_choice", "word_cloud", "open_text", "scale", "ranking"}
+
+// followUpSchema is the JSON Schema of follow-up suggestions of the given
+// types.
+func followUpSchema(types []string) string {
+	enum, _ := json.Marshal(types)
+	return `{"type":"object","additionalProperties":false,"required":["suggestions"],"properties":{"suggestions":{"type":"array","maxItems":5,"items":{"type":"object","additionalProperties":false,"required":["type","title","rationale"],"properties":{"type":{"type":"string","enum":` +
+		string(enum) + `},"title":{"type":"string"},"options":{"type":"array","items":{"type":"string"}},"min_label":{"type":"string"},"max_label":{"type":"string"},"rationale":{"type":"string"}}}}}}`
+}
+
+// followUpTypes returns the allowed subset of types (all when empty).
+func followUpTypes(types []string) []string {
+	if len(types) == 0 {
+		return FollowUpTypes
+	}
+	var out []string
+	for _, t := range types {
+		if slices.Contains(FollowUpTypes, t) && !slices.Contains(out, t) {
+			out = append(out, t)
+		}
+	}
+	if len(out) == 0 {
+		return FollowUpTypes
+	}
+	return out
 }
 
 // FollowUp is a suggested next question.
@@ -346,7 +381,7 @@ type FollowUp struct {
 }
 
 // FollowUpSchema is the JSON Schema of follow-up suggestions.
-const FollowUpSchema = `{"type":"object","additionalProperties":false,"required":["suggestions"],"properties":{"suggestions":{"type":"array","maxItems":5,"items":{"type":"object","additionalProperties":false,"required":["type","title","rationale"],"properties":{"type":{"type":"string","enum":["multiple_choice","word_cloud","open_text","scale","ranking"]},"title":{"type":"string"},"options":{"type":"array","items":{"type":"string"}},"min_label":{"type":"string"},"max_label":{"type":"string"},"rationale":{"type":"string"}}}}}}`
+var FollowUpSchema = followUpSchema(FollowUpTypes)
 
 type rawFollowUp struct {
 	Type      string   `json:"type"`
@@ -363,24 +398,39 @@ func FollowUpRequest(in FollowUpInput) Request {
 	for _, r := range in.Results {
 		res = append(res, ResultLine{Question: textutil.Line(Redact(r.Question), 300), Type: r.Type, Result: textutil.Line(Redact(r.Result), 1200)})
 	}
-	sys := "You help a presenter during a live session. Based on the results so far, suggest 2 to 5 follow-up questions " +
-		"that deepen the discussion, clarify disagreements or check understanding. Each has a type (multiple_choice, word_cloud, open_text, scale, ranking), " +
+	types := followUpTypes(in.Types)
+	schema := followUpSchema(types)
+	task := "Based on the results so far, suggest 2 to 5 follow-up questions that deepen the discussion, clarify disagreements or check understanding. "
+	if in.Focus != "" {
+		task = "The presenter wants to ask a follow-up to the question they are showing now. Based on its results so far, suggest 2 to 5 follow-up questions " +
+			"that dig deeper into this question's answers, clarify disagreements or check understanding. "
+	}
+	sys := "You help a presenter during a live session. " + task +
+		"Each has a type (" + strings.Join(types, ", ") + "), " +
 		"a title, options where the type needs them (2-8 short options; scale options are statements rated 1-5) and a one sentence rationale for the presenter. " +
-		"Be neutral and respectful. Write everything in " + langName(in.Language) + ".\n\nJSON schema:\n" + FollowUpSchema + "\n\n" + injectionRules
-	user := "Session title: " + textutil.Line(Redact(in.Title), 200) + "\nResults so far:\n" +
-		WrapData(map[string]any{"results": res, "answers": in.Items})
-	return Request{System: sys, Messages: []Message{{Role: "user", Content: user}}, Schema: []byte(FollowUpSchema)}
+		"Be neutral and respectful. Write everything in " + langName(in.Language) + ".\n\nJSON schema:\n" + schema + "\n\n" + injectionRules
+	user := "Session title: " + textutil.Line(Redact(in.Title), 200) + "\n"
+	if in.Focus != "" {
+		user += "Current question: " + textutil.Line(Redact(in.Focus), 300) + "\n"
+	}
+	user += "Results so far:\n" + WrapData(map[string]any{"results": res, "answers": in.Items})
+	return Request{System: sys, Messages: []Message{{Role: "user", Content: user}}, Schema: []byte(schema)}
 }
 
 // ParseFollowUps parses and validates follow-up suggestions.
-func ParseFollowUps(text, language string) ([]FollowUp, error) {
+// Only suggestions of the given types are kept (all FollowUpTypes when none
+// are given).
+func ParseFollowUps(text, language string, types ...string) ([]FollowUp, error) {
 	var raw struct {
 		Suggestions []rawFollowUp `json:"suggestions"`
 	}
 	if err := DecodeStrict(text, &raw); err != nil {
 		return nil, err
 	}
-	allowed := map[string]bool{"multiple_choice": true, "word_cloud": true, "open_text": true, "scale": true, "ranking": true}
+	allowed := map[string]bool{}
+	for _, t := range followUpTypes(types) {
+		allowed[t] = true
+	}
 	out := []FollowUp{}
 	for _, r := range raw.Suggestions {
 		if len(out) >= MaxFollowUps {
@@ -422,7 +472,7 @@ func (c *Client) FollowUps(ctx context.Context, in FollowUpInput) ([]FollowUp, M
 	in.Items = prepared
 	var fs []FollowUp
 	m, err := c.Run(ctx, FollowUpRequest(in), func(text string) error {
-		f, err := ParseFollowUps(text, in.Language)
+		f, err := ParseFollowUps(text, in.Language, in.Types...)
 		fs = f
 		return err
 	})
