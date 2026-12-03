@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ask } from '../state/ask.svelte';
   // Result sharing links of a presentation: create, list (who made it,
   // when, expiry, last view, views) and revoke. Revoking takes effect at
   // once. Shown on the results page to people who may share results.
@@ -27,7 +28,7 @@
   load();
 
   async function revoke(l: ResultLink) {
-    if (!confirm(t('rshare.revokeConfirm', { label: l.label }))) return;
+    if (!(await ask(t('rshare.revokeConfirm', { label: l.label }), { danger: true, confirm: t('rshare.revoke') }))) return;
     try {
       await api.del(`${base()}/${l.id}`);
       status = t('rshare.revoked', { label: l.label });

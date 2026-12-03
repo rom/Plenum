@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ask } from '../state/ask.svelte';
   import RetentionCard from '../components/RetentionCard.svelte';
   import { deleteOutcome } from '../lib/compliance';
   import { untrack } from 'svelte';
@@ -49,7 +50,7 @@
     .catch(() => {});
 
   async function erase() {
-    if (!confirm(t('results.eraseConfirm'))) return;
+    if (!(await ask(t('results.eraseConfirm'), { danger: true, confirm: t('results.erase') }))) return;
     try {
       const out = deleteOutcome(await api.del(`/api/v1/presentations/${id}/results`));
       toast(out.kind === 'pending' ? t('approvals.requested') : t('common.saved'));

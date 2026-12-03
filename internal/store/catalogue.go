@@ -880,6 +880,43 @@ func (s *Store) SearchCatalogue(ctx context.Context, q CatalogueQuery) ([]*Catal
 	return out, total, rows.Err()
 }
 
+// CatalogueFacets counts the items the viewer can see by kind, slide type
+// and language, so filters offer only values that find something.
+type CatalogueFacets struct {
+	Kinds      map[string]int `json:"kinds"`
+	SlideTypes map[string]int `json:"slide_types"`
+	Languages  map[string]int `json:"languages"`
+}
+
+// Facets returns the facet counts over everything q's viewer may see
+// (the other filters of q are ignored).
+func (s *Store) Facets(ctx context.Context, q CatalogueQuery) (*CatalogueFacets, error) {
+	var args []any
+	cond := ` WHERE ` + q.visibility(&args)
+	f := &CatalogueFacets{Kinds: map[string]int{}, SlideTypes: map[string]int{}, Languages: map[string]int{}}
+	rows, err := s.query(ctx, `SELECT i.kind, i.slide_type, i.language, COUNT(*) FROM catalogue_items i`+cond+
+		` GROUP BY i.kind, i.slide_type, i.language`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var kind, st, lang string
+		var n int
+		if err := rows.Scan(&kind, &st, &lang, &n); err != nil {
+			return nil, err
+		}
+		f.Kinds[kind] += n
+		if st != "" {
+			f.SlideTypes[st] += n
+		}
+		if lang != "" {
+			f.Languages[lang] += n
+		}
+	}
+	return f, rows.Err()
+}
+
 // ---- usage (provenance) ----
 
 // CatalogueUse records that a slide of a presentation was inserted from
@@ -1035,6 +1072,9 @@ const (
 	// SettingCatalogueApprovedOnly restricts insertion from the catalogue
 	// to approved items ("1") for everybody.
 	SettingCatalogueApprovedOnly = "catalogue.approved_only"
+	// SettingCatalogueStarter records that the starter content was added
+	// (or skipped because the catalogue already had items).
+	SettingCatalogueStarter = "catalogue.starter"
 )
 
 // GetSetting returns a runtime setting ("" when unset).
@@ -1045,6 +1085,21 @@ func (s *Store) GetSetting(ctx context.Context, name string) (string, error) {
 		return "", nil
 	}
 	return v, err
+}
+
+// ClaimSetting stores a runtime setting only if it is not set yet and
+// reports whether this call set it. Nodes that race for the same name see
+// exactly one winner (the primary key decides), so it guards one-off work
+// such as seeding the starter catalogue.
+func (s *Store) ClaimSetting(ctx context.Context, name, value, by string) (bool, error) {
+	_, err := s.exec(ctx, `INSERT INTO app_settings (name,value,updated_by,updated_at) VALUES (?,?,?,?)`, name, value, by, s.ms())
+	if err != nil {
+		if s.d.isUniqueViolation(err) {
+			return false, nil
+		}
+		return false, err
+	}
+	return true, nil
 }
 
 // PutSetting stores a runtime setting.

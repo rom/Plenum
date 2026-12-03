@@ -4,6 +4,7 @@
   import { t } from './state/i18n.svelte';
   import Home from './views/Home.svelte';
   import Participant from './views/Participant.svelte';
+  import ConfirmHost from './components/ConfirmHost.svelte';
 
   loadInfo();
 
@@ -86,6 +87,8 @@
     </div>
   </main>
 {/if}
+
+<ConfirmHost />
 
 <div class="sr-only" aria-live="polite" aria-atomic="true">{app.announce}</div>
 {#if app.toast}

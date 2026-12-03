@@ -275,6 +275,11 @@ sharing:
   # Offer to e-mail people when something is shared with them.
   notify: true
 
+catalogue:
+  # Add the built-in example questions and quiz sets (tagged "starter") as
+  # approved organisation items the first time the catalogue is empty.
+  starter_content: true
+
 ai:
   # Optional AI assistant: question drafts from slides, themes of open
   # answers and Q&A, follow-up suggestions. OFF by default. When it is off

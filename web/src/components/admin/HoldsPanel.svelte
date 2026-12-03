@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { askText } from '../../state/ask.svelte';
   import { api } from '../../lib/api';
   import type { LegalHold } from '../../lib/compliance';
   import type { User } from '../../lib/types';
@@ -35,8 +36,8 @@
     }
   }
   async function release(h: LegalHold) {
-    const reason = prompt(t('holds.releaseReason'));
-    if (!reason?.trim()) return;
+    const reason = await askText(t('holds.releaseReason'), { label: t('common.reason'), confirm: t('holds.release') });
+    if (!reason) return;
     try {
       await api.post(`/api/v1/admin/holds/${h.id}/release`, { reason });
       toast(t('holds.released'));

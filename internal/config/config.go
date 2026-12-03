@@ -42,6 +42,7 @@ type Config struct {
 	Metrics    Metrics    `yaml:"metrics"`
 	Mail       Mail       `yaml:"mail"`
 	Sharing    Sharing    `yaml:"sharing"`
+	Catalogue  Catalogue  `yaml:"catalogue"`
 	AI         AI         `yaml:"ai"`
 	// Integrations: embed links, add-ins and meeting apps.
 	Integrations Integrations `yaml:"integrations"`
@@ -321,6 +322,15 @@ type Mail struct {
 func (m Mail) Enabled() bool { return m.Host != "" }
 
 // Sharing configures per-presentation sharing between operators.
+// Catalogue configures the content catalogue.
+type Catalogue struct {
+	// StarterContent adds example questions and quiz sets (from the
+	// built-in templates, tagged "starter") as approved organisation items
+	// the first time the server starts with an empty catalogue. It runs
+	// once; deleted items do not come back.
+	StarterContent bool `yaml:"starter_content"`
+}
+
 type Sharing struct {
 	// UserSearch controls the colleague picker: "prefix" suggests accounts
 	// whose e-mail or name starts with what was typed (at least 3
@@ -431,12 +441,13 @@ func Default() *Config {
 			DropCapabilities: true,
 			DataDir:          ".",
 		},
-		Logging: Logging{Level: "info", Format: "json"},
-		Metrics: Metrics{Enabled: true},
-		Mail:    Mail{Port: 587, Security: "starttls", Timeout: 15 * time.Second},
-		Sharing: Sharing{UserSearch: "prefix", Notify: true},
-		AI:      defaultAI(),
-		SCIM:    defaultSCIM(),
+		Logging:   Logging{Level: "info", Format: "json"},
+		Metrics:   Metrics{Enabled: true},
+		Mail:      Mail{Port: 587, Security: "starttls", Timeout: 15 * time.Second},
+		Sharing:   Sharing{UserSearch: "prefix", Notify: true},
+		Catalogue: Catalogue{StarterContent: true},
+		AI:        defaultAI(),
+		SCIM:      defaultSCIM(),
 
 		Compliance: defaultCompliance(),
 		Cluster:    defaultCluster(),

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ask } from '../state/ask.svelte';
   import { api } from '../lib/api';
   import { formatDateTime } from '../lib/format';
   import {
@@ -95,7 +96,7 @@
     }
   }
   async function remove(p: LtiPlatform) {
-    if (!confirm(t('lti.admin.confirmDelete', { name: p.name }))) return;
+    if (!(await ask(t('lti.admin.confirmDelete', { name: p.name }), { danger: true }))) return;
     try {
       await api.del('/api/v1/admin/lti/platforms/' + p.id);
       await load();
@@ -104,7 +105,7 @@
     }
   }
   async function rotate() {
-    if (!confirm(t('lti.admin.confirmRotate'))) return;
+    if (!(await ask(t('lti.admin.confirmRotate'), { confirm: t('lti.admin.rotate') }))) return;
     try {
       info = await api.post<LtiToolInfo>('/api/v1/admin/lti/keys/rotate');
       toast(t('lti.admin.rotated'));

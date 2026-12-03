@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ask } from '../state/ask.svelte';
   import { onDestroy } from 'svelte';
   import { api, ApiError } from '../lib/api';
   import { LiveStream, realtimeOptions, type ConnState } from '../lib/sse';
@@ -170,7 +171,7 @@
 
     <div class="tools" role="group" aria-label={t('present.title')}>
       {#if st.active}
-        <button class="btn" type="button" disabled={busy} onclick={() => confirm(t('remote.stopConfirm')) && act('stop')}><Icon name="stop" />{t('present.stop')}</button>
+        <button class="btn" type="button" disabled={busy} onclick={async () => (await ask(t('remote.stopConfirm'), { confirm: t('present.stop') })) && act('stop')}><Icon name="stop" />{t('present.stop')}</button>
       {:else}
         <button class="btn primary" type="button" disabled={busy} onclick={() => act('start')}><Icon name="play" />{t('present.start')}</button>
       {/if}

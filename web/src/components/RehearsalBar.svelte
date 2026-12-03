@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ask } from '../state/ask.svelte';
   import { untrack } from 'svelte';
   import { api } from '../lib/api';
   import { barWidth, busiestSlides, duration, runBase, shownSlides, skillKey, SPEEDS, type RehearsalSummary } from '../lib/rehearsal';
@@ -40,7 +41,7 @@
   }
 
   async function end() {
-    if (ending || !confirm(t('rehearsal.endConfirm'))) return;
+    if (ending || !(await ask(t('rehearsal.endConfirm'), { danger: true, confirm: t('rehearsal.end') }))) return;
     ending = true;
     try {
       summary = await api.del<RehearsalSummary>(runBase(view.id));

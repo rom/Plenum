@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ask } from '../state/ask.svelte';
   // Moderator list of Q&A questions: approve, hide, mark answered, delete,
   // written replies (public answers or private notes), labels, assignment
   // to a speaker, follow-up status, and merging duplicates. Used by the
@@ -97,8 +98,8 @@
     run('labels', { target: q.id, labels: on ? [...cur, id] : cur.filter((x) => x !== id) });
   }
 
-  function del(q: QuestionView) {
-    if (confirm(t('qa.confirmDelete'))) run('delete', { target: q.id }, t('qa.deleted'));
+  async function del(q: QuestionView) {
+    if (await ask(t('qa.confirmDelete'), { danger: true })) run('delete', { target: q.id }, t('qa.deleted'));
   }
 </script>
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ask } from '../state/ask.svelte';
   import { api, ApiError } from '../lib/api';
   import { displayURL, formatCode, normalizeCode } from '../lib/code';
   import type { JoinInfo } from '../lib/types';
@@ -68,7 +69,7 @@
   }
 
   async function rotate() {
-    if (!confirm(t('joincode.rotateConfirm'))) return;
+    if (!(await ask(t('joincode.rotateConfirm'), { confirm: t('joincode.rotate') }))) return;
     busy = true;
     try {
       done(await api.post<JoinInfo>(`/api/v1/presentations/${presId}/join/qr`, {}));

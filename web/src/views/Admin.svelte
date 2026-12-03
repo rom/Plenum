@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ask } from '../state/ask.svelte';
   import { api } from '../lib/api';
   import type { AuditEvent, User, UnitsView } from '../lib/types';
   import { unitOptions } from '../lib/org';
@@ -92,7 +93,7 @@
     }
   }
   async function resetMFA(u: User) {
-    if (!confirm(t('common.confirm'))) return;
+    if (!(await ask(t('admin.resetMfaConfirm', { email: u.email }), { confirm: t('admin.resetMfa') }))) return;
     await api.post('/api/v1/admin/users/' + u.id + '/reset-mfa').catch((err) => toast(errorText(err, t('common.error')), 'error'));
     loadUsers();
   }
@@ -105,7 +106,7 @@
     }
   }
   async function remove(u: User) {
-    if (!confirm(t('admin.confirmDeleteUser', { email: u.email }))) return;
+    if (!(await ask(t('admin.confirmDeleteUser', { email: u.email }), { danger: true }))) return;
     try {
       const out = deleteOutcome(await api.del('/api/v1/admin/users/' + u.id));
       if (out.kind === 'pending') toast(t('approvals.requested'));

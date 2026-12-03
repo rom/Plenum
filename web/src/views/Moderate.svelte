@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ask } from '../state/ask.svelte';
   // Q&A moderator view (/moderate/:id) and speaker view (/speaker/:id,
   // "my questions"). Works with the moderator share role: it uses only the
   // Q&A moderation endpoints, never the presenter controls.
@@ -67,8 +68,8 @@
   function renameLabel(l: LabelView, name: string) {
     if (name.trim() && name !== l.name) live.qa('label_update', { label: l.id, name });
   }
-  function deleteLabel(l: LabelView) {
-    if (confirm(t('qa.confirmDeleteLabel', { name: l.name }))) live.qa('label_delete', { label: l.id });
+  async function deleteLabel(l: LabelView) {
+    if (await ask(t('qa.confirmDeleteLabel', { name: l.name }), { danger: true })) live.qa('label_delete', { label: l.id });
   }
 </script>
 

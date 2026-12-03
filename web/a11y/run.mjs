@@ -288,6 +288,20 @@ async function main() {
         await page.keyboard.press('Escape');
         await page.waitForSelector('dialog[open]', { state: 'detached' }).catch(() => {});
       }
+      // Questions such as "Delete presentation?" use the app's own dialog,
+      // never the browser's unthemed confirm(); focus starts on Cancel for
+      // destructive actions and Escape keeps the presentation.
+      const native = [];
+      page.on('dialog', (d) => { native.push(d.message()); d.dismiss().catch(() => {}); });
+      await page.locator('.pcard button[aria-label^="Delete:"]').first().click();
+      await page.waitForSelector('dialog[open] #ask-title');
+      if (native.length) throw new Error('browser dialog shown: ' + native.join(' | '));
+      const focused = await page.evaluate(() => document.activeElement?.textContent?.trim());
+      if (focused !== 'Cancel') throw new Error('confirm dialog: focus is on ' + JSON.stringify(focused) + ', not Cancel');
+      await check(page, 'dashboard: delete confirmation dialog');
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('dialog[open]', { state: 'detached' });
+      await page.waitForSelector('.pcard');
 
       await page.goto(srv.url + '/edit/' + pres.id);
       await page.waitForSelector('main');
@@ -340,8 +354,18 @@ async function main() {
 
       // The catalogue page: list, details with review and statistics,
       // the import dialog.
+      // The list loads once and then stays put (it used to reload itself
+      // every 250 ms because the load effect read its own result).
+      let listLoads = 0;
+      const countLoads = (r) => { if (/\/api\/v1\/catalogue\?/.test(r.url())) listLoads++; };
+      page.on('request', countLoads);
       await page.goto(srv.url + '/catalogue');
       await page.waitForSelector('.results .item');
+      await page.waitForTimeout(1500);
+      page.off('request', countLoads);
+      if (listLoads > 2) throw new Error(`catalogue list loaded ${listLoads} times without any change`);
+      // CI runs this setup once per theme on the same server, so the dark
+      // pass sees each catalogue item twice; either copy will do.
       await check(page, 'catalogue', { settle: 600 });
       await page.locator('.results .item .open', { hasText: 'The sun is a star.' }).first().click();
       await page.waitForSelector('.review textarea');
@@ -739,9 +763,12 @@ async function main() {
       await page.getByRole('button', { name: 'Pause audience' }).click();
       await page.waitForSelector('button:has-text("Resume audience")');
       await check(page, 'rehearsal: audience paused', { settle: 400 });
-      page.once('dialog', (d) => d.accept());
       await page.getByRole('button', { name: 'End rehearsal' }).click();
+      await page.waitForSelector('dialog[open] #ask-title');
+      await check(page, 'rehearsal: end confirmation', { settle: 300 });
+      await page.locator('dialog[open]:has(#ask-title)').getByRole('button', { name: 'End rehearsal' }).click();
       await page.waitForSelector('dialog[open] table');
+      if (native.length) throw new Error('browser dialog shown: ' + native.join(' | '));
       await check(page, 'rehearsal: summary', { settle: 400 });
       await page.locator('dialog[open]').getByRole('button', { name: 'Done' }).click();
       await page.waitForURL(/\/dashboard/);

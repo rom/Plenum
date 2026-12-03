@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ask } from '../state/ask.svelte';
   // The content catalogue: reusable questions, slides, quiz sets and
   // templates. Search and filter, preview, review (draft → review →
   // approved → retired), per-question statistics, import and export.
@@ -43,6 +44,19 @@
     if (list?.can.settings && approvedOnly === null) approvedOnly = list.approved_only;
   });
 
+  async function addStarter() {
+    busy = true;
+    try {
+      const r = await api.post<{ added: number }>('/api/v1/catalogue/starter', {});
+      toast(t('catalogue.starterAdded', { n: r.added }));
+      reload++;
+    } catch (e) {
+      toast(errorText(e, t('common.error')), 'error');
+    } finally {
+      busy = false;
+    }
+  }
+
   async function open(it: CatalogueItem | string) {
     const id = typeof it === 'string' ? it : it.id;
     const n = ++seq;
@@ -67,7 +81,7 @@
       document.getElementById('cat-note')?.focus();
       return;
     }
-    if (action === 'retire' && !confirm(t('catalogue.retireConfirm', { title: detail.item.title }))) return;
+    if (action === 'retire' && !(await ask(t('catalogue.retireConfirm', { title: detail.item.title }), { danger: true, confirm: t('catalogue.action.retire') }))) return;
     busy = true;
     try {
       await api.post('/api/v1/catalogue/' + detail.item.id + '/status', { action, version: detail.item.version, note });
@@ -82,7 +96,7 @@
   }
 
   async function remove() {
-    if (!detail || !confirm(t('catalogue.deleteConfirm', { title: detail.item.title }))) return;
+    if (!detail || !(await ask(t('catalogue.deleteConfirm', { title: detail.item.title }), { danger: true }))) return;
     try {
       await api.del('/api/v1/catalogue/' + detail.item.id);
       toast(t('catalogue.deleted'));
@@ -201,7 +215,7 @@
   <div class="split">
     <section aria-labelledby="cat-results">
       <h2 id="cat-results" class="sr-only">{t('catalogue.results')}</h2>
-      <CatalogueBrowser selectable bind:selected bind:list {reload} current={item?.id ?? ''} onopen={open} />
+      <CatalogueBrowser selectable bind:selected bind:list {reload} current={item?.id ?? ''} onopen={open} onstarter={addStarter} />
     </section>
 
     <section class="detail card" aria-labelledby="cat-detail-title" aria-live="polite">

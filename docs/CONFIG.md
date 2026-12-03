@@ -445,6 +445,12 @@ E-mails are plain text with a simple HTML alternative, in the user's language (E
 | `user_search` | string | `prefix` | How the share dialog finds colleagues. `prefix`: suggestions for e-mail addresses or names that start with what was typed (at least 3 characters, at most 8 suggestions). `exact`: only a complete e-mail address finds a colleague. See [SECURITY.md](SECURITY.md#sharing-presentations) for the enumeration trade-off. |
 | `notify` | bool | `true` | Offer to e-mail people when a presentation is shared with them (needs `mail`). The sharer can untick it per share. |
 
+## `catalogue`
+
+| Key | Type | Default | Validation / notes |
+|---|---|---|---|
+| `starter_content` | bool | `true` | The first time the server starts with an empty [content catalogue](USAGE.md#content-catalogue) and an administrator account, it adds the questions and quiz sets of the built-in example presentations as approved organisation items tagged `starter` (owned by the first administrator, audited as `catalogue.starter`). It runs once, on one node only: deleted starter items do not come back, and a catalogue that already has items is left alone. Administrators can add the starter content later from the empty catalogue page (`POST /api/v1/catalogue/starter`, which skips items already there). `false` never adds it automatically. |
+
 ## `ai`
 
 The optional AI assistant drafts questions from slides or outlines, groups open answers and Q&A into themes with representative quotes, and suggests follow-up questions ([USAGE](USAGE.md#ai-assistant-optional)). **It is off by default.** When it is off, when a presentation opts out, when the caller is over the limit or when every provider fails, Plenum answers with its deterministic built-in features instead and says so. Read the [DPIA notes](SECURITY.md#ai-features-and-dpia-notes) before you enable it.

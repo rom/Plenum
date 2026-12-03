@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ask } from '../state/ask.svelte';
   import { onDestroy, untrack } from 'svelte';
   import { api } from '../lib/api';
   import { formatCode, joinURL } from '../lib/code';
@@ -183,7 +184,7 @@
     }
   }
   async function revokeRemote() {
-    if (!confirm(t('remote.revokeConfirm'))) return;
+    if (!(await ask(t('remote.revokeConfirm'), { danger: true, confirm: t('remote.revoke') }))) return;
     try {
       await api.del('/api/v1/presentations/' + id + '/remote');
       remote = null;
@@ -334,7 +335,7 @@
             {#if (slide.type === 'number' || slide.type === 'slider') && slide.correct_value !== undefined && !st.revealed}
               <button class="btn" onclick={() => act('reveal')}><Icon name="sparkles" />{t('present.reveal')}</button>
             {/if}
-            <button class="btn danger" onclick={() => confirm(t('present.resetConfirm')) && act('reset')}><Icon name="reset" />{t('present.reset')}</button>
+            <button class="btn danger" onclick={async () => (await ask(t('present.resetConfirm'), { danger: true, confirm: t('present.reset') })) && act('reset')}><Icon name="reset" />{t('present.reset')}</button>
           {/if}
           {#if f.video && st.active}
             <VideoControls view={f.video} serverTime={f.server_time} {act} />
