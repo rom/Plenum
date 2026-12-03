@@ -1,0 +1,335 @@
+#!/usr/bin/env node
+// Automated accessibility check: starts a real Plenum server with the built
+// web app, drives it with Playwright (Chromium) and runs axe-core against
+// every main view — join, login, dashboard (with its dialogs), editor,
+// presenter, big screen, results, account, admin, and the participant view
+// for every answer type. Violations of WCAG 2.0/2.1 A and AA rules with
+// impact "serious" or "critical" fail the run; "moderate" and "minor" ones
+// are reported as warnings.
+//
+//   npm run a11y                     build the app and the server, then check
+//   PLENUM_URL=http://host:port \
+//   PLENUM_EMAIL=… PLENUM_PASSWORD=… node a11y/run.mjs   check a running server
+//
+// Options (environment): PLENUM_BIN (use this server binary instead of
+// building one), A11Y_THEME=dark (also check the dark UI theme),
+// A11Y_FAIL_ON=moderate (stricter threshold), A11Y_REPORT=file.json.
+
+import { spawn, spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+
+const require = createRequire(import.meta.url);
+const axeSource = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
+const here = dirname(fileURLToPath(import.meta.url));
+const repo = resolve(here, '..', '..');
+const impacts = ['minor', 'moderate', 'serious', 'critical'];
+const failFrom = impacts.indexOf(process.env.A11Y_FAIL_ON || 'serious');
+const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
+
+function freePort() {
+  return new Promise((ok, fail) => {
+    const s = createServer();
+    s.listen(0, '127.0.0.1', () => {
+      const { port } = s.address();
+      s.close(() => ok(port));
+    });
+    s.on('error', fail);
+  });
+}
+
+async function startServer() {
+  if (process.env.PLENUM_URL) {
+    return { url: process.env.PLENUM_URL.replace(/\/$/, ''), email: process.env.PLENUM_EMAIL, password: process.env.PLENUM_PASSWORD, stop: () => {} };
+  }
+  const dir = mkdtempSync(join(tmpdir(), 'plenum-a11y-'));
+  let bin = process.env.PLENUM_BIN;
+  if (!bin) {
+    bin = join(dir, 'plenum');
+    const b = spawnSync('go', ['build', '-o', bin, './cmd/plenum'], { cwd: repo, stdio: 'inherit', env: { ...process.env, CGO_ENABLED: '0' } });
+    if (b.status !== 0) throw new Error('go build failed');
+  }
+  const port = await freePort();
+  const url = `http://127.0.0.1:${port}`;
+  const email = 'a11y@example.org';
+  const password = 'an accessible passphrase';
+  const cfg = join(dir, 'a11y.yaml');
+  writeFileSync(
+    cfg,
+    [
+      'server:',
+      `  listen: 127.0.0.1:${port}`,
+      `  public_url: ${url}`,
+      'database:',
+      '  driver: sqlite',
+      `  dsn: file:${join(dir, 'a11y.db')}`,
+      'auth:',
+      '  cookie_secure: false',
+      '  require_mfa_roles: []',
+      '  bootstrap_admin:',
+      `    email: ${email}`,
+      `    password: ${password}`,
+      'rate_limit:',
+      '  enabled: false',
+      'hardening:',
+      `  data_dir: ${dir}`,
+      '  landlock: "off"',
+      '  seccomp: "off"',
+      'logging:',
+      '  level: warn',
+      '',
+    ].join('\n'),
+  );
+  const proc = spawn(bin, ['serve', '-config', cfg], { stdio: ['ignore', 'inherit', 'inherit'] });
+  for (let i = 0; i < 100; i++) {
+    try {
+      const r = await fetch(url + '/readyz');
+      if (r.ok) break;
+    } catch {
+      /* not up yet */
+    }
+    if (proc.exitCode !== null) throw new Error('server exited early');
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  return {
+    url,
+    email,
+    password,
+    stop: () => {
+      proc.kill('SIGTERM');
+      rmSync(dir, { recursive: true, force: true });
+    },
+  };
+}
+
+// A 64×40 PNG for the pin-on-image slide.
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAEAAAAAoCAIAAADBrGu+AAAAPklEQVR42u3PQQkAAAgEsOufzBCGMIIZfAqDFViq57UICAgICAgICAgICAgICAgICAgICAgICAgICAgICFws9ljJeLwLvlgAAAAASUVORK5CYII=',
+  'base64',
+);
+
+const results = [];
+
+async function check(page, name, opts = {}) {
+  await page.waitForTimeout(opts.settle ?? 400);
+  if (!(await page.evaluate(() => typeof window.axe !== 'undefined'))) await page.addScriptTag({ content: axeSource });
+  const r = await page.evaluate(
+    async ([t, include]) => {
+      const res = await window.axe.run(include ? { include: [include] } : document, { runOnly: { type: 'tag', values: t }, resultTypes: ['violations'] });
+      return res.violations.map((v) => ({ id: v.id, impact: v.impact, help: v.help, helpUrl: v.helpUrl, nodes: v.nodes.slice(0, 5).map((n) => ({ target: n.target.join(' '), summary: n.failureSummary })) }));
+    },
+    [tags, opts.include ?? null],
+  );
+  results.push({ page: name, url: page.url(), violations: r });
+  if (process.env.A11Y_SCREENSHOTS) {
+    const file = `${String(results.length).padStart(2, '0')}-${name.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.png`;
+    await page.screenshot({ path: join(process.env.A11Y_SCREENSHOTS, file) }).catch(() => {});
+  }
+  const bad = r.filter((v) => impacts.indexOf(v.impact) >= failFrom);
+  const mark = bad.length ? 'FAIL' : r.length ? 'warn' : 'ok  ';
+  console.log(`${mark} ${name}${r.length ? ` — ${r.map((v) => `${v.id} (${v.impact})`).join(', ')}` : ''}`);
+  for (const v of r) {
+    for (const n of v.nodes) console.log(`       ${v.id}: ${n.target}\n         ${n.summary?.split('\n').join('\n         ')}`);
+  }
+}
+
+async function api(ctx, url, method, path, body, raw) {
+  const me = await ctx.request.get(url + '/api/v1/auth/me');
+  const csrf = (await me.json()).csrf;
+  const headers = { 'X-CSRF-Token': csrf, Origin: url };
+  const res = await ctx.request.fetch(url + path, raw ? { method, headers: { ...headers, 'Content-Type': 'image/png' }, data: raw } : { method, headers, data: body });
+  if (!res.ok()) throw new Error(`${method} ${path}: ${res.status()} ${await res.text()}`);
+  return res.status() === 204 ? null : res.json();
+}
+
+function deck(image) {
+  const opt = (...l) => l.map((label, i) => ({ id: 'o' + i, label }));
+  return {
+    title: 'Accessibility check',
+    settings: { qa_enabled: true, reactions: true, results_on_phones: true, nicknames: true },
+    slides: [
+      { type: 'content', title: 'Welcome', body: 'A content slide with **body** text.' },
+      { type: 'multiple_choice', title: 'Which day suits you?', options: opt('Monday', 'Wednesday', 'Friday') },
+      { type: 'multiple_choice', title: 'Pick up to two', options: opt('Coffee', 'Tea', 'Water'), multi_select: true, max_choices: 2 },
+      { type: 'word_cloud', title: 'One word about autumn' },
+      { type: 'open_text', title: 'What should we change?' },
+      { type: 'scale', title: 'How satisfied are you?', options: opt('Food', 'Venue'), min_label: 'Not at all', max_label: 'Very' },
+      { type: 'ranking', title: 'Rank these', options: opt('Speed', 'Quality', 'Cost') },
+      { type: 'points', title: 'Distribute 100 points', options: opt('School', 'Care', 'Roads') },
+      { type: 'number', title: 'Guess the number', min_value: 0, max_value: 100, unit: 'kg' },
+      { type: 'matrix', title: 'Place the ideas', options: opt('Idea A', 'Idea B'), x_label: 'Effort', y_label: 'Impact' },
+      { type: 'pin', title: 'Where are you?', image },
+      {
+        type: 'form',
+        title: 'Sign up',
+        fields: [
+          { label: 'Name', kind: 'short_text', required: true },
+          { label: 'E-mail', kind: 'email' },
+          { label: 'Choice', kind: 'single_choice', options: opt('Yes', 'No') },
+          { label: 'Several', kind: 'multi_choice', options: opt('A', 'B') },
+          { label: 'Agree', kind: 'checkbox' },
+          { label: 'Date', kind: 'date' },
+          { label: 'Rating', kind: 'rating' },
+          { label: 'Age', kind: 'number' },
+          { label: 'Comments', kind: 'long_text' },
+        ],
+      },
+      { type: 'quiz', title: 'What is 2 + 2?', options: opt('3', '4', '5'), correct: ['o1'] },
+      { type: 'leaderboard', title: '' },
+      { type: 'qa', title: 'Questions' },
+    ],
+  };
+}
+
+async function main() {
+  const srv = await startServer();
+  const browser = await chromium.launch();
+  let failed = false;
+  try {
+    const themes = process.env.A11Y_THEME === 'dark' ? ['light', 'dark'] : ['light'];
+    for (const theme of themes) {
+      console.log(`\n== ${theme} theme`);
+      const ctxOpts = { bypassCSP: true, reducedMotion: 'reduce', colorScheme: theme, viewport: { width: 1280, height: 900 } };
+      const op = await browser.newContext(ctxOpts);
+      const page = await op.newPage();
+      page.on('pageerror', (e) => console.log('   page error:', e.message));
+
+      await page.goto(srv.url + '/');
+      await page.waitForSelector('#code');
+      await check(page, 'join (home)');
+      await page.fill('#code', '1');
+      await page.press('#code', 'Enter');
+      await check(page, 'join (invalid code error)');
+
+      await page.goto(srv.url + '/login');
+      await page.waitForSelector('input[type=email], input[type=password]');
+      await check(page, 'login');
+      await page.fill('input[type=email]', srv.email);
+      await page.fill('input[type=password]', srv.password);
+      await page.press('input[type=password]', 'Enter');
+      await page.waitForURL(/dashboard/);
+
+      const media = await api(op, srv.url, 'POST', '/api/v1/media', null, PNG);
+      const pres = await api(op, srv.url, 'POST', '/api/v1/presentations/import', deck(media.url));
+
+      await page.goto(srv.url + '/dashboard');
+      await page.waitForSelector('.pcard');
+      await check(page, 'dashboard');
+      for (const [tile, name] of [
+        [3, 'dashboard: slides → questions dialog'],
+        [5, 'dashboard: import dialog'],
+        [2, 'dashboard: templates dialog'],
+      ]) {
+        await page.click(`.create .tile:nth-child(${tile})`);
+        await page.waitForSelector('dialog[open]');
+        await check(page, name);
+        await page.keyboard.press('Escape');
+        await page.waitForSelector('dialog[open]', { state: 'detached' }).catch(() => {});
+      }
+
+      await page.goto(srv.url + '/edit/' + pres.id);
+      await page.waitForSelector('main');
+      await check(page, 'editor', { settle: 800 });
+      for (const label of ['Which day suits you?', 'Sign up', 'What is 2 + 2?']) {
+        const item = page.getByText(label, { exact: true }).first();
+        if (await item.count()) {
+          await item.click().catch(() => {});
+          await check(page, `editor: ${label}`);
+        }
+      }
+
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'start' });
+      await page.goto(srv.url + '/present/' + pres.id);
+      await page.waitForSelector('main');
+      await check(page, 'presenter', { settle: 800 });
+
+      const participant = await browser.newContext({ ...ctxOpts, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+      const phone = await participant.newPage();
+      phone.on('pageerror', (e) => console.log('   page error:', e.message));
+      await phone.goto(srv.url + '/j/' + pres.code);
+      await phone.waitForSelector('main');
+      await check(phone, 'participant: joined (nickname dialog)', { settle: 1000 });
+      const nick = phone.locator('[role=dialog][aria-modal=true]');
+      if (await nick.count()) {
+        await nick.locator('input').first().fill('Ada');
+        await nick.locator('button.primary').first().click();
+        await phone.waitForSelector('[role=dialog][aria-modal=true]', { state: 'detached' }).catch(() => {});
+      }
+      const screen = await op.newPage();
+      await screen.goto(srv.url + '/screen/' + pres.id);
+      await screen.waitForSelector('.screen-root');
+      const created = await api(op, srv.url, 'GET', `/api/v1/presentations/${pres.id}`);
+      for (let i = 0; i < created.slides.length; i++) {
+        const s = created.slides[i];
+        await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'goto', index: i });
+        await phone.waitForTimeout(700);
+        await check(phone, `participant: ${s.type} — ${s.title || '(untitled)'}`);
+        // Answer a few types to also check the "answered" and results states.
+        const answer = {
+          multiple_choice: async () => phone.locator('main button.choice').first().click(),
+          quiz: async () => phone.locator('main button.choice').nth(1).click(),
+          word_cloud: async () => {
+            await phone.locator('main input[type=text], main input:not([type])').first().fill('crisp');
+            await phone.locator('main button[type=submit]').first().click();
+          },
+          open_text: async () => {
+            await phone.locator('main textarea').first().fill('More breaks, please');
+            await phone.locator('main button[type=submit]').first().click();
+          },
+          qa: async () => {
+            await phone.locator('main textarea, main input[type=text]').first().fill('When is lunch?');
+            await phone.locator('main button[type=submit]').first().click();
+          },
+        }[s.type];
+        if (answer && !(s.type === 'multiple_choice' && s.multi_select)) {
+          try {
+            await answer();
+            await check(phone, `participant: ${s.type} answered`, { settle: 1200 });
+          } catch (e) {
+            console.log(`   could not answer ${s.type}: ${e.message.split('\n')[0]}`);
+          }
+        }
+        if (['multiple_choice', 'word_cloud', 'scale', 'quiz', 'qa'].includes(s.type)) {
+          await check(screen, `screen: ${s.type}`);
+        }
+      }
+      await check(page, 'presenter (last slide)');
+      await participant.close();
+
+      await page.goto(srv.url + '/results/' + pres.id);
+      await page.waitForSelector('main');
+      await check(page, 'results', { settle: 1000 });
+      await page.goto(srv.url + '/account');
+      await page.waitForSelector('main');
+      await check(page, 'account');
+      await page.goto(srv.url + '/admin');
+      await page.waitForSelector('main');
+      await check(page, 'admin', { settle: 800 });
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'stop' });
+      await api(op, srv.url, 'DELETE', `/api/v1/presentations/${pres.id}`);
+      await op.close();
+    }
+  } finally {
+    await browser.close();
+    srv.stop();
+  }
+  const bad = results.flatMap((r) => r.violations.filter((v) => impacts.indexOf(v.impact) >= failFrom).map((v) => `${r.page}: ${v.id}`));
+  if (process.env.A11Y_REPORT) writeFileSync(process.env.A11Y_REPORT, JSON.stringify(results, null, 2));
+  const warnings = results.reduce((n, r) => n + r.violations.length, 0) - bad.length;
+  console.log(`\n${results.length} views checked, ${bad.length} blocking violation(s), ${warnings} warning(s).`);
+  if (bad.length) {
+    failed = true;
+    console.log('Blocking:\n  ' + bad.join('\n  '));
+  }
+  process.exit(failed ? 1 : 0);
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(2);
+});

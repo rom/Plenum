@@ -1,0 +1,8 @@
+type,title,options,correct,time_limit,colour
+quiz,No correct answer,A|B,,,
+quiz,Wrong correct,A|B,C,,
+quiz,Bad time,A|B,A,soon,
+unknown_type,What is this?,,,,
+ranking,Only one item,A,,,
+multiple_choice,,A|B,,,
+multiple_choice,Fine row,A|B,A,,red

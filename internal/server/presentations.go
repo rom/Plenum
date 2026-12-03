@@ -317,7 +317,12 @@ func (s *Server) handleImport(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	p, err := parseDocument(r.Header.Get("Content-Type"), body)
+	var p *model.Presentation
+	if isMarkdown(r) {
+		p, err = parseMarkdownDocument(body)
+	} else {
+		p, err = parseDocument(r.Header.Get("Content-Type"), body)
+	}
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -331,6 +336,12 @@ func (s *Server) handleExportDocument(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name := safeFilename(p.Title)
+	if f := r.URL.Query().Get("format"); f == "md" || f == "markdown" {
+		w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
+		w.Header().Set("Content-Disposition", `attachment; filename="`+name+`.md"`)
+		_, _ = w.Write(convert.MarshalMarkdown(p))
+		return
+	}
 	if r.URL.Query().Get("format") == "json" {
 		w.Header().Set("Content-Disposition", `attachment; filename="`+name+`.json"`)
 		writeJSON(w, http.StatusOK, p)
@@ -564,12 +575,13 @@ func (s *Server) handleConvertSlides(w http.ResponseWriter, r *http.Request) {
 	if title == "" {
 		title = src[0].Title
 	}
+	images := s.storeSlideImages(r, src, opts.IncludeContent)
 	p := convert.Suggest(title, src, opts)
 	if err := model.Normalize(p); err != nil {
 		s.fail(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"source": src, "presentation": p})
+	writeJSON(w, http.StatusOK, map[string]any{"source": src, "presentation": p, "images": images})
 }
 
 func validLang(l string) bool {

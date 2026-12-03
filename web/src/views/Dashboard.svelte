@@ -10,6 +10,7 @@
   import { filterTemplates } from '../lib/themestyle';
   import { fontById } from '../lib/fonts';
   import { cleanFolderName, filterPresentations, organizeLimits, parseTags, tagCounts } from '../lib/organize';
+  import { acceptFor, documentType, importFormats, isTextFile, issueWhere, titleFromFileName, type ImportFormat, type ImportIssue } from '../lib/importfmt';
   import Shell from '../components/Shell.svelte';
   import Modal from '../components/Modal.svelte';
   import Icon from '../components/Icon.svelte';
@@ -40,6 +41,17 @@
   let draftThemes = $state<{ term: string; count: number }[]>([]);
   let transcript = $state('');
   let trTitle = $state('');
+  let importFormat = $state<ImportFormat>('document');
+  let importName = $state('');
+  let importFile = $state<File | null>(null);
+  let importTitle = $state('');
+  let importErrors = $state<ImportIssue[]>([]);
+  let importWarnings = $state<ImportIssue[]>([]);
+  let importEncoding = $state('');
+  let pictures = $state<{ found: number; stored: number; skipped: number } | null>(null);
+
+  const fmtLabel: Record<ImportFormat, string> = { document: 'dash.fmtDocument', csv: 'dash.fmtCsv', kahoot: 'dash.fmtKahoot', mentimeter: 'dash.fmtMentimeter' };
+  const fmtHint: Record<ImportFormat, string> = { document: 'dash.fmtDocumentHint', csv: 'dash.fmtCsvHint', kahoot: 'dash.fmtKahootHint', mentimeter: 'dash.fmtMentimeterHint' };
 
   // Folders (personal, flat) and tags.
   let folders = $state<Folder[]>([]);
@@ -181,20 +193,79 @@
     }
   }
 
-  async function onFile(e: Event) {
+  const where = (i: ImportIssue) => issueWhere(i, (row) => t('dash.importRow', { row }));
+
+  function resetImport() {
+    draft = null;
+    error = '';
+    importFile = null;
+    importName = '';
+    importErrors = [];
+    importWarnings = [];
+    importEncoding = '';
+  }
+
+  async function onImportFile(e: Event) {
+    const f = (e.currentTarget as HTMLInputElement).files?.[0] ?? null;
+    draft = null;
+    importErrors = [];
+    importWarnings = [];
+    error = '';
+    importFile = f;
+    importName = f?.name ?? '';
+    if (!f) return;
+    if (importFormat === 'document') importText = await f.text();
+    else importTitle = titleFromFileName(f.name);
+  }
+
+  async function previewImport() {
+    if (!importFile) return;
+    busy = true;
+    error = '';
+    draft = null;
+    try {
+      const qs = new URLSearchParams({ format: importFormat, language: convLang, title: importTitle });
+      const r = await api.request<{ presentation: Presentation; errors: ImportIssue[]; warnings: ImportIssue[]; encoding?: string }>('/api/v1/convert/questions?' + qs, {
+        method: 'POST',
+        raw: await importFile.arrayBuffer(),
+        contentType: importFile.type || 'application/octet-stream',
+      });
+      draft = r.presentation;
+      importErrors = r.errors ?? [];
+      importWarnings = r.warnings ?? [];
+      importEncoding = r.encoding && r.encoding !== 'UTF-8' ? r.encoding : '';
+    } catch (e) {
+      error = errorText(e, t('common.error'));
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function onConvertFile(e: Event) {
+    const f = (e.currentTarget as HTMLInputElement).files?.[0] ?? null;
+    pptx = null;
+    if (f && isTextFile(f.name)) outline = await f.text();
+    else pptx = f;
+  }
+
+  async function onTranscriptFile(e: Event) {
     const f = (e.currentTarget as HTMLInputElement).files?.[0];
-    if (f) importText = await f.text();
+    if (!f) return;
+    transcript = await f.text();
+    if (!trTitle) trTitle = titleFromFileName(f.name);
   }
 
   async function convert() {
     busy = true;
     error = '';
     draft = null;
+    pictures = null;
     try {
       const qs = new URLSearchParams({ language: convLang, include_content: includeContent ? '1' : '0', qa: addQA ? '1' : '0', rating: addRating ? '1' : '0' });
       const body: BodyInit = pptx ? await pptx.arrayBuffer() : outline;
-      const r = await api.request<{ presentation: Presentation }>('/api/v1/convert/slides?' + qs, { method: 'POST', raw: body, contentType: pptx ? 'application/vnd.openxmlformats-officedocument.presentationml.presentation' : 'text/plain' });
+      const r = await api.request<{ presentation: Presentation; images?: { found: number; stored: number; skipped: number } }>('/api/v1/convert/slides?' + qs, { method: 'POST', raw: body, contentType: pptx ? 'application/vnd.openxmlformats-officedocument.presentationml.presentation' : 'text/plain' });
       draft = r.presentation;
+      pictures = r.images && r.images.found > 0 ? r.images : null;
     } catch (e) {
       error = errorText(e, t('common.error'));
     } finally {
@@ -260,6 +331,8 @@
   function resetModals() {
     draft = null;
     error = '';
+    pictures = null;
+    resetImport();
   }
 </script>
 
@@ -270,6 +343,7 @@
         <p class="label">{t('dash.themesFound')}</p>
         <div class="row">{#each draftThemes as th (th.term)}<span class="pill">{th.term} · {th.count}</span>{/each}</div>
       {/if}
+      {#if pictures}<p class="small">{t('dash.pictures', { stored: pictures.stored, skipped: pictures.skipped })}</p>{/if}
       <p class="label">{draft.title}</p>
       <ol class="draft-list">
         {#each draft.slides as s (s.id)}
@@ -441,14 +515,59 @@
   </ul>
 </Modal>
 
-<Modal bind:open={showImport} title={t('dash.import')}>
+<Modal bind:open={showImport} title={t('dash.import')} wide>
   <p class="muted">{t('dash.importHint')}</p>
-  <label class="field"><span>{t('dash.file')}</span><input type="file" accept=".yaml,.yml,.json,application/json,application/yaml,text/yaml" onchange={onFile} /></label>
-  <label class="field"><span>{t('dash.paste')}</span><textarea bind:value={importText} rows="10" spellcheck="false" class="mono"></textarea></label>
+  <div class="two">
+    <div>
+      <fieldset class="formats">
+        <legend>{t('dash.importFormat')}</legend>
+        {#each importFormats as f (f)}
+          <label class="check"><input type="radio" name="import-format" value={f} bind:group={importFormat} onchange={resetImport} />{t(fmtLabel[f])}</label>
+        {/each}
+      </fieldset>
+      <p class="muted small" id="import-format-hint">{t(fmtHint[importFormat])}</p>
+      {#key importFormat}
+        <label class="field"><span>{t('dash.file')}</span><input type="file" accept={acceptFor(importFormat)} aria-describedby="import-format-hint" onchange={onImportFile} /></label>
+      {/key}
+      {#if importFormat === 'document'}
+        <label class="field"><span>{t('dash.paste')}</span><textarea bind:value={importText} rows="8" spellcheck="false" class="mono"></textarea></label>
+      {:else}
+        <label class="field"><span>{t('dash.titleLabel')}</span><input bind:value={importTitle} maxlength="120" /></label>
+        <label class="field"><span>{t('dash.language')}</span>
+          <select bind:value={convLang}>{#each supported as l (l)}<option value={l}>{languageNames[l]}</option>{/each}</select>
+        </label>
+        <button class="btn" disabled={!importFile || busy} onclick={previewImport}><Icon name="eye" />{t('dash.preview')}</button>
+      {/if}
+    </div>
+    <div aria-live="polite">
+      {#if draft && importFormat !== 'document'}
+        <div class="issues">
+          <p><strong>{t('dash.importReady', { count: draft.slides.length })}</strong>{#if importEncoding} · <span class="muted">{t('dash.importEncoding', { encoding: importEncoding })}</span>{/if}</p>
+          {#if importErrors.length}
+            <details open>
+              <summary class="error-text">{t('dash.importErrors', { count: importErrors.length })}</summary>
+              <ul>{#each importErrors as i, n (n)}<li>{#if where(i)}<strong>{where(i)}:</strong> {/if}{i.message}</li>{/each}</ul>
+            </details>
+          {/if}
+          {#if importWarnings.length}
+            <details>
+              <summary>{t('dash.importWarnings', { count: importWarnings.length })}</summary>
+              <ul>{#each importWarnings as i, n (n)}<li>{#if where(i)}<strong>{where(i)}:</strong> {/if}{i.message}</li>{/each}</ul>
+            </details>
+          {/if}
+        </div>
+        {@render draftPreview()}
+      {/if}
+    </div>
+  </div>
   {#if error}<p class="error-text" role="alert">{error}</p>{/if}
   {#snippet footer()}
     <button class="btn" onclick={() => (showImport = false)}>{t('common.cancel')}</button>
-    <button class="btn primary" disabled={!importText.trim() || busy} onclick={() => importDoc(importText, importText.trim().startsWith('{') ? 'application/json' : 'application/yaml')}>{t('dash.create')}</button>
+    {#if importFormat === 'document'}
+      <button class="btn primary" disabled={!importText.trim() || busy} onclick={() => importDoc(importText, documentType(importText, importName))}>{t('dash.create')}</button>
+    {:else}
+      <button class="btn primary" disabled={!draft || busy} onclick={() => draft && importDoc(JSON.stringify(draft), 'application/json')}>{t('dash.saveDraft')}</button>
+    {/if}
   {/snippet}
 </Modal>
 
@@ -456,7 +575,7 @@
   <p class="muted">{t('dash.convertHint')}</p>
   <div class="two">
     <div>
-      <label class="field"><span>PowerPoint (.pptx)</span><input type="file" accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation" onchange={(e) => (pptx = (e.currentTarget as HTMLInputElement).files?.[0] ?? null)} /></label>
+      <label class="field"><span>{t('dash.outlineFile')}</span><input type="file" accept=".pptx,.md,.markdown,.txt,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/markdown,text/plain" onchange={onConvertFile} /></label>
       <label class="field"><span>{t('dash.paste')}</span><textarea bind:value={outline} rows="8" disabled={!!pptx} placeholder={'# Our goals\n- Growth\n- Quality\n- Wellbeing\n\n# What should we improve?'}></textarea></label>
       <label class="field"><span>{t('dash.language')}</span>
         <select bind:value={convLang}>{#each supported as l (l)}<option value={l}>{languageNames[l]}</option>{/each}</select>
@@ -480,6 +599,7 @@
   <div class="two">
     <div>
       <label class="field"><span>{t('dash.titleLabel')}</span><input bind:value={trTitle} /></label>
+      <label class="field"><span>{t('dash.transcriptFile')}</span><input type="file" accept=".txt,.md,.markdown,.vtt,.srt,text/plain,text/markdown,text/vtt" onchange={onTranscriptFile} /></label>
       <label class="field"><span>{t('dash.paste')}</span><textarea bind:value={transcript} rows="10" placeholder={'Anna: We need clearer onboarding.\nBo: Onboarding docs are outdated…'}></textarea></label>
       <label class="field"><span>{t('dash.language')}</span>
         <select bind:value={convLang}>{#each supported as l (l)}<option value={l}>{languageNames[l]}</option>{/each}</select>
@@ -545,6 +665,11 @@
   .draft { background: var(--surface-2); border-radius: var(--radius); padding: 1rem; max-height: 60vh; overflow: auto; }
   .draft-list { padding-left: 1.2rem; display: grid; gap: 0.5rem; }
   .mono { font-family: var(--font-mono); font-size: 0.85rem; }
+  .formats { border: 0; padding: 0; margin: 0 0 0.4rem; }
+  .formats legend { font-weight: 600; padding: 0; margin-bottom: 0.2rem; }
+  .issues { margin-bottom: 0.8rem; }
+  .issues ul { margin: 0.4rem 0; padding-left: 1.2rem; display: grid; gap: 0.25rem; font-size: 0.9rem; max-height: 30vh; overflow: auto; }
+  .issues summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
   @media (max-width: 860px) {
     .create { grid-template-columns: 1fr 1fr; }
     .create .primary-tile { grid-column: 1 / -1; }

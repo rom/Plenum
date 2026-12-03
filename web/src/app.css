@@ -117,9 +117,9 @@ input[type='color'] { width: 44px; height: 44px; padding: 2px; border: 1.5px sol
 /* ---------- surfaces ---------- */
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 1.25rem; }
 .pill { display: inline-flex; align-items: center; gap: 0.35em; padding: 0.15rem 0.6rem; border-radius: 999px; font-size: 0.8rem; font-weight: 700; background: var(--surface-3); color: var(--text); }
-.pill.live { background: color-mix(in srgb, var(--danger) 16%, var(--surface)); color: var(--danger); }
+.pill.live { background: color-mix(in srgb, var(--danger) 10%, var(--surface)); color: color-mix(in srgb, var(--danger) 85%, var(--text)); }
 .pill.live::before { content: ''; width: 0.5em; height: 0.5em; border-radius: 50%; background: currentColor; animation: pulse 1.6s infinite; }
-.pill.ok { background: color-mix(in srgb, var(--success) 16%, var(--surface)); color: var(--success); }
+.pill.ok { background: color-mix(in srgb, var(--success) 10%, var(--surface)); color: color-mix(in srgb, var(--success) 80%, var(--text)); }
 
 .stack { display: grid; gap: 1rem; }
 .row { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }

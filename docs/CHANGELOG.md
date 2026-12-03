@@ -10,6 +10,14 @@ All notable changes to Plenum are listed here. The format follows
 Work towards v0.2. Items are added here as each pull request is merged.
 
 ### Added
+- **Projector mode:** a WCAG-checked high-contrast variant of every theme and a big-screen text size of 80–160 %, switchable live from the console or with `C`, `+` and `-`.
+- **Installable app (PWA)** with an offline app shell, so a phone that loses the network still opens the join page and keeps its queued answers.
+- **WebSocket transport** as an option (`server.websocket`), with the same snapshot frames as Server-Sent Events, for networks whose proxies break SSE.
+- **Phone remote:** control a presentation from your phone (next/previous, reveal, lock, timer, Q&A moderation) via a signed, expiring link that you can revoke.
+- **Better PowerPoint import:** speaker notes become slide notes, and each slide's main picture is kept, re-encoded without its metadata. There is also an export guide for Keynote, ODP and Google Slides.
+- **More import formats:** questions from CSV, Excel, Kahoot templates and Mentimeter result files, with a preview and per-row errors before saving.
+- **Markdown** import and export of whole presentations, round-tripping every slide type. `.md` files are accepted wherever files are imported.
+- **Accessibility:** an automated axe-core check of every view (`npm run a11y`, also in CI), and accessibility statement templates in Swedish and English ([ACCESSIBILITY.md](ACCESSIBILITY.md)).
 - **Undo and redo** in the editor (`Ctrl+Z`, `Ctrl+Shift+Z` or `Ctrl+Y`) for every change to slides, text, options, design and settings.
 - **Voting timers** on every interactive question, not just quizzes: the presenter can start, pause, add 30 s or reset, and voting locks when time runs out. The timer survives a server restart.
 - **Hide and skip slides:** hidden slides are skipped by next/previous and never offered in audience pace, but the presenter can still jump to them.

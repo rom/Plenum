@@ -478,7 +478,7 @@
   data-decoration={decorationOf(settings?.theme ?? 'light')}
   style={vars}
 >
-  <header class="phead">
+  <header class="phead" inert={showNick}>
     <div class="pinfo">
       {#if settings?.logo}<img class="plogo" src={settings.logo} alt="" />{:else}<img class="plogo" src="/logo-mark.svg" alt="" />{/if}
       <div class="ptitle">
@@ -505,7 +505,7 @@
   {/if}
 
   {#if settings?.qa_enabled && phase === 'ready' && frame?.active}
-    <div class="tabs" role="tablist" aria-label={frame.title}>
+    <div class="tabs" role="tablist" inert={showNick} aria-label={frame.title}>
       <button role="tab" type="button" aria-selected={tab === 'vote'} onclick={() => (tab = 'vote')}><Icon name="bars" size={18} />{t('part.vote')}</button>
       <button role="tab" type="button" aria-selected={tab === 'qa'} onclick={() => (tab = 'qa')}>
         <Icon name="question" size={18} />{t('part.qa')}
@@ -514,7 +514,7 @@
     </div>
   {/if}
 
-  <main id="main" tabindex="-1" class="pbody">
+  <main id="main" tabindex="-1" class="pbody" inert={showNick}>
     {#if phase === 'invalid'}
       <div class="state"><h1>{t('home.invalid')}</h1><a class="btn primary big" href="/">{t('common.goHome')}</a></div>
     {:else if phase === 'notfound'}
@@ -615,7 +615,7 @@
   </main>
 
   {#if settings?.reactions && frame?.active && phase === 'ready'}
-    <footer class="reacts" aria-label={t('part.react')}>
+    <footer class="reacts" inert={showNick} aria-label={t('part.react')}>
       {#each reactions as [k, e] (k)}
         <button type="button" aria-label={t('reaction.' + k)} onclick={(ev) => { react(k); (ev.currentTarget as HTMLElement).animate([{ transform: 'scale(1)' }, { transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: 300 }); }}>{e}</button>
       {/each}
@@ -640,7 +640,7 @@
   {/if}
 
   {#if showNick}
-    <div class="nick-overlay" role="dialog" aria-modal="true" aria-labelledby="nick-h" transition:fade>
+    <div class="nick-overlay" role="dialog" aria-modal="true" aria-labelledby="nick-h" tabindex="-1" transition:fade onkeydown={(e) => e.key === 'Escape' && saveNick()}>
       <form class="card nick" onsubmit={saveNick}>
         <h2 id="nick-h">{t('part.nickname')}</h2>
         <p class="muted">{t('part.nicknameHint')}</p>

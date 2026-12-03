@@ -96,6 +96,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/v1/tags", p(auth.PermPresentationReadOwn, s.handleListTags))
 	mux.HandleFunc("POST /api/v1/convert/slides", p(auth.PermPresentationCreate, s.handleConvertSlides))
 	mux.HandleFunc("POST /api/v1/convert/transcript", p(auth.PermPresentationCreate, s.handleConvertTranscript))
+	mux.HandleFunc("POST /api/v1/convert/questions", p(auth.PermPresentationCreate, s.handleConvertQuestions))
 
 	// Media.
 	mux.HandleFunc("POST /api/v1/media", p(auth.PermMediaUpload, s.handleUpload))

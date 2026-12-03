@@ -66,7 +66,7 @@
   .hist { display: flex; align-items: stretch; gap: 0.3em; height: 9em; }
   .num.lg .hist { flex: 1; height: auto; min-height: 6em; }
   .col { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: center; transition: opacity 0.4s; }
-  .col.dim { opacity: 0.45; }
+  .col.dim { opacity: 0.7; filter: grayscale(0.85); }
   .area { flex: 1; position: relative; }
   .bar { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 4px 4px 0 0; background: var(--chart-1); transition: height 0.8s var(--ease); }
   .cnt { position: absolute; left: 0; right: 0; bottom: 100%; font-size: 0.7em; font-weight: 750; color: var(--muted); font-variant-numeric: tabular-nums; }
