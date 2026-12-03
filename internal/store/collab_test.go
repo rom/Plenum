@@ -121,8 +121,10 @@ func TestOrgTemplates_Logical(t *testing.T) {
 func TestOrgTemplates_CorruptDocument(t *testing.T) {
 	each(t, func(t *testing.T, s *Store) {
 		id := model.NewID()
-		if _, err := s.exec(ctx, `INSERT INTO org_templates (id,source_id,publisher_id,title,description,category,language,doc,featured,created_at,updated_at)
-			VALUES (?,?,?,?,?,?,?,?,?,?,?)`, id, "s", "p", "t", "", "quiz", "en", "{not json", 0, 1, 1); err != nil {
+		if err := s.CreateOrgTemplate(ctx, &OrgTemplate{ID: id, Title: "t", Category: "quiz", Language: "en", Presentation: &model.Presentation{}}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.exec(ctx, `UPDATE catalogue_versions SET doc=? WHERE item_id=?`, "{not json", id); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := s.GetOrgTemplate(ctx, id); err == nil {

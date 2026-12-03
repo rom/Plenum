@@ -63,8 +63,16 @@ export function canShuffle(s: Slide): boolean {
  */
 export function optionsFor<T>(s: Slide, list: T[], participant: string): T[] {
   if (!s.shuffle || !canShuffle(s) || !participant || list.length < 2) return list;
+  return seededShuffle(list, `${participant}\0${s.id}`);
+}
+
+/**
+ * A deterministic Fisher–Yates shuffle of list keyed on key (FNV-1a seed,
+ * mulberry32 generator): the same key always gives the same order.
+ */
+export function seededShuffle<T>(list: T[], key: string): T[] {
   let x = 0x811c9dc5;
-  for (const ch of `${participant}\0${s.id}`) x = Math.imul(x ^ ch.codePointAt(0)!, 0x01000193) >>> 0;
+  for (const ch of key) x = Math.imul(x ^ ch.codePointAt(0)!, 0x01000193) >>> 0;
   // mulberry32
   const rand = () => {
     x = (x + 0x6d2b79f5) >>> 0;

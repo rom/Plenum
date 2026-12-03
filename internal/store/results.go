@@ -212,31 +212,37 @@ type Results struct {
 	Keys []AnswerKey
 }
 
-// LoadResults loads all participant data of a presentation.
-func (s *Store) LoadResults(ctx context.Context, pid string) (*Results, error) {
-	r := &Results{}
+// LoadResponses loads the stored answers (not text entries) of a
+// presentation.
+func (s *Store) LoadResponses(ctx context.Context, pid string) ([]Response, error) {
 	rows, err := s.query(ctx, `SELECT slide_id,round,participant_id,answer,score,created_at FROM responses WHERE presentation_id=? ORDER BY created_at, participant_id`, pid)
 	if err != nil {
 		return nil, err
 	}
+	defer rows.Close()
+	var out []Response
 	for rows.Next() {
 		x := Response{PresentationID: pid}
 		var ans string
 		if err := rows.Scan(&x.SlideID, &x.Round, &x.ParticipantID, &ans, &x.Score, &x.CreatedAt); err != nil {
-			rows.Close()
 			return nil, err
 		}
 		if err := json.Unmarshal([]byte(ans), &x.Answer); err != nil {
 			continue // skip corrupt row rather than failing the session
 		}
-		r.Responses = append(r.Responses, x)
+		out = append(out, x)
 	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
+	return out, rows.Err()
+}
+
+// LoadResults loads all participant data of a presentation.
+func (s *Store) LoadResults(ctx context.Context, pid string) (*Results, error) {
+	resp, err := s.LoadResponses(ctx, pid)
+	if err != nil {
 		return nil, err
 	}
-
-	rows, err = s.query(ctx, `SELECT id,slide_id,round,participant_id,body,status,created_at FROM text_entries WHERE presentation_id=? ORDER BY created_at, id`, pid)
+	r := &Results{Responses: resp}
+	rows, err := s.query(ctx, `SELECT id,slide_id,round,participant_id,body,status,created_at FROM text_entries WHERE presentation_id=? ORDER BY created_at, id`, pid)
 	if err != nil {
 		return nil, err
 	}

@@ -138,6 +138,26 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("PUT /api/v1/gallery/{tid}", p(auth.PermTemplateManage, s.handleFeatureTemplate))
 	mux.HandleFunc("DELETE /api/v1/gallery/{tid}", full(s.handleUnpublishTemplate))
 
+	// Content catalogue (access per item, see catalogue.go).
+	pc := func(h http.HandlerFunc) http.HandlerFunc { return p(auth.PermPresentationCreate, h) }
+	mux.HandleFunc("GET /api/v1/catalogue", pc(s.handleSearchCatalogue))
+	mux.HandleFunc("GET /api/v1/catalogue/export", pc(s.handleExportCatalogue))
+	mux.HandleFunc("POST /api/v1/catalogue/import", pc(s.handleImportCatalogue))
+	mux.HandleFunc("GET /api/v1/catalogue/{cid}", pc(s.handleGetCatalogue))
+	mux.HandleFunc("PUT /api/v1/catalogue/{cid}", pc(s.handleUpdateCatalogue))
+	mux.HandleFunc("DELETE /api/v1/catalogue/{cid}", pc(s.handleDeleteCatalogue))
+	mux.HandleFunc("POST /api/v1/catalogue/{cid}/status", pc(s.handleCatalogueStatus))
+	mux.HandleFunc("GET /api/v1/catalogue/{cid}/versions/{v}", pc(s.handleGetCatalogueVersion))
+	mux.HandleFunc("GET /api/v1/catalogue/{cid}/stats", pc(s.handleCatalogueStats))
+	mux.HandleFunc("POST /api/v1/catalogue/{cid}/use", pc(s.handleUseCatalogueTemplate))
+	mux.HandleFunc("POST /api/v1/presentations/{id}/catalogue", pc(s.handleSaveToCatalogue))
+	mux.HandleFunc("POST /api/v1/presentations/{id}/catalogue/insert", pc(s.handleInsertCatalogue))
+	mux.HandleFunc("GET /api/v1/presentations/{id}/catalogue/updates", full(s.handleCatalogueUpdates))
+	mux.HandleFunc("POST /api/v1/presentations/{id}/draw", full(s.handleDraw))
+	mux.HandleFunc("GET /api/v1/presentations/{id}/draws", full(s.handleListDraws))
+	mux.HandleFunc("GET /api/v1/admin/catalogue/settings", p(auth.PermUsersManage, s.handleGetCatalogueSettings))
+	mux.HandleFunc("PUT /api/v1/admin/catalogue/settings", p(auth.PermUsersManage, s.handlePutCatalogueSettings))
+
 	// Dashboard organisation (personal folders, tags).
 	mux.HandleFunc("GET /api/v1/folders", p(auth.PermPresentationReadOwn, s.handleListFolders))
 	mux.HandleFunc("POST /api/v1/folders", p(auth.PermPresentationReadOwn, s.handleCreateFolder))
