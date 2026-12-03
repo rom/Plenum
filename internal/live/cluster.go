@@ -239,8 +239,21 @@ func (c *cluster) releaseLease(id string) {
 // release gives up a session that was removed from the manager.
 func (c *cluster) release(s *Session, reason byte) {
 	s.leaseUntil.Store(0)
-	c.releaseLease(s.pres.ID)
+	// Tell the edges before giving up the lease: an edge that re-reads the
+	// lease in between would otherwise see no owner and close its streams
+	// as "moved" (reconnect) instead of with the real reason.
 	c.publish(SubjectFrames(s.pres.ID), bus.KindGone, []byte{reason})
+	c.releaseLease(s.pres.ID)
+}
+
+// endRelay closes this node's relay of a deleted presentation with "bye".
+func (c *cluster) endRelay(id string) {
+	c.m.mu.Lock()
+	r := c.m.relays[id]
+	c.m.mu.Unlock()
+	if r != nil {
+		r.shut(CloseEnded)
+	}
 }
 
 // tookOver closes a relay of a presentation this node now owns (its
