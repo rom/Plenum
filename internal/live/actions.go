@@ -118,7 +118,7 @@ func (s *Session) respond(pid, slideID string, raw model.Answer, key string) (*R
 	} else if err := s.checkPath(pid, sl.ID); err != nil {
 		return nil, err
 	}
-	if sl.Type == model.Number && s.revealedFor(sl) {
+	if (sl.Type == model.Number || sl.Type == model.Slider) && s.revealedFor(sl) {
 		// Once the correct value is shown, guesses are closed.
 		return nil, ErrLocked
 	}
@@ -374,6 +374,8 @@ type Control struct {
 	Target string `json:"target,omitempty"`
 	Status string `json:"status,omitempty"`
 	Word   string `json:"word,omitempty"`
+	// Position is the video_seek target in seconds.
+	Position float64 `json:"position,omitempty"`
 }
 
 // enterSlide resets per-slide presenter state after navigation. Caller
@@ -399,6 +401,7 @@ func (s *Session) enterSlide(idx int) {
 		}
 	}
 	s.armTimer()
+	s.resetVideo()
 }
 
 // Control applies a presenter command.
@@ -452,7 +455,7 @@ func (s *Session) Control(c Control) error {
 		s.state.Locked = false
 	case "reveal":
 		cur := s.current()
-		if cur == nil || (cur.Type != model.Quiz && (cur.Type != model.Number || cur.CorrectValue == nil)) {
+		if cur == nil || (cur.Type != model.Quiz && !cur.HasTarget()) {
 			return ErrBadAction
 		}
 		s.state.Revealed = true
@@ -515,6 +518,10 @@ func (s *Session) Control(c Control) error {
 		s.state.HiddenWords[cur.ID] = out
 	case "merge_words", "split_word", "join_word":
 		return s.controlMerge(c)
+	case "video_play", "video_pause", "video_restart", "video_seek":
+		if err := s.videoControl(c); err != nil {
+			return err
+		}
 	case "question_status":
 		return s.setQuestionStatus(c.Target, c.Status)
 	case "question_delete":

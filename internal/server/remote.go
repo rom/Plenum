@@ -42,6 +42,7 @@ var remoteActions = map[string]bool{
 	"start": true, "stop": true, "next": true, "prev": true, "goto": true,
 	"show_results": true, "hide_results": true, "lock": true, "unlock": true,
 	"reveal": true, "restart_timer": true, "question_status": true,
+	"video_play": true, "video_pause": true, "video_restart": true,
 }
 
 type remoteCtx struct {

@@ -219,8 +219,11 @@ func clearInteractive(s *Slide) {
 	if s.Type != Points {
 		s.Budget = 0
 	}
-	if s.Type != Number {
+	if s.Type != Number && s.Type != Slider {
 		s.MinValue, s.MaxValue, s.Step, s.CorrectValue, s.Unit = 0, 0, 0, nil, ""
+	}
+	if s.Type != Slider {
+		s.Tolerance = nil
 	}
 	if s.Type != Matrix {
 		s.XLabel, s.YLabel, s.Quadrants = "", "", nil
@@ -331,7 +334,7 @@ func normalizeInteractiveAnswer(s *Slide, a Answer) (Answer, error) {
 	switch s.Type {
 	case Points:
 		return normalizePointsAnswer(s, a)
-	case Number:
+	case Number, Slider:
 		return normalizeNumberAnswer(s, a)
 	case Matrix:
 		return normalizeMatrixAnswer(s, a)

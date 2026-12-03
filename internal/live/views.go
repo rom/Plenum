@@ -47,6 +47,10 @@ type PublicSlide struct {
 	Branching *model.Branching `json:"branching,omitempty"`
 	// Timer is the voting countdown in seconds (presenter pace).
 	Timer int `json:"timer,omitempty"`
+	// Tolerance is sent with a revealed slider target.
+	Tolerance *float64 `json:"tolerance,omitempty"`
+	// Video is only sent when the presenter offers it on phones.
+	Video *model.Video `json:"video,omitempty"`
 }
 
 func publicSlide(s *model.Slide, round int, revealed bool) PublicSlide {
@@ -63,6 +67,10 @@ func publicSlide(s *model.Slide, round int, revealed bool) PublicSlide {
 	if revealed {
 		p.Correct = s.Correct
 		p.CorrectValue = s.CorrectValue
+		p.Tolerance = s.Tolerance
+	}
+	if s.Video != nil && s.Video.OnPhones {
+		p.Video = s.Video
 	}
 	return p
 }
@@ -176,6 +184,8 @@ type PresenterFrame struct {
 	Timer *TimerView `json:"timer,omitempty"`
 	// HiddenSlides are the indexes of slides skipped by next/previous.
 	HiddenSlides []int `json:"hidden_slides,omitempty"`
+	// Video is the big screen's playback of the current slide's video.
+	Video *VideoView `json:"video,omitempty"`
 }
 
 // MaxQuestionsInFeed bounds Q&A items sent to participants.
@@ -271,6 +281,7 @@ func (s *Session) presenterFrame() *PresenterFrame {
 		f.Results = s.results(cur, false)
 		f.Quiz = s.quizView(cur)
 		f.Timer = s.timerView()
+		f.Video = s.videoView()
 		f.HiddenWords = s.state.HiddenWords[cur.ID]
 		if cur.Type == model.WordCloud {
 			f.MergeWords = s.mergeEnabled(cur)
