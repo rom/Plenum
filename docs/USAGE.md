@@ -21,6 +21,8 @@ Plenum lets you run live polls, word clouds, quizzes, scales, rankings, surveys 
 - [Administration](#administration)
 - [Command line reference](#command-line-reference)
 
+The screenshots in this guide show made-up example content. They are generated with `make screenshots`, and the diagrams are Mermaid text that GitHub draws; see [CONTRIBUTING.md](../CONTRIBUTING.md#screenshots-and-diagrams) for how to update them. Each diagram is also summarised in the text right before it.
+
 ---
 
 ## Quick start
@@ -72,6 +74,19 @@ On Kubernetes, use the Helm chart or the kustomize manifests instead; see [KUBER
 
 If your reverse proxy buffers responses, disable buffering for `/api/v1/live/` and `/api/v1/presentations/*/live/stream` (`proxy_buffering off;` in nginx). Plenum already sends `X-Accel-Buffering: no`.
 
+For more participants than one server handles, several Plenum nodes can share one database and a message bus behind a load balancer: any node accepts any request, and the node that owns a presentation's live session answers for it. [ARCHITECTURE.md](ARCHITECTURE.md#scale-out) has the details.
+
+```mermaid
+flowchart LR
+  accTitle: Cluster overview
+  accDescr: A load balancer spreads requests over several Plenum nodes, which share a database and a Redis or NATS bus.
+  LB["Load balancer"] --> N1["Plenum node 1"]
+  LB --> N2["Plenum node 2"]
+  LB --> N3["Plenum node 3"]
+  N1 & N2 & N3 --- DB[("PostgreSQL or MariaDB")]
+  N1 & N2 & N3 --- BUS(["Redis or NATS"])
+```
+
 ---
 
 ## Your first presentation in under a minute
@@ -95,6 +110,35 @@ The defaults are designed so you rarely need to touch the settings.
 | **Participant** | everyone (phone) | One thing per screen, large tap targets, clear confirmation. |
 
 The presenter console and the big screen are separate windows. You keep control on your laptop while the projector shows only what the audience should see.
+
+A live session in short: the presenter starts the presentation, participants join with the code or QR code shown on the big screen and answer on their phones, the server counts the answers and sends the new results to the console and the big screen within a second, and the presenter moves on, reveals answers or stops. The server holds the state, so a phone that joins late or reconnects sees the current question at once.
+
+```mermaid
+sequenceDiagram
+  accTitle: The life of a live session
+  accDescr: The presenter starts, participants join by code and answer, the server sends results to the console and the big screen, the presenter moves on or reveals, and finally stops.
+  actor P as Presenter (console)
+  participant S as Plenum server
+  participant B as Big screen
+  actor A as Participants (phones)
+  P->>S: Start
+  S-->>B: Current slide, join code and QR code
+  A->>S: Join with the code or QR code
+  S-->>A: Current question
+  A->>S: Answer
+  S-->>A: "Your vote is registered"
+  S-->>P: Live results and response count
+  S-->>B: Live results (unless hidden)
+  P->>S: Next, lock voting or reveal
+  S-->>A: Next question
+  S-->>B: Next slide
+  P->>S: Stop
+  S-->>A: "Waiting for the presenter"
+```
+
+![The editor: on the left the numbered slide list with each slide's type, in the middle live previews of the big screen and the phone, on the right the Content tab with the question text, three options (Monday, Wednesday, Friday) and the chart choice. The top bar shows All changes saved, undo and redo buttons, Publish as template, YAML, Results, Share and Present.](screenshots/usage/editor-multiple-choice.png)
+
+*The editor with the big-screen and phone previews. The ↶ and ↷ buttons next to "All changes saved" are undo and redo.*
 
 ### Undo and redo in the editor
 
@@ -120,6 +164,10 @@ Tick **Hide this slide** in the editor to keep a slide in the deck without showi
 * **Folders:** click **New folder** above your presentations, then use the folder button on a presentation card to file it. Folders are flat (no folders inside folders) and personal: nobody else sees them, and administrators who view everyone's presentations still see only their own folders. Deleting a folder keeps its presentations; they become unfiled.
 * **Tags:** in the same dialog, enter up to 10 comma-separated tags (letters, digits, spaces, `-`, `_` and `.`, at most 32 characters each). Tags are stored in lower case and belong to the presentation.
 * **Filter and search:** click a folder (or *No folder*) and a tag to narrow the list; the search box matches titles, join codes and tags. Duplicating a presentation keeps its tags and folder.
+
+![The dashboard Your presentations: tiles for Blank, Templates, Slides to questions, Conversation to slides and Import file; a search box; folder buttons (All 7, No folder, Courses, Open day, Staff meetings, New folder); tag buttons such as all-hands, feedback and planning; and presentation cards with their folder, tags, join code and Present, Edit and Results buttons.](screenshots/usage/dashboard.png)
+
+*The dashboard with folders and tags. Each card shows its folder and tags; the buttons above the cards filter the list.*
 
 ### Editing together
 
@@ -150,6 +198,14 @@ Presenter controls:
 * **Reset:** starts a new round for the current slide. Earlier answers are archived, not shown.
 * **Start / stop:** before you start, and after you stop, participants see "Waiting for the presenter".
 
+![The presenter console during a multiple-choice question: the header shows the join code, 24 joined with the team sizes, and the buttons Edit slides, Open audience screen, Phone remote and Embed link. The main area shows the live bar chart (Wednesday 50 percent) with a voting timer at 56 seconds, and the buttons Previous, Hide results, Close voting and Reset answers. On the right: the Big screen card with Projector mode and text size, Up next, Speaker notes and the slide list with response counts.](screenshots/usage/presenter-live-results.png)
+
+*The presenter console with live results, a running voting timer, speaker notes and what comes next.*
+
+![The big screen: a join bar at the top says Join at live.example.org and use the code, followed by the six-digit code and a QR code. Below, the question Which day suits the next workshop? with a countdown ring and large bars for Monday 21 percent, Wednesday 50 percent and Friday 29 percent, and 24 votes.](screenshots/usage/screen-results.png)
+
+*The big screen for the projector: the join bar with code and QR code, the question, the timer and the results.*
+
 ### Keyboard shortcuts (presenter console and big screen)
 
 | Key | Action |
@@ -179,6 +235,10 @@ Projectors in bright rooms wash out colours. The **Big screen** card in the pres
 
 Both are saved with the presentation and reach every open big screen at once. On the big screen itself press `C` to toggle projector mode and `+` / `-` to change the text size.
 
+![The same big-screen results in projector mode: a solid black background instead of the gradient, white text and outlined bars.](screenshots/usage/screen-projector-mode.png)
+
+*Projector mode on a dark theme: a solid background, maximum text contrast and outlined bars.*
+
 ### Phone remote
 
 Click **Phone remote** in the presenter console and scan the QR code with your phone. The phone shows big **Previous / Next** buttons, start/stop, show/hide results, close voting, reveal and restart timer for quizzes, the slide title, your speaker notes, the next slide, the number of participants online, and the audience questions with **Approve**, **Mark answered** and **Hide**. Destructive actions (reset, delete) stay in the console.
@@ -186,6 +246,36 @@ Click **Phone remote** in the presenter console and scan the QR code with your p
 * The link is personal: it acts as you, for this one presentation only, and is valid for 12 hours (`auth.remote_ttl`). If your account is disabled or loses the right to present, the link stops working at once.
 * **Revoke all remote links** in the same dialog invalidates every remote link of the presentation immediately (also after a server restart). Create a new one afterwards.
 * The secret part of the link is after `#`, so it never reaches server logs; the phone removes it from the address bar after opening. Every action from the phone is written to the audit log with `"via": "remote"`.
+
+The phone remote and the [PowerPoint add-in](INTEGRATIONS.md#powerpoint-add-in) use the same kind of personal remote link. Each press on the phone, or each slide change in a PowerPoint slide show with the add-in, sends one allowed command; the server checks the link and your rights, applies the command as the console would, and updates every screen.
+
+```mermaid
+sequenceDiagram
+  accTitle: Phone remote and PowerPoint add-in
+  accDescr: The presenter creates a remote link in the console. The phone or the PowerPoint add-in sends commands with it; the server checks the link, applies and audits the command, and updates all screens. Revoking stops every link.
+  actor P as Presenter
+  participant C as Presenter console
+  participant S as Plenum server
+  participant R as Phone remote or PowerPoint add-in
+  participant B as Big screens and phones
+  P->>C: Phone remote
+  C->>S: Create a remote link
+  S-->>C: Link and QR code (valid 12 hours)
+  P->>R: Scan the QR code, or paste the link into the add-in
+  R->>S: next, goto, show results … with the link
+  S->>S: Check link, account and right to present, write the audit log
+  S-->>B: New slide or results
+  S-->>R: Current slide, notes, audience questions
+  P->>C: Revoke all remote links
+  C->>S: Revoke
+  S--xR: Link no longer accepted
+```
+
+<p>
+<img src="screenshots/usage/phone-remote.png" width="240" alt="The phone remote: the slide title Which day suits the next workshop? with slide 2 of 11, 1 online and 24 responses; large Previous and Next buttons; Stop, Hide results and Close voting; the speaker notes with Up next; and audience questions waiting for approval, each with Approve and Hide buttons.">
+</p>
+
+*The phone remote: slide controls, speaker notes and Q&A moderation on the presenter's phone.*
 
 ---
 
@@ -195,17 +285,50 @@ Click **Phone remote** in the presenter console and scan the QR code with your p
 2. Answer with one tap.
 3. You see **"Your vote is registered"**, and then **"Waiting for the next question"**. You never see an empty screen.
 
+<p>
+<img src="screenshots/usage/phone-join.png" width="240" alt="The join page on a phone: Join a live session, no app, no account, just the code on the screen; a large code field with a six-digit code typed in, and a Join button.">
+<img src="screenshots/usage/phone-multiple-choice.png" width="240" alt="A multiple-choice question on a phone: Which day suits the next workshop? with a one-minute countdown and three large buttons, Monday, Wednesday and Friday; tabs for Vote and Q&A at the top and reaction emoji at the bottom.">
+<img src="screenshots/usage/phone-vote-registered.png" width="240" alt="After voting: a large check mark, Your vote is registered, You can change your answer until voting closes, a Change answer button and Waiting for the next question.">
+</p>
+
+*Joining with the code, answering with one tap, and the confirmation.*
+
 Participant details:
 
 * **Anonymity:** participants are anonymous by default (presentations in [exam mode](#exam-mode-participant-sign-in) ask you to sign in first and then use a pseudonym). A random identifier is stored in the browser so that a reload or a flaky connection does not lose your vote, and so you cannot vote twice.
 * **Changing your answer:** you can change multiple-choice, image choice, scale, ranking, points, number, slider, matrix, pin and form answers until the presenter locks voting (number guesses and sliders with a target also close when the answer is revealed). Quiz answers are final.
 * **Bad connections:** on poor Wi-Fi the page reconnects automatically, and **no answer is lost**. Every answer, question, upvote and nickname is first saved on the phone (in the browser's IndexedDB) and then sent.
+
+  In short: the phone saves each answer first and then sends it. Without a connection it keeps the answer and tries again until the server confirms or refuses it. The server recognises a resent answer by its key, so nothing is counted twice.
+
+  ```mermaid
+  flowchart TD
+    accTitle: Answering on an unreliable connection
+    accDescr: An answer is saved on the phone, then sent. If sending fails it is retried later. If the server accepts it the phone shows Your vote is registered; if the server refuses it the phone says why and drops it.
+    A["Tap an answer"] --> B["Saved on the phone"]
+    B --> C{"Online?"}
+    C -- No --> W["Saved on your phone: retry when back online, on reload or wake-up, and every 1–30 s"]
+    W --> C
+    C -- Yes --> D["Send with an idempotency key"]
+    D --> E{"Server reply"}
+    E -- "Accepted or already counted" --> OK["Your vote is registered"]
+    E -- "No network or server busy" --> W
+    E -- "Refused: voting closed, moved on, time up" --> X["Short message, answer dropped"]
+  ```
+
   * While an answer waits, the phone shows **"Saved on your phone"** and "It will be sent when you're back online". A small counter next to the connection indicator shows how many answers are waiting. When the server confirms, the screen changes to **"Your vote is registered"**.
   * Saved answers are sent in order as soon as the connection returns, when the page is opened or reloaded, when the phone wakes up, and otherwise with growing pauses (1 s up to 30 s). Closing the tab or restarting the phone does not lose them: they are sent the next time the page is opened.
   * The server recognises a resent answer, so a word-cloud entry or a question is never counted twice.
   * An answer that can no longer be accepted is discarded with a short message such as "Your answer was not sent: the question is no longer open." This happens when the presenter has moved on, locked voting or stopped the presentation, when the quiz time ran out, or when the answer was rejected. Saved answers older than 12 hours are discarded too.
   * In private browsing, or when the phone's storage is full, the queue lives only in the open page, and the phone says "Keep this page open until it has been sent."
   * Emoji reactions are best-effort and are not queued.
+
+  <p>
+  <img src="screenshots/usage/phone-offline-queued.png" width="240" alt="The phone while offline: a banner You're offline, we'll send your answer when you're back; an upload counter showing 1 next to the connection indicator; and the open-text question showing Saved on your phone, it will be sent when you're back online.">
+  </p>
+
+  *An answer given offline waits on the phone; the counter at the top shows how many answers are waiting.*
+
 * **Install and offline:** Plenum can be installed as an app ("Add to home screen"). After the first visit the phone keeps the participant page itself, so a participant who loses the connection and reloads still sees the last question and the answers waiting on the phone, and can keep answering into the queue. Presenter and admin pages are never served from this offline copy. Without any saved copy the phone shows a short "You are offline" page.
 
 ---
@@ -232,6 +355,24 @@ Participant details:
 | **Content** | Reads (and sees the chart, if any) | Heading, text, image and an optional data chart | `data_chart` (see below) |
 
 Image choice and the slider are not quiz questions (the quiz already supports images on its options).
+
+<p>
+<img src="screenshots/usage/phone-image-choice.png" width="240" alt="An image-choice question on a phone: When should we hold the team day? with four picture buttons in a grid: a blossoming tree (Spring), a sailing boat (Summer), autumn trees (Autumn) and snowy hills (Winter).">
+</p>
+
+*Image choice on a phone: every picture is a button named by its alt text.*
+
+![The editor for an image-choice slide: the big-screen preview with a thumbnail next to each bar, a phone preview with the four pictures, and on the right the Pictures list where each picture has a required alt text field and an optional caption.](screenshots/usage/editor-image-choice.png)
+
+*Editing image choice: every picture needs an alt text, which screen readers announce.*
+
+![The editor for a slider slide: the big-screen preview shows a histogram with mean and target markers and the figures answers, mean, median, target, average error and share within tolerance; the phone preview shows 100 cups above a slider and a Submit button. On the right: lowest value 0, highest 200, step 5, unit cups, end labels None and Rivers of it, and the optional target value 120 with tolerance 15.](screenshots/usage/editor-slider.png)
+
+*A slider with a hidden target: set the target and tolerance under *Target (optional)*.*
+
+![The big screen after Reveal answer on the slider question: tiles for 23 answers, mean 88.3 cups, median 90 cups, target 120 cups, average error 34.3 cups and 39.1 percent within plus or minus 15 cups; a badge Target: 120 cups; and a histogram with a highlighted tolerance band and markers for the mean and the target.](screenshots/usage/screen-slider-revealed.png)
+
+*After **Reveal answer** the big screen shows the target, the tolerance band and how close the audience came.*
 
 Points, number, slider, matrix, pin and form answers can be changed (a form can be edited and resubmitted) until voting is locked. Form text answers go through the profanity filter; with *Approve open answers* on, they are kept off the big screen and phones and shown only on the results page and in the export. The export has an extra sheet per form with one column per field.
 
@@ -310,6 +451,10 @@ Turn on **Play quizzes in teams** under *Settings* (shown when the deck has a qu
 * **Leaderboard:** with team play on, the leaderboard slide shows the team standings with animated bars next to the individual podium. Phones show the participant's team at the top and highlight it on the leaderboard.
 * Removing a team in the editor removes its members from team scoring. Turning team play off hides all team data.
 
+![The leaderboard on the big screen with team play: on the left the team standings, Otters first with 1,984 points, Herons second with 990 and Foxes third with 619, each with 8 members and a coloured bar; on the right the individual podium and the next places with pseudonyms such as Brave Otter and Quiet Lynx.](screenshots/usage/screen-team-leaderboard.png)
+
+*The leaderboard with team play: team standings next to the individual podium.*
+
 ---
 
 ## Q&A and moderation
@@ -323,6 +468,10 @@ Turn on **Play quizzes in teams** under *Settings* (shown when the deck has a qu
   * `block` asks the participant to rephrase.
   * The administrator can add or allow words in the configuration.
 * **Hide a word:** hide a single word from a live word cloud with one click.
+
+![The Audience questions panel of the presenter console on the Q&A slide: approved questions with their upvote counts and Mark answered, Hide and delete buttons, and below them questions marked Waiting for approval with an extra Approve button. Above, the big-screen preview shows an answered question greyed out.](screenshots/usage/presenter-qa-moderation.png)
+
+*Q&A moderation in the presenter console: new questions wait for **Approve**; answered ones are greyed out on the big screen.*
 
 ### Smarter word clouds and themes
 
@@ -356,6 +505,31 @@ Self-paced surveys can send participants down different paths. In the editor, th
 * **Flow overview:** *Settings → Pace* shows the whole flow as a list, with a warning on questions no answer leads to.
 * Deleting or moving a question, option or form field removes the rules that no longer fit, and the editor says how many. The server refuses rules with unknown or backward targets.
 * Skip logic is ignored when the presenter controls the pace.
+
+For example, the open-day survey in the screenshots below sends parents to their own question, people who are just looking around straight to the rating, and everyone else to the course ranking first. Only visitors who rate their visit 2 or lower are asked what to improve.
+
+```mermaid
+flowchart TD
+  accTitle: Skip logic example
+  accDescr: Question 1 asks why the visitor came. Parents go to question 3, people just looking go to question 4, everyone else goes to question 2 and then 4. A rating of 2 or lower in question 4 leads to question 5; otherwise the survey ends.
+  Q1["1. What brings you to the open day?"]
+  Q1 -- "I want to study here (otherwise)" --> Q2["2. Which courses interest you most?"]
+  Q1 -- "I am a parent or guardian" --> Q3["3. What would you like to know as a parent?"]
+  Q1 -- "Just looking around" --> Q4["4. How was your visit?"]
+  Q2 -- "then" --> Q4
+  Q3 -- "next question" --> Q4
+  Q4 -- "Overall at most 2" --> Q5["5. What should we improve?"]
+  Q4 -- "otherwise" --> DONE(["End of the survey"])
+  Q5 --> DONE
+```
+
+![The Skip logic box under the first question of the open-day survey: If the answer is I am a parent or guardian, go to slide 3; Else if the answer is Just looking around, go to slide 4; each with a plain-language summary, an Add rule button and Otherwise go to slide 2.](screenshots/usage/editor-skip-logic.png)
+
+*Skip logic reads as a sentence: *If the answer is … go to …*.*
+
+![Settings with Audience answers at own pace (survey) selected and the Survey flow list: every question with its rules, for example question 1 with its two rules and Otherwise: slide 2, question 2 Then: slide 4, and question 4 If Overall is at most 2: slide 5, otherwise the end of the survey.](screenshots/usage/editor-flow-overview.png)
+
+*The flow overview under *Settings → Pace* lists every path through the survey.*
 
 In YAML, give slides an `id` and refer to it:
 
@@ -392,6 +566,10 @@ In YAML, give slides an `id` and refer to it:
 * Participant data is also deleted automatically after `privacy.retention_days` (default 180).
 * **Data retention** on the results page sets how long this presentation's results are kept: the organisation default, a number of days, or until the presentation is deleted. Your administrator decides whether you may change it and within which range (`compliance.retention`). A presentation under legal hold shows that nothing is deleted.
 
+![The results page Results: Spring planning day with 24 participants: buttons PDF report, PowerPoint, Markdown, Download CSV, Download Excel and Analytics over time; a Conversation to recap slides card; the bar chart of the first question; and the word cloud One word for this term with focus, growth, fika, balance and teamwork largest.](screenshots/usage/results.png)
+
+*The results page with exports, a chart per question and the word cloud.*
+
 ---
 
 ## Analytics over time
@@ -403,6 +581,31 @@ Open **Results → Analytics over time** to see how the answers to the same pres
 * **Trend** plots one figure of one question (for example the share of an option, a mean, participation or the quiz score) across all sessions or cohorts as columns. The same values are listed in a table below the chart, and every control is a normal, keyboard-accessible select.
 * **Privacy.** Analytics never show who answered. Sessions, rounds and cohorts with fewer than `privacy.min_group_size` participants (default 5) only show how many took part; their breakdowns are hidden and marked *small group*. The Markdown report adds a short trend section when there are two or more sessions.
 * **Who can do what.** Everyone who may see a presentation's results (owner, viewer/editor/co-owner, analysts and admins) can open the analytics. Labels and cohorts are set by people who may edit; **Start new session** needs the right to present. **Erase results** and the retention purge also delete the session history.
+
+How the pieces fit together: a presentation has one or more sessions (runs), each question has one or more rounds within a session, and sessions with the same cohort are combined when you compare cohorts.
+
+```mermaid
+flowchart LR
+  accTitle: Sessions, rounds and cohorts
+  accDescr: A presentation has three sessions. Each session holds rounds of each question. Two sessions share the cohort Evening group and one has the cohort Day group.
+  P["Presentation: course feedback"] --> S1["Session 1: Autumn 2025"]
+  P --> S2["Session 2: Spring 2026"]
+  P --> S3["Session 3: Autumn 2026"]
+  S1 --> R1["Round 1 of each question"]
+  S2 --> R2["Round 1 of each question"]
+  S3 --> R3["Rounds 1 and 2: one question was reset"]
+  S1 -. "cohort" .-> C1(["Evening group"])
+  S3 -. "cohort" .-> C1
+  S2 -. "cohort" .-> C2(["Day group"])
+```
+
+![The page Analytics: Beekeeping for beginners: course feedback: an explanation of sessions and rounds, the privacy note about groups smaller than 5, a Sessions table with three sessions labelled Autumn 2025, Spring 2026 and Autumn 2026, their cohorts Evening group or Day group and 9, 12 and 11 participants, a Start new session button, the Cohorts summary and the start of the Compare section.](screenshots/usage/analytics-sessions.png)
+
+*Sessions with labels and cohorts, and the start of the comparison.*
+
+![The Trend section: selects for Question (1. Rate the course), Figure to plot (Content, mean) and Across (Sessions); a column chart rising from 3.7 in Autumn 2025 to 4 in Spring 2026 and 4.3 in Autumn 2026; and a table listing the same values with start time and participants.](screenshots/usage/analytics-trend.png)
+
+*The trend of one figure across sessions, with the same values as a table.*
 
 ## Turning slides into questions, and conversations into slides
 
@@ -649,6 +852,10 @@ Besides the built-in templates, your organisation can share its own. Open **Temp
 * **Managing:** administrators can feature, unfeature and unpublish any template; publishers can unpublish their own.
 * **What is copied:** a template contains only the slides and settings. No results, answers, participants, sharing or join code are copied; a new presentation gets its own code. Images are referenced, not duplicated, so a template whose images have been deleted cannot be published.
 
+![The Templates dialog on the Organisation tab: a search box, category and language filters, and four template cards with generated previews (Open day visitor survey marked Featured, Friday quiz, Team retrospective and Course feedback), each with category, language, number of slides, theme, publisher, and Feature or Remove from featured and Unpublish buttons.](screenshots/usage/templates-organisation.png)
+
+*The organisation template gallery. Administrators see Feature and Unpublish on every card.*
+
 ---
 
 ## Branding, themes and layouts
@@ -705,6 +912,23 @@ Tick **Let them know by e-mail** to send them a short message with a link (when 
 
 A grant never gives more than your colleague's own role: analysts can only be viewers. Administrators can manage access to every presentation.
 
+Each role includes everything the role before it can do. A colleague gets access personally or through a group; the stronger grant applies, and never more than their own account role allows.
+
+```mermaid
+flowchart LR
+  accTitle: Sharing roles
+  accDescr: A colleague gets a personal grant or a group grant. The strongest grant applies, capped by their account role, and is one of viewer, editor or co-owner. Viewer sees results and exports; editor also edits and presents; co-owner also shares, erases results and deletes.
+  U(["Colleague"]) -- "personal grant" --> G{{"Strongest grant, capped by the account role"}}
+  GR(["Group, e.g. Maths teachers"]) -- "group grant" --> G
+  G -- "viewer" --> V["Viewer: see, results, export"]
+  G -- "editor" --> E["Editor: everything a viewer can, + edit and present"]
+  G -- "co-owner" --> CO["Co-owner: everything an editor can, + share, erase results, delete"]
+```
+
+![The Share dialog for Spring planning day: a field for a colleague's e-mail or name, an Access select set to Can edit and present and a Share button; under People with access, Robin Admin as owner, Alex Teacher with Can edit and present, and Sam Coordinator with Co-owner: edit, present, share and delete, each with a remove button.](screenshots/usage/share-dialog.png)
+
+*Sharing a presentation with colleagues and choosing their role.*
+
 ## Administration
 
 Administrators manage users in **Admin → Users**.
@@ -728,6 +952,10 @@ Administrators can also publish, feature and unpublish organisation templates. P
 * **Single sign-on (OIDC):** for Entra ID, Google Workspace, Keycloak, Okta and others. Roles are mapped from a group claim. See [CONFIG.md](CONFIG.md#authoidc).
 * **Single sign-on (SAML 2.0) and SCIM provisioning:** see [below](#saml-single-sign-on).
 * **Audit log:** **Admin → Audit** lists logins, MFA events, user changes, presentation changes, exports, erasures, live control and moderation actions.
+
+![The Audit log tab under Administration: a filter field and a table with time, who, action (for example live.stop, remote.create, live.question_status, live.projector, live.start), the target presentation, outcome success, IP address and details.](screenshots/usage/admin-audit.png)
+
+*The audit log with live control and moderation actions.*
 
 ### SAML single sign-on
 
@@ -812,6 +1040,10 @@ For organisations with many schools or departments, administrators can delegate 
   * sees the presentations of those units read-only (**Presentations (read only)** in the Units tab), including their results.
 * **Groups:** **Admin → Groups** lists groups with their unit and member count. Add members by e-mail address. A group belongs to a unit, or (administrators only) to the whole organisation. Deleting a group removes its access to everything shared with it.
 
+![The Units tab: a tree with Harbour Valley (example municipality), North District expanded with Birch Hill School and Oak Lane School, and South District. North District is selected; the panel on the right shows its name, parent unit, Save and Delete unit buttons, a New sub-unit field, the unit admin Kim Principal and the unit's presentations (read only).](screenshots/usage/admin-units.png)
+
+*The unit tree with a selected unit and its unit admin.*
+
 ### Exam mode (participant sign-in)
 
 By default nobody needs an account to take part. For an exam or a binding vote where each person may answer only once, a presentation can require participants to sign in with the organisation's single sign-on (it needs OIDC to be configured, see [CONFIG.md](CONFIG.md#authoidc)).
@@ -821,12 +1053,46 @@ By default nobody needs an account to take part. For an exam or a binding vote w
 3. Participants scan the QR code as usual. The join page tells them why they must sign in, what is shared and what is not stored, and offers **Continue with …**. After signing in they come back to the presentation and answer as usual.
 
 Plenum stores neither their name nor their e-mail address, only a pseudonym that is the same for one person in this presentation and different in every other one. Signing in on another phone continues the same answers. Results and exports look like any other poll. People outside the allowed domains or groups see "Your account is not allowed to take part". Switching back to **Anyone with the code** removes all restrictions. See [SECURITY.md](SECURITY.md#exam-mode-participant-sign-in) for the privacy details to put in your record of processing.
+
+The sign-in step in short: the phone sends the participant to the organisation's identity provider, which sends them back to Plenum. Plenum checks the domain and groups, keeps only a pseudonym for this presentation, and lets the phone join.
+
+```mermaid
+sequenceDiagram
+  accTitle: Exam-mode sign-in
+  accDescr: The participant opens the join link, is sent to the identity provider to sign in and comes back to Plenum, which checks the domain and groups and keeps only a pseudonym; then the participant joins and answers as usual.
+  actor A as Participant (phone)
+  participant S as Plenum server
+  participant I as Organisation sign-in (OIDC)
+  A->>S: Open the join link or scan the QR code
+  S-->>A: "Sign in to take part" and what is shared
+  A->>S: Continue with …
+  S-->>A: Redirect to the identity provider
+  A->>I: Sign in
+  I-->>A: Redirect back with a one-time code
+  A->>S: Return from sign-in
+  S->>I: Exchange the code, read e-mail and groups
+  S->>S: Check domain and groups, derive the pseudonym, store nothing else
+  S-->>A: Signed participant cookie, back to the presentation
+  A->>S: Join and answer as usual
+```
+
+<p>
+<img src="screenshots/usage/phone-exam-sign-in.png" width="240" alt="The sign-in page of an exam-mode presentation on a phone: a lock icon, Sign in to take part, the title Chemistry 2: end-of-term test, why sign-in is needed, a box What is shared explaining that only accounts in students.example.org are admitted and that name and e-mail address are not stored, and a button Continue with Example SSO.">
+</p>
+
+*What participants see before they sign in to an exam-mode presentation.*
+
 ### Compliance
 
 Configured under `compliance` ([CONFIG.md](CONFIG.md#compliance)); see [SECURITY.md](SECURITY.md#compliance-gdpr-legal-hold-and-audit-integrity) for the guarantees.
 
 * **Your data:** **Account → Your data** downloads a ZIP with everything Plenum stores about your account: profile, sessions, presentations, sharing, folders, images and the audit entries about you, as JSON plus a readable summary. Administrators export any account with **Export data** in **Admin → Users**; that export is audited. Participants can tap **Download my answers** on the participant page to get what they answered, as long as the join code still works.
 * **Legal holds (Admin → Legal holds):** place a hold on a presentation (by its ID, the last part of the editor address) or on an account, with a reason and a case reference. While the hold is active, nothing it covers can be deleted, erased or purged by retention, and attempts are refused. A hold on an account also covers that person's presentations. Release it with a reason; released holds stay listed.
+
+  ![The Legal holds tab: a form to place a hold on a presentation or an account with its id, a reason and a case reference; below, an active hold on All-staff meeting, December with the reason Records request about the December staff meeting, case reference CASE-2026-041, the date and a Release button.](screenshots/usage/admin-legal-holds.png)
+
+  *An active legal hold. Tick “Show released holds” to see earlier ones.*
+
 * **Trash (Admin → Trash):** with `deletion.soft_delete`, deleted presentations and accounts wait here for `trash_days` before they are removed for good. **Restore** brings them back; **Delete now** removes them at once. Presenters see their own deleted presentations on their **Account** page and can restore them.
 * **Approvals (Admin → Approvals):** with `deletion.four_eyes`, deleting an account or erasing results is sent for approval instead of happening at once. Another administrator approves or rejects it; you can withdraw your own request. Unanswered requests expire.
 * **Audit integrity (Admin → Audit integrity):** checks that the hash chain of the audit log is intact, and shows the first broken link if not. **Export signed audit log** downloads the log with a signed manifest; check it offline with `plenum audit verify`.

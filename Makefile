@@ -56,6 +56,9 @@ config-check: build ## Validate every sample configuration
 loadtest: build ## Load test a running server: make loadtest CODE=123456 N=2000
 	$(BIN)/plenum-loadtest -url $${URL:-http://localhost:8080} -code $(CODE) -participants $${N:-1000}
 
+screenshots: ## Regenerate the USAGE.md screenshots in docs/screenshots/usage (Playwright + Chromium)
+	cd web && npm run screenshots
+
 dev: ## Run Go server + Vite dev server (hot reload) — Linux and macOS
 	scripts/dev.sh
 
@@ -80,4 +83,4 @@ clean: ## Remove build outputs (bin/, coverage files, SELinux build dir)
 	rm -f coverage.out coverage.html deploy/selinux/plenum.pp
 	rm -f $(BIN)/plenum $(BIN)/plenum-loadtest
 
-.PHONY: help web build all test test-race test-web cover fuzz lint integrations config-check loadtest dev run docker k8s seccomp-profile selinux clean
+.PHONY: help web build all test test-race test-web cover fuzz lint integrations config-check loadtest screenshots dev run docker k8s seccomp-profile selinux clean
