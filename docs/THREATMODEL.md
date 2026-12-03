@@ -253,6 +253,21 @@ flowchart LR
 
 **Residual risks.** (1) *Over time:* someone who watches the same breakdown before and after a single late participant answers can see how the table changed; with the merge rule a change usually lands in a group of at least `k`, but a determined observer polling a live session can still learn something about a latecomer. Keep `k` high for sensitive questions and share results after the session. (2) *Different targets:* tables for two different target questions with the same source show the same group sizes; this reveals nothing more than either table, but answers to the two questions within a group of size `k` are still only protected by that group size. (3) *Background knowledge:* if everyone in a shown group answered the same, the group's answer is known for each member ("all of HR said no"); that is inherent to any crosstab. (4) The threshold applies to breakdowns; results pages without breakdowns follow the existing rules (`privacy.min_group_size` in analytics over time, none on the plain results page, which only shows totals).
 
+### Exercise inputs (v0.7)
+
+The exercise types add these participant inputs, all on the existing authenticated `respond` route (participant token, per-participant rate limit, body limit, strict JSON decoding):
+
+| Input | Limits and checks |
+|---|---|
+| Quadrant note (`area`, `text`) | `area` must be one of the slide's four areas; text cut to `max_length` (≤ 280), more than 4 × that refused; profanity filter, pre-moderation and `entry_status` as for open text; at most `max_entries` (≤ 20) per person |
+| Prediction (`choices` / `number`) and reflection (`text`) | one valid option or an in-range, on-step number; refused (`409 locked`) after the reveal; reflections only after the reveal, ≤ 1000 characters, ≤ 3 per person, filtered and moderated |
+| Before/after (`number` / `choices`) | whole number on the scale or one option; the phase is decided by the server, client-sent `before`/`after` fields are refused |
+| Best–worst `picks`, pairwise `pairs` | exactly `rounds` entries, known ids, best ≠ worst, a winner from the pair, no duplicate pairs, and every round must match the participant's own schedule (`CheckSchedule`) |
+| Matrix `positions` | 0–10 per axis, finite numbers, snapped to the slide's steps |
+| `confidence` | 1–4, only on slides that ask for it |
+
+Presenter-side, the `phase` control needs present rights (or a phone remote token) like `reveal`; note moderation is the audited `entry_status`. Images on positioning, best–worst and pairwise items and on matching pairs must carry alt text, which the server checks.
+
 ## Abuse cases
 
 | # | Abuse case | Handling |
@@ -291,6 +306,13 @@ flowchart LR
 | AB32 | A unit admin uses the usage dashboard or its export to see another school's activity | The scope comes from the unit tree on the server (out-of-scope units are `404`); only totals are returned; every export is audited with its scope |
 | AB33 | A presenter double-clicks "Insert and show" on a flaky network, or the phone retries | The client reuses one request id per dialog submission; the server answers repeats with `replayed: true` and inserts once; a replay never re-activates the slide |
 | AB34 | A co-editor deletes the slide the presenter is on just before a follow-up is inserted | The follow-up is appended at the end and the console says so; nothing the co-editor did is undone |
+| AB60 | A participant reads the network traffic of a prediction slide to "predict" the right answer | The actual option, value, tolerance and explanation are stripped from every view until the presenter reveals; predictions sent after the reveal are refused (`409 locked`), so knowing the answer afterwards does not help |
+| AB61 | A participant floods a SWOT board or retro with insults or spam notes | Notes per person are capped, filtered for profanity, can be pre-moderated (*Approve open answers*) and hidden one by one from the console; hiding is audited (`live.entry_status`) |
+| AB62 | A script submits best–worst picks or pairwise winners for items it was never shown, to push one item to the top | Every answer must match the participant's own deterministic schedule and is refused otherwise; one answer per participant. **Residual risk:** as in AB3, many identities can still skew the result; treat it as indicative |
+| AB63 | A participant changes their own before/after answer to fake a change, or sends a forged `before` value | The server assigns the phase; client `before`/`after` fields are refused. A person may change their answer within the open phase, which is intended; the presenter controls when *after* opens |
+| AB64 | A manager uses before/after shifts in a small team to see who changed their mind | Per-person figures (changed, up/same/down, mean shift) and before → after cells are suppressed below `max(privacy.breakdown_min_group_size, settings.breakdown_min_group, 2)`; only the two separate distributions remain. **Residual risk:** as for breakdowns, someone watching a live result change as one late person answers can learn about that person; share results after the session for sensitive topics |
+| AB65 | Someone uploads a picture for a positioning, best–worst, pairwise or matching item without a description | The server refuses image items without alt text, so screen-reader users are never left with an unnamed button |
+| AB66 | A phone remote holder switches a before/after slide back and forth to confuse a session | `phase` is a presenter action the remote may use, like `reveal`; it is audited with the remote's other actions (`live.phase`, `via: remote`) and links can be revoked at once |
 
 ## Review cadence
 

@@ -10,6 +10,15 @@ All notable changes to Plenum are listed here. The format follows
 Work towards v0.2. Items are added here as each pull request is merged.
 
 ### Added
+- **Exercise types and two-axis positioning (v0.7):**
+  - **two-axis positioning** on the matrix type: ten translated presets (effort/impact, likelihood/consequence, urgency/importance, interest/influence, confidence/impact, readiness/criticality, feasibility/desirability, knowledge/confidence, business value/implementation risk, detection capability/potential impact) or custom axes, end labels, continuous or 2–11 steps, picture items; results with the mean and a middle-half cross per item, a dots toggle, shaded quadrants with counts and a data table; 0–100 sliders per item with spoken values on the phone
+  - **quadrant brainstorming** with SWOT, start/stop/continue/more-less, 4Ls or custom areas, moderated notes on a 2×2 board
+  - **prediction → reveal → reflection**: predictions (an option or a number) close when the presenter reveals the actual answer, then moderated reflections; the actual answer is never sent before the reveal
+  - **before/after assessment** (scale, choice or confidence): the presenter switches to *after*, each person's shift is joined by participant id, and per-person figures are suppressed for groups below the privacy minimum
+  - **best–worst choice** in rounds with best-minus-worst scores, and **pairwise comparison** with balanced pairs, win rates and Bradley–Terry strength; each participant gets their own deterministic schedule, checked by the server
+  - an optional **confidence rating** on quizzes and choice questions, with confidence per option and a confident/unsure × right/wrong grid
+  - **matching pairs with pictures** on either side
+  - all of it in the editor, phone, big screen, presenter console and phone remote (`phase` action), exports (CSV, Excel, PDF, PowerPoint), analytics, the content catalogue, CSV and Markdown import/export, five languages and the accessibility run; migration 19 adds the entry `tag` column
 - **Ask a follow-up from the presenter console (v0.7):** a small dialog creates an open-text or multiple choice question (2–8 options, several choices allowed or not, answers per participant), inserts it after the current slide and can show it at once with voting open, all without the editor:
   - an atomic server-side "insert slide after X" (`POST /api/v1/presentations/{id}/live/followup`) that merges with concurrent editor changes instead of saving the whole deck; co-editors see the slide appear live and keep their unsaved edits; a moved current slide is followed, a deleted one puts the question last with a message
   - idempotent per client request id (double clicks and retries insert once, also after a restart), routed to the owner node in cluster mode, and the running session takes the slide without restarting

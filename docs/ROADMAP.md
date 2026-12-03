@@ -73,7 +73,8 @@ See [MVP.md](MVP.md).
 * ~~An explanation on every quiz question~~ **Done:** shown after the reveal and included in every export.
 * ~~Per-participant option shuffling~~ **Done:** on multiple choice, image choice and choice quizzes; results keep the canonical options.
 * ~~Vertical words in word and tag clouds~~ **Done:** a per-slide word direction (horizontal, mixed, vertical) on the screen and in PDF and PowerPoint reports, with rotated-box collision detection and the same words vertical everywhere.
-* Still open: a pin-on-image quiz (a correct area on the image).
+* ~~Workshop exercises and two-axis positioning~~ **Done:** two-axis positioning with ten presets, steps, end labels, picture items and an IQR view; quadrant brainstorming; prediction → reveal → reflection; before/after with small-group suppression; best–worst and pairwise comparison with per-participant schedules and Bradley–Terry strength; an optional confidence rating on quizzes and choice questions; pictures in matching pairs (see [USAGE](USAGE.md#exercises-and-positioning)).
+* Still open: a pin-on-image quiz (a correct area on the image); breakdowns of before/after shifts by group; areas shown in the presenter's moderation list.
 
 ### Moderation and follow-up
 
