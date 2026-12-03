@@ -11,7 +11,8 @@
   import { t, lang } from '../state/i18n.svelte';
   import { presenterLive } from '../state/presenter.svelte';
   import SlideStage from '../components/SlideStage.svelte';
-  import QAList from '../components/QAList.svelte';
+  import QAModerator from '../components/QAModerator.svelte';
+  import type { Person } from '../lib/qa';
   import OpenTextWall from '../components/OpenTextWall.svelte';
   import TextThemes from '../components/TextThemes.svelte';
   import MergedWords from '../components/MergedWords.svelte';
@@ -164,10 +165,9 @@
   }
   const expiresText = $derived(remote ? new Intl.DateTimeFormat(lang(), { dateStyle: 'medium', timeStyle: 'short' }).format(remote.expires_at) : '');
 
-  function moderateQ(qid: string, action: string) {
-    if (action === 'delete') act('question_delete', { target: qid });
-    else act('question_status', { target: qid, status: action });
-  }
+  // People questions can be assigned to (names for the Q&A panel).
+  let people = $state<Person[]>([]);
+  api.get<Person[]>(`/api/v1/presentations/${id}/qa/assignees`).then((p) => (people = p)).catch(() => {});
 </script>
 
 <svelte:window onkeydown={onKey} />
@@ -346,7 +346,8 @@
           <div class="mbody" role="tabpanel">
             {#if tab === 'qa'}
               {#if !f.settings.qa_enabled}<p class="muted">{t('editor.qaEnabled')}: {t('account.mfaOff')}</p>{/if}
-              <QAList questions={f.questions} moderate={moderateQ} />
+              <p class="small"><a href="/moderate/{id}" target="_blank" rel="noopener"><Icon name="users" size={14} /> {t('qa.openModeratorView')}</a></p>
+              <QAModerator compact questions={f.questions} labels={f.labels ?? []} {people} me={app.me?.user.id ?? ''} send={live.qa} />
             {:else if tab === 'entries' && slide?.type === 'open_text'}
               {#if (f.results?.entries ?? []).length === 0}<p class="muted">{t('present.noEntries')}</p>{/if}
               <TextThemes themes={f.results?.themes} entries={f.results?.entries} samples={1} />

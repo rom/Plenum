@@ -70,6 +70,9 @@ func (lo *layout) render() {
 	if len(lo.rep.Questions) > 0 {
 		lo.slide(&ReportSlide{Title: lo.rep.L.QA, Blocks: lo.rep.Questions})
 	}
+	if len(lo.rep.Followup) > 0 {
+		lo.slide(&ReportSlide{Title: lo.rep.L.Followup, Blocks: lo.rep.Followup})
+	}
 }
 
 func (lo *layout) titlePage() {

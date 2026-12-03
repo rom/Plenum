@@ -192,6 +192,12 @@ func WriteMarkdown(out io.Writer, rep *Report) error {
 			mdBlock(&w, rep, &b)
 		}
 	}
+	if len(rep.Followup) > 0 {
+		fmt.Fprintf(&w, "## %s\n\n", mdText(l.Followup))
+		for j := range rep.Followup {
+			mdBlock(&w, rep, &rep.Followup[j])
+		}
+	}
 	if rep.Trend != nil {
 		mdTrend(&w, rep)
 	}

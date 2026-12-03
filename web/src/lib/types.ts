@@ -179,6 +179,11 @@ export interface Settings {
   hide_results?: boolean;
   qa_enabled: boolean;
   qa_moderation?: boolean;
+  /** Q&A opening hours (RFC 3339, UTC), independent of the live session. */
+  qa_opens_at?: string;
+  qa_closes_at?: string;
+  /** Show the follow-up list (status and answers) to participants after the event. */
+  qa_publish_followup?: boolean;
   text_moderation?: boolean;
   profanity?: string;
   show_join_bar?: boolean;
@@ -375,6 +380,40 @@ export interface Results {
   teams?: TeamEntry[];
 }
 
+export type FollowStatus = 'open' | 'in_progress' | 'answered' | 'wont_answer';
+
+/** A written reply: public answers reach participants, private notes never do. */
+export interface ReplyView {
+  id: string;
+  body: string;
+  /** Moderator view only. */
+  visibility?: 'public' | 'private';
+  author_id?: string;
+  author_name?: string;
+  created_at: number;
+  updated_at?: number;
+}
+
+/** A question merged into a primary one (moderator view). */
+export interface MergedView {
+  id: string;
+  body: string;
+  nickname?: string;
+  status: string;
+  votes: number;
+  created_at: number;
+  merged_at: number;
+  replies?: ReplyView[];
+}
+
+export interface LabelView {
+  id: string;
+  name: string;
+  color: string;
+  bg: string;
+  fg: string;
+}
+
 export interface QuestionView {
   id: string;
   body: string;
@@ -382,6 +421,12 @@ export interface QuestionView {
   status: string;
   votes: number;
   created_at: number;
+  followup?: FollowStatus;
+  replies?: ReplyView[];
+  /** Moderator view only. */
+  labels?: string[];
+  assignee?: string;
+  merged?: MergedView[];
 }
 
 export interface QuizView {
@@ -448,6 +493,8 @@ export interface PresenterFrame {
   timer?: TimerView;
   /** Indexes of hidden slides (skipped by next/previous). */
   hidden_slides?: number[];
+  /** Q&A labels of the presentation (moderators). */
+  labels?: LabelView[];
   video?: VideoView;
 }
 

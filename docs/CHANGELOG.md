@@ -10,6 +10,14 @@ All notable changes to Plenum are listed here. The format follows
 Work towards v0.2. Items are added here as each pull request is merged.
 
 ### Added
+- **Q&A moderation (v0.7):** a complete moderator tool, during the event and after it:
+  - written replies under questions: public answers participants see, or private notes for moderators
+  - labels per presentation (fixed palette, each colour ≥ 4.5:1 contrast), assigning questions to a speaker or panelist, filters by label, assignee, status and follow-up, and a speaker view of "my questions" (`/speaker/{id}`)
+  - merging duplicates: votes are combined as distinct voters (nobody counted twice), originals stay visible to moderators and can be unmerged, every merge is audited
+  - a **moderator** share role that may only moderate Q&A and see results (no editing, slide changes or session control), enforced on every route with negative tests, and a moderator view at `/moderate/{id}`
+  - Q&A opening hours (`qa_opens_at`, `qa_closes_at`) independent of the live session, with a status line in the participant's language and time zone
+  - a follow-up list (owner, status open / in progress / answered / won't answer, published answer), exported as CSV and Excel, included in the PDF report and optionally shown to participants after the event (`qa_publish_followup`)
+  - new endpoints under `/api/v1/presentations/{id}/qa`; migration 10 adds `qa_replies`, `qa_labels`, `qa_question_labels` and moderation columns on `qa_questions`
 - **Scale-out (v0.6, cluster core):** several nodes behind any load balancer, sharing PostgreSQL or MySQL/MariaDB and a Redis or NATS bus (`cluster:` in the configuration, sample `config/cluster-postgres.yaml`):
   - one owner per live session through a database lease (`live_leases`) with fencing and take-over after a crash or a drain
   - the owner publishes each frame once to the bus; other nodes relay it to the SSE and WebSocket clients they hold and report online counts back

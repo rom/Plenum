@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isShareRole, looksLikeEmail, moveActive, parseResetHash, personLabel, rolesFor, searchReady, shareAllows, shareRoles } from '../src/lib/sharing';
+import { isShareRole, looksLikeEmail, moderatorLink, moveActive, parseResetHash, personLabel, rolesFor, searchReady, shareAllows, shareRoles } from '../src/lib/sharing';
 
 const tok = 'A'.repeat(16) + '.' + 'b_-'.repeat(14) + 'c';
 
@@ -14,6 +14,19 @@ describe('share roles', () => {
     expect(shareAllows('co-owner', 'delete')).toBe(true);
     expect(shareAllows(undefined, 'read')).toBe(false);
     expect(shareAllows('owner', 'read')).toBe(false);
+    expect(shareAllows('moderator', 'moderate')).toBe(true);
+    expect(shareAllows('moderator', 'results')).toBe(true);
+    for (const a of ['write', 'present', 'delete', 'share'] as const) expect(shareAllows('moderator', a)).toBe(false);
+    expect(shareAllows('viewer', 'moderate')).toBe(false);
+    expect(shareAllows('editor', 'moderate')).toBe(true);
+  });
+  it('orders roles so each can do what the previous could', () => {
+    for (let i = 1; i < shareRoles.length; i++) {
+      for (const a of ['read', 'results', 'moderate', 'write', 'present', 'delete', 'share'] as const) {
+        if (shareAllows(shareRoles[i - 1], a)) expect(shareAllows(shareRoles[i], a)).toBe(true);
+      }
+    }
+    expect(moderatorLink('https://x.se/', 'ab12')).toBe('https://x.se/moderate/ab12');
   });
   it('validates role names', () => {
     for (const r of shareRoles) expect(isShareRole(r)).toBe(true);

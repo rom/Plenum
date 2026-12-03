@@ -368,7 +368,70 @@ async function main() {
         }
       }
       await check(page, 'presenter (last slide)');
+
+      // Q&A moderation: a label, an assignment, a public answer and a private
+      // note, then the moderator view, its tabs and the speaker view.
+      const qa = `/api/v1/presentations/${pres.id}/qa`;
+      const label = await api(op, srv.url, 'POST', qa, { action: 'label_create', name: 'Logistics', color: 'teal' });
+      const qframe = await api(op, srv.url, 'GET', qa);
+      const q0 = qframe.questions[0];
+      if (q0) {
+        await api(op, srv.url, 'POST', qa, { action: 'labels', target: q0.id, labels: [label.id] });
+        await api(op, srv.url, 'POST', qa, { action: 'assign', target: q0.id, assignee: (await api(op, srv.url, 'GET', '/api/v1/auth/me')).user.id });
+        await api(op, srv.url, 'POST', qa, { action: 'reply', target: q0.id, body: 'Lunch is at noon.', visibility: 'public', mark_answered: true });
+        await api(op, srv.url, 'POST', qa, { action: 'reply', target: q0.id, body: 'Check with catering.', visibility: 'private' });
+      }
+      await phone.waitForTimeout(800);
+      await check(phone, 'participant: Q&A with a published answer', { settle: 800 });
+      await check(page, 'presenter: Q&A moderation panel', { settle: 600 });
+      await page.goto(srv.url + '/moderate/' + pres.id);
+      await page.waitForSelector('[role=tabpanel]');
+      await check(page, 'moderator view', { settle: 800 });
+      const details = page.locator('[role=tabpanel] details').first();
+      if (await details.count()) {
+        await details.locator('summary').click();
+        await check(page, 'moderator view: follow-up, assignment and labels', { settle: 400 });
+      }
+      const replyBtn = page.locator('[role=tabpanel] button[aria-controls^=reply-]').first();
+      if (await replyBtn.count()) {
+        await replyBtn.click();
+        await check(page, 'moderator view: reply form', { settle: 400 });
+      }
+      await page.getByRole('tab', { name: /Follow-up list/ }).click();
+      await check(page, 'moderator view: follow-up list', { settle: 500 });
+      await page.getByRole('tab', { name: /Labels/ }).click();
+      await check(page, 'moderator view: labels', { settle: 500 });
+      await page.goto(srv.url + '/speaker/' + pres.id);
+      await page.waitForSelector('[role=tabpanel]');
+      await check(page, 'speaker view (my questions)', { settle: 800 });
       await participant.close();
+
+      // Q&A opening hours outside the live session, with a published follow-up list.
+      const hours = await api(op, srv.url, 'POST', '/api/v1/presentations/import', {
+        ...deck(media.url, clip.url),
+        title: 'Questions before the event',
+        settings: {
+          qa_enabled: true,
+          qa_opens_at: new Date(Date.now() - 3600e3).toISOString().replace(/\.\d{3}Z$/, 'Z'),
+          qa_closes_at: new Date(Date.now() + 86400e3).toISOString().replace(/\.\d{3}Z$/, 'Z'),
+          qa_publish_followup: true,
+        },
+      });
+      const offCtx = await browser.newContext({ ...ctxOpts, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+      const offPhone = await offCtx.newPage();
+      await offPhone.goto(srv.url + '/j/' + hours.code);
+      await offPhone.waitForSelector('main');
+      await check(offPhone, 'participant: waiting, Q&A open before the event', { settle: 1000 });
+      await offPhone.locator('main button.btn.primary.big').first().click();
+      await offPhone.locator('main textarea, main input[type=text]').first().fill('Will the slides be shared?');
+      await offPhone.locator('main form.ask button[type=submit]').first().click();
+      await offPhone.waitForTimeout(800);
+      const hq = (await api(op, srv.url, 'GET', `/api/v1/presentations/${hours.id}/qa`)).questions[0];
+      if (hq) await api(op, srv.url, 'POST', `/api/v1/presentations/${hours.id}/qa`, { action: 'reply', target: hq.id, body: 'Yes, after the event.', visibility: 'public', mark_answered: true });
+      await offPhone.waitForTimeout(1500);
+      await check(offPhone, 'participant: Q&A outside the session, answered', { settle: 800 });
+      await offCtx.close();
+      await api(op, srv.url, 'DELETE', `/api/v1/presentations/${hours.id}`);
 
       await page.goto(srv.url + '/results/' + pres.id);
       await page.waitForSelector('main');

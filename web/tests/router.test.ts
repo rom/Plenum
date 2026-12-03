@@ -17,6 +17,10 @@ describe('router', () => {
     expect(match('/present-from?url=https%3A%2F%2Fx')).toEqual({ name: 'presentfrom', params: {} });
     expect(needsAuth('embed')).toBe(false);
     expect(needsAuth('presentfrom')).toBe(true);
+    expect(needsAuth('moderate')).toBe(true);
+    expect(needsAuth('speaker')).toBe(true);
+    expect(match('/moderate/p1')).toEqual({ name: 'moderate', params: { id: 'p1' } });
+    expect(match('/speaker/p1')).toEqual({ name: 'speaker', params: { id: 'p1' } });
   });
   it('decodes params and rejects malformed encodings', () => {
     expect(match('/edit/a%20b').params.id).toBe('a b');

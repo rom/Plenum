@@ -113,6 +113,15 @@ sequenceDiagram
 * Voting-timer deadlines (`internal/live/timer.go`) are evaluated in `tick` and again before every answer (`autoExpire`), so the server locks the slide at the deadline even between ticks and even when no presenter is connected. The deadline is part of the persisted `State`, so a restart keeps it. The clock is injectable (`Manager.now`), which makes the tests deterministic.
 * Hidden slides are skipped by `next`/`prev` (`visibleStep`); `goto` can still reach them. The presenter frame lists their indexes in `hidden_slides`.
 
+### Q&A moderation and the participant projection
+
+Q&A moderation (`internal/live/qa.go`) lives in the same session as everything else, so moderators, the presenter console, the big screen and the phones all see one state through the usual frames. Moderators subscribe to the presenter stream through `/qa/stream` and `/qa/ws`, which need the `moderate` action instead of `present`.
+
+* **One projection point.** `sortedQuestions(audience)` builds the question list for both audiences. For participants and the big screen it drops pending, hidden and merged questions, keeps only public replies (without author or visibility), adds the follow-up status only when `qa_publish_followup` is on and the session is not live, and never copies labels, assignees or merged originals. The presenter frame gets everything. Tests decode the participant, big-screen and REST frames and check that none of these fields appear.
+* **Merging without double counting.** `merged_into` points a duplicate at the question that was kept. Votes stay on the original rows, and a question's count is the size of the union of its own voters and its duplicates' voters, computed when the frame is built. Unmerging only clears `merged_into`, so each question gets its own votes back exactly. Merges are flattened (a merged question's duplicates move to the new target), so the union is one level deep.
+* **Opening hours.** `qa_opens_at` / `qa_closes_at` gate asking and voting (`qaGate`) independently of `State.active`. The tick checks the window (`autoQAWindow`) and bumps the version when it opens or closes, so phones update on time; phones also schedule a re-render at the next boundary using `server_time`.
+* **Commands.** `Session.Moderate` validates and applies every moderation command under the session mutex, enqueues the write and bumps the version, like the presenter actions. Replies, labels and label links are separate tables (`qa_replies`, `qa_labels`, `qa_question_labels`); labels belong to the presentation and survive "erase results".
+
 ### Batched persistence
 
 ```mermaid
@@ -271,7 +280,7 @@ Every timestamp is a `BIGINT` of Unix milliseconds. Documents are stored as JSON
 | `presentation_retention` | `presentation_id` | Retention override in days (`-1` = until deleted); no row = organisation default |
 | `trash` | `target_id`, indexed by `owner_id` | Soft-deleted presentations and users: label, who and when, purge time, previous disabled flag |
 | `deletion_requests` | `id`, indexed by `status` | Four-eyes requests: action, target, requester, expiry, status, decider |
-| `presentation_access` | (`presentation_id`, `user_id`), indexed by `user_id` | Share grants: role (viewer, editor, co-owner), granted by, created |
+| `presentation_access` | (`presentation_id`, `user_id`), indexed by `user_id` | Share grants: role (viewer, moderator, editor, co-owner), granted by, created |
 | `presentation_sessions` | `id`; unique (`presentation_id`, `seq`) | Sessions (runs) of a presentation: sequence number, label, cohort, started/ended time, closed flag |
 | `user_tokens` | `id` (the selector), indexed by `user_id` | Password-reset and invitation links: purpose, SHA-256 of the verifier, expiry, used time |
 | `org_templates` | `id`, indexed by `created_at` | Organisation gallery: source presentation, publisher, title, description, category, language, featured flag, `doc` snapshot |
@@ -308,6 +317,8 @@ Aggregates are computed on request from `LoadResults` (nothing is cached): a ses
 * **SQLite** uses `modernc.org/sqlite` (pure Go), so the binary stays `CGO_ENABLED=0`. That is also a requirement for applying Landlock and capability changes to every thread (`syscall.AllThreadsSyscall`).
 
 Migrations are versioned lists of statements, each applied in a transaction. A database newer than the binary is refused.
+
+Child rows of questions (votes, replies, label links) are purged together with their questions. PostgreSQL and SQLite use `DELETE … WHERE question_id IN (SELECT …)`; MySQL cannot select from the table it deletes from in a subquery, so it uses a multi-table `DELETE t FROM t JOIN qa_questions …` (`purgeChildren`).
 
 ## Single sign-on and provisioning
 

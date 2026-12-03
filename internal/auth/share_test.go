@@ -8,7 +8,7 @@ import (
 // TestAllowed_Matrix spells out the full decision table by hand (not by
 // calling the implementation) for every role × relation × action.
 func TestAllowed_Matrix(t *testing.T) {
-	all := "read write present results delete share"
+	all := "read write present results delete share moderate"
 	cases := []struct {
 		name  string
 		sub   Subject
@@ -20,7 +20,8 @@ func TestAllowed_Matrix(t *testing.T) {
 		{"presenter owner", Subject{RolePresenter, "u", "u", "", false}, all},
 		{"presenter unrelated", Subject{RolePresenter, "u", "o", "", false}, ""},
 		{"presenter viewer", Subject{RolePresenter, "u", "o", ShareViewer, false}, "read results"},
-		{"presenter editor", Subject{RolePresenter, "u", "o", ShareEditor, false}, "read write present results"},
+		{"presenter moderator", Subject{RolePresenter, "u", "o", ShareModerator, false}, "read results moderate"},
+		{"presenter editor", Subject{RolePresenter, "u", "o", ShareEditor, false}, "read write present results moderate"},
 		{"presenter co-owner", Subject{RolePresenter, "u", "o", ShareCoOwner, false}, all},
 		{"presenter bogus share", Subject{RolePresenter, "u", "o", "owner", false}, ""},
 		{"analyst owner", Subject{RoleAnalyst, "u", "u", "", false}, "read results"},
@@ -31,7 +32,9 @@ func TestAllowed_Matrix(t *testing.T) {
 		{"anonymous", Subject{RolePresenter, "", "", ShareCoOwner, false}, ""},
 		{"anonymous vs ownerless", Subject{RolePresenter, "", "o", "", false}, ""},
 		{"presenter unit admin", Subject{RolePresenter, "u", "o", "", true}, "read results"},
-		{"presenter unit admin + editor", Subject{RolePresenter, "u", "o", ShareEditor, true}, "read write present results"},
+		{"presenter unit admin + editor", Subject{RolePresenter, "u", "o", ShareEditor, true}, "read write present results moderate"},
+		{"analyst moderator (capped)", Subject{RoleAnalyst, "u", "o", ShareModerator, false}, "read results"},
+		{"presenter unit admin + moderator", Subject{RolePresenter, "u", "o", ShareModerator, true}, "read results moderate"},
 		{"analyst unit admin", Subject{RoleAnalyst, "u", "o", "", true}, "read results"},
 		{"unknown role unit admin", Subject{"root", "u", "o", "", true}, ""},
 		{"anonymous unit scope", Subject{RolePresenter, "", "o", "", true}, ""},
@@ -71,7 +74,7 @@ func TestShareRoles(t *testing.T) {
 	}
 	fits := map[[2]string]bool{
 		{RolePresenter, ShareViewer}: true, {RolePresenter, ShareEditor}: true, {RolePresenter, ShareCoOwner}: true,
-		{RoleAnalyst, ShareViewer}: true, {RoleAnalyst, ShareEditor}: false, {RoleAnalyst, ShareCoOwner}: false,
+		{RoleAnalyst, ShareViewer}: true, {RoleAnalyst, ShareEditor}: false, {RoleAnalyst, ShareModerator}: false, {RolePresenter, ShareModerator}: true, {RoleAnalyst, ShareCoOwner}: false,
 		{RoleAdmin, ShareCoOwner}: true, {"nobody", ShareViewer}: false, {RolePresenter, "bogus"}: false,
 	}
 	for k, want := range fits {
@@ -103,5 +106,34 @@ func TestOneTimeToken(t *testing.T) {
 		if _, _, ok := SplitOneTimeToken(bad); ok {
 			t.Errorf("accepted malformed %q", bad)
 		}
+	}
+}
+
+// TestShareRoles_Monotonic: every share role can do everything the roles
+// before it can, so StrongestShare never takes an action away.
+func TestShareRoles_Monotonic(t *testing.T) {
+	for i := 1; i < len(ShareRoles); i++ {
+		for a := range shareActions[ShareRoles[i-1]] {
+			if !shareActions[ShareRoles[i]][a] {
+				t.Errorf("%s lacks %s of %s", ShareRoles[i], a, ShareRoles[i-1])
+			}
+		}
+	}
+	if StrongestShare(ShareViewer, ShareModerator) != ShareModerator || StrongestShare(ShareModerator, ShareEditor) != ShareEditor {
+		t.Fatal("moderator rank")
+	}
+}
+
+// TestModerator_Security: a moderator grant never allows editing,
+// presenting, deleting or sharing.
+func TestModerator_Security(t *testing.T) {
+	sub := Subject{Role: RolePresenter, UserID: "u", OwnerID: "o", Share: ShareModerator}
+	for _, a := range []Action{ActWrite, ActPresent, ActDelete, ActShare} {
+		if Allowed(sub, a) {
+			t.Errorf("moderator may %s", a)
+		}
+	}
+	if !Allowed(sub, ActModerate) || Allowed(Subject{Role: RolePresenter, UserID: "u", OwnerID: "o", Share: ShareViewer}, ActModerate) {
+		t.Fatal("moderate action")
 	}
 }

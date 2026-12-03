@@ -165,12 +165,19 @@ type Settings struct {
 	HideResults     bool   `json:"hide_results" yaml:"hide_results,omitempty"`
 	QAEnabled       bool   `json:"qa_enabled" yaml:"qa_enabled,omitempty"`
 	QAModeration    bool   `json:"qa_moderation" yaml:"qa_moderation,omitempty"`
-	TextModeration  bool   `json:"text_moderation" yaml:"text_moderation,omitempty"`
-	Profanity       string `json:"profanity" yaml:"profanity,omitempty"`
-	ShowJoinBar     bool   `json:"show_join_bar" yaml:"show_join_bar,omitempty"`
-	Language        string `json:"language" yaml:"language,omitempty"`
-	Nicknames       bool   `json:"nicknames" yaml:"nicknames,omitempty"`
-	Reactions       bool   `json:"reactions" yaml:"reactions,omitempty"`
+	// QAOpensAt and QAClosesAt are optional opening hours (RFC 3339, UTC)
+	// for collecting questions independently of the live session;
+	// QAPublishFollowup shows the follow-up list (status and published
+	// answers) to participants after the event. See qa.go.
+	QAOpensAt         string `json:"qa_opens_at,omitempty" yaml:"qa_opens_at,omitempty"`
+	QAClosesAt        string `json:"qa_closes_at,omitempty" yaml:"qa_closes_at,omitempty"`
+	QAPublishFollowup bool   `json:"qa_publish_followup,omitempty" yaml:"qa_publish_followup,omitempty"`
+	TextModeration    bool   `json:"text_moderation" yaml:"text_moderation,omitempty"`
+	Profanity         string `json:"profanity" yaml:"profanity,omitempty"`
+	ShowJoinBar       bool   `json:"show_join_bar" yaml:"show_join_bar,omitempty"`
+	Language          string `json:"language" yaml:"language,omitempty"`
+	Nicknames         bool   `json:"nicknames" yaml:"nicknames,omitempty"`
+	Reactions         bool   `json:"reactions" yaml:"reactions,omitempty"`
 	// Teams configures team play for quizzes (see teams.go).
 	Teams *TeamSettings `json:"teams,omitempty" yaml:"teams,omitempty"`
 	// ProjectorMode forces the high-contrast variant of the theme on the
@@ -375,6 +382,9 @@ func NormalizeSettings(s *Settings) error {
 	}
 	if s.ProjectorScale < ProjectorScaleMin || s.ProjectorScale > ProjectorScaleMax {
 		return verr("settings.projector_scale", "must be between %d and %d", ProjectorScaleMin, ProjectorScaleMax)
+	}
+	if err := normalizeQAWindow(s); err != nil {
+		return err
 	}
 	return normalizeAccess(s)
 }

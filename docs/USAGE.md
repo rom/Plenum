@@ -335,6 +335,49 @@ Turn on **Play quizzes in teams** under *Settings* (shown when the deck has a qu
 
 Questions are anonymous unless the participant has set a nickname and chooses to show it.
 
+### Moderating Q&A as a team
+
+Q&A can be run by people other than the presenter, during the event and long after it.
+
+* **Moderator view.** Open `/moderate/<presentation id>` (the presenter console's *Q&A* tab links to it, and the dashboard shows a *Moderate Q&A* button to moderators). It has three tabs: *Questions*, *Follow-up list* and *Labels*. The presenter console's *Q&A* tab offers the same tools in a compact form.
+* **Moderator role.** Share a presentation with the role **Can moderate Q&A and see results**. Moderators can approve, hide, answer, label, assign and merge questions, edit the follow-up list and see results. They cannot edit the presentation, change slides, start or stop the session, or share it. Accounts with the *analyst* role can only be given the viewer role.
+* **Replies.** *Reply* under a question writes either a **public answer**, which participants see under the question, or a **private note**, which only moderators and presenters see. A public answer can mark the question as answered in the same step. Replies can be edited, made public or private, and deleted.
+* **Labels.** Create up to 30 labels per presentation in the *Labels* tab (for example "Logistics" or "For the panel"). Each label has a colour from a fixed palette in which every colour has at least 4.5:1 text contrast. A question can carry up to 5 labels. Labels are kept when results are erased.
+* **Assigning.** Under *Follow-up, assignment and labels*, assign a question to the owner or anyone the presentation is shared with who may moderate. Filter by label, assignee, status or follow-up status, or search the text.
+* **Speaker view.** `/speaker/<presentation id>` ("My questions") lists only the questions assigned to you: a panelist can keep it open on a laptop or phone and answer in writing.
+* **Merging duplicates.** Tick two or more questions, choose which one to keep and select *Merge*. The kept question's votes become the number of *different* participants who voted for any of them, so nobody is counted twice. The merged questions disappear for participants but stay listed under *Merged questions* for moderators, where *Undo merge* restores them with their own votes.
+* **Opening hours.** In the editor's Q&A settings, *Questions open* and *Questions close* set a window (in your time zone) in which participants can ask and vote, even when no session is running. This is useful for collecting questions before a webinar or for answering them afterwards. Participants see "Questions open until …" in their own language and time zone. Outside the window, and when no window is set and the session is not live, asking is closed. Pre-moderation, rate limits and the profanity filter apply as usual.
+* **Follow-up list.** Every question has a follow-up status: *open*, *in progress*, *answered* or *won't answer*. The *Follow-up list* tab shows each question with its owner, status and published answer, and exports it as CSV or Excel. The PDF report has a *Follow-up* section. With **Show the follow-up list to participants after the event**, participants see the statuses and public answers once the session has ended.
+
+Participants never receive pending or hidden questions, private notes, labels, assignees or merged originals; the server leaves them out of every participant and big-screen frame.
+
+```mermaid
+flowchart LR
+    A[Participant asks] --> B{Pre-moderation on?}
+    B -- yes --> C[Pending queue]
+    B -- no --> D[Visible]
+    C -- approve --> D
+    C -- hide --> H[Hidden]
+    D -- duplicate --> M[Merge into another question]
+    M -- undo --> D
+    D --> L[Label and assign]
+    L --> R{Reply}
+    R -- private note --> L
+    R -- public answer --> P[Answered: participants see the answer]
+    L -- set follow-up --> F[Follow-up list: open, in progress, answered, won't answer]
+    P --> F
+    F --> X[CSV, Excel and PDF report]
+    F -- published after the event --> Z[Participants see statuses and answers]
+```
+
+A typical workflow:
+
+1. Before the event, set opening hours and share the presentation with your moderators as *Can moderate Q&A and see results*.
+2. Moderators open the moderator view, approve or hide incoming questions, merge duplicates and label them.
+3. They assign questions to speakers, who follow them in the speaker view.
+4. During the session, mark questions answered as they are discussed. Questions you cannot reach get a private note or an *in progress* status.
+5. After the event, answer the rest in writing, set their follow-up status, export the list or the PDF report and, if you like, publish the list to participants.
+
 ---
 
 ## Self-paced surveys (audience pace)
