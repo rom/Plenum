@@ -85,6 +85,11 @@ func (s *Server) sessionByCode(ctx context.Context, code string) (*live.Session,
 		}
 		return s.live.Get(ctx, sess.ID())
 	}
+	// A rehearsal or demo run (memory only; its codes never belong to a
+	// real presentation).
+	if sess := s.rehearsalByCode(code); sess != nil {
+		return sess, nil
+	}
 	p, err := s.presByCode(ctx, code)
 	if err != nil {
 		return nil, err
@@ -108,6 +113,14 @@ func (s *Server) withParticipantSource(h func(http.ResponseWriter, *http.Request
 				s.lim.codeMiss.Allow(ip)
 			}
 			s.fail(w, r, err)
+		}
+		if sess := s.rehearsalByCode(r.PathValue("code")); sess != nil {
+			if _, ok := s.participantID(r, sess.ID(), true); !ok {
+				writeErr(w, http.StatusUnauthorized, "rejoin", "please join again")
+				return
+			}
+			h(w, r, sess)
+			return
 		}
 		p, err := s.presByCode(r.Context(), r.PathValue("code"))
 		if err != nil {
@@ -192,6 +205,9 @@ type joinResponse struct {
 	Title       string              `json:"title"`
 	Settings    live.PublicSettings `json:"settings"`
 	Mine        *live.MyAnswers     `json:"mine"`
+	// Rehearsal is set when the code belongs to a rehearsal or demo run:
+	// the phone says that answers are not kept.
+	Rehearsal live.Mode `json:"rehearsal,omitempty"`
 }
 
 func (s *Server) handleJoin(w http.ResponseWriter, r *http.Request) {
@@ -248,7 +264,7 @@ func (s *Server) handleJoin(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, joinResponse{
 		Token: signer.Sign(p.ID + ":" + pid), Participant: pid, Code: p.Code, Title: p.Title,
-		Settings: live.PublicSettingsOf(p.Settings), Mine: mine,
+		Settings: live.PublicSettingsOf(p.Settings), Mine: mine, Rehearsal: sess.Rehearsal(),
 	})
 }
 

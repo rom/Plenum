@@ -17,6 +17,7 @@
   import TrashPanel from '../components/admin/TrashPanel.svelte';
   import ApprovalsPanel from '../components/admin/ApprovalsPanel.svelte';
   import IntegrityPanel from '../components/admin/IntegrityPanel.svelte';
+  import DemoSetting from '../components/DemoSetting.svelte';
   import UsagePanel from '../components/admin/UsagePanel.svelte';
   import { deleteOutcome, download } from '../lib/compliance';
 
@@ -231,6 +232,7 @@
     {:else if tab === 'integrity'}
       <IntegrityPanel />
     {:else if tab === 'usage'}
+      {#if can('users.manage')}<DemoSetting />{/if}
       <UsagePanel />
     {:else if overview}
       {@const o = overview}

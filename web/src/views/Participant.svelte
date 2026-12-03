@@ -16,7 +16,8 @@
   import { teamById } from '../lib/teams';
   import { nextBoundary, qaCanAsk, qaStatus } from '../lib/qa';
   import { signInURL, ssoResult } from '../lib/org';
-  import type { ParticipantAccessInfo, Answer, JoinResponse, MyAnswers, ParticipantFrame, QuestionView, Receipt, Slide } from '../lib/types';
+  import type { ParticipantAccessInfo, Answer, JoinResponse, MyAnswers, ParticipantFrame, QuestionView, Receipt, RehearsalMode, Slide } from '../lib/types';
+  import RehearsalBanner from '../components/RehearsalBanner.svelte';
   import { overrideLang, t, lang } from '../state/i18n.svelte';
   import { app, errorText } from '../state/app.svelte';
   import { download } from '../lib/compliance';
@@ -41,6 +42,9 @@
   let phase = $state<Phase>(code ? 'joining' : 'invalid');
   let token = '';
   let frame = $state<ParticipantFrame | null>(null);
+  // Rehearsal or demo run: the phone says answers are not kept.
+  let joinedRehearsal = $state<RehearsalMode | ''>('');
+  const rehearsal = $derived(frame?.rehearsal ?? joinedRehearsal);
   let mine = $state<MyAnswers>({ nickname: '', answers: {}, entries: {}, votes: [], score: 0 });
   let conn = $state<ConnState>('connecting');
   let tab = $state<'vote' | 'qa'>('vote');
@@ -100,6 +104,7 @@
       token = r.token;
       store.setToken(code, r.token);
       mine = r.mine;
+      joinedRehearsal = r.rehearsal ?? '';
       await queueReady;
       if (store.get('pid:' + code) !== r.participant) {
         store.set('pid:' + code, r.participant);
@@ -594,6 +599,7 @@
     </div>
   </header>
 
+  {#if rehearsal}<RehearsalBanner mode={rehearsal} variant="phone" />{/if}
   {#if !online || retrying || (queueWaiting && queued.length)}
     <div class="banner" role="status" transition:fade>
       {!online ? t('part.offline') : queueWaiting && queued.length ? t('queue.waiting', { count: queued.length }) : t('part.retrying')}

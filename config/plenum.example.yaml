@@ -150,6 +150,22 @@ live:
   max_open_text_per_slide: 5000
   max_questions_per_session: 2000
 
+# Rehearsal and demo runs: a presentation played to a simulated audience,
+# in memory only and never stored.
+rehearsal:
+  enabled: true
+  # Simulated participants of all runs on one node together, and of one run.
+  max_synthetic_per_server: 2000
+  max_synthetic_per_run: 500
+  # Concurrent runs on one node.
+  max_runs: 20
+  # Runs end on their own after this long.
+  max_duration: 4h
+  # Real phones that may join one run (to try the phone view).
+  real_joiners: 50
+  # Runs one user may start per hour (0: no limit).
+  starts_per_hour: 30
+
 rate_limit:
   enabled: true
   # Generous: a whole school or conference may share one NAT address.
