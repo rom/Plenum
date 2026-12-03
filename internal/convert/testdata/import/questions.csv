@@ -1,0 +1,13 @@
+type,title,options,correct,time_limit,points,body,notes,multi_select,min_label,max_label
+multiple_choice,Vilken frukt föredrar du?,Äpple|Päron|Blåbär,,,,,,yes,,
+quiz,"Huvudstad i Norge, vilken?",Oslo|Bergen|Trondheim,Oslo,30,500,,Tips: tänk på Holmenkollen,,,
+quiz,Which are prime numbers?,2|4|5|9,1|3,,,,,,,
+word_cloud,Ett ord om måndagar,,,,,,,,,
+open_text,"What should we ""really"" change?",,,,,,,,,
+scale,Hur nöjd är du?,Kaffe|Lokaler,,,,,,,Inte alls,Mycket
+ranking,Rangordna,Ö-land|Æble|Ørn|Åker,,,,,,,,
+qa,Frågor till talaren,,,,,,,,,
+content,Välkommen!,,,,,"Rad ett
+Rad två",,,,
+points,Fördela 100 poäng,Skola|Vård|Väg,,,100,,,,,
+number,Hur många invånare har Malmö (tusental)?,,350,,,,,,,
