@@ -88,13 +88,20 @@ See [MVP.md](MVP.md).
 * ~~Import and export~~ **Done:** YAML/JSON catalogue files and CSV with tags, difficulty and explanation.
 * Still open: versioned metadata (only content is versioned), statistics per session rather than per presentation, and a review queue with notifications.
 
+### Analysis and reporting
+
+* ~~"Break down by…" crosstabs~~ **Done:** choice questions by a single-choice or yes/no question (counts, row and column %), and scale, slider, number and NPS by group (distribution, mean, median); results page, presenter console, big screen on request, CSV/XLSX and reports; small-group suppression that resists differencing (see [THREATMODEL](THREATMODEL.md#breakdowns-and-differencing-attacks)).
+* ~~Question quality metrics~~ **Done:** response rate, funnel and drop-off, time to answer, quiz difficulty and discrimination, participation timeline and Q&A analytics per session. Comparing sessions already existed (analytics over time).
+* ~~Organisation usage dashboard~~ **Done:** sessions, participants and active presenters per unit over time, scoped for unit admins, with export.
+* ~~Report builder~~ **Done:** sections, sessions and format (PDF, PowerPoint, Excel, CSV, Markdown) with data tables, theme branding and saved report definitions.
+* Still open: tagged (PDF/UA) PDF reports; scheduled reports; breakdowns by a multi-select question or across several sessions (needs a differencing-safe design); time to answer measured from when a slide was shown, and the time to answer Q&A questions (needs new timestamps).
+
 ### Releases and operations
 
 * ~~Signed releases, SBOMs, verifiable binaries, and upgrade and rollback procedures.~~ **Done:** reproducible static binaries for five platforms, cosign-signed checksums and image, SLSA provenance and SBOM attestations, SPDX and CycloneDX SBOMs ([RELEASES.md](RELEASES.md)); an upgrade and rollback guide for systemd, Docker, Helm and cluster mode, with migrations serialised across nodes ([UPGRADING.md](UPGRADING.md)).
 
 ### In progress
 
-* Analysis and reporting for moderators and administrators, including "Break down by…" with small-group suppression.
 * "Ask follow-up" from the presenter console, with reviewed AI suggestions.
 * LMS integration with LTI 1.3.
 * Integrations finished from the user's side: PowerPoint, Google Slides, signed-in Google import, Teams and Zoom set-up checks.

@@ -319,6 +319,7 @@ counts per node: it bounds the sockets one client holds on that node.
 | `purge_interval` | duration | `1h` | > 0. How often the retention job and expired-session cleanup run. |
 | `data_region` | string | `EU` | Informational. Shown in `/api/v1/info` and the admin overview so users can see where data is stored. |
 | `min_group_size` | int | `5` | 1–1000. Analytics over time hide the breakdowns (shares, means, distributions, words, quiz figures) of sessions, rounds, cohorts and questions with fewer participants than this, to protect anonymity; only participation counts are shown. `1` switches the suppression off. |
+| `breakdown_min_group_size` | int | `5` | 2–1000. The organisation minimum group size of **Break down by…** tables (results page, presenter console, big screen, CSV/XLSX, reports and the API). Groups with fewer participants are merged into *Other (small groups)*, and that merged row is grown until it has at least this many participants, so it cannot be recovered as the total minus the visible groups (the rule is in [THREATMODEL](THREATMODEL.md#breakdowns-and-differencing-attacks)). A presentation may raise it with `settings.breakdown_min_group` but never lower it. It cannot be switched off. |
 
 ## `media`
 

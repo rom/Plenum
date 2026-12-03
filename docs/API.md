@@ -1009,6 +1009,48 @@ References (`ref`): `session:<id>`, `round:<id>:<k>` (1 ≤ k ≤ 1000) or `coho
 * No output contains participant ids, pseudonyms, nicknames or free-text answers.
 * The Markdown report (`results/export/md`) ends with a **trend section** when a presentation has two or more sessions: the 8 latest sessions and up to 12 main figures per question (`–` marks hidden or missing figures).
 
+### Breakdowns (crosstabs)
+
+"Break down by…": the answers to a **target** question split by the answer to a single-choice **source** question, within one session. Answers are joined per participant on the server, each participant counting once with their final answer to each question; no participant identifier appears in any output.
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /api/v1/presentations/{id}/breakdown/options` | results | `{sources:[Q], targets:[Q + {kind, statements?}], sessions:[{id, seq, label, started_at}], min_group, org_min_group, can_edit, can_present}`. Sources are multiple choice without multi-select, and yes/no. Targets are choice questions (multiple and image choice, yes/no, choice and true/false quizzes; `kind: "choice"`) and scale, slider, number and NPS (`kind: "scale"`, with `statements` for multi-statement scales). |
+| `GET /api/v1/presentations/{id}/breakdown?source=&target=[&statement=][&session=]` | results | A **Breakdown** of the latest session (or `session`). `400` for malformed ids, `404 no_session` before any answers, `404` for an unknown session, `422 unsupported` for a source or target of the wrong type or the same question twice. |
+| `GET /api/v1/presentations/{id}/breakdown/export/{csv\|xlsx}?…` | results | The same table as CSV or Excel (one sheet), formula-safe. Audited (`results.export`, `kind: breakdown`). |
+| `POST /api/v1/presentations/{id}/live/breakdown` | present | `{source, target, statement?}` (≤ 1 KiB): shows a snapshot of the latest session's breakdown on the big screen (and embeds) over the current slide, as `overlay` in the presenter frame, until it is hidden or the slide changes. `413 too_large` above 256 KiB. Not persisted. Audited (`live.breakdown_show`). |
+| `DELETE /api/v1/presentations/{id}/live/breakdown` | present | Hides it. Audited (`live.breakdown_hide`). |
+
+* **Breakdown:** `{session_id, session_label, source: Q, target: Q, statement?, statement_label?, kind, min_group, columns:[{id, label, correct?}], rows:[Row], total: Row, source_only, target_only, suppressed?}`. Columns are the target's options, or for scales its values (numbers and sliders with more than 11 steps: 10 equal ranges labelled `a–b`).
+* **Row:** `{key, label, kind: group|no_answer|other|total, n, counts, row_pct, col_pct, mean?, median?, nps?, merged?}`. `row_pct` is the share of the row's participants (choice targets with several answers per participant can add up to more than 100), `col_pct` the share of the column's total. Scale rows add `mean`, `median` and, for NPS, `nps`. `no_answer` holds participants who answered the target but not the source; `source_only` counts those who answered only the source.
+* **Small-group suppression:** `min_group` = max(`privacy.breakdown_min_group_size`, `settings.breakdown_min_group`); it is never taken from the request. Groups (including *No answer*) with fewer participants are merged into one `other` row whose `merged` lists their labels (`""` is *No answer*); if that row is still smaller than `min_group`, the smallest visible groups are moved into it until it is not. If fewer than `min_group` participants answered the target, `suppressed` is `true` and `rows` is empty, `total.n` is 0. Every output (JSON, exports, reports, big screen) uses the same suppressed table. See [THREATMODEL](THREATMODEL.md#breakdowns-and-differencing-attacks).
+
+### Session insights
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /api/v1/presentations/{id}/insights[?session=]` | results | `{session_id, session_label, min_group, participants, joined, questions:[QuestionQuality], bucket_ms, timeline:[{at, joins, answers}], qa: QAStats}` for the latest session or `session`. |
+| `GET /api/v1/presentations/{id}/insights/export/{csv\|xlsx}[?session=]` | results | The sheets *Question quality*, *Timeline* and *Q&A*. Audited (`analytics.export`, `kind: insights`). |
+
+* **QuestionQuality:** `{slide_id, number, title, type, respondents, response_rate, retention, drop_off, median_seconds?, difficulty?, discrimination?}`. Rates are percentages of the session's answering participants (`participants`); `retention` is relative to the first question; `drop_off` is in percentage points against the previous question. `median_seconds` runs from the first answer to the question in a round to each participant's final answer. `difficulty` is the share of fully correct quiz answers; `discrimination` the corrected point-biserial correlation with the score on the other quiz questions (needs two quiz questions). The optional figures are omitted for fewer than `privacy.min_group_size` respondents.
+* **Timeline:** joins (participants created) and answers per bucket of `bucket_ms` (1 minute to 1 week, at most 120 buckets).
+* **QAStats:** `{questions, answered, answered_rate, pending, hidden, upvotes, mean_upvotes, askers, voters, top:[{body, votes, status}], per_bucket:[{at, questions}]}`. `top` holds at most 5 visible or answered questions, without authors. Q&A is assigned to sessions by time like answers.
+
+### Report builder
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `POST /api/v1/presentations/{id}/reports/build` | results | Body: a **ReportSpec** (≤ 8 KiB). Returns the file (`Content-Disposition: attachment`). Audited (`results.export`, `kind: report`, with format and sections). |
+| `GET /api/v1/presentations/{id}/reports` | results | `{reports:[SavedReport], can_edit, sections, ai}` |
+| `POST /api/v1/presentations/{id}/reports` | write | `{name, spec: ReportSpec}` → `201 SavedReport`. At most 50 per presentation (`409`). Audited (`report.save`). |
+| `PUT /api/v1/presentations/{id}/reports/{rid}` | write | `{name, spec}` → `200 SavedReport`. Audited (`report.save`). |
+| `DELETE /api/v1/presentations/{id}/reports/{rid}` | write | `204`. Audited (`report.delete`). |
+| `GET /api/v1/presentations/{id}/reports/{rid}/download` | results | Builds the saved report from the current data. |
+
+* **ReportSpec:** `{format: pdf|pptx|xlsx|csv|md, sections:[summary|questions|breakdowns|quiz|qa|themes|insights|ai], sessions:["current" or session ids] (≤ 10, default current), breakdowns:[{source, target, statement?}] (≤ 10), data_tables}`. Unknown sections, formats or sessions and unsupported breakdowns are `400`. `ai` is skipped when AI is disabled or the presentation opted out; it falls back to the built-in summary like the AI panel.
+* **SavedReport:** `{id, name, created_by, created_at, updated_at, spec}`. Names are cleaned single lines of at most 120 characters.
+* PDF, PowerPoint and Markdown are built from the presentation's theme colours and logo; with `data_tables` every chart is followed by a table of its figures. The PDF sets `/Lang` and shows its title, but it is not a tagged PDF. XLSX and CSV contain the aggregate sheets only (no Responses or Text answers sheets with pseudonyms).
+
 ---
 
 ## Media
@@ -1127,6 +1169,13 @@ curl -H "Authorization: Bearer $T" -H 'Content-Type: application/scim+json' -X P
      -d '{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[{"op":"replace","path":"active","value":false}]}' \
      $B/scim/v2/Users/<id>
 ```
+### Usage dashboard
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /api/v1/admin/usage?from=YYYY-MM-DD&to=YYYY-MM-DD&interval=day\|week\|month[&unit=]` | `users.manage` or `users.manage.unit` | `{from, to, interval, periods, units:[{id, name}], rows:[{unit_id, unit, period, sessions, participants, presenters}], totals:[…per period]}`. Defaults: the last year by month; at most 731 days (`400` otherwise). Sessions are runs started in the range, attributed to the owner's unit; participants are joins per presentation by UTC day; presenters are distinct session owners. Unit admins see only their units (an out-of-scope `unit` is `404`); global admins also see owners without a unit (`unit_id: ""`). Periods are UTC dates, ISO weeks (`2026-W07`) or months. |
+| `GET /api/v1/admin/usage/export/{csv\|xlsx}?…` | same | The same figures as CSV or Excel. Audited (`admin.usage_export` with the range and scope). |
+
 ### Units, groups and unit admins
 
 The user routes above (all except `DELETE`) also accept **unit admins** (`users.manage.unit` in `/auth/me` permissions): they see and change only users of their units and sub-units, may give the roles `presenter` and `analyst` only (`403` otherwise), cannot set passwords, and must give new users a `unit_id` in their scope. Users, units and groups outside the caller's scope answer `404`. Callers who administer nothing get `403`.

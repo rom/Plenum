@@ -60,9 +60,12 @@ const MaxPages = 2000
 
 // Doc is a PDF document under construction.
 type Doc struct {
-	W, H    float64
-	Title   string
-	Author  string
+	W, H   float64
+	Title  string
+	Author string
+	// Lang is the document language (BCP 47, e.g. "sv"); it is written to
+	// the catalog so screen readers pick the right voice.
+	Lang    string
 	Created time.Time
 	pages   []*Page
 	images  []*Image
@@ -354,7 +357,11 @@ func (d *Doc) WriteTo(w io.Writer) (int64, error) {
 	// Object numbers are fixed up front: 1 catalog, 2 pages, 3-4 fonts.
 	nPages := len(d.pages)
 	firstPage := 5
-	obj("<< /Type /Catalog /Pages 2 0 R >>")
+	catalog := "<< /Type /Catalog /Pages 2 0 R /ViewerPreferences << /DisplayDocTitle true >>"
+	if d.Lang != "" {
+		catalog += " /Lang " + pdfString(Encode(d.Lang))
+	}
+	obj(catalog + " >>")
 	kids := make([]string, nPages)
 	for i := range d.pages {
 		kids[i] = fmt.Sprintf("%d 0 R", firstPage+2*i)
