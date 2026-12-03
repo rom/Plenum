@@ -439,13 +439,17 @@ func (s *Server) handleExportResults(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	format := r.PathValue("format")
-	if format != "csv" && format != "xlsx" {
+	if format != "csv" && format != "xlsx" && !reportFormats[format] {
 		writeErr(w, http.StatusNotFound, "not_found", "unknown format")
 		return
 	}
 	sess, byID, _, err := s.collectResults(r, p)
 	if err != nil {
 		s.fail(w, r, err)
+		return
+	}
+	if reportFormats[format] {
+		s.writeReport(w, r, p, sess, byID, format)
 		return
 	}
 	s.live.Flush()
