@@ -79,7 +79,8 @@
     <span class="xlab" aria-hidden="true"><span class="end">{slide.x_min_label ?? ''}</span><strong>{xLabel} →</strong><span class="end">{slide.x_max_label ?? ''}</span></span>
   </div>
   {#if plane?.more}<p class="note">{t('results.moreDots', { count: plane.more })}</p>{/if}
-  <div class:sr-only={!table} class="tbl">
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+  <div class:sr-only={!table} class="tbl" tabindex={table ? 0 : undefined} role={table ? 'region' : undefined} aria-label={table ? t('results.positionTable', { x: xLabel, y: yLabel }) : undefined}>
     <table class="data">
       <caption>{t('results.positionTable', { x: xLabel, y: yLabel })}</caption>
       <thead><tr><th scope="col">{t('a11y.option')}</th><th scope="col" class="num">{xLabel}</th><th scope="col" class="num">{t('results.middleHalf')}</th><th scope="col" class="num">{yLabel}</th><th scope="col" class="num">{t('results.middleHalf')}</th><th scope="col" class="num">{t('a11y.count')}</th></tr></thead>
@@ -125,7 +126,8 @@
   .tag { display: inline-flex; align-items: center; gap: 0.3em; font-size: 0.78em; font-weight: 700; background: color-mix(in srgb, var(--surface) 88%, transparent); padding: 0.05em 0.4em; border-radius: 6px; white-space: nowrap; max-width: 12em; overflow: hidden; text-overflow: ellipsis; }
   .tag img { width: 1.6em; height: 1.6em; object-fit: cover; border-radius: 4px; }
   .note { font-size: 0.8em; color: var(--muted); margin: 0; }
-  .tbl { display: grid; gap: 0.6em; width: 100%; overflow-x: auto; }
+  .tbl { display: grid; gap: 0.6em; width: 100%; }
+  .tbl:not(.sr-only) { overflow-x: auto; }
   .data { border-collapse: collapse; font-size: 0.85em; }
   .data th, .data td { padding: 0.25em 0.6em; border-bottom: 1px solid var(--border); text-align: start; }
   .data .num { text-align: end; }

@@ -218,6 +218,23 @@ function deck(image, video) {
         options: [{ label: 'Cat', match: 'm' }, { label: 'Owl', match: 'b' }],
       },
       { type: 'quiz', quiz_kind: 'graded', title: 'Explain photosynthesis', accepted: ['light to sugar'], explanation: 'Plants turn light into sugar.' },
+      {
+        type: 'quiz', quiz_kind: 'match', title: 'Match the pictures',
+        options: [{ label: 'Square', match_image: image, match_alt: 'A grey square' }, { label: 'Word', match: 'Text' }],
+      },
+      // Exercise types and two-axis positioning.
+      {
+        type: 'matrix', title: 'Prioritise the work', preset: 'effort_impact', steps: 5,
+        x_label: 'Effort', y_label: 'Impact', x_min_label: 'Low', x_max_label: 'High', y_min_label: 'Low', y_max_label: 'High',
+        options: [{ id: 'm0', label: 'Website' }, { id: 'm1', label: '', image, alt: 'A grey square' }],
+      },
+      { type: 'quadrant_notes', title: 'Our SWOT', preset: 'swot' },
+      { type: 'prediction', title: 'How many people came?', options: opt('About 10', 'About 50', 'About 100'), correct: ['o1'], explanation: 'Fifty-two came.' },
+      { type: 'prediction', title: 'Guess the share in %', format: 'number', min_value: 0, max_value: 100, correct_value: 42 },
+      { type: 'before_after', title: 'How confident are you with fractions?', format: 'confidence' },
+      { type: 'best_worst', title: 'Most and least important', options: opt('Price', 'Speed', 'Support', 'Design'), set_size: 3, rounds: 2 },
+      { type: 'pairwise', title: 'Which matters more?', options: opt('Price', 'Speed', 'Support'), rounds: 3 },
+      { type: 'quiz', title: 'Capital of Denmark?', options: opt('Aarhus', 'Copenhagen'), correct: ['o1'], confidence: true },
       { type: 'leaderboard', title: '' },
       { type: 'qa', title: 'Questions' },
     ],
@@ -292,6 +309,8 @@ async function main() {
         'Which day suits you?', 'Sign up', 'What is 2 + 2?', 'Which picture do you like?', 'How warm is it?', 'Watch this',
         'Coffee break now?', 'Would you recommend us?', 'Complete the sentence', 'Sort the food', 'Vertical words', 'The sun is a star.',
         'Capital of Norway?', 'Order the numbers', 'How many legs has a spider?', 'Match the capitals', 'Mammal or bird?', 'Explain photosynthesis',
+        'Match the pictures', 'Prioritise the work', 'Our SWOT', 'How many people came?', 'Guess the share in %', 'How confident are you with fractions?',
+        'Most and least important', 'Which matters more?', 'Capital of Denmark?',
       ]) {
         const item = page.getByText(label, { exact: true }).first();
         if (await item.count()) {
@@ -429,7 +448,56 @@ async function main() {
             await eachGroup(() => 0);
             await submit();
           },
-          'quiz:': async () => phone.locator('main button.choice').nth(1).click(),
+          'quiz:': async () => {
+            const conf = phone.locator('main .conf input[type=radio]');
+            if (await conf.count()) {
+              await conf.nth(2).check();
+              await check(phone, 'participant: quiz with confidence (rated)');
+            }
+            await phone.locator('main button.choice').nth(1).click();
+          },
+          matrix: async () => {
+            await phone.locator('main .matrix summary').click();
+            const sliders = phone.locator('main .matrix details input[type=range]');
+            await sliders.first().focus();
+            await phone.keyboard.press('ArrowRight');
+            await sliders.nth(1).focus();
+            await phone.keyboard.press('ArrowRight');
+            await check(phone, `participant: matrix — sliders open (${s.title})`);
+            await phone.locator('main .matrix button.primary').click();
+          },
+          quadrant_notes: async () => {
+            await phone.locator('main .areas label').first().click();
+            await phone.locator('main textarea').fill('Friendly team');
+            await phone.locator('main button[type=submit]').click();
+          },
+          prediction: async () => {
+            if (s.format === 'number') {
+              await phone.locator('main input.big-input').fill('35');
+              await phone.locator('main button[type=submit]').first().click();
+            } else {
+              await phone.locator('main button.choice').first().click();
+            }
+          },
+          before_after: async () => phone.locator('main button.val').nth(1).click(),
+          best_worst: async () => {
+            for (let r = 0; r < 2; r++) {
+              await phone.locator('main button.mark.best').first().click();
+              await phone.locator('main button.mark.worst').last().click();
+              if (r === 0) {
+                await check(phone, 'participant: best_worst (round picked)');
+                await phone.locator('main .bw .row button.primary').click();
+              }
+            }
+            await phone.locator('main .bw .row button.primary').click();
+          },
+          pairwise: async () => {
+            for (let r = 0; r < 3; r++) {
+              await phone.locator('main button.side').first().click();
+              await phone.waitForTimeout(350);
+            }
+            await phone.locator('main .pw button.primary').click();
+          },
           'quiz:true_false': async () => phone.locator('main button.choice').first().click(),
           'quiz:type_answer': async () => {
             await phone.locator('#ans').fill('Olso');
@@ -491,8 +559,34 @@ async function main() {
             await item.locator('button.primary').click();
           }
         }
-        if (s.type === 'quiz') {
-          await check(screen, `screen: ${kind}`);
+        if (s.type === 'prediction') {
+          await check(screen, `screen: prediction (${s.format || 'choice'}) predicting`);
+          await check(page, `presenter: prediction (${s.format || 'choice'})`);
+          await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'reveal' });
+          await phone.waitForTimeout(1200);
+          await check(phone, `participant: prediction (${s.format || 'choice'}) revealed, reflect`);
+          await check(screen, `screen: prediction (${s.format || 'choice'}) revealed`);
+          try {
+            await phone.locator('main textarea').fill('I guessed too low.');
+            await phone.locator('main button[type=submit]').click();
+            await check(phone, 'participant: prediction reflection sent', { settle: 1200 });
+          } catch (e) {
+            console.log(`   could not reflect: ${e.message.split('\n')[0]}`);
+          }
+        } else if (s.type === 'before_after') {
+          await check(screen, 'screen: before_after (before)');
+          await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'phase', status: 'after' });
+          await phone.waitForTimeout(1200);
+          await check(phone, 'participant: before_after (after phase)');
+          await phone.locator('main button.val').nth(3).click().catch(() => {});
+          await check(phone, 'participant: before_after (after answered)', { settle: 1200 });
+          await check(screen, 'screen: before_after (after)');
+          await check(page, 'presenter: before_after (after)');
+        } else if (['matrix', 'quadrant_notes', 'best_worst', 'pairwise'].includes(s.type)) {
+          await check(screen, `screen: ${s.type}`);
+          await check(page, `presenter: ${s.type}`);
+        } else if (s.type === 'quiz') {
+          await check(screen, `screen: ${kind}${s.confidence ? ' (confidence)' : ''}`);
           // After the reveal: correct answers, the explanation and the verdict.
           await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'reveal' });
           await phone.waitForTimeout(2600);

@@ -109,7 +109,7 @@
         {#if p}
           {@const pc = matrixToPercent(p)}
           <button type="button" class="mk" data-item={o.id} style:left="{pc.left}%" style:top="{pc.top}%" style:--c="var(--chart-{(i % 6) + 1})"
-            aria-label={describe(o.id)} onkeydown={(e) => key(e, o.id)} onfocus={() => (selected = o.id)} {disabled}>{i + 1}</button>
+            aria-label="{i + 1}. {describe(o.id)}" onkeydown={(e) => key(e, o.id)} onfocus={() => (selected = o.id)} {disabled}>{i + 1}</button>
         {/if}
       {/each}
     </div>
