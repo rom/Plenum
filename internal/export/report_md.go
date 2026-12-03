@@ -170,10 +170,18 @@ func WriteMarkdown(out io.Writer, rep *Report) error {
 	var w strings.Builder
 	l := rep.L
 	fmt.Fprintf(&w, "# %s\n\n", mdText(rep.Title))
-	fmt.Fprintf(&w, "%s · %s · %s: %d\n\n", mdText(l.Results), rep.Date, mdText(l.Participants), rep.Participants)
+	if rep.HideParticipants {
+		fmt.Fprintf(&w, "%s · %s\n\n", mdText(rep.subtitle()), rep.Date)
+	} else {
+		fmt.Fprintf(&w, "%s · %s · %s: %d\n\n", mdText(rep.subtitle()), rep.Date, mdText(l.Participants), rep.Participants)
+	}
 	for i := range rep.Slides {
 		rs := &rep.Slides[i]
-		fmt.Fprintf(&w, "## %d\\. %s\n\n", rs.Number, mdText(rs.Title))
+		if rs.Number > 0 {
+			fmt.Fprintf(&w, "## %d\\. %s\n\n", rs.Number, mdText(rs.Title))
+		} else {
+			fmt.Fprintf(&w, "## %s\n\n", mdText(rs.Title))
+		}
 		if rs.ShowCount {
 			fmt.Fprintf(&w, "%s: %d\n\n", mdText(l.Responses), rs.Respondents)
 		}

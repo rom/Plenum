@@ -673,13 +673,47 @@ In YAML, give slides an `id` and refer to it:
 * **Paths and teams:** self-paced surveys with skip logic add a *Paths* sheet (the slide numbers each participant visited). Team play adds *Teams* (rank, members, total, average and score per team) and *Team members* (team and points per participant). Participants are pseudonyms here too.
 * **Export Excel (XLSX)** contains four sheets: Summary, Responses, Text answers and Q&A, plus one sheet per form slide and one sheet per content slide with a chart (`Chart 3` holds the data table of slide 3). The CSV export has the same sections. Participants appear only as pseudonyms such as `P-1a2b3c4d`.
 * **Erase results** permanently deletes all participant data of a presentation.
-* The presentation itself (not its results) can be downloaded from the editor's settings as YAML, JSON or [Markdown](#markdown), and imported again with **Import file**.
+* The presentation itself (not its results) can be downloaded from the editor's settings as YAML, JSON or [Markdown](#markdown), and imported again with **Import file**. **More formats** there gives the slides' content (titles, text, options with the correct answers, data charts and speaker notes) as PDF, PowerPoint, Word, RTF, SVG or JPG; these cannot be imported again.
 * Participant data is also deleted automatically after `privacy.retention_days` (default 180).
 * **Data retention** on the results page sets how long this presentation's results are kept: the organisation default, a number of days, or until the presentation is deleted. Your administrator decides whether you may change it and within which range (`compliance.retention`). A presentation under legal hold shows that nothing is deleted.
 
-![The results page Results: Spring planning day with 24 participants: buttons PDF report, PowerPoint, Markdown, Download CSV, Download Excel and Analytics over time; a Conversation to recap slides card; the bar chart of the first question; and the word cloud One word for this term with focus, growth, fika, balance and teamwork largest.](screenshots/usage/results.png)
+![The results page Results: Spring planning day with 24 participants: buttons PDF report, PowerPoint, Markdown, Download CSV, Download Excel, More formats and Analytics over time; a Conversation to recap slides card; the bar chart of the first question; and the word cloud One word for this term with focus, growth, fika, balance and teamwork largest.](screenshots/usage/results.png)
 
 *The results page with exports, a chart per question and the word cloud.*
+
+### Export formats
+
+Every download offers a document and a picture version next to its original formats, under **More formats**. All of them are drawn from the same report pages, so a chart, word cloud, quiz leaderboard or Q&A list looks the same in every format.
+
+| Format | What you get |
+|---|---|
+| **PDF** | A4 landscape pages: a title page, then a page per slide or table (long tables continue on the next page) |
+| **Word (DOCX)** | An editable A4 document: headings, tables and bullet lists; each chart and word cloud is a picture followed by its numbers as a table |
+| **Rich text (RTF)** | The same as Word, for any word processor |
+| **SVG** | One vector picture per slide or table page (16:9). Several pages download as a ZIP file named `01-first-slide.svg`, `02-…`; a single page downloads as the picture itself |
+| **JPG** | The same pictures as SVG, 1920 × 1080 pixels |
+
+Which formats each download has:
+
+| Download | Original formats | Added |
+|---|---|---|
+| Results page | PDF, PowerPoint, Markdown, CSV, Excel | Word, RTF, SVG, JPG |
+| Report builder (saved reports too) | PDF, PowerPoint, Markdown, CSV, Excel | Word, RTF, SVG, JPG |
+| Break down by…, session insights, analytics comparison | CSV, Excel | PDF, Word, RTF, SVG, JPG (the tables) |
+| Q&A follow-up list (moderator view) | CSV, Excel | PDF, Word, RTF, SVG, JPG |
+| Admin → Usage | CSV, Excel | PDF, Word, RTF, SVG, JPG |
+| Presentation (editor settings) | YAML, JSON, Markdown | PDF, PowerPoint, Word, RTF, SVG, JPG (the slides' content) |
+| Content catalogue items | YAML, JSON | PDF, Word, RTF, SVG, JPG (the items' slides) |
+| Participant: **Download my answers** | JSON | PDF, Word, RTF, SVG, JPG |
+
+Not offered, on purpose: **Your data** and the admin's **Export data** (a ZIP of machine-readable JSON, as data protection law asks for), the **signed audit export** (its signature covers the exact entries; a picture or document of it could not be verified), and the integration add-in packages (they are installed, not read).
+
+Good to know:
+
+* Documents and pictures follow the same rules as the PDF report: no participant identities, no hidden or pending answers, and small groups are merged.
+* Tables in documents show up to 2,000 rows and 12 columns per sheet; picture downloads stop after 60 pages. CSV and Excel always have everything.
+* Pictures use the Helvetica/Arial family (SVG falls back to Liberation Sans or DejaVu Sans); JPG uses the built-in Go fonts, so Nordic letters always render. Emoji show as boxes in JPG and as `?` in PDF.
+* A dark theme's charts keep their colours; Word and RTF text is printed dark on white.
 
 ### Break down by…
 
@@ -1094,7 +1128,7 @@ With fewer than 30 answers a *small sample* warning is shown. When fewer people 
 
 ### Import and export
 
-* **Export:** tick items on the Catalogue page and press **Export** (YAML, or JSON), or use the YAML link of one item. A catalogue file has `format: plenum-catalogue` and a list of items with their metadata and slides.
+* **Export:** tick items on the Catalogue page and press **Export** (YAML, or JSON), or use the YAML link of one item. **More formats** gives the items' slides as PDF, Word, RTF, SVG or JPG for reading or printing. A catalogue file has `format: plenum-catalogue` and a list of items with their metadata and slides.
 * **Import:** **Import** on the Catalogue page reads a catalogue file, or any presentation document (each slide becomes one item), or a CSV question file (the columns of [Importing questions](#csv-columns), plus `tags`, `difficulty`, `topic` and `objective`). Imported items are drafts in the scope you choose; you need the right to publish to that scope. Up to 500 items per file; rows that fail are listed and skipped.
 
 ```csv
@@ -1346,7 +1380,7 @@ With `lti.enabled: true`, **Admin → LMS (LTI)** connects Moodle, Canvas, Brigh
 
 Configured under `compliance` ([CONFIG.md](CONFIG.md#compliance)); see [SECURITY.md](SECURITY.md#compliance-gdpr-legal-hold-and-audit-integrity) for the guarantees.
 
-* **Your data:** **Account → Your data** downloads a ZIP with everything Plenum stores about your account: profile, sessions, presentations, sharing, folders, images and the audit entries about you, as JSON plus a readable summary. Administrators export any account with **Export data** in **Admin → Users**; that export is audited. Participants can tap **Download my answers** on the participant page to get what they answered, as long as the join code still works.
+* **Your data:** **Account → Your data** downloads a ZIP with everything Plenum stores about your account: profile, sessions, presentations, sharing, folders, images and the audit entries about you, as JSON plus a readable summary. Administrators export any account with **Export data** in **Admin → Users**; that export is audited. Participants can tap **Download my answers** on the participant page to get what they answered, as long as the join code still works; **More formats** next to it gives the same answers as a PDF, Word, RTF, SVG or JPG file.
 * **Legal holds (Admin → Legal holds):** place a hold on a presentation (by its ID, the last part of the editor address) or on an account, with a reason and a case reference. While the hold is active, nothing it covers can be deleted, erased or purged by retention, and attempts are refused. A hold on an account also covers that person's presentations. Release it with a reason; released holds stay listed.
 
   ![The Legal holds tab: a form to place a hold on a presentation or an account with its id, a reason and a case reference; below, an active hold on All-staff meeting, December with the reason Records request about the December staff meeting, case reference CASE-2026-041, the date and a Release button.](screenshots/usage/admin-legal-holds.png)

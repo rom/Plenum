@@ -232,10 +232,11 @@
     <div class="controls">
       <label class="field">
         <span>{t('report.format')}</span>
-        <select bind:value={spec.format}>
+        <select bind:value={spec.format} aria-describedby={spec.format === 'svg' || spec.format === 'jpg' ? 'report-images-hint' : undefined}>
           {#each reportFormatsAll as f (f)}<option value={f}>{formatName(f)}</option>{/each}
         </select>
       </label>
+      {#if spec.format === 'svg' || spec.format === 'jpg'}<p class="muted" id="report-images-hint">{t('export.imagesHint')}</p>{/if}
       {#if charts}
         <label class="check"><input type="checkbox" bind:checked={spec.data_tables} /> {t('report.dataTables')}</label>
       {/if}

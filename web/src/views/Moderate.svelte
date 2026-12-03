@@ -14,6 +14,8 @@
   import Shell from '../components/Shell.svelte';
   import QAModerator from '../components/QAModerator.svelte';
   import Icon from '../components/Icon.svelte';
+  import MoreFormats from '../components/MoreFormats.svelte';
+  import { extraFormats } from '../lib/exportformats';
 
   let props: { id: string } = $props();
   const id = untrack(() => props.id);
@@ -111,6 +113,7 @@
           <span class="spacer"></span>
           <a class="btn sm" href="{base}/followup/export/csv" download><Icon name="download" size={16} />CSV</a>
           <a class="btn sm" href="{base}/followup/export/xlsx" download><Icon name="download" size={16} />Excel</a>
+          <MoreFormats small formats={extraFormats} href={(f) => `${base}/followup/export/${f}`} />
         </div>
         {#if f.settings.qa_publish_followup}<p class="hint"><Icon name="globe" size={16} /> {t('qa.followupPublished')}</p>{/if}
         <div class="tablewrap">

@@ -29,6 +29,8 @@
   import Countdown from '../components/Countdown.svelte';
   import SlideTimer from '../components/SlideTimer.svelte';
   import Icon from '../components/Icon.svelte';
+  import MoreFormats from '../components/MoreFormats.svelte';
+  import { extraFormats } from '../lib/exportformats';
 
   let props: { code: string } = $props();
   // The view is keyed by code in App.svelte, so reading it once is correct.
@@ -74,10 +76,11 @@
   loadThemes();
   const headers = () => ({ 'X-Participant': token });
   let exportError = $state('');
-  async function downloadMine() {
+  async function downloadMine(format = 'json') {
     exportError = '';
     try {
-      await download(`/api/v1/live/${code}/export`, 'plenum-my-answers.json', headers());
+      const q = format === 'json' ? '' : '?format=' + encodeURIComponent(format);
+      await download(`/api/v1/live/${code}/export${q}`, 'plenum-my-answers.' + format, headers());
     } catch (e) {
       exportError = errorText(e, t('common.error'));
     }
@@ -749,7 +752,7 @@
   </main>
 
   {#if phase === 'ready' && frame && !frame.active}
-    <p class="mydata"><button class="linkish" type="button" onclick={downloadMine}><Icon name="download" size={16} />{t('part.downloadMine')}</button></p>
+    <div class="mydata"><button class="linkish" type="button" onclick={() => downloadMine()}><Icon name="download" size={16} />{t('part.downloadMine')}</button> <MoreFormats small formats={extraFormats} onpick={(f) => downloadMine(f)} /></div>
     {#if exportError}<p class="mydata" role="alert">{exportError}</p>{/if}
   {/if}
 

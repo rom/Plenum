@@ -1992,6 +1992,10 @@
  "report.format.xlsx": "Excel (XLSX)",
  "report.format.csv": "CSV",
  "report.format.md": "Markdown",
+ "report.format.docx": "Word (DOCX)",
+ "report.format.rtf": "Muotoiltu teksti (RTF)",
+ "report.format.svg": "SVG-kuvat",
+ "report.format.jpg": "JPG-kuvat",
  "report.dataTables": "Lisää taulukko jokaisen kaavion jälkeen",
  "report.pdfNote": "PDF ilmoittaa kielen ja otsikon ja sisältää taulukot, mutta se ei ole tagattu PDF. Käytä Markdownia tai XLSX:ää, jos tarvitset täysin saavutettavan tiedoston.",
  "report.build": "Lataa raportti",
@@ -2066,5 +2070,13 @@
  "followup.errDuplicate": "Vaihtoehto on sama kuin toinen.",
  "followup.editorInserted": "{name} lisäsi jatkokysymyksen esittäjän näkymästä.",
  "followup.editorMine": "Jatkokysymyksesi esittäjän näkymästä lisättiin. Kumoa poistaa sen.",
- "editor.action.followUp": "jatkokysymys"
+ "editor.action.followUp": "jatkokysymys",
+ "export.more": "Lisää muotoja",
+ "export.fmt.pdf": "PDF-asiakirja",
+ "export.fmt.pptx": "PowerPoint (PPTX)",
+ "export.fmt.docx": "Word-asiakirja (DOCX)",
+ "export.fmt.rtf": "Muotoiltu teksti (RTF)",
+ "export.fmt.svg": "SVG-kuva",
+ "export.fmt.jpg": "JPG-kuva",
+ "export.imagesHint": "Kuvat: yksi kutakin diaa tai taulukkosivua kohden; useampi ladataan ZIP-tiedostona."
 }

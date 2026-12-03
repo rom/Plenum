@@ -415,6 +415,43 @@ Aggregates are computed on request from `LoadResults` (nothing is cached): a ses
 
 **Report builder** (`internal/server/reportbuilder.go`): a spec of sections, sessions, breakdown pairs and a format is validated against the presentation and rendered with the existing `export` writers. PDF/PowerPoint/Markdown documents start from the normal report (title page, theme colours, logo) and append per-session question slides (`Index.QuestionSlides`), breakdown slides, insight slides, Q&A and themes, and an AI or fallback summary; `export.AddDataTables` adds a table after each chart. XLSX/CSV contain only aggregate sheets. Saved definitions (`report_definitions`) store the spec, never results; downloads are built from current data.
 
+### Export formats: one report representation, many renderers
+
+Every document or picture export goes through one intermediate representation, `export.Report` (`internal/export/report.go`): a title, theme colours, an optional logo and a list of sections (`ReportSlide`), each a list of typed **blocks** (`bars`, `columns`, `words`, `plot`, `table`, `list`, `stats`). Producers build a Report; renderers never look at slides, results or sheets.
+
+```mermaid
+flowchart LR
+  accTitle: Export pipeline
+  accDescr: Results, report builder specs, CSV or Excel sheets and slide content are turned into one Report of blocks. The page layout draws it on PDF, PowerPoint, SVG and raster canvases; the flow writer turns it into Word and RTF; Markdown walks the blocks directly.
+  R["Live results<br/>BuildReport"] --> IR["export.Report<br/>sections of blocks"]
+  B["Report builder"] --> IR
+  T["Sheets (CSV/XLSX)<br/>TableReport"] --> IR
+  C["Slide content<br/>ContentReport"] --> IR
+  IR --> L["layout (report_layout.go)"]
+  L --> PDF["PDF canvas"]
+  L --> PPTX["PPTX canvas"]
+  L --> SVG["SVG canvas"]
+  L --> JPG["raster canvas → JPEG"]
+  IR --> F["flow (docflow.go)"]
+  F --> DOCX["DOCX"]
+  F --> RTF["RTF"]
+  L -. "blockPNG: charts" .-> F
+  IR --> MD["Markdown"]
+```
+
+* **Producers:** `BuildReport` (results), the report builder (`reportDocument`), `TableReport` (any `[]Sheet`, one table section per sheet; first row is the header) and `ContentReport` (slides of a deck or catalogue items). `RenderDocument(rep, format)` in `internal/export/doc.go` is the only entry point the server uses; `server.renderDocument` adds a concurrency limit (`max(1, CPUs/2)` renders, 10 s wait, then `503`), `sendRendered` the headers, and `writeTables`/`tableFormat` give every CSV/XLSX endpoint the extra formats in one place.
+* **Paged renderers** share the layout engine (`layout` in `report_layout.go`), which measures text with Helvetica metrics, wraps it and draws through the `canvas` interface (`newPage`, `rect`, `line`, `circle`, `textLines`, `textUp`, `image`). Backends: PDF operators, DrawingML shapes, SVG elements (`report_svg.go`) and an anti-aliased rasteriser (`report_raster.go`, `golang.org/x/image/vector` plus the embedded Go fonts for glyphs, scaled down when wider than the Helvetica measure). Tables taller than a page continue on the next page with the header repeated. Picture exports skip the title page, record a `pageInfo` (slide number and title) per page for the ZIP entry names, and stop at `MaxImagePages` (the largest picture export, 60 JPEG pages of a long table, takes about 2.5 s on one core: `BenchmarkRenderJPGMaxPages`).
+* **Flowing renderers** (`docflow.go`): the Report is flattened into headings, paragraphs, tables, bullet lists and pictures. A chart block (`bars`, `columns`, `words`, `plot`) is drawn by the same layout code onto the raster canvas at the document's text width (`blockPNG`) and embedded as PNG, followed by `blockTable` (the same columns as the Markdown report). `report_docx.go` writes WordprocessingML with `archive/zip` and string templates; `report_rtf.go` writes 7-bit RTF with `\uN?` escapes and `\pngblip` pictures. Neither has dependencies beyond the standard library.
+* **Safety:** all user text passes through one escaper per format (`xmlEscape`, `rtfText`, `mdText`); colours are checked hex values; SVG output contains only a fixed set of elements and attributes and no scripts, links or external references (`TestSVGPages` parses every page against an allowlist).
+
+**Extension point for slide types.** A slide type only has to produce blocks to appear in every format:
+
+1. Register a `BlockFunc` with `export.RegisterBlocks(type, fn)` (from an `init` function). It receives the slide, its presenter results, the report labels and the language, and returns bounded blocks. Registered functions take precedence over the built-in renderings (`newTypeBlocks`, `resultBlocks`).
+2. A type with neither falls back to `genericBlocks` (`internal/export/blocks.go`): its aggregated `live.Results` are marshalled to JSON, numbers become a label/value `stats` block and lists of records become `table` blocks of their text and number fields. Identifiers and participant texts (`entries`) are never shown, so the fallback cannot leak what a specific rendering would hide.
+3. Shared-result pages (for example a PDF of a shared results link) should call `BuildReport` and `RenderDocument` rather than drawing their own pages, so they pick up new types and formats automatically.
+
+New block kinds need a case in `layout.measure`/`layout.block` (paged formats), `blockTable` and `isChart` (flowing formats) and `mdBlock` (Markdown).
+
 **Usage dashboard** (`internal/server/usage.go`): two grouped queries, sessions started in the range (joined to the owner) and participant joins per owner and UTC day (`created_at - created_at % 86400000`, grouped by ordinal so the expression is portable across SQLite, PostgreSQL and MySQL), are attributed to the owner's unit and summed per day, ISO week or month in Go. Scope comes from the actor's unit tree, exactly as for user administration.
 
 ### Multi-database dialects

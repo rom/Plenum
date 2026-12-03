@@ -339,7 +339,7 @@ func TestAnalytics_Malformed(t *testing.T) {
 		{"/analytics/trend?slide=mc&by=year", 400},
 		{"/analytics/trend?slide=lb", 404},
 		{"/analytics/trend?slide=zz", 404},
-		{"/analytics/export/docx?a=session:" + sid + "&b=session:" + sid, 404},
+		{"/analytics/export/html?a=session:" + sid + "&b=session:" + sid, 404},
 		{"/analytics/export/csv?a=session:" + sid, 400},
 	}
 	for _, c := range cases {

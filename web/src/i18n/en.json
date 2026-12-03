@@ -1992,6 +1992,10 @@
  "report.format.xlsx": "Excel (XLSX)",
  "report.format.csv": "CSV",
  "report.format.md": "Markdown",
+ "report.format.docx": "Word (DOCX)",
+ "report.format.rtf": "Rich text (RTF)",
+ "report.format.svg": "SVG pictures",
+ "report.format.jpg": "JPG pictures",
  "report.dataTables": "Add a data table after every chart",
  "report.pdfNote": "The PDF declares its language and title and includes data tables, but it is not a tagged PDF. Use Markdown or XLSX if you need fully accessible output.",
  "report.build": "Download report",
@@ -2066,5 +2070,13 @@
  "followup.errDuplicate": "This option is the same as another one.",
  "followup.editorInserted": "{name} added a follow-up question from the presenter console.",
  "followup.editorMine": "Your follow-up question from the presenter console was added. Undo removes it.",
- "editor.action.followUp": "follow-up question"
+ "editor.action.followUp": "follow-up question",
+ "export.more": "More formats",
+ "export.fmt.pdf": "PDF document",
+ "export.fmt.pptx": "PowerPoint (PPTX)",
+ "export.fmt.docx": "Word document (DOCX)",
+ "export.fmt.rtf": "Rich text (RTF)",
+ "export.fmt.svg": "SVG picture",
+ "export.fmt.jpg": "JPG picture",
+ "export.imagesHint": "Pictures: one per slide or table page; several are downloaded as a ZIP file."
 }

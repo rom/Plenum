@@ -10,6 +10,8 @@
   import { errorText } from '../../state/app.svelte';
   import { lang, t } from '../../state/i18n.svelte';
   import Icon from '../Icon.svelte';
+  import MoreFormats from '../MoreFormats.svelte';
+  import { extraFormats } from '../../lib/exportformats';
 
   let from = $state('');
   let to = $state('');
@@ -77,6 +79,7 @@
     <div class="downloads" role="group" aria-label={t('results.downloads')}>
       <a class="btn" href={'/api/v1/admin/usage/export/csv?' + usageQuery(data.from, data.to, data.interval, unit)} download><Icon name="download" size={18} />{t('results.exportCSV')}</a>
       <a class="btn" href={'/api/v1/admin/usage/export/xlsx?' + usageQuery(data.from, data.to, data.interval, unit)} download><Icon name="download" size={18} />{t('results.exportXLSX')}</a>
+      <MoreFormats formats={extraFormats} href={(f) => `/api/v1/admin/usage/export/${f}?` + usageQuery(data!.from, data!.to, data!.interval, unit)} />
     </div>
     {#if !data.rows.length}
       <p class="muted">{t('usage.none')}</p>

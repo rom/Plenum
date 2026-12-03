@@ -17,6 +17,7 @@ import (
 	"github.com/rom/plenum/internal/catalogue"
 	"github.com/rom/plenum/internal/collab"
 	"github.com/rom/plenum/internal/convert"
+	"github.com/rom/plenum/internal/export"
 	"github.com/rom/plenum/internal/model"
 	"github.com/rom/plenum/internal/store"
 	"github.com/rom/plenum/internal/textutil"
@@ -1048,15 +1049,39 @@ func (s *Server) handleExportCatalogue(w http.ResponseWriter, r *http.Request) {
 		}
 		f.Items = append(f.Items, x)
 	}
+	name := "catalogue"
+	if len(f.Items) == 1 {
+		name = safeFilename(f.Items[0].Title)
+	}
+	if format := r.URL.Query().Get("format"); export.IsExtraFormat(format) {
+		// The items' slides as a document or pictures.
+		decks := make([]*model.Presentation, len(f.Items))
+		lang := ""
+		for i, it := range f.Items {
+			decks[i] = &model.Presentation{Title: it.Title, Slides: it.Slides}
+			if lang == "" {
+				lang = it.Language
+			}
+		}
+		set := model.Settings{Language: lang}
+		title := export.TableSubtitle(lang, "catalogue")
+		if len(f.Items) == 1 {
+			title = f.Items[0].Title
+		}
+		meta := export.TableMeta{Title: title, Subtitle: export.TableSubtitle(lang, "content"), Settings: set, Now: s.now()}
+		out, ok := s.renderDocument(w, r, export.ContentReport(meta, decks, true), format)
+		if !ok {
+			return
+		}
+		s.audit(ctx, r, "", "catalogue.export", "catalogue", "", "success", map[string]any{"items": len(f.Items), "format": format})
+		sendRendered(w, out, name)
+		return
+	}
 	asJSON := r.URL.Query().Get("format") == "json"
 	b, err := catalogue.Marshal(f, asJSON)
 	if err != nil {
 		s.fail(w, r, err)
 		return
-	}
-	name := "catalogue"
-	if len(f.Items) == 1 {
-		name = safeFilename(f.Items[0].Title)
 	}
 	if asJSON {
 		w.Header().Set("Content-Type", "application/json")

@@ -10,6 +10,14 @@ All notable changes to Plenum are listed here. The format follows
 Work towards v0.2. Items are added here as each pull request is merged.
 
 ### Added
+- **More export formats everywhere (v0.7):** every export now also offers documents and pictures, under **More formats** (see [USAGE](USAGE.md#export-formats), [API](API.md#document-and-picture-formats)):
+  - results, the report builder and saved reports: Word (DOCX), RTF, SVG and JPG next to PDF, PowerPoint, Markdown, CSV and Excel;
+  - "Break down by…", session insights, the analytics comparison, the Q&A follow-up list and the usage dashboard: PDF, Word, RTF, SVG and JPG of their tables;
+  - the presentation (editor settings) and catalogue items: their slides' content as PDF, PowerPoint (deck only), Word, RTF, SVG or JPG; participants' **Download my answers** as PDF, Word, RTF, SVG or JPG;
+  - one intermediate representation (`export.Report`) feeds every renderer: the page layout draws PDF, PowerPoint, SVG and JPEG; Word and RTF are flowing documents with charts embedded as PNG and followed by their figures; dependency-free DOCX and RTF writers; `golang.org/x/image` for anti-aliased JPEG rendering with embedded fonts that cover Nordic letters;
+  - several pictures download as a ZIP (`01-slide-title.svg`, …), a single one as the picture; at most 60 pages, 2000 rows and 12 columns per table, and `max(1, CPUs/2)` concurrent renders (`503 busy` beyond);
+  - long tables continue on the next page in PDF and pictures instead of being cut; table and content documents hide the participant count; the trend section is also in Word and RTF results reports;
+  - `export.RegisterBlocks` lets a slide type add its report rendering; types without one get a generic table of their aggregated results instead of an empty page.
 - **Ask a follow-up from the presenter console (v0.7):** a small dialog creates an open-text or multiple choice question (2–8 options, several choices allowed or not, answers per participant), inserts it after the current slide and can show it at once with voting open, all without the editor:
   - an atomic server-side "insert slide after X" (`POST /api/v1/presentations/{id}/live/followup`) that merges with concurrent editor changes instead of saving the whole deck; co-editors see the slide appear live and keep their unsaved edits; a moved current slide is followed, a deleted one puts the question last with a message
   - idempotent per client request id (double clicks and retries insert once, also after a restart), routed to the owner node in cluster mode, and the running session takes the slide without restarting

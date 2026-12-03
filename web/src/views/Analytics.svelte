@@ -6,6 +6,8 @@
   import { formatDateTime } from '../lib/format';
   import Shell from '../components/Shell.svelte';
   import Icon from '../components/Icon.svelte';
+  import MoreFormats from '../components/MoreFormats.svelte';
+  import { extraFormats, type TableFormat } from '../lib/exportformats';
   import SessionInsights from '../components/SessionInsights.svelte';
   import {
     analyticsExportURL,
@@ -236,6 +238,7 @@
           <div class="downloads" role="group" aria-label={t('results.downloads')}>
             <a class="btn" href={analyticsExportURL(id, 'csv', a, b)} download><Icon name="download" size={18} />{t('results.exportCSV')}</a>
             <a class="btn" href={analyticsExportURL(id, 'xlsx', a, b)} download><Icon name="download" size={18} />{t('results.exportXLSX')}</a>
+            <MoreFormats formats={extraFormats} href={(f) => analyticsExportURL(id, f as TableFormat, a, b)} />
           </div>
         </div>
         {#if cmpError}

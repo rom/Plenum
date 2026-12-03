@@ -1992,6 +1992,10 @@
  "report.format.xlsx": "Excel (XLSX)",
  "report.format.csv": "CSV",
  "report.format.md": "Markdown",
+ "report.format.docx": "Word (DOCX)",
+ "report.format.rtf": "Formatert tekst (RTF)",
+ "report.format.svg": "SVG-bilder",
+ "report.format.jpg": "JPG-bilder",
  "report.dataTables": "Legg til en datatabell etter hvert diagram",
  "report.pdfNote": "PDF-en oppgir språk og tittel og har datatabeller, men den er ikke tagget. Bruk Markdown eller XLSX hvis du trenger fullt tilgjengelig innhold.",
  "report.build": "Last ned rapport",
@@ -2066,5 +2070,13 @@
  "followup.errDuplicate": "Alternativet er likt et annet.",
  "followup.editorInserted": "{name} la til et oppfølgingsspørsmål fra presentasjonsvisningen.",
  "followup.editorMine": "Oppfølgingsspørsmålet ditt fra presentasjonsvisningen er lagt til. Angre fjerner det.",
- "editor.action.followUp": "oppfølgingsspørsmål"
+ "editor.action.followUp": "oppfølgingsspørsmål",
+ "export.more": "Flere formater",
+ "export.fmt.pdf": "PDF-dokument",
+ "export.fmt.pptx": "PowerPoint (PPTX)",
+ "export.fmt.docx": "Word-dokument (DOCX)",
+ "export.fmt.rtf": "Formatert tekst (RTF)",
+ "export.fmt.svg": "SVG-bilde",
+ "export.fmt.jpg": "JPG-bilde",
+ "export.imagesHint": "Bilder: ett per lysbilde eller tabellside; flere lastes ned som en ZIP-fil."
 }

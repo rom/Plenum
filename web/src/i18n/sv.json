@@ -1992,6 +1992,10 @@
  "report.format.xlsx": "Excel (XLSX)",
  "report.format.csv": "CSV",
  "report.format.md": "Markdown",
+ "report.format.docx": "Word (DOCX)",
+ "report.format.rtf": "Formaterad text (RTF)",
+ "report.format.svg": "SVG-bilder",
+ "report.format.jpg": "JPG-bilder",
  "report.dataTables": "Lägg till en datatabell efter varje diagram",
  "report.pdfNote": "PDF-filen anger språk och titel och innehåller datatabeller, men den är inte taggad. Använd Markdown eller XLSX om du behöver helt tillgängligt innehåll.",
  "report.build": "Ladda ner rapport",
@@ -2066,5 +2070,13 @@
  "followup.errDuplicate": "Alternativet är likadant som ett annat.",
  "followup.editorInserted": "{name} lade till en följdfråga från presentatörsvyn.",
  "followup.editorMine": "Din följdfråga från presentatörsvyn har lagts till. Ångra tar bort den.",
- "editor.action.followUp": "följdfråga"
+ "editor.action.followUp": "följdfråga",
+ "export.more": "Fler format",
+ "export.fmt.pdf": "PDF-dokument",
+ "export.fmt.pptx": "PowerPoint (PPTX)",
+ "export.fmt.docx": "Word-dokument (DOCX)",
+ "export.fmt.rtf": "Formaterad text (RTF)",
+ "export.fmt.svg": "SVG-bild",
+ "export.fmt.jpg": "JPG-bild",
+ "export.imagesHint": "Bilder: en per presentationsbild eller tabellsida; flera hämtas som en ZIP-fil."
 }

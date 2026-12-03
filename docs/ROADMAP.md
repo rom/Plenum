@@ -94,6 +94,7 @@ See [MVP.md](MVP.md).
 * ~~Question quality metrics~~ **Done:** response rate, funnel and drop-off, time to answer, quiz difficulty and discrimination, participation timeline and Q&A analytics per session. Comparing sessions already existed (analytics over time).
 * ~~Organisation usage dashboard~~ **Done:** sessions, participants and active presenters per unit over time, scoped for unit admins, with export.
 * ~~Report builder~~ **Done:** sections, sessions and format (PDF, PowerPoint, Excel, CSV, Markdown) with data tables, theme branding and saved report definitions.
+* ~~More export formats everywhere (RTF, DOCX, PDF, JPG, SVG)~~ **Done:** every results, report, table, Q&A, analytics, usage, catalogue, deck and participant export also comes as PDF, Word, RTF, SVG and JPG, rendered from the one report representation (see [USAGE](USAGE.md#export-formats) and [ARCHITECTURE](ARCHITECTURE.md#export-formats-one-report-representation-many-renderers)); new slide types register blocks or fall back to a generic table.
 * Still open: tagged (PDF/UA) PDF reports; scheduled reports; breakdowns by a multi-select question or across several sessions (needs a differencing-safe design); time to answer measured from when a slide was shown, and the time to answer Q&A questions (needs new timestamps).
 
 ### Presenting

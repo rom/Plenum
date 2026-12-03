@@ -9,6 +9,8 @@
   import { errorText } from '../state/app.svelte';
   import { lang, t } from '../state/i18n.svelte';
   import Icon from './Icon.svelte';
+  import MoreFormats from './MoreFormats.svelte';
+  import { extraFormats, type TableFormat } from '../lib/exportformats';
 
   let { id, sessions }: { id: string; sessions: SessionRef[] } = $props();
   const uid = 'si-' + Math.random().toString(36).slice(2, 9);
@@ -50,6 +52,7 @@
     <div class="downloads" role="group" aria-label={t('results.downloads')}>
       <a class="btn" href={insightsExportURL(id, 'csv', session)} download><Icon name="download" size={18} />{t('results.exportCSV')}</a>
       <a class="btn" href={insightsExportURL(id, 'xlsx', session)} download><Icon name="download" size={18} />{t('results.exportXLSX')}</a>
+      <MoreFormats formats={extraFormats} href={(f) => insightsExportURL(id, f as TableFormat, session)} />
     </div>
   </div>
   {#if error}
