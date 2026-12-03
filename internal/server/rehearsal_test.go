@@ -505,3 +505,48 @@ func TestRehearsal_Streams(t *testing.T) {
 		t.Fatalf("anonymous presenter stream: %d", code)
 	}
 }
+
+func TestRehearsal_WebSocketAndBadInput(t *testing.T) {
+	e := newEnv(t)
+	p := e.admin.createPres(rehearsalDeck())
+	run, r := e.admin.rehearse(p.ID, map[string]any{"participants": 5, "seed": 3})
+	mustCode(t, r, 201, "start")
+	path := "/api/v1/rehearsals/" + run.ID + "/live/ws"
+	ws, code := e.dialWS(path, nil, e.admin.hc)
+	if code != 101 {
+		t.Fatalf("presenter ws: %d", code)
+	}
+	if f := readFrame(t, ws, "presenter"); f["rehearsal"] == nil {
+		t.Fatalf("ws frame without rehearsal: %v", f)
+	}
+	if _, code := e.dialWS(path, nil, nil); code != 401 {
+		t.Fatalf("anonymous ws: %d", code)
+	}
+	other := e.user("other-ws@x.se", auth.RolePresenter)
+	if _, code := e.dialWS(path, nil, other.hc); code != 404 {
+		t.Fatalf("stranger ws: %d", code)
+	}
+	base := "/api/v1/rehearsals/" + run.ID
+	for _, c := range []struct {
+		path string
+		body any
+		want int
+	}{
+		{base + "/live", map[string]any{"action": "explode"}, 400},
+		{base + "/live", "not an object", 400},
+		{base + "/projector", map[string]any{"scale": 10}, 400},
+		{base + "/projector", "x", 400},
+		{base + "/qa", map[string]any{"action": "assign", "target": "q"}, 400},
+		{base + "/qa", map[string]any{"action": "delete", "target": "missing"}, 404},
+		{base + "/qa", "x", 400},
+		{base + "/sim", "x", 400},
+	} {
+		if r := e.admin.do("POST", c.path, c.body); r.code != c.want {
+			t.Errorf("%s %v: %d %s", c.path, c.body, r.code, r.body)
+		}
+	}
+	// Ending a run another user started is not possible; the starter can.
+	mustCode(t, other.do("DELETE", base, nil), 404, "stranger end")
+	mustCode(t, e.admin.do("DELETE", base, nil), 200, "end")
+	mustCode(t, e.admin.do("GET", base+"/live", nil), 404, "after end")
+}

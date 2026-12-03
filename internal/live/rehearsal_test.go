@@ -275,6 +275,15 @@ func TestSandbox_IsolatedFromRealSession(t *testing.T) {
 	if _, ok := x.b.m.store.(*memStore); !ok {
 		t.Fatal("sandbox engine has a real store")
 	}
+	if r.sess.Rehearsal() != ModeRehearsal || realS.Rehearsal() != "" || r.Simulator() != r.sim {
+		t.Fatal("run mode not reported")
+	}
+	if err := x.b.m.store.SaveLiveState(context.Background(), r.ID, []byte("x")); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := x.b.m.store.LoadLiveState(context.Background(), r.ID); err == nil || b != nil {
+		t.Fatal("sandbox live state was kept")
+	}
 	// Frames say what this is.
 	pf := r.sess.ParticipantSnapshot()
 	if pf.Rehearsal != ModeRehearsal {
