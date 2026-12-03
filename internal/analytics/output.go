@@ -376,6 +376,9 @@ func (ix *Index) QuestionSlides(g *Group, lang string, quiz bool) []export.Repor
 		if q.Quiz != nil {
 			st = append(st, []string{l.Difficulty, f1(q.Quiz.CorrectShare) + " %"})
 		}
+		if sl, _ := ix.Pres.SlideByID(q.SlideID); sl != nil {
+			st = append(st, exerciseRows(sl, &q, lang)...)
+		}
 		if len(st) > 0 {
 			rs.Blocks = append(rs.Blocks, export.Block{Kind: export.KindStats, Rows: st})
 		}
