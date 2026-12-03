@@ -59,6 +59,9 @@ type Config struct {
 	CommitTimeout time.Duration
 	// Cluster enables scale-out (nil: single node, see cluster.go).
 	Cluster *ClusterConfig
+	// Clock replaces the wall clock of answers and timers (tests that
+	// move time, such as scheduled sessions; nil: time.Now).
+	Clock func() time.Time
 }
 
 // Errors returned to participants. Their messages are safe to show.
@@ -127,6 +130,9 @@ func NewManager(cfg Config, st Store, filter *moderation.Filter, log *slog.Logge
 		cfg: cfg, store: st, filter: filter, log: log, now: time.Now,
 		sessions: map[string]*Session{}, loading: map[string]*loadCall{}, relays: map[string]*Relay{}, codes: map[string]string{},
 		stop: make(chan struct{}), done: make(chan struct{}),
+	}
+	if cfg.Clock != nil {
+		m.now = cfg.Clock
 	}
 	m.w = newWriter(st.Apply, cfg.QueueCapacity, minDur(cfg.PersistInterval, 500*time.Millisecond), cfg.commitDelay(), 1000, log)
 	if cfg.Cluster != nil {

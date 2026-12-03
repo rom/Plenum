@@ -208,6 +208,9 @@ type joinResponse struct {
 	// Rehearsal is set when the code belongs to a rehearsal or demo run:
 	// the phone says that answers are not kept.
 	Rehearsal live.Mode `json:"rehearsal,omitempty"`
+	// Schedule is the current or next scheduled start: before it the
+	// phone shows a countdown (answers open only when it starts).
+	Schedule *participantSchedule `json:"schedule,omitempty"`
 }
 
 func (s *Server) handleJoin(w http.ResponseWriter, r *http.Request) {
@@ -264,7 +267,7 @@ func (s *Server) handleJoin(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, joinResponse{
 		Token: signer.Sign(p.ID + ":" + pid), Participant: pid, Code: p.Code, Title: p.Title,
-		Settings: live.PublicSettingsOf(p.Settings), Mine: mine, Rehearsal: sess.Rehearsal(),
+		Settings: live.PublicSettingsOf(p.Settings), Mine: mine, Rehearsal: sess.Rehearsal(), Schedule: s.scheduleInfo(r, sess),
 	})
 }
 

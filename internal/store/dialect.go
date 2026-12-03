@@ -264,4 +264,6 @@ var migrations = [][]string{
 	ltiMigration,
 	// Result sharing links (migration 15, see resultshares.go).
 	resultSharesMigration,
+	// Scheduled and recurring sessions (migration 17, see schedules.go).
+	schedulesMigration,
 }

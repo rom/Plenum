@@ -101,17 +101,18 @@ func ltiCanGrade(l *store.LTILink) bool {
 }
 
 // ltiAutoGrades queues grades when a session ends (gradable links only).
-func (s *Server) ltiAutoGrades(r *http.Request, pres *model.Presentation, sess *live.Session) {
+// r is nil when the scheduler closes an occurrence.
+func (s *Server) ltiAutoGrades(ctx context.Context, r *http.Request, pres *model.Presentation, sess *live.Session, trigger string) {
 	if s.lti == nil {
 		return
 	}
-	n, err := s.ltiQueueGrades(r.Context(), pres, sess, "", true)
+	n, err := s.ltiQueueGrades(ctx, pres, sess, "", true)
 	if err != nil && !errors.Is(err, errNoQuiz) {
 		s.log.Error("lti: queueing grades failed", "presentation", pres.ID, "err", err)
 		return
 	}
 	if n > 0 {
-		s.audit(r.Context(), r, "", "lti.grades_queue", "presentation", pres.ID, "success", map[string]any{"learners": n, "trigger": "session_end"})
+		s.audit(ctx, r, "", "lti.grades_queue", "presentation", pres.ID, "success", map[string]any{"learners": n, "trigger": trigger})
 	}
 }
 

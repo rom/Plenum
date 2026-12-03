@@ -43,6 +43,10 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/v1/access/{code}", s.handleParticipantAccess)
 	mux.HandleFunc("GET /api/v1/participant/sso/start", s.handleParticipantSSOStart)
 	mux.HandleFunc("GET /api/v1/live/{code}/export", s.withParticipant(s.handleParticipantExport))
+	mux.HandleFunc("GET /api/v1/live/{code}/schedule", s.withParticipant(s.handleParticipantSchedule))
+	// Reminder recipients' links (signed token, no cookie).
+	mux.HandleFunc("GET /api/v1/schedule/calendar.ics", s.handleRecipientCalendar)
+	mux.HandleFunc("POST /api/v1/schedule/unsubscribe", s.handleUnsubscribe)
 
 	// Phone remote control (signed remote link, no cookie).
 	mux.HandleFunc("GET /api/v1/remote", s.withRemote(s.handleRemoteState))
@@ -175,6 +179,18 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("DELETE /api/v1/presentations/{id}/reports/{rid}", full(s.handleDeleteReport))
 	mux.HandleFunc("POST /api/v1/presentations/{id}/reports/build", full(s.handleBuildReport))
 	mux.HandleFunc("GET /api/v1/presentations/{id}/reports/{rid}/download", full(s.handleDownloadReport))
+	// Scheduled and recurring sessions (schedule.go, scheduler.go).
+	mux.HandleFunc("GET /api/v1/presentations/{id}/schedule", full(s.handleGetSchedule))
+	mux.HandleFunc("PUT /api/v1/presentations/{id}/schedule", full(s.handlePutSchedule))
+	mux.HandleFunc("DELETE /api/v1/presentations/{id}/schedule", full(s.handleDeleteSchedule))
+	mux.HandleFunc("POST /api/v1/presentations/{id}/schedule/pause", full(s.handlePauseSchedule))
+	mux.HandleFunc("POST /api/v1/presentations/{id}/schedule/resume", full(s.handlePauseSchedule))
+	mux.HandleFunc("POST /api/v1/presentations/{id}/schedule/occurrences/{key}/skip", full(s.handleSkipOccurrence))
+	mux.HandleFunc("POST /api/v1/presentations/{id}/schedule/occurrences/{key}/restore", full(s.handleSkipOccurrence))
+	mux.HandleFunc("GET /api/v1/presentations/{id}/schedule/calendar.ics", full(s.handleScheduleICS))
+	mux.HandleFunc("GET /api/v1/presentations/{id}/schedule/recipients", full(s.handleListRecipients))
+	mux.HandleFunc("POST /api/v1/presentations/{id}/schedule/recipients", full(s.handleAddRecipients))
+	mux.HandleFunc("DELETE /api/v1/presentations/{id}/schedule/recipients/{rid}", full(s.handleDeleteRecipient))
 	mux.HandleFunc("POST /api/v1/presentations/{id}/sessions", full(s.handleNewRun))
 	mux.HandleFunc("PUT /api/v1/presentations/{id}/sessions/{sid}", full(s.handleUpdateRun))
 	mux.HandleFunc("PUT /api/v1/presentations/{id}/folder", full(s.handleMovePresentation))

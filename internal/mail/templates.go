@@ -14,6 +14,12 @@ const (
 	KindReset  Kind = "reset"
 	KindInvite Kind = "invite"
 	KindShared Kind = "shared"
+	// Scheduled sessions: an invitation when a recipient is added, a
+	// reminder before each start, and the presenter's notice that a
+	// presenter-paced occurrence opened.
+	KindScheduleInvite   Kind = "schedule_invite"
+	KindScheduleReminder Kind = "schedule_reminder"
+	KindScheduleStart    Kind = "schedule_start"
 )
 
 // Data fills a template. All values are plain text; Render escapes them
@@ -27,6 +33,11 @@ type Data struct {
 	Inviter string // who invited or shared
 	Title   string // presentation title
 	Role    string // share role (viewer, editor, co-owner)
+	When    string // start time of a scheduled session (formatted)
+	// Calendar and Unsubscribe are optional extra links (absolute https)
+	// shown under the main one: an ICS download and an unsubscribe page.
+	Calendar    string
+	Unsubscribe string
 }
 
 type texts struct {
@@ -34,9 +45,10 @@ type texts struct {
 }
 
 type language struct {
-	greeting, fallback string
-	kinds              map[Kind]texts
-	roles              map[string]string
+	greeting, fallback    string
+	calendar, unsubscribe string
+	kinds                 map[Kind]texts
+	roles                 map[string]string
 }
 
 // Languages lists the languages e-mails are available in.
@@ -46,7 +58,20 @@ var catalog = map[string]language{
 	"en": {
 		greeting: "Hello,",
 		fallback: "If the button does not work, copy this link into your browser:",
+		calendar: "Add it to your calendar:", unsubscribe: "Stop these e-mails:",
 		kinds: map[Kind]texts{
+			KindScheduleInvite: {"Invitation: “{title}”",
+				"You are invited to take part in “{title}” in {product}. It starts {when}. No account is needed.",
+				"Open the join page", "",
+				"You receive this because the organiser added your address. You can unsubscribe at any time."},
+			KindScheduleReminder: {"Reminder: “{title}” starts {when}",
+				"“{title}” starts {when}. Join with the link below; no account is needed.",
+				"Join", "",
+				"You receive this because the organiser added your address to this schedule."},
+			KindScheduleStart: {"“{title}” has opened",
+				"The scheduled session of “{title}” opened at {when}. Participants who open the join link are waiting: open the presentation to start.",
+				"Open the presentation", "",
+				"You receive this because you scheduled this presentation."},
 			KindReset: {"Reset your {product} password",
 				"Someone (hopefully you) asked to reset the password of your {product} account {email}.",
 				"Choose a new password", "The link works once and expires in {minutes} minutes.",
@@ -65,7 +90,20 @@ var catalog = map[string]language{
 	"sv": {
 		greeting: "Hej!",
 		fallback: "Om knappen inte fungerar kan du kopiera länken till webbläsaren:",
+		calendar: "Lägg till i kalendern:", unsubscribe: "Sluta få de här mejlen:",
 		kinds: map[Kind]texts{
+			KindScheduleInvite: {"Inbjudan: ”{title}”",
+				"Du är inbjuden att delta i ”{title}” i {product}. Det börjar {when}. Du behöver inget konto.",
+				"Öppna sidan för att delta", "",
+				"Du får det här mejlet eftersom arrangören har lagt till din adress. Du kan avregistrera dig när som helst."},
+			KindScheduleReminder: {"Påminnelse: ”{title}” börjar {when}",
+				"”{title}” börjar {when}. Delta via länken nedan; du behöver inget konto.",
+				"Delta", "",
+				"Du får det här mejlet eftersom arrangören har lagt till din adress i schemat."},
+			KindScheduleStart: {"”{title}” har öppnat",
+				"Det schemalagda tillfället för ”{title}” öppnade {when}. Deltagare som öppnar länken väntar: öppna presentationen för att starta.",
+				"Öppna presentationen", "",
+				"Du får det här mejlet eftersom du har schemalagt presentationen."},
 			KindReset: {"Återställ ditt lösenord till {product}",
 				"Någon (förhoppningsvis du) har bett om att få återställa lösenordet för ditt {product}-konto {email}.",
 				"Välj ett nytt lösenord", "Länken fungerar en gång och slutar gälla om {minutes} minuter.",
@@ -84,7 +122,20 @@ var catalog = map[string]language{
 	"nb": {
 		greeting: "Hei!",
 		fallback: "Hvis knappen ikke virker, kan du kopiere lenken inn i nettleseren:",
+		calendar: "Legg til i kalenderen:", unsubscribe: "Slutt å få disse e-postene:",
 		kinds: map[Kind]texts{
+			KindScheduleInvite: {"Invitasjon: «{title}»",
+				"Du er invitert til å delta i «{title}» i {product}. Det starter {when}. Du trenger ingen konto.",
+				"Åpne siden for å delta", "",
+				"Du får denne e-posten fordi arrangøren har lagt til adressen din. Du kan melde deg av når som helst."},
+			KindScheduleReminder: {"Påminnelse: «{title}» starter {when}",
+				"«{title}» starter {when}. Bli med via lenken nedenfor; du trenger ingen konto.",
+				"Bli med", "",
+				"Du får denne e-posten fordi arrangøren har lagt til adressen din i timeplanen."},
+			KindScheduleStart: {"«{title}» har åpnet",
+				"Den planlagte økten for «{title}» åpnet {when}. Deltakere som åpner lenken, venter: åpne presentasjonen for å starte.",
+				"Åpne presentasjonen", "",
+				"Du får denne e-posten fordi du har planlagt presentasjonen."},
 			KindReset: {"Tilbakestill passordet ditt for {product}",
 				"Noen (forhåpentligvis du) har bedt om å tilbakestille passordet for {product}-kontoen din, {email}.",
 				"Velg et nytt passord", "Lenken kan brukes én gang og utløper om {minutes} minutter.",
@@ -103,7 +154,20 @@ var catalog = map[string]language{
 	"da": {
 		greeting: "Hej,",
 		fallback: "Hvis knappen ikke virker, kan du kopiere linket ind i din browser:",
+		calendar: "Føj til din kalender:", unsubscribe: "Stop disse e-mails:",
 		kinds: map[Kind]texts{
+			KindScheduleInvite: {"Invitation: »{title}«",
+				"Du er inviteret til at deltage i »{title}« i {product}. Det starter {when}. Du behøver ingen konto.",
+				"Åbn siden for at deltage", "",
+				"Du modtager denne e-mail, fordi arrangøren har tilføjet din adresse. Du kan til enhver tid afmelde dig."},
+			KindScheduleReminder: {"Påmindelse: »{title}« starter {when}",
+				"»{title}« starter {when}. Deltag via linket nedenfor; du behøver ingen konto.",
+				"Deltag", "",
+				"Du modtager denne e-mail, fordi arrangøren har tilføjet din adresse til planen."},
+			KindScheduleStart: {"»{title}« er åbnet",
+				"Den planlagte session for »{title}« åbnede {when}. Deltagere, der åbner linket, venter: åbn præsentationen for at starte.",
+				"Åbn præsentationen", "",
+				"Du modtager denne e-mail, fordi du har planlagt præsentationen."},
 			KindReset: {"Nulstil din adgangskode til {product}",
 				"Nogen (forhåbentlig dig) har bedt om at nulstille adgangskoden til din {product}-konto {email}.",
 				"Vælg en ny adgangskode", "Linket virker én gang og udløber om {minutes} minutter.",
@@ -122,7 +186,20 @@ var catalog = map[string]language{
 	"fi": {
 		greeting: "Hei,",
 		fallback: "Jos painike ei toimi, kopioi linkki selaimeesi:",
+		calendar: "Lisää kalenteriisi:", unsubscribe: "Lopeta näiden viestien tilaus:",
 		kinds: map[Kind]texts{
+			KindScheduleInvite: {"Kutsu: ”{title}”",
+				"Sinut on kutsuttu osallistumaan esitykseen ”{title}” palvelussa {product}. Se alkaa {when}. Tiliä ei tarvita.",
+				"Avaa osallistumissivu", "",
+				"Saat tämän viestin, koska järjestäjä lisäsi osoitteesi. Voit perua tilauksen milloin tahansa."},
+			KindScheduleReminder: {"Muistutus: ”{title}” alkaa {when}",
+				"”{title}” alkaa {when}. Osallistu alla olevalla linkillä; tiliä ei tarvita.",
+				"Osallistu", "",
+				"Saat tämän viestin, koska järjestäjä lisäsi osoitteesi aikatauluun."},
+			KindScheduleStart: {"”{title}” on avattu",
+				"Esityksen ”{title}” ajastettu istunto avautui {when}. Linkin avanneet osallistujat odottavat: avaa esitys aloittaaksesi.",
+				"Avaa esitys", "",
+				"Saat tämän viestin, koska ajastit tämän esityksen."},
 			KindReset: {"Aseta uusi salasana {product}-tilillesi",
 				"Joku (toivottavasti sinä) pyysi vaihtamaan {product}-tilin {email} salasanan.",
 				"Valitse uusi salasana", "Linkkiä voi käyttää kerran, ja se vanhenee {minutes} minuutin kuluttua.",
@@ -153,7 +230,7 @@ func Render(kind Kind, lang string, d Data) Message {
 		role = d.Role
 	}
 	vals := []string{"{product}", d.Product, "{email}", d.Email, "{minutes}", strconv.Itoa(d.Minutes),
-		"{hours}", strconv.Itoa(d.Hours), "{inviter}", d.Inviter, "{title}", d.Title, "{role}", role}
+		"{hours}", strconv.Itoa(d.Hours), "{inviter}", d.Inviter, "{title}", d.Title, "{role}", role, "{when}", d.When}
 	plain := strings.NewReplacer(vals...)
 	esc := make([]string, len(vals))
 	for i, v := range vals {
@@ -170,7 +247,14 @@ func Render(kind Kind, lang string, d Data) Message {
 	if tx.expiry != "" {
 		t.WriteString(plain.Replace(tx.expiry) + "\n")
 	}
-	t.WriteString(plain.Replace(tx.ignore) + "\n\n-- \n" + d.Product + "\n")
+	if d.Calendar != "" {
+		t.WriteString(l.calendar + "\n" + d.Calendar + "\n")
+	}
+	t.WriteString(plain.Replace(tx.ignore) + "\n")
+	if d.Unsubscribe != "" {
+		t.WriteString(l.unsubscribe + "\n" + d.Unsubscribe + "\n")
+	}
+	t.WriteString("\n-- \n" + d.Product + "\n")
 
 	link := html.EscapeString(d.Link)
 	var h strings.Builder
@@ -184,7 +268,15 @@ func Render(kind Kind, lang string, d Data) Message {
 	if tx.expiry != "" {
 		h.WriteString(`<p style="margin:0 0 8px">` + htm.Replace(tx.expiry) + `</p>`)
 	}
+	if d.Calendar != "" {
+		cal := html.EscapeString(d.Calendar)
+		h.WriteString(`<p style="margin:0 0 16px">` + html.EscapeString(l.calendar) + ` <a href="` + cal + `" style="color:#3d3dc4">` + cal + `</a></p>`)
+	}
 	h.WriteString(`<p style="margin:0 0 16px;color:#4a4a5e">` + htm.Replace(tx.ignore) + `</p>`)
+	if d.Unsubscribe != "" {
+		un := html.EscapeString(d.Unsubscribe)
+		h.WriteString(`<p style="margin:0 0 16px;font-size:14px;color:#4a4a5e">` + html.EscapeString(l.unsubscribe) + ` <a href="` + un + `" style="color:#3d3dc4;word-break:break-all">` + un + `</a></p>`)
+	}
 	h.WriteString(`<p style="margin:0;font-size:14px;color:#4a4a5e">` + html.EscapeString(l.fallback) + `<br><a href="` + link + `" style="color:#3d3dc4;word-break:break-all">` + link + `</a></p>`)
 	h.WriteString(`</div><p style="text-align:center;font-size:13px;color:#4a4a5e">` + html.EscapeString(d.Product) + `</p></body></html>`)
 	return Message{Subject: subject, Text: t.String(), HTML: h.String()}
