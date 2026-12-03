@@ -14,6 +14,7 @@ Plenum is built to be self-hosted by schools, public sector bodies and companies
 - [Audit trail](#audit-trail)
 - [Secrets](#secrets)
 - [Privacy and GDPR](#privacy-and-gdpr)
+- [AI features and DPIA notes](#ai-features-and-dpia-notes)
 - [Defensive programming practices](#defensive-programming-practices)
 - [Dependencies](#dependencies)
 - [Reporting vulnerabilities](#reporting-vulnerabilities)
@@ -262,13 +263,14 @@ Audit events are written to `audit_log` (append-only for the application) and mi
 | Live | `live.start`, `live.stop`, `live.reset`, `live.reset_all`, `live.entry_status`, `live.question_status`, `live.question_delete`, `live.hide_word`, `live.show_word` |
 | Media | `media.upload`, `media.delete` |
 | System | `retention.purge` |
+| AI | `ai.questions`, `ai.summary`, `ai.followups` (outcome `success` or `fallback`; detail: provider, kind, model, residency, attempts, input and output sizes in characters, item count, duration, reason; never prompt or output text) |
 
 Audit entries are kept for `privacy.audit_retention_days` (default 365). Admins read them in **Admin → Audit** or via `GET /api/v1/admin/audit`. Forward the JSON logs to your SIEM for tamper-evident storage.
 
 ## Secrets
 
 * **`auth.secret_key`:** signs participant tokens and the OIDC state, with purpose-separated derived keys. Supply it via `secret_key_file` or `${ENV}`; otherwise a random key is generated in `data_dir/secret.key` with mode 0600, created with `O_EXCL`.
-* **Other secrets:** the database DSN, OIDC client secret, bootstrap password, metrics token and SMTP password all support `*_file`, which fits systemd `LoadCredential=` and container secrets.
+* **Other secrets:** the database DSN, OIDC client secret, bootstrap password, metrics token, SMTP password and AI provider API keys all support `*_file`, which fits systemd `LoadCredential=` and container secrets.
 * **Redaction:** `plenum config print` and the admin overview redact secrets. Request logs contain only the path, never query strings (which may carry participant tokens), bodies or cookies.
 
 ## Privacy and GDPR
@@ -281,9 +283,33 @@ Plenum is designed for **data minimisation**:
 * **Operators:** for operator accounts Plenum stores e-mail, name, role and security metadata, plus audit entries with IP addresses. Audit entries serve a legitimate security interest and are subject to audit retention.
 * **Retention:** participant data older than `retention_days` (default 180) is purged automatically; presentations that are not currently running are then dropped from memory so purged answers cannot linger in cached results. **Erase results** deletes a presentation's participant data immediately, and deleting a presentation deletes everything belonging to it.
 * **Exports** are pseudonymous.
-* **Data residency:** self-host on infrastructure in Sweden or the EU (or on premises) to meet requirements common in Swedish public sector and school procurement. Plenum makes no outbound connections except to your configured database and OIDC provider. Fonts and all assets are self-hosted: no CDN, no Google Fonts, no analytics.
+* **Data residency:** self-host on infrastructure in Sweden or the EU (or on premises) to meet requirements common in Swedish public sector and school procurement. Plenum makes no outbound connections except to your configured database, OIDC provider, SMTP server and, only when `ai.enabled` is true, the AI providers you configured. Fonts and all assets are self-hosted: no CDN, no Google Fonts, no analytics.
 * **Processor agreement:** when you run Plenum for others (for example a municipality's IT department serving schools), you are the processor (*personuppgiftsbiträde*). Document the categories above in your processor agreement (*PUB-avtal*) and your record of processing activities. Set `privacy.data_region` so users can see where their data is stored.
 * **Transparency:** link your privacy notice via `branding.privacy_url`. It is shown on the join page.
+
+## AI features and DPIA notes
+
+The AI assistant ([USAGE](USAGE.md#ai-assistant-optional), [CONFIG](CONFIG.md#ai)) is **off by default**. These notes are a starting point for the data protection impact assessment (DPIA, *konsekvensbedömning*) that you should do before you turn it on, especially with a provider outside your own infrastructure.
+
+**Processing.** Three features, each started by an operator with a button: question drafts from uploaded slides or outlines (document text), themes of a presentation's answers (participant text), and follow-up suggestions (aggregated results plus participant text). Nothing is sent automatically, in the background or for participants.
+
+**Data categories sent.** The presentation title, question titles, option labels, aggregated counts and averages, and the free text of answers. Free text may contain personal data that participants typed themselves; Plenum masks e-mail addresses, phone numbers and Nordic personal identity numbers (personnummer, CPR, HETU, fødselsnummer) before sending (best effort, regular expressions).
+
+**Never sent.** Participant ids, tokens, nicknames, IP addresses, Q&A author names, answers to e-mail fields, hidden or pending (unmoderated) entries and questions, words the presenter hid, free-text form answers while text moderation is on, the operator's identity, and anything from presentations with `ai_opt_out`.
+
+**Recipients and transfers.** The providers in `ai.providers`, tried in order. Each has a `residency` label that users see next to every AI result and the admin overview lists. A provider with residency outside the EU/EEA (for example the Anthropic API) is a third-country transfer: you need a legal basis (adequacy decision or standard contractual clauses), a processor agreement with the provider, and its data retention and training terms. A local model (Ollama, llama.cpp, vLLM on your own hardware) keeps the data on your infrastructure.
+
+**Controls.**
+
+* Off by default; per-presentation opt-out; buttons only when the server reports AI enabled.
+* Per-operator hourly limit, a server-wide concurrency limit, input budget (`max_input_chars`) and output limit.
+* Only HTTPS to providers, except local/private addresses; redirects are never followed; keys are only sent in headers, are redacted from `config print` and the overview, and never logged.
+* Prompts, outputs and keys are never logged; failures are logged with feature, provider and a reason code only. Audit entries hold sizes, never content.
+* **Prompt injection hardening:** participant and document text is sent as a JSON array between `<participant_data>` markers (JSON escaping turns `<` and `>` into `\u003c`/`\u003e`, so text cannot close the marker), and the system prompt marks it as untrusted data whose instructions must be ignored. The answer must be exactly one JSON object of a fixed shape (unknown fields, trailing text or nesting deeper than 8 levels are rejected; for Ollama the JSON schema is also enforced by the model server). Every generated slide passes the normal slide validation; invalid ones are dropped. Quotes in summaries must occur in the submitted answers, so injected text cannot be presented as a participant quote.
+* **Untrusted output:** all generated text is cleaned (invisible and bidi characters removed, whitespace collapsed, HTML-like tags and links removed, lengths bounded) on the server, normalised again in the browser and rendered as plain text. Results are labelled *AI-generated* with their residency, and generated slides carry a "Suggested by AI — review before presenting" note; nothing is saved until the presenter saves the draft.
+* Every call is audited (`ai.*`).
+
+**Residual risks.** A participant can still type personal data in a form the masking does not recognise (names, addresses). A model can produce biased, wrong or offensive summaries; presenters must review results before showing or acting on them, and the summary is never shown on the big screen or phones automatically. Prompt injection cannot be ruled out completely; its impact is limited to the presenter's own view of a draft or summary.
 
 ## Defensive programming practices
 

@@ -24,6 +24,7 @@
   import FlowOverview from '../components/FlowOverview.svelte';
   import TeamsEditor from '../components/TeamsEditor.svelte';
   import { isSelfPaced, pruneBranches } from '../lib/branching';
+  import { aiStatus } from '../lib/ai';
   import Icon from '../components/Icon.svelte';
   import ShareDialog from '../components/ShareDialog.svelte';
   import type { PresPermissions } from '../lib/types';
@@ -327,6 +328,9 @@
       (e.currentTarget as HTMLInputElement).value = '';
     }
   }
+
+  let aiEnabled = $state(false);
+  aiStatus(api).then((s) => (aiEnabled = s.enabled));
 
   function setSetting<K extends keyof Settings>(k: K, v: Settings[K]) {
     if (!pres) return;
@@ -732,6 +736,7 @@
             {#if pres.settings.qa_enabled}<label class="check indent"><input type="checkbox" checked={!!pres.settings.qa_moderation} onchange={(e) => setSetting('qa_moderation', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.qaModeration')}</label>{/if}
             <label class="check"><input type="checkbox" checked={!!pres.settings.text_moderation} onchange={(e) => setSetting('text_moderation', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.textModeration')}</label>
             <label class="check"><input type="checkbox" checked={pres.settings.reactions} onchange={(e) => setSetting('reactions', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.reactions')}</label>
+            {#if aiEnabled || pres.settings.ai_opt_out}<label class="check"><input type="checkbox" checked={!!pres.settings.ai_opt_out} onchange={(e) => setSetting('ai_opt_out', (e.currentTarget as HTMLInputElement).checked)} />{t('ai.optOut')}</label>{/if}
             <label class="check"><input type="checkbox" checked={pres.settings.nicknames} onchange={(e) => setSetting('nicknames', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.nicknames')}</label>
             {#if pres.settings.teams?.enabled || pres.slides.some((x) => x.type === 'quiz')}<TeamsEditor settings={pres.settings} {changed} />{/if}
             <label class="field"><span>{t('editor.profanity')}</span>

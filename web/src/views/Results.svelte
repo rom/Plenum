@@ -11,6 +11,7 @@
   import QAList from '../components/QAList.svelte';
   import Icon from '../components/Icon.svelte';
   import TextThemes from '../components/TextThemes.svelte';
+  import AIInsights from '../components/AIInsights.svelte';
   import { exportURL, mergedGroups, reportFormats } from '../lib/wordgroups';
 
   let props: { id: string } = $props();
@@ -80,6 +81,7 @@
       <div><h2><Icon name="wand" /> {t('results.recap')}</h2><p class="muted">{t('results.recapHint')}</p></div>
       <button class="btn" disabled={busy} onclick={recap}>{t('dash.generate')}</button>
     </div>
+    <AIInsights {id} optOut={!!p.settings.ai_opt_out} />
     <ol class="list">
       {#each data.slides as s, i (s.slide.id)}
         {#if isInteractive(s.slide.type) || s.slide.type === 'leaderboard'}

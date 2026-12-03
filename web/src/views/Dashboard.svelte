@@ -16,6 +16,7 @@
   import Icon from '../components/Icon.svelte';
   import ShareDialog from '../components/ShareDialog.svelte';
   import { personLabel, shareAllows } from '../lib/sharing';
+  import { aiQuestions, aiStatus, metaKey, type AIMeta } from '../lib/ai';
 
   let list = $state<PresentationSummary[] | null>(null);
   let query = $state('');
@@ -49,6 +50,9 @@
   let importWarnings = $state<ImportIssue[]>([]);
   let importEncoding = $state('');
   let pictures = $state<{ found: number; stored: number; skipped: number } | null>(null);
+  let aiEnabled = $state(false);
+  let aiMeta = $state<AIMeta | null>(null);
+  aiStatus(api).then((s) => (aiEnabled = s.enabled));
 
   const fmtLabel: Record<ImportFormat, string> = { document: 'dash.fmtDocument', csv: 'dash.fmtCsv', kahoot: 'dash.fmtKahoot', mentimeter: 'dash.fmtMentimeter' };
   const fmtHint: Record<ImportFormat, string> = { document: 'dash.fmtDocumentHint', csv: 'dash.fmtCsvHint', kahoot: 'dash.fmtKahootHint', mentimeter: 'dash.fmtMentimeterHint' };
@@ -255,15 +259,20 @@
     if (!trTitle) trTitle = titleFromFileName(f.name);
   }
 
-  async function convert() {
+  async function convert(withAI = false) {
     busy = true;
     error = '';
     draft = null;
     pictures = null;
+    aiMeta = null;
     try {
       const qs = new URLSearchParams({ language: convLang, include_content: includeContent ? '1' : '0', qa: addQA ? '1' : '0', rating: addRating ? '1' : '0' });
       const body: BodyInit = pptx ? await pptx.arrayBuffer() : outline;
-      const r = await api.request<{ presentation: Presentation; images?: { found: number; stored: number; skipped: number } }>('/api/v1/convert/slides?' + qs, { method: 'POST', raw: body, contentType: pptx ? 'application/vnd.openxmlformats-officedocument.presentationml.presentation' : 'text/plain' });
+      const ct = pptx ? 'application/vnd.openxmlformats-officedocument.presentationml.presentation' : 'text/plain';
+      const r: { presentation: Presentation; images?: { found: number; stored: number; skipped: number }; ai?: AIMeta } = withAI
+        ? await aiQuestions(api, qs, body, ct)
+        : await api.request('/api/v1/convert/slides?' + qs, { method: 'POST', raw: body, contentType: ct });
+      aiMeta = r.ai ?? null;
       draft = r.presentation;
       pictures = r.images && r.images.found > 0 ? r.images : null;
     } catch (e) {
@@ -332,6 +341,7 @@
     draft = null;
     error = '';
     pictures = null;
+    aiMeta = null;
     resetImport();
   }
 </script>
@@ -583,7 +593,11 @@
       <label class="check"><input type="checkbox" bind:checked={includeContent} />{t('dash.includeContent')}</label>
       <label class="check"><input type="checkbox" bind:checked={addQA} />{t('dash.addQA')}</label>
       <label class="check"><input type="checkbox" bind:checked={addRating} />{t('dash.addRating')}</label>
-      <button class="btn primary" disabled={busy || (!pptx && !outline.trim())} onclick={convert}><Icon name="wand" />{t('dash.generate')}</button>
+      <div class="gen-row">
+        <button class="btn primary" disabled={busy || (!pptx && !outline.trim())} onclick={() => convert()}><Icon name="wand" />{t('dash.generate')}</button>
+        {#if aiEnabled}<button class="btn" disabled={busy || (!pptx && !outline.trim())} onclick={() => convert(true)}><Icon name="sparkles" />{t('ai.suggest')}</button>{/if}
+      </div>
+      <p class="ai-live" role="status" aria-live="polite">{#if busy && showConvert}<span class="spinner" aria-hidden="true"></span> {t('ai.working')}{:else if aiMeta && draft}{t(metaKey(aiMeta), { residency: aiMeta.residency ?? '' })}{/if}</p>
     </div>
     <div>{@render draftPreview()}</div>
   </div>
@@ -617,6 +631,8 @@
 
 <style>
   .head { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
+  .gen-row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+  .ai-live { min-height: 1.5em; display: flex; gap: 0.4rem; align-items: center; font-size: 0.9rem; }
   .head h1 { margin: 0; }
   .seg { display: flex; gap: 0.3rem; }
   .create { display: grid; grid-template-columns: 1.6fr repeat(4, 1fr); gap: 0.8rem; margin-bottom: 1.6rem; }

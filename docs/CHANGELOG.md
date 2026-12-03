@@ -10,6 +10,15 @@ All notable changes to Plenum are listed here. The format follows
 Work towards v0.2. Items are added here as each pull request is merged.
 
 ### Added
+- **AI assistant (optional, off by default):**
+  - backends for local Ollama, any OpenAI-compatible endpoint (llama.cpp, vLLM, Mistral and other EU-hosted APIs) and the Anthropic API, tried in order
+  - uses: question drafts from slides or documents, themes and quotes from open answers and Q&A, and follow-up question suggestions
+  - falls back to the built-in non-AI code whenever AI is off, busy, rate-limited or fails
+  - privacy: no participant IDs, nicknames, e-mail answers or hidden entries are ever sent, and e-mail addresses, phone numbers and personal ID numbers are masked
+  - prompt-injection hardening: participant text is sent as marked, escaped data, output must match a strict JSON shape, and quoted answers must exist word for word
+  - every result shows whether it came from AI and where the data was processed
+  - opt-out per presentation, a per-user rate limit, and audit entries that record sizes but never content
+  - DPIA notes in [SECURITY.md](SECURITY.md)
 - **Projector mode:** a WCAG-checked high-contrast variant of every theme and a big-screen text size of 80–160 %, switchable live from the console or with `C`, `+` and `-`.
 - **Installable app (PWA)** with an offline app shell, so a phone that loses the network still opens the join page and keeps its queued answers.
 - **WebSocket transport** as an option (`server.websocket`), with the same snapshot frames as Server-Sent Events, for networks whose proxies break SSE.

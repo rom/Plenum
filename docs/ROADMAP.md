@@ -34,12 +34,12 @@ See [MVP.md](MVP.md).
 * ~~Results reports~~ **Done:** PDF, PowerPoint and Markdown reports of a session's results, generated in pure Go.
 * ~~Smarter word clouds~~ **Done (without AI):** merging of similar words with presenter undo, and keyword themes for open-text answers.
 
-* **AI provider interface** with pluggable backends:
-  * local models (llama.cpp / Ollama)
-  * EU-hosted APIs
-  * explicitly configured commercial APIs
+* ~~**AI provider interface** with pluggable backends:~~
+  * ~~local models (llama.cpp / Ollama)~~
+  * ~~EU-hosted APIs~~
+  * ~~explicitly configured commercial APIs~~
 
-  The AI is used for question generation from slides and documents, summarising open answers and Q&A into themes, and suggesting follow-up questions. AI is off by default; each provider is listed in the overview and the DPIA notes; prompts never include participant identifiers.
+  ~~The AI is used for question generation from slides and documents, summarising open answers and Q&A into themes, and suggesting follow-up questions. AI is off by default; each provider is listed in the overview and the DPIA notes; prompts never include participant identifiers.~~ **Done:** `internal/ai` with Ollama, OpenAI-compatible and Anthropic backends (stdlib HTTP, failover), off by default, per-presentation opt-out, per-user limits, redaction and prompt-injection hardening, strict JSON output, audit per call, residency shown to users and in the admin overview (see [USAGE](USAGE.md#ai-assistant-optional), [CONFIG](CONFIG.md#ai) and the [DPIA notes](SECURITY.md#ai-features-and-dpia-notes)). Still open: adding AI-suggested follow-ups to the running deck with one click.
 * **Analytics over time:** compare rounds and sessions of the same presentation, trend charts, and cohort comparison (for example course runs).
 * **Video in questions:** self-hosted MP4/WebM plus allow-listed embeds (PeerTube, Vimeo, YouTube via `frame-src`, opt-in).
 * New question types: **image choice** and a **slider with target**. (*Pin on image*, *2×2 matrix*, *100 points*, *number guess* and *forms* are done; see [USAGE](USAGE.md#question-types).)

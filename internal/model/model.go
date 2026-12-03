@@ -167,6 +167,9 @@ type Settings struct {
 	// big screen; ProjectorScale scales its text (percent, 80–160).
 	ProjectorMode  bool `json:"projector_mode" yaml:"projector_mode,omitempty"`
 	ProjectorScale int  `json:"projector_scale" yaml:"projector_scale,omitempty"`
+	// AIOptOut keeps this presentation's answers away from AI features
+	// even when the server has AI enabled.
+	AIOptOut bool `json:"ai_opt_out,omitempty" yaml:"ai_opt_out,omitempty"`
 }
 
 // Presentation is an editable deck of slides.

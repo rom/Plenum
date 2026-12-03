@@ -13,6 +13,7 @@ Plenum lets you run live polls, word clouds, quizzes, scales, rankings, surveys 
 - [Self-paced surveys](#self-paced-surveys-audience-pace)
 - [Results and export](#results-and-export)
 - [Turning slides into questions, and conversations into slides](#turning-slides-into-questions-and-conversations-into-slides)
+- [AI assistant (optional)](#ai-assistant-optional)
 - [Importing questions](#importing-questions) (CSV, Excel, Kahoot, Mentimeter, Markdown)
 - [Templates](#templates)
 - [Branding, themes and layouts](#branding-themes-and-layouts)
@@ -422,7 +423,25 @@ Outline format:
 
 You can also upload the transcript as a text file (`.txt`, `.md`, `.vtt`, `.srt`).
 
-All analysis runs locally on your server with deterministic heuristics. No text is sent to external AI services.
+All of the above runs locally on your server with deterministic heuristics. No text is sent to external AI services. The optional AI assistant below only runs when an administrator has configured it.
+
+## AI assistant (optional)
+
+Administrators can connect Plenum to an AI model ([CONFIG](CONFIG.md#ai)): a local model (Ollama, llama.cpp, vLLM), an EU-hosted API, or an explicitly configured commercial API. **It is off by default.** When it is on, three buttons appear; when it is off they are not shown and everything above works as before.
+
+| Where | Button | What it does |
+|---|---|---|
+| Dashboard → **Slides → questions** | **Suggest with AI** | Drafts 3–12 varied questions (multiple choice, word cloud, open text, scale, ranking, quiz) from the slides, speaker notes or outline, in the chosen language. Every draft is validated like a hand-made slide; invalid ones are dropped. Each generated slide gets the speaker note "Suggested by AI — review before presenting." The optional Q&A and rating slides are added as usual. Pictures and content slides are only produced by **Suggest questions**. |
+| Results page and presenter console → **AI assistant** | **Summarise answers** | Groups open-text answers, word-cloud words, free-text form answers and visible Q&A questions into up to 8 themes, each with a short summary, a count and up to 3 quotes. Quotes are checked against the actual answers: anything the model did not copy word for word is dropped. |
+| Results page and presenter console → **AI assistant** | **Suggest follow-up questions** | Suggests up to 5 next questions from the results so far (vote counts, averages, words and answers), each with a one-line rationale. |
+
+Every result is labelled **AI-generated** together with where it was processed (the provider's *residency*, for example `local` or `EU`). If AI is not available (switched off, the presentation opted out, the hourly limit reached, a timeout, an unusable answer) you get the built-in result instead, with a short explanation.
+
+**What is sent:** the presentation title, question titles and the text of answers, with e-mail addresses, phone numbers and personal identity numbers masked. **What is never sent:** participant ids, nicknames, answers to e-mail fields, hidden or pending (unmoderated) entries and questions, and free-text form answers while text moderation is on.
+
+**Opting out:** in the editor's settings, tick **Never send this presentation's answers to AI** (shown when the server has AI enabled). The summary and follow-up buttons are then replaced by a note for that presentation, and the server refuses to send its data even if asked directly.
+
+Each AI call is recorded in the audit log (who, which feature, which provider, sizes and duration; never content).
 
 ---
 

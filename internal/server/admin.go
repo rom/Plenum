@@ -295,7 +295,7 @@ func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
 		"goroutines": runtime.NumGoroutine(), "memory_bytes": ms.Alloc, "streams": s.streams.Load(),
 		"database": map[string]any{"driver": s.store.Driver(), "schema_version": ver, "pool": s.store.Stats()},
 		"counts":   counts, "operator_sessions": sessions, "live": s.live.Stats(), "sessions": s.live.Sessions(),
-		"hardening": s.hardening.Load(),
+		"hardening": s.hardening.Load(), "ai": s.aiOverview(),
 		"config": map[string]any{"public_url": cfg.Server.PublicURL, "data_region": cfg.Privacy.DataRegion,
 			"retention_days": cfg.Privacy.RetentionDays, "audit_retention_days": cfg.Privacy.AuditRetentionDays,
 			"profanity_filter": cfg.Moderation.ProfanityFilter, "oidc": cfg.Auth.OIDC.Enabled, "local_login": cfg.Auth.LocalEnabled,
