@@ -157,6 +157,14 @@ Work towards v0.2. Items are added here as each pull request is merged.
   - group commit with a bounded wait (`live.commit_delay`, default 10 ms; `live.commit_timeout`, default 5 s, then `202` and the phone asks again); a failed write answers `503 not_saved`
   - `live.durability: durable|fast` (default `durable`); exam mode and the new per-presentation setting `durable_answers` (binding votes) always use `durable`. The mode is shown in the admin overview, `/api/v1/info` and `/metrics` (`plenum_answer_durability_mode`, `plenum_answer_commit_wait_seconds`, `plenum_answer_receipts_total`)
   - crash tests kill a real server process with SIGKILL around the commit, on SQLite and PostgreSQL
+- **Break down by…** (v0.7), see [USAGE](USAGE.md#break-down-by):
+  - crosstabs of a choice, scale, slider, number or NPS question by a single-choice or yes/no question, per session, using each participant's final answer; counts, row and column percentages, or distribution, mean, median and NPS per group; *No answer* and answered-only-one counts
+  - results page (picker, table, grouped bar chart with legend and the table as its text alternative, CSV/XLSX), a compact version in the presenter console, and a snapshot on the big screen only after **Show on big screen** (audited)
+  - small groups are merged into *Other (small groups)*, which is grown until it cannot be recovered by subtraction; new `privacy.breakdown_min_group_size` (default 5) and per-presentation `settings.breakdown_min_group`, which can only raise it; one suppressed table for every output, see [THREATMODEL](THREATMODEL.md#breakdowns-and-differencing-attacks)
+- **Session insights** (v0.7) on the analytics page: response rate, funnel and drop-off per question, median time to answer, quiz difficulty and discrimination, a participation timeline and Q&A analytics, with CSV/XLSX export (audited)
+- **Report builder** (v0.7) on the results page: choose sections (summary, per-question results, breakdowns, quiz, Q&A, open-text themes, session insights, AI insights), sessions and a format (PDF, PowerPoint, Excel, CSV, Markdown), with a data table after every chart; save the choice as a named report definition per presentation (new table `report_definitions`, migration 13)
+- **Usage dashboard** (v0.7) under **Admin → Usage**: sessions, participants and active presenters per unit and day, week or month, aggregated only, scoped to a unit admin's units, with audited CSV/XLSX export
+- **PDF reports** declare their language (`/Lang`) and display their title; they are still not tagged PDFs
 
 ### Changed
 - **Framing** (v0.3): `server.frame_ancestors` now defaults to `'none'`. Only embed and integration pages can be framed, by `'self'` and the hosts in `integrations.frame_ancestors`. If you frame the whole app elsewhere, set `server.frame_ancestors` explicitly.

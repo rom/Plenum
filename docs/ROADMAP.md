@@ -73,6 +73,14 @@ See [MVP.md](MVP.md).
 * ~~Vertical words in word and tag clouds~~ **Done:** a per-slide word direction (horizontal, mixed, vertical) on the screen and in PDF and PowerPoint reports, with rotated-box collision detection and the same words vertical everywhere.
 * Still open: a pin-on-image quiz (a correct area on the image).
 
+## v0.7 — Analysis and reporting
+
+* ~~"Break down by…" crosstabs~~ **Done:** choice questions by a single-choice or yes/no question (counts, row and column %), and scale, slider, number and NPS by group (distribution, mean, median); results page, presenter console, big screen on request, CSV/XLSX and reports; small-group suppression that resists differencing (see [THREATMODEL](THREATMODEL.md#breakdowns-and-differencing-attacks)).
+* ~~Question quality metrics~~ **Done:** response rate, funnel and drop-off, time to answer, quiz difficulty and discrimination, participation timeline and Q&A analytics per session. Comparing sessions already existed (analytics over time).
+* ~~Organisation usage dashboard~~ **Done:** sessions, participants and active presenters per unit over time, scoped for unit admins, with export.
+* ~~Report builder~~ **Done:** sections, sessions and format (PDF, PowerPoint, Excel, CSV, Markdown) with data tables, theme branding and saved report definitions.
+* Still open: tagged (PDF/UA) PDF reports; scheduled reports; breakdowns by a multi-select question or across several sessions (needs a differencing-safe design); time to answer measured from when a slide was shown, and the time to answer Q&A questions (needs new timestamps).
+
 ## v1.0 — Platform
 
 * **Multi-tenancy:** tenant isolation, a **custom domain per tenant** with automatic TLS, and branding per tenant.

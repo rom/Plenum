@@ -227,6 +227,19 @@ flowchart LR
 | Malicious upload → parser exploit | Only header decoding of PNG, JPEG and GIF by the Go standard library; WebP header parsed for dimensions; no SVG; served sandboxed. Videos are never decoded server-side: only the MP4 `ftyp` box or the WebM EBML header is read with bounds-checked code (fuzz-style malformed-input tests), and WebVTT captions are checked as UTF-8 text; browsers decode them inside a sandboxed response |
 | Archive bombs in PPTX | Bounded decompression per entry and in total |
 
+### Breakdowns and differencing attacks
+
+**Breakdown by…** tables, insights and the usage dashboard are aggregate views, but a crosstab can still reveal an individual: a group of one ("the only person in Legal") shows that person's answer, and someone who sees several related tables could subtract one from another to recover a hidden cell. The design and its limits:
+
+* **Threshold.** `k` = max(`privacy.breakdown_min_group_size` (default 5, at least 2), `settings.breakdown_min_group`). A presentation can raise `k`, never lower it; it is never read from the request, so an API caller cannot ask for a lower threshold.
+* **Merging, not just hiding.** Groups below `k`, including *No answer*, are merged into *Other (small groups)*. If *Other* would itself be below `k` (for example a single small group), the smallest visible groups are moved into it until it reaches `k`. The total row always equals the sum of the shown rows, so "total minus visible groups" only ever yields the *Other* row, which has at least `k` participants. Targets answered by fewer than `k` participants are suppressed entirely (no rows, no total).
+* **One table everywhere.** The results page, presenter console, big screen, CSV/XLSX, reports and the API are rendered from the same suppressed value, so comparing outputs gives nothing extra.
+* **No unions.** Breakdowns are computed per session only. There is no "all sessions" or cohort breakdown, so an attacker cannot difference a cohort with and without one session. Session insights and the usage dashboard contain counts and rates only, with per-question figures left out below `privacy.min_group_size`.
+* **No identifiers.** Participants are joined by internal id on the server; ids, pseudonyms, nicknames and free text never appear in breakdown, insight or usage outputs.
+* **Big screen.** Only someone who may present can show a breakdown, it needs an explicit action and is audited, and it is a snapshot that disappears on the next slide.
+
+**Residual risks.** (1) *Over time:* someone who watches the same breakdown before and after a single late participant answers can see how the table changed; with the merge rule a change usually lands in a group of at least `k`, but a determined observer polling a live session can still learn something about a latecomer. Keep `k` high for sensitive questions and share results after the session. (2) *Different targets:* tables for two different target questions with the same source show the same group sizes; this reveals nothing more than either table, but answers to the two questions within a group of size `k` are still only protected by that group size. (3) *Background knowledge:* if everyone in a shown group answered the same, the group's answer is known for each member ("all of HR said no"); that is inherent to any crosstab. (4) The threshold applies to breakdowns; results pages without breakdowns follow the existing rules (`privacy.min_group_size` in analytics over time, none on the plain results page, which only shows totals).
+
 ## Abuse cases
 
 | # | Abuse case | Handling |
@@ -259,6 +272,8 @@ flowchart LR
 | AB26 | A presenter's node is restarted mid-quiz during a rolling deploy | The node drains: state is saved, the lease released and streams close without "bye", so phones reconnect to another node within seconds and keep their answers |
 | AB27 | A participant inspects the network traffic of a matching or order quiz to find the answer | Partners carry per-session HMAC ids and arrive sorted by those ids; order items arrive shuffled; nothing that identifies the correct answer is sent before the reveal (tested in `internal/live`) |
 | AB28 | A participant writes an insult as a "graded" answer hoping it appears on the projector | Graded answers never reach the big screen; the profanity filter masks or blocks them; the presenter sees them only in the pseudonymous grading queue |
+| AB29 | A manager breaks results down by team to find out how the one person in a small team answered | Groups below the breakdown threshold are merged into *Other (small groups)*, which is grown until it cannot be recovered by subtraction; the threshold can only be raised per presentation and applies to every output and the API. See [Breakdowns and differencing attacks](#breakdowns-and-differencing-attacks) |
+| AB30 | A unit admin uses the usage dashboard or its export to see another school's activity | The scope comes from the unit tree on the server (out-of-scope units are `404`); only totals are returned; every export is audited with its scope |
 
 ## Review cadence
 
