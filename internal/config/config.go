@@ -26,12 +26,12 @@ const MaxConfigBytes = 1 << 20
 
 // Config is the root configuration document.
 type Config struct {
-	Server     Server     `yaml:"server"`
-	Database   Database   `yaml:"database"`
-	Auth       Auth       `yaml:"auth"`
-	Live       Live       `yaml:"live"`
+	Server   Server   `yaml:"server"`
+	Database Database `yaml:"database"`
+	Auth     Auth     `yaml:"auth"`
+	Live     Live     `yaml:"live"`
 	// Rehearsal: rehearsal and demo runs with a simulated audience.
-	Rehearsal Rehearsal `yaml:"rehearsal"`
+	Rehearsal  Rehearsal  `yaml:"rehearsal"`
 	RateLimit  RateLimit  `yaml:"rate_limit"`
 	Moderation Moderation `yaml:"moderation"`
 	Privacy    Privacy    `yaml:"privacy"`

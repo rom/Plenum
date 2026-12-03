@@ -118,8 +118,10 @@ func (m *memStore) GetPresentation(_ context.Context, id string) (*model.Present
 	return &c, nil
 }
 
-func (m *memStore) LoadLiveState(context.Context, string) ([]byte, error) { return nil, store.ErrNotFound }
-func (m *memStore) SaveLiveState(context.Context, string, []byte) error   { return nil }
+func (m *memStore) LoadLiveState(context.Context, string) ([]byte, error) {
+	return nil, store.ErrNotFound
+}
+func (m *memStore) SaveLiveState(context.Context, string, []byte) error { return nil }
 func (m *memStore) LoadResults(context.Context, string) (*store.Results, error) {
 	return &store.Results{}, nil
 }
@@ -297,7 +299,9 @@ func (b *Sandbox) List() []*Run {
 		out = append(out, r)
 	}
 	b.mu.Unlock()
-	sort.Slice(out, func(i, j int) bool { return out[i].Started.Before(out[j].Started) || out[i].Started.Equal(out[j].Started) && out[i].ID < out[j].ID })
+	sort.Slice(out, func(i, j int) bool {
+		return out[i].Started.Before(out[j].Started) || out[i].Started.Equal(out[j].Started) && out[i].ID < out[j].ID
+	})
 	return out
 }
 
