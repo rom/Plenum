@@ -6,6 +6,7 @@ Plenum lets you run live polls, word clouds, quizzes, scales, rankings, surveys 
 - [Your first presentation in under a minute](#your-first-presentation-in-under-a-minute)
 - [The three views](#the-three-views)
 - [Presenting](#presenting)
+- [Rehearsal and demo mode](#rehearsal-and-demo-mode)
 - [Participating](#participating)
 - [Question types](#question-types)
 - [Quiz](#quiz)
@@ -297,6 +298,36 @@ sequenceDiagram
 </p>
 
 *The phone remote: slide controls, speaker notes and Q&A moderation on the presenter's phone.*
+
+---
+
+## Rehearsal and demo mode
+
+Try a presentation before the real audience is there. **Rehearse** on the dashboard card, or in the editor header, starts a private copy of the presentation with a *simulated audience*. The presenter console opens (and the big screen too, unless you untick it), and the simulated participants join over the first seconds and answer like a room would.
+
+In the dialog you choose:
+
+| Setting | What it does |
+|---|---|
+| **Kind of run** | *Rehearsal* (practise on your own) or *Demo* (show the product to others). Both work the same; a demo is labelled **Demo** everywhere instead of **Rehearsal**. The choice only appears when your organisation allows demos. |
+| **Simulated participants** | 5 to 500 (default 30; the administrator can lower the maximum). |
+| **Audience skill** | Low, medium or high: how many quiz answers a typical participant gets right. Individual participants vary around it. |
+| **Let real phones join** | Gives the run its own 12-digit join code, so you can check the phone view with a real phone. Real joiners see a banner: *This is a rehearsal. Your answers are not kept.* Untick it for a run nobody else can join. |
+
+What the simulated audience does:
+
+* It answers **every interactive type** — multiple and image choice, word clouds, open text, scales, rankings, points, numbers, sliders, matrices, pins, forms, yes/no, NPS, fill in the blanks, categorise, and quizzes of every kind (including type-answer, order, number, matching and categorise) — with words and sentences in the presentation's language (English, Swedish, Norwegian, Danish or Finnish).
+* It asks Q&A questions (more on Q&A slides), upvotes them and sends reactions.
+* Timing looks real: people join over the first seconds, some answer quickly and some slowly, 5–20 % of them skip a question, and a few change their answer.
+* Runs are reproducible: the same presentation and seed give the same audience (the seed can be set through the [API](API.md#rehearsal-and-demo-runs)).
+
+The console works as usual — next and previous, results, lock, reveal, timers, Q&A moderation, projector mode — on the copy. A coloured **Rehearsal** (or **Demo**) bar sits under the header with the number of simulated participants who have joined, real phones, and the controls **Pause audience** / **Resume audience** and **Speed** (0.5× to 8×). The big screen shows a **Rehearsal** badge in the corner; the join bar is hidden if phones may not join.
+
+**End rehearsal** discards everything and shows a summary only to you: how long the run took, time per slide, the busiest slides, and how many answers, questions and reactions there were. The summary is not saved. A run you forget ends by itself after `rehearsal.max_duration` (4 hours by default).
+
+Nothing from a rehearsal or demo reaches results, exports (CSV, Excel, PDF, PowerPoint), analytics, insights, breakdowns, catalogue statistics, the usage dashboard, data-subject exports, webhooks, e-mails or LMS grade passback, and it does not count against quotas. The audit log records that the run started and ended (who, which presentation, mode, size and duration) — but nothing the audience did. A rehearsal can run at the same time as the real session of the same presentation.
+
+Who can use it: anyone who may present the presentation (owners, editors and people it is shared with as presenter). Viewers and Q&A moderators cannot. Only the person who started a run can see or drive it. An administrator can turn **demo** runs off for the organisation under **Admin → Usage → Rehearsal and demo mode**; rehearsals stay available. The server operator can turn the feature off entirely and set its limits in the [configuration](CONFIG.md#rehearsal).
 
 ---
 

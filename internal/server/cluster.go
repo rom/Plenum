@@ -65,6 +65,7 @@ type leaseEntry struct {
 type codeEntry struct {
 	id  string
 	exp time.Time
+	run bool // a rehearsal code of the presentation (served by its owner)
 }
 
 type forwardInfo struct{ node, ip string }
@@ -194,10 +195,16 @@ func (s *Server) target(r *http.Request, pattern string) (id string, stream, ok 
 		}
 	case strings.HasPrefix(path, "/api/v1/live/{code}/"):
 		if len(seg) > 4 {
-			id = s.cl.presForCode(ctx, s, seg[4])
+			var run bool
+			id, run = s.cl.presForCode(ctx, s, seg[4])
+			if run {
+				// Rehearsal runs have no relays: their phone streams
+				// are proxied to the node that holds the run.
+				return id, false, id != ""
+			}
 		}
 	case pattern == "POST /api/v1/join":
-		id = s.cl.presForCode(ctx, s, peekJoinCode(r))
+		id, _ = s.cl.presForCode(ctx, s, peekJoinCode(r))
 	case strings.HasPrefix(path, "/api/v1/remote"):
 		if c, ok := s.parseRemote(tokenOf(r, remoteHeader)); ok {
 			id = c.presID
@@ -241,38 +248,40 @@ func peekJoinCode(r *http.Request) string {
 }
 
 // presForCode resolves a join code (short cache; unknown codes are not
-// cached and fall through to the handler).
-func (c *clusterState) presForCode(ctx context.Context, s *Server, code string) string {
+// cached and fall through to the handler). run reports a rehearsal code,
+// which is resolved to the presentation it was started from.
+func (c *clusterState) presForCode(ctx context.Context, s *Server, code string) (id string, run bool) {
 	code = normalizeCode(code)
 	if code == "" {
-		return ""
+		return "", false
 	}
 	now := c.now()
 	c.mu.Lock()
 	e, ok := c.codes[code]
 	c.mu.Unlock()
 	if ok && now.Before(e.exp) {
-		return e.id
+		return e.id, e.run
 	}
 	if s.rehearsalByCode(code) != nil {
-		return "" // a run on this node: handled here
+		return "", false // a run on this node: handled here
 	}
 	p, err := s.presByCode(ctx, code)
 	if err != nil && len(code) == 12 && s.cfg.Live.CodeLength <= 10 {
 		// A rehearsal code starts with the real presentation's code: route
 		// it to that presentation's owner, which runs the rehearsal.
 		p, err = s.presByCode(ctx, code[:s.cfg.Live.CodeLength])
+		run = true
 	}
 	if err != nil {
-		return ""
+		return "", false
 	}
 	c.mu.Lock()
 	if len(c.codes) >= clusterCacheMax {
 		c.codes = map[string]codeEntry{}
 	}
-	c.codes[code] = codeEntry{id: p.ID, exp: now.Add(codeCacheTTL)}
+	c.codes[code] = codeEntry{id: p.ID, exp: now.Add(codeCacheTTL), run: run}
 	c.mu.Unlock()
-	return p.ID
+	return p.ID, run
 }
 
 // lease returns the (briefly cached) lease of a presentation.

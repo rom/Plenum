@@ -1,6 +1,7 @@
 package server
 
 import (
+	"net/url"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -37,6 +38,13 @@ func TestCluster_RehearsalRouting(t *testing.T) {
 	ph.do("GET", "/api/v1/live/"+run.Code+"/state", nil).json(t, &pf)
 	if pf.Rehearsal != live.ModeRehearsal {
 		t.Fatal("phone via b did not reach the rehearsal")
+	}
+	// Streams of a run are proxied to the owner (runs have no relays).
+	if f, code := firstFrame(t, ph.client, "/api/v1/live/"+run.Code+"/stream?t="+url.QueryEscape(ph.token)); code != 200 || !strings.Contains(f, `"rehearsal":"rehearsal"`) {
+		t.Fatalf("phone stream via b: %d %s", code, f)
+	}
+	if f, code := firstFrame(t, c.client(b), "/api/v1/rehearsals/"+run.ID+"/live/stream"); code != 200 || !strings.Contains(f, `"rehearsal":{`) {
+		t.Fatalf("console stream via b: %d %s", code, f)
 	}
 	// The real session on a is unaffected.
 	var real live.PresenterFrame
