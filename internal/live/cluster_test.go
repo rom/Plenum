@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -231,6 +232,80 @@ func TestClusterCrashTakeover(t *testing.T) {
 	})
 	if a.Get(ctx, e.id); a.Loaded(e.id) != nil {
 		t.Fatal("halted node still has the session")
+	}
+}
+
+// flakyLeases fails the next n renewals.
+type flakyLeases struct {
+	LeaseStore
+	mu    sync.Mutex
+	fails int
+	calls int
+	at    []time.Time
+}
+
+func (f *flakyLeases) RenewLeases(ctx context.Context, node, addr string, ttl time.Duration) ([]string, error) {
+	f.mu.Lock()
+	f.calls++
+	f.at = append(f.at, time.Now())
+	fail := f.fails > 0
+	if fail {
+		f.fails--
+	}
+	f.mu.Unlock()
+	if fail {
+		return nil, errors.New("pool exhausted")
+	}
+	return f.LeaseStore.RenewLeases(ctx, node, addr, ttl)
+}
+
+// Regression (cluster load test): a failed renewal was only retried a full
+// interval (lease_ttl/3) later, so two slow database moments in a row
+// dropped every session. Failures are now retried after interval/5.
+func TestClusterRenewRetriesSoonAfterFailure(t *testing.T) {
+	e := newClusterEnv(t)
+	fl := &flakyLeases{LeaseStore: e.st}
+	b := e.hub.Bus()
+	m := NewManager(Config{BroadcastInterval: 10 * time.Millisecond, HeartbeatInterval: 50 * time.Millisecond,
+		PersistInterval: 20 * time.Millisecond, IdleUnloadAfter: time.Hour, MaxParticipants: 100,
+		MaxOpenTextPerSlide: 100, MaxQuestionsPerSession: 100,
+		Cluster: &ClusterConfig{NodeID: "a", Addr: "http://a", LeaseTTL: 3 * time.Second, Leases: fl, Bus: b, Key: clusterKey},
+	}, e.st, moderation.New(nil, nil), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	t.Cleanup(func() { m.Close(); b.Close() })
+	if got := m.cl.retryInterval(); got != 200*time.Millisecond {
+		t.Fatal(got)
+	}
+	sess, err := m.Get(context.Background(), e.id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Interval 1 s, local deadline 2.4 s after each renewal. Two failures
+	// in a row: with retries 200 ms apart the third attempt (at ~1.4 s)
+	// renews in time; a full interval later (3 s) would be too late.
+	fl.mu.Lock()
+	fl.fails = 2
+	fl.mu.Unlock()
+	eventually(t, "renewal after two failures", func() bool {
+		fl.mu.Lock()
+		defer fl.mu.Unlock()
+		return fl.calls >= 3
+	})
+	fl.mu.Lock()
+	n := len(fl.at)
+	gap1, gap2 := fl.at[n-2].Sub(fl.at[n-3]), fl.at[n-1].Sub(fl.at[n-2])
+	fl.mu.Unlock()
+	if gap1 > 600*time.Millisecond || gap2 > 600*time.Millisecond {
+		t.Fatalf("failed renewals retried after %v and %v, want ~200ms", gap1, gap2)
+	}
+	time.Sleep(1500 * time.Millisecond)
+	if m.Loaded(e.id) != sess || !sess.leaseValid() || m.ClusterStats().LeasesLost != 0 {
+		t.Fatal("session dropped after transient renewal failures")
+	}
+	if n := m.ClusterStats().RenewErrors; n != 2 {
+		t.Fatalf("renew errors %d", n)
+	}
+	if retry := (&cluster{interval: 0}).retryInterval(); retry != time.Millisecond {
+		t.Fatal(retry)
 	}
 }
 

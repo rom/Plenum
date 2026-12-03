@@ -16,6 +16,8 @@ Work towards v0.2. Items are added here as each pull request is merged.
   - other requests are proxied to the owner with a signed forwarding header; streams are authorised locally
   - graceful hand-over on SIGTERM (streams close without "bye", WebSocket 1012), `/readyz` includes the bus, `plenum_cluster_*` metrics
   - stdlib Redis and NATS clients; no new dependencies. Nothing changes with `cluster.enabled: false`
+  - cluster load testing (`docs/LOADTEST.md`): `plenum-loadtest` spreads participants over several nodes (`-urls`, `dns+` for headless Services), speaks SSE, WebSocket or both, runs as sharded processes or an Indexed Kubernetes Job (`-shard i/n`, `-start-at`, `merge`), measures vote round trips and per-node slide propagation, reads every node's `/metrics`, checks the results tally against accepted answers and evaluates pass/fail criteria; `scripts/loadtest-cluster.sh` runs a local N-node cluster test; the answer receipt carries the session `version`; new metrics `plenum_streams_open` and `plenum_goroutines`
+  - faster participant requests under load: a loaded session is found by join code in memory instead of a database query per answer (the query made the connection pool the bottleneck in the cluster load test)
   - shared rate limits (`rate_limit.shared`, `rate_limit.redis`): token buckets in Redis shared by all nodes (also without cluster mode), keys stored as keyed hashes, Redis server time, and a fall-back to node-local buckets while Redis is unavailable (`plenum_ratelimit_shared_*` metrics)
 - **SAML 2.0 single sign-on:**
   - a service provider with signed and optionally encrypted assertions

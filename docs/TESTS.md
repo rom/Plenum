@@ -210,6 +210,8 @@ In addition, `internal/live` and `internal/server` include in-process concurrenc
 
 Raise the open-file limit before large runs: `ulimit -n 65536`.
 
+For several nodes, WebSocket, sharded generators, the Kubernetes Job and the published cluster baselines see [LOADTEST.md](LOADTEST.md).
+
 ## Continuous integration
 
 `.github/workflows/ci.yml` runs:

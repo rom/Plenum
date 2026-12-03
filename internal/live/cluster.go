@@ -280,24 +280,34 @@ func (c *cluster) forwardDiscard(id string) {
 
 func (c *cluster) loop() {
 	defer close(c.done)
-	t := time.NewTicker(c.interval)
+	t := time.NewTimer(c.interval)
 	defer t.Stop()
 	for {
 		select {
 		case <-c.stop:
 			return
 		case <-t.C:
-			if !c.draining.Load() {
-				c.renew()
+			next := c.interval
+			if !c.draining.Load() && !c.renew() {
+				// Retry soon instead of a full interval later: with the
+				// local deadline at lease_ttl - lease_ttl/5, two missed
+				// renewals in a row would drop every session (seen under
+				// load when the database pool was saturated).
+				next = c.retryInterval()
 			}
 			c.heartbeat()
+			t.Reset(next)
 		}
 	}
 }
 
+// retryInterval is the delay before retrying a failed renewal.
+func (c *cluster) retryInterval() time.Duration { return max(c.interval/5, time.Millisecond) }
+
 // renew extends all leases in one statement and drops the sessions whose
-// lease was lost, without persisting them (another node may own them).
-func (c *cluster) renew() {
+// lease was lost, without persisting them (another node may own them). It
+// reports whether the database answered.
+func (c *cluster) renew() bool {
 	start := time.Now()
 	ctx, cancel := context.WithTimeout(context.Background(), c.interval)
 	held, err := c.cfg.Leases.RenewLeases(ctx, c.cfg.NodeID, c.cfg.Addr, c.cfg.LeaseTTL)
@@ -305,7 +315,7 @@ func (c *cluster) renew() {
 	if err != nil {
 		c.renewErrors.Add(1)
 		c.m.log.Warn("cluster: renewing leases failed", "err", err)
-		return
+		return false
 	}
 	mine := make(map[string]bool, len(held))
 	for _, id := range held {
@@ -322,6 +332,7 @@ func (c *cluster) renew() {
 			c.lose(s)
 		}
 	}
+	return true
 }
 
 // lose drops a session whose lease is gone.

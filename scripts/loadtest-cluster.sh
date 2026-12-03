@@ -199,6 +199,8 @@ sample() {
 			rss=$(awk '/^VmRSS/ {print $2*1024}' "/proc/$p/status")
 			echo "$now node-$i $st $tck $rss"
 		done
+		# Whole machine: busy jiffies (user, nice, system, irq, softirq).
+		echo "$now host $(awk '/^cpu / {print $2+$3+$4+$7+$8}' /proc/stat) $tck 0"
 		for p in $(pgrep -f "bin/plenum-loadtest .*-code $CODE" || true); do
 			[ -r "/proc/$p/stat" ] || continue
 			echo "$now gen-$p $(awk '{print $14+$15}' "/proc/$p/stat") $tck $(awk '/^VmRSS/ {print $2*1024}' "/proc/$p/status")"
@@ -255,17 +257,21 @@ PY
 echo "== process usage"
 python3 - "$OUT/proc-samples.txt" <<'PY' | tee "$OUT/proc-usage.txt" | tee -a "$OUT/summary.txt"
 import sys, collections
-first, last, peak = {}, {}, collections.Counter()
+first, last, prev, peak = {}, {}, {}, collections.Counter()
+busiest = collections.Counter()  # highest 2 s average, in cores
 for line in open(sys.argv[1]):
     t, name, ticks, tck, rss = line.split()
     t, ticks, tck, rss = float(t), int(float(ticks)), int(tck), int(float(rss))
     first.setdefault(name, (t, ticks / tck))
-    last[name] = (t, ticks / tck)
+    if name in prev and t > prev[name][0]:
+        busiest[name] = max(busiest[name], (ticks / tck - prev[name][1]) / (t - prev[name][0]))
+    prev[name] = last[name] = (t, ticks / tck)
     peak[name] = max(peak[name], rss)
 for name in sorted(first):
     (t0, c0), (t1, c1) = first[name], last[name]
     cores = (c1 - c0) / (t1 - t0) if t1 > t0 else 0
-    print(f"  {name:12s} cpu {c1 - c0:7.1f} s over {t1 - t0:5.0f} s (avg {cores:4.2f} cores), peak RSS {peak[name] / 2**20:6.0f} MiB")
+    mem = f", peak RSS {peak[name] / 2**20:6.0f} MiB" if peak[name] else " (all processes)"
+    print(f"  {name:12s} cpu {c1 - c0:7.1f} s over {t1 - t0:5.0f} s (avg {cores:4.2f} cores, busiest 2 s {busiest[name]:4.2f} cores){mem}")
 PY
 cp "$TMP/plenum.yaml" "$OUT/plenum.yaml"
 sed -i "s/secret_key: .*/secret_key: <redacted>/" "$OUT/plenum.yaml"

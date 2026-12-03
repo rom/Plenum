@@ -110,6 +110,14 @@ if grep -q 'kind: PersistentVolumeClaim' "$OUT/overlay.yaml"; then echo "overlay
 conform "$KUBE_VERSION" $K8S/node-profiles/daemonset.yaml
 conform "$KUBE_VERSION" $K8S/node-profiles/security-profiles-operator.yaml
 
+step "load test Job and the 50k values"
+conform "$KUBE_VERSION" $K8S/loadtest/job.yaml
+"$HELM" template plenum $CHART -n plenum -f $CHART/ci/cluster-values.yaml -f $K8S/loadtest/values-50k.yaml \
+	--kube-version "$KUBE_VERSION" >"$OUT/loadtest.yaml"
+conform "$KUBE_VERSION" "$OUT/loadtest.yaml"
+grep -q 'max_participants: 60000' "$OUT/loadtest.yaml"
+grep -q 'replicas: 5' "$OUT/loadtest.yaml"
+
 if [ -n "${PLENUM:-}" ]; then
 	step "plenum config check on the rendered configurations"
 	mkdir -p "$OUT/secrets" "$OUT/data"
@@ -142,6 +150,11 @@ if [ -n "${PLENUM:-}" ]; then
 		printf 'chart %-10s ' "$name"
 		check "$OUT/plenum-$name.yaml"
 	done
+	"$HELM" template plenum $CHART -f $CHART/ci/cluster-values.yaml -f $K8S/loadtest/values-50k.yaml \
+		--show-only templates/configmap.yaml >"$OUT/cm-loadtest.yaml"
+	extract "$OUT/cm-loadtest.yaml" >"$OUT/plenum-loadtest.yaml"
+	printf 'chart %-10s ' loadtest-50k
+	check "$OUT/plenum-loadtest.yaml"
 	for f in $K8S/base/plenum.yaml $K8S/overlays/cluster-postgres-redis/plenum.yaml; do
 		sed -e "s#/etc/plenum/secrets/#$OUT/secrets/#g" -e "s#/var/lib/plenum#$OUT/data#g" "$f" >"$OUT/k.yaml"
 		printf '%-58s ' "$f"
