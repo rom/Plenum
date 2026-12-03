@@ -15,13 +15,13 @@ func TestFold(t *testing.T) {
 		"Æble":             "aeble",
 		"Ø":                "o",
 		"Straße":           "strasse",
-		"été":  "ete", // combining accents
+		"été":            "ete", // combining accents
 		"été":              "ete",
 		"well-being":       "wellbeing",
 		"climate's":        "climates",
-		"zero​width":  "zerowidth",
+		"zero​width":       "zerowidth",
 		"❤️":               "❤",
-		"👩‍💻":         "👩‍💻", // ZWJ sequence kept intact
+		"👩‍💻":              "👩‍💻", // ZWJ sequence kept intact
 		"🎉":                "🎉",
 		"ŠŽ":               "sz",
 		"Ærø":              "aero",
@@ -52,8 +52,8 @@ func TestStem(t *testing.T) {
 		{"en", "glass", "glass"},
 		{"en", "virus", "virus"},
 		{"en", "analysis", "analysis"},
-		{"en", "bus", "bus"},   // too short
-		{"en", "gas", "gas"},   // too short
+		{"en", "bus", "bus"}, // too short
+		{"en", "gas", "gas"}, // too short
 		{"en", "cats", "cat"},
 		{"en", "dogs", "dog"},
 		{"en", "trees", "tree"},
