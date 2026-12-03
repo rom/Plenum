@@ -1091,3 +1091,57 @@ func TestLTI_DynamicRegistration(t *testing.T) {
 		t.Fatal("registration links not audited")
 	}
 }
+
+// A key sealed under another master secret (the secret was replaced) is
+// retired and replaced instead of breaking every launch.
+func TestLTI_UnreadableKeyReplaced(t *testing.T) {
+	le := newLTIEnv(t, nil)
+	ctx := context.Background()
+	old, err := lti.GenerateKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sealed, _ := old.Seal([]byte("another master secret, long enough"))
+	pub, _ := old.PublicJSON()
+	if err := le.st.PutLTIKey(ctx, &store.LTIKey{KID: old.KID, Sealed: sealed, PublicJWK: pub, Status: store.LTIKeyActive,
+		CreatedAt: time.Now().Add(time.Hour).UnixMilli()}); err != nil {
+		t.Fatal(err)
+	}
+	le.srv.lti.mu.Lock()
+	le.srv.lti.key = nil
+	le.srv.lti.mu.Unlock()
+	keys, _ := le.st.ListLTIKeys(ctx)
+	for _, k := range keys {
+		if k.KID != old.KID {
+			_ = le.st.RetireLTIKeys(ctx, old.KID, time.Now().UnixMilli())
+		}
+	}
+	k, err := le.srv.ltiActiveKey(ctx)
+	if err != nil || k.KID == old.KID {
+		t.Fatalf("key = %v, %v", k, err)
+	}
+	keys, _ = le.st.ListLTIKeys(ctx)
+	for _, x := range keys {
+		if x.KID == old.KID && x.Status != store.LTIKeyRetiring {
+			t.Fatalf("unreadable key still active: %+v", x)
+		}
+	}
+	var info ltiToolInfo
+	if r := le.admin.do("GET", "/api/v1/admin/lti", nil); r.code != 200 {
+		t.Fatalf("tool info: %d %s", r.code, r.body)
+	} else {
+		r.json(t, &info)
+	}
+	active := 0
+	for _, x := range info.Keys {
+		if x.Status == store.LTIKeyActive {
+			active++
+			if x.KID != k.KID {
+				t.Fatalf("keys = %+v", info.Keys)
+			}
+		}
+	}
+	if active != 1 {
+		t.Fatalf("active keys = %d", active)
+	}
+}

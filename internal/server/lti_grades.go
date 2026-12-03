@@ -34,13 +34,16 @@ import (
 	"github.com/rom/plenum/internal/textutil"
 )
 
+// ltiGradeInterval is how often the worker sends due grades (a variable
+// for tests).
+var ltiGradeInterval = 5 * time.Second
+
 const (
-	ltiGradeInterval = 5 * time.Second
-	ltiGradeBatch    = 50
-	ltiClaimFor      = 2 * time.Minute
-	ltiBackoffBase   = 15 * time.Second
-	ltiBackoffMax    = time.Hour
-	ltiLineItemTag   = "plenum"
+	ltiGradeBatch  = 50
+	ltiClaimFor    = 2 * time.Minute
+	ltiBackoffBase = 15 * time.Second
+	ltiBackoffMax  = time.Hour
+	ltiLineItemTag = "plenum"
 )
 
 var errNoQuiz = errors.New("no quiz questions")

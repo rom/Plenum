@@ -43,3 +43,13 @@ func TestGradebook(t *testing.T) {
 		t.Fatalf("graded %+v", e)
 	}
 }
+
+func TestNicknames(t *testing.T) {
+	_, s, _, _ := started(t, questionDeck())
+	pids := join(t, s, 2)
+	s.SetNickname(pids[0], "Ada")
+	n := s.Nicknames()
+	if len(n) != 2 || n[pids[0]] != "Ada" || n[pids[1]] == "" {
+		t.Fatalf("nicknames = %v", n)
+	}
+}

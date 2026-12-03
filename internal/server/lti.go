@@ -125,11 +125,16 @@ func (s *Server) ltiActiveKey(ctx context.Context) (*lti.ToolKey, error) {
 	if err != nil {
 		return nil, err
 	}
+	unreadable := false
 	for _, k := range keys {
 		if k.Status == store.LTIKeyActive {
 			tk, err := lti.OpenKey(l.master, k.KID, k.Sealed)
 			if err != nil {
-				return nil, err
+				// Sealed under another master secret (the secret was
+				// replaced): replace the key instead of failing every launch.
+				s.log.Warn("lti: tool key cannot be opened, creating a new one", "kid", k.KID, "err", err)
+				unreadable = true
+				continue
 			}
 			l.key, l.keyAt = tk, s.now()
 			return tk, nil
@@ -138,6 +143,11 @@ func (s *Server) ltiActiveKey(ctx context.Context) (*lti.ToolKey, error) {
 	tk, err := s.newLTIKey(ctx)
 	if err != nil {
 		return nil, err
+	}
+	if unreadable {
+		if err := s.store.RetireLTIKeys(ctx, tk.KID, s.now().UnixMilli()); err != nil {
+			return nil, err
+		}
 	}
 	l.key, l.keyAt = tk, s.now()
 	return tk, nil

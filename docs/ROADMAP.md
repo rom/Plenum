@@ -81,6 +81,11 @@ See [MVP.md](MVP.md).
 
 * ~~Q&A as a complete moderator tool: written replies, labels, assigning questions to speakers, merging duplicates, a moderator role, opening hours outside the live session and a follow-up list.~~ **Done:** public answers and private notes, labels with accessible colours, assignment with a speaker view, merging with distinct-voter counts and undo, the `moderator` share role with its own view, `qa_opens_at` / `qa_closes_at`, and a follow-up list exported as CSV, Excel and in the PDF report (see [USAGE.md](USAGE.md#moderating-qa-as-a-team) and [API.md](API.md#qa-moderation)).
 
+## v0.7 — Learning platforms
+
+* ~~LMS integration with LTI 1.3 (LTI Advantage)~~ **Done:** platform registration in the admin view and API (with presets and Dynamic Registration), tool keys with rotation and a JWKS, OIDC login and launch with full id_token validation and replay protection, teachers in the presenter with just-in-time accounts, learners as pseudonymous participants inside the course iframe, deep linking with a gradebook column, grade passback (AGS) with retries and a per-learner status, and an opt-in course roster (NRPS). See [INTEGRATIONS.md](INTEGRATIONS.md#lms-lti-13).
+* Still open: 1EdTech conformance certification (not started); the LTI client-side `postMessage` storage for browsers that block partitioned cookies (a new-window relogin is used instead); picking from the organisation template gallery in deep linking; LTI 1.1 and Submission Review.
+
 ## v1.0 — Platform
 
 * **Multi-tenancy:** tenant isolation, a **custom domain per tenant** with automatic TLS, and branding per tenant.
