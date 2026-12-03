@@ -1435,6 +1435,22 @@ The editor previews the phone view and the big-screen view side by side while yo
 
 The user interface is available in **English, Swedish (svenska), Norwegian Bokmål (norsk), Danish (dansk) and Finnish (suomi)**. Participants get the language of their browser, or the presentation's language, and can switch at any time. The presentation language also controls the phrasing of generated questions.
 
+### The audience language
+
+Every presentation has an **audience language** (editor → **Settings → Language**). It is independent of your own interface language: you can present a Finnish session from a Swedish or English interface. The rule is simple: **what the audience sees is in the audience language; what only you use is in yours.**
+
+In the audience language:
+
+* **The big screen** (`/screen`, the console's slide preview and the editor's previews): the vote and response counter at the bottom, "starting soon", "waiting for answers", "results will be shown soon" and "the session has ended", the join bar and the full-screen join QR ("Join at …", "Use code", "Scan to join"), chart labels and accessible tables, correct-answer marks and explanations, the quiz countdown, the timer, leaderboards and teams, the Q&A wall, word clouds, breakdown overlays, the progress meter and the rehearsal or demo banner.
+* **Phones**: the whole participant view, from joining to the last slide, including the scheduled-start countdown, offline, queued and receipt states, quiz feedback and explanations, Q&A, forms, the text size control and the rehearsal or demo banner. If you change the language during a session, phones follow at once. Before a phone knows the presentation (the QR-join and LMS launch pages), it uses the device's language.
+* **Embeds** and the recipients' page of a **result sharing link**.
+* **Texts Plenum generates for you** that the audience can see: the default labels of yes/no, NPS, confidence and best–worst questions and of the quadrant presets, the starter question, title and options of a new presentation, the simulated audience of a rehearsal, AI summaries and themes, and the PDF of a result sharing link.
+* **Reports** (PDF, PowerPoint, Word, Markdown, RTF, images and the other report formats) use the audience language for their headings and chart labels, since they show the audience's results, often to the audience.
+
+In your own interface language: the presenter console and its buttons, the zoom and full-screen controls that appear on the big screen when you move the mouse (they are yours, not the room's), the phone remote, the moderation view, the editor, dialogs and error messages from the server. **Spreadsheet and data exports** (CSV, Excel, JSON) keep English sheet names and column headings in every language, so formulas and scripts that read them keep working; the answers in them are, of course, as given.
+
+New presentations start with your interface language as their audience language; change it under **Settings** before you share the code.
+
 ---
 
 ## Sharing with colleagues
