@@ -142,6 +142,10 @@ type FrameSource interface {
 type Session struct {
 	m *Manager
 
+	// saveMu orders state saves, so an older snapshot never overwrites a
+	// newer one (other nodes read the saved state, e.g. link keys).
+	saveMu sync.Mutex
+
 	mu           sync.Mutex
 	pres         *model.Presentation
 	state        State
@@ -412,6 +416,8 @@ func (s *Session) persistState(force bool) {
 	if s.m.cl != nil && !s.leaseValid() {
 		return // fenced: the lease may belong to another node by now
 	}
+	s.saveMu.Lock()
+	defer s.saveMu.Unlock()
 	s.mu.Lock()
 	if (!s.stateDirty && !force) || s.discarded {
 		s.mu.Unlock()

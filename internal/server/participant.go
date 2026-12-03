@@ -55,8 +55,8 @@ func normalizeCode(c string) string {
 	return c
 }
 
-// sessionByCode finds the live session for a join code.
-func (s *Server) sessionByCode(ctx context.Context, code string) (*live.Session, error) {
+// presByCode finds the (not archived) presentation of a join code.
+func (s *Server) presByCode(ctx context.Context, code string) (*model.Presentation, error) {
 	code = normalizeCode(code)
 	if code == "" {
 		return nil, store.ErrNotFound
@@ -68,7 +68,59 @@ func (s *Server) sessionByCode(ctx context.Context, code string) (*live.Session,
 	if p.Archived {
 		return nil, store.ErrNotFound
 	}
+	return p, nil
+}
+
+// sessionByCode finds the live session for a join code.
+func (s *Server) sessionByCode(ctx context.Context, code string) (*live.Session, error) {
+	p, err := s.presByCode(ctx, code)
+	if err != nil {
+		return nil, err
+	}
 	return s.live.Get(ctx, p.ID)
+}
+
+// withParticipantSource authenticates participant streams exactly like
+// withParticipant, but serves them from a frame source: the local session,
+// or in cluster mode a relay of the session that runs on another node.
+func (s *Server) withParticipantSource(h func(http.ResponseWriter, *http.Request, live.FrameSource)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ip := s.clientIP(r)
+		if s.lim.codeMiss.Exhausted(ip) {
+			w.Header().Set("Retry-After", "30")
+			writeErr(w, http.StatusTooManyRequests, "rate_limited", "too many wrong codes, please wait a moment")
+			return
+		}
+		miss := func(err error) {
+			if errors.Is(err, store.ErrNotFound) || errors.Is(err, live.ErrNotFound) {
+				s.lim.codeMiss.Allow(ip)
+			}
+			s.fail(w, r, err)
+		}
+		p, err := s.presByCode(r.Context(), r.PathValue("code"))
+		if err != nil {
+			miss(err)
+			return
+		}
+		src, err := s.live.Source(r.Context(), p.ID)
+		if err != nil {
+			miss(err)
+			return
+		}
+		pres := *p
+		if sess, ok := src.(*live.Session); ok {
+			pres = sess.Presentation()
+		}
+		pid, ok := s.participantID(r, p.ID, true)
+		if !ok {
+			writeErr(w, http.StatusUnauthorized, "rejoin", "please join again")
+			return
+		}
+		if _, ok := s.ssoGate(w, r, pres, pid, true); !ok {
+			return
+		}
+		h(w, r, src)
+	}
 }
 
 // audienceSession resolves a join code for anonymous callers. Every unknown
@@ -327,7 +379,11 @@ func (s *Server) handleReact(w http.ResponseWriter, r *http.Request, sess *live.
 // stream serves Server-Sent Events from a subscriber until the client
 // disconnects. Every frame is a complete snapshot, so a reconnecting client
 // is immediately up to date.
-func (s *Server) stream(w http.ResponseWriter, r *http.Request, sess *live.Session, a live.Audience) {
+//
+// When the source closes the subscriber, the client is told "bye" (session
+// ended) unless the session moves to another node (cluster mode), in which
+// case the response just ends and the client reconnects.
+func (s *Server) stream(w http.ResponseWriter, r *http.Request, sess live.FrameSource, a live.Audience) {
 	if s.streams.Add(1) > int64(s.cfg.Server.MaxStreams) {
 		s.streams.Add(-1)
 		w.Header().Set("Retry-After", "5")
@@ -354,8 +410,10 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request, sess *live.Sessi
 			return
 		case frame, ok := <-sub.C:
 			if !ok {
-				_, _ = w.Write([]byte("event: bye\ndata: {}\n\n"))
-				_ = rc.Flush()
+				if sub.Reason() == live.CloseEnded {
+					_, _ = w.Write([]byte("event: bye\ndata: {}\n\n"))
+					_ = rc.Flush()
+				}
 				return
 			}
 			_ = rc.SetWriteDeadline(time.Now().Add(30 * time.Second))
@@ -376,8 +434,8 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request, sess *live.Sessi
 	}
 }
 
-func (s *Server) handleParticipantStream(w http.ResponseWriter, r *http.Request, sess *live.Session, pid string) {
-	s.stream(w, r, sess, live.AudienceParticipant)
+func (s *Server) handleParticipantStream(w http.ResponseWriter, r *http.Request, src live.FrameSource) {
+	s.stream(w, r, src, live.AudienceParticipant)
 }
 
 // handleQR renders the join QR code for a presentation code.

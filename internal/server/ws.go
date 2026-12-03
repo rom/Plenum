@@ -70,8 +70,8 @@ func (s *Server) realtimeInfo() map[string]any {
 	return map[string]any{"websocket": ws.Enabled, "prefer": prefer}
 }
 
-func (s *Server) handleParticipantWS(w http.ResponseWriter, r *http.Request, sess *live.Session, pid string) {
-	s.wsStream(w, r, sess, live.AudienceParticipant)
+func (s *Server) handleParticipantWS(w http.ResponseWriter, r *http.Request, src live.FrameSource) {
+	s.wsStream(w, r, src, live.AudienceParticipant)
 }
 
 func (s *Server) handlePresenterWS(w http.ResponseWriter, r *http.Request) {
@@ -79,19 +79,19 @@ func (s *Server) handlePresenterWS(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	sess, err := s.live.Get(r.Context(), p.ID)
+	src, err := s.live.Source(r.Context(), p.ID)
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
-	s.wsStream(w, r, sess, live.AudiencePresenter)
+	s.wsStream(w, r, src, live.AudiencePresenter)
 }
 
 // wsStream upgrades the request and sends frames from a subscriber until
 // either side goes away. The checks mirror stream(): global stream cap,
 // plus an origin check (cookies make cross-site sockets dangerous) and a
 // per-address connection limit.
-func (s *Server) wsStream(w http.ResponseWriter, r *http.Request, sess *live.Session, a live.Audience) {
+func (s *Server) wsStream(w http.ResponseWriter, r *http.Request, sess live.FrameSource, a live.Audience) {
 	cfg := s.cfg.Server.WebSocket
 	if !cfg.Enabled {
 		writeErr(w, http.StatusNotFound, "not_found", "the WebSocket transport is disabled")
@@ -156,6 +156,11 @@ func (s *Server) wsStream(w http.ResponseWriter, r *http.Request, sess *live.Ses
 			}
 		case frame, ok := <-sub.C:
 			if !ok {
+				if sub.Reason() != live.CloseEnded {
+					// The session moves to another node: reconnect.
+					_ = c.Close(websocket.StatusServiceRestart, "reconnect")
+					return
+				}
 				_ = write(wsBye)
 				_ = c.Close(websocket.StatusGoingAway, "session ended")
 				return
