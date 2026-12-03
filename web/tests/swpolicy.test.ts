@@ -8,8 +8,8 @@ const sub = (path: string) => classify('GET', 'cors', u(path), O);
 
 describe('classify', () => {
   it('serves the offline shell only for participant pages', () => {
-    for (const p of ['/j/123456', '/j/123456/', '/join/123 456', '/123456', '/1234', '/j/abc']) expect(nav(p)).toBe('participant');
-    for (const p of ['/', '/present/abc', '/screen/abc', '/edit/abc', '/dashboard', '/admin', '/remote', '/login', '/results/x', '/123', '/j/1/2', '/1234567890123']) {
+    for (const p of ['/j/123456', '/j/123456/', '/join/123 456', '/123456', '/1234', '/j/abc', '/MATH101', '/math101', '/QUIZ', '/q']) expect(nav(p)).toBe('participant');
+    for (const p of ['/', '/present/abc', '/screen/abc', '/edit/abc', '/dashboard', '/admin', '/remote', '/login', '/results/x', '/123', '/j/1/2', '/1234567890123', '/catalogue', '/account', '/qr']) {
       expect(nav(p)).toBe('bypass');
     }
   });

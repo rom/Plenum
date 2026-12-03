@@ -7,6 +7,9 @@
 
   let code = $state('');
   let error = $state('');
+  // Codes may have letters (presenters can choose their own): phones then
+  // need the full keyboard instead of the number pad.
+  let letters = $state(false);
   let input: HTMLInputElement | undefined = $state();
 
   $effect(() => {
@@ -43,11 +46,13 @@
         bind:this={input}
         id="code"
         class="code"
-        inputmode="numeric"
+        inputmode={letters ? 'text' : 'numeric'}
+        autocapitalize="characters"
+        spellcheck="false"
         autocomplete="off"
         enterkeyhint="go"
         placeholder="123 456"
-        maxlength="15"
+        maxlength="20"
         aria-invalid={error ? 'true' : undefined}
         aria-describedby={error ? 'code-err' : undefined}
         value={code}
@@ -57,6 +62,7 @@
           error = '';
         }}
       />
+      <button class="btn sm ghost letters" type="button" aria-pressed={letters} aria-controls="code" onclick={() => { letters = !letters; input?.blur(); input?.focus(); }}>{t('joincode.letters')}</button>
       {#if error}<p id="code-err" class="error-text" role="alert">{error}</p>{/if}
       <button class="btn primary xl" type="submit">{t('home.join')} <Icon name="arrow" /></button>
       <ul class="features">
@@ -83,4 +89,5 @@
   .features { list-style: none; display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; justify-content: center; padding: 0; margin: 0.8rem 0 0; color: var(--muted); font-size: 0.88rem; }
   .features li { display: flex; gap: 0.35rem; align-items: center; }
   .presenter { font-weight: 650; }
+  .letters { justify-self: center; }
 </style>

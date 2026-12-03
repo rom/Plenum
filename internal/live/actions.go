@@ -529,6 +529,10 @@ func (s *Session) Control(c Control) error {
 		s.state.Locked = true
 	case "unlock":
 		s.state.Locked = false
+	case "show_join_qr":
+		s.state.JoinQR = true
+	case "hide_join_qr":
+		s.state.JoinQR = false
 	case "reveal":
 		cur := s.current()
 		if cur == nil || (cur.Type != model.Quiz && !cur.HasTarget()) {

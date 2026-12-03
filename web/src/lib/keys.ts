@@ -15,6 +15,7 @@ export type ShortcutAction =
   | 'toggle_projector'
   | 'text_bigger'
   | 'text_smaller'
+  | 'toggle_join_qr'
   | `goto:${number}`;
 
 export interface KeyLike {
@@ -82,6 +83,9 @@ export function shortcutFor(e: KeyLike): ShortcutAction | null {
     case 'c':
     case 'C':
       return 'toggle_projector';
+    case 'j':
+    case 'J':
+      return 'toggle_join_qr';
     case '+':
     case '=':
       return 'text_bigger';
@@ -105,6 +109,7 @@ export const shortcutHelp: Array<[string, string]> = [
   ['F', 'shortcut.fullscreen'],
   ['Q', 'shortcut.qa'],
   ['C', 'shortcut.projector'],
+  ['J', 'shortcut.joinQR'],
   ['+ / −', 'shortcut.textSize'],
   ['1–9', 'shortcut.goto'],
   ['?', 'shortcut.help'],

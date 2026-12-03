@@ -243,6 +243,11 @@ type Settings struct {
 	// by…" tables for this presentation (0: the organisation minimum,
 	// which it can never lower).
 	BreakdownMinGroup int `json:"breakdown_min_group,omitempty" yaml:"breakdown_min_group,omitempty"`
+	// JoinQROnly admits participants only through the QR code / join link
+	// (an unguessable token), not by typing the join code. JoinQRRotate
+	// issues a new link every time a new session starts. See joincode.go.
+	JoinQROnly   bool `json:"join_qr_only,omitempty" yaml:"join_qr_only,omitempty"`
+	JoinQRRotate bool `json:"join_qr_rotate,omitempty" yaml:"join_qr_rotate,omitempty"`
 }
 
 // MaxBreakdownMinGroup bounds Settings.BreakdownMinGroup.
