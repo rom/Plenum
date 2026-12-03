@@ -25,7 +25,7 @@ func TestMarkdownTrend_SecurityInertText(t *testing.T) {
 			t.Fatalf("markdown not inert (%q):\n%s", bad, out)
 		}
 	}
-	for _, want := range []string{"## Trend across sessions", "Respondents", "Other: custom", "fewer than 5 participants"} {
+	for _, want := range []string{"## Trend across sessions", "Respondents", "Other: custom", "because fewer than 5 participants"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("missing %q:\n%s", want, out)
 		}

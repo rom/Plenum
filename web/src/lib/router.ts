@@ -20,6 +20,7 @@ export const routes: Route[] = [
   { name: 'present', pattern: '/present/:id' },
   { name: 'screen', pattern: '/screen/:id' },
   { name: 'results', pattern: '/results/:id' },
+  { name: 'analytics', pattern: '/analytics/:id' },
   { name: 'admin', pattern: '/admin' },
   { name: 'account', pattern: '/account' },
   { name: 'reset', pattern: '/reset-password' },
@@ -58,5 +59,5 @@ export function match(path: string, table: Route[] = routes): Match {
 
 /** Operator views require a signed-in user. */
 export function needsAuth(name: string): boolean {
-  return ['dashboard', 'edit', 'present', 'screen', 'results', 'admin', 'account'].includes(name);
+  return ['dashboard', 'edit', 'present', 'screen', 'results', 'analytics', 'admin', 'account'].includes(name);
 }

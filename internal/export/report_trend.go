@@ -31,15 +31,15 @@ type trendLabels struct {
 }
 
 var trendText = map[string]trendLabels{
-	"en": {"Trend across sessions", "Session", "Started", "Participants", "Figure", "– = hidden, fewer than %d participants",
+	"en": {"Trend across sessions", "Session", "Started", "Participants", "Figure", "– = no data, or hidden because fewer than %d participants",
 		map[string]string{"respondents": "Respondents", "participation": "Participation %", "share": "Share %", "mean": "Mean", "score": "Score", "correct": "Correct %"}},
-	"sv": {"Utveckling över tillfällen", "Tillfälle", "Startat", "Deltagare", "Mått", "– = dolt, färre än %d deltagare",
+	"sv": {"Utveckling över tillfällen", "Tillfälle", "Startat", "Deltagare", "Mått", "– = inga data, eller dolt eftersom färre än %d deltagare",
 		map[string]string{"respondents": "Svarande", "participation": "Deltagande %", "share": "Andel %", "mean": "Medelvärde", "score": "Poäng", "correct": "Rätt %"}},
-	"nb": {"Utvikling over økter", "Økt", "Startet", "Deltakere", "Mål", "– = skjult, færre enn %d deltakere",
+	"nb": {"Utvikling over økter", "Økt", "Startet", "Deltakere", "Mål", "– = ingen data, eller skjult fordi færre enn %d deltakere",
 		map[string]string{"respondents": "Svarende", "participation": "Deltakelse %", "share": "Andel %", "mean": "Gjennomsnitt", "score": "Poeng", "correct": "Riktig %"}},
-	"da": {"Udvikling over sessioner", "Session", "Startet", "Deltagere", "Mål", "– = skjult, færre end %d deltagere",
+	"da": {"Udvikling over sessioner", "Session", "Startet", "Deltagere", "Mål", "– = ingen data, eller skjult fordi færre end %d deltagere",
 		map[string]string{"respondents": "Svarende", "participation": "Deltagelse %", "share": "Andel %", "mean": "Gennemsnit", "score": "Point", "correct": "Rigtige %"}},
-	"fi": {"Kehitys kertojen välillä", "Kerta", "Aloitettu", "Osallistujat", "Mittari", "– = piilotettu, alle %d osallistujaa",
+	"fi": {"Kehitys kertojen välillä", "Kerta", "Aloitettu", "Osallistujat", "Mittari", "– = ei tietoja, tai piilotettu, koska alle %d osallistujaa",
 		map[string]string{"respondents": "Vastaajat", "participation": "Osallistuminen %", "share": "Osuus %", "mean": "Keskiarvo", "score": "Pisteet", "correct": "Oikein %"}},
 }
 

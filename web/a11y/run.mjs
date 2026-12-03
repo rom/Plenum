@@ -304,6 +304,13 @@ async function main() {
       await page.goto(srv.url + '/results/' + pres.id);
       await page.waitForSelector('main');
       await check(page, 'results', { settle: 1000 });
+      await page.goto(srv.url + '/analytics/' + pres.id);
+      await page.waitForSelector('#h-sessions');
+      await check(page, 'analytics', { settle: 1000 });
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/sessions`, { label: 'Second run', cohort: 'Spring' });
+      await page.goto(srv.url + '/analytics/' + pres.id);
+      await page.waitForSelector('#h-trend');
+      await check(page, 'analytics (two sessions, compare and trend)', { settle: 1200 });
       await page.goto(srv.url + '/account');
       await page.waitForSelector('main');
       await check(page, 'account');

@@ -70,6 +70,7 @@
         <p class="muted">{t('results.participants', { count: data.participants })}</p>
       </div>
       <span class="spacer"></span>
+      <a class="btn" href="/analytics/{id}"><Icon name="activity" size={18} />{t('results.analytics')}</a>
       <div class="downloads" role="group" aria-label={t('results.downloads')}>
         {#each reportFormats as f, i (f.format)}
           <a class="btn" class:primary={i === 0} href={exportURL(id, f.format)} download><Icon name="download" size={18} />{t(f.label)}</a>
