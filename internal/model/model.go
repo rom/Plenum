@@ -128,6 +128,9 @@ type Slide struct {
 	// MergeWords (word clouds): merge similar entries ("Climate",
 	// "climates") by default; the presenter can toggle it live.
 	MergeWords bool `json:"merge_words,omitempty" yaml:"merge_words,omitempty"`
+	// Branching is the skip logic used when participants answer at their
+	// own pace (see branching.go).
+	Branching *Branching `json:"branching,omitempty" yaml:"branching,omitempty"`
 }
 
 // Settings controls presentation behaviour and look.
@@ -151,6 +154,8 @@ type Settings struct {
 	Language        string `json:"language" yaml:"language,omitempty"`
 	Nicknames       bool   `json:"nicknames" yaml:"nicknames,omitempty"`
 	Reactions       bool   `json:"reactions" yaml:"reactions,omitempty"`
+	// Teams configures team play for quizzes (see teams.go).
+	Teams *TeamSettings `json:"teams,omitempty" yaml:"teams,omitempty"`
 }
 
 // Presentation is an editable deck of slides.
@@ -319,6 +324,11 @@ func NormalizeSettings(s *Settings) error {
 	}
 	if !ValidMediaRef(s.Logo) {
 		return verr("settings.logo", "must be an uploaded image or https URL")
+	}
+	if s.Teams != nil {
+		if err := normalizeTeams(s.Teams); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -491,7 +501,7 @@ func Normalize(p *Presentation) error {
 		}
 		seen[p.Slides[i].ID] = true
 	}
-	return nil
+	return normalizeBranching(p)
 }
 
 // Answer is a participant's response to an interactive slide. Only the

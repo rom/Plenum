@@ -66,6 +66,7 @@ func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
 		writeErr(w, http.StatusRequestEntityTooLarge, "too_large", "request body too large")
 	case errors.Is(err, errBadJSON):
 		writeErr(w, http.StatusBadRequest, "bad_request", err.Error())
+	case featureErr(w, err):
 	default:
 		s.log.Error("request failed", "method", r.Method, "path", r.URL.Path, "err", err)
 		writeErr(w, http.StatusInternalServerError, "internal", "internal error")

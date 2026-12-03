@@ -86,6 +86,8 @@ type Results struct {
 	// Themes groups open text answers by shared keywords (presenter
 	// views only).
 	Themes []wordgroup.Theme `json:"themes,omitempty"`
+	// Teams is the team leaderboard (leaderboard slides with team play).
+	Teams []TeamEntry `json:"teams,omitempty"`
 }
 
 // MaxWords bounds the number of distinct words sent to clients.

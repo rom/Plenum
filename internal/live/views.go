@@ -42,6 +42,9 @@ type PublicSlide struct {
 	YLabel       string            `json:"y_label,omitempty"`
 	Quadrants    []string          `json:"quadrants,omitempty"`
 	MaxPins      int               `json:"max_pins,omitempty"`
+	// Branching is sent in self-paced mode so phones can follow the same
+	// path offline; the server still checks every answer against it.
+	Branching *model.Branching `json:"branching,omitempty"`
 }
 
 func publicSlide(s *model.Slide, round int, revealed bool) PublicSlide {
@@ -77,6 +80,8 @@ type PublicSettings struct {
 	Language        string `json:"language"`
 	Nicknames       bool   `json:"nicknames"`
 	Reactions       bool   `json:"reactions"`
+	// Teams is set when team play is on.
+	Teams *model.TeamSettings `json:"teams,omitempty"`
 }
 
 // PublicSettingsOf projects settings for participants.
@@ -86,7 +91,14 @@ func publicSettings(s model.Settings) PublicSettings {
 	return PublicSettings{Theme: s.Theme, Font: s.Font, Background: s.Background, Frame: s.Frame, Layout: s.Layout,
 		Logo: s.Logo, PrimaryColor: s.PrimaryColor, AccentColor: s.AccentColor, Pace: s.Pace,
 		ResultsOnPhones: s.ResultsOnPhones, QAEnabled: s.QAEnabled, Language: s.Language,
-		Nicknames: s.Nicknames, Reactions: s.Reactions}
+		Nicknames: s.Nicknames, Reactions: s.Reactions, Teams: publicTeams(s)}
+}
+
+func publicTeams(s model.Settings) *model.TeamSettings {
+	if !s.TeamsOn() {
+		return nil
+	}
+	return s.Teams
 }
 
 // QuestionView is a Q&A question as shown in feeds.
@@ -124,6 +136,8 @@ type ParticipantFrame struct {
 	Results        *Results       `json:"results,omitempty"`
 	Quiz           *QuizView      `json:"quiz,omitempty"`
 	Questions      []QuestionView `json:"questions,omitempty"`
+	// TeamsLocked tells phones not to offer a team choice any more.
+	TeamsLocked bool `json:"teams_locked,omitempty"`
 }
 
 // PresenterFrame is broadcast to presenter consoles and big screens.
@@ -151,6 +165,8 @@ type PresenterFrame struct {
 	// word cloud slide.
 	MergeWords    bool     `json:"merge_words,omitempty"`
 	UnmergedWords []string `json:"unmerged_words,omitempty"`
+	// TeamSizes counts the members of each team (team play).
+	TeamSizes map[string]int `json:"team_sizes,omitempty"`
 }
 
 // MaxQuestionsInFeed bounds Q&A items sent to participants.
@@ -187,6 +203,9 @@ func (s *Session) participantFrame() *ParticipantFrame {
 		Active: s.state.Active, SlideIndex: s.state.SlideIndex, SlideCount: len(s.pres.Slides),
 		Locked: s.state.Locked, ResultsVisible: s.state.ResultsVisible,
 	}
+	if set.TeamsOn() {
+		f.TeamsLocked = s.teamsLocked()
+	}
 	if !s.state.Active {
 		return f
 	}
@@ -194,7 +213,9 @@ func (s *Session) participantFrame() *ParticipantFrame {
 		for i := range s.pres.Slides {
 			sl := &s.pres.Slides[i]
 			if sl.Type.Interactive() && sl.Type != model.Quiz {
-				f.Slides = append(f.Slides, publicSlide(sl, s.state.Rounds[sl.ID], false))
+				ps := publicSlide(sl, s.state.Rounds[sl.ID], false)
+				ps.Branching = sl.Branching
+				f.Slides = append(f.Slides, ps)
 			}
 		}
 	} else if cur := s.current(); cur != nil {
@@ -224,8 +245,9 @@ func (s *Session) presenterFrame() *PresenterFrame {
 		State: s.state, SlideCount: len(s.pres.Slides), Online: s.online, Participants: len(s.participants),
 		Respondents: map[string]int{}, Questions: s.sortedQuestions(false),
 	}
-	f.State.Rounds, f.State.HiddenWords = nil, nil
+	f.State.Rounds, f.State.HiddenWords, f.State.Teams = nil, nil, nil
 	f.State.MergeWords, f.State.Unmerged = nil, nil
+	f.TeamSizes = s.teamSizes()
 	for i := range s.pres.Slides {
 		sl := &s.pres.Slides[i]
 		if d, ok := s.slides[sl.ID]; ok && d.round == s.state.Rounds[sl.ID] {
