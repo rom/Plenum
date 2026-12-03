@@ -82,6 +82,10 @@ type Server struct {
 	mailer     mailState
 	wsConns    connCounter
 	remote     *auth.Signer
+	saml       *auth.SAML
+	samlSigner *auth.Signer
+	scim       *scimState
+	ssoErr     error
 }
 
 // New builds a server.
@@ -123,6 +127,7 @@ func New(d Deps) *Server {
 		s.lim.search = ratelimit.New(60, 30, keys)
 	}
 	s.initMail(d)
+	s.initSSO(d)
 	s.csp = buildCSP(cfg)
 	s.registerCollectors()
 	s.handler = s.routes()
@@ -340,6 +345,7 @@ func (s *Server) registerCollectors() {
 func (s *Server) RunMaintenance(ctx context.Context) {
 	t := time.NewTicker(s.cfg.Privacy.PurgeInterval)
 	defer t.Stop()
+	go s.runSAMLRefresh(ctx)
 	s.purge(ctx)
 	for {
 		select {
@@ -375,6 +381,7 @@ func (s *Server) purge(ctx context.Context) {
 		}
 	}
 	s.purgeTokens(ctx)
+	s.purgeSSO(ctx)
 	if d := s.cfg.Privacy.AuditRetentionDays; d > 0 {
 		if _, err := s.store.PurgeAuditBefore(ctx, now-int64(d)*day); err != nil {
 			s.log.Error("audit purge failed", "err", err)

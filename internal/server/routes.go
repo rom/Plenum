@@ -48,6 +48,9 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/v1/auth/login", s.handleLogin)
 	mux.HandleFunc("GET /api/v1/auth/oidc/start", s.handleOIDCStart)
 	mux.HandleFunc("GET /api/v1/auth/oidc/callback", s.handleOIDCCallback)
+	mux.HandleFunc("GET /api/v1/auth/saml/metadata", s.handleSAMLMetadata)
+	mux.HandleFunc("GET /api/v1/auth/saml/start", s.handleSAMLStart)
+	mux.HandleFunc("POST /api/v1/auth/saml/acs", s.handleSAMLACS)
 	mux.HandleFunc("GET /api/v1/auth/me", pre(s.handleMe))
 	mux.HandleFunc("POST /api/v1/auth/logout", pre(s.handleLogout))
 	mux.HandleFunc("POST /api/v1/auth/mfa/verify", pre(s.handleMFAVerify))
@@ -112,6 +115,9 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/v1/admin/users/{id}/invite", p(auth.PermUsersManage, s.handleInviteUser))
 	mux.HandleFunc("GET /api/v1/admin/audit", p(auth.PermAuditRead, s.handleAudit))
 	mux.HandleFunc("GET /api/v1/admin/overview", p(auth.PermSystemOverview, s.handleOverview))
+
+	// SCIM 2.0 provisioning (bearer token, no cookies).
+	mux.HandleFunc("/scim/v2/", s.handleSCIM)
 
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		switch {

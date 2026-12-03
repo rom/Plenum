@@ -40,6 +40,7 @@ type Config struct {
 	Metrics    Metrics    `yaml:"metrics"`
 	Mail       Mail       `yaml:"mail"`
 	Sharing    Sharing    `yaml:"sharing"`
+	SCIM       SCIM       `yaml:"scim"`
 }
 
 // Server holds HTTP listener settings.
@@ -99,6 +100,7 @@ type Auth struct {
 	MFAIssuer         string         `yaml:"mfa_issuer"`
 	BootstrapAdmin    BootstrapAdmin `yaml:"bootstrap_admin"`
 	OIDC              OIDC           `yaml:"oidc"`
+	SAML              SAML           `yaml:"saml"`
 	SecretKey         string         `yaml:"secret_key"`
 	SecretKeyFile     string         `yaml:"secret_key_file"`
 	// PasswordResetTTL is how long a "forgot password" link stays valid.
@@ -293,6 +295,7 @@ func Default() *Config {
 				DefaultRole: "presenter",
 				LinkByEmail: true,
 			},
+			SAML:             defaultSAML(),
 			PasswordResetTTL: 30 * time.Minute,
 			InviteTTL:        72 * time.Hour,
 		},
@@ -342,6 +345,7 @@ func Default() *Config {
 		Metrics: Metrics{Enabled: true},
 		Mail:    Mail{Port: 587, Security: "starttls", Timeout: 15 * time.Second},
 		Sharing: Sharing{UserSearch: "prefix", Notify: true},
+		SCIM:    defaultSCIM(),
 	}
 }
 
@@ -522,8 +526,8 @@ func (c *Config) finalize() error {
 	if c.Auth.SecretKey != "" && len(c.Auth.SecretKey) < 32 {
 		add("auth.secret_key: must be at least 32 characters")
 	}
-	if !c.Auth.LocalEnabled && !c.Auth.OIDC.Enabled {
-		add("auth: at least one of local_enabled or oidc.enabled must be true")
+	if !c.Auth.LocalEnabled && !c.Auth.OIDC.Enabled && !c.Auth.SAML.Enabled {
+		add("auth: at least one of local_enabled, oidc.enabled or saml.enabled must be true")
 	}
 	if o := c.Auth.OIDC; o.Enabled {
 		if u, err := url.Parse(o.Issuer); err != nil || u.Scheme == "" || u.Host == "" {
@@ -612,6 +616,7 @@ func (c *Config) finalize() error {
 		add("logging.format: must be json or text")
 	}
 	c.finalizeMail(add)
+	c.finalizeSSO(add)
 	return errors.Join(errs...)
 }
 
@@ -650,6 +655,7 @@ func (c *Config) Redacted() Config {
 	r.Auth.OIDC.ClientSecret = redact(r.Auth.OIDC.ClientSecret)
 	r.Metrics.Token = redact(r.Metrics.Token)
 	r.Mail.Password = redact(r.Mail.Password)
+	redactSSO(&r)
 	return r
 }
 

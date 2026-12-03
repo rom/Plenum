@@ -133,6 +133,63 @@ The deployment directory provides defence outside the process (paths as created 
   * The role is re-derived from `role_mapping` on **every** login (the highest privilege wins), so removing someone from an IdP group takes effect at their next login.
   * The first SSO login links to an existing local account with the same e-mail only if `auth.oidc.link_by_email` is true (the default) and that account is not already linked to a different subject. See [THREATMODEL.md](THREATMODEL.md) for the residual risk.
 
+### SAML 2.0
+
+Plenum is a SAML service provider for SP-initiated login: an AuthnRequest over HTTP-Redirect and a Response over HTTP-POST to `/api/v1/auth/saml/acs`. IdP-initiated (unsolicited) responses, artifact binding and single logout are **not** supported. Signature checking uses `russellhaering/goxmldsig` with `beevik/etree`; everything else is Plenum's own code.
+
+* **Metadata:** the IdP's entity ID, SSO endpoint and signing certificates come from `idp_metadata_file`, or from `idp_metadata_url` (https only). The URL is fetched only at startup and every `metadata_refresh`, never because of a request. Fetches have a 10 s timeout, a 1 MiB limit, TLS ≥ 1.2, at most 3 https-only redirects, and at most one retry a minute while no copy is loaded. A failed refresh keeps the last good metadata and shows the error in **Admin → Overview**. Several signing certificates are accepted at once, so the IdP can roll over its certificate. Metadata signatures and `validUntil` are not checked: protect the file, or rely on TLS to the IdP's URL.
+* **Request state (login CSRF and replay):**
+  * `/start` creates a random request ID (160 bits) and stores it in the database for 10 minutes. It sets an HMAC-signed, `HttpOnly`, `Secure`, `SameSite=None` cookie at `/api/v1/auth/saml` that binds the request ID, a random RelayState and the expiry.
+  * The ACS requires the cookie, compares RelayState in constant time, requires the Response's and the SubjectConfirmationData's `InResponseTo` to be that request ID, and **consumes** the stored ID (single use).
+  * The assertion ID is also recorded until it expires (keyed by `sha256(issuer, ID)`), so a captured assertion cannot be replayed even with a fresh request.
+  * The ACS takes no CSRF token, because the IdP's page posts it cross-site; the bindings above replace it. It shares the login rate limit per IP.
+* **Parsing before trust:**
+  * Responses are limited to 256 KiB.
+  * The XML is refused if it has a DOCTYPE, an entity declaration, other directives or processing instructions, duplicate attributes, more than 48 levels of nesting, more than 20 000 elements, or duplicate `ID` values.
+  * Text values (issuer, NameID, audience, status, attribute values) must be plain text: a comment or child element inside them is refused. This closes the comment-truncation attack (`user@corp.example<!---->.evil.example`).
+* **Signatures (XSW defence):**
+  * The Response or the Assertion must be signed with RSA or ECDSA using SHA-256, SHA-384 or SHA-512. SHA-1 and DSA are refused, and so is a digest method other than those three.
+  * Only the transforms enveloped-signature and (exclusive) C14N are accepted. Each signature must reference its own parent element by ID, and every element may carry at most one signature.
+  * The document may contain exactly one Assertion, and it must be a direct child of the Response. A second assertion anywhere, including inside `Extensions` or another element, is refused.
+  * Plenum reads claims only from the element that goxmldsig returns after canonicalisation and verification, never from the original tree. When only the Response is signed, the Assertion is taken from inside the verified Response.
+  * Each configured IdP certificate is tried as a one-certificate trust store. Certificate validity dates are checked against the current time.
+* **Validation:**
+  * The Response must have `Version="2.0"`, `Destination` equal to the ACS URL, the IdP's `Issuer` (on the Response if present, and always on the Assertion), and status `Success`.
+  * The Assertion needs exactly one plain `NameID` and a `bearer` SubjectConfirmation whose `Recipient` is the ACS URL, whose `InResponseTo` is the request ID and whose `NotOnOrAfter` is in the future.
+  * Every `AudienceRestriction` must contain the SP entity ID. `NotBefore`, `NotOnOrAfter` and `SessionNotOnOrAfter` are enforced with `clock_skew` (default 2 minutes, at most 5).
+  * `require_authn_context` refuses a login whose `AuthnContextClassRef` is not listed; Plenum also asks the IdP for one of them (`Comparison="exact"`).
+* **Encrypted assertions (optional):** these need `sp_cert_file`/`sp_key_file`. Key transport must be RSA-OAEP; RSA PKCS#1 v1.5 is refused because of padding-oracle attacks. Content encryption may be AES-GCM, or AES-CBC only when the surrounding Response is signed. The decrypted assertion must itself be signed, or be inside a signed Response.
+* **Identity:**
+  * The subject key is `saml|<issuer>|<NameID>`. For transient NameIDs, which change on every login, it is `saml|<issuer>|email:<email>` instead. Keys longer than 300 characters are hashed.
+  * An e-mail attribute is required. `allowed_domains`, `link_by_email`, the account linking rules and "the highest mapped role wins" work as for OIDC.
+  * `mfa_authn_contexts` lists the AuthnContextClassRef values that count as MFA for `require_mfa_roles`. Without a match, Plenum asks for its own TOTP code.
+* **Errors:** the browser only sees a generic reason in the redirect (`sso_state`, `sso_expired`, `sso_replay`, `sso_failed`, `sso_unavailable`, `sso_account`, `sso_disabled`). The detailed reason (for example `signature`, `audience`, `destination`) goes to the audit log as `auth.login` with `method: saml`.
+* **SP key:** `sp_key_file` is read at startup. Use a dedicated key pair for SAML, not the TLS key.
+
+### SCIM provisioning
+
+`/scim/v2/` lets an IdP (Entra ID, Okta, Keycloak with a SCIM plugin, and others) create, update, deactivate and delete operator accounts and groups.
+
+* **Authentication:**
+  * Each client has a named bearer token from `scim.tokens`, of at least 32 characters; use `token_file` to supply it. Plenum stores only SHA-256 hashes in memory and compares every configured hash in constant time.
+  * Cookies are never consulted, so CSRF does not apply.
+  * A wrong token gets `401` and is audited as `scim.auth`. After 10 failures a minute from one IP, that IP gets `429`.
+  * Valid tokens have their own rate limit (`scim.requests_per_minute`), separate from the operator API.
+* **Audit:** every change is audited with the actor `scim:<token name>`: `scim.user.create`, `.update`, `.deactivate`, `.delete`, `.role`, and `scim.group.create`, `.update`, `.delete`.
+* **Deactivation:**
+  * `active: false`, or `DELETE` with `delete_mode: deactivate`, disables the account and immediately deletes its sessions and e-mail links; phone-remote links stop working because they are refused for disabled accounts. The next request with an old cookie gets `401`.
+  * An already open live WebSocket or SSE presenter connection is not cut. It ends at its next reconnect.
+* **Roles:**
+  * Roles come only from `group_role_mapping` (group display name → role) and `default_role`. A SCIM client cannot set a role directly; the `roles` attribute is read-only.
+  * When group mapping is configured, the SCIM role also wins over the SAML/OIDC role mapping for SCIM-managed users.
+  * The last enabled administrator can never be demoted, deactivated or deleted through SCIM.
+* **Input:**
+  * Bodies are limited to 1 MiB and must be `application/scim+json` or `application/json`.
+  * Filters have their own parser (at most 2048 characters, depth 16, 64 terms) and are evaluated in memory, never turned into SQL.
+  * Lists return at most 200 resources a page.
+  * Errors use the SCIM error schema and never contain internal details.
+* **Passwords:** a `password` attribute is accepted and ignored. Provisioned users sign in with SSO, or by "Forgot password?" when local login is on.
+
 ## RBAC
 
 Permissions are defined in `internal/auth/rbac.go`:
@@ -253,9 +310,10 @@ Audit events are written to `audit_log` (append-only for the application) and mi
 
 | Area | Actions |
 |---|---|
-| Authentication | `auth.login` (success/failure, method password/oidc), `auth.logout`, `auth.lockout`, `auth.mfa`, `auth.mfa_setup`, `auth.mfa_enable`, `auth.mfa_disable`, `auth.password_change`, `auth.password_forgot` (outcome `success`, `unknown_account`, `ignored` for disabled/SSO-only accounts, `rate_limited`), `auth.password_reset` (success/failure), `auth.invite_accept` |
+| Authentication | `auth.login` (success/failure, method password/oidc/saml; SAML failures carry the validation reason), `auth.logout`, `auth.lockout`, `auth.mfa`, `auth.mfa_setup`, `auth.mfa_enable`, `auth.mfa_disable`, `auth.password_change`, `auth.password_forgot` (outcome `success`, `unknown_account`, `ignored` for disabled/SSO-only accounts, `rate_limited`), `auth.password_reset` (success/failure), `auth.invite_accept` |
 | Access control | `access.denied` |
 | Users | `user.create` (with `invite` flag), `user.update` (before/after role and disabled state, password reset flag), `user.delete`, `user.mfa_reset`, `user.invite` |
+| Provisioning (actor `scim:<token name>`) | `scim.auth` (failed token), `scim.user.create`, `scim.user.update` (before/after e-mail and active state), `scim.user.deactivate`, `scim.user.delete`, `scim.user.role` (role recomputed from groups), `scim.group.create`, `scim.group.update`, `scim.group.delete` |
 | Sharing | `share.grant`, `share.update` (user, e-mail, new role, role before), `share.revoke` (user, role, `self` when someone left on their own) |
 | Presentations | `presentation.create`, `.update`, `.delete`, `.duplicate`, `.import` |
 | Results | `results.export` (format), `results.erase` |
@@ -267,8 +325,8 @@ Audit entries are kept for `privacy.audit_retention_days` (default 365). Admins 
 
 ## Secrets
 
-* **`auth.secret_key`:** signs participant tokens and the OIDC state, with purpose-separated derived keys. Supply it via `secret_key_file` or `${ENV}`; otherwise a random key is generated in `data_dir/secret.key` with mode 0600, created with `O_EXCL`.
-* **Other secrets:** the database DSN, OIDC client secret, bootstrap password, metrics token and SMTP password all support `*_file`, which fits systemd `LoadCredential=` and container secrets.
+* **`auth.secret_key`:** signs participant tokens and the OIDC and SAML state cookies, with purpose-separated derived keys. Supply it via `secret_key_file` or `${ENV}`; otherwise a random key is generated in `data_dir/secret.key` with mode 0600, created with `O_EXCL`.
+* **Other secrets:** the database DSN, OIDC client secret, bootstrap password, metrics token, SMTP password and SCIM tokens all support `*_file` (the SAML SP key is always a file), which fits systemd `LoadCredential=` and container secrets.
 * **Redaction:** `plenum config print` and the admin overview redact secrets. Request logs contain only the path, never query strings (which may carry participant tokens), bodies or cookies.
 
 ## Privacy and GDPR
@@ -281,7 +339,7 @@ Plenum is designed for **data minimisation**:
 * **Operators:** for operator accounts Plenum stores e-mail, name, role and security metadata, plus audit entries with IP addresses. Audit entries serve a legitimate security interest and are subject to audit retention.
 * **Retention:** participant data older than `retention_days` (default 180) is purged automatically; presentations that are not currently running are then dropped from memory so purged answers cannot linger in cached results. **Erase results** deletes a presentation's participant data immediately, and deleting a presentation deletes everything belonging to it.
 * **Exports** are pseudonymous.
-* **Data residency:** self-host on infrastructure in Sweden or the EU (or on premises) to meet requirements common in Swedish public sector and school procurement. Plenum makes no outbound connections except to your configured database and OIDC provider. Fonts and all assets are self-hosted: no CDN, no Google Fonts, no analytics.
+* **Data residency:** self-host on infrastructure in Sweden or the EU (or on premises) to meet requirements common in Swedish public sector and school procurement. Plenum makes no outbound connections except to your configured database, OIDC provider, SAML metadata URL and SMTP server. Fonts and all assets are self-hosted: no CDN, no Google Fonts, no analytics.
 * **Processor agreement:** when you run Plenum for others (for example a municipality's IT department serving schools), you are the processor (*personuppgiftsbiträde*). Document the categories above in your processor agreement (*PUB-avtal*) and your record of processing activities. Set `privacy.data_region` so users can see where their data is stored.
 * **Transparency:** link your privacy notice via `branding.privacy_url`. It is shown on the join page.
 
@@ -301,6 +359,7 @@ The dependency set is deliberately small and well known:
 * the Go standard library
 * `golang.org/x/{crypto,sys,oauth2}`
 * `github.com/coreos/go-oidc/v3`
+* `github.com/russellhaering/goxmldsig` and `github.com/beevik/etree` (SAML signature verification over a small, inspectable XML tree; chosen over a full SAML framework so Plenum controls exactly which element is trusted). `goxmldsig` pulls in `github.com/jonboulle/clockwork`. All are pure Go and build with `CGO_ENABLED=0`.
 * the database drivers (`modernc.org/sqlite`, `jackc/pgx/v5`, `go-sql-driver/mysql`)
 * `gopkg.in/yaml.v3`
 * `rsc.io/qr`

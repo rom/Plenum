@@ -46,7 +46,9 @@ flowchart LR
 | `internal/live` | Realtime engine: sessions, presenter state, tallies, snapshots, batched persistence |
 | `internal/store` | SQL persistence for three dialects, migrations, batch operations |
 | `internal/model` | Domain types, validation and normalisation, answer validation |
-| `internal/auth` | Argon2id passwords, TOTP, RBAC, HMAC token signer, OIDC relying party |
+| `internal/auth` | Argon2id passwords, TOTP, RBAC, HMAC token signer, OIDC relying party, SAML 2.0 service provider (metadata, AuthnRequest, strict response parsing and verification, assertion decryption) |
+| `internal/auth/samltest` | Test-only in-process SAML IdP: certificates, metadata, signed/encrypted responses, mutation hooks for attack tests |
+| `internal/scim` | SCIM 2.0 protocol pieces without I/O: filter and path parser/evaluator, schemas, ServiceProviderConfig, error format |
 | `internal/mail` | E-mail: message rendering in five languages, SMTP and in-memory senders, a bounded background outbox |
 | `internal/moderation` | Multilingual profanity filter |
 | `internal/textutil` | Sanitising untrusted text (invisible and bidi characters, whitespace, length) |
@@ -225,6 +227,29 @@ Reset creates a new **round** instead of deleting data, so results history is pr
 * **SQLite** uses `modernc.org/sqlite` (pure Go), so the binary stays `CGO_ENABLED=0`. That is also a requirement for applying Landlock and capability changes to every thread (`syscall.AllThreadsSyscall`).
 
 Migrations are versioned lists of statements, each applied in a transaction. A database newer than the binary is refused.
+
+## Single sign-on and provisioning
+
+OIDC and SAML end in the same place: `upsertSSOUser` links the identity to an account (by subject, then by e-mail if allowed) and applies the mapped role. SAML keeps no in-memory state per login: the request ID lives in the `saml_requests` table (consumed once) and in a signed cookie, and seen assertion IDs live in `saml_assertions` until they expire. The maintenance loop purges both, and refreshes the IdP metadata every `metadata_refresh`.
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant P as Plenum
+  participant I as IdP
+  B->>P: GET /api/v1/auth/saml/start
+  P->>P: store request ID, sign cookie(ID, RelayState)
+  P-->>B: 302 IdP?SAMLRequest=…&RelayState=…
+  B->>I: authenticate
+  I-->>B: auto-submit form
+  B->>P: POST /api/v1/auth/saml/acs (SAMLResponse, RelayState, cookie)
+  P->>P: check cookie + RelayState, parse strictly, verify signature,<br/>consume request ID, record assertion ID, map attributes
+  P-->>B: 303 /dashboard + session cookie
+```
+
+SCIM (`/scim/v2/`, `internal/server/scim*.go`) works on the same `users` table. The extra SCIM attributes (`userName`, `externalId`, name parts) are in `scim_users`. Groups are reached only through the `store.GroupDirectory` interface (`CreateGroup`, `GetGroup`, `ListGroups`, `UpdateGroup`, `DeleteGroup`, `AddGroupMembers`, `RemoveGroupMembers`, `UserGroups`). The default implementation is the `scim_groups` and `scim_group_members` tables in `internal/store/scim.go`. `Server.SetGroupDirectory` can swap in another implementation, for example the general groups feature, without touching the SCIM handlers. After each group or membership change, the affected users' roles are recomputed from `scim.group_role_mapping`.
+
+List requests load a snapshot of users and groups and filter it in memory. This bounds the work per request and keeps SCIM filters away from SQL entirely; it is fine for the thousands of operator accounts Plenum targets.
 
 ## Request pipeline
 
