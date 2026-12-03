@@ -468,6 +468,35 @@ Participant details:
 
 * **Install and offline:** Plenum can be installed as an app ("Add to home screen"). After the first visit the phone keeps the participant page itself, so a participant who loses the connection and reloads still sees the last question and the answers waiting on the phone, and can keep answering into the queue. Presenter and admin pages are never served from this offline copy. Without any saved copy the phone shows a short "You are offline" page.
 
+### Progress on participant screens
+
+Phones can show how far the audience is through the presentation. Turn it on in the editor under **Settings → Progress on participant screens → Show a progress meter on phones** (it is off by default; a new presentation opens straight in the editor, so this is where you set it when you create one). Choose a design; each choice has a small preview, and a larger preview below uses the presentation's theme and audience language:
+
+| Design | What the phone shows |
+|---|---|
+| **Bar** | a thin bar that fills up, with "3/8" next to it |
+| **Steps** | one segment per question: filled for done, outlined thickly for the current one, thin outline for the rest (a bar above 20 questions) |
+| **Numbers** | the words "Question 3 of 8" |
+| **Percent** | "38 %" (formatted for the language) and a thin bar |
+| **Dots** | one dot per question, filled for done and ringed for the current one (a bar above 20 questions) |
+| **Ring** | a circle that closes as the audience progresses, with "3/8" |
+| **Milestones** | markers along a dashed road with a flag at the end (one moving marker above 12 questions) |
+| **Gauge** | a fuel-style half-circle gauge with a needle, with "3/8" |
+
+Options:
+
+* **Count:** *Questions only* (default; every interactive slide, quizzes included, whatever its type) or *All slides*. Hidden slides are never counted, and nothing about them is sent to phones.
+* **Position on phones:** *Top* (under the header) or *Bottom* (after the question, above the reactions). Before the session starts, including the countdown to a [scheduled start](#scheduled-and-recurring-sessions), no meter is shown.
+* **Show on the big screen too:** a compact meter at the bottom centre of the big screen, away from the join bar (presenter pace).
+* **Hide while a quiz countdown runs:** for quizzes where the meter would distract.
+
+How progress is counted:
+
+* **Presenter pace** (including team quizzes, rehearsal runs, drawn catalogue questions and follow-ups added during the session): the current slide's place among the counted slides, "Question 3 of 8". On a content slide between questions the meter says "2 of 8 questions done".
+* **Self-paced surveys and forms:** each participant's own progress, "Question 3 of 6, 1 answered"; the fill shows the answered questions. With [skip logic](#skip-logic-branching) the path depends on the answers, so the total is the length of the path from the answers so far (unanswered questions taking their "otherwise" route) and is shown as an estimate: "Question 3 of about 6" (and "1/~6").
+
+Accessibility: every design is a progress bar for screen readers with its value and the full sentence (for example "Question 3 of 8"), always shows a number or words next to the graphic so the information is not in colour alone, uses the theme's colours (also in dark, projector and high-contrast themes, and Windows high-contrast mode), does not animate with reduced motion, never takes the focus, and is announced politely once per slide change. All texts are in the presentation's audience language.
+
 ---
 
 ## Question types

@@ -10,6 +10,12 @@ All notable changes to Plenum are listed here. The format follows
 Work towards v0.2. Items are added here as each pull request is merged.
 
 ### Added
+- **Progress on participant screens (v0.7):** an optional progress meter on phones (**Settings → Progress on participant screens**, off by default):
+  - eight designs with live previews in the settings: a thin bar, steps (one segment per question), numbers ("Question 3 of 8"), percent, dots, a ring, milestones along a road and a fuel-style gauge; each always shows a number or words next to the graphic
+  - count questions only (every interactive type, so new types need nothing extra) or all slides; hidden slides never count; top or bottom of the phone; optionally a compact meter at the bottom of the big screen; optionally hidden while a quiz countdown runs
+  - presenter pace: the server adds `progress` (`{current, total, counted}`, counts only) to the participant and presenter frames; self-paced surveys count each participant's own answers, shown as an estimate ("Question 3 of about 6") when skip logic can change the path; team quizzes, rehearsal runs, drawn catalogue questions and inserted follow-ups are counted like other slides
+  - an accessible `progressbar` with value text in the presentation's audience language (all five languages), theme colours with forced-colours support, no animation with reduced motion, no focus changes, and a polite announcement once per slide change
+  - new `settings.progress` (`enabled`, `design`, `count`, `position`, `on_screen`, `hide_countdown`), validated as enums; no migration
 - **Scheduled and recurring sessions (v0.7):** a presentation, quiz or survey can open by itself (**Schedule** in the editor and on the dashboard):
   - start at a date and time in an IANA time zone, a number of minutes after saving, relative to every start of another presentation's schedule (± minutes), or after another presentation's next session ends
   - daily, weekly (chosen weekdays) or monthly recurrence with an interval and a count or last date, at the same local time across daylight saving changes (RFC 5545 rules for gaps and ambiguous times); an answering window per start (a duration or an end time)
