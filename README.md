@@ -25,18 +25,24 @@ Plenum is a single Go binary with an embedded Svelte app. It runs on your own se
   * open text
   * scale and rating
   * ranking
+  * 100 points (share a budget between options)
+  * number guess with a revealed correct answer
+  * 2×2 matrix (for example effort/impact)
+  * pin on image, with a heat map
+  * forms (text, number, e-mail, choices, checkbox, date, rating)
   * quiz with timer, points and leaderboard
   * Q&A
-  * content slides
+  * content slides, optionally with your own **data charts**: columns, bars, grouped and stacked, line, area, pie, donut, scatter, radar, funnel, KPI gauge, waterfall and table – paste the numbers straight from Excel or Google Sheets
 * **Live Q&A** with upvotes, anonymous by default, and pre-moderation.
 * **Presenter control:** next/previous, hide results until you reveal them, lock voting, reset rounds, keyboard shortcuts, speaker notes, next-slide preview.
 * **Three views:** an editor with live phone and big-screen preview, the presenter console, and the participant view.
-* **Real-time engine:** votes are aggregated on the server and broadcast as snapshots every 250 ms over Server-Sent Events. It handles thousands of people voting at once and reconnects automatically on bad Wi-Fi.
+* **Real-time engine:** votes are aggregated on the server and broadcast as snapshots every 250 ms over Server-Sent Events. It handles thousands of people voting at once and reconnects automatically on bad Wi-Fi; answers are saved on the phone until the server confirms them, so none are lost when the connection drops.
 * **Anonymous, with double-vote protection:** a signed participant token, one answer per person, and rate limits.
 * **Moderation:** profanity filter for English, Swedish, Norwegian, Danish and Finnish (handles leetspeak and look-alike characters), hide words, pre-moderate text.
 * **Export** to CSV or Excel (pseudonymous, safe against formula injection).
 * **Slides → questions:** import PowerPoint (.pptx) or an outline. **Conversations → slides:** recap decks from Q&A, open answers or transcripts. Both run locally, with no AI service.
-* **Branding:** logo, colours, backgrounds, frames, fonts, layouts, templates, previews, and **22 themes** (light, dark, spring, autumn, sky, rainbow, camouflage and 15 more), all checked for WCAG 2.1 AA contrast.
+* **Branding:** logo, colours, backgrounds, frames, layouts, previews, **39 themes** (light, dark, seasonal and nature themes, plus 17 style themes from *professional* and *executive* to *retro*, *futuristic* and *cinematic*), all checked for WCAG 2.1 AA contrast, and **21 self-hosted fonts** (sans, serif, display, handwriting, monospace and extra-legible).
+* **27 built-in templates:** ready-made decks for all-hands, classrooms, retros, board votes, design crits, incident reviews, trivia nights, galas, hackathons, data-driven reviews, planning workshops and more, each with a matching theme and font.
 * **Languages:** English, svenska, norsk, dansk, suomi.
 * **Self-paced surveys:** audience pace, for asynchronous use.
 * **Operators:**
@@ -88,7 +94,7 @@ Create a presentation (it starts with a question ready to edit) and click **Pres
 | [MVP.md](docs/MVP.md) | MVP scope and acceptance criteria |
 | [ROADMAP.md](docs/ROADMAP.md) | What comes next |
 
-Examples of use (all-hands, classroom, workshop, remote meeting, quiz, survey, town hall) are in [`examples/`](examples). Deployment files (systemd, AppArmor, SELinux, Docker) are in [`deploy/`](deploy).
+Examples of use (all-hands, classroom, workshop, remote meeting, quiz, survey, town hall and 17 style templates) are in [`examples/`](examples). Deployment files (systemd, AppArmor, SELinux, Docker) are in [`deploy/`](deploy).
 
 ## Tech stack
 

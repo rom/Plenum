@@ -4,6 +4,11 @@
   import { charCount } from '../lib/format';
   import { t } from '../state/i18n.svelte';
   import Icon from './Icon.svelte';
+  import PointsInput from './PointsInput.svelte';
+  import NumberInput from './NumberInput.svelte';
+  import MatrixInput from './MatrixInput.svelte';
+  import PinInput from './PinInput.svelte';
+  import FormInput from './FormInput.svelte';
 
   let {
     slide,
@@ -163,6 +168,16 @@
       <button class="btn primary big spacer" type="button" disabled={order.length === 0 || busy || disabled} onclick={() => onsubmit({ order })}>{busy ? t('part.sending') : t('part.submit')}</button>
     </div>
   </div>
+{:else if slide.type === 'points'}
+  <PointsInput {slide} {previous} {busy} {disabled} {onsubmit} />
+{:else if slide.type === 'number'}
+  <NumberInput {slide} {previous} {busy} {disabled} {onsubmit} />
+{:else if slide.type === 'matrix'}
+  <MatrixInput {slide} {previous} {busy} {disabled} {onsubmit} />
+{:else if slide.type === 'pin'}
+  <PinInput {slide} {previous} {busy} {disabled} {onsubmit} />
+{:else if slide.type === 'form'}
+  <FormInput {slide} {previous} {busy} {disabled} {onsubmit} />
 {/if}
 
 <style>

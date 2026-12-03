@@ -1,0 +1,57 @@
+# Playful: a friendly classroom quiz for children (about 8–11 years).
+# Nicknames and a leaderboard, profanity blocked, results on phones.
+title: Animal kingdom quiz
+settings:
+  theme: playful
+  font: nunito
+  frame: rounded
+  layout: classic
+  nicknames: true
+  reactions: true
+  results_on_phones: true
+  profanity: block
+  language: en
+slides:
+  - type: content
+    title: Welcome, explorers!
+    body: Pick a fun nickname (no real names). Answer fast to score more points!
+  - type: quiz
+    title: Which animal is the largest in the world?
+    time_limit: 20
+    options:
+      - {id: a, label: African elephant}
+      - {id: b, label: Blue whale}
+      - {id: c, label: Giraffe}
+      - {id: d, label: Great white shark}
+    correct: [b]
+  - type: quiz
+    title: How many legs does a spider have?
+    time_limit: 15
+    options:
+      - {id: a, label: "6"}
+      - {id: b, label: "8"}
+      - {id: c, label: "10"}
+    correct: [b]
+  - type: quiz
+    title: Which of these animals can fly?
+    time_limit: 20
+    options:
+      - {id: a, label: Penguin}
+      - {id: b, label: Ostrich}
+      - {id: c, label: Bat}
+      - {id: d, label: Kiwi}
+    correct: [c]
+  - type: quiz
+    title: What do tadpoles grow up to be?
+    time_limit: 15
+    options:
+      - {id: a, label: Fish}
+      - {id: b, label: Frogs}
+      - {id: c, label: Snails}
+      - {id: d, label: Dragonflies}
+    correct: [b]
+  - type: leaderboard
+    title: Top explorers
+  - type: word_cloud
+    title: Which animal should our next quiz be about?
+    max_entries: 1

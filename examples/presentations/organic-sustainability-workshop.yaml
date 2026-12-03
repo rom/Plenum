@@ -1,0 +1,58 @@
+# Organic: a sustainability workshop. Baseline knowledge, habits, ideas and
+# commitments for a greener workplace.
+title: Sustainability workshop
+settings:
+  theme: organic
+  font: fraunces
+  frame: rounded
+  layout: classic
+  qa_enabled: true
+  text_moderation: true
+  language: en
+slides:
+  - type: content
+    title: Growing a greener workplace
+    body: Small changes, shared effort. Join with the code and share your ideas.
+  - type: quiz
+    title: Which of these usually has the largest climate impact for an office-based company?
+    time_limit: 25
+    options:
+      - {id: a, label: Paper and printing}
+      - {id: b, label: Business travel}
+      - {id: c, label: Office lighting}
+      - {id: d, label: Coffee machines}
+    correct: [b]
+  - type: scale
+    title: How often do you …
+    scale_min: 1
+    scale_max: 5
+    min_label: Never
+    max_label: Always
+    options:
+      - label: Choose a video call instead of travelling
+      - label: Sort waste at the office
+      - label: Commute by bike, foot or public transport
+      - label: Switch off equipment at the end of the day
+  - type: word_cloud
+    title: What does sustainability mean to you?
+    max_entries: 3
+  - type: open_text
+    title: One idea we could start next month
+    max_entries: 2
+    layout: cards
+  - type: ranking
+    title: Rank the initiatives by impact
+    options:
+      - label: Travel policy with a rail-first rule
+      - label: Plant-based catering by default
+      - label: Green electricity contract
+      - label: Repair and reuse programme for IT equipment
+  - type: multiple_choice
+    title: What will you personally commit to? (pick up to two)
+    multi_select: true
+    max_choices: 2
+    options:
+      - label: One meat-free lunch a week
+      - label: Take the train for trips under 500 km
+      - label: Bring a reusable cup
+      - label: Join the green team

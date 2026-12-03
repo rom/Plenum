@@ -2,8 +2,11 @@ package theme
 
 import (
 	"math"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/rom/plenum/internal/model"
 )
 
 func TestThemes_WCAG(t *testing.T) {
@@ -107,5 +110,56 @@ func TestCSS(t *testing.T) {
 	}
 	if strings.Count(css, "\n") != len(All())+1 {
 		t.Fatal("one rule per theme expected")
+	}
+}
+
+// styleThemes are the themes that come with a matching built-in template.
+var styleThemes = []string{"professional", "executive", "corporate", "minimal", "academic", "technical", "artisan", "studio",
+	"gallery", "playful", "bold", "elegant", "classic", "retro", "futuristic", "cinematic", "organic"}
+
+func TestThemes_MatchModel(t *testing.T) {
+	if !slices.Equal(Names(), model.Themes) {
+		t.Fatalf("theme.Names() and model.Themes differ:\n%v\n%v", Names(), model.Themes)
+	}
+}
+
+func TestThemes_StyleThemes(t *testing.T) {
+	seen := map[string]string{}
+	dark, light := 0, 0
+	for _, n := range styleThemes {
+		th, ok := Get(n)
+		if !ok {
+			t.Fatalf("missing style theme %s", n)
+		}
+		if th.Font == "" || th.Frame == "" {
+			t.Errorf("%s: style themes suggest a font and a frame", n)
+		}
+		key := th.BG + th.Primary + th.Accent
+		if other, dup := seen[key]; dup {
+			t.Errorf("%s looks the same as %s", n, other)
+		}
+		seen[key] = n
+		if th.Dark {
+			dark++
+		} else {
+			light++
+		}
+	}
+	if dark < 5 || light < 5 {
+		t.Errorf("want a mix of light and dark style themes, have %d light and %d dark", light, dark)
+	}
+}
+
+func TestThemes_DefaultsValid(t *testing.T) {
+	for _, th := range All() {
+		if th.Font != "" && !slices.Contains(model.Fonts, th.Font) {
+			t.Errorf("%s: unknown font %q", th.Name, th.Font)
+		}
+		if th.Frame != "" && !slices.Contains(model.Frames, th.Frame) {
+			t.Errorf("%s: unknown frame %q", th.Name, th.Frame)
+		}
+		if th.Layout != "" && !slices.Contains(model.Layouts, th.Layout) {
+			t.Errorf("%s: unknown layout %q", th.Name, th.Layout)
+		}
 	}
 }

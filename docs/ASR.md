@@ -68,7 +68,7 @@ Each requirement lists its rationale, the decision taken, and how it is verified
 
 * **Requirement:** WCAG 2.1 AA, which public procurement in Sweden often requires (DOS-lagen / EN 301 549).
 * **Decisions:**
-  * All 22 themes are machine-checked for contrast: text 4.5:1 and non-text 3:1.
+  * All 39 themes are machine-checked for contrast: text 4.5:1 and non-text 3:1.
   * Semantic HTML, keyboard operation, focus visibility and ARIA live regions for results and confirmations.
   * `prefers-reduced-motion` is respected, and touch targets are at least 44 px.
   * A high-contrast theme and the Atkinson Hyperlegible font are available.

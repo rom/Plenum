@@ -10,7 +10,7 @@ See [MVP.md](MVP.md).
 
 * Accessibility audit by an external party against WCAG 2.1 AA / EN 301 549. Publish an accessibility statement template (*tillgänglighetsredogörelse*).
 * Projector mode: automatic contrast boost and a font-size slider on the big screen.
-* Offline-tolerant progressive web app (PWA) for participants: an answer queue in IndexedDB and a "will send when back online" state.
+* ~~Offline answer queue for participants in IndexedDB, with a "will send when back online" state.~~ **Done:** a durable offline queue with server-side idempotency keys (see [ARCHITECTURE.md](ARCHITECTURE.md#offline-answer-queue)). Still open: an installable PWA with an offline app shell.
 * WebSocket transport as an option (same snapshot frames) for environments with SSE-hostile proxies.
 * Presenter remote control from a phone, with next/previous and moderation.
 * Better slide conversion: speaker notes from PPTX, image extraction, Keynote and ODP via an export guide.
@@ -35,7 +35,7 @@ See [MVP.md](MVP.md).
   The AI is used for question generation from slides and documents, summarising open answers and Q&A into themes, and suggesting follow-up questions. AI is off by default; each provider is listed in the overview and the DPIA notes; prompts never include participant identifiers.
 * **Analytics over time:** compare rounds and sessions of the same presentation, trend charts, and cohort comparison (for example course runs).
 * **Video in questions:** self-hosted MP4/WebM plus allow-listed embeds (PeerTube, Vimeo, YouTube via `frame-src`, opt-in).
-* New question types: **image choice**, **pin on image**, **2×2 matrix**, **100 points** (distribute points), **number guess**, and a **slider with target**.
+* New question types: **image choice** and a **slider with target**. (*Pin on image*, *2×2 matrix*, *100 points*, *number guess* and *forms* are done; see [USAGE](USAGE.md#question-types).)
 
 ## v0.5 — Enterprise and public sector
 

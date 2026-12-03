@@ -6,6 +6,11 @@ export type SlideType =
   | 'open_text'
   | 'scale'
   | 'ranking'
+  | 'points'
+  | 'number'
+  | 'matrix'
+  | 'pin'
+  | 'form'
   | 'quiz'
   | 'leaderboard'
   | 'qa'
@@ -16,6 +21,29 @@ export interface Option {
   label: string;
   image?: string;
 }
+
+export type FieldKind = 'short_text' | 'long_text' | 'number' | 'email' | 'single_choice' | 'multi_choice' | 'checkbox' | 'date' | 'rating';
+
+export interface FormField {
+  id: string;
+  label: string;
+  kind: FieldKind;
+  required?: boolean;
+  help?: string;
+  options?: Option[];
+  max_length?: number;
+  min?: number;
+  max?: number;
+}
+
+/** A position: 0..1 on a pin image, 0..10 on a matrix. */
+export interface Point {
+  x: number;
+  y: number;
+}
+
+/** A form answer value: text, number, yes/no or option ids. */
+export type FieldValue = string | number | boolean | string[];
 
 export interface Slide {
   id: string;
@@ -39,6 +67,36 @@ export interface Slide {
   chart?: string;
   layout?: string;
   round?: number;
+  fields?: FormField[];
+  budget?: number;
+  min_value?: number;
+  max_value?: number;
+  step?: number;
+  correct_value?: number;
+  unit?: string;
+  x_label?: string;
+  y_label?: string;
+  quadrants?: string[];
+  max_pins?: number;
+  data_chart?: DataChart;
+}
+
+/** A presenter-authored chart on a content slide (see internal/model/datachart.go). */
+export interface DataChart {
+  type: string;
+  title?: string;
+  unit?: string;
+  labels: string[];
+  series: ChartSeries[];
+  y_min?: number;
+  y_max?: number;
+  hide_values?: boolean;
+  hide_legend?: boolean;
+}
+
+export interface ChartSeries {
+  name: string;
+  values: number[];
 }
 
 export interface Settings {
@@ -121,6 +179,44 @@ export interface RankResult {
   avg_position: number;
   count: number;
 }
+export interface PointsResult {
+  id: string;
+  label: string;
+  average: number;
+  total: number;
+  count: number;
+}
+export interface Bin {
+  from: number;
+  to: number;
+  count: number;
+}
+export interface NumberResult {
+  count: number;
+  mean: number;
+  median: number;
+  min: number;
+  max: number;
+  bins: Bin[];
+  correct?: number;
+}
+export interface MatrixResult {
+  id: string;
+  label: string;
+  x: number;
+  y: number;
+  count: number;
+}
+export interface FieldResult {
+  id: string;
+  label: string;
+  kind: FieldKind;
+  count: number;
+  options?: OptionResult[];
+  stats?: { min: number; max: number; average: number };
+  texts?: string[];
+  hidden?: boolean;
+}
 export interface LeaderEntry {
   rank: number;
   nickname: string;
@@ -137,6 +233,13 @@ export interface Results {
   statements?: StatementResult[];
   ranking?: RankResult[];
   leaderboard?: LeaderEntry[];
+  points?: PointsResult[];
+  number?: NumberResult;
+  matrix?: MatrixResult[];
+  pins?: Point[];
+  heat?: number[];
+  fields?: FieldResult[];
+  moderated?: boolean;
 }
 
 export interface QuestionView {
@@ -214,6 +317,11 @@ export interface Answer {
   text?: string;
   scores?: Record<string, number>;
   order?: string[];
+  points?: Record<string, number>;
+  number?: number;
+  positions?: Record<string, Point>;
+  pins?: Point[];
+  fields?: Record<string, FieldValue>;
 }
 
 export interface MyAnswers {
@@ -315,4 +423,9 @@ export interface ThemeDef {
   accent: string;
   border: string;
   chart: string[];
+  decoration?: string;
+  /** Suggested font, frame and layout applied when the theme is picked. */
+  font?: string;
+  frame?: string;
+  layout?: string;
 }

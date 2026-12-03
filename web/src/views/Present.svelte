@@ -187,6 +187,9 @@
               {#if !st.revealed}<button class="btn" onclick={() => act('reveal')}><Icon name="sparkles" />{t('present.reveal')}</button>{/if}
               <button class="btn" onclick={() => act('restart_timer')}><Icon name="timer" />{t('present.restartTimer')}</button>
             {/if}
+            {#if slide.type === 'number' && slide.correct_value !== undefined && !st.revealed}
+              <button class="btn" onclick={() => act('reveal')}><Icon name="sparkles" />{t('present.reveal')}</button>
+            {/if}
             <button class="btn danger" onclick={() => confirm(t('present.resetConfirm')) && act('reset')}><Icon name="reset" />{t('present.reset')}</button>
           {/if}
           <span class="spacer"></span>

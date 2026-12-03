@@ -89,6 +89,7 @@ type Session struct {
 	stateDirty   bool
 	lastActivity time.Time
 	discarded    bool
+	idem         idemCache
 }
 
 func newSession(m *Manager, p *model.Presentation) *Session {
@@ -97,6 +98,7 @@ func newSession(m *Manager, p *model.Presentation) *Session {
 		slides: map[string]*slideData{}, participants: map[string]*participant{},
 		questions: map[string]*question{}, subs: map[*Subscriber]struct{}{},
 		reactions: map[string]int{}, lastActivity: m.now(), version: 1,
+		idem: idemCache{max: m.cfg.IdempotencyKeys()},
 	}
 }
 
@@ -379,8 +381,10 @@ func (s *Session) results(sl *model.Slide, audience bool) *Results {
 	if !sl.Type.Interactive() {
 		return nil
 	}
-	reveal := sl.Type != model.Quiz || (s.state.Revealed && s.state.QuizSlide == sl.ID)
-	return tally(sl, s.data(sl.ID), hiddenSet(s.state.HiddenWords[sl.ID]), reveal, audience)
+	reveal := (sl.Type != model.Quiz && sl.Type != model.Number) || s.revealedFor(sl)
+	r := tally(sl, s.data(sl.ID), hiddenSet(s.state.HiddenWords[sl.ID]), reveal, audience)
+	s.moderateForm(r, audience)
+	return r
 }
 
 // sortedQuestions returns Q&A questions ordered by votes then age. Caller

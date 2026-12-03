@@ -16,6 +16,29 @@ import (
 
 const participantHeader = "X-Participant"
 
+// Idempotency: participants may send a client-generated action key so a
+// retried request (after a lost response or from the offline queue) is
+// applied at most once.
+const (
+	idempotencyHeader = "Idempotency-Key"
+	replayedHeader    = "Idempotency-Replayed"
+)
+
+var idemKeyRe = regexp.MustCompile(`^[A-Za-z0-9_-]{16,64}$`)
+
+// idempotencyKey returns the optional Idempotency-Key header. A present but
+// malformed key is a validation error, never silently ignored.
+func idempotencyKey(r *http.Request) (string, error) {
+	vals := r.Header.Values(idempotencyHeader)
+	if len(vals) == 0 {
+		return "", nil
+	}
+	if len(vals) > 1 || !idemKeyRe.MatchString(vals[0]) {
+		return "", &model.ValidationError{Field: idempotencyHeader, Message: "Idempotency-Key must be 16-64 characters of A-Z, a-z, 0-9, - or _"}
+	}
+	return vals[0], nil
+}
+
 var codeRe = regexp.MustCompile(`^[0-9]{4,12}$`)
 
 // normalizeCode accepts "123 456" or "123-456" as typed on a phone.
@@ -166,6 +189,11 @@ func (s *Server) handleRespond(w http.ResponseWriter, r *http.Request, sess *liv
 		writeErr(w, http.StatusTooManyRequests, "rate_limited", "slow down a little")
 		return
 	}
+	key, err := idempotencyKey(r)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
 	var in struct {
 		SlideID string       `json:"slide_id"`
 		Answer  model.Answer `json:"answer"`
@@ -174,10 +202,13 @@ func (s *Server) handleRespond(w http.ResponseWriter, r *http.Request, sess *liv
 		s.fail(w, r, err)
 		return
 	}
-	rc, err := sess.Respond(pid, in.SlideID, in.Answer)
+	rc, replayed, err := sess.RespondKeyed(pid, key, in.SlideID, in.Answer)
 	if err != nil {
 		s.fail(w, r, err)
 		return
+	}
+	if replayed {
+		w.Header().Set(replayedHeader, "true")
 	}
 	writeJSON(w, http.StatusOK, rc)
 }
@@ -221,6 +252,11 @@ func (s *Server) handleAsk(w http.ResponseWriter, r *http.Request, sess *live.Se
 		writeErr(w, http.StatusTooManyRequests, "rate_limited", "you are asking very quickly — wait a moment")
 		return
 	}
+	key, err := idempotencyKey(r)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
 	var in struct {
 		Text      string `json:"text"`
 		Anonymous bool   `json:"anonymous"`
@@ -229,10 +265,13 @@ func (s *Server) handleAsk(w http.ResponseWriter, r *http.Request, sess *live.Se
 		s.fail(w, r, err)
 		return
 	}
-	q, err := sess.Ask(pid, in.Text, in.Anonymous)
+	q, replayed, err := sess.AskKeyed(pid, key, in.Text, in.Anonymous)
 	if err != nil {
 		s.fail(w, r, err)
 		return
+	}
+	if replayed {
+		w.Header().Set(replayedHeader, "true")
 	}
 	writeJSON(w, http.StatusCreated, q)
 }

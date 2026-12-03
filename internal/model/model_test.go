@@ -8,6 +8,32 @@ import (
 	"unicode/utf8"
 )
 
+func TestNormalize_AllThemesAndFonts(t *testing.T) {
+	for _, th := range Themes {
+		for _, f := range Fonts {
+			p := &Presentation{Title: "x", Settings: Settings{Theme: th, Font: f}}
+			if err := Normalize(p); err != nil {
+				t.Fatalf("theme %s font %s: %v", th, f, err)
+			}
+		}
+	}
+	// Ids stored by earlier versions must keep working.
+	for _, f := range []string{"inter", "atkinson", "fraunces", "space", "system", "mono", "lora", "playfair", "orbitron", "caveat", "lexend", "plexmono"} {
+		if !oneOf(f, Fonts) {
+			t.Errorf("font %s missing", f)
+		}
+	}
+	for _, th := range []string{"professional", "executive", "corporate", "minimal", "academic", "technical", "artisan", "studio",
+		"gallery", "playful", "bold", "elegant", "classic", "retro", "futuristic", "cinematic", "organic"} {
+		if !oneOf(th, Themes) {
+			t.Errorf("theme %s missing", th)
+		}
+	}
+	if len(Fonts) < 18 {
+		t.Fatalf("want at least 18 fonts, have %d", len(Fonts))
+	}
+}
+
 func opts(labels ...string) []Option {
 	out := make([]Option, len(labels))
 	for i, l := range labels {
@@ -31,7 +57,8 @@ func valid() *Presentation {
 }
 
 func TestSlideType(t *testing.T) {
-	inter := map[SlideType]bool{MultipleChoice: true, WordCloud: true, OpenText: true, Scale: true, Ranking: true, Quiz: true}
+	inter := map[SlideType]bool{MultipleChoice: true, WordCloud: true, OpenText: true, Scale: true, Ranking: true, Quiz: true,
+		Points: true, Number: true, Matrix: true, Pin: true, Form: true}
 	for _, st := range SlideTypes {
 		if !st.Valid() {
 			t.Errorf("%s invalid", st)

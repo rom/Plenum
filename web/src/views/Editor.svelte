@@ -2,17 +2,22 @@
   import { onDestroy } from 'svelte';
   import { flip } from 'svelte/animate';
   import { api, ApiError } from '../lib/api';
-  import type { Option, Presentation, Settings, Slide, SlideType } from '../lib/types';
-  import { convertSlide, duplicateSlide, localID, move, newSlide, slideProblems, slideTypes, typeIcon, isInteractive } from '../lib/slides';
+  import type { DataChart, Option, Presentation, Settings, Slide, SlideType } from '../lib/types';
+  import { convertSlide, duplicateSlide, hasOptionList, localID, move, newSlide, parseNumber, slideProblems, slideTypes, typeIcon, isInteractive } from '../lib/slides';
   import { sampleResults } from '../lib/sample';
   import { brandingVars, styleString } from '../lib/color';
   import { languageNames, supported } from '../lib/i18n';
+  import { fontById, fontsByCategory } from '../lib/fonts';
+  import { themeStyleChanges, type StyleKey } from '../lib/themestyle';
   import { app, errorText, navigate, toast } from '../state/app.svelte';
   import { t } from '../state/i18n.svelte';
   import { decorationOf, loadThemes, themes } from '../state/themes.svelte';
   import Shell from '../components/Shell.svelte';
   import SlideStage from '../components/SlideStage.svelte';
   import AnswerForm from '../components/AnswerForm.svelte';
+  import DataChartEditor from '../components/DataChartEditor.svelte';
+  import DataChartView from '../components/DataChartView.svelte';
+  import FormFieldsEditor from '../components/FormFieldsEditor.svelte';
   import Icon from '../components/Icon.svelte';
 
   let { id }: { id: string } = $props();
@@ -208,12 +213,31 @@
     changed();
   }
 
+  // Font, frame and layout the user picked by hand in this session; a theme's
+  // suggestions never override them.
+  const pinned = new Set<StyleKey>();
+  function pickStyle(k: StyleKey, v: string) {
+    pinned.add(k);
+    setSetting(k, v);
+  }
+  function pickTheme(name: string) {
+    if (!pres) return;
+    const find = (n: string) => themes.list.find((x) => x.name === n);
+    const s = pres.settings;
+    const ch = themeStyleChanges({ font: s.font, frame: s.frame, layout: s.layout }, find(s.theme), find(name), pinned);
+    Object.assign(pres.settings, ch);
+    setSetting('theme', name);
+  }
+
   function numberInput(e: Event): number {
     const v = parseInt((e.currentTarget as HTMLInputElement).value, 10);
     return Number.isFinite(v) ? v : 0;
   }
+  function floatInput(e: Event): number | undefined {
+    return parseNumber((e.currentTarget as HTMLInputElement).value);
+  }
 
-  const fonts = ['inter', 'atkinson', 'fraunces', 'space', 'system', 'mono'];
+  const fontGroups = fontsByCategory();
   const frames = ['none', 'rounded', 'card', 'polaroid', 'neon', 'glass'];
   const layouts = ['classic', 'split', 'focus', 'minimal'];
   const charts = ['bars', 'columns', 'donut', 'pie', 'dots'];
@@ -324,6 +348,7 @@
                   {#if isInteractive(slide.type)}
                     {#key slide.id + slide.type}<AnswerForm slide={$state.snapshot(slide) as Slide} onsubmit={() => {}} />{/key}
                   {:else}
+                    {#if slide.data_chart}<div class="pchart"><DataChartView chart={$state.snapshot(slide.data_chart) as DataChart} size="sm" lang={pres.settings.language} /></div>{/if}
                     <p class="muted">{slide.type === 'qa' ? t('part.ask') : t('part.waitingNext')}</p>
                   {/if}
                 </div>
@@ -356,11 +381,12 @@
               </label>
               {#if slide.type === 'content'}
                 <label class="field"><span>{t('editor.body')}</span><textarea rows="5" bind:value={slide.body} oninput={changed} maxlength="4000"></textarea></label>
+                {#key slide.id}<DataChartEditor bind:slide={pres.slides[Math.min(sel, pres.slides.length - 1)]} onchange={changed} />{/key}
               {/if}
 
-              {#if ['multiple_choice', 'quiz', 'ranking', 'scale'].includes(slide.type)}
+              {#if hasOptionList(slide.type)}
                 <fieldset class="opts">
-                  <legend>{slide.type === 'scale' ? t('editor.statements') : t('editor.options')}</legend>
+                  <legend>{slide.type === 'scale' ? t('editor.statements') : slide.type === 'matrix' ? t('editor.items') : t('editor.options')}</legend>
                   {#each slide.options ?? [] as o, i (o.id)}
                     <div class="opt" animate:flip={{ duration: 180 }}>
                       {#if slide.type === 'quiz'}
@@ -404,6 +430,44 @@
                   <label class="field"><span>{t('editor.maxLabel')}</span><input bind:value={slide.max_label} oninput={changed} maxlength="200" /></label>
                 </div>
               {/if}
+              {#if slide.type === 'points'}
+                <label class="field small"><span>{t('editor.budget')}</span><input type="number" min="10" max="1000" step="10" value={slide.budget ?? 100} oninput={(e) => { slide.budget = numberInput(e); changed(); }} /></label>
+              {/if}
+              {#if slide.type === 'number'}
+                <div class="grid2">
+                  <label class="field"><span>{t('editor.minValue')}</span><input type="number" step="any" value={slide.min_value ?? 0} oninput={(e) => { slide.min_value = floatInput(e) ?? 0; changed(); }} /></label>
+                  <label class="field"><span>{t('editor.maxValue')}</span><input type="number" step="any" value={slide.max_value ?? 100} oninput={(e) => { slide.max_value = floatInput(e) ?? 0; changed(); }} /></label>
+                  <label class="field"><span>{t('editor.step')}</span><input type="number" step="any" min="0" value={slide.step ?? 1} oninput={(e) => { slide.step = floatInput(e); changed(); }} /></label>
+                  <label class="field"><span>{t('editor.unit')}</span><input bind:value={slide.unit} oninput={changed} maxlength="32" /></label>
+                </div>
+                <label class="field"><span>{t('editor.correctValue')} <small class="muted">({t('common.optional')})</small></span>
+                  <input type="number" step="any" value={slide.correct_value ?? ''} oninput={(e) => { slide.correct_value = floatInput(e); changed(); }} />
+                  <small class="hint">{t('editor.correctValueHint')}</small>
+                </label>
+              {/if}
+              {#if slide.type === 'matrix'}
+                <div class="grid2">
+                  <label class="field"><span>{t('editor.xLabel')}</span><input bind:value={slide.x_label} oninput={changed} maxlength="200" /></label>
+                  <label class="field"><span>{t('editor.yLabel')}</span><input bind:value={slide.y_label} oninput={changed} maxlength="200" /></label>
+                </div>
+                <fieldset class="group">
+                  <legend>{t('editor.quadrants')}</legend>
+                  <div class="grid2">
+                    {#each [0, 1, 2, 3] as q (q)}
+                      <label class="field"><span>{t('editor.quadrant.' + q)}</span>
+                        <input value={slide.quadrants?.[q] ?? ''} maxlength="200" oninput={(e) => { const qs = [0, 1, 2, 3].map((k) => slide.quadrants?.[k] ?? ''); qs[q] = (e.currentTarget as HTMLInputElement).value; slide.quadrants = qs; changed(); }} />
+                      </label>
+                    {/each}
+                  </div>
+                </fieldset>
+              {/if}
+              {#if slide.type === 'pin'}
+                <label class="field small"><span>{t('editor.maxPins')}</span><input type="number" min="1" max="10" value={slide.max_pins ?? 1} oninput={(e) => { slide.max_pins = numberInput(e); changed(); }} /></label>
+                <p class="hint">{t('editor.pinImageHint')}</p>
+              {/if}
+              {#if slide.type === 'form'}
+                <FormFieldsEditor {slide} {changed} />
+              {/if}
               {#if slide.type === 'word_cloud' || slide.type === 'open_text'}
                 <div class="grid2">
                   <label class="field"><span>{t('editor.maxEntries')}</span><input type="number" min="1" max="10" value={slide.max_entries ?? 3} oninput={(e) => { slide.max_entries = numberInput(e); changed(); }} /></label>
@@ -440,24 +504,32 @@
             <div class="field"><span class="label">{t('editor.theme')}</span>
               <div class="themes" role="radiogroup" aria-label={t('editor.theme')}>
                 {#each themes.list as th (th.name)}
-                  <button role="radio" aria-checked={pres.settings.theme === th.name} class="swatch" class:on={pres.settings.theme === th.name} onclick={() => setSetting('theme', th.name)} style:background="linear-gradient(135deg, {th.gradient.join(',')})" title={th.name}>
-                    <span class="sw-title" style:color={th.text}>Aa</span>
+                  <button role="radio" aria-checked={pres.settings.theme === th.name} class="swatch" class:on={pres.settings.theme === th.name} onclick={() => pickTheme(th.name)} style:background="linear-gradient(135deg, {th.gradient.join(',')})" title={th.font ? `${th.name} · ${fontById(th.font).name}` : th.name}>
+                    <span class="sw-title" style:color={th.text} style:font-family={th.font ? fontById(th.font).stack : undefined}>Aa</span>
                     <span class="sw-bars">{#each th.chart.slice(0, 3) as c, k (k)}<i style:background={c}></i>{/each}</span>
                     <span class="sw-name" style:color={th.text}>{th.name}</span>
                   </button>
                 {/each}
               </div>
             </div>
-            <label class="field"><span>{t('editor.font')}</span>
-              <select value={pres.settings.font} onchange={(e) => setSetting('font', (e.currentTarget as HTMLSelectElement).value)}>
-                {#each fonts as f (f)}<option value={f}>{t('font.' + f)}</option>{/each}
-              </select>
-            </label>
+            <p class="hint">{t('editor.themeHint')}</p>
+            <div class="field"><span class="label" id="font-label">{t('editor.font')}</span>
+              <div class="fonts" role="radiogroup" aria-labelledby="font-label">
+                {#each fontGroups as g (g.category)}
+                  <span class="fcat">{t('fontcat.' + g.category)}</span>
+                  {#each g.fonts as f (f.id)}
+                    <button role="radio" aria-checked={pres.settings.font === f.id} class="fopt" class:on={pres.settings.font === f.id} onclick={() => pickStyle('font', f.id)} style:font-family={f.stack}>
+                      <span class="fname">{f.name}</span><span class="fsample" aria-hidden="true">Åäö Ææø 123</span>
+                    </button>
+                  {/each}
+                {/each}
+              </div>
+            </div>
             <div class="field"><span class="label">{t('editor.layout')}</span>
-              <div class="seg-wrap">{#each layouts as l (l)}<button class="btn sm" class:on={pres.settings.layout === l} aria-pressed={pres.settings.layout === l} onclick={() => setSetting('layout', l)}>{t('layout.' + l)}</button>{/each}</div>
+              <div class="seg-wrap">{#each layouts as l (l)}<button class="btn sm" class:on={pres.settings.layout === l} aria-pressed={pres.settings.layout === l} onclick={() => pickStyle('layout', l)}>{t('layout.' + l)}</button>{/each}</div>
             </div>
             <div class="field"><span class="label">{t('editor.frame')}</span>
-              <div class="seg-wrap">{#each frames as f (f)}<button class="btn sm" class:on={pres.settings.frame === f} aria-pressed={pres.settings.frame === f} onclick={() => setSetting('frame', f)}>{t('frame.' + f)}</button>{/each}</div>
+              <div class="seg-wrap">{#each frames as f (f)}<button class="btn sm" class:on={pres.settings.frame === f} aria-pressed={pres.settings.frame === f} onclick={() => pickStyle('frame', f)}>{t('frame.' + f)}</button>{/each}</div>
             </div>
             <div class="grid2">
               <div class="field"><span class="label">{t('editor.primaryColor')}</span>
@@ -563,6 +635,7 @@
   .pnotch { width: 40%; height: 18px; margin: 0 auto; background: #111; border-radius: 0 0 12px 12px; }
   .pcontent { padding: 0.8rem; display: grid; gap: 0.6rem; zoom: 0.82; overflow: hidden; max-height: calc(100% - 18px); }
   .pcontent h3 { font-size: 1.25rem; margin: 0; }
+  .pchart { height: 260px; display: flex; }
   .props { min-width: 0; position: sticky; top: 80px; max-height: calc(100dvh - 100px); overflow: auto; padding: 0; }
   .ptabs { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--surface); z-index: 2; }
   .ptabs button { display: flex; gap: 0.35rem; align-items: center; justify-content: center; min-height: 48px; border: 0; background: none; font: inherit; font-weight: 650; color: var(--muted); cursor: pointer; border-bottom: 3px solid transparent; }
@@ -592,6 +665,12 @@
   .sw-bars i { width: 8px; height: 14px; border-radius: 2px; }
   .sw-bars i:nth-child(2) { height: 20px; }
   .sw-name { font-size: 0.68rem; font-weight: 700; text-transform: capitalize; }
+  .fonts { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 0.35rem; max-height: 360px; overflow: auto; padding: 0.15rem; }
+  .fcat { grid-column: 1 / -1; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin-top: 0.35rem; }
+  .fopt { display: grid; gap: 0.1rem; text-align: start; padding: 0.4rem 0.55rem; min-height: 44px; border-radius: var(--radius-sm); border: 1.5px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; }
+  .fopt.on { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+  .fname { font-size: 1rem; font-weight: 650; line-height: 1.2; }
+  .fsample { font-size: 0.75rem; color: var(--muted); }
   .group { border: 0; padding: 0; margin: 0 0 0.6rem; }
   .group legend { font-weight: 650; padding: 0; }
   .indent { padding-left: 1.8rem; }

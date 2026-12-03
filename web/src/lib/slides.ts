@@ -1,7 +1,10 @@
 // Editor helpers for slides.
-import type { Option, Slide, SlideType } from './types';
+import type { FieldKind, FormField, Option, Slide, SlideType } from './types';
+import { chartProblems } from './datachart';
 
-export const slideTypes: SlideType[] = ['multiple_choice', 'word_cloud', 'open_text', 'scale', 'ranking', 'quiz', 'leaderboard', 'qa', 'content'];
+export const slideTypes: SlideType[] = ['multiple_choice', 'word_cloud', 'open_text', 'scale', 'ranking', 'points', 'number', 'matrix', 'pin', 'form', 'quiz', 'leaderboard', 'qa', 'content'];
+
+export const fieldKinds: FieldKind[] = ['short_text', 'long_text', 'number', 'email', 'single_choice', 'multi_choice', 'checkbox', 'date', 'rating'];
 
 export const typeIcon: Record<SlideType, string> = {
   multiple_choice: 'bars',
@@ -9,6 +12,11 @@ export const typeIcon: Record<SlideType, string> = {
   open_text: 'chat',
   scale: 'sliders',
   ranking: 'list',
+  points: 'coins',
+  number: 'hash',
+  matrix: 'grid',
+  pin: 'pin',
+  form: 'clipboard',
   quiz: 'trophy',
   leaderboard: 'podium',
   qa: 'question',
@@ -16,7 +24,22 @@ export const typeIcon: Record<SlideType, string> = {
 };
 
 export function isInteractive(t: SlideType | undefined): boolean {
-  return t === 'multiple_choice' || t === 'word_cloud' || t === 'open_text' || t === 'scale' || t === 'ranking' || t === 'quiz';
+  return (
+    t === 'multiple_choice' || t === 'word_cloud' || t === 'open_text' || t === 'scale' || t === 'ranking' || t === 'quiz' ||
+    t === 'points' || t === 'number' || t === 'matrix' || t === 'pin' || t === 'form'
+  );
+}
+
+/** Slide types whose options are edited as a list in the editor. */
+export function hasOptionList(t: SlideType): boolean {
+  return t === 'multiple_choice' || t === 'quiz' || t === 'ranking' || t === 'scale' || t === 'points' || t === 'matrix';
+}
+
+/** A new form field of a kind; choice fields get two options to start with. */
+export function newField(kind: FieldKind, t: (k: string) => string): FormField {
+  const f: FormField = { id: localID('f'), label: t('fieldKind.' + kind), kind };
+  if (kind === 'single_choice' || kind === 'multi_choice') f.options = [1, 2].map((n) => ({ id: localID('o'), label: `${t('editor.option')} ${n}` }));
+  return f;
 }
 
 let seq = 0;
@@ -60,6 +83,31 @@ export function newSlide(type: SlideType, t: (k: string) => string): Slide {
       return { ...base, title: t('editor.default.qa') };
     case 'content':
       return { ...base, title: t('editor.default.content'), body: '' };
+    case 'points':
+      return { ...base, title: t('editor.default.points'), options: opt(4), budget: 100 };
+    case 'number':
+      return { ...base, title: t('editor.default.number'), min_value: 0, max_value: 100, step: 1 };
+    case 'matrix':
+      return {
+        ...base,
+        title: t('editor.default.matrix'),
+        options: opt(3),
+        x_label: t('editor.default.xLabel'),
+        y_label: t('editor.default.yLabel'),
+        quadrants: ['editor.default.q1', 'editor.default.q2', 'editor.default.q3', 'editor.default.q4'].map(t),
+      };
+    case 'pin':
+      return { ...base, title: t('editor.default.pin'), max_pins: 1 };
+    case 'form':
+      return {
+        ...base,
+        title: t('editor.default.form'),
+        fields: [
+          { ...newField('short_text', t), label: t('editor.default.formName'), required: true },
+          { ...newField('rating', t), label: t('editor.default.formRating') },
+          { ...newField('long_text', t), label: t('editor.default.formComment') },
+        ],
+      };
   }
 }
 
@@ -88,12 +136,26 @@ export function slideProblems(s: Slide): string[] {
   const p: string[] = [];
   if (!s.title.trim() && isInteractive(s.type)) p.push('editor.problem.title');
   const opts = s.options ?? [];
-  if (['multiple_choice', 'ranking', 'scale', 'quiz'].includes(s.type)) {
-    const min = s.type === 'multiple_choice' || s.type === 'scale' ? 1 : 2;
+  if (hasOptionList(s.type)) {
+    const min = s.type === 'multiple_choice' || s.type === 'scale' || s.type === 'matrix' ? 1 : 2;
     if (opts.length < min) p.push('editor.problem.options');
     if (opts.some((o) => !o.label.trim() && !o.image)) p.push('editor.problem.emptyOption');
   }
+  if (s.type === 'content' && s.data_chart) p.push(...chartProblems(s.data_chart));
   if (s.type === 'quiz' && !(s.correct && s.correct.some((c) => opts.some((o) => o.id === c)))) p.push('editor.problem.correct');
+  if (s.type === 'number') {
+    const lo = s.min_value ?? 0;
+    const hi = s.max_value ?? 100;
+    if (!(hi > lo) || !((s.step ?? 1) > 0) || (s.step ?? 1) > hi - lo) p.push('editor.problem.range');
+    else if (s.correct_value !== undefined && (s.correct_value < lo || s.correct_value > hi)) p.push('editor.problem.correctValue');
+  }
+  if (s.type === 'form') {
+    const fields = s.fields ?? [];
+    if (fields.length === 0) p.push('editor.problem.fields');
+    if (fields.some((f) => !f.label.trim())) p.push('editor.problem.fieldLabel');
+    if (fields.some((f) => (f.kind === 'single_choice' || f.kind === 'multi_choice') && ((f.options ?? []).length < 2 || f.options!.some((o) => !o.label.trim()))))
+      p.push('editor.problem.fieldOptions');
+  }
   return p;
 }
 
@@ -110,4 +172,11 @@ export function duplicateSlide(s: Slide): Slide {
     if (copy.correct) copy.correct = copy.correct.map((c) => ids.get(c) ?? c);
   }
   return copy;
+}
+
+/** Reads a number input; empty or invalid input gives undefined. */
+export function parseNumber(raw: string): number | undefined {
+  if (raw.trim() === '') return undefined;
+  const v = Number(raw.replace(',', '.'));
+  return Number.isFinite(v) ? v : undefined;
 }

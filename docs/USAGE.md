@@ -138,8 +138,14 @@ Presentation clickers that send PageUp and PageDown work out of the box.
 Participant details:
 
 * **Anonymity:** participants are anonymous by default. A random identifier is stored in the browser so that a reload or a flaky connection does not lose your vote, and so you cannot vote twice.
-* **Changing your answer:** you can change multiple-choice, scale and ranking answers until the presenter locks voting. Quiz answers are final.
-* **Bad connections:** on poor Wi-Fi the page reconnects automatically. Answers are retried until the server confirms them.
+* **Changing your answer:** you can change multiple-choice, scale, ranking, points, number, matrix, pin and form answers until the presenter locks voting (number guesses also close when the answer is revealed). Quiz answers are final.
+* **Bad connections:** on poor Wi-Fi the page reconnects automatically, and **no answer is lost**. Every answer, question, upvote and nickname is first saved on the phone (in the browser's IndexedDB) and then sent.
+  * While an answer waits, the phone shows **"Saved on your phone"** and "It will be sent when you're back online". A small counter next to the connection indicator shows how many answers are waiting. When the server confirms, the screen changes to **"Your vote is registered"**.
+  * Saved answers are sent in order as soon as the connection returns, when the page is opened or reloaded, when the phone wakes up, and otherwise with growing pauses (1 s up to 30 s). Closing the tab or restarting the phone does not lose them: they are sent the next time the page is opened.
+  * The server recognises a resent answer, so a word-cloud entry or a question is never counted twice.
+  * An answer that can no longer be accepted is discarded with a short message such as "Your answer was not sent: the question is no longer open." This happens when the presenter has moved on, locked voting or stopped the presentation, when the quiz time ran out, or when the answer was rejected. Saved answers older than 12 hours are discarded too.
+  * In private browsing, or when the phone's storage is full, the queue lives only in the open page, and the phone says "Keep this page open until it has been sent."
+  * Emoji reactions are best-effort and are not queued.
 
 ---
 
@@ -152,12 +158,57 @@ Participant details:
 | **Open text** | Writes free text answers | Live cards or a list, newest first | `max_entries` 1–10, `max_length` up to 1000 |
 | **Scale** | Rates one or more statements on a slider | Average and distribution per statement | Range 0/1 to 2–10, end labels ("Not at all" / "Completely") |
 | **Ranking** | Orders items by preference | Items sorted by score (Borda count) with average position | 2–20 items |
+| **100 points** | Shares a budget of points between options with −/+ buttons or by typing; any total from 1 up to the budget is accepted | Options sorted by average points per person | 2–20 options, budget 10–1000 (default 100) |
+| **Number guess** | Types a number or uses a slider | Answers, mean, median, range and a histogram; after **Reveal answer**, the correct value with its bar highlighted | `min_value`/`max_value`/`step` (default 0–100, step 1), unit, optional `correct_value` (hidden until revealed; guesses close at the reveal) |
+| **2×2 matrix** | Places each item on a board (tap, drag, arrow keys, or a pair of sliders) | Average position of each item on the four quadrants | 1–20 items, axis labels, four quadrant labels |
+| **Pin on image** | Taps a spot on the slide image (or a blank grid); arrow keys move a pin | Heat map and dots over the image | `max_pins` 1–10, the slide image |
+| **Form** | Fills in 1–30 fields: short/long text, number, e-mail, single/multiple choice, yes/no checkbox, date, rating 1–5; required fields are marked | Per field: bars for choices, yes/no and ratings, min/average/max for numbers, a scrollable list for text. E-mail addresses only appear in the export | Field label, kind, required, help text, options, limits |
 | **Quiz** | Picks the right answer against a timer | Countdown, then the correct answer and distribution | 2–8 options, 5–300 s, points |
 | **Leaderboard** | – | Top 10 by quiz score | – |
 | **Q&A** | Asks and upvotes questions | The most upvoted questions | moderation |
-| **Content** | Reads | Heading, text, image | – |
+| **Content** | Reads (and sees the chart, if any) | Heading, text, image and an optional data chart | `data_chart` (see below) |
+
+Points, number, matrix, pin and form answers can be changed (a form can be edited and resubmitted) until voting is locked. Form text answers go through the profanity filter; with *Approve open answers* on, they are kept off the big screen and phones and shown only on the results page and in the export. The export has an extra sheet per form with one column per field.
 
 Word-cloud entries are normalised: case is lowered, punctuation is trimmed, and invisible characters are removed. "Fika!" and "fika" therefore count as the same word.
+
+---
+
+## Charts on content slides
+
+Content slides can show **your own numbers** as a chart – a sales trend, a budget split, a KPI – between the audience questions. In the editor, select a content slide and choose **Chart → Add chart**, then pick a type. The chart starts with sample data so you immediately see it in the preview; replace it with yours.
+
+| Type | Best for | Data used |
+|---|---|---|
+| Columns / Bars | Comparing a few categories | first series |
+| Grouped | Comparing series side by side per category | all series |
+| Stacked / Stacked bars | Parts of a total per category (negatives stack downwards) | all series |
+| Line | Trends over time (axis does not have to start at zero) | all series |
+| Area / Stacked area | Volume over time | all series |
+| Pie / Donut | Shares of one whole (values must be ≥ 0) | first series |
+| Scatter | Relation between two measures; each row is a point | first series = X, the others = Y |
+| Radar | Profiles across 3 or more dimensions | all series |
+| Funnel | Conversion steps; shows each step's share of the first | first series |
+| KPI gauge | One big number; with a *target* it gets a progress ring | first value |
+| Waterfall | How a start value changes step by step; a total bar is added | first series (first value = start) |
+| Table | The exact numbers | all series |
+
+**Editing data.** The grid works like a small spreadsheet: rows are labels (categories, months, slices, funnel steps), columns are series. *Enter* moves down and adds a row at the end; *Add row* / *Add series* grow the table (up to 50 rows and 8 series). Set a *unit* (`%`, `kr`, `$`, `MSEK`…) to show it with every value, fix the axis with *Axis from / to*, and hide value labels or the legend when a slide gets crowded.
+
+**Pasting from Excel, Numbers or Google Sheets.** Copy a block of cells and paste it into any grid cell (or into *Paste from Excel or Google Sheets*). The first column becomes the labels and, if the first row is text, it becomes the series names. Tab, comma and semicolon separated text and "quoted" cells are understood. *Copy data* puts the table on the clipboard as tab-separated text for the way back.
+
+Numbers are read with this rule, so both Nordic and English spreadsheets work:
+
+* spaces (also no-break and thin spaces), `'` and `_` group digits and are ignored: `1 234,5` → 1234.5;
+* a trailing `%`, a currency sign (`$ € £ ¥`, `kr`) and accounting brackets `(120)` → −120 are understood;
+* if both `.` and `,` occur, the **last** one is the decimal separator: `1,234.5` and `1.234,5` → 1234.5;
+* a single `,` is a **decimal comma** (`1,5`, `0,125`, `12,50`) – except when exactly three digits follow a 1–3 digit integer part, which is read as a thousands separator: `1,500` → 1500;
+* several `,` or several `.` are thousands separators: `1,234,567`, `1.234.567`;
+* a single `.` is always a decimal point: `1.500` → 1.5.
+
+Cells that are empty or not numbers become 0.
+
+**On the big screen** charts are drawn as SVG in the theme's chart colours and font, with large labels, nice round axis ticks and short animations (none when the viewer prefers reduced motion). Participants see the same chart on their phones. Every chart carries a hidden data table for screen readers; lines and legends use different marker shapes, slices are labelled with percentages, and colours beyond the sixth series are hatched so colour is never the only cue.
 
 ---
 
@@ -256,6 +307,27 @@ New presentations can start from these built-in templates (from `examples/presen
 | `training-evaluation` | Self-paced course evaluation |
 | `town-hall-qa` | Moderated anonymous Q&A |
 | `nordic-languages` | Questions in Norwegian, Danish and Finnish |
+| `professional-client-kickoff` | Client workshop kickoff: success, risks, confidence, Q&A |
+| `executive-leadership-pulse` | Board or leadership briefing pulse with hidden results |
+| `corporate-quarterly-all-hands` | Quarterly all-hands: mood, numbers quiz, priorities, Q&A |
+| `minimal-daily-standup` | Five-minute daily stand-up check-in |
+| `academic-seminar` | University seminar with a concept quiz and muddiest point |
+| `technical-incident-review` | Blameless incident review or engineering retro |
+| `artisan-workshop-feedback` | Feedback after a hands-on craft workshop |
+| `studio-design-critique` | Structured design critique ("I like / I wish") |
+| `gallery-exhibition-feedback` | Self-paced exhibition visitor feedback |
+| `playful-classroom-quiz` | Kids' classroom quiz with nicknames and a leaderboard |
+| `bold-product-launch` | Product launch hype: teaser quiz, reactions, Q&A |
+| `elegant-gala-qa` | Gala or wedding: wishes, couple trivia, moderated toasts |
+| `classic-board-meeting` | Formal board meeting with anonymous votes per agenda item |
+| `retro-80s-trivia` | 80s-themed team trivia night |
+| `futuristic-hackathon-ideation` | Hackathon ideation: pitches, challenge vote, roles |
+| `cinematic-movie-night` | Film club: pick the film, rate it, favourite scene |
+| `organic-sustainability-workshop` | Sustainability workshop: habits, ideas, commitments |
+| `quarterly-review-charts` | Business review with data charts: columns, donut, line, funnel, KPI gauge, waterfall, radar, stacked bars, table |
+| `planning-workshop` | Check-in form, number guess with reveal, 100 points, effort/impact matrix, pin where you sit |
+
+Each style template uses the theme of the same name and its suggested font and frame. In the template picker you can search by title, theme, font, language or question type.
 
 You can import any YAML or JSON presentation document, and export a presentation as YAML to version it or share it.
 
@@ -265,9 +337,23 @@ You can import any YAML or JSON presentation document, and export a presentation
 
 Per presentation you can set:
 
-* **Theme:** one of 22 themes, all checked for WCAG 2.1 AA contrast:
-  `light`, `dark`, `spring`, `summer`, `autumn`, `winter`, `sky`, `ocean`, `forest`, `rainbow`, `camouflage`, `sunset`, `midnight`, `nordic`, `sakura`, `desert`, `aurora`, `candy`, `coffee`, `contrast` (high contrast), `mono`, `lavender`.
-* **Font:** Inter (default), Atkinson Hyperlegible (designed for low vision), Fraunces (serif display), Space Grotesk, the system font, or monospace. All fonts are self-hosted, so no requests go to Google Fonts.
+* **Theme:** one of 39 themes, all checked for WCAG 2.1 AA contrast:
+  * colour and nature themes: `light`, `dark`, `spring`, `summer`, `autumn`, `winter`, `sky`, `ocean`, `forest`, `rainbow`, `camouflage`, `sunset`, `midnight`, `nordic`, `sakura`, `desert`, `aurora`, `candy`, `coffee`, `contrast` (high contrast), `mono`, `lavender`;
+  * style themes, each with a matching template: `professional`, `executive`, `corporate`, `minimal`, `academic`, `technical`, `artisan`, `studio`, `gallery`, `playful`, `bold`, `elegant`, `classic`, `retro`, `futuristic`, `cinematic`, `organic`.
+
+  A style theme suggests a font, frame and layout (for example `futuristic` → Orbitron in a glass frame, `cinematic` → Oswald with the focus layout). Picking the theme applies them, but a font, frame or layout you chose yourself is kept.
+* **Font:** one of 21 fonts, previewed in the editor in their own typeface:
+
+  | Style | Fonts (id) |
+  |---|---|
+  | Sans serif | Inter (`inter`, default), Space Grotesk (`space`), Montserrat (`montserrat`), Nunito (`nunito`), Raleway (`raleway`), IBM Plex Sans (`plex`), Outfit (`outfit`), Work Sans (`worksans`), system font (`system`) |
+  | Serif | Fraunces (`fraunces`), Lora (`lora`), Playfair Display (`playfair`), Source Serif 4 (`sourceserif`), EB Garamond (`garamond`) |
+  | Display | Oswald (`oswald`), Orbitron (`orbitron`) |
+  | Handwriting | Caveat (`caveat`) |
+  | Monospace | JetBrains Mono (`mono`), IBM Plex Mono (`plexmono`) |
+  | Extra legible | Atkinson Hyperlegible (`atkinson`, designed for low vision), Lexend (`lexend`) |
+
+  All fonts are self-hosted (Latin and Latin Extended), so no requests go to Google Fonts, and a font file is only downloaded when text in that font is shown.
 * **Frame:** none, rounded, card, polaroid, neon or glass.
 * **Layout:** classic, split (image beside the question), focus (results only) or minimal.
 * **Background image and logo:** upload an image, or reference an `https://` URL that is allowed by `branding.image_origins`.
