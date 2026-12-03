@@ -1,0 +1,305 @@
+name: Release
+
+# Signed, reproducible releases (see docs/RELEASES.md).
+#
+# A v* tag builds the release binaries for every platform, proves the build
+# is reproducible, writes SHA256SUMS and SBOMs (SPDX and CycloneDX, for the
+# Go binary and the npm web build), builds and pushes the container image,
+# signs the checksums and the image with Sigstore cosign (keyless, GitHub
+# OIDC), attaches SLSA build provenance and SBOM attestations, and creates
+# the GitHub release.
+#
+# workflow_dispatch is a dry run: it builds everything (image included, not
+# pushed) and uploads the files as a workflow artifact, but signs, pushes
+# and publishes nothing.
+#
+# Every action is pinned by commit SHA (the comment names its version).
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  PUBLISH: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
+
+jobs:
+  build:
+    name: Binaries, checksums and SBOMs
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      epoch: ${{ steps.meta.outputs.epoch }}
+    steps:
+      # This repository uses SHA-256 object IDs. actions/checkout initialises a
+      # SHA-1 repository and then fails to fetch ("couldn't find remote ref"),
+      # so clone with plain git, which detects the object format.
+      - name: Checkout (SHA-256 repository)
+        shell: bash
+        working-directory: .
+        env:
+          TOKEN: ${{ github.token }}
+          REF: ${{ github.ref }}
+          SHA: ${{ github.sha }}
+        run: |
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')"
+          git -c http.extraheader="$auth" clone --quiet --no-checkout --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" .
+          if ! git -c http.extraheader="$auth" fetch --quiet --depth 1 origin "$SHA" 2>/dev/null; then
+            git -c http.extraheader="$auth" fetch --quiet --depth 1 origin "$REF"
+          fi
+          git checkout --quiet --detach FETCH_HEAD
+          git log -1 --format='checked out %H (%s)'
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false # a release never reuses a build cache
+      - name: Version and SOURCE_DATE_EPOCH
+        id: meta
+        env:
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$PUBLISH" = true ]; then
+            version=$REF_NAME
+          else
+            version="v0.0.0-dryrun.$(git rev-parse --short=12 HEAD)"
+          fi
+          case "$version" in
+            v[0-9]*.[0-9]*.[0-9]*) ;;
+            *) echo "::error::tag $version is not a semantic version (vMAJOR.MINOR.PATCH[-pre])"; exit 1 ;;
+          esac
+          app=$(sed -n 's/^appVersion: *"\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' deploy/helm/plenum/Chart.yaml)
+          if [ "$PUBLISH" = true ] && [ "$app" != "${version#v}" ]; then
+            echo "::warning file=deploy/helm/plenum/Chart.yaml::appVersion $app does not match the tag $version (the chart's default image tag)"
+          fi
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+          echo "epoch=$(git log -1 --format=%ct)" >>"$GITHUB_OUTPUT"
+      - name: Build release binaries
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+          SOURCE_DATE_EPOCH: ${{ steps.meta.outputs.epoch }}
+        run: scripts/release-build.sh dist
+      - name: Reproducibility (rebuild in another directory with an empty cache and compare)
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+          SOURCE_DATE_EPOCH: ${{ steps.meta.outputs.epoch }}
+        run: |
+          copy="$RUNNER_TEMP/rebuild/src"
+          mkdir -p "$copy" && cp -a . "$copy" && rm -rf "$copy/dist"
+          sleep 1
+          (cd "$copy" && umask 077 && GOCACHE="$RUNNER_TEMP/rebuild/cache" scripts/release-build.sh "$RUNNER_TEMP/rebuild/dist" >/dev/null)
+          diff dist/SHA256SUMS "$RUNNER_TEMP/rebuild/dist/SHA256SUMS"
+          echo "both builds are byte-identical"
+      - name: Smoke test the linux/amd64 binary
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          bin="dist/plenum_${VERSION}_linux_amd64"
+          "$bin" version
+          "$bin" version | grep -qx "plenum $VERSION"
+          "$bin" version | grep -q "commit: $(git rev-parse HEAD)"
+          for f in config/*.yaml; do "$bin" config check -config "$f"; done
+      - uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        id: syft
+      - name: SBOMs (SPDX JSON and CycloneDX JSON)
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+          SYFT: ${{ steps.syft.outputs.cmd }}
+        run: |
+          set -eu
+          # Go: the module graph actually linked into the binary (read from its
+          # embedded build information), not every requirement in go.mod.
+          "$SYFT" scan "file:dist/plenum_${VERSION}_linux_amd64" \
+            --source-name plenum --source-version "$VERSION" \
+            -o "spdx-json=dist/plenum_${VERSION}_go.spdx.json" \
+            -o "cyclonedx-json=dist/plenum_${VERSION}_go.cdx.json"
+          # Web app: the npm packages bundled into web/dist (production
+          # dependencies of web/package-lock.json).
+          "$SYFT" scan "file:web/package-lock.json" \
+            --source-name plenum-web --source-version "$VERSION" \
+            -o "spdx-json=dist/plenum_${VERSION}_web.spdx.json" \
+            -o "cyclonedx-json=dist/plenum_${VERSION}_web.cdx.json"
+          for f in dist/*.json; do jq -e . "$f" >/dev/null; echo "$f: $(wc -c <"$f") bytes"; done
+          # SHA256SUMS covers the SBOMs too, so one signature covers every file.
+          (cd dist && export LC_ALL=C && rm SHA256SUMS && sha256sum plenum_* >SHA256SUMS && cat SHA256SUMS)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+
+  image:
+    name: Container image
+    runs-on: ubuntu-latest
+    needs: build
+    permissions:
+      contents: read
+      packages: write # push to ghcr.io (tags only)
+    outputs:
+      image: ${{ steps.name.outputs.image }}
+      digest: ${{ steps.push.outputs.digest }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - name: Build context and image name
+        id: name
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -eu
+          (cd dist && sha256sum -c SHA256SUMS)
+          mkdir -p ctx/data
+          for a in amd64 arm64; do cp "dist/plenum_${VERSION}_linux_$a" "ctx/plenum_linux_$a"; done
+          # The Dockerfile is read from the tagged commit, not from the artifact.
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')"
+          git init --quiet --object-format=sha256 src
+          git -C src -c http.extraheader="$auth" fetch --quiet --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$SHA"
+          git -C src show FETCH_HEAD:deploy/docker/Dockerfile.release >ctx/Dockerfile
+          echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >>"$GITHUB_OUTPUT"
+          # The Helm chart's default tag is its appVersion, without the "v".
+          echo "plain=${VERSION#v}" >>"$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        if: env.PUBLISH == 'true'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Build (and push on a tag)
+        id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        env:
+          SOURCE_DATE_EPOCH: ${{ needs.build.outputs.epoch }}
+        with:
+          context: ctx
+          file: ctx/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: ${{ env.PUBLISH == 'true' }}
+          # Provenance and SBOM are attached below as signed attestations.
+          provenance: false
+          sbom: false
+          tags: |
+            ${{ steps.name.outputs.image }}:${{ needs.build.outputs.version }}
+            ${{ steps.name.outputs.image }}:${{ steps.name.outputs.plain }}
+          labels: |
+            org.opencontainers.image.title=Plenum
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ needs.build.outputs.version }}
+            org.opencontainers.image.licenses=MIT
+
+  sign:
+    name: Sign and attest
+    runs-on: ubuntu-latest
+    needs: [build, image]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: read
+      id-token: write # Sigstore keyless signing (Fulcio certificate from the GitHub OIDC token)
+      attestations: write # actions/attest-* (GitHub attestations API)
+      packages: write # push signatures and attestations next to the image
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+      IMAGE: ${{ needs.image.outputs.image }}
+      DIGEST: ${{ needs.image.outputs.digest }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - name: Verify checksums
+        run: cd dist && sha256sum -c SHA256SUMS
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Sign SHA256SUMS (cosign keyless)
+        run: |
+          cosign sign-blob --yes --bundle dist/SHA256SUMS.sigstore.json dist/SHA256SUMS
+          cosign verify-blob dist/SHA256SUMS \
+            --bundle dist/SHA256SUMS.sigstore.json \
+            --certificate-identity "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/.github/workflows/release.yml@$GITHUB_REF" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com
+      - name: SLSA build provenance for the binaries
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/plenum_*
+      - name: SBOM attestation for the binaries (SPDX)
+        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        with:
+          subject-path: dist/plenum_${{ needs.build.outputs.version }}_*_*
+          sbom-path: dist/plenum_${{ needs.build.outputs.version }}_go.spdx.json
+      - name: Sign the container image (cosign keyless, by digest)
+        run: cosign sign --yes "$IMAGE@$DIGEST"
+      - name: SLSA build provenance for the image
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ needs.image.outputs.image }}
+          subject-digest: ${{ needs.image.outputs.digest }}
+          push-to-registry: true
+      - uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        id: syft
+      - name: Image SBOM, attested with cosign
+        env:
+          SYFT: ${{ steps.syft.outputs.cmd }}
+        run: |
+          "$SYFT" scan "registry:$IMAGE@$DIGEST" -o "spdx-json=dist/plenum_${VERSION}_image.spdx.json"
+          cosign attest --yes --type spdxjson --predicate "dist/plenum_${VERSION}_image.spdx.json" "$IMAGE@$DIGEST"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed
+          path: |
+            dist/SHA256SUMS.sigstore.json
+            dist/plenum_*_image.spdx.json
+          if-no-files-found: error
+
+  release:
+    name: GitHub release
+    runs-on: ubuntu-latest
+    needs: [build, image, sign]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write # create the release and upload its files
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+          IMAGE: ${{ needs.image.outputs.image }}
+          DIGEST: ${{ needs.image.outputs.digest }}
+        run: |
+          set -eu
+          (cd dist && sha256sum -c SHA256SUMS)
+          pre=
+          case "$VERSION" in *-*) pre=--prerelease ;; esac
+          cat >notes.md <<EOF
+          Container image: \`$IMAGE:$VERSION\` (\`$IMAGE@$DIGEST\`)
+
+          Every file is listed in \`SHA256SUMS\`, which is signed with Sigstore
+          (\`SHA256SUMS.sigstore.json\`). The binaries and the image carry SLSA build
+          provenance and SBOM attestations. How to verify a download:
+          $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$VERSION/docs/RELEASES.md
+
+          Changes: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$VERSION/docs/CHANGELOG.md
+          Upgrading: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$VERSION/docs/UPGRADING.md
+          EOF
+          gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --verify-tag $pre \
+            --title "Plenum $VERSION" --notes-file notes.md dist/*

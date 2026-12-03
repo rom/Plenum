@@ -1,0 +1,26 @@
+# syntax=docker/dockerfile:1
+# Release image: packages the release binaries built (reproducibly) by
+# scripts/release-build.sh, so the binary in the image is byte-identical to
+# the published, checksummed plenum_<version>_linux_<arch> file. Used by
+# .github/workflows/release.yml with a build context that holds
+#
+#   plenum_linux_amd64, plenum_linux_arm64   the release binaries
+#   data/                                    an empty directory
+#
+# There is no RUN step, so a multi-platform build needs no emulation.
+# For a build from source use deploy/docker/Dockerfile instead.
+
+# Distroless static: CA certificates and tzdata, no shell, nonroot (65532).
+FROM gcr.io/distroless/static-debian12:nonroot
+ARG TARGETARCH
+COPY --chmod=0555 plenum_linux_${TARGETARCH} /usr/local/bin/plenum
+COPY --chown=65532:65532 data/ /var/lib/plenum/
+ENV PLENUM_CONFIG=/etc/plenum/plenum.yaml
+WORKDIR /var/lib/plenum
+USER 65532:65532
+EXPOSE 8080
+VOLUME ["/var/lib/plenum"]
+HEALTHCHECK --interval=15s --timeout=4s --start-period=10s --retries=3 \
+  CMD ["/usr/local/bin/plenum", "healthcheck", "-url", "http://127.0.0.1:8080/healthz"]
+ENTRYPOINT ["/usr/local/bin/plenum"]
+CMD ["serve"]

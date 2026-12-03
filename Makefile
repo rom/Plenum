@@ -1,7 +1,12 @@
 # Plenum — common tasks. Run `make help`.
 SHELL       := /bin/sh
 VERSION     ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
-LDFLAGS     := -s -w -X main.version=$(VERSION)
+COMMIT      ?= $(shell git rev-parse HEAD 2>/dev/null)
+# Build date = commit time, so two builds of one commit are identical
+# (https://reproducible-builds.org/specs/source-date-epoch/).
+SOURCE_DATE_EPOCH ?= $(shell git log -1 --format=%ct 2>/dev/null)
+BUILDINFO   := github.com/rom/plenum/internal/buildinfo
+LDFLAGS     := -s -w -buildid= -X main.version=$(VERSION) -X $(BUILDINFO).Commit=$(COMMIT) -X $(BUILDINFO).Date=$(SOURCE_DATE_EPOCH)
 GOFLAGS     := -trimpath
 BIN         := bin
 COVER_FLOOR ?= 90
@@ -67,7 +72,11 @@ run: build ## Run the built binary with config/dev.yaml
 	$(BIN)/plenum serve -dev -config config/dev.yaml
 
 docker: ## Build the container image
-	docker build -f deploy/docker/Dockerfile --build-arg VERSION=$(VERSION) -t $(IMAGE) .
+	docker build -f deploy/docker/Dockerfile --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) \
+	  --build-arg SOURCE_DATE_EPOCH=$(SOURCE_DATE_EPOCH) -t $(IMAGE) .
+
+repro-check: ## Build HEAD twice in separate clones at different times and compare hashes
+	scripts/repro-check.sh
 
 k8s: build ## Validate the Helm chart and Kubernetes manifests (needs helm, kubeconform, kustomize)
 	PLENUM=$(BIN)/plenum scripts/k8s-validate.sh
@@ -83,4 +92,4 @@ clean: ## Remove build outputs (bin/, coverage files, SELinux build dir)
 	rm -f coverage.out coverage.html deploy/selinux/plenum.pp
 	rm -f $(BIN)/plenum $(BIN)/plenum-loadtest
 
-.PHONY: help web build all test test-race test-web cover fuzz lint integrations config-check loadtest screenshots dev run docker k8s seccomp-profile selinux clean
+.PHONY: help web build all test test-race test-web cover fuzz lint integrations config-check loadtest screenshots dev run docker repro-check k8s seccomp-profile selinux clean

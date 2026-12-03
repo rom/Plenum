@@ -12,6 +12,8 @@ Plenum ships a Helm chart ([`deploy/helm/plenum`](../deploy/helm/plenum)) and pl
 * [Verify](#verify)
 * [Troubleshooting](#troubleshooting)
 
+Upgrades (backups, migrations, rolling upgrades in cluster mode and rollback) are described in [UPGRADING.md](UPGRADING.md#helm-and-kubernetes). Release images are published as `ghcr.io/rom/plenum` and signed with Sigstore; verify one and pin it with `image.digest` as shown in [RELEASES.md](RELEASES.md#verify-the-container-image).
+
 ## Two ways to run it
 
 | | Single node | Cluster |

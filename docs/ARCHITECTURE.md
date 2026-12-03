@@ -402,7 +402,7 @@ The participant routes use `withParticipant`: join code → presentation → ses
 ## Startup and shutdown
 
 1. Load and validate the configuration. Build the logger. Load or create `secret.key` and, if configured, the audit signing key.
-2. Open the database and run migrations. Load templates. Create the live manager and the HTTP server.
+2. Open the database and run migrations (forward only, one transaction each, under a database lock on PostgreSQL and MySQL so cluster nodes that start together do not race; a schema newer than the binary is refused; see [UPGRADING.md](UPGRADING.md#database-migrations)). Load templates. Create the live manager and the HTTP server.
 3. Create the bootstrap admin if the user table is empty.
 4. Bind the listener and load TLS.
 5. **Apply the sandbox:** no_new_privs → drop capabilities → Landlock → seccomp. Nothing after this point needs new files outside the allowed paths, new privileges, or `execve`.
