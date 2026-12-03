@@ -48,6 +48,8 @@ type Config struct {
 	Compliance   Compliance   `yaml:"compliance"`
 	// Cluster: several nodes sharing one database (scale-out).
 	Cluster Cluster `yaml:"cluster"`
+	// LTI: Plenum as an LTI 1.3 tool in learning management systems.
+	LTI LTI `yaml:"lti"`
 }
 
 // Server holds HTTP listener settings.
@@ -215,6 +217,10 @@ type Privacy struct {
 	// MinGroupSize hides analytics breakdowns of sessions, rounds and
 	// cohorts with fewer participants (small-group suppression).
 	MinGroupSize int `yaml:"min_group_size"`
+	// BreakdownMinGroupSize is the organisation minimum group size of
+	// "Break down by…" tables: smaller groups are merged (see
+	// internal/analytics/breakdown.go). A presentation may raise it.
+	BreakdownMinGroupSize int `yaml:"breakdown_min_group_size"`
 }
 
 // Media configures uploads of images used in slides and branding.
@@ -359,11 +365,12 @@ func Default() *Config {
 		},
 		Moderation: Moderation{ProfanityFilter: "mask"},
 		Privacy: Privacy{
-			RetentionDays:      180,
-			AuditRetentionDays: 365,
-			PurgeInterval:      time.Hour,
-			DataRegion:         "EU",
-			MinGroupSize:       5,
+			RetentionDays:         180,
+			AuditRetentionDays:    365,
+			PurgeInterval:         time.Hour,
+			DataRegion:            "EU",
+			MinGroupSize:          5,
+			BreakdownMinGroupSize: 5,
 		},
 		Media: Media{MaxBytes: 5 << 20, Video: defaultVideo()},
 		Branding: Branding{
@@ -374,6 +381,7 @@ func Default() *Config {
 			DefaultFont:  "inter",
 		},
 		Integrations: defaultIntegrations(),
+		LTI:          defaultLTI(),
 		Hardening: Hardening{
 			Landlock:         "best_effort",
 			Seccomp:          "best_effort",
@@ -645,6 +653,9 @@ func (c *Config) finalize() error {
 	if c.Privacy.MinGroupSize < 1 || c.Privacy.MinGroupSize > 1000 {
 		add("privacy.min_group_size: must be between 1 and 1000")
 	}
+	if c.Privacy.BreakdownMinGroupSize < 2 || c.Privacy.BreakdownMinGroupSize > 1000 {
+		add("privacy.breakdown_min_group_size: must be between 2 and 1000")
+	}
 	if c.Media.MaxBytes < 1024 || c.Media.MaxBytes > 64<<20 {
 		add("media.max_bytes: must be between 1KiB and 64MiB")
 	}
@@ -685,6 +696,7 @@ func (c *Config) finalize() error {
 	c.finalizeCompliance(add)
 	c.finalizeCluster(add)
 	c.finalizeRateLimit(add)
+	c.finalizeLTI(add)
 	return errors.Join(errs...)
 }
 

@@ -41,6 +41,7 @@ The rules Plenum follows are described in [DESIGN.md](DESIGN.md#accessibility-wc
 | Public | join page (empty and with an error), login |
 | Operator | dashboard and its *Templates*, *Slides → questions* and *Import file* dialogs; editor (poll, form and quiz slides selected); presenter console (first and last slide); results; account; administration |
 | Big screen | multiple choice, word cloud, scale, quiz and Q&A slides |
+| LMS (LTI 1.3) | *Admin → LMS (LTI)* and its platform form; the launch view's error, blocked-cookie, deep linking picker, unlinked and linked teacher states (server answers mocked); the results' grades panel with the course roster; the participant page of an LMS-only presentation |
 | Participant (phone viewport, touch) | the nickname dialog, then every slide type: content, multiple choice (single and multi-select), word cloud, open text, scale, ranking, 100 points, number, 2 × 2 matrix, pin on image, form (all nine field kinds), quiz, leaderboard and Q&A — plus the *answered* state for multiple choice, quiz, word cloud, open text and Q&A |
 
 Every view is checked in the light and (with `A11Y_THEME=dark`) the dark UI theme. Violations with impact **serious** or **critical** fail the run; *moderate* and *minor* ones are printed as warnings (`A11Y_FAIL_ON=moderate` makes those fail too).

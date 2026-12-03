@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -222,13 +223,23 @@ func aiCollect(sess *live.Session, p *model.Presentation, slideID string) ([]ai.
 	}
 	var top []string
 	if slideID == "" {
-		for _, q := range sess.Snapshot().Questions {
-			if q.Status == store.StatusHidden || q.Status == store.StatusPending || len(top) >= aiMaxQuestions {
-				continue
-			}
-			items = append(items, ai.Item{Question: "Q&A", Text: q.Body, Votes: q.Votes})
-			top = append(top, q.Body)
+		qa, qtop := aiQuestions(sess)
+		items, top = append(items, qa...), qtop
+	}
+	return items, top
+}
+
+// aiQuestions returns the visible Q&A questions (never pending or hidden
+// ones) with their vote counts, and their texts.
+func aiQuestions(sess *live.Session) ([]ai.Item, []string) {
+	var items []ai.Item
+	var top []string
+	for _, q := range sess.Snapshot().Questions {
+		if q.Status == store.StatusHidden || q.Status == store.StatusPending || len(top) >= aiMaxQuestions {
+			continue
 		}
+		items = append(items, ai.Item{Question: "Q&A", Text: q.Body, Votes: q.Votes})
+		top = append(top, q.Body)
 	}
 	return items, top
 }
@@ -350,19 +361,47 @@ func capitalizeFirst(s string) string {
 // ---- follow-up suggestions ----
 
 // handleAIFollowUps suggests next questions from the results so far.
+// ?slide=<id> focuses on one question (the console's "Ask follow-up"):
+// only that slide's results and answers are used, plus visible Q&A
+// questions with &qa=1, and only open-text and multiple choice questions
+// are suggested.
 func (s *Server) handleAIFollowUps(w http.ResponseWriter, r *http.Request) {
 	p, sess, ok := s.aiPresentation(w, r)
 	if !ok {
 		return
 	}
-	items, top := aiCollect(sess, p, "")
+	q := r.URL.Query()
+	focus := q.Get("slide")
+	var in ai.FollowUpInput
+	var items []ai.Item
+	var top []string
 	var lines []ai.ResultLine
-	for _, sl := range p.Slides {
-		if !sl.Type.Interactive() {
-			continue
+	if focus != "" {
+		sl, _ := p.SlideByID(focus)
+		if sl == nil {
+			writeErr(w, http.StatusNotFound, "not_found", "not found")
+			return
 		}
-		if res, err := sess.ResultsFor(sl.ID); err == nil && res.Respondents > 0 {
-			lines = append(lines, ai.ResultLine{Question: sl.Title, Type: string(sl.Type), Result: resultText(res)})
+		in.Focus, in.Types = sl.Title, []string{string(model.MultipleChoice), string(model.OpenText)}
+		items, _ = aiCollect(sess, p, sl.ID)
+		if sl.Type.Interactive() {
+			if res, err := sess.ResultsFor(sl.ID); err == nil {
+				lines = append(lines, ai.ResultLine{Question: sl.Title, Type: string(sl.Type), Result: resultText(res)})
+			}
+		}
+		if q.Get("qa") == "1" {
+			qa, qtop := aiQuestions(sess)
+			items, top = append(items, qa...), qtop
+		}
+	} else {
+		items, top = aiCollect(sess, p, "")
+		for _, sl := range p.Slides {
+			if !sl.Type.Interactive() {
+				continue
+			}
+			if res, err := sess.ResultsFor(sl.ID); err == nil && res.Respondents > 0 {
+				lines = append(lines, ai.ResultLine{Question: sl.Title, Type: string(sl.Type), Result: resultText(res)})
+			}
 		}
 	}
 	var fs []ai.FollowUp
@@ -370,7 +409,8 @@ func (s *Server) handleAIFollowUps(w http.ResponseWriter, r *http.Request) {
 	err := ai.ErrEmpty
 	if len(items)+len(lines) > 0 {
 		if err = s.aiGate(r, p); err == nil {
-			fs, m, err = s.ai.FollowUps(r.Context(), ai.FollowUpInput{Title: p.Title, Results: lines, Items: items, Language: p.Settings.Language})
+			in.Title, in.Results, in.Items, in.Language = p.Title, lines, items, p.Settings.Language
+			fs, m, err = s.ai.FollowUps(r.Context(), in)
 		}
 	}
 	var meta aiMeta
@@ -384,6 +424,9 @@ func (s *Server) handleAIFollowUps(w http.ResponseWriter, r *http.Request) {
 		rp := convert.Summarize(p.Title, itemTexts(items), top, p.Settings.Language)
 		for i, sl := range rp.Slides {
 			if sl.Type == model.Content || model.NormalizeSlide(&rp.Slides[i], i) != nil {
+				continue
+			}
+			if len(in.Types) > 0 && !slices.Contains(in.Types, string(sl.Type)) {
 				continue
 			}
 			fs = append(fs, ai.FollowUp{Slide: rp.Slides[i]})

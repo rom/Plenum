@@ -50,6 +50,8 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/v1/remote/ws", s.withRemoteStream(s.handleRemoteWS))
 	mux.HandleFunc("POST /api/v1/remote/control", s.withRemote(s.handleRemoteControl))
 	mux.HandleFunc("GET /api/v1/remote/slides", s.withRemote(s.handleRemoteSlides))
+	mux.HandleFunc("GET /api/v1/remote/followup", s.withRemote(s.handleRemoteFollowUpInfo))
+	mux.HandleFunc("POST /api/v1/remote/followup", s.withRemote(s.handleRemoteFollowUp))
 
 	// Embed links and integrations (signed embed link, no cookie).
 	mux.HandleFunc("GET /api/v1/embed", s.withEmbed(s.handleEmbedState))
@@ -58,6 +60,24 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /embed", s.handleEmbedPage)
 	mux.HandleFunc("GET /embed/{rest...}", s.handleEmbedPage)
 	mux.HandleFunc("GET /integrations/{path...}", s.handleIntegrationFile)
+
+	// LMS integration (LTI 1.3, see lti*.go). Platform-facing endpoints:
+	// login initiation, launch, the tool's keys and dynamic registration.
+	mux.HandleFunc("GET /lti/login", s.handleLTILogin)
+	mux.HandleFunc("POST /lti/login", s.handleLTILogin)
+	mux.HandleFunc("POST /lti/launch", s.handleLTILaunch)
+	mux.HandleFunc("GET /lti/relogin", s.handleLTIRelogin)
+	mux.HandleFunc("GET /lti/jwks", s.handleLTIJWKS)
+	mux.HandleFunc("GET /.well-known/jwks.json", s.handleLTIJWKS)
+	mux.HandleFunc("GET /lti/register", s.handleLTIRegister)
+	mux.HandleFunc("GET /lti/register.js", s.handleLTIRegisterJS)
+	// The web app's LTI views (launch tickets and context tokens, no cookies).
+	mux.HandleFunc("POST /api/v1/lti/session", s.handleLTISession)
+	mux.HandleFunc("POST /api/v1/lti/signin", s.handleLTISignin)
+	mux.HandleFunc("GET /api/v1/lti/presentations", s.withLTIContext(s.handleLTIPresentations))
+	mux.HandleFunc("POST /api/v1/lti/bind", s.withLTIContext(s.handleLTIBind))
+	mux.HandleFunc("POST /api/v1/lti/deeplink", s.withLTIContext(s.handleLTIDeepLink))
+	mux.HandleFunc("POST /api/v1/lti/handoff", s.withLTIContext(s.handleLTIHandoff))
 
 	// Operator authentication.
 	mux.HandleFunc("POST /api/v1/auth/login", s.handleLogin)
@@ -95,6 +115,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/v1/presentations/{id}/live/stream", full(s.handlePresenterStream))
 	mux.HandleFunc("POST /api/v1/presentations/{id}/live", full(s.handleControl))
 	mux.HandleFunc("GET /api/v1/presentations/{id}/live/ws", full(s.handlePresenterWS))
+	mux.HandleFunc("POST /api/v1/presentations/{id}/live/followup", full(s.handleFollowUp))
 	mux.HandleFunc("POST /api/v1/presentations/{id}/projector", full(s.handleProjector))
 	mux.HandleFunc("POST /api/v1/presentations/{id}/remote", full(s.handleRemoteCreate))
 	mux.HandleFunc("DELETE /api/v1/presentations/{id}/remote", full(s.handleRemoteRevoke))
@@ -108,6 +129,10 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/v1/presentations/{id}/qa/assignees", full(s.handleQAAssignees))
 	mux.HandleFunc("GET /api/v1/presentations/{id}/qa/followup", full(s.handleQAFollowup))
 	mux.HandleFunc("GET /api/v1/presentations/{id}/qa/followup/export/{format}", full(s.handleQAFollowupExport))
+	// LMS links and grade passback (present access).
+	mux.HandleFunc("GET /api/v1/presentations/{id}/lti", full(s.handleLTIStatus))
+	mux.HandleFunc("POST /api/v1/presentations/{id}/lti/grades", full(s.handleLTISendGrades))
+	mux.HandleFunc("GET /api/v1/presentations/{id}/lti/roster", full(s.handleLTIRoster))
 	mux.HandleFunc("GET /api/v1/presentations/{id}/results", full(s.handleResults))
 	mux.HandleFunc("GET /api/v1/presentations/{id}/results/export/{format}", full(s.handleExportResults))
 	mux.HandleFunc("DELETE /api/v1/presentations/{id}/results", full(s.handleEraseResults))
@@ -118,6 +143,19 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/v1/presentations/{id}/analytics/compare", full(s.handleAnalyticsCompare))
 	mux.HandleFunc("GET /api/v1/presentations/{id}/analytics/trend", full(s.handleAnalyticsTrend))
 	mux.HandleFunc("GET /api/v1/presentations/{id}/analytics/export/{format}", full(s.handleAnalyticsExport))
+	mux.HandleFunc("GET /api/v1/presentations/{id}/breakdown/options", full(s.handleBreakdownOptions))
+	mux.HandleFunc("GET /api/v1/presentations/{id}/breakdown", full(s.handleBreakdown))
+	mux.HandleFunc("GET /api/v1/presentations/{id}/breakdown/export/{format}", full(s.handleBreakdownExport))
+	mux.HandleFunc("POST /api/v1/presentations/{id}/live/breakdown", full(s.handleScreenBreakdown))
+	mux.HandleFunc("DELETE /api/v1/presentations/{id}/live/breakdown", full(s.handleScreenBreakdown))
+	mux.HandleFunc("GET /api/v1/presentations/{id}/insights", full(s.handleInsights))
+	mux.HandleFunc("GET /api/v1/presentations/{id}/insights/export/{format}", full(s.handleInsightsExport))
+	mux.HandleFunc("GET /api/v1/presentations/{id}/reports", full(s.handleListReports))
+	mux.HandleFunc("POST /api/v1/presentations/{id}/reports", full(s.handleCreateReport))
+	mux.HandleFunc("PUT /api/v1/presentations/{id}/reports/{rid}", full(s.handleUpdateReport))
+	mux.HandleFunc("DELETE /api/v1/presentations/{id}/reports/{rid}", full(s.handleDeleteReport))
+	mux.HandleFunc("POST /api/v1/presentations/{id}/reports/build", full(s.handleBuildReport))
+	mux.HandleFunc("GET /api/v1/presentations/{id}/reports/{rid}/download", full(s.handleDownloadReport))
 	mux.HandleFunc("POST /api/v1/presentations/{id}/sessions", full(s.handleNewRun))
 	mux.HandleFunc("PUT /api/v1/presentations/{id}/sessions/{sid}", full(s.handleUpdateRun))
 	mux.HandleFunc("PUT /api/v1/presentations/{id}/folder", full(s.handleMovePresentation))
@@ -137,6 +175,26 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/v1/gallery/{tid}/use", p(auth.PermPresentationCreate, s.handleUseTemplate))
 	mux.HandleFunc("PUT /api/v1/gallery/{tid}", p(auth.PermTemplateManage, s.handleFeatureTemplate))
 	mux.HandleFunc("DELETE /api/v1/gallery/{tid}", full(s.handleUnpublishTemplate))
+
+	// Content catalogue (access per item, see catalogue.go).
+	pc := func(h http.HandlerFunc) http.HandlerFunc { return p(auth.PermPresentationCreate, h) }
+	mux.HandleFunc("GET /api/v1/catalogue", pc(s.handleSearchCatalogue))
+	mux.HandleFunc("GET /api/v1/catalogue/export", pc(s.handleExportCatalogue))
+	mux.HandleFunc("POST /api/v1/catalogue/import", pc(s.handleImportCatalogue))
+	mux.HandleFunc("GET /api/v1/catalogue/{cid}", pc(s.handleGetCatalogue))
+	mux.HandleFunc("PUT /api/v1/catalogue/{cid}", pc(s.handleUpdateCatalogue))
+	mux.HandleFunc("DELETE /api/v1/catalogue/{cid}", pc(s.handleDeleteCatalogue))
+	mux.HandleFunc("POST /api/v1/catalogue/{cid}/status", pc(s.handleCatalogueStatus))
+	mux.HandleFunc("GET /api/v1/catalogue/{cid}/versions/{v}", pc(s.handleGetCatalogueVersion))
+	mux.HandleFunc("GET /api/v1/catalogue/{cid}/stats", pc(s.handleCatalogueStats))
+	mux.HandleFunc("POST /api/v1/catalogue/{cid}/use", pc(s.handleUseCatalogueTemplate))
+	mux.HandleFunc("POST /api/v1/presentations/{id}/catalogue", pc(s.handleSaveToCatalogue))
+	mux.HandleFunc("POST /api/v1/presentations/{id}/catalogue/insert", pc(s.handleInsertCatalogue))
+	mux.HandleFunc("GET /api/v1/presentations/{id}/catalogue/updates", full(s.handleCatalogueUpdates))
+	mux.HandleFunc("POST /api/v1/presentations/{id}/draw", full(s.handleDraw))
+	mux.HandleFunc("GET /api/v1/presentations/{id}/draws", full(s.handleListDraws))
+	mux.HandleFunc("GET /api/v1/admin/catalogue/settings", p(auth.PermUsersManage, s.handleGetCatalogueSettings))
+	mux.HandleFunc("PUT /api/v1/admin/catalogue/settings", p(auth.PermUsersManage, s.handlePutCatalogueSettings))
 
 	// Dashboard organisation (personal folders, tags).
 	mux.HandleFunc("GET /api/v1/folders", p(auth.PermPresentationReadOwn, s.handleListFolders))
@@ -183,9 +241,19 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/v1/admin/groups/{gid}/members", ua(s.handleAddGroupMember))
 	mux.HandleFunc("DELETE /api/v1/admin/groups/{gid}/members/{user}", ua(s.handleRemoveGroupMember))
 	mux.HandleFunc("GET /api/v1/admin/presentations", ua(s.handleUnitPresentations))
+	mux.HandleFunc("GET /api/v1/admin/usage", ua(s.handleUsage))
+	mux.HandleFunc("GET /api/v1/admin/usage/export/{format}", ua(s.handleUsageExport))
 	mux.HandleFunc("GET /api/v1/admin/audit", p(auth.PermAuditRead, s.handleAudit))
 	mux.HandleFunc("GET /api/v1/admin/overview", p(auth.PermSystemOverview, s.handleOverview))
 	mux.HandleFunc("GET /api/v1/admin/integrations", p(auth.PermSystemOverview, s.handleIntegrations))
+	// LMS platform registrations and the tool's keys (global admins).
+	mux.HandleFunc("GET /api/v1/admin/lti", p(auth.PermUsersManage, s.handleLTITool))
+	mux.HandleFunc("GET /api/v1/admin/lti/platforms", p(auth.PermUsersManage, s.handleLTIListPlatforms))
+	mux.HandleFunc("POST /api/v1/admin/lti/platforms", p(auth.PermUsersManage, s.handleLTICreatePlatform))
+	mux.HandleFunc("PUT /api/v1/admin/lti/platforms/{pid}", p(auth.PermUsersManage, s.handleLTIUpdatePlatform))
+	mux.HandleFunc("DELETE /api/v1/admin/lti/platforms/{pid}", p(auth.PermUsersManage, s.handleLTIDeletePlatform))
+	mux.HandleFunc("POST /api/v1/admin/lti/keys/rotate", p(auth.PermUsersManage, s.handleLTIRotateKey))
+	mux.HandleFunc("POST /api/v1/admin/lti/registrations", p(auth.PermUsersManage, s.handleLTICreateRegistration))
 
 	// SCIM 2.0 provisioning (bearer token, no cookies).
 	mux.HandleFunc("/scim/v2/", s.handleSCIM)

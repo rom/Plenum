@@ -319,6 +319,7 @@ counts per node: it bounds the sockets one client holds on that node.
 | `purge_interval` | duration | `1h` | > 0. How often the retention job and expired-session cleanup run. |
 | `data_region` | string | `EU` | Informational. Shown in `/api/v1/info` and the admin overview so users can see where data is stored. |
 | `min_group_size` | int | `5` | 1–1000. Analytics over time hide the breakdowns (shares, means, distributions, words, quiz figures) of sessions, rounds, cohorts and questions with fewer participants than this, to protect anonymity; only participation counts are shown. `1` switches the suppression off. |
+| `breakdown_min_group_size` | int | `5` | 2–1000. The organisation minimum group size of **Break down by…** tables (results page, presenter console, big screen, CSV/XLSX, reports and the API). Groups with fewer participants are merged into *Other (small groups)*, and that merged row is grown until it has at least this many participants, so it cannot be recovered as the total minus the visible groups (the rule is in [THREATMODEL](THREATMODEL.md#breakdowns-and-differencing-attacks)). A presentation may raise it with `settings.breakdown_min_group` but never lower it. It cannot be switched off. |
 
 ## `media`
 
@@ -492,16 +493,36 @@ integrations:
     allowed_hosts: [docs.google.com, "*.googleusercontent.com", contoso.sharepoint.com]
 ```
 
+## `lti`
+
+Plenum as an LTI 1.3 tool for learning platforms (Moodle, Canvas, Brightspace, Blackboard). The platforms themselves are registered by an administrator in **Admin → LMS (LTI)** or with the admin API, not in the configuration file. See [INTEGRATIONS.md](INTEGRATIONS.md#lms-lti-13).
+
+| Key | Type | Default | Validation / notes |
+|---|---|---|---|
+| `enabled` | bool | `false` | Serves `/lti/login`, `/lti/launch`, `/lti/jwks`, `/.well-known/jwks.json`, `/lti/register` and the LTI API. When off they answer `404`, and presentations with `participant_access: lti` cannot be joined. |
+| `key_overlap` | duration | `168h` | 1h–2160h. How long a rotated-out tool signing key stays in the JWKS so that platforms that cache keys can still verify messages signed before the rotation. |
+| `grade_max_attempts` | int | `8` | 1–30. Attempts per score before it is marked *not delivered* (exponential backoff from 15 s up to 1 h between attempts). |
+| `launches_per_minute_per_ip` | float | `120` | 1–100000. Login initiations, launches and LTI API calls per client address (when `rate_limit.enabled`). |
+| `allow_insecure_urls` | bool | `false` | Accepts `http://` platform URLs. **For local testing only.** |
+
+The tool's signing key is generated on first use and stored in the database sealed with a key derived from the master secret (`hardening` secret file); it needs no configuration. Changing the master secret makes the stored keys unreadable: rotate the key in the admin view afterwards and let the platforms refetch the JWKS.
+
+```yaml
+lti:
+  enabled: true
+  key_overlap: 336h
+```
+
 ## `rbac`
 
 | Key | Type | Default | Validation / notes |
 |---|---|---|---|
-| `grants` | map role → list | `{}` | Extra permissions per role on top of the built-in table ([SECURITY.md](SECURITY.md#rbac)). Only `template.publish` can be granted; roles must be `admin`, `presenter` or `analyst`. Anything else is a configuration error. |
+| `grants` | map role → list | `{}` | Extra permissions per role on top of the built-in table ([SECURITY.md](SECURITY.md#rbac)). Only `template.publish` and `catalogue.review` (approve items in the [content catalogue](USAGE.md#content-catalogue)) can be granted; roles must be `admin`, `presenter` or `analyst`. Anything else is a configuration error. |
 
 ```yaml
 rbac:
   grants:
-    presenter: [template.publish]   # presenters may publish to the organisation gallery
+    presenter: [template.publish, catalogue.review]   # presenters may publish templates and approve catalogue items
 ```
 ## `compliance`
 

@@ -37,6 +37,7 @@ func TestDurability_LogicModes(t *testing.T) {
 	// Exam mode and binding votes cannot be made fast.
 	if DurabilityOf(DurabilityFast, model.Settings{ParticipantAccess: model.AccessSSO}) != DurabilityDurable ||
 		DurabilityOf(DurabilityFast, model.Settings{DurableAnswers: true}) != DurabilityDurable ||
+		DurabilityOf(DurabilityFast, model.Settings{ParticipantAccess: model.AccessLTI}) != DurabilityDurable ||
 		DurabilityOf(DurabilityDurable, model.Settings{}) != DurabilityDurable {
 		t.Fatal("override")
 	}

@@ -10,7 +10,7 @@ type Policy struct {
 
 // Grantable lists the permissions the configuration may grant to roles
 // that do not have them by default.
-var Grantable = []Permission{PermTemplatePublish}
+var Grantable = []Permission{PermTemplatePublish, PermCatalogueReview}
 
 // IsGrantable reports whether p may be granted by configuration.
 func IsGrantable(p Permission) bool {

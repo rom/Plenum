@@ -24,6 +24,7 @@ export const routes: Route[] = [
   { name: 'moderate', pattern: '/moderate/:id' },
   { name: 'speaker', pattern: '/speaker/:id' },
   { name: 'analytics', pattern: '/analytics/:id' },
+  { name: 'catalogue', pattern: '/catalogue' },
   { name: 'admin', pattern: '/admin' },
   { name: 'account', pattern: '/account' },
   { name: 'reset', pattern: '/reset-password' },
@@ -31,6 +32,8 @@ export const routes: Route[] = [
   // Frameable views for integrations (CSP frame-ancestors from config).
   { name: 'embed', pattern: '/embed' },
   { name: 'join', pattern: '/embed/j/:code' },
+  // LMS launches (LTI 1.3): learner, instructor and deep linking views.
+  { name: 'lti', pattern: '/embed/lti' },
   { name: 'presentfrom', pattern: '/present-from' },
 ];
 
@@ -66,5 +69,5 @@ export function match(path: string, table: Route[] = routes): Match {
 
 /** Operator views require a signed-in user. */
 export function needsAuth(name: string): boolean {
-  return ['dashboard', 'edit', 'present', 'screen', 'results', 'analytics', 'admin', 'account', 'presentfrom', 'moderate', 'speaker'].includes(name);
+  return ['dashboard', 'catalogue', 'edit', 'present', 'screen', 'results', 'analytics', 'admin', 'account', 'presentfrom', 'moderate', 'speaker'].includes(name);
 }

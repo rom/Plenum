@@ -171,10 +171,12 @@ func (s *Server) participantID(r *http.Request, presID string, allowQuery bool) 
 	return s.verifyParticipant(tok, presID)
 }
 
+// verifyParticipant checks a participant token: an ordinary one, or one
+// issued to an LTI learner (see lti_launch.go).
 func (s *Server) verifyParticipant(tok, presID string) (string, bool) {
 	payload, err := s.partSigner.Verify(tok)
 	if err != nil {
-		return "", false
+		return s.verifyLTIParticipant(tok, presID)
 	}
 	pres, pid, ok := strings.Cut(payload, ":")
 	if !ok || pres != presID || !model.ValidID(pid) {
@@ -214,11 +216,20 @@ func (s *Server) handleJoin(w http.ResponseWriter, r *http.Request) {
 	if in.Token != "" {
 		pid, _ = s.verifyParticipant(in.Token, sess.ID())
 	}
-	// Exam mode (participant_access "sso"): the signed sign-in cookie is
-	// required and its pseudonym is the participant id.
-	pid, ok = s.ssoGate(w, r, sess.Presentation(), pid, false)
-	if !ok {
-		return
+	// LTI learners keep their LMS-derived token (and must have one when
+	// the presentation says participant_access "lti").
+	_, fromLTI := s.verifyLTIParticipant(in.Token, sess.ID())
+	if sess.Presentation().Settings.AccessLTIRequired() {
+		if !s.ltiGate(w, in.Token, sess.ID(), "") {
+			return
+		}
+	} else {
+		// Exam mode (participant_access "sso"): the signed sign-in cookie
+		// is required and its pseudonym is the participant id.
+		pid, ok = s.ssoGate(w, r, sess.Presentation(), pid, false)
+		if !ok {
+			return
+		}
 	}
 	pid, err := sess.Join(pid, model.NewID())
 	if err != nil {
@@ -231,8 +242,12 @@ func (s *Server) handleJoin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p := sess.Presentation()
+	signer := s.partSigner
+	if fromLTI {
+		signer = s.ltiPart
+	}
 	writeJSON(w, http.StatusOK, joinResponse{
-		Token: s.partSigner.Sign(p.ID + ":" + pid), Participant: pid, Code: p.Code, Title: p.Title,
+		Token: signer.Sign(p.ID + ":" + pid), Participant: pid, Code: p.Code, Title: p.Title,
 		Settings: live.PublicSettingsOf(p.Settings), Mine: mine,
 	})
 }

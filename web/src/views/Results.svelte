@@ -14,6 +14,9 @@
   import Icon from '../components/Icon.svelte';
   import TextThemes from '../components/TextThemes.svelte';
   import AIInsights from '../components/AIInsights.svelte';
+  import Breakdown from '../components/Breakdown.svelte';
+  import ReportBuilder from '../components/ReportBuilder.svelte';
+  import LtiGrades from '../components/LtiGrades.svelte';
   import { exportURL, mergedGroups, reportFormats } from '../lib/wordgroups';
 
   let props: { id: string } = $props();
@@ -85,6 +88,9 @@
       <button class="btn" disabled={busy} onclick={recap}>{t('dash.generate')}</button>
     </div>
     <AIInsights {id} optOut={!!p.settings.ai_opt_out} />
+    <Breakdown {id} />
+    <ReportBuilder {id} />
+    <LtiGrades {id} />
     <ol class="list">
       {#each data.slides as s, i (s.slide.id)}
         {#if isInteractive(s.slide.type) || s.slide.type === 'leaderboard'}

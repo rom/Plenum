@@ -176,7 +176,7 @@ func TestRBAC(t *testing.T) {
 			t.Errorf("%+v got %v", c, got)
 		}
 	}
-	if len(Permissions(RoleAdmin)) != 16 || len(Permissions(RoleAnalyst)) != 4 || Permissions("nobody") != nil {
+	if len(Permissions(RoleAdmin)) != 17 || len(Permissions(RoleAnalyst)) != 4 || Permissions("nobody") != nil {
 		t.Fatal("Permissions")
 	}
 }

@@ -7,6 +7,8 @@
   import { app, errorText, toast, uiTheme } from '../state/app.svelte';
   import { t } from '../state/i18n.svelte';
   import Icon from '../components/Icon.svelte';
+  import FollowUpDialog from '../components/FollowUpDialog.svelte';
+  import { remotePath, resultMessage, sendFollowUp, type FollowUpResult } from '../lib/followup';
 
   // Phone remote for a presenter: opened from the QR code in the presenter
   // console. Authorised only by the signed remote link, never by cookies.
@@ -95,6 +97,22 @@
     }
   }
 
+  // "Ask follow-up" (without AI suggestions on the phone), offered when the
+  // presenter behind the link may edit the presentation too.
+  let canFollowUp = $state(false);
+  let fuOpen = $state(false);
+  if (token) {
+    api
+      .get<{ allowed: boolean }>(remotePath, headers())
+      .then((r) => (canFollowUp = r.allowed === true))
+      .catch(() => {});
+  }
+  function followUpDone(r: FollowUpResult) {
+    if (r.live) accept(r.live);
+    const m = resultMessage(r);
+    toast(t(m.key, m.params), r.anchor === 'missing' || (r.replayed && r.index < 0) ? 'error' : 'ok');
+  }
+
   const st = $derived(frame?.state);
   const slide = $derived(frame?.slide);
   const ctl = $derived(remoteControls(slide, st));
@@ -163,6 +181,7 @@
       {/if}
       {#if ctl.reveal}<button class="btn" type="button" disabled={busy} onclick={() => act('reveal')}><Icon name="sparkles" />{t('present.reveal')}</button>{/if}
       {#if ctl.timer}<button class="btn" type="button" disabled={busy} onclick={() => act('restart_timer')}><Icon name="timer" />{t('present.restartTimer')}</button>{/if}
+      {#if canFollowUp}<button class="btn" type="button" disabled={busy} onclick={() => (fuOpen = true)}><Icon name="plus" />{t('followup.ask')}</button>{/if}
     </div>
 
     <section class="card" aria-labelledby="notes-h">
@@ -199,6 +218,15 @@
     {/if}
   {/if}
 </main>
+
+{#if canFollowUp}
+  <FollowUpDialog
+    bind:open={fuOpen}
+    current={slide && st ? { id: slide.id, index: st.slide_index, title: slide.title } : null}
+    send={(body) => sendFollowUp(api, remotePath, body, headers())}
+    oninserted={followUpDone}
+  />
+{/if}
 
 <style>
   .remote { min-height: 100dvh; background: var(--bg); color: var(--text); padding: max(0.8rem, env(safe-area-inset-top)) 1rem max(1.5rem, env(safe-area-inset-bottom)); display: grid; gap: 1rem; align-content: start; max-width: 640px; margin: 0 auto; }

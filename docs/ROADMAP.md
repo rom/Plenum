@@ -79,16 +79,38 @@ See [MVP.md](MVP.md).
 
 * ~~Q&A as a complete moderator tool: written replies, labels, assigning questions to speakers, merging duplicates, a moderator role, opening hours outside the live session and a follow-up list.~~ **Done:** public answers and private notes, labels with accessible colours, assignment with a speaker view, merging with distinct-voter counts and undo, the `moderator` share role with its own view, `qa_opens_at` / `qa_closes_at`, and a follow-up list exported as CSV, Excel and in the PDF report (see [USAGE.md](USAGE.md#moderating-qa-as-a-team) and [API.md](API.md#qa-moderation)).
 
+### Content catalogue
+
+* ~~A shared content catalogue for questions, slides, quiz sets and templates, with search and filters~~ **Done:** indexed full-text search and filters on all three databases, personal, unit and organisation scopes (see [USAGE](USAGE.md#content-catalogue)).
+* ~~Review and versions~~ **Done:** draft → review → approved → retired with an audited reviewer permission (`catalogue.review`), new draft versions for edits of approved items, provenance on slides with one-click updates, and an organisation switch for approved-only use.
+* ~~Question statistics~~ **Done:** share correct, time to answer, option distribution, discrimination index and quality flags, aggregates only and respecting the privacy minimum and retention.
+* ~~Random questions~~ **Done:** draws from a quiz set or by tags and difficulty at session start, recorded per session; per-participant question order in self-paced mode.
+* ~~Import and export~~ **Done:** YAML/JSON catalogue files and CSV with tags, difficulty and explanation.
+* Still open: versioned metadata (only content is versioned), statistics per session rather than per presentation, and a review queue with notifications.
+
+### Analysis and reporting
+
+* ~~"Break down by…" crosstabs~~ **Done:** choice questions by a single-choice or yes/no question (counts, row and column %), and scale, slider, number and NPS by group (distribution, mean, median); results page, presenter console, big screen on request, CSV/XLSX and reports; small-group suppression that resists differencing (see [THREATMODEL](THREATMODEL.md#breakdowns-and-differencing-attacks)).
+* ~~Question quality metrics~~ **Done:** response rate, funnel and drop-off, time to answer, quiz difficulty and discrimination, participation timeline and Q&A analytics per session. Comparing sessions already existed (analytics over time).
+* ~~Organisation usage dashboard~~ **Done:** sessions, participants and active presenters per unit over time, scoped for unit admins, with export.
+* ~~Report builder~~ **Done:** sections, sessions and format (PDF, PowerPoint, Excel, CSV, Markdown) with data tables, theme branding and saved report definitions.
+* Still open: tagged (PDF/UA) PDF reports; scheduled reports; breakdowns by a multi-select question or across several sessions (needs a differencing-safe design); time to answer measured from when a slide was shown, and the time to answer Q&A questions (needs new timestamps).
+
+### Presenting
+
+* ~~Ask a follow-up from the presenter console: insert an open-text or multiple choice question after the current slide and show it at once, with optional AI suggestions, safe with concurrent editors.~~ **Done:** an idempotent server-side insert that merges with co-editors' changes, live in the running session and on the phone remote, with reviewed AI suggestions (see [USAGE.md](USAGE.md#ask-a-follow-up) and [ARCHITECTURE.md](ARCHITECTURE.md#follow-up-inserts-from-the-console)).
+
+### Learning platforms
+
+* ~~LMS integration with LTI 1.3 (LTI Advantage)~~ **Done:** platform registration in the admin view and API (with presets and Dynamic Registration), tool keys with rotation and a JWKS, OIDC login and launch with full id_token validation and replay protection, teachers in the presenter with just-in-time accounts, learners as pseudonymous participants inside the course iframe, deep linking with a gradebook column, grade passback (AGS) with retries and a per-learner status, and an opt-in course roster (NRPS). See [INTEGRATIONS.md](INTEGRATIONS.md#lms-lti-13).
+* Still open: 1EdTech conformance certification (not started); the LTI client-side `postMessage` storage for browsers that block partitioned cookies (a new-window relogin is used instead); picking from the organisation template gallery in deep linking; LTI 1.1 and Submission Review.
+
 ### Releases and operations
 
 * ~~Signed releases, SBOMs, verifiable binaries, and upgrade and rollback procedures.~~ **Done:** reproducible static binaries for five platforms, cosign-signed checksums and image, SLSA provenance and SBOM attestations, SPDX and CycloneDX SBOMs ([RELEASES.md](RELEASES.md)); an upgrade and rollback guide for systemd, Docker, Helm and cluster mode, with migrations serialised across nodes ([UPGRADING.md](UPGRADING.md)).
 
 ### In progress
 
-* A content catalogue (question bank) for questions, slides, quizzes and templates, with review status, versions, per-question statistics and randomisation.
-* Analysis and reporting for moderators and administrators, including "Break down by…" with small-group suppression.
-* "Ask follow-up" from the presenter console, with reviewed AI suggestions.
-* LMS integration with LTI 1.3.
 * Integrations finished from the user's side: PowerPoint, Google Slides, signed-in Google import, Teams and Zoom set-up checks.
 * Rehearsal and demo mode with synthetic participants, kept out of real results.
 * Scheduled and recurring sessions.

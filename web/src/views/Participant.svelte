@@ -12,6 +12,7 @@
   import { loadFrame, saveFrame } from '../lib/framecache';
   import { isInteractive } from '../lib/slides';
   import { END_SURVEY, surveyPath } from '../lib/branching';
+  import { canShuffleQuestions, questionOrder } from '../lib/catalogue';
   import { teamById } from '../lib/teams';
   import { nextBoundary, qaCanAsk, qaStatus } from '../lib/qa';
   import { signInURL, ssoResult } from '../lib/org';
@@ -115,7 +116,7 @@
         phase = 'notfound';
         return;
       }
-      if (e instanceof ApiError && e.status === 403 && (e.code === 'sso_required' || e.code === 'sso_unavailable')) {
+      if (e instanceof ApiError && e.status === 403 && (e.code === 'sso_required' || e.code === 'sso_unavailable' || e.code === 'lti_required')) {
         access = await api.get<ParticipantAccessInfo>('/api/v1/access/' + encodeURIComponent(code)).catch(() => null);
         phase = 'signin';
         return;
@@ -473,10 +474,15 @@
   const queuedAnswers = $derived(queued.filter((a) => a.kind === 'respond' && !a.accepted).length);
   const allAudience = $derived(frame?.slides ?? []);
   /** The participant's way through a self-paced survey (skip logic), from their own answers. */
-  const audiencePath = $derived(surveyPath(allAudience, (id) => {
-    const s = allAudience.find((x) => x.id === id);
-    return s ? previousAnswer(s) : undefined;
-  }));
+  const audiencePath = $derived.by(() => {
+    const path = surveyPath(allAudience, (id) => {
+      const s = allAudience.find((x) => x.id === id);
+      return s ? previousAnswer(s) : undefined;
+    });
+    // Shuffled questions: each participant has their own order (never
+    // with skip logic, which depends on the order).
+    return settings?.shuffle_questions && canShuffleQuestions(allAudience) ? questionOrder(path, allAudience, store.get('pid:' + code) ?? '') : path;
+  });
   const audienceSlides = $derived(audiencePath.map((id) => allAudience.find((s) => s.id === id)!).filter(Boolean));
   const curAudience = $derived(audienceSlides[Math.min(audienceIndex, Math.max(0, audienceSlides.length - 1))]);
   function localNext(slideId: string): string {
@@ -612,8 +618,12 @@
     {:else if phase === 'signin'}
       <section class="state signin" aria-labelledby="signin-h">
         <div class="tick lock" aria-hidden="true"><Icon name="lock" size={40} /></div>
-        <h1 id="signin-h">{t('part.sso.title')}</h1>
+        <h1 id="signin-h">{access?.participant_access === 'lti' ? t('part.lti.title') : t('part.sso.title')}</h1>
         {#if access?.title}<p><strong>{access.title}</strong></p>{/if}
+        {#if access?.participant_access === 'lti'}
+          <p role="alert">{t('part.lti.required')}</p>
+          <p class="muted">{t('part.lti.help')}</p>
+        {:else}
         {#if ssoReturn === 'denied'}<p class="error-text" role="alert">{t('part.sso.denied')}</p>
         {:else if ssoReturn === 'failed'}<p class="error-text" role="alert">{t('part.sso.failed')}</p>{/if}
         {#if access && !access.available}
@@ -632,6 +642,7 @@
             {#if access?.privacy_url}<p><a href={access.privacy_url} target="_blank" rel="noopener noreferrer">{t('part.sso.privacy')}</a></p>{/if}
           </div>
           <a class="btn primary big" href={signInURL(code)}><Icon name="lock" size={20} />{t('part.sso.continue', { provider: access?.provider || 'SSO' })}</a>
+        {/if}
         {/if}
       </section>
     {:else if phase === 'error'}

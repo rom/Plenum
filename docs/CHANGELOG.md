@@ -10,6 +10,20 @@ All notable changes to Plenum are listed here. The format follows
 Work towards v0.2. Items are added here as each pull request is merged.
 
 ### Added
+- **Ask a follow-up from the presenter console (v0.7):** a small dialog creates an open-text or multiple choice question (2–8 options, several choices allowed or not, answers per participant), inserts it after the current slide and can show it at once with voting open, all without the editor:
+  - an atomic server-side "insert slide after X" (`POST /api/v1/presentations/{id}/live/followup`) that merges with concurrent editor changes instead of saving the whole deck; co-editors see the slide appear live and keep their unsaved edits; a moved current slide is followed, a deleted one puts the question last with a message
+  - idempotent per client request id (double clicks and retries insert once, also after a restart), routed to the owner node in cluster mode, and the running session takes the slide without restarting
+  - needs edit *and* present rights; moderators and viewers cannot insert (negative tests); the phone remote has the same action (`/api/v1/remote/followup`) when its presenter may edit
+  - **Suggest** proposes follow-ups from the current question's results (and Q&A if ticked) through the existing AI privacy rules (`ai/followups?slide=…&qa=1`); suggestions only prefill the form, and AI-assisted inserts are audited as such
+  - the user's own insert is an undo step in their editor; keyboard and screen-reader support with announcements; all five languages
+- **Learning platforms (LTI 1.3, v0.7):** Plenum is an LTI 1.3 tool for Moodle, Canvas, Brightspace, Blackboard and other platforms (not 1EdTech-certified):
+  - **Admin → LMS (LTI)** and `/api/v1/admin/lti/*`: the tool's URLs and JSON configuration (also as a Canvas developer key), platform registration with presets, dynamic registration links, signing keys with rotation (`/lti/jwks`, `/.well-known/jwks.json`)
+  - OIDC login and launch (`/lti/login`, `/lti/launch`) with signature, issuer, audience, `azp`, expiry, nonce, deployment, version and message-type checks, single-use state and nonce, a partitioned state cookie and a new-window relogin when it is blocked
+  - teachers open Plenum from the course with a just-in-time presenter account in the platform's unit (linking by e-mail only when allowed), bind a presentation and open the presenter in a new window; learners join inside the course under a stable pseudonym; new `participant_access: lti`
+  - deep linking returns a signed `ltiResourceLink` with a gradebook column
+  - grade passback (AGS) at the end of a session or with **Send grades to LMS**: correctness scores without the speed bonus, `PendingManual` for ungraded free text, retries with backoff, a per-learner status in the results; optional course roster (NRPS)
+  - minimal claims, names and e-mail addresses only with a per-platform opt-in, learner data erased with the results, audit of registrations, launches and grade delivery, rate limits; new `lti:` configuration keys
+  - migration 14 adds `lti_platforms`, `lti_keys`, `lti_once`, `lti_states`, `lti_accounts`, `lti_links` and `lti_learners`
 - **Q&A moderation (v0.7):** a complete moderator tool, during the event and after it:
   - written replies under questions: public answers participants see, or private notes for moderators
   - labels per presentation (fixed palette, each colour ≥ 4.5:1 contrast), assigning questions to a speaker or panelist, filters by label, assignee, status and follow-up, and a speaker view of "my questions" (`/speaker/{id}`)
@@ -174,15 +188,36 @@ Work towards v0.2. Items are added here as each pull request is merged.
 - **Upgrade and rollback guide** (v0.7): [UPGRADING.md](UPGRADING.md) covers backups (SQLite online and offline, `pg_dump`, `mysqldump`), how migrations behave, upgrades for systemd, Docker, Helm and cluster mode (mixed versions during a rolling upgrade), rollback and post-upgrade checks.
 - **`plenum version`** (v0.7) also prints the source commit, the build date (the commit time, `SOURCE_DATE_EPOCH`) and the Go toolchain; `-json` for scripts. The first line is unchanged.
 - **`plenum_build_info`** metric (v0.7) with `version`, `commit` and `goversion` labels, to see the versions of all nodes during a rolling upgrade.
+- **Content catalogue** (v0.7): reusable questions, slides, quiz sets and templates, see [USAGE](USAGE.md#content-catalogue):
+  - a **Catalogue** page (also from the dashboard) and an editor panel to search, preview, multi-select and insert items after the current slide; **Save to catalogue** on any slide, for a selection of quiz questions and for whole presentations
+  - full-text search over titles, options, explanations and tags with filters for kind, slide type, quiz kind, language, topic, objective, difficulty, status, scope, owner and tags, sorted by relevance, recency or use; indexed and paged the same way on SQLite, PostgreSQL and MySQL/MariaDB
+  - scopes **personal**, **unit** (unit admins publish) and **organisation** (`template.publish`), enforced on the server
+  - versions with a **draft → review → approved → retired** flow; the new grantable permission `catalogue.review` approves (administrators by default, unit admins for their units); every status change is audited; editing approved content makes a new draft version
+  - provenance on inserted slides and a one-click **update to the newer approved version** in the editor
+  - an administrator switch to allow only approved items in presentations
+  - per-question **statistics**: uses, answers, share correct, average time to answer (measured on the server), option distribution, discrimination index (top vs bottom 27 %) and flags (too easy, too hard, possibly ambiguous, low discrimination, small sample), aggregates only and withheld below `privacy.min_group_size`
+  - **random questions** drawn from a quiz set or by tags and difficulty when a session starts, fixed and recorded per session; **shuffled question order** per participant in self-paced presentations
+  - import and export as YAML or JSON (`plenum-catalogue` files, or one item per slide of any presentation), and CSV import with `tags`, `difficulty`, `topic` and `objective`
+  - new tables `catalogue_items`, `catalogue_versions`, `catalogue_terms`, `catalogue_usage`, `catalogue_draws` and `app_settings` (migration 12 for SQLite, PostgreSQL and MySQL/MariaDB)
+- **Break down by…** (v0.7), see [USAGE](USAGE.md#break-down-by):
+  - crosstabs of a choice, scale, slider, number or NPS question by a single-choice or yes/no question, per session, using each participant's final answer; counts, row and column percentages, or distribution, mean, median and NPS per group; *No answer* and answered-only-one counts
+  - results page (picker, table, grouped bar chart with legend and the table as its text alternative, CSV/XLSX), a compact version in the presenter console, and a snapshot on the big screen only after **Show on big screen** (audited)
+  - small groups are merged into *Other (small groups)*, which is grown until it cannot be recovered by subtraction; new `privacy.breakdown_min_group_size` (default 5) and per-presentation `settings.breakdown_min_group`, which can only raise it; one suppressed table for every output, see [THREATMODEL](THREATMODEL.md#breakdowns-and-differencing-attacks)
+- **Session insights** (v0.7) on the analytics page: response rate, funnel and drop-off per question, median time to answer, quiz difficulty and discrimination, a participation timeline and Q&A analytics, with CSV/XLSX export (audited)
+- **Report builder** (v0.7) on the results page: choose sections (summary, per-question results, breakdowns, quiz, Q&A, open-text themes, session insights, AI insights), sessions and a format (PDF, PowerPoint, Excel, CSV, Markdown), with a data table after every chart; save the choice as a named report definition per presentation (new table `report_definitions`, migration 13)
+- **Usage dashboard** (v0.7) under **Admin → Usage**: sessions, participants and active presenters per unit and day, week or month, aggregated only, scoped to a unit admin's units, with audited CSV/XLSX export
+- **PDF reports** declare their language (`/Lang`) and display their title; they are still not tagged PDFs
 
 ### Changed
 - **Builds** (v0.7): `make build`, the Dockerfile and the release builds clear the Go build ID and stamp the commit and its time, so a build no longer depends on when or where it ran. The Dockerfile takes `COMMIT` and `SOURCE_DATE_EPOCH` build arguments (`make docker` passes them).
+- **Organisation templates** (v0.7) are now content catalogue items (kind `template`, organisation scope, approved). Migration 12 moves the existing templates and drops `org_templates`; the gallery API and UI are unchanged.
 - **Framing** (v0.3): `server.frame_ancestors` now defaults to `'none'`. Only embed and integration pages can be framed, by `'self'` and the hosts in `integrations.frame_ancestors`. If you frame the whole app elsewhere, set `server.frame_ancestors` explicitly.
 - **Go version** (#4): Go 1.26.11 is now required. It fixes standard-library vulnerabilities in `net/http` and `crypto/x509` that the code reaches (GO-2026-6859, GO-2026-6809, GO-2026-6617 and others).
 - **Dependencies** (#7): `github.com/go-jose/go-jose/v4` updated (Dependabot).
 - **Answer latency** (v0.7): with the default `live.durability: durable`, answer requests wait for the database commit, about 10–15 ms more per answer in the load test. Set `live.durability: fast` for the old behaviour, which now says *sent*, not *saved*. SQLite runs with `synchronous=FULL` in durable mode.
 
 ### Fixed
+- **CSV import** (v0.7): the `explanation` column is now also read for plain choice quizzes, and tags may be separated by `;` or `,` as well as `|`.
 - **CI checkout** (#3, #6): repository checkout works with SHA-256 object IDs, and jobs that start after a PR is merged no longer fail at checkout.
 - **Lost answers after a crash** (v0.7): before, a crash could lose up to about 0.5 s of answers that phones had already shown as registered. After a restart, a session whose saved state is older than its stored answers now adopts the newer round instead of hiding them.
 - **Concurrent migrations** (v0.7): cluster nodes that start together against a PostgreSQL or MySQL/MariaDB database that needs migrating no longer fail with duplicate-object errors and restart. Migrations now run under a database lock (`pg_advisory_lock`, `GET_LOCK`), so one node applies them and the others wait.

@@ -523,3 +523,33 @@ func questionBlocks(qs []live.QuestionView, l Labels) []Block {
 	}
 	return []Block{b}
 }
+
+// AddDataTables puts a data table after every chart (bars or columns) of
+// the report's pages, so that every figure is also available as text
+// (screen readers, copying the numbers). Pages keep at most twice
+// MaxReportBlocks blocks.
+func AddDataTables(rep *Report) {
+	for i := range rep.Slides {
+		rs := &rep.Slides[i]
+		out := make([]Block, 0, 2*len(rs.Blocks))
+		for _, b := range rs.Blocks {
+			out = append(out, b)
+			if (b.Kind != KindBars && b.Kind != KindColumns) || len(b.Bars) == 0 {
+				continue
+			}
+			t := Block{Kind: KindTable, Head: []string{rep.L.Option, rep.L.Value}, More: b.More}
+			for _, x := range b.Bars {
+				t.Rows = append(t.Rows, []string{x.Label, x.Display})
+			}
+			if len(t.Rows) > MaxReportRows {
+				t.More += len(t.Rows) - MaxReportRows
+				t.Rows = t.Rows[:MaxReportRows]
+			}
+			out = append(out, t)
+		}
+		if len(out) > 2*MaxReportBlocks {
+			out = out[:2*MaxReportBlocks]
+		}
+		rs.Blocks = out
+	}
+}

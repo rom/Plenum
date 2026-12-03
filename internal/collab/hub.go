@@ -79,6 +79,10 @@ type Update struct {
 	Settings bool     `json:"settings"`
 	Order    bool     `json:"order"`
 	At       int64    `json:"at"`
+	// FollowUp is the id of a slide inserted from the presenter console
+	// ("Ask follow-up"); editors use it to announce the insertion and, for
+	// the user who made it, to offer it as an undo step.
+	FollowUp string `json:"followup,omitempty"`
 }
 
 // Frame is what subscribers receive: a complete snapshot, so a skipped

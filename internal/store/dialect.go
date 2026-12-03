@@ -255,4 +255,11 @@ var migrations = [][]string{
 	// Q&A moderation: replies, labels, assignment, follow-up status and
 	// merged duplicates (see qa.go).
 	qaModerationMigration,
+	// Content catalogue (migration 12): items, versions, search terms,
+	// provenance, random draws and runtime settings; moves org_templates.
+	catalogueMigration,
+	// Saved report definitions and usage indexes (migration 13).
+	reportsMigration,
+	// LMS integration with LTI 1.3 (migration 14, see lti.go).
+	ltiMigration,
 }

@@ -177,6 +177,12 @@ func (s *Store) DeletePresentation(ctx context.Context, id string) error {
 	if err := s.forgetCompliance(ctx, id); err != nil {
 		return err
 	}
+	if err := s.forgetCatalogueUse(ctx, id); err != nil {
+		return err
+	}
+	if err := s.deleteReportDefinitions(ctx, id); err != nil {
+		return err
+	}
 	return affected(s.exec(ctx, `DELETE FROM presentations WHERE id=?`, id))
 }
 
@@ -188,7 +194,7 @@ func (s *Store) DeleteResults(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	for _, t := range []string{"responses", "answer_keys", "text_entries", "qa_votes", "qa_replies", "qa_question_labels", "qa_questions", "participants", "presentation_sessions", "participant_sso"} {
+	for _, t := range []string{"responses", "answer_keys", "text_entries", "qa_votes", "qa_replies", "qa_question_labels", "qa_questions", "participants", "presentation_sessions", "participant_sso", "lti_learners"} {
 		if _, err := tx.ExecContext(ctx, s.d.rebind(`DELETE FROM `+t+` WHERE presentation_id=?`), id); err != nil {
 			tx.Rollback()
 			return err

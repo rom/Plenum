@@ -249,6 +249,9 @@ type PresenterFrame struct {
 	Video *VideoView `json:"video,omitempty"`
 	// Labels are the presentation's Q&A labels (moderators).
 	Labels []LabelView `json:"labels,omitempty"`
+	// Overlay is an aggregate the presenter explicitly shows on the big
+	// screen over the current slide (a breakdown).
+	Overlay *Overlay `json:"overlay,omitempty"`
 }
 
 // MaxQuestionsInFeed bounds Q&A items sent to participants.
@@ -370,6 +373,7 @@ func (s *Session) presenterFrame() *PresenterFrame {
 		}
 	}
 	f.HiddenSlides = s.hiddenIndexes()
+	f.Overlay = s.overlayView()
 	if len(s.reactions) > 0 {
 		f.Reactions = make(map[string]int, len(s.reactions))
 		for k, v := range s.reactions {
