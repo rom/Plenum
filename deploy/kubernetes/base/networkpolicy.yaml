@@ -1,0 +1,48 @@
+# Ingress: only the ingress controller (namespace ingress-nginx), Prometheus
+# (namespace monitoring) and other Plenum pods. Egress: DNS and other Plenum
+# pods; overlays add the database, bus, SMTP and IdP.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: plenum
+  labels:
+    app.kubernetes.io/name: plenum
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: plenum
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: plenum
+      ports:
+        - port: http
+          protocol: TCP
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: plenum
+      ports:
+        - port: 8080
+          protocol: TCP

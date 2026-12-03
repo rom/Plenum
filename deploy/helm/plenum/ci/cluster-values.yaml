@@ -1,0 +1,60 @@
+# CI: three replicas with PostgreSQL and Redis, everything optional turned on.
+replicaCount: 3
+publicURL: https://plenum.example.org
+trustedProxies: ["10.244.0.0/16"]
+database:
+  driver: postgres
+cluster:
+  bus:
+    kind: redis
+    url: redis://plenum-redis:6379/0
+rateLimit:
+  shared: true
+secrets:
+  secretKey: ci-only-secret-key-0123456789abcdefghijklmnopqrstuvwxyz
+  databaseDsn: postgres://plenum:ci@postgres:5432/plenum?sslmode=disable
+  busPassword: ci-redis-password
+  oidcClientSecret: ci-oidc-secret
+  smtpPassword: ci-smtp-password
+  metricsToken: ci-metrics-token
+config:
+  auth:
+    require_mfa_roles: [admin]
+    oidc:
+      enabled: true
+      issuer: https://login.example.org/realms/plenum
+      client_id: plenum
+      redirect_url: https://plenum.example.org/api/v1/auth/oidc/callback
+  mail:
+    host: smtp.example.org
+    username: plenum
+    from: plenum@example.org
+ingress:
+  enabled: true
+  tls:
+    - secretName: plenum-tls
+      hosts: [plenum.example.org]
+serviceMonitor:
+  enabled: true
+networkPolicy:
+  egress:
+    database:
+      to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: postgresql
+      ports: [5432]
+    bus:
+      to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: redis
+      ports: [6379]
+    smtp:
+      cidrs: ["192.0.2.25/32"]
+      ports: [587]
+    idp:
+      cidrs: ["198.51.100.0/24"]
+hardening:
+  landlock: required
+  seccomp: required

@@ -1,0 +1,27 @@
+# Plenum configuration for the kustomize base: a single node with SQLite on
+# the persistent volume. Non-secret settings only; secrets are files in the
+# "plenum" Secret, mounted at /etc/plenum/secrets (see ../README.md).
+server:
+  listen: :8080
+  public_url: https://plenum.example.org
+  shutdown_timeout: 15s
+  hsts: true
+  # The ingress controller's pod CIDR, so per-IP rate limits see the
+  # participant's address from X-Forwarded-For.
+  trusted_proxies: ["10.0.0.0/8"]
+database:
+  driver: sqlite
+  dsn: file:/var/lib/plenum/plenum.db
+auth:
+  cookie_secure: true
+  secret_key_file: /etc/plenum/secrets/secret-key
+hardening:
+  landlock: best_effort
+  seccomp: best_effort
+  no_new_privs: true
+  drop_capabilities: true
+  data_dir: /var/lib/plenum
+logging:
+  format: json
+metrics:
+  enabled: true

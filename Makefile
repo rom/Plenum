@@ -66,6 +66,12 @@ run: build ## Run the built binary with config/dev.yaml
 docker: ## Build the container image
 	docker build -f deploy/docker/Dockerfile --build-arg VERSION=$(VERSION) -t $(IMAGE) .
 
+k8s: build ## Validate the Helm chart and Kubernetes manifests (needs helm, kubeconform, kustomize)
+	PLENUM=$(BIN)/plenum scripts/k8s-validate.sh
+
+seccomp-profile: ## Regenerate the Kubernetes seccomp profile from the systemd unit's filter
+	python3 -I deploy/kubernetes/seccomp/generate.py
+
 selinux: ## Build the SELinux policy module (deploy/selinux/plenum.pp)
 	$(MAKE) -C deploy/selinux
 
@@ -74,4 +80,4 @@ clean: ## Remove build outputs (bin/, coverage files, SELinux build dir)
 	rm -f coverage.out coverage.html deploy/selinux/plenum.pp
 	rm -f $(BIN)/plenum $(BIN)/plenum-loadtest
 
-.PHONY: help web build all test test-race test-web cover fuzz lint integrations config-check loadtest dev run docker selinux clean
+.PHONY: help web build all test test-race test-web cover fuzz lint integrations config-check loadtest dev run docker k8s seccomp-profile selinux clean

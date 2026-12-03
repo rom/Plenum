@@ -1,0 +1,40 @@
+# Plenum configuration for three nodes with PostgreSQL and Redis. Secrets
+# are files in the "plenum" Secret (secret-key, database-dsn, bus-password).
+server:
+  listen: :8080
+  public_url: https://plenum.example.org
+  shutdown_timeout: 15s
+  hsts: true
+  trusted_proxies: ["10.0.0.0/8"]
+database:
+  driver: postgres
+  dsn_file: /etc/plenum/secrets/database-dsn
+  max_open_conns: 25
+  max_idle_conns: 10
+auth:
+  cookie_secure: true
+  # Every node must sign and verify with the same key.
+  secret_key_file: /etc/plenum/secrets/secret-key
+cluster:
+  enabled: true
+  node_id: ${POD_NAME}
+  # IPv6-only clusters: http://[${POD_IP}]:8080
+  advertise_url: http://${POD_IP}:8080
+  lease_ttl: 15s
+  bus:
+    kind: redis
+    url: redis://redis:6379/0
+    password_file: /etc/plenum/secrets/bus-password
+rate_limit:
+  # Token buckets in Redis (cluster.bus), shared by all nodes.
+  shared: true
+hardening:
+  landlock: best_effort
+  seccomp: best_effort
+  no_new_privs: true
+  drop_capabilities: true
+  data_dir: /var/lib/plenum
+logging:
+  format: json
+metrics:
+  enabled: true

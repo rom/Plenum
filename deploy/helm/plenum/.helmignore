@@ -1,0 +1,11 @@
+.DS_Store
+.git/
+*.swp
+*.bak
+*.tmp
+*.orig
+*~
+.idea/
+.vscode/
+# Test values used by CI (helm lint/template); not part of the package.
+ci/

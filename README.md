@@ -105,6 +105,7 @@ Create a presentation (it starts with a question ready to edit) and click **Pres
 |---|---|
 | [USAGE.md](docs/USAGE.md) | Getting started, presenting, question types, export, admin, CLI |
 | [CONFIG.md](docs/CONFIG.md) | Every configuration key; sample files in [`config/`](config) |
+| [KUBERNETES.md](docs/KUBERNETES.md) | Helm chart, kustomize manifests, seccomp and AppArmor profiles for Kubernetes |
 | [API.md](docs/API.md) | HTTP API and realtime protocol |
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Components, data flow, persistence, scaling |
 | [ASR.md](docs/ASR.md) | Architecturally significant requirements |
@@ -118,7 +119,7 @@ Create a presentation (it starts with a question ready to edit) and click **Pres
 | [INTEGRATIONS.md](docs/INTEGRATIONS.md) | PowerPoint, Google Slides, Teams and Zoom setup |
 | [CHANGELOG.md](docs/CHANGELOG.md) | What changed in each release |
 
-Examples of use (all-hands, classroom, workshop, remote meeting, quiz, survey, town hall and 17 style templates) are in [`examples/`](examples). Deployment files (systemd, AppArmor, SELinux, Docker) are in [`deploy/`](deploy).
+Examples of use (all-hands, classroom, workshop, remote meeting, quiz, survey, town hall and 17 style templates) are in [`examples/`](examples). Deployment files (systemd, AppArmor, SELinux, Docker, Helm chart and Kubernetes manifests) are in [`deploy/`](deploy).
 
 ## Status
 

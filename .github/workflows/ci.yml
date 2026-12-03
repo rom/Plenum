@@ -253,6 +253,65 @@ jobs:
           tags: plenum:ci
           build-args: VERSION=${{ github.sha }}
 
+  kubernetes:
+    name: Kubernetes manifests
+    runs-on: ubuntu-latest
+    env:
+      HELM_VERSION: v3.16.4
+      HELM_SHA256: fc307327959aa38ed8f9f7e66d45492bb022a66c3e5da6063958254b9767d179
+      KUBECONFORM_VERSION: v0.6.7
+      KUBECONFORM_SHA256: 95f14e87aa28c09d5941f11bd024c1d02fdc0303ccaa23f61cef67bc92619d73
+      KUSTOMIZE_VERSION: v5.5.0
+      KUSTOMIZE_SHA256: 6703a3a70a0c47cf0b37694030b54f1175a9dfeb17b3818b623ed58b9dbc2a77
+    steps:
+      # This repository uses SHA-256 object IDs. actions/checkout initialises a
+      # SHA-1 repository and then fails to fetch ("couldn't find remote ref"),
+      # so clone with plain git, which detects the object format.
+      - name: Checkout (SHA-256 repository)
+        shell: bash
+        working-directory: .
+        env:
+          TOKEN: ${{ github.token }}
+          REF: ${{ github.ref }}
+          SHA: ${{ github.sha }}
+        run: |
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')"
+          git -c http.extraheader="$auth" clone --quiet --no-checkout --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" .
+          if ! git -c http.extraheader="$auth" fetch --quiet --depth 1 origin "$SHA" 2>/dev/null; then
+            git -c http.extraheader="$auth" fetch --quiet --depth 1 origin "$REF"
+          fi
+          git checkout --quiet --detach FETCH_HEAD
+          git log -1 --format='checked out %H (%s)'
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Install helm, kubeconform and kustomize (pinned, checksum-verified)
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/bin" && cd "$RUNNER_TEMP"
+          fetch() { curl -fsSL --retry 3 -o "$1" "$2" && echo "$3  $1" | sha256sum -c -; }
+          fetch helm.tgz "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz" "$HELM_SHA256"
+          tar -xzf helm.tgz --strip-components=1 -C bin linux-amd64/helm
+          fetch kubeconform.tgz "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" "$KUBECONFORM_SHA256"
+          tar -xzf kubeconform.tgz -C bin kubeconform
+          fetch kustomize.tgz "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2F${KUSTOMIZE_VERSION}/kustomize_${KUSTOMIZE_VERSION}_linux_amd64.tar.gz" "$KUSTOMIZE_SHA256"
+          tar -xzf kustomize.tgz -C bin kustomize
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Seccomp profile tests (allow-list vs. sandbox deny-list)
+        run: go test -count=1 -run SeccompProfile ./internal/harden/
+      - name: AppArmor profile parses
+        run: |
+          if command -v apparmor_parser >/dev/null; then
+            sudo apparmor_parser -Q -K deploy/kubernetes/apparmor/plenum
+            echo "deploy/kubernetes/apparmor/plenum parses"
+          else
+            echo "apparmor_parser not installed on this runner: skipped"
+          fi
+      - name: Lint, render and validate (helm lint, helm template, kustomize, kubeconform -strict, plenum config check)
+        run: |
+          CGO_ENABLED=0 go build -o "$RUNNER_TEMP/plenum" ./cmd/plenum
+          PLENUM="$RUNNER_TEMP/plenum" scripts/k8s-validate.sh
+
   security:
     name: govulncheck
     runs-on: ubuntu-latest
