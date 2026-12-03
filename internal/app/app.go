@@ -25,6 +25,7 @@ import (
 	integrationsrc "github.com/rom/plenum/integrations"
 	"github.com/rom/plenum/internal/auditchain"
 	"github.com/rom/plenum/internal/auth"
+	"github.com/rom/plenum/internal/cluster/bus"
 	"github.com/rom/plenum/internal/config"
 	"github.com/rom/plenum/internal/harden"
 	"github.com/rom/plenum/internal/live"
@@ -255,6 +256,8 @@ type Runtime struct {
 	Server  *server.Server
 	Log     *slog.Logger
 	Version string
+	// Bus connects the nodes in cluster mode (nil on a single node).
+	Bus bus.Bus
 }
 
 // Build wires all components from a configuration.
@@ -285,26 +288,55 @@ func Build(ctx context.Context, cfg *config.Config, version string, logOut io.Wr
 		return nil, err
 	}
 	filter := moderation.New(cfg.Moderation.ExtraWords, cfg.Moderation.AllowWords)
+	var (
+		cl *live.ClusterConfig
+		bs bus.Bus
+	)
+	if c := cfg.Cluster; c.Enabled {
+		bs, err = bus.Open(bus.Options{Kind: c.Bus.Kind, URL: c.Bus.URL, Username: c.Bus.Username, Password: c.Bus.Password,
+			CAFile: c.Bus.CAFile, Name: "plenum-" + c.NodeID})
+		if err != nil {
+			st.Close()
+			return nil, fmt.Errorf("cluster.bus: %w", err)
+		}
+		if err := bus.WaitHealthy(bs, 10*time.Second); err != nil {
+			log.Warn("cluster bus not reachable yet; readiness stays down until it is", "err", err)
+		}
+		cl = &live.ClusterConfig{NodeID: c.NodeID, Addr: c.AdvertiseURL, LeaseTTL: c.LeaseTTL, Leases: st, Bus: bs,
+			Key: bus.DeriveKey(secret)}
+		log.Info("cluster mode", "node", c.NodeID, "advertise_url", c.AdvertiseURL, "bus", c.Bus.Kind, "lease_ttl", c.LeaseTTL.String())
+	}
 	lm := live.NewManager(live.Config{
 		BroadcastInterval: cfg.Live.BroadcastInterval, HeartbeatInterval: cfg.Live.HeartbeatInterval,
 		PersistInterval: cfg.Live.PersistInterval, IdleUnloadAfter: cfg.Live.IdleUnloadAfter,
 		MaxParticipants: cfg.Live.MaxParticipants, MaxOpenTextPerSlide: cfg.Live.MaxOpenTextPerSlide,
 		MaxQuestionsPerSession: cfg.Live.MaxQuestionsPerSession, ProfanityMode: moderation.Mode(cfg.Moderation.ProfanityFilter),
+		Cluster: cl,
 	}, st, filter, log)
 	srv := server.New(server.Deps{Config: cfg, Store: st, Live: lm, Log: log, Secret: secret, Web: web.FS(), Templates: tpls, Version: version,
 		Integrations: integrationsrc.FS(), AuditKey: auditKey})
-	if err := srv.SSOError(); err != nil {
+	err = srv.SSOError()
+	if err == nil {
+		err = srv.ClusterError()
+	}
+	if err != nil {
 		lm.Close()
+		if bs != nil {
+			bs.Close()
+		}
 		st.Close()
 		return nil, err
 	}
-	return &Runtime{Config: cfg, Store: st, Live: lm, Server: srv, Log: log, Version: version}, nil
+	return &Runtime{Config: cfg, Store: st, Live: lm, Server: srv, Log: log, Version: version, Bus: bs}, nil
 }
 
 // Close releases resources (flushing pending writes first).
 func (rt *Runtime) Close() {
 	rt.Server.FlushMail(10 * time.Second)
 	rt.Live.Close()
+	if rt.Bus != nil {
+		rt.Bus.Close()
+	}
 	rt.Store.Close()
 }
 
@@ -389,7 +421,8 @@ func Serve(ctx context.Context, rt *Runtime, ln net.Listener) error {
 
 	errc := make(chan error, 1)
 	go func() { errc <- hs.Serve(ln) }()
-	rt.Log.Info("plenum listening", "addr", ln.Addr().String(), "public_url", cfg.Server.PublicURL, "version", rt.Version, "database", cfg.Database.Driver)
+	rt.Log.Info("plenum listening", "addr", ln.Addr().String(), "public_url", cfg.Server.PublicURL, "version", rt.Version,
+		"database", cfg.Database.Driver, "cluster", cfg.Cluster.Enabled, "node", cfg.Cluster.NodeID)
 	sdNotify("READY=1")
 	select {
 	case err := <-errc:
@@ -398,6 +431,9 @@ func Serve(ctx context.Context, rt *Runtime, ln net.Listener) error {
 	}
 	sdNotify("STOPPING=1")
 	rt.Log.Info("shutting down")
+	// Cluster mode: hand sessions over first (save, release leases, close
+	// streams without "bye") so clients reconnect to other nodes at once.
+	rt.Live.Drain()
 	cancelBase() // ends realtime streams so Shutdown can complete
 	sctx, cancel := context.WithTimeout(context.Background(), cfg.Server.ShutdownTimeout)
 	defer cancel()

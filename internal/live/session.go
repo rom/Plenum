@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"sort"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/rom/plenum/internal/model"
@@ -102,11 +103,48 @@ type Subscriber struct {
 	C        chan []byte
 	audience Audience
 	closed   bool
+	reason   CloseReason
+}
+
+// CloseReason says why a subscriber's channel was closed.
+type CloseReason int
+
+// Close reasons.
+const (
+	// CloseEnded: the session ended (presentation deleted, or the node
+	// stopped in single-node mode): clients are told "bye".
+	CloseEnded CloseReason = iota
+	// CloseRestart: the session moves to another node (cluster shutdown,
+	// lease lost, owner gone): clients reconnect without "bye".
+	CloseRestart
+)
+
+// Reason is valid once C is closed.
+func (sub *Subscriber) Reason() CloseReason { return sub.reason }
+
+// close closes C once with a reason. Callers serialise access.
+func (sub *Subscriber) close(r CloseReason) {
+	if !sub.closed {
+		sub.closed = true
+		sub.reason = r
+		close(sub.C)
+	}
+}
+
+// FrameSource delivers frames: a local Session, or a Relay of the frames
+// of a session that runs on another node (cluster mode).
+type FrameSource interface {
+	Subscribe(a Audience) *Subscriber
+	Unsubscribe(sub *Subscriber)
 }
 
 // Session is the live state of one presentation.
 type Session struct {
 	m *Manager
+
+	// saveMu orders state saves, so an older snapshot never overwrites a
+	// newer one (other nodes read the saved state, e.g. link keys).
+	saveMu sync.Mutex
 
 	mu           sync.Mutex
 	pres         *model.Presentation
@@ -125,6 +163,14 @@ type Session struct {
 	discarded    bool
 	idem         idemCache
 	teamSize     map[string]int
+
+	// Cluster mode (see cluster.go). leaseUntil is the local fencing
+	// deadline (Unix ns): no state is persisted and no request served
+	// after it unless a renewal moves it.
+	leaseUntil atomic.Int64
+	acquiredAt time.Time
+	remote     map[string]*remoteInterest
+	remoteOn   int // participants streaming through other nodes
 }
 
 func newSession(m *Manager, p *model.Presentation) *Session {
@@ -263,14 +309,11 @@ func (s *Session) Unsubscribe(sub *Subscriber) {
 	s.m.subscribers.Add(-1)
 }
 
-func (s *Session) closeSubscribers() {
+func (s *Session) closeSubscribers(r CloseReason) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for sub := range s.subs {
-		if !sub.closed {
-			sub.closed = true
-			close(sub.C)
-		}
+		sub.close(r)
 		delete(s.subs, sub)
 		s.m.subscribers.Add(-1)
 	}
@@ -298,13 +341,21 @@ func (s *Session) deliver(sub *Subscriber, frame []byte) {
 }
 
 // tick broadcasts a new snapshot if anything changed.
+//
+// In cluster mode the frames of audiences that other nodes relay are also
+// published on the bus (still one serialization per audience).
 func (s *Session) tick() {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	s.autoReveal()
 	s.autoExpire()
-	if s.version == s.sentVersion || len(s.subs) == 0 {
+	var remote [3]bool
+	anyRemote := false
+	if len(s.remote) > 0 {
+		remote, anyRemote = s.remoteAudiences()
+	}
+	if s.version == s.sentVersion || (len(s.subs) == 0 && !anyRemote) {
 		s.sentVersion = s.version
+		s.mu.Unlock()
 		return
 	}
 	s.sentVersion = s.version
@@ -315,10 +366,22 @@ func (s *Session) tick() {
 		}
 		s.deliver(sub, frames[sub.audience])
 	}
+	for a, on := range remote {
+		if on && frames[a] == nil {
+			frames[a] = s.frame(Audience(a))
+		}
+	}
 	for k := range s.reactions {
 		delete(s.reactions, k)
 	}
 	s.m.broadcasts.Add(1)
+	id := s.pres.ID
+	s.mu.Unlock()
+	for a, on := range remote {
+		if on {
+			s.m.cl.publishFrame(id, Audience(a), frames[a])
+		}
+	}
 }
 
 var heartbeatFrame = []byte(`{"type":"ping"}`)
@@ -350,6 +413,11 @@ func (s *Session) autoReveal() {
 }
 
 func (s *Session) persistState(force bool) {
+	if s.m.cl != nil && !s.leaseValid() {
+		return // fenced: the lease may belong to another node by now
+	}
+	s.saveMu.Lock()
+	defer s.saveMu.Unlock()
 	s.mu.Lock()
 	if (!s.stateDirty && !force) || s.discarded {
 		s.mu.Unlock()

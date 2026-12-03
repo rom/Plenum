@@ -403,8 +403,19 @@ Audit entries are kept for `privacy.audit_retention_days` (default 365). Admins 
 ## Secrets
 
 * **`auth.secret_key`:** signs participant tokens and the OIDC and SAML state cookies, with purpose-separated derived keys. Supply it via `secret_key_file` or `${ENV}`; otherwise a random key is generated in `data_dir/secret.key` with mode 0600, created with `O_EXCL`.
-* **Other secrets:** the database DSN, OIDC client secret, bootstrap password, metrics token, SMTP password, AI provider API keys and SCIM tokens all support `*_file` (the SAML SP key is always a file), which fits systemd `LoadCredential=` and container secrets.
+* **Other secrets:** the database DSN, OIDC client secret, bootstrap password, metrics token, SMTP password, cluster bus password, AI provider API keys and SCIM tokens all support `*_file` (the SAML SP key is always a file), which fits systemd `LoadCredential=` and container secrets.
 * **Redaction:** `plenum config print` and the admin overview redact secrets. Request logs contain only the path, never query strings (which may carry participant tokens), bodies or cookies.
+
+## Inter-node trust
+
+Only relevant with `cluster.enabled` ([ARCHITECTURE.md](ARCHITECTURE.md#scale-out)).
+
+* **One trust domain.** All nodes share the database and `auth.secret_key`; a node is as trusted as any other. Separate keys are derived from the secret for bus messages and for forwarded requests, so neither can be confused with session or link signatures.
+* **Forwarded requests.** A node proxies a request to the owner with `X-Plenum-Forwarded: v1:<node>:<time>:<mac>` and `X-Plenum-Client-Ip`. The HMAC-SHA256 covers the node, time, method, path and client IP. Every node removes both headers from every incoming request and puts them back only when the signature is valid, from another node id, and at most 30 s old (`plenum_cluster_forward_rejected_total` counts the rest). A client therefore cannot spoof its IP, skip the API rate limit or make a node forward in a loop; a forwarded request is never forwarded again. The owner still runs the full authentication (session cookie, CSRF, participant token): forwarding adds no authority.
+* **Streams relayed by edge nodes** are authorised on the edge with the same checks as on the owner (participant tokens, operator session and permission, remote and embed link keys read from the persisted live state, which is saved before a revoke returns).
+* **The bus carries no authority.** Messages are signed (HMAC-SHA256 over subject and body, keyed from the secret), at most 60 s old, and a node ignores its own. Someone who can publish on Redis or NATS but lacks the secret can at most cause denial of service. Messages are **not encrypted**: frames contain what participants see. Use `rediss://` or `tls://` and bus credentials when the network between nodes is not trusted, and do not expose the bus.
+* **Node-to-node HTTP** uses the `advertise_url`; prefer a private network. With `https`, `cluster.ca_file` pins the CA. Proxied requests ignore `HTTP(S)_PROXY`.
+* **Leases and fencing** keep one writer per session: a node that cannot renew its lease stops serving the session before the lease can expire for others. Node clocks must be synchronised.
 
 ## Privacy and GDPR
 

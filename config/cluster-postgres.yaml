@@ -1,0 +1,50 @@
+# Several Plenum nodes behind one load balancer, sharing PostgreSQL and a
+# Redis (or NATS) bus. Every node uses this file; only node_id and
+# advertise_url differ (set them per node through the environment).
+# See docs/ARCHITECTURE.md "Scale-out".
+server:
+  listen: 0.0.0.0:8080
+  public_url: ${PLENUM_PUBLIC_URL:-https://plenum.example.org}
+  # The load balancer's addresses, so client IPs are taken from it.
+  trusted_proxies: ["10.0.0.0/8"]
+  hsts: true
+  max_streams: 30000
+database:
+  driver: postgres
+  dsn: ${PLENUM_DATABASE_DSN:-postgres://plenum@db.internal:5432/plenum?sslmode=verify-full}
+  max_open_conns: 25
+  max_idle_conns: 10
+auth:
+  cookie_secure: true
+  require_mfa_roles: [admin]
+  # Required in cluster mode and identical on every node: it signs
+  # sessions and links, and keys the inter-node signatures.
+  # Prefer secret_key_file: /run/credentials/plenum.service/secret_key
+  secret_key: ${PLENUM_SECRET_KEY:-replace-me-with-at-least-32-random-bytes}
+cluster:
+  enabled: true
+  # Unique per node; defaults to the host name.
+  node_id: ${PLENUM_NODE_ID:-node-1}
+  # How the other nodes reach this one directly (not the load balancer).
+  advertise_url: ${PLENUM_ADVERTISE_URL:-http://10.0.3.7:8080}
+  lease_ttl: 15s
+  bus:
+    kind: redis
+    url: ${PLENUM_BUS_URL:-redis://redis.internal:6379/0}
+    # password_file: /run/credentials/plenum.service/redis_password
+    # For NATS instead:
+    #   kind: nats
+    #   url: nats://nats.internal:4222
+privacy:
+  retention_days: 180
+  data_region: EU
+hardening:
+  data_dir: /var/lib/plenum
+  landlock: best_effort
+  seccomp: best_effort
+logging:
+  level: info
+  format: json
+metrics:
+  enabled: true
+  token: ${PLENUM_METRICS_TOKEN:-}

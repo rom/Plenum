@@ -35,7 +35,8 @@ const (
 
 type embedCtx struct {
 	pres *model.Presentation
-	sess *live.Session
+	sess *live.Session // nil when src relays another node's session
+	src  live.FrameSource
 }
 
 type embedLink struct {
@@ -71,33 +72,49 @@ func (s *Server) parseEmbed(tok string) (remoteClaims, bool) {
 	return c, true
 }
 
-func (s *Server) verifyEmbed(ctx context.Context, tok string) (*embedCtx, bool) {
+func (s *Server) verifyEmbed(ctx context.Context, tok string, relay bool) (*embedCtx, bool, error) {
 	c, ok := s.parseEmbed(tok)
 	if !ok {
-		return nil, false
+		return nil, false, nil
 	}
 	u, err := s.store.GetUser(ctx, c.userID)
 	if err != nil || u.Disabled {
-		return nil, false
+		return nil, false, nil
 	}
 	p, err := s.store.GetPresentation(ctx, c.presID)
 	if err != nil || p.Archived {
-		return nil, false
+		return nil, false, nil
 	}
 	sub, err := s.subjectFor(ctx, u, p)
 	if err != nil || !auth.Allowed(sub, auth.ActPresent) {
-		return nil, false
+		return nil, false, nil
 	}
 	sess, err := s.live.Get(ctx, p.ID)
-	if err != nil || !sess.CheckEmbedKey(c.key) {
-		return nil, false
+	if err != nil {
+		src, retry := s.relayFor(ctx, p.ID, err, relay, func(st live.State) bool { return keyMatches(st.EmbedKey, c.key) })
+		if src == nil {
+			return nil, false, retry
+		}
+		return &embedCtx{pres: p, src: src}, true, nil
 	}
-	return &embedCtx{pres: p, sess: sess}, true
+	if !sess.CheckEmbedKey(c.key) {
+		return nil, false, nil
+	}
+	return &embedCtx{pres: p, sess: sess, src: sess}, true, nil
 }
 
 // withEmbed authenticates embed requests. Embed links are read-only, so
 // only GET handlers use it.
 func (s *Server) withEmbed(h func(http.ResponseWriter, *http.Request, *embedCtx)) http.HandlerFunc {
+	return s.embedAuth(h, false)
+}
+
+// withEmbedStream authenticates embed streams, which other nodes relay.
+func (s *Server) withEmbedStream(h func(http.ResponseWriter, *http.Request, *embedCtx)) http.HandlerFunc {
+	return s.embedAuth(h, true)
+}
+
+func (s *Server) embedAuth(h func(http.ResponseWriter, *http.Request, *embedCtx), relay bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !s.cfg.Integrations.Embed.Enabled {
 			writeErr(w, http.StatusNotFound, "not_found", "embedding is disabled")
@@ -107,7 +124,11 @@ func (s *Server) withEmbed(h func(http.ResponseWriter, *http.Request, *embedCtx)
 		if tok == "" {
 			tok = r.URL.Query().Get("t")
 		}
-		ec, ok := s.verifyEmbed(r.Context(), tok)
+		ec, ok, retry := s.verifyEmbed(r.Context(), tok, relay)
+		if retry != nil {
+			s.fail(w, r, retry)
+			return
+		}
 		if !ok {
 			writeErr(w, http.StatusUnauthorized, "embed_invalid", "this embed link has expired or was revoked")
 			return
@@ -161,11 +182,11 @@ func (s *Server) handleEmbedState(w http.ResponseWriter, r *http.Request, ec *em
 }
 
 func (s *Server) handleEmbedStream(w http.ResponseWriter, r *http.Request, ec *embedCtx) {
-	s.stream(w, r, ec.sess, live.AudienceScreen)
+	s.stream(w, r, ec.src, live.AudienceScreen)
 }
 
 func (s *Server) handleEmbedWS(w http.ResponseWriter, r *http.Request, ec *embedCtx) {
-	s.wsStream(w, r, ec.sess, live.AudienceScreen)
+	s.wsStream(w, r, ec.src, live.AudienceScreen)
 }
 
 // handleRemoteSlides lists the slides (index, id, title) for a remote link,

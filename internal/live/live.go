@@ -47,6 +47,8 @@ type Config struct {
 	// MaxIdempotencyKeys bounds the client action keys remembered per
 	// session (default DefaultIdempotencyKeys).
 	MaxIdempotencyKeys int
+	// Cluster enables scale-out (nil: single node, see cluster.go).
+	Cluster *ClusterConfig
 }
 
 // Errors returned to participants. Their messages are safe to show.
@@ -78,6 +80,9 @@ type Manager struct {
 	mu       sync.Mutex
 	sessions map[string]*Session
 	loading  map[string]*loadCall
+	relays   map[string]*Relay // cluster mode: sessions owned elsewhere
+
+	cl *cluster // nil on a single node
 
 	stop    chan struct{}
 	done    chan struct{}
@@ -106,10 +111,13 @@ func NewManager(cfg Config, st Store, filter *moderation.Filter, log *slog.Logge
 	}
 	m := &Manager{
 		cfg: cfg, store: st, filter: filter, log: log, now: time.Now,
-		sessions: map[string]*Session{}, loading: map[string]*loadCall{},
+		sessions: map[string]*Session{}, loading: map[string]*loadCall{}, relays: map[string]*Relay{},
 		stop: make(chan struct{}), done: make(chan struct{}),
 	}
 	m.w = newWriter(st.Apply, cfg.QueueCapacity, minDur(cfg.PersistInterval, 500*time.Millisecond), 1000, log)
+	if cfg.Cluster != nil {
+		m.cl = newCluster(m, *cfg.Cluster)
+	}
 	go m.loop()
 	return m
 }
@@ -122,21 +130,42 @@ func minDur(a, b time.Duration) time.Duration {
 }
 
 // Close stops the ticker, persists all state and flushes queued writes.
-func (m *Manager) Close() {
+// In cluster mode it first drains (see Drain).
+func (m *Manager) Close() { m.shutdown(true) }
+
+// Halt stops the engine the way a crash would in cluster mode: nothing is
+// persisted and no lease is released, so other nodes take over only after
+// the lease TTL. Streams are closed without "bye". For tests.
+func (m *Manager) Halt() { m.shutdown(false) }
+
+func (m *Manager) shutdown(graceful bool) {
+	if m.cl != nil && graceful {
+		m.Drain()
+	}
 	if m.stopped.Swap(true) {
 		return
 	}
 	close(m.stop)
 	<-m.done
+	reason := CloseEnded
+	if m.cl != nil {
+		reason = CloseRestart
+		m.cl.close(graceful)
+	}
 	m.mu.Lock()
 	sessions := make([]*Session, 0, len(m.sessions))
 	for _, s := range m.sessions {
 		sessions = append(sessions, s)
 	}
+	if !graceful {
+		m.sessions = map[string]*Session{}
+	}
 	m.mu.Unlock()
 	for _, s := range sessions {
-		s.persistState(true)
-		s.closeSubscribers()
+		if graceful {
+			s.persistState(true)
+		}
+		s.closeSubscribers(reason)
 	}
 	m.w.close()
 }
@@ -146,10 +175,18 @@ func (m *Manager) Flush() { m.w.Flush() }
 
 // Get returns the session of a presentation, loading it if necessary.
 // Concurrent callers for the same presentation share one load.
+//
+// In cluster mode loading first acquires the presentation's lease; when
+// another live node holds it, Get returns *OwnedElsewhere. A loaded
+// session whose lease could not be renewed in time answers ErrBusy (the
+// client retries) rather than serve state another node may own by now.
 func (m *Manager) Get(ctx context.Context, presentationID string) (*Session, error) {
 	m.mu.Lock()
 	if s, ok := m.sessions[presentationID]; ok {
 		m.mu.Unlock()
+		if m.cl != nil && !s.leaseValid() {
+			return nil, ErrBusy
+		}
 		return s, nil
 	}
 	if c, ok := m.loading[presentationID]; ok {
@@ -160,6 +197,10 @@ func (m *Manager) Get(ctx context.Context, presentationID string) (*Session, err
 		case <-ctx.Done():
 			return nil, ctx.Err()
 		}
+	}
+	if m.cl != nil && m.cl.draining.Load() {
+		m.mu.Unlock()
+		return nil, ErrBusy
 	}
 	c := &loadCall{done: make(chan struct{})}
 	m.loading[presentationID] = c
@@ -174,6 +215,9 @@ func (m *Manager) Get(ctx context.Context, presentationID string) (*Session, err
 	}
 	m.mu.Unlock()
 	close(c.done)
+	if c.err == nil && m.cl != nil {
+		m.cl.tookOver(presentationID)
+	}
 	return c.s, c.err
 }
 
@@ -184,29 +228,50 @@ func (m *Manager) Loaded(presentationID string) *Session {
 	return m.sessions[presentationID]
 }
 
-// Unload drops a session from memory after persisting it (e.g. when the
-// presentation is deleted). Subscribers are disconnected.
+// Unload drops a session from memory (e.g. after a retention purge).
+// Subscribers are disconnected. In cluster mode its state and writes are
+// persisted first and its lease is released.
 func (m *Manager) Unload(presentationID string) {
 	m.mu.Lock()
 	s := m.sessions[presentationID]
 	delete(m.sessions, presentationID)
 	m.mu.Unlock()
-	if s != nil {
-		s.closeSubscribers()
+	if s == nil {
+		return
 	}
+	if m.cl == nil {
+		s.closeSubscribers(CloseEnded)
+		return
+	}
+	s.persistState(true)
+	m.w.Flush()
+	s.closeSubscribers(CloseRestart)
+	m.cl.release(s, goneMoved)
 }
 
 // Discard drops a session without persisting state (presentation deleted).
+// In cluster mode a session owned by another node is discarded there.
 func (m *Manager) Discard(presentationID string) {
+	m.discard(presentationID, true)
+}
+
+func (m *Manager) discard(presentationID string, forward bool) {
 	m.mu.Lock()
 	s := m.sessions[presentationID]
 	delete(m.sessions, presentationID)
 	m.mu.Unlock()
-	if s != nil {
-		s.mu.Lock()
-		s.discarded = true
-		s.mu.Unlock()
-		s.closeSubscribers()
+	if s == nil {
+		if m.cl != nil && forward {
+			m.cl.forwardDiscard(presentationID)
+		}
+		return
+	}
+	s.mu.Lock()
+	s.discarded = true
+	s.mu.Unlock()
+	s.closeSubscribers(CloseEnded)
+	if m.cl != nil {
+		m.cl.release(s, goneEnded)
 	}
 }
 
@@ -219,21 +284,56 @@ func (m *Manager) load(ctx context.Context, id string) (*Session, error) {
 		return nil, err
 	}
 	s := newSession(m, p)
+	if m.cl != nil {
+		// The lease comes first: state and results are read after it so
+		// they include everything the previous owner persisted.
+		if err := m.cl.acquire(ctx, s); err != nil {
+			return nil, err
+		}
+	}
+	if err := m.loadState(ctx, s); err != nil {
+		if m.cl != nil {
+			m.cl.releaseLease(id)
+		}
+		return nil, err
+	}
+	return s, nil
+}
+
+func (m *Manager) loadState(ctx context.Context, s *Session) error {
+	id := s.pres.ID
 	if raw, err := m.store.LoadLiveState(ctx, id); err == nil {
 		var st State
 		if json.Unmarshal(raw, &st) == nil {
 			s.state = st
 		}
 	} else if !errors.Is(err, store.ErrNotFound) {
-		return nil, err
+		return err
 	}
-	s.state.normalize(len(p.Slides))
+	s.state.normalize(len(s.pres.Slides))
 	res, err := m.store.LoadResults(ctx, id)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	s.restore(res)
-	return s, nil
+	return nil
+}
+
+// StoredState returns the presenter state as last persisted (used by nodes
+// that relay a session owned elsewhere, e.g. to check remote link keys).
+func (m *Manager) StoredState(ctx context.Context, id string) (State, error) {
+	var st State
+	raw, err := m.store.LoadLiveState(ctx, id)
+	if errors.Is(err, store.ErrNotFound) {
+		return st, nil
+	}
+	if err != nil {
+		return st, err
+	}
+	if err := json.Unmarshal(raw, &st); err != nil {
+		return st, err
+	}
+	return st, nil
 }
 
 func (m *Manager) loop() {
@@ -252,9 +352,19 @@ func (m *Manager) loop() {
 			for _, s := range m.snapshot() {
 				s.tick()
 			}
+			if m.cl != nil {
+				for _, r := range m.relaySnapshot() {
+					r.flushInterest()
+				}
+			}
 		case <-hb.C:
 			for _, s := range m.snapshot() {
 				s.heartbeat()
+			}
+			if m.cl != nil {
+				for _, r := range m.relaySnapshot() {
+					r.heartbeat()
+				}
 			}
 		case <-persist.C:
 			m.persistAndUnload()
@@ -274,19 +384,37 @@ func (m *Manager) snapshot() []*Session {
 
 func (m *Manager) persistAndUnload() {
 	now := m.now()
+	var unloaded []*Session
 	for _, s := range m.snapshot() {
 		s.persistState(false)
 		s.mu.Lock()
-		idle := len(s.subs) == 0 && now.Sub(s.lastActivity) > m.cfg.IdleUnloadAfter
+		idle := len(s.subs) == 0 && len(s.remote) == 0 && now.Sub(s.lastActivity) > m.cfg.IdleUnloadAfter
 		s.mu.Unlock()
 		if idle {
 			m.mu.Lock()
 			if m.sessions[s.pres.ID] == s {
 				delete(m.sessions, s.pres.ID)
+				unloaded = append(unloaded, s)
 			}
 			m.mu.Unlock()
 		}
 	}
+	if m.cl != nil && len(unloaded) > 0 {
+		// Queued answers must be in the database before another node
+		// may load the session.
+		m.w.Flush()
+		for _, s := range unloaded {
+			m.cl.release(s, goneMoved)
+		}
+	}
+}
+
+// KeepAlive postpones the idle unload of a session (collaborative editing
+// keeps the lease, and with it the editors' presence, on one node).
+func (s *Session) KeepAlive() {
+	s.mu.Lock()
+	s.lastActivity = s.m.now()
+	s.mu.Unlock()
 }
 
 // Stats are exported for monitoring.
@@ -337,7 +465,7 @@ func (m *Manager) Sessions() []ActiveSummary {
 	for _, s := range m.snapshot() {
 		s.mu.Lock()
 		out = append(out, ActiveSummary{PresentationID: s.pres.ID, Title: s.pres.Title, Code: s.pres.Code,
-			Active: s.state.Active, Online: s.online, Participants: len(s.participants)})
+			Active: s.state.Active, Online: s.online + s.remoteOn, Participants: len(s.participants)})
 		s.mu.Unlock()
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].PresentationID < out[j].PresentationID })
