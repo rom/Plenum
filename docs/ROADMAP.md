@@ -10,6 +10,7 @@ See [MVP.md](MVP.md).
 
 * Accessibility audit by an external party against WCAG 2.1 AA / EN 301 549. Publish an accessibility statement template (*tillgänglighetsredogörelse*).
 * Projector mode: automatic contrast boost and a font-size slider on the big screen.
+* ~~Everyday editing and presenting: undo/redo in the editor, voting timers on every interactive question type, hidden slides, dashboard folders and tags, charts in the results page and exports.~~ **Done** (see [USAGE](USAGE.md#undo-and-redo-in-the-editor) and [API](API.md#voting-timers)).
 * ~~Offline answer queue for participants in IndexedDB, with a "will send when back online" state.~~ **Done:** a durable offline queue with server-side idempotency keys (see [ARCHITECTURE.md](ARCHITECTURE.md#offline-answer-queue)). Still open: an installable PWA with an offline app shell.
 * WebSocket transport as an option (same snapshot frames) for environments with SSE-hostile proxies.
 * Presenter remote control from a phone, with next/previous and moderation.
@@ -23,7 +24,7 @@ See [MVP.md](MVP.md).
 * **PowerPoint add-in** (Office.js): embed the live big screen as a slide, and advance Plenum together with the deck.
 * **Google Slides** add-on, plus a link-based "present in Plenum" flow.
 * **Microsoft Teams** meeting app (side panel for participants, shared stage for results) and a **Zoom App**.
-* **Team sharing:** shared presentations, folders, co-owners, and view/edit/present roles per presentation.
+* **Team sharing:** shared presentations, folders, co-owners, and view/edit/present roles per presentation. (Personal folders and tags are done; filing is stored per user so it carries over to shared presentations.)
 * Collaborative editing with presence indicators.
 * A presentation and template gallery per organisation.
 

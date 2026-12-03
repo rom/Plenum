@@ -65,7 +65,16 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/v1/presentations/{id}/results/export/{format}", full(s.handleExportResults))
 	mux.HandleFunc("DELETE /api/v1/presentations/{id}/results", full(s.handleEraseResults))
 	mux.HandleFunc("POST /api/v1/presentations/{id}/recap", full(s.handleRecap))
+	mux.HandleFunc("PUT /api/v1/presentations/{id}/folder", full(s.handleMovePresentation))
+	mux.HandleFunc("PUT /api/v1/presentations/{id}/tags", full(s.handleSetTags))
 	mux.HandleFunc("GET /api/v1/templates", full(s.handleTemplates))
+
+	// Dashboard organisation (personal folders, tags).
+	mux.HandleFunc("GET /api/v1/folders", p(auth.PermPresentationReadOwn, s.handleListFolders))
+	mux.HandleFunc("POST /api/v1/folders", p(auth.PermPresentationReadOwn, s.handleCreateFolder))
+	mux.HandleFunc("PUT /api/v1/folders/{fid}", p(auth.PermPresentationReadOwn, s.handleRenameFolder))
+	mux.HandleFunc("DELETE /api/v1/folders/{fid}", p(auth.PermPresentationReadOwn, s.handleDeleteFolder))
+	mux.HandleFunc("GET /api/v1/tags", p(auth.PermPresentationReadOwn, s.handleListTags))
 	mux.HandleFunc("POST /api/v1/convert/slides", p(auth.PermPresentationCreate, s.handleConvertSlides))
 	mux.HandleFunc("POST /api/v1/convert/transcript", p(auth.PermPresentationCreate, s.handleConvertTranscript))
 

@@ -144,6 +144,7 @@ Permissions are defined in `internal/auth/rbac.go`:
 
 * `CanOnPresentation` grants an action when the role has the `.any` permission, or when the user owns the presentation and the role has the `.own` permission.
 * Access to someone else's presentation returns `404`, not `403`, so presentation IDs cannot be enumerated.
+* Dashboard folders are strictly personal, for every role: another user's folder answers `404`, and filing into a foreign folder is refused like an unknown one. Filing needs read access to the presentation; tags need write access. Tag listings only cover presentations the caller may list.
 * Route-level permission denials are audited as `access.denied`.
 * Admin safety rules: you cannot demote, disable or delete yourself, and the last enabled admin cannot be removed.
 

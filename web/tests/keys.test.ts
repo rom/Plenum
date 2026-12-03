@@ -18,6 +18,8 @@ describe('shortcuts', () => {
     expect(shortcutFor({ key: 'r', metaKey: true })).toBeNull();
     expect(shortcutFor({ key: 'r', altKey: true })).toBeNull();
     expect(shortcutFor({ key: 'x' })).toBeNull();
+    expect(shortcutFor({ key: 't' })).toBe('toggle_timer');
+    expect(shortcutFor({ key: 'T' })).toBe('toggle_timer');
     expect(shortcutFor({ key: '0' })).toBeNull();
     expect(shortcutFor({ key: '' })).toBeNull();
   });

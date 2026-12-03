@@ -81,6 +81,10 @@ export interface Slide {
   data_chart?: DataChart;
   merge_words?: boolean;
   branching?: Branching;
+  /** Skipped by next/previous and not offered in audience pace. */
+  hidden?: boolean;
+  /** Voting countdown in seconds (non-quiz interactive slides). */
+  timer?: number;
 }
 
 /** Target that ends a self-paced survey (internal/model/branching.go). */
@@ -180,6 +184,28 @@ export interface PresentationSummary {
   archived: boolean;
   live: boolean;
   online: number;
+  /** The caller's folder for this presentation (absent = unfiled). */
+  folder_id?: string;
+  tags?: string[];
+}
+
+/** A personal dashboard folder. */
+export interface Folder {
+  id: string;
+  owner_id: string;
+  name: string;
+  created_at: number;
+  count: number;
+}
+
+/** Voting countdown of the current slide (see internal/live/timer.go). */
+export interface TimerView {
+  duration: number;
+  running: boolean;
+  deadline?: number;
+  /** Milliseconds left as of the frame's server_time. */
+  remaining: number;
+  expired?: boolean;
 }
 
 export interface OptionResult {
@@ -334,6 +360,7 @@ export interface ParticipantFrame {
   quiz?: QuizView;
   questions?: QuestionView[];
   teams_locked?: boolean;
+  timer?: TimerView;
 }
 
 export interface LiveState {
@@ -370,6 +397,9 @@ export interface PresenterFrame {
   merge_words?: boolean;
   unmerged_words?: string[];
   team_sizes?: Record<string, number>;
+  timer?: TimerView;
+  /** Indexes of hidden slides (skipped by next/previous). */
+  hidden_slides?: number[];
 }
 
 export type Frame = ParticipantFrame | PresenterFrame | { type: 'ping' } | { type: 'error' };

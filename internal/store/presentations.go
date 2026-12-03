@@ -153,6 +153,9 @@ func (s *Store) DeletePresentation(ctx context.Context, id string) error {
 	if _, err := s.exec(ctx, `DELETE FROM live_state WHERE presentation_id=?`, id); err != nil {
 		return err
 	}
+	if err := s.deleteOrganisation(ctx, id); err != nil {
+		return err
+	}
 	return affected(s.exec(ctx, `DELETE FROM presentations WHERE id=?`, id))
 }
 

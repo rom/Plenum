@@ -58,13 +58,18 @@ type presSummary struct {
 	Archived  bool   `json:"archived"`
 	Live      bool   `json:"live"`
 	Online    int    `json:"online"`
+	// FolderID is the caller's folder for the presentation ("" = unfiled).
+	FolderID string   `json:"folder_id,omitempty"`
+	Tags     []string `json:"tags"`
 }
 
 func (s *Server) handleListPresentations(w http.ResponseWriter, r *http.Request) {
 	u := principalFrom(r.Context()).user
-	owner := u.ID
-	if auth.Can(u.Role, auth.PermPresentationReadAny) && r.URL.Query().Get("scope") == "all" {
-		owner = ""
+	owner := listOwner(r)
+	filter, err := parseListFilter(r)
+	if err != nil {
+		s.fail(w, r, err)
+		return
 	}
 	list, err := s.store.ListPresentations(r.Context(), owner)
 	if err != nil {
@@ -81,6 +86,10 @@ func (s *Server) handleListPresentations(w http.ResponseWriter, r *http.Request)
 		out = append(out, presSummary{ID: p.ID, Title: p.Title, Code: p.Code, OwnerID: p.OwnerID, Slides: len(p.Slides),
 			Theme: p.Settings.Theme, UpdatedAt: p.UpdatedAt, CreatedAt: p.CreatedAt, Archived: p.Archived, Live: a.Active, Online: a.Online})
 	}
+	if out, err = s.organise(r.Context(), u.ID, owner, out, filter); err != nil {
+		s.fail(w, r, err)
+		return
+	}
 	writeJSON(w, http.StatusOK, out)
 }
 
@@ -94,7 +103,7 @@ func (s *Server) defaultPresentation(title, lang string) *model.Presentation {
 	return p
 }
 
-func (s *Server) createPresentation(w http.ResponseWriter, r *http.Request, p *model.Presentation, action string) {
+func (s *Server) createPresentation(w http.ResponseWriter, r *http.Request, p *model.Presentation, action string, after ...func(*model.Presentation) error) {
 	u := principalFrom(r.Context()).user
 	p.ID, p.OwnerID = model.NewID(), u.ID
 	if !model.ValidMediaRef(p.Settings.Background) {
@@ -107,6 +116,12 @@ func (s *Server) createPresentation(w http.ResponseWriter, r *http.Request, p *m
 	if err := s.store.CreatePresentation(r.Context(), p, s.cfg.Live.CodeLength); err != nil {
 		s.fail(w, r, err)
 		return
+	}
+	for _, fn := range after {
+		if err := fn(p); err != nil {
+			s.fail(w, r, err)
+			return
+		}
 	}
 	s.audit(r.Context(), r, "", action, "presentation", p.ID, "success", map[string]any{"title": p.Title})
 	writeJSON(w, http.StatusCreated, p)
@@ -238,7 +253,10 @@ func (s *Server) handleDuplicate(w http.ResponseWriter, r *http.Request) {
 	c := clonePres(p)
 	c.Title = textutil.Line("Copy of "+p.Title, model.MaxPresTitle)
 	c.Archived = false
-	s.createPresentation(w, r, c, "presentation.duplicate")
+	uid := principalFrom(r.Context()).user.ID
+	s.createPresentation(w, r, c, "presentation.duplicate", func(np *model.Presentation) error {
+		return s.copyOrganisation(r.Context(), uid, p.ID, np.ID)
+	})
 }
 
 // parseDocument accepts a presentation as JSON or YAML.

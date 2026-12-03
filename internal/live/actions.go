@@ -104,7 +104,11 @@ func (s *Session) respond(pid, slideID string, raw model.Answer, key string) (*R
 		return nil, ErrNotCurrent
 	}
 	audiencePace := s.pres.Settings.Pace == "audience" && sl.Type != model.Quiz
+	if audiencePace && sl.Hidden {
+		return nil, ErrNotCurrent
+	}
 	if !audiencePace {
+		s.autoExpire()
 		if cur := s.current(); cur == nil || cur.ID != slideID {
 			return nil, ErrNotCurrent
 		}
@@ -394,6 +398,7 @@ func (s *Session) enterSlide(idx int) {
 			s.state.ResultsVisible = true
 		}
 	}
+	s.armTimer()
 }
 
 // Control applies a presenter command.
@@ -406,7 +411,14 @@ func (s *Session) Control(c Control) error {
 		if !s.state.Active {
 			s.state.Active = true
 			s.state.StartedAt = s.m.now().UnixMilli()
-			s.enterSlide(s.state.SlideIndex)
+			idx := s.state.SlideIndex
+			if cur := s.current(); cur != nil && cur.Hidden {
+				// Starting on a hidden slide begins at the next visible one.
+				if j := s.visibleStep(idx, 1); j >= 0 {
+					idx = j
+				}
+			}
+			s.enterSlide(idx)
 		}
 	case "stop":
 		s.state.Active = false
@@ -415,16 +427,21 @@ func (s *Session) Control(c Control) error {
 			return ErrBadAction
 		}
 		s.enterSlide(c.Index)
-	case "next":
-		if s.state.SlideIndex+1 >= n {
+	case "next", "prev":
+		// Hidden slides are skipped; "goto" still reaches them.
+		dir := 1
+		if c.Action == "prev" {
+			dir = -1
+		}
+		j := s.visibleStep(s.state.SlideIndex, dir)
+		if j < 0 {
 			return ErrBadAction
 		}
-		s.enterSlide(s.state.SlideIndex + 1)
-	case "prev":
-		if s.state.SlideIndex <= 0 {
-			return ErrBadAction
+		s.enterSlide(j)
+	case "timer_start", "timer_pause", "timer_add", "timer_stop":
+		if err := s.timerControl(c.Action); err != nil {
+			return err
 		}
-		s.enterSlide(s.state.SlideIndex - 1)
 	case "show_results":
 		s.state.ResultsVisible = true
 	case "hide_results":

@@ -92,6 +92,31 @@ The defaults are designed so you rarely need to touch the settings.
 
 The presenter console and the big screen are separate windows. You keep control on your laptop while the projector shows only what the audience should see.
 
+### Undo and redo in the editor
+
+Every change in the editor can be undone: adding, deleting, moving, duplicating and hiding slides, changing a question type, editing text and options, and changing design or settings.
+
+* **Undo:** `Ctrl+Z` (`Cmd+Z` on a Mac) or the ↶ button next to the save status.
+* **Redo:** `Ctrl+Shift+Z` (`Cmd+Shift+Z`), `Ctrl+Y`, or the ↷ button.
+* Typing in one field is undone in chunks: keystrokes in the same field without a pause of more than about a second form one step. Slide operations are always their own step.
+* The last 100 steps are kept while the editor is open. Undo and redo save automatically like any other change, and screen readers announce what was undone ("Undone: delete slide").
+* The shortcuts also work while the cursor is in a text field; they undo the whole step rather than single characters.
+
+### Hiding slides
+
+Tick **Hide this slide** in the editor to keep a slide in the deck without showing it, for example a backup question or an answer slide you only need sometimes. Hidden slides are dimmed and marked with a crossed-out eye in the editor and the presenter console.
+
+* *Next* and *Previous* (and the clicker) skip hidden slides, and *Up next* shows the next visible slide.
+* In audience pace, hidden slides are not offered to participants.
+* You can still click a hidden slide in the presenter console's slide list to show it on purpose.
+* Hidden slides are exported and imported with the presentation (`hidden: true` in YAML).
+
+### Folders and tags on the dashboard
+
+* **Folders:** click **New folder** above your presentations, then use the folder button on a presentation card to file it. Folders are flat (no folders inside folders) and personal: nobody else sees them, and administrators who view everyone's presentations still see only their own folders. Deleting a folder keeps its presentations; they become unfiled.
+* **Tags:** in the same dialog, enter up to 10 comma-separated tags (letters, digits, spaces, `-`, `_` and `.`, at most 32 characters each). Tags are stored in lower case and belong to the presentation.
+* **Filter and search:** click a folder (or *No folder*) and a tag to narrow the list; the search box matches titles, join codes and tags. Duplicating a presentation keeps its tags and folder.
+
 ### Side by side with PowerPoint, Teams or Zoom
 
 * **In the room:** put the big-screen window on the projector (press `F` for full screen). Switch between it and PowerPoint with Alt-Tab or Cmd-Tab. Keep the presenter console on your laptop screen.
@@ -107,6 +132,7 @@ Presenter controls:
 * **Next / previous question:** the server holds the presentation state. A phone that joins late or reconnects immediately sees the current question.
 * **Hide results until you reveal them:** set *hide results* for the whole presentation, or toggle results per slide.
 * **Lock voting:** freezes results while you discuss them.
+* **Voting timer:** give any interactive question except a quiz a timer (10 seconds to 30 minutes) in the editor. In the console, **Start timer**, **Pause timer**, **+30 s** and **Reset timer** control it; the countdown is shown on the big screen, in the console and on every phone. When it reaches zero the server closes voting automatically, even if your laptop is offline. **+30 s** or **Restart timer** afterwards reopens voting. Timers apply in presenter pace only; quiz time limits work as before.
 * **Reset:** starts a new round for the current slide. Earlier answers are archived, not shown.
 * **Start / stop:** before you start, and after you stop, participants see "Waiting for the presenter".
 
@@ -121,6 +147,7 @@ Presenter controls:
 | `H` | Hide / show the join bar (code and QR) |
 | `F` | Full screen |
 | `Q` | Open the Q&A panel |
+| `T` | Start / pause the voting timer |
 | `?` | Show all shortcuts |
 
 Press `?` in the presenter console to see the bindings for your version.
@@ -304,11 +331,12 @@ In YAML, give slides an `id` and refer to it:
 
 ## Results and export
 
-* The **results page** shows every slide's results and the full Q&A list.
+* The **results page** shows every slide's results, the charts of content slides, and the full Q&A list.
 * **Export CSV** has a UTF-8 byte order mark, so Excel shows å, ä, ö, æ and ø correctly.
 * **Export Excel (XLSX)** contains four sheets: Summary, Responses, Text answers and Q&A. Participants appear only as pseudonyms such as `P-1a2b3c4d`.
 * **PDF report**, **PowerPoint** and **Markdown** give a ready-to-share summary: a title page with the date, participant count, theme colours and logo, then a page per slide with a chart of its results (bars, histograms, the word cloud, open-text themes and answers, matrix and pin plots, form summaries, data charts), and the top Q&A questions. Reports contain no participant identities, e-mail answers or Q&A names, and leave out hidden and pending answers. The PDF prints Nordic characters correctly but shows emoji as `?`; PowerPoint and Markdown keep them. See [API](API.md#results--export) for limits.
 * **Paths and teams:** self-paced surveys with skip logic add a *Paths* sheet (the slide numbers each participant visited). Team play adds *Teams* (rank, members, total, average and score per team) and *Team members* (team and points per participant). Participants are pseudonyms here too.
+* **Export Excel (XLSX)** contains four sheets: Summary, Responses, Text answers and Q&A, plus one sheet per form slide and one sheet per content slide with a chart (`Chart 3` holds the data table of slide 3). The CSV export has the same sections. Participants appear only as pseudonyms such as `P-1a2b3c4d`.
 * **Erase results** permanently deletes all participant data of a presentation.
 * Participant data is also deleted automatically after `privacy.retention_days` (default 180).
 

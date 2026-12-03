@@ -4,6 +4,7 @@
   import { formatCode, joinURL } from '../lib/code';
   import { shortcutFor, shortcutHelp } from '../lib/keys';
   import { isInteractive, typeIcon } from '../lib/slides';
+  import { visibleStep } from '../lib/timer';
   import type { Presentation } from '../lib/types';
   import { app, uiTheme } from '../state/app.svelte';
   import { t, lang } from '../state/i18n.svelte';
@@ -36,6 +37,10 @@
   const pendingQs = $derived((f?.questions ?? []).filter((q) => q.status === 'pending').length);
   const isQuiz = $derived(slide?.type === 'quiz');
   const respondents = $derived(slide && f ? (f.respondents[slide.id] ?? 0) : 0);
+  const hiddenSet = $derived(new Set(f?.hidden_slides ?? []));
+  const canPrev = $derived(!!f && !!st && visibleStep(st.slide_index, -1, f.slide_count, f.hidden_slides) >= 0);
+  const canNext = $derived(!!f && !!st && visibleStep(st.slide_index, 1, f.slide_count, f.hidden_slides) >= 0);
+  const tm = $derived(f?.timer);
 
   $effect(() => {
     if (slide?.type === 'open_text') tab = 'entries';
@@ -85,6 +90,9 @@
         break;
       case 'start_stop':
         act(st.active ? 'stop' : 'start');
+        break;
+      case 'toggle_timer':
+        if (tm) act(tm.running ? 'timer_pause' : 'timer_start');
         break;
       case 'fullscreen':
         if (document.fullscreenElement) document.exitFullscreen();
@@ -168,6 +176,7 @@
             resultsVisible={st.results_visible}
             revealed={st.revealed}
             quiz={f.quiz}
+            timer={f.timer}
             serverTime={f.server_time}
             code={f.code}
             {publicURL}
@@ -180,7 +189,7 @@
           />
         </div>
         <div class="controls" role="toolbar" aria-label={t('present.title')}>
-          <button class="btn big" disabled={st.slide_index === 0} onclick={() => act('prev')}><Icon name="chevron-left" />{t('present.prev')}</button>
+          <button class="btn big" disabled={!canPrev} onclick={() => act('prev')}><Icon name="chevron-left" />{t('present.prev')}</button>
           {#if slide && isInteractive(slide.type)}
             <button class="btn" class:on={st.results_visible} aria-pressed={st.results_visible} onclick={() => act(st.results_visible ? 'hide_results' : 'show_results')}>
               <Icon name={st.results_visible ? 'eye' : 'eye-off'} />{st.results_visible ? t('present.hideResults') : t('present.showResults')}
@@ -199,9 +208,22 @@
             {/if}
             <button class="btn danger" onclick={() => confirm(t('present.resetConfirm')) && act('reset')}><Icon name="reset" />{t('present.reset')}</button>
           {/if}
+          {#if tm && st.active}
+            <div class="timer-ctl" role="group" aria-label={t('timer.controls')}>
+              {#if tm.running}
+                <button class="btn" onclick={() => act('timer_pause')}><Icon name="pause" />{t('timer.pause')}</button>
+              {:else}
+                <button class="btn" onclick={() => act('timer_start')}><Icon name="timer" />{tm.expired ? t('timer.restart') : t('timer.start')}</button>
+              {/if}
+              <button class="btn" onclick={() => act('timer_add')} aria-label={t('timer.addLabel')}><Icon name="plus" />{t('timer.add')}</button>
+              {#if tm.running || tm.expired || tm.remaining !== tm.duration * 1000}
+                <button class="btn" onclick={() => act('timer_stop')}><Icon name="stop" />{t('timer.stop')}</button>
+              {/if}
+            </div>
+          {/if}
           <span class="spacer"></span>
           <span class="resp">{t('present.responses', { count: respondents })}</span>
-          <button class="btn big primary" disabled={st.slide_index >= f.slide_count - 1} onclick={() => act('next')}>{t('present.next')}<Icon name="chevron-right" /></button>
+          <button class="btn big primary" disabled={!canNext} onclick={() => act('next')}>{t('present.next')}<Icon name="chevron-right" /></button>
         </div>
         {#if f.reactions}
           <div class="reacts" aria-label={t('present.reactions')}>
@@ -229,8 +251,9 @@
           <ol>
             {#each pres?.slides ?? [] as s, i (s.id)}
               <li>
-                <button class:cur={i === st.slide_index} aria-current={i === st.slide_index ? 'step' : undefined} onclick={() => act('goto', { index: i })}>
+                <button class:cur={i === st.slide_index} class:hid={hiddenSet.has(i)} aria-current={i === st.slide_index ? 'step' : undefined} onclick={() => act('goto', { index: i })}>
                   <span class="n">{i + 1}</span><Icon name={typeIcon[s.type]} size={16} /><span class="st">{s.title}</span>
+                  {#if hiddenSet.has(i)}<span class="hid-icon" title={t('editor.hiddenSlide')}><Icon name="eye-off" size={14} /><span class="sr-only">{t('editor.hiddenSlide')}</span></span>{/if}
                   {#if f.respondents[s.id]}<span class="pill">{f.respondents[s.id]}</span>{/if}
                 </button>
               </li>
@@ -315,6 +338,10 @@
   .strip button { width: 100%; min-width: 0; display: flex; gap: 0.5rem; align-items: center; padding: 0.45rem 0.55rem; border-radius: var(--radius-sm); border: 1px solid transparent; background: none; color: var(--text); font: inherit; font-size: 0.88rem; cursor: pointer; text-align: start; }
   .strip button:hover { background: var(--surface-2); }
   .strip button.cur { border-color: var(--primary); background: var(--primary-soft); font-weight: 700; }
+  .strip button.hid { color: var(--muted); border-style: dashed; border-color: var(--border); }
+  .strip button.hid .st { font-style: italic; }
+  .hid-icon { display: inline-flex; color: var(--muted); }
+  .timer-ctl { display: flex; gap: 0.35rem; flex-wrap: wrap; }
   .strip .n { width: 1.4rem; color: var(--muted); font-weight: 800; text-align: center; }
   .strip .st { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .mtabs { display: flex; gap: 0.2rem; border-bottom: 1px solid var(--border); padding: 0 0.6rem; }

@@ -9,6 +9,8 @@
   import { languageNames, supported } from '../lib/i18n';
   import { fontById, fontsByCategory } from '../lib/fonts';
   import { themeStyleChanges, type StyleKey } from '../lib/themestyle';
+  import { History, undoShortcut, type Step } from '../lib/history';
+  import { formatClock, parseTimer, timerLimits, timerPresets } from '../lib/timer';
   import { app, errorText, navigate, toast } from '../state/app.svelte';
   import { t } from '../state/i18n.svelte';
   import { decorationOf, loadThemes, themes } from '../state/themes.svelte';
@@ -38,10 +40,15 @@
   let dragOver = $state<number | null>(null);
   let previewMode = $state<'both' | 'screen' | 'phone'>('both');
 
+  // Undo/redo history (see the undo section below).
+  type Snap = { doc: string; sel: number };
+  let history: History<Snap> | null = null;
+
   loadThemes();
   (async () => {
     try {
       pres = await api.get<Presentation>('/api/v1/presentations/' + id);
+      history = new History<Snap>({ doc: docString(), sel: 0 }, { limit: 100, coalesceMs: 1000, equals: (a, b) => a.doc === b.doc });
     } catch (e) {
       loadError = errorText(e, t('common.error'));
     }
@@ -50,12 +57,85 @@
   const slide = $derived(pres?.slides[Math.min(sel, (pres?.slides.length ?? 1) - 1)]);
   const tr = (k: string) => t(k);
 
+  // ---------- undo / redo ----------
+  // Every edit goes through changed(), which records a snapshot of the whole
+  // document. Typing in one field within a second is one undo step; slide
+  // operations are always their own step. Undo and redo save like any edit.
+  let canUndo = $state(false);
+  let canRedo = $state(false);
+  let undoLabel = $state('');
+  let redoLabel = $state('');
+  // Bumped on undo/redo so sub-editors with local drafts re-read the slide.
+  let restored = $state(0);
+  const fieldKeys = new WeakMap<Element, string>();
+  let fieldSeq = 0;
+
+  function docString(): string {
+    if (!pres) return '';
+    return JSON.stringify({ title: pres.title, settings: $state.snapshot(pres.settings), slides: $state.snapshot(pres.slides), archived: pres.archived });
+  }
+  // Text-like fields coalesce: the key identifies the element and the slide.
+  function fieldKey(): string | undefined {
+    const el = document.activeElement;
+    if (!el) return undefined;
+    const type = el instanceof HTMLInputElement ? el.type : '';
+    if (!(el instanceof HTMLTextAreaElement) && !(el instanceof HTMLInputElement && ['text', 'number', 'search', 'color', 'url', 'email'].includes(type))) return undefined;
+    let k = fieldKeys.get(el);
+    if (!k) fieldKeys.set(el, (k = 'f' + ++fieldSeq));
+    return k + ':' + sel;
+  }
+  function syncHistory() {
+    canUndo = !!history?.canUndo;
+    canRedo = !!history?.canRedo;
+    undoLabel = history?.undoLabel ? t('editor.action.' + history.undoLabel) : '';
+    redoLabel = history?.redoLabel ? t('editor.action.' + history.redoLabel) : '';
+  }
+  function say(text: string) {
+    app.announce = '';
+    setTimeout(() => (app.announce = text), 30);
+  }
+  function applySnap(step: Step<Snap>, selAt: number, verb: 'undone' | 'redone') {
+    if (!pres) return;
+    const d = JSON.parse(step.state.doc) as Pick<Presentation, 'title' | 'settings' | 'slides' | 'archived'>;
+    pres.title = d.title;
+    pres.settings = d.settings;
+    pres.slides = d.slides;
+    pres.archived = d.archived;
+    sel = Math.max(0, Math.min(selAt, pres.slides.length - 1));
+    restored++;
+    syncHistory();
+    say(t('editor.' + verb, { action: t('editor.action.' + step.label) }));
+    scheduleSave();
+  }
+  function undo() {
+    if (!history || status === 'conflict') return;
+    const at = history.present.sel;
+    const step = history.undo();
+    if (step) applySnap(step, at, 'undone');
+  }
+  function redo() {
+    if (!history || status === 'conflict') return;
+    const step = history.redo();
+    if (step) applySnap(step, step.state.sel, 'redone');
+  }
+
   // ---------- autosave with optimistic concurrency ----------
   let timer: ReturnType<typeof setTimeout> | undefined;
   let inflight = false;
   let again = false;
 
-  function changed() {
+  // changed is also used directly as an input handler, so a non-string
+  // argument (the event) means a plain edit.
+  function changed(kind?: unknown) {
+    if (status === 'conflict') return;
+    const label = typeof kind === 'string' ? kind : 'edit';
+    if (history && pres) {
+      history.record({ doc: docString(), sel }, label, label === 'edit' ? fieldKey() : undefined);
+      syncHistory();
+    }
+    scheduleSave();
+  }
+  function scheduleSave() {
     if (status === 'conflict') return;
     status = 'dirty';
     clearTimeout(timer);
@@ -121,7 +201,7 @@
     if (pres.slides.length === 1) sel = 0;
     addOpen = false;
     panel = 'content';
-    changed();
+    changed('add');
     queueMicrotask(() => document.getElementById('q-title')?.focus());
   }
   function moveSlide(from: number, to: number) {
@@ -129,23 +209,43 @@
     pres.slides = move(pres.slides, from, to);
     sel = to;
     app.announce = t('editor.moved', { n: to + 1 });
-    changed();
+    changed('move');
   }
   function removeSlide(i: number) {
     if (!pres) return;
     pres.slides.splice(i, 1);
     sel = Math.max(0, Math.min(sel, pres.slides.length - 1));
-    changed();
+    changed('delete');
   }
   function dupSlide(i: number) {
     if (!pres) return;
     pres.slides.splice(i + 1, 0, duplicateSlide(pres.slides[i]));
     sel = i + 1;
-    changed();
+    changed('duplicate');
   }
   function changeType(type: SlideType) {
     if (!pres || !slide) return;
     pres.slides[sel] = convertSlide(slide, type, tr);
+    changed('type');
+  }
+  function toggleHidden(i: number) {
+    if (!pres) return;
+    const s = pres.slides[i];
+    s.hidden = !s.hidden || undefined;
+    changed('hide');
+    app.announce = t(s.hidden ? 'editor.hiddenOn' : 'editor.hiddenOff', { n: i + 1 });
+  }
+  let timerInvalid = $state(false);
+  $effect(() => {
+    void sel;
+    timerInvalid = false;
+  });
+  function setTimer(v: string | number) {
+    if (!slide) return;
+    const n = parseTimer(v);
+    timerInvalid = n === null;
+    if (n === null) return;
+    slide.timer = n;
     changed();
   }
   function listKey(e: KeyboardEvent, i: number) {
@@ -221,7 +321,7 @@
   function setSetting<K extends keyof Settings>(k: K, v: Settings[K]) {
     if (!pres) return;
     pres.settings[k] = v;
-    changed();
+    changed('settings');
   }
 
   // Font, frame and layout the user picked by hand in this session; a theme's
@@ -261,7 +361,15 @@
 
 <svelte:window
   onbeforeunload={(e) => { if (status === 'dirty' || status === 'saving') e.preventDefault(); }}
-  onkeydown={(e) => { if (e.key === 'Escape') addOpen = false; }}
+  onkeydown={(e) => {
+    if (e.key === 'Escape') addOpen = false;
+    const u = undoShortcut(e);
+    if (u && pres) {
+      e.preventDefault();
+      if (u === 'undo') undo();
+      else redo();
+    }
+  }}
 />
 
 <Shell wide>
@@ -279,6 +387,10 @@
         {statusText}
       </span>
       {#if status === 'conflict'}<button class="btn sm" onclick={() => location.reload()}>{t('editor.reload')}</button>{/if}
+      <div class="undo" role="group" aria-label={t('editor.history')}>
+        <button class="btn ghost icon" disabled={!canUndo} onclick={undo} aria-label={undoLabel ? t('editor.undoWhat', { action: undoLabel }) : t('editor.undo')} title="{t('editor.undo')} (Ctrl+Z)" aria-keyshortcuts="Control+Z Meta+Z"><Icon name="undo" /></button>
+        <button class="btn ghost icon" disabled={!canRedo} onclick={redo} aria-label={redoLabel ? t('editor.redoWhat', { action: redoLabel }) : t('editor.redo')} title="{t('editor.redo')} (Ctrl+Shift+Z)" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y"><Icon name="redo" /></button>
+      </div>
       <span class="spacer"></span>
       <a class="btn sm ghost" href="/api/v1/presentations/{pres.id}/document?format=yaml" download><Icon name="download" size={16} />YAML</a>
       <a class="btn sm" href="/results/{pres.id}" onclick={flush}><Icon name="bars" size={16} />{t('dash.results')}</a>
@@ -321,6 +433,7 @@
               <button
                 id="slide-item-{i}"
                 class="sitem"
+                class:hid={s.hidden}
                 class:active={i === sel}
                 aria-current={i === sel ? 'true' : undefined}
                 onclick={() => (sel = i)}
@@ -328,7 +441,8 @@
               >
                 <span class="num">{i + 1}</span>
                 <span class="ticon"><Icon name={typeIcon[s.type]} size={18} /></span>
-                <span class="stitle"><span class="ell">{s.title || t('editor.untitled')}</span><small>{t('type.' + s.type)}</small></span>
+                <span class="stitle"><span class="ell">{s.title || t('editor.untitled')}</span><small>{t('type.' + s.type)}{#if s.hidden} · {t('editor.hiddenSlide')}{/if}{#if s.timer} · {formatClock(s.timer)}{/if}</small></span>
+                {#if s.hidden}<span class="hid-icon" aria-hidden="true"><Icon name="eye-off" size={16} /></span>{/if}
                 {#if probs.length}<span class="warn" title={t(probs[0])} aria-label={t(probs[0])}>!</span>{/if}
                 <span class="grip" aria-hidden="true"><Icon name="grip" size={16} /></span>
               </button>
@@ -392,7 +506,7 @@
               </label>
               {#if slide.type === 'content'}
                 <label class="field"><span>{t('editor.body')}</span><textarea rows="5" bind:value={slide.body} oninput={changed} maxlength="4000"></textarea></label>
-                {#key slide.id}<DataChartEditor bind:slide={pres.slides[Math.min(sel, pres.slides.length - 1)]} onchange={changed} />{/key}
+                {#key slide.id + ':' + restored}<DataChartEditor bind:slide={pres.slides[Math.min(sel, pres.slides.length - 1)]} onchange={changed} />{/key}
               {/if}
 
               {#if hasOptionList(slide.type)}
@@ -477,7 +591,7 @@
                 <p class="hint">{t('editor.pinImageHint')}</p>
               {/if}
               {#if slide.type === 'form'}
-                <FormFieldsEditor {slide} {changed} />
+                {#key restored}<FormFieldsEditor {slide} {changed} />{/key}
               {/if}
               {#if isSelfPaced(slide.type) && (pres.settings.pace === 'audience' || slide.branching)}
                 {#key slide.id}<BranchingEditor slides={pres.slides} index={Math.min(sel, pres.slides.length - 1)} pace={pres.settings.pace} {changed} />{/key}
@@ -499,6 +613,22 @@
                 </div>
               {/if}
 
+              {#if isInteractive(slide.type) && slide.type !== 'quiz'}
+                <fieldset class="group timer-field">
+                  <legend>{t('editor.timer')} <small class="muted">({t('common.optional')})</small></legend>
+                  <div class="row timer-row">
+                    <label class="sr-only" for="timer-in">{t('editor.timerSeconds')}</label>
+                    <input id="timer-in" type="number" min={timerLimits.min} max={timerLimits.max} step="5" inputmode="numeric" value={slide.timer ?? ''} placeholder={t('editor.timerOff')} aria-describedby="timer-hint" aria-invalid={timerInvalid ? 'true' : undefined} oninput={(e) => setTimer((e.currentTarget as HTMLInputElement).value)} />
+                    <span aria-hidden="true">{t('editor.secondsShort')}</span>
+                  </div>
+                  <div class="seg-wrap">
+                    <button class="btn sm" class:on={!slide.timer} aria-pressed={!slide.timer} onclick={() => setTimer('')}>{t('editor.timerOff')}</button>
+                    {#each timerPresets as p (p)}<button class="btn sm" class:on={slide.timer === p} aria-pressed={slide.timer === p} onclick={() => setTimer(p)}>{formatClock(p)}</button>{/each}
+                  </div>
+                  <small id="timer-hint" class="hint" class:error-text={timerInvalid} role={timerInvalid ? 'alert' : undefined}>{timerInvalid ? t('editor.timerInvalid', { min: timerLimits.min, max: timerLimits.max }) : t('editor.timerHint')}</small>
+                </fieldset>
+              {/if}
+
               <div class="field"><span class="label">{t('editor.image')}</span>
                 {#if slide.image}
                   <div class="imgrow"><img src={slide.image} alt={t('editor.imageAlt')} /><button class="btn sm danger" onclick={() => { slide.image = ''; changed(); }}><Icon name="trash" size={16} />{t('editor.remove')}</button></div>
@@ -512,6 +642,8 @@
               <label class="field"><span>{t('editor.notes')}</span><textarea rows="3" bind:value={slide.notes} oninput={changed} maxlength="8000"></textarea><small class="hint">{t('editor.notesHint')}</small></label>
               {@const probs = slideProblems(slide)}
               {#if probs.length}<ul class="problems" role="status">{#each probs as p (p)}<li>{t(p)}</li>{/each}</ul>{/if}
+              <label class="check"><input type="checkbox" checked={!!slide.hidden} onchange={() => toggleHidden(sel)} />{t('editor.hideSlide')}</label>
+              <p class="hint">{t('editor.hideSlideHint')}</p>
               <div class="row slide-actions">
                 <button class="btn sm" onclick={() => dupSlide(sel)}><Icon name="copy" size={16} />{t('editor.duplicate')}</button>
                 <button class="btn sm danger" onclick={() => removeSlide(sel)}><Icon name="trash" size={16} />{t('editor.delete')}</button>
@@ -644,6 +776,13 @@
   .stitle small { color: var(--muted); font-weight: 500; font-size: 0.75rem; }
   .warn { width: 20px; height: 20px; border-radius: 50%; background: var(--danger); color: #fff; font-size: 0.75rem; font-weight: 900; display: grid; place-items: center; }
   .grip { color: var(--muted); cursor: grab; }
+  .undo { display: flex; gap: 0.1rem; }
+  .sitem.hid { border-style: dashed; background: var(--surface-2); }
+  .sitem.hid .ell { font-style: italic; color: var(--muted); }
+  .hid-icon { color: var(--muted); display: inline-flex; }
+  .timer-row { display: flex; align-items: center; gap: 0.4rem; margin: 0.3rem 0; }
+  .timer-row input { max-width: 120px; }
+  .timer-field { margin-bottom: 1rem; }
   .previews { display: grid; gap: 0.8rem; min-width: 0; }
   .pv-tabs { display: flex; gap: 0.3rem; flex-wrap: wrap; }
   .pv { display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 1rem; align-items: start; }

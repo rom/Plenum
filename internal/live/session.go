@@ -30,6 +30,12 @@ type State struct {
 	Unmerged   map[string][]string `json:"unmerged,omitempty"`
 	// Teams maps participant ids to their quiz team (team play).
 	Teams map[string]string `json:"teams,omitempty"`
+	// Voting timer of the current slide (see timer.go).
+	TimerSlide     string `json:"timer_slide,omitempty"`
+	TimerRunning   bool   `json:"timer_running,omitempty"`
+	TimerDeadline  int64  `json:"timer_deadline,omitempty"`
+	TimerRemaining int64  `json:"timer_remaining,omitempty"`
+	TimerExpired   bool   `json:"timer_expired,omitempty"`
 }
 
 func (st *State) normalize(slides int) {
@@ -208,6 +214,7 @@ func (s *Session) UpdatePresentation(p *model.Presentation) {
 		s.state.SlideIndex = idx
 	}
 	s.state.normalize(len(p.Slides))
+	s.syncTimer()
 	s.touch(true)
 }
 
@@ -282,6 +289,7 @@ func (s *Session) tick() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.autoReveal()
+	s.autoExpire()
 	if s.version == s.sentVersion || len(s.subs) == 0 {
 		s.sentVersion = s.version
 		return

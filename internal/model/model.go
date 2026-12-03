@@ -131,6 +131,13 @@ type Slide struct {
 	// Branching is the skip logic used when participants answer at their
 	// own pace (see branching.go).
 	Branching *Branching `json:"branching,omitempty" yaml:"branching,omitempty"`
+
+	// Hidden slides are skipped by next/previous and never offered to
+	// participants in audience pace; the presenter can still jump to them.
+	Hidden bool `json:"hidden,omitempty" yaml:"hidden,omitempty"`
+	// Timer is an optional countdown in seconds (MinTimer–MaxTimer) for
+	// non-quiz interactive slides; voting locks when it runs out.
+	Timer int `json:"timer,omitempty" yaml:"timer,omitempty"`
 }
 
 // Settings controls presentation behaviour and look.
@@ -454,6 +461,9 @@ func NormalizeSlide(s *Slide, index int) error {
 		s.Options = nil
 	}
 	clearInteractive(s)
+	if err := normalizeTimer(s, f); err != nil {
+		return err
+	}
 	if s.Type != Quiz {
 		s.Correct = nil
 		s.TimeLimit = 0
