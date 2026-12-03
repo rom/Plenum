@@ -148,11 +148,11 @@ The defaults are listed in [CONFIG.md](CONFIG.md#rate_limit).
   "frames": ["none", "rounded", "card", "polaroid", "neon", "glass"], "layouts": ["classic", "split", "focus", "minimal"],
   "languages": ["en", "sv", "nb", "da", "fi"],
   "slide_types": ["multiple_choice", "word_cloud", "open_text", "scale", "ranking", "points", "number", "matrix", "pin", "form", "quiz", "leaderboard", "qa", "content"],
-  "data_region": "EU"
+  "data_region": "EU", "mail": true, "password_reset": true
 }
 ```
 
-`oidc` is the SSO button label, or `""` when OIDC is disabled.
+`oidc` is the SSO button label, or `""` when OIDC is disabled. `mail` tells whether e-mail is configured (invitations, share notifications); `password_reset` whether "Forgot password?" is available (mail configured and password login on).
 
 Metrics exported:
 
@@ -380,6 +380,8 @@ Sent on the presenter stream (presenter console and big screen):
 | `POST /api/v1/auth/mfa/enable` | session | `{code}` | `Me` (activates MFA) |
 | `POST /api/v1/auth/mfa/disable` | session + MFA | `{password}` | `Me`. `403 mfa_policy` if your role requires MFA. |
 | `POST /api/v1/auth/password` | session + MFA | `{current, new}` | `204`. All other sessions are revoked. |
+| `POST /api/v1/auth/password/forgot` | none (same-origin) | `{email, language?}` | Always `202 {"status":"accepted"}` for a well-formed address, whether or not it has an account (see below). `400` for a malformed address, `404 disabled` when e-mail is not configured or password login is off, `429` per IP. |
+| `POST /api/v1/auth/password/reset` | none (same-origin) | `{token, password}` | `204`: password set, **all** sessions and outstanding links of the user revoked, lockout cleared. `400 invalid_token` (unknown, tampered, used, expired, or the account was disabled/deleted), `400 password_policy` (the link stays valid), `404 disabled` when password login is off, `429` per IP. Also used to accept invitations. |
 | `GET /api/v1/auth/oidc/start` | none | – | `302` to the IdP (PKCE S256, nonce, state) |
 | `GET /api/v1/auth/oidc/callback` | none | – | `302 /dashboard`, or `302 /login?error=<reason>` |
 
@@ -402,6 +404,13 @@ OIDC error reasons in `/login?error=`: `sso_unavailable`, `sso_state`, `sso_expi
 
 Lockout: 5 consecutive wrong passwords lock the account for 15 minutes (audited as `auth.lockout`).
 
+**Forgotten password.** `forgot` answers immediately and identically for every well-formed address; looking up the account, creating the link and sending the e-mail happen afterwards in the background, so neither the response nor its timing shows whether the address exists. An e-mail is only sent to enabled accounts that can sign in with a password (not to SSO-only accounts), at most 3 per address per 15 minutes. The link is `<public_url>/reset-password#token=<selector>.<verifier>` (an invitation adds `invite=1`); the token is in the URL fragment, so it never reaches server logs or `Referer` headers. It is valid for `auth.password_reset_ttl` (invitations: `auth.invite_ttl`), works once, and requesting a new link invalidates the previous one.
+
+```bash
+curl -H 'Content-Type: application/json' -d '{"email":"ada@example.se","language":"sv"}' $B/api/v1/auth/password/forgot
+curl -H 'Content-Type: application/json' -d '{"token":"…","password":"a long new passphrase"}' $B/api/v1/auth/password/reset
+```
+
 ```bash
 curl -c cj -H 'Content-Type: application/json' \
      -d '{"email":"admin@localhost","password":"…"}' https://plenum.example.se/api/v1/auth/login
@@ -412,16 +421,16 @@ CSRF=$(curl -s -b cj https://plenum.example.se/api/v1/auth/me | jq -r .csrf)
 
 ## Presentations
 
-The *Permission* column refers to [RBAC](SECURITY.md#rbac). For per-presentation endpoints, ownership is also checked: users without an `*.any` permission get `404` for other people's presentations.
+The *Permission* column refers to [RBAC](SECURITY.md#rbac). For per-presentation endpoints, ownership and [sharing](#sharing) are also checked: callers who may not perform the action get `404` (never `403`), so presentation IDs cannot be probed. *read*, *write*, *present*, *results*, *delete* and *share* are the presentation actions of [the central check](SECURITY.md#sharing-presentations).
 
 | Method & path | Permission | Description |
 |---|---|---|
-| `GET /api/v1/presentations[?scope=all]` | `presentation.read.own` | Summaries of your presentations. `scope=all` needs `presentation.read.any`. |
+| `GET /api/v1/presentations[?scope=all\|shared]` | `presentation.read.own` | Summaries of your presentations. `scope=all` needs `presentation.read.any`. `scope=shared` lists presentations other people shared with you; those items also carry `access` (`viewer`, `editor`, `co-owner`), `owner_email` and `owner_name`. |
 | `POST /api/v1/presentations` | `presentation.create` | `{title?, language?, template?}` → `201 Presentation`. Without a template, creates one starter multiple-choice question. |
 | `POST /api/v1/presentations/import` | `presentation.create` | Body: a presentation document as JSON or YAML (≤ 2 MiB). Slide IDs are regenerated. → `201` |
 | `GET /api/v1/presentations/{id}` | read | `Presentation` |
 | `PUT /api/v1/presentations/{id}` | write | `Presentation` fields plus optional `expect_updated_at` (optimistic lock → `409 stale`). Fully normalised and validated. Live sessions pick up changes immediately. |
-| `DELETE /api/v1/presentations/{id}` | write | Deletes the presentation and all its results. `204` |
+| `DELETE /api/v1/presentations/{id}` | delete | Deletes the presentation, all its results and its access list. `204` |
 | `POST /api/v1/presentations/{id}/duplicate` | `presentation.create` + read | `201` with a "Copy of …" title and a new code |
 | `GET /api/v1/presentations/{id}/document[?format=json]` | read | Download as YAML (default) or JSON |
 | `GET /api/v1/templates` | logged in | `[{id, presentation}]`: the built-in templates from `examples/presentations` |
@@ -448,6 +457,31 @@ Import a YAML document:
 ```bash
 curl -b cj -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/yaml' \
      --data-binary @examples/presentations/all-hands-pulse.yaml $B/api/v1/presentations/import
+```
+
+### Sharing
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /api/v1/presentations/{id}/permissions` | read | What you may do: `{presentation_id, access, actions:{read,write,present,results,delete,share}}`. `access` is `owner`, a share role, or `role` (your global role grants access, e.g. admin or analyst). |
+| `GET /api/v1/presentations/{id}/access` | share | `{owner:{id,email,name}, grants:[Grant], roles:["viewer","editor","co-owner"], notify, user_search}` |
+| `POST /api/v1/presentations/{id}/access` | share | `{email, role, notify?}` → `201` (new) or `200` (role changed) `{user_id, email, name, role, notified}`. `404 no_user` when no enabled account has that address, `409 owner` / `409 self` / `409 limit` (200 grants), `422 role_not_allowed` (an analyst can only be a viewer). Rate-limited together with the user search. `notify` e-mails the person (new grants only, when mail is configured and `sharing.notify` is on). |
+| `PUT /api/v1/presentations/{id}/access/{user_id}` | share | `{role}` → `200`. `404` when that user has no grant. |
+| `DELETE /api/v1/presentations/{id}/access/{user_id}` | share, or your own grant | `204`. Anyone may remove their own grant ("Remove from my list"). |
+| `GET /api/v1/users/search?q=` | `presentation.write.own` | Colleague picker: up to 8 enabled accounts `[{id, email, name}]`, never yourself. With `sharing.user_search: prefix` the e-mail address or name must start with `q` (at least 3 characters); with `exact` only a full e-mail address matches. Shorter queries return `[]`. Rate-limited per user (60/min). |
+
+Share roles: `viewer` (read the presentation, see and export results), `editor` (viewer + edit and present), `co-owner` (editor + share, delete the presentation and erase results). A grant never gives more than the grantee's global role allows on presentations of their own.
+
+Grant:
+
+```json
+{ "presentation_id": "…", "user_id": "…", "role": "editor", "created_at": 0, "granted_by": "…",
+  "email": "ann@example.se", "name": "Ann", "disabled": false }
+```
+
+```bash
+curl -b cj -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' \
+     -d '{"email":"ann@example.se","role":"editor","notify":true}' $B/api/v1/presentations/$ID/access
 ```
 
 ### Content slide charts (`data_chart`)
@@ -549,7 +583,7 @@ curl -b cj -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' \
 | `GET /api/v1/presentations/{id}/results` | results | `{presentation, slides:[{slide, results}], questions, participants}` |
 | `GET /api/v1/presentations/{id}/results/export/csv` | results | CSV (UTF-8 BOM). Sections: Summary, Responses, Text answers, Q&A. |
 | `GET /api/v1/presentations/{id}/results/export/xlsx` | results | Excel workbook with the same four sheets |
-| `DELETE /api/v1/presentations/{id}/results` | write | Erases all participant data of the presentation (GDPR). `204` |
+| `DELETE /api/v1/presentations/{id}/results` | delete | Erases all participant data of the presentation (GDPR). `204` |
 
 Exports have these properties:
 
@@ -578,7 +612,8 @@ Use the returned `url` (`/media/<id>`) in `slide.image`, `option.image`, `settin
 | Method & path | Permission | Description |
 |---|---|---|
 | `GET /api/v1/admin/users` | `users.manage` | `[User]` |
-| `POST /api/v1/admin/users` | `users.manage` | `{email, name, role, password?, disabled?}` → `201 User`. Without a password, the user can only sign in with SSO. |
+| `POST /api/v1/admin/users` | `users.manage` | `{email, name, role, password?, disabled?, invite?, language?}` → `201 User`. Without a password, the user can only sign in with SSO, unless `invite: true`: then (password empty, account enabled) the user is e-mailed a one-time link to choose their own password, valid for `auth.invite_ttl`, in `language` (`en`, `sv`, `nb`, `da`, `fi`). `409 mail_disabled` when e-mail is not configured. |
+| `POST /api/v1/admin/users/{id}/invite` | `users.manage` | `{language?}` → `202`. (Re)sends a set-password link; earlier invitation links stop working. `409 mail_disabled`, `409 disabled` for a disabled account, `503 busy` when the outbox is full. |
 | `PUT /api/v1/admin/users/{id}` | `users.manage` | `{name?, role?, password?, disabled}`. Disabling the user or resetting the password revokes their sessions. You cannot demote, disable or delete yourself or the last admin. |
 | `DELETE /api/v1/admin/users/{id}` | `users.manage` | `204` |
 | `POST /api/v1/admin/users/{id}/reset-mfa` | `users.manage` | Clears the TOTP secret and revokes sessions |

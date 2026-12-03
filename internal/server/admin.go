@@ -28,6 +28,11 @@ type userInput struct {
 	Role     string `json:"role"`
 	Password string `json:"password"`
 	Disabled bool   `json:"disabled"`
+	// Invite e-mails the new user a link to choose their own password
+	// (instead of the admin picking one). Language selects the e-mail's
+	// language.
+	Invite   bool   `json:"invite,omitempty"`
+	Language string `json:"language,omitempty"`
 }
 
 func (s *Server) handleListUsers(w http.ResponseWriter, r *http.Request) {
@@ -98,12 +103,29 @@ func (s *Server) handleCreateUser(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	if in.Invite {
+		if !s.passwordResetEnabled() {
+			writeErr(w, http.StatusConflict, "mail_disabled", "e-mail is not configured, so invitations cannot be sent")
+			return
+		}
+		if in.Password != "" || in.Disabled {
+			s.fail(w, r, &model.ValidationError{Field: "password", Message: "leave the password empty and the account enabled when sending an invitation"})
+			return
+		}
+	}
 	u, err := CreateUser(r.Context(), s.store, s.cfg.Auth.PasswordMinLength, in)
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
-	s.audit(r.Context(), r, "", "user.create", "user", u.ID, "success", map[string]any{"email": u.Email, "role": u.Role})
+	s.audit(r.Context(), r, "", "user.create", "user", u.ID, "success", map[string]any{"email": u.Email, "role": u.Role, "invite": in.Invite})
+	if in.Invite {
+		if err := s.sendInvite(r.Context(), r, u, in.Language); err != nil {
+			s.log.Error("invitation failed", "err", err)
+		} else {
+			s.audit(r.Context(), r, "", "user.invite", "user", u.ID, "success", map[string]any{"email": u.Email})
+		}
+	}
 	writeJSON(w, http.StatusCreated, u)
 }
 
@@ -159,6 +181,7 @@ func (s *Server) handleUpdateUser(w http.ResponseWriter, r *http.Request) {
 	}
 	if u.Disabled || in.Password != "" {
 		_ = s.store.DeleteUserSessions(r.Context(), u.ID)
+		_ = s.store.DeleteUserTokens(r.Context(), u.ID, "")
 	}
 	s.audit(r.Context(), r, "", "user.update", "user", u.ID, "success",
 		map[string]any{"before": before, "role": u.Role, "disabled": u.Disabled, "password_reset": in.Password != ""})
@@ -294,6 +317,7 @@ func (s *Server) handleInfo(w http.ResponseWriter, r *http.Request) {
 		"local_login": s.cfg.Auth.LocalEnabled, "oidc": oidcName, "version": s.version,
 		"themes": theme.Names(), "fonts": model.Fonts, "frames": model.Frames, "layouts": model.Layouts,
 		"languages": model.Langs, "slide_types": model.SlideTypes, "data_region": s.cfg.Privacy.DataRegion,
+		"mail": s.mailer.enabled, "password_reset": s.passwordResetEnabled(),
 	})
 }
 

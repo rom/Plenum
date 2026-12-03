@@ -10,6 +10,8 @@ describe('router', () => {
     expect(match('/present/abc/')).toEqual({ name: 'present', params: { id: 'abc' } });
     expect(match('//screen//abc')).toEqual({ name: 'screen', params: { id: 'abc' } });
     expect(match('/results/x?y=1#z')).toEqual({ name: 'results', params: { id: 'x' } });
+    expect(match('/reset-password#token=abc')).toEqual({ name: 'reset', params: {} });
+    expect(needsAuth('reset')).toBe(false);
   });
   it('decodes params and rejects malformed encodings', () => {
     expect(match('/edit/a%20b').params.id).toBe('a b');

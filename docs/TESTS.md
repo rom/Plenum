@@ -76,6 +76,12 @@ go test ./internal/export -fuzz=FuzzSafeCell -fuzztime=30s
 
 The invariants checked include: output is valid UTF-8, contains no invisible characters and respects the length limit; parsing never panics; normalisation is idempotent. Crashers are committed under `testdata/fuzz/` and become regression tests.
 
+### Authorization matrix and e-mail
+
+`TestAuthz_PresentationRoutesMatrix` (`internal/server/sharing_test.go`) calls every presentation route as the owner, an admin, an analyst, an unrelated presenter, a viewer, an editor, a co-owner and an analyst with an over-sized grant, and compares the status with the decision of `auth.Allowed`; denials must be `404`. `internal/auth/share_test.go` pins the decision table itself.
+
+E-mail is tested without a network: `internal/mail/smtp_test.go` runs a fake SMTP server (with a self-signed certificate for STARTTLS and implicit TLS, authentication and failure cases), and the server tests inject the in-memory `mail.Memory` sender to read the links that were sent. `internal/server/accountmail_test.go` covers token reuse, expiry, replacement by a newer link, parallel use of one link, enumeration (identical answers for known and unknown addresses), rate limits and disabled states.
+
 ### Fault injection
 
 `internal/server/faults_test.go` makes specific database operations fail mid-flight (SQLite triggers that `RAISE(FAIL)` on chosen tables, or dropped tables) and checks that every affected endpoint answers with a clean `5xx` envelope, never leaks SQL details, and that audit-log failures never block the user's action.

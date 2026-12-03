@@ -145,6 +145,10 @@ export interface PresentationSummary {
   archived: boolean;
   live: boolean;
   online: number;
+  /** Set for presentations shared with you (scope=shared). */
+  access?: 'viewer' | 'editor' | 'co-owner';
+  owner_email?: string;
+  owner_name?: string;
 }
 
 export interface OptionResult {
@@ -390,6 +394,10 @@ export interface Info {
   languages: string[];
   slide_types: SlideType[];
   data_region: string;
+  /** E-mail is configured (invitations, share notifications). */
+  mail?: boolean;
+  /** "Forgot password?" is available on the login page. */
+  password_reset?: boolean;
 }
 
 export interface Template {
@@ -428,4 +436,35 @@ export interface ThemeDef {
   font?: string;
   frame?: string;
   layout?: string;
+}
+
+export interface ShareGrant {
+  presentation_id: string;
+  user_id: string;
+  role: 'viewer' | 'editor' | 'co-owner';
+  created_at: number;
+  granted_by: string;
+  email: string;
+  name: string;
+  disabled: boolean;
+}
+
+export interface AccessList {
+  owner: { id: string; email: string; name: string };
+  grants: ShareGrant[];
+  roles: string[];
+  notify: boolean;
+  user_search: 'prefix' | 'exact';
+}
+
+export interface PresPermissions {
+  presentation_id: string;
+  access: 'owner' | 'role' | 'viewer' | 'editor' | 'co-owner';
+  actions: Record<'read' | 'write' | 'present' | 'results' | 'delete' | 'share', boolean>;
+}
+
+export interface UserMatch {
+  id: string;
+  email: string;
+  name: string;
 }

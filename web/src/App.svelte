@@ -17,6 +17,7 @@
     results: () => import('./views/Results.svelte'),
     admin: () => import('./views/Admin.svelte'),
     account: () => import('./views/Account.svelte'),
+    reset: () => import('./views/ResetPassword.svelte'),
   };
 
   let authChecked = $state(false);

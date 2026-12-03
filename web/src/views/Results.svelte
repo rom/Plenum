@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { api } from '../lib/api';
-  import type { Presentation, QuestionView, Results as R, Slide } from '../lib/types';
+  import type { PresPermissions, Presentation, QuestionView, Results as R, Slide } from '../lib/types';
   import { errorText, navigate, toast } from '../state/app.svelte';
   import { t, lang } from '../state/i18n.svelte';
   import { isInteractive, typeIcon } from '../lib/slides';
@@ -25,6 +25,9 @@
     }
   }
   load();
+  // Only people who may delete the presentation may erase its results.
+  let canErase = $state(false);
+  api.get<PresPermissions>(`/api/v1/presentations/${id}/permissions`).then((p) => (canErase = p.actions.delete)).catch(() => {});
 
   async function erase() {
     if (!confirm(t('results.eraseConfirm'))) return;
@@ -99,9 +102,11 @@
         <QAList questions={data.questions} />
       </section>
     {/if}
-    <div class="danger-zone">
-      <button class="btn danger" onclick={erase}><Icon name="trash" size={18} />{t('results.erase')}</button>
-    </div>
+    {#if canErase}
+      <div class="danger-zone">
+        <button class="btn danger" onclick={erase}><Icon name="trash" size={18} />{t('results.erase')}</button>
+      </div>
+    {/if}
   {/if}
 </Shell>
 

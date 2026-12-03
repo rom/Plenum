@@ -21,7 +21,8 @@ See [MVP.md](MVP.md).
 * **PowerPoint add-in** (Office.js): embed the live big screen as a slide, and advance Plenum together with the deck.
 * **Google Slides** add-on, plus a link-based "present in Plenum" flow.
 * **Microsoft Teams** meeting app (side panel for participants, shared stage for results) and a **Zoom App**.
-* **Team sharing:** shared presentations, folders, co-owners, and view/edit/present roles per presentation.
+* **Team sharing:** ~~shared presentations, co-owners, and view/edit/present roles per presentation~~ **Done:** viewer, editor and co-owner grants with a share dialog, a "Shared with me" list and optional e-mail notification (see [SECURITY.md](SECURITY.md#sharing-presentations)). Still open: folders.
+* ~~E-mail: forgotten password and invitations.~~ **Done:** optional SMTP, single-use reset and set-password links (see [CONFIG.md](CONFIG.md)).
 * Collaborative editing with presence indicators.
 * A presentation and template gallery per organisation.
 

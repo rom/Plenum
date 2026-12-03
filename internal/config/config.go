@@ -38,6 +38,8 @@ type Config struct {
 	Hardening  Hardening  `yaml:"hardening"`
 	Logging    Logging    `yaml:"logging"`
 	Metrics    Metrics    `yaml:"metrics"`
+	Mail       Mail       `yaml:"mail"`
+	Sharing    Sharing    `yaml:"sharing"`
 }
 
 // Server holds HTTP listener settings.
@@ -85,6 +87,10 @@ type Auth struct {
 	OIDC              OIDC           `yaml:"oidc"`
 	SecretKey         string         `yaml:"secret_key"`
 	SecretKeyFile     string         `yaml:"secret_key_file"`
+	// PasswordResetTTL is how long a "forgot password" link stays valid.
+	PasswordResetTTL time.Duration `yaml:"password_reset_ttl"`
+	// InviteTTL is how long an invitation (set-password) link stays valid.
+	InviteTTL time.Duration `yaml:"invite_ttl"`
 }
 
 // BootstrapAdmin creates the first administrator when the user table is empty.
@@ -205,6 +211,36 @@ type Metrics struct {
 	TokenFile string `yaml:"token_file"`
 }
 
+// Mail configures outgoing e-mail over SMTP. E-mail is optional: with an
+// empty Host nothing is sent and the features that need it (forgotten
+// password, invitations, share notifications) are turned off.
+type Mail struct {
+	Host         string `yaml:"host"`
+	Port         int    `yaml:"port"`
+	Username     string `yaml:"username"`
+	Password     string `yaml:"password"`
+	PasswordFile string `yaml:"password_file"`
+	From         string `yaml:"from"`
+	// Security is "starttls" (default, port 587), "tls" (implicit TLS,
+	// port 465) or "none" (plain SMTP to a local relay only).
+	Security string        `yaml:"security"`
+	Timeout  time.Duration `yaml:"timeout"`
+}
+
+// Enabled reports whether an SMTP server is configured.
+func (m Mail) Enabled() bool { return m.Host != "" }
+
+// Sharing configures per-presentation sharing between operators.
+type Sharing struct {
+	// UserSearch controls the colleague picker: "prefix" suggests accounts
+	// whose e-mail or name starts with what was typed (at least 3
+	// characters); "exact" only finds a full e-mail address.
+	UserSearch string `yaml:"user_search"`
+	// Notify sends an e-mail to people a presentation is shared with
+	// (when mail is configured and the sharer leaves "notify" on).
+	Notify bool `yaml:"notify"`
+}
+
 // Default returns a configuration with secure, development friendly defaults.
 func Default() *Config {
 	return &Config{
@@ -239,6 +275,8 @@ func Default() *Config {
 				DefaultRole: "presenter",
 				LinkByEmail: true,
 			},
+			PasswordResetTTL: 30 * time.Minute,
+			InviteTTL:        72 * time.Hour,
 		},
 		Live: Live{
 			BroadcastInterval:      250 * time.Millisecond,
@@ -284,6 +322,8 @@ func Default() *Config {
 		},
 		Logging: Logging{Level: "info", Format: "json"},
 		Metrics: Metrics{Enabled: true},
+		Mail:    Mail{Port: 587, Security: "starttls", Timeout: 15 * time.Second},
+		Sharing: Sharing{UserSearch: "prefix", Notify: true},
 	}
 }
 
@@ -385,6 +425,7 @@ func (c *Config) finalize() error {
 	secret(&c.Auth.BootstrapAdmin.Password, c.Auth.BootstrapAdmin.PasswordFile, "auth.bootstrap_admin.password_file")
 	secret(&c.Auth.OIDC.ClientSecret, c.Auth.OIDC.ClientSecretFile, "auth.oidc.client_secret_file")
 	secret(&c.Metrics.Token, c.Metrics.TokenFile, "metrics.token_file")
+	secret(&c.Mail.Password, c.Mail.PasswordFile, "mail.password_file")
 
 	if _, _, err := net.SplitHostPort(c.Server.Listen); err != nil {
 		add("server.listen: %v", err)
@@ -543,6 +584,7 @@ func (c *Config) finalize() error {
 	default:
 		add("logging.format: must be json or text")
 	}
+	c.finalizeMail(add)
 	return errors.Join(errs...)
 }
 
@@ -580,6 +622,7 @@ func (c *Config) Redacted() Config {
 	r.Auth.BootstrapAdmin.Password = redact(r.Auth.BootstrapAdmin.Password)
 	r.Auth.OIDC.ClientSecret = redact(r.Auth.OIDC.ClientSecret)
 	r.Metrics.Token = redact(r.Metrics.Token)
+	r.Mail.Password = redact(r.Mail.Password)
 	return r
 }
 
