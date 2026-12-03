@@ -958,6 +958,7 @@ Send the token in the `X-Remote-Token` header. It carries no ambient credentials
 | `GET /api/v1/remote/followup` | `{"allowed": bool}`: whether the link may [ask a follow-up](#ask-a-follow-up) (the presenter behind it may edit the presentation as well as present it; re-checked on every request). |
 | `POST /api/v1/remote/followup` | The same body and answer as `POST /presentations/{id}/live/followup`. `403 forbidden` (audited as `remote.denied`) when the presenter may not edit the presentation. Audited with `"via": "remote"`. |
 | `POST /api/v1/remote/control` | A `Control`, limited to `start`, `stop`, `next`, `prev`, `goto`, `show_results`, `hide_results`, `lock`, `unlock`, `reveal`, `phase`, `restart_timer` and `question_status` with `visible`, `hidden` or `answered`. Other actions: `403 forbidden` (audited as `remote.denied`). Every action is audited as `live.<action>` with `"via": "remote"`. |
+| `POST /api/v1/remote/projector` | The same body and answer as `POST /presentations/{id}/projector` (`{"enabled": bool?, "scale": 50–300?}`), for the zoom buttons of the phone remote. Audited as `live.projector` with `"via": "remote"`. |
 
 ### Embed links
 

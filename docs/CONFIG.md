@@ -160,7 +160,7 @@ Migrations run automatically at startup, and can also be run explicitly with `pl
 | `link_by_email` | bool | `true` | Link a first-time SSO login to an existing account with the same e-mail (for example one an administrator pre-created). Set to `false` when the IdP does not guarantee verified e-mail addresses; such logins are then refused instead of linked. |
 | `trust_mfa_claim` | bool | `false` | If true, an `amr` claim containing `mfa`, `otp`, `hwk`, `swk`, `fido`, `sms` or `totp` satisfies Plenum's MFA requirement. |
 | `participant_groups_claim` | string | empty | Exam mode only: the claim matched against a presentation's `access_groups`. Empty uses `role_claim`, then `groups`. |
-| `participant_ttl` | duration | `8h` | Exam mode only: how long a participant sign-in stays valid for one presentation. `0` (default) or 5m–168h. |
+| `participant_ttl` | duration | `8h` | Exam mode only: how long a participant sign-in stays valid for one presentation. `0` (use the default of 8 h) or 5m–168h. |
 
 Exam mode (`participant_access: sso` on a presentation, see [USAGE.md](USAGE.md#exam-mode-participant-sign-in)) uses the same client and `redirect_url`; no extra registration at the IdP is needed. `role_mapping`, `default_role` and `allowed_domains` apply to operators only, never to participants.
 
@@ -430,7 +430,7 @@ media:
 | `product_name` | string | `Plenum` | |
 | `logo_url` | string | empty | |
 | `primary_color` / `accent_color` | `#RRGGBB` | `#5B5BF7` / `#FF7A59` | Validated as 6-digit hex. |
-| `default_theme` | string | `light` | One of the 39 themes (see [USAGE.md](USAGE.md#themes)). |
+| `default_theme` | string | `light` | One of the 39 themes (see [USAGE.md](USAGE.md#branding-themes-and-layouts)). |
 | `default_font` | string | `inter` | `inter`, `atkinson`, `fraunces`, `space`, `system`, `mono`, `montserrat`, `nunito`, `raleway`, `plex`, `outfit`, `worksans`, `lora`, `playfair`, `sourceserif`, `garamond`, `oswald`, `orbitron`, `caveat`, `plexmono`, `lexend` |
 | `background_image` | string | empty | |
 | `font_origins` | []origin | `[]` | Extra origins allowed in the CSP `font-src` and `style-src` (for example `https://fonts.example.com`). Must be `https://host` with no path. |
