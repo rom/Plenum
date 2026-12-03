@@ -241,4 +241,3 @@ func (s *Server) handleUsageExport(w http.ResponseWriter, r *http.Request) {
 	s.writeSheets(w, r, format, "plenum-usage-"+u.From+"-"+u.To, "admin.usage_export", "organisation", "", []export.Sheet{sh, tot},
 		map[string]any{"from": u.From, "to": u.To, "interval": u.Interval, "unit": r.URL.Query().Get("unit"), "scope": scope})
 }
-
