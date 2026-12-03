@@ -320,6 +320,14 @@ func TestBuild_Errors(t *testing.T) {
 	if _, err := Build(context.Background(), cfg, "x", io.Discard); err == nil {
 		t.Fatal("unreachable postgres accepted")
 	}
+	// An unreadable SAML metadata file stops startup.
+	cfgSAML, _ := config.Load(path)
+	cfgSAML.Hardening.DataDir = t.TempDir()
+	cfgSAML.Database.DSN = "file:" + filepath.Join(cfgSAML.Hardening.DataDir, "saml.db")
+	cfgSAML.Auth.SAML.Enabled, cfgSAML.Auth.SAML.IDPMetadataFile = true, filepath.Join(dir, "missing.xml")
+	if _, err := Build(context.Background(), cfgSAML, "x", io.Discard); err == nil {
+		t.Fatal("missing SAML metadata accepted")
+	}
 	os.WriteFile(filepath.Join(dir, "secret.key"), []byte("short"), 0o600)
 	cfg.Database.Driver = "sqlite"
 	if _, err := Build(context.Background(), cfg, "x", io.Discard); err == nil {
@@ -355,6 +363,8 @@ func TestServe_HardeningRequiredFails(t *testing.T) {
 	// with a broken prctl: we cannot break the kernel, so just make sure a
 	// required mode that succeeds still serves and a listener error surfaces.
 	cfg.Hardening.Landlock = "off"
+	// The SAML metadata file joins the read-only paths (re-read after sandboxing).
+	cfg.Auth.SAML.Enabled, cfg.Auth.SAML.IDPMetadataFile = true, "/nonexistent/idp.xml"
 	ln.Close()
 	if err := Serve(context.Background(), rt, ln); err == nil {
 		t.Fatal("serving on a closed listener must fail")

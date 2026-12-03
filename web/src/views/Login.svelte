@@ -97,6 +97,10 @@
         <h1>{t('login.title')}</h1>
         {#if app.info?.oidc}
           <a class="btn big sso" href="/api/v1/auth/oidc/start"><Icon name="shield" />{t('login.sso', { name: app.info.oidc })}</a>
+          {#if app.info.local_login && !app.info.saml}<div class="or"><span>{t('login.or')}</span></div>{/if}
+        {/if}
+        {#if app.info?.saml}
+          <a class="btn big sso" href="/api/v1/auth/saml/start"><Icon name="shield" />{t('login.sso', { name: app.info.saml })}</a>
           {#if app.info.local_login}<div class="or"><span>{t('login.or')}</span></div>{/if}
         {/if}
         {#if app.info?.local_login !== false}

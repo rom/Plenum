@@ -187,6 +187,28 @@
             {#if o.hardening.warnings?.length}<ul class="warn">{#each o.hardening.warnings as w (w)}<li>{w}</li>{/each}</ul>{/if}
           {:else}<p class="muted">—</p>{/if}
         </section>
+        {#if o.sso}
+          <section class="card">
+            <h2><Icon name="shield" /> {t('admin.sso')}</h2>
+            {#if o.sso.saml?.enabled}
+              <dl class="kv">
+                {#if o.sso.saml.entity_id}<dt>{t('admin.ssoEntityId')}</dt><dd class="detail">{o.sso.saml.entity_id}</dd>{/if}
+                {#if o.sso.saml.acs_url}<dt>{t('admin.ssoAcs')}</dt><dd class="detail">{o.sso.saml.acs_url}</dd>{/if}
+                {#if o.sso.saml.metadata_url}<dt>{t('admin.ssoMetadata')}</dt><dd class="detail"><a href={o.sso.saml.metadata_url}>{o.sso.saml.metadata_url}</a></dd>{/if}
+                <dt>{t('admin.ssoIdp')}</dt><dd class="detail">{o.sso.saml.idp_entity_id || '—'}</dd>
+                {#if o.sso.saml.metadata_refreshed}<dt>{t('admin.ssoRefreshed')}</dt><dd>{formatDateTime(o.sso.saml.metadata_refreshed, lang())}</dd>{/if}
+              </dl>
+              {#if o.sso.saml.last_error}<p class="error-text" role="status">{t('admin.ssoLastError')}: {o.sso.saml.last_error}</p>{/if}
+            {:else}<p class="muted">{t('admin.ssoNotConfigured')}</p>{/if}
+            <h3>{t('admin.scim')}</h3>
+            {#if o.sso.scim?.enabled}
+              <dl class="kv">
+                <dt>{t('admin.scimBaseUrl')}</dt><dd class="detail">{o.sso.scim.base_url}</dd>
+                <dt>{t('admin.scimTokens')}</dt><dd>{(o.sso.scim.tokens ?? []).join(', ')}</dd>
+              </dl>
+            {:else}<p class="muted">{t('admin.ssoNotConfigured')}</p>{/if}
+          </section>
+        {/if}
         <section class="card">
           <h2><Icon name="log" /> {t('admin.counts')}</h2>
           <dl class="kv">{#each Object.entries(o.counts) as [k, v] (k)}<dt>{k}</dt><dd>{formatNumber(v as number, lang())}</dd>{/each}</dl>

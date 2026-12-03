@@ -8,14 +8,15 @@ Contents
 2. [Health & monitoring](#health--monitoring)
 3. [Participant API](#participant-api) — join, stream, respond, Q&A, reactions
 4. [Realtime protocol (SSE)](#realtime-protocol-sse)
-5. [Operator authentication](#operator-authentication) — login, MFA, OIDC
+5. [Operator authentication](#operator-authentication) — login, MFA, OIDC, SAML
 6. [Presentations](#presentations) — CRUD, import/export, templates, conversion
 7. [Live control](#live-control)
 8. [Results & export](#results--export)
 9. [Media](#media)
 10. [Administration](#administration) — users, audit, overview
 11. [AI assistant](#ai-assistant) — optional question drafts, summaries, follow-ups
-12. [Data model reference](#data-model-reference)
+12. [SCIM 2.0 provisioning](#scim-20-provisioning)
+13. [Data model reference](#data-model-reference)
 
 ---
 
@@ -435,6 +436,9 @@ Sent on the presenter stream (presenter console and big screen):
 | `POST /api/v1/auth/password/reset` | none (same-origin) | `{token, password}` | `204`: password set, **all** sessions and outstanding links of the user revoked, lockout cleared. `400 invalid_token` (unknown, tampered, used, expired, or the account was disabled/deleted), `400 password_policy` (the link stays valid), `404 disabled` when password login is off, `429` per IP. Also used to accept invitations. |
 | `GET /api/v1/auth/oidc/start` | none | – | `302` to the IdP (PKCE S256, nonce, state) |
 | `GET /api/v1/auth/oidc/callback` | none | – | `302 /dashboard`, or `302 /login?error=<reason>` |
+| `GET /api/v1/auth/saml/metadata` | none | – | SP metadata (`application/samlmetadata+xml`): entity ID, ACS URL, NameID format, SP certificate if configured. `404` when SAML is off. |
+| `GET /api/v1/auth/saml/start` | none | – | `302` to the IdP with a deflated AuthnRequest (HTTP-Redirect binding, signed if `sign_requests`), and a signed state cookie |
+| `POST /api/v1/auth/saml/acs` | none (the IdP posts it; no CSRF token) | form `SAMLResponse`, `RelayState` | `303 /dashboard`, or `303 /login?error=<reason>`. Login rate limit per IP. |
 
 `Me`:
 
@@ -451,7 +455,9 @@ Sent on the presenter stream (presenter console and big screen):
 * `mfa_pending`: complete `/mfa/verify` before other APIs work.
 * `mfa_enrollment`: the role requires MFA but the user has not set it up yet. Run `/mfa/setup` and then `/mfa/enable`.
 
-OIDC error reasons in `/login?error=`: `sso_unavailable`, `sso_state`, `sso_expired`, `sso_denied`, `sso_failed`, `sso_account`, `sso_disabled`.
+OIDC error reasons in `/login?error=`: `sso_unavailable`, `sso_state`, `sso_expired`, `sso_denied`, `sso_failed`, `sso_account`, `sso_disabled`. SAML uses the same reasons, plus `sso_replay` for a response or request ID that was already used. The precise SAML failure (for example `signature`, `audience`, `destination`, `authn_context`) is only in the audit log.
+
+`GET /api/v1/info` has `saml` (the button label, or empty) next to `oidc`.
 
 Lockout: 5 consecutive wrong passwords lock the account for 15 minutes (audited as `auth.lockout`).
 
@@ -881,7 +887,7 @@ Videos are served from a shared in-memory cache bounded by `media.video.cache_by
 | `DELETE /api/v1/admin/users/{id}` | `users.manage` | `204` |
 | `POST /api/v1/admin/users/{id}/reset-mfa` | `users.manage` | Clears the TOTP secret and revokes sessions |
 | `GET /api/v1/admin/audit?actor=&action=&target=&before=&limit=` | `audit.read` | Newest first. `limit` defaults to 200 (max 1000). Paginate with `before=<ts>`. |
-| `GET /api/v1/admin/overview` | `system.overview` | Version, Go version, uptime, goroutines, memory, streams, DB driver/schema/pool, table counts, operator sessions, live engine stats, loaded sessions, hardening report, selected configuration |
+| `GET /api/v1/admin/overview` | `system.overview` | Version, Go version, uptime, goroutines, memory, streams, DB driver/schema/pool, table counts, operator sessions, live engine stats, loaded sessions, hardening report, selected configuration, and `sso`: SAML status (`entity_id`, `acs_url`, `metadata_url`, `idp_entity_id`, `metadata_refreshed`, `last_error`) and SCIM status (`base_url`, token names, `delete_mode`) |
 
 Audit event:
 
@@ -916,6 +922,57 @@ Optional and off by default ([CONFIG](CONFIG.md#ai)). Every AI endpoint also wor
 | `POST /api/v1/presentations/{id}/ai/followups` | results | → `{ai, suggestions:[{slide, rationale}]}`: up to 5 validated slide drafts (`multiple_choice`, `word_cloud`, `open_text`, `scale`, `ranking`). On fallback: the follow-up questions of the recap generator, without rationale. |
 
 All four need a signed-in operator; the `POST`s need the CSRF token. Presentation endpoints answer `404` for presentations the caller may not see results of. Each AI attempt (success or fallback, but not while AI is off) is audited as `ai.questions`, `ai.summary` or `ai.followups` with `provider`, `kind`, `model`, `residency`, `attempts`, `input_chars`, `output_chars`, `items`, `duration_ms` and `reason`; never content.
+
+---
+
+## SCIM 2.0 provisioning
+
+Enabled with `scim.enabled` ([CONFIG.md](CONFIG.md#scim)). Base URL: `<public_url>/scim/v2`. This follows RFC 7643/7644 and is **not** under `/api/v1/`: it uses SCIM's own error format and content type, and no cookies or CSRF tokens.
+
+* **Authentication:** `Authorization: Bearer <token>` with one of the `scim.tokens`. A missing or wrong token gets `401` with `WWW-Authenticate: Bearer realm="scim"`. More than 10 failures a minute from one IP get `429`.
+* **Rate limit:** `scim.requests_per_minute` per token. Over the limit the answer is `429`.
+* **Content type:** responses are `application/scim+json`. Requests may be `application/scim+json` or `application/json` (otherwise `415`); bodies are limited to 1 MiB (`413`).
+* **Errors:** `{"schemas":["urn:ietf:params:scim:api:messages:2.0:Error"],"status":"409","scimType":"uniqueness","detail":"…"}`. The `scimType` values used are `invalidFilter`, `invalidPath`, `invalidSyntax`, `invalidValue`, `mutability`, `noTarget`, `uniqueness` and `tooLarge`.
+* **Not supported:** `/Bulk`, `/Me` and `POST …/.search` answer `501`. Sorting and ETags are not offered (`sortBy` is ignored), and password changes are not supported.
+
+| Method & path | Description |
+|---|---|
+| `GET /scim/v2/ServiceProviderConfig` | Capabilities: patch and filter yes (max 200 results); bulk, sort, etag and changePassword no. |
+| `GET /scim/v2/ResourceTypes`, `/ResourceTypes/{User,Group}` | |
+| `GET /scim/v2/Schemas`, `/Schemas/{urn}` | The User and Group schemas with the attributes Plenum supports. |
+| `GET /scim/v2/Users?filter=&startIndex=&count=&attributes=&excludedAttributes=` | `ListResponse`. Lists every operator account, including ones not created through SCIM. `count` defaults to and is capped at 200. |
+| `POST /scim/v2/Users` | `201` User plus `Location`. `409 uniqueness` for a `userName` or e-mail address that is already in use. |
+| `GET /scim/v2/Users/{id}` | User |
+| `PUT /scim/v2/Users/{id}` | Replaces `userName`, `externalId`, `name`, `displayName` and `emails`. If `active` is omitted it is left unchanged, and if `emails` is omitted the e-mail is left unchanged. |
+| `PATCH /scim/v2/Users/{id}` | `PatchOp` with `add`, `replace` and `remove`, with or without `path`. Supports `active`, `userName`, `externalId`, `displayName`, `name.*` and `emails[type eq "work"].value`. The op name is case-insensitive, and `"True"`/`"False"` strings are accepted for `active` (Entra ID sends them). |
+| `DELETE /scim/v2/Users/{id}` | `204`. With `delete_mode: deactivate` the account is disabled (a later `GET` shows `active: false`); with `delete` it is removed. |
+| `GET /scim/v2/Groups?filter=&startIndex=&count=&excludedAttributes=members` | `ListResponse` |
+| `POST /scim/v2/Groups` | `{displayName, externalId?, members?: [{value: userId}]}` → `201`. `409 uniqueness` for a duplicate `displayName` (case-insensitive). |
+| `GET /scim/v2/Groups/{id}`, `PUT`, `DELETE` | `PUT` replaces the display name and members. |
+| `PATCH /scim/v2/Groups/{id}` | `add`/`remove`/`replace` of `members` (also `members[value eq "id"]`), `displayName` and `externalId`. |
+
+**Filters** (`filter=`): the operators `eq`, `ne`, `co`, `sw`, `ew`, `gt`, `ge`, `lt`, `le` and `pr`, combined with `and`, `or`, `not ( … )` and parentheses. Value paths such as `emails[type eq "work" and primary eq true]` and `emails[type eq "work"].value eq "a@b"` are supported, and so are attribute names qualified with the schema URN. String comparisons ignore case, except for `id`, `externalId` and `meta.version`. The filter that IdPs use most is `userName eq "ada@example.se"`.
+
+**User mapping:**
+
+| SCIM attribute | Plenum |
+|---|---|
+| `id` | User ID (read-only) |
+| `userName` | Unique, case-insensitive. When a new user has no `emails`, `userName` is used as the e-mail and must then be a valid address. |
+| `emails` | The `primary` entry is used, otherwise the `work` entry, otherwise the first one. This is the login e-mail and must be unique. |
+| `name.givenName`, `name.familyName`, `name.formatted`, `displayName` | Display name (`displayName`, then `formatted`, then given name + family name). |
+| `active` | `false` disables the account and ends its sessions at once. |
+| `externalId` | Stored and returned. |
+| `groups`, `roles` | Read-only. `roles` is the Plenum role, derived from `scim.group_role_mapping`. |
+| Other core attributes (`password`, `phoneNumbers`, `locale`, …) | Accepted and ignored. |
+
+```bash
+T=$(cat /run/credentials/plenum.service/scim_entra)
+curl -H "Authorization: Bearer $T" "$B/scim/v2/Users?filter=userName%20eq%20%22ada@example.se%22"
+curl -H "Authorization: Bearer $T" -H 'Content-Type: application/scim+json' -X PATCH \
+     -d '{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[{"op":"replace","path":"active","value":false}]}' \
+     $B/scim/v2/Users/<id>
+```
 
 ---
 

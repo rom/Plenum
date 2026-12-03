@@ -82,9 +82,23 @@ go test ./internal/ai -fuzz=FuzzParseSummary -fuzztime=30s
 go test ./internal/ai -fuzz=FuzzParseFollowUps -fuzztime=30s
 go test ./internal/ai -fuzz=FuzzRedact -fuzztime=30s
 go test ./internal/server -fuzz=FuzzSniffVideo -fuzztime=30s
+go test ./internal/auth -fuzz=FuzzSAMLResponse -fuzztime=30s
+go test ./internal/scim -fuzz=FuzzSCIMFilter -fuzztime=30s
 ```
 
 The invariants checked include: output is valid UTF-8, contains no invisible characters and respects the length limit; parsing never panics; normalisation is idempotent. Crashers are committed under `testdata/fuzz/` and become regression tests.
+
+### SAML and SCIM
+
+* **Test IdP:** `internal/auth/samltest` is an in-process SAML IdP. It makes RSA or ECDSA certificates, IdP metadata, assertions and responses, signs them (assertion, response or both, with any algorithm, including SHA-1 for negative tests), encrypts assertions (AES-GCM or AES-CBC with RSA-OAEP), and has `Mutate`/`MutateResponse` hooks to change the XML before or after signing.
+* **Unit and security tests:** `internal/auth/saml_test.go` covers:
+  * signature variants, unsigned responses, a wrong or expired certificate, certificate rollover, SHA-1, and tampering after signing;
+  * XML signature wrapping (XSW), comment truncation, DTDs and entities, and malformed XML or base64;
+  * every condition check (time, audience, recipient, destination, InResponseTo, issuer, status, subject confirmation, AuthnContext);
+  * encrypted assertions, attribute and role mapping, AuthnRequest signatures, and the metadata URL (size limit, redirects, plain http, keeping the last good copy).
+* **Flow tests:** `internal/server/saml_test.go` runs the full browser flow (start → IdP → ACS) against the test IdP. It covers state cookie binding, RelayState, single-use request IDs, assertion replay, account linking and MFA.
+* **SCIM conformance:** `internal/server/scim_test.go` covers discovery, user and group CRUD, every supported PATCH form (including Entra ID's `"False"` strings and Okta's path-less replaces), filters, pagination, projections, error format and content type, token authentication and rate limits, deactivation ending sessions, delete modes, role mapping and the last-admin guard. Filter parsing is in `internal/scim/filter_test.go`.
+* **Fault injection:** `internal/server/scim_faults_test.go` makes SCIM and SAML writes fail.
 
 ### Authorization matrix and e-mail
 

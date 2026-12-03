@@ -240,4 +240,6 @@ var migrations = [][]string{
 	// Collaborative editing (presentation revisions) and the organisation
 	// template gallery.
 	collabMigration,
+	// SAML login state and SCIM provisioning (users, groups).
+	samlSCIMMigration,
 }

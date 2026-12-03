@@ -20,8 +20,9 @@ flowchart LR
     APP[plenum]
   end
   DB[(Database)]
-  IDP[OIDC IdP]
+  IDP[OIDC / SAML IdP]
   LLM[AI provider<br/>optional, off by default]
+  PROV[SCIM client<br/>IdP provisioning]
   PT --> RP
   ATT --> RP
   PR --> RP
@@ -31,6 +32,7 @@ flowchart LR
   APP -->|B2| DB
   APP -->|B3| IDP
   APP -.->|B4| LLM
+  PROV -->|B5| RP
 ```
 
 | Boundary | Crossing |
@@ -38,8 +40,9 @@ flowchart LR
 | **B0** | Browser ↔ reverse proxy: TLS |
 | **B1** | Reverse proxy ↔ Plenum: trusted proxy CIDRs, forwarded client IP |
 | **B2** | Plenum ↔ database: credentials, TLS recommended |
-| **B3** | Plenum ↔ IdP: OIDC over HTTPS |
+| **B3** | Plenum ↔ IdP: OIDC over HTTPS; SAML metadata fetched over HTTPS; SAML responses arrive through the user's browser (B0/B1) |
 | **B4** | Plenum ↔ AI provider (only with `ai.enabled`): HTTPS, or HTTP to local/private addresses; API key in a header |
+| **B5** | Provisioning client → Plenum: SCIM over HTTPS with a static bearer token |
 
 ## Assets
 
@@ -134,6 +137,32 @@ flowchart LR
 | D: a slow or hostile provider | Timeout per provider, bounded response read, failover to the next provider, then the built-in result | – |
 | SSRF through `base_url` | Only administrators set it in the configuration file; it is validated at startup | – |
 
+### SAML (B3)
+
+| Threat | Mitigation | Residual risk |
+|---|---|---|
+| Forged or modified assertion | Response or Assertion signature required (RSA/ECDSA, SHA-256+); SHA-1, DSA and unknown transforms refused; only certificates from the IdP metadata are trusted | Whoever controls the metadata file or the IdP's TLS endpoint controls login: metadata signatures and `validUntil` are not checked |
+| XML signature wrapping (XSW) | Claims are read only from the element goxmldsig returns after verification; exactly one Assertion, as a direct child of the Response; unique IDs; at most one signature per element | – |
+| Comment truncation (`a@corp<!---->.evil`) | Text nodes with comments or child elements are refused | – |
+| XXE, billion laughs, parser DoS | DOCTYPE, entities, directives and processing instructions refused; 256 KiB, depth and element limits; login rate limit on the ACS | – |
+| Replay of a captured response | Single-use stored request ID bound to a signed cookie and RelayState; assertion ID replay cache until expiry; Destination, Recipient, InResponseTo, audience and time checks | – |
+| Unsolicited / IdP-initiated injection, login CSRF | IdP-initiated responses are refused; the ACS requires the browser's own state cookie | – |
+| Assertion for another SP | Every AudienceRestriction must contain Plenum's entity ID | – |
+| Encrypted-assertion oracles | RSA-OAEP only (no PKCS#1 v1.5); AES-CBC only inside a signed Response; the decrypted assertion must be covered by a signature | – |
+| Account linking by e-mail | Same as OIDC: `allowed_domains`, `link_by_email`, an account bound to another subject is never relinked | Same as OIDC |
+| Weak IdP authentication | `require_authn_context`; `mfa_authn_contexts` decides whether IdP MFA counts | IdP-asserted AuthnContext is trusted as stated |
+| Metadata URL outage or tampering | Fetched only at startup and on refresh (size/time/redirect limits, https only); last good copy kept; status in the admin overview | – |
+
+### SCIM provisioning (B5)
+
+| Threat | Mitigation | Residual risk |
+|---|---|---|
+| Token theft or guessing | ≥ 32-character tokens from files, hashed in memory, constant-time comparison; failed attempts audited and limited per IP; per-token rate limit | A stolen token can create and disable operator accounts until it is rotated (restart with a new token file) |
+| Privilege escalation through provisioning | Roles only via the admin-configured `group_role_mapping` and `default_role`; `roles` is read-only; last-admin guard | Whoever administers the mapped IdP groups is part of the trust base |
+| Filter injection / DoS | Own filter parser with length, depth and term limits, evaluated in memory (no SQL); 1 MiB bodies; page size ≤ 200 | – |
+| Leaver keeps access | Deactivation deletes sessions and e-mail links at once and blocks remote links | Open live presenter connections end only at their next reconnect |
+| Cross-site requests | Bearer token only, no cookies | – |
+
 ### Database (B2)
 
 | Threat | Mitigation |
@@ -180,7 +209,8 @@ flowchart LR
 | AB16 | A presenter uses "Present in Plenum" to scan the internal network | Only allow-listed hosts, public addresses and port 443 are reachable; errors do not reveal response contents; attempts are audited and rate-limited |
 | AB17 | A co-editor keeps the soft lock on a slide to stop others | Leases are hints only and expire 20 s after the last heartbeat; others can still edit and save |
 | AB18 | Spam or offensive templates in the organisation gallery | Only `template.publish` holders publish (admins by default); every publish is audited with the publisher; admins unpublish with one click; at most 500 templates |
+| AB19 | An IdP group owner adds themselves to the admin group | Roles come from `role_mapping`/`group_role_mapping`; SCIM role changes are audited (`scim.user.role`). Keep IdP group ownership as tight as Plenum admin rights |
 
 ## Review cadence
 
-Review this model when any of the following is added: an integration (PowerPoint or Teams add-ins), a new AI provider kind or AI feature, multi-tenancy, or horizontal scaling.
+Review this model when any of the following is added: IdP-initiated SAML or single logout, SCIM bulk operations, an integration (PowerPoint or Teams add-ins), a new AI provider kind or AI feature, multi-tenancy, or horizontal scaling.

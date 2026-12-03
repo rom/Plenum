@@ -721,11 +721,84 @@ Administrators can also publish, feature and unpublish organisation templates. P
 * **Forgotten passwords:** with e-mail configured and password login on, the login page offers **Forgot password?**. The user enters their address and receives a link that works once within 30 minutes (`auth.password_reset_ttl`). Setting a new password signs them out everywhere; MFA still applies at the next sign-in. The page always says the same thing, whether or not the address has an account.
 * **MFA:** each user can enable TOTP (any authenticator app) under **Account → Security**. Roles listed in `auth.require_mfa_roles` must enrol at their next login.
 * **Single sign-on (OIDC):** for Entra ID, Google Workspace, Keycloak, Okta and others. Roles are mapped from a group claim. See [CONFIG.md](CONFIG.md#authoidc).
+* **Single sign-on (SAML 2.0) and SCIM provisioning:** see [below](#saml-single-sign-on).
 * **Audit log:** **Admin → Audit** lists logins, MFA events, user changes, presentation changes, exports, erasures, live control and moderation actions.
+
+### SAML single sign-on
+
+Plenum can act as a SAML 2.0 service provider ([CONFIG.md](CONFIG.md#authsaml)). Users click the SAML button on the login page and are sent to the IdP; IdP-initiated login from an app portal tile is not supported (configure the tile to open `<public_url>/api/v1/auth/saml/start`). Every IdP needs these values:
+
+| IdP field | Value |
+|---|---|
+| Identifier / Entity ID / Audience | `<public_url>/api/v1/auth/saml/metadata` (or your `auth.saml.entity_id`) |
+| Reply URL / ACS URL / Single sign-on URL | `<public_url>/api/v1/auth/saml/acs` (HTTP-POST) |
+| Sign-on URL / Start URL | `<public_url>/api/v1/auth/saml/start` |
+| Signing | Sign the assertion or the response (or both) with SHA-256 |
+
+Many IdPs can import `<public_url>/api/v1/auth/saml/metadata` directly. After setup, **Admin → Overview → SAML single sign-on** shows the IdP that was loaded, when its metadata was refreshed, and the last error. Failed logins are in **Admin → Audit** (`auth.login`, method `saml`) with the precise reason.
+
+**Microsoft Entra ID.** **Enterprise applications → New application → Create your own application** (non-gallery) → **Single sign-on → SAML**:
+
+1. *Basic SAML Configuration*: set Identifier, Reply URL and Sign-on URL as above.
+2. *Attributes & Claims*: keep `emailaddress` and the name claims. **Add a group claim** (security groups, "Group ID") to map roles by group object ID. The default NameID (`user.userprincipalname`, emailAddress format) works; for stable keys choose *Persistent*.
+3. *SAML Certificates*: the signing option "Sign SAML assertion" with SHA-256 (the default) works. Copy the **App Federation Metadata Url**.
+4. Assign users or groups under *Users and groups*.
+
+```yaml
+auth:
+  saml:
+    enabled: true
+    name: Sign in with Microsoft
+    idp_metadata_url: https://login.microsoftonline.com/<tenant-id>/federationmetadata/2007-06/federationmetadata.xml?appid=<app-id>
+    role_mapping: {"<admins-group-object-id>": admin, "<analysts-group-object-id>": analyst}
+    mfa_authn_contexts: [http://schemas.microsoft.com/claims/multipleauthn]
+```
+
+**Okta.** **Applications → Create App Integration → SAML 2.0**:
+
+1. *Single sign-on URL*: the ACS URL ("Use this for Recipient URL and Destination URL" checked). *Audience URI*: the entity ID. *Name ID format*: `EmailAddress` or `Persistent`.
+2. *Attribute statements*: `email` → `user.email`, `displayName` → `user.displayName`. *Group attribute statements*: `groups`, filter "Matches regex" `Plenum.*`.
+3. Copy the **Metadata URL** from the *Sign On* tab.
+
+```yaml
+auth:
+  saml:
+    enabled: true
+    name: Sign in with Okta
+    idp_metadata_url: https://<org>.okta.com/app/<app-id>/sso/saml/metadata
+    role_mapping: {Plenum Admins: admin, Plenum Analysts: analyst}
+```
+
+**Keycloak.** **Clients → Create client → SAML**:
+
+1. *Client ID*: the entity ID. *Valid redirect URIs* and *Assertion Consumer Service POST Binding URL*: the ACS URL. *Name ID format*: `email` or `persistent`.
+2. *Keys*: turn **Client signature required** off unless you set `sp_cert_file`/`sp_key_file` with `sign_requests: true` and import the SP certificate. Keep **Sign assertions** or **Sign documents** on, with RSA_SHA256.
+3. *Client scopes → dedicated scope → Add mapper*: "User Property" `email` → SAML attribute `email`; "Group list" → `groups` (turn **Full group path** off to map by plain name).
+
+```yaml
+auth:
+  saml:
+    enabled: true
+    name: Sign in with Keycloak
+    idp_metadata_url: https://sso.example.se/realms/<realm>/protocol/saml/descriptor
+    role_mapping: {plenum-admins: admin}
+```
+
+For an IdP that is not reachable from the server, save its metadata XML and use `idp_metadata_file`. When the IdP rolls over its signing certificate, Plenum picks up the new metadata (with both certificates) at the next `metadata_refresh`, from the URL or the file; restart Plenum to load it at once. The metadata file is added to the Landlock read-only paths automatically.
+
+### User provisioning (SCIM)
+
+With `scim.enabled` ([CONFIG.md](CONFIG.md#scim)), the IdP creates and updates operator accounts before their first login, and disables them as soon as people leave. A disabled user is signed out at once. Generate a token with `openssl rand -hex 32`, store it in a file, list it in `scim.tokens`, and restart.
+
+* **Entra ID:** in the same enterprise application, **Provisioning → Automatic**. *Tenant URL*: `<public_url>/scim/v2`; *Secret Token*: the token. **Test Connection**, then keep the default mappings (`userPrincipalName` → `userName`, `mail` → `emails[type eq "work"].value`, `Switch([IsSoftDeleted]…)` → `active`) and provision the groups that appear in `scim.group_role_mapping`.
+* **Okta:** in the app's *General* tab enable **SCIM provisioning**, then *Provisioning → Integration*: *SCIM connector base URL* `<public_url>/scim/v2`, *Unique identifier field* `userName`, actions **Push New Users**, **Push Profile Updates** and **Push Groups**, *Authentication Mode* **HTTP Header** with the token. Enable *Create*, *Update* and *Deactivate Users* under *To App*.
+* **Keycloak** has no built-in SCIM client; use a SCIM extension and point it at the same base URL and token.
+
+Group names in `scim.group_role_mapping` decide roles (`Plenum Admins: admin`); users in no mapped group get `scim.default_role`. Users provisioned by SCIM can sign in with SAML or OIDC: their account is linked by e-mail at the first login. If you configure group mapping, SCIM stays in charge of their role.
 
 ### Monitoring
 
-* **System overview:** **Admin → Overview** shows version, uptime, database, live sessions and participants, the write queue, memory, and the sandbox status (Landlock and seccomp).
+* **System overview:** **Admin → Overview** shows version, uptime, database, live sessions and participants, the write queue, memory, the sandbox status (Landlock and seccomp), and the SAML and SCIM status.
 * **Health and metrics endpoints:** `/healthz` (liveness), `/readyz` (database), `/metrics` (Prometheus).
 
 ---

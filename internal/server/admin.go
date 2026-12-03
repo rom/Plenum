@@ -300,6 +300,7 @@ func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
 			"retention_days": cfg.Privacy.RetentionDays, "audit_retention_days": cfg.Privacy.AuditRetentionDays,
 			"profanity_filter": cfg.Moderation.ProfanityFilter, "oidc": cfg.Auth.OIDC.Enabled, "local_login": cfg.Auth.LocalEnabled,
 			"require_mfa_roles": cfg.Auth.RequireMFARoles, "rate_limit": cfg.RateLimit.Enabled},
+		"sso": s.ssoStatus(),
 	})
 }
 
@@ -314,7 +315,7 @@ func (s *Server) handleInfo(w http.ResponseWriter, r *http.Request) {
 		"product_name": b.ProductName, "logo_url": b.LogoURL, "primary_color": b.PrimaryColor, "accent_color": b.AccentColor,
 		"default_theme": b.DefaultTheme, "default_font": b.DefaultFont, "background_image": b.BackgroundImage,
 		"support_url": b.SupportURL, "privacy_url": b.PrivacyURL, "public_url": s.cfg.Server.PublicURL,
-		"local_login": s.cfg.Auth.LocalEnabled, "oidc": oidcName, "version": s.version,
+		"local_login": s.cfg.Auth.LocalEnabled, "oidc": oidcName, "saml": s.samlName(), "version": s.version,
 		"themes": theme.Names(), "fonts": model.Fonts, "frames": model.Frames, "layouts": model.Layouts,
 		"languages": model.Langs, "slide_types": model.SlideTypes, "data_region": s.cfg.Privacy.DataRegion,
 		"mail": s.mailer.enabled, "password_reset": s.passwordResetEnabled(),

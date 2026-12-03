@@ -280,6 +280,11 @@ func Build(ctx context.Context, cfg *config.Config, version string, logOut io.Wr
 	}, st, filter, log)
 	srv := server.New(server.Deps{Config: cfg, Store: st, Live: lm, Log: log, Secret: secret, Web: web.FS(), Templates: tpls, Version: version,
 		Integrations: integrationsrc.FS()})
+	if err := srv.SSOError(); err != nil {
+		lm.Close()
+		st.Close()
+		return nil, err
+	}
 	return &Runtime{Config: cfg, Store: st, Live: lm, Server: srv, Log: log, Version: version}, nil
 }
 
@@ -335,10 +340,15 @@ func Serve(ctx context.Context, rt *Runtime, ln net.Listener) error {
 			rw = append(rw, d)
 		}
 	}
+	ro := cfg.Hardening.ReadOnlyPaths
+	if f := cfg.Auth.SAML.IDPMetadataFile; cfg.Auth.SAML.Enabled && f != "" {
+		// Re-read on every metadata_refresh, after sandboxing.
+		ro = append(append([]string(nil), ro...), f)
+	}
 	rep, err := harden.Apply(harden.Options{
 		NoNewPrivs: cfg.Hardening.NoNewPrivs, DropCapabilities: cfg.Hardening.DropCapabilities,
 		Landlock: harden.Mode(cfg.Hardening.Landlock), Seccomp: harden.Mode(cfg.Hardening.Seccomp),
-		ReadOnly: cfg.Hardening.ReadOnlyPaths, ReadWrite: append(rw, cfg.Hardening.ReadWritePaths...),
+		ReadOnly: ro, ReadWrite: append(rw, cfg.Hardening.ReadWritePaths...),
 	})
 	if err != nil {
 		ln.Close()

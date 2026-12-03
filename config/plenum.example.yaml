@@ -100,6 +100,41 @@ auth:
     # Set false if your IdP does not verify e-mail addresses.
     link_by_email: true
     trust_mfa_claim: false
+  # SAML 2.0 single sign-on (SP-initiated). Give the IdP the SP metadata at
+  # <public_url>/api/v1/auth/saml/metadata. Needs an https public_url.
+  saml:
+    enabled: false
+    # Button label on the login page.
+    name: Single sign-on (SAML)
+    # Empty: <public_url>/api/v1/auth/saml/metadata
+    entity_id: ""
+    # Exactly one: a local file, or an https URL fetched at startup and
+    # every metadata_refresh (1h-168h). The last good copy is kept.
+    idp_metadata_file: ""
+    idp_metadata_url: ""
+    metadata_refresh: 24h
+    # Optional SP key pair (PEM): signs AuthnRequests (sign_requests) and
+    # decrypts encrypted assertions.
+    sp_cert_file: ""
+    sp_key_file: ""
+    sign_requests: false
+    # "" (IdP default) | persistent | emailAddress | unspecified | transient
+    name_id_format: ""
+    # Attribute names; empty = the well-known names (Entra ID, Okta,
+    # Keycloak, eduPerson, OID URNs).
+    email_attribute: ""
+    name_attribute: ""
+    groups_attribute: ""
+    role_mapping: {}
+    default_role: presenter
+    allowed_domains: []
+    link_by_email: true
+    # Refuse logins without one of these AuthnContextClassRef values.
+    require_authn_context: []
+    # AuthnContextClassRef values that satisfy require_mfa_roles.
+    mfa_authn_contexts: []
+    # Tolerance for NotBefore / NotOnOrAfter (0-5m).
+    clock_skew: 2m
 
 live:
   # How often aggregated results are pushed to screens and phones.
@@ -265,3 +300,19 @@ integrations:
     allowed_hosts: [docs.google.com, "*.googleusercontent.com"]
     max_bytes: 52428800
     timeout: 30s
+scim:
+  # SCIM 2.0 provisioning at <public_url>/scim/v2 (Entra ID, Okta, ...).
+  enabled: false
+  # Named bearer tokens (>= 32 characters); the name is the audit actor
+  # "scim:<name>". Prefer token_file.
+  tokens: []
+  #  - name: entra
+  #    token_file: /run/credentials/plenum.service/scim_entra
+  # deactivate (DELETE disables the account) | delete (DELETE removes it)
+  delete_mode: deactivate
+  # Role of provisioned users without a mapped group.
+  default_role: presenter
+  # SCIM group displayName -> Plenum role (the highest wins).
+  group_role_mapping: {}
+  # Per token.
+  requests_per_minute: 600

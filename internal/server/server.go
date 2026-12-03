@@ -93,6 +93,10 @@ type Server struct {
 	integ      integState
 	collab     *collab.Hub  // editors' presence and soft locks
 	rbac       *auth.Policy // role permissions plus configured grants
+	saml       *auth.SAML
+	samlSigner *auth.Signer
+	scim       *scimState
+	ssoErr     error
 }
 
 // New builds a server.
@@ -137,6 +141,7 @@ func New(d Deps) *Server {
 	}
 	s.initMail(d)
 	s.initAI()
+	s.initSSO(d)
 	s.csp = buildCSP(cfg)
 	s.initIntegrations(d.Integrations)
 	s.registerCollectors()
@@ -359,6 +364,7 @@ func (s *Server) registerCollectors() {
 func (s *Server) RunMaintenance(ctx context.Context) {
 	t := time.NewTicker(s.cfg.Privacy.PurgeInterval)
 	defer t.Stop()
+	go s.runSAMLRefresh(ctx)
 	s.purge(ctx)
 	for {
 		select {
@@ -394,6 +400,7 @@ func (s *Server) purge(ctx context.Context) {
 		}
 	}
 	s.purgeTokens(ctx)
+	s.purgeSSO(ctx)
 	if d := s.cfg.Privacy.AuditRetentionDays; d > 0 {
 		if _, err := s.store.PurgeAuditBefore(ctx, now-int64(d)*day); err != nil {
 			s.log.Error("audit purge failed", "err", err)

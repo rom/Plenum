@@ -524,6 +524,8 @@ export interface Info {
   public_url: string;
   local_login: boolean;
   oidc: string;
+  /** Login button label of SAML single sign-on ("" when not configured). */
+  saml?: string;
   version: string;
   themes: string[];
   fonts: string[];
