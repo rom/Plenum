@@ -993,7 +993,9 @@ export interface CatalogueList {
   quiz_kinds: string[];
   languages: string[];
   categories: string[];
-  can: { publish_org: boolean; review: boolean; units: Unit[]; settings: boolean };
+  can: { publish_org: boolean; review: boolean; units: Unit[]; settings: boolean; starter?: boolean };
+  /** Item counts the viewer can see, by kind, slide type and language. */
+  facets?: { kinds: Record<string, number>; slide_types: Record<string, number>; languages: Record<string, number> };
 }
 
 export interface CatalogueDoc {

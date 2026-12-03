@@ -43,6 +43,19 @@
     if (list?.can.settings && approvedOnly === null) approvedOnly = list.approved_only;
   });
 
+  async function addStarter() {
+    busy = true;
+    try {
+      const r = await api.post<{ added: number }>('/api/v1/catalogue/starter', {});
+      toast(t('catalogue.starterAdded', { n: r.added }));
+      reload++;
+    } catch (e) {
+      toast(errorText(e, t('common.error')), 'error');
+    } finally {
+      busy = false;
+    }
+  }
+
   async function open(it: CatalogueItem | string) {
     const id = typeof it === 'string' ? it : it.id;
     const n = ++seq;
@@ -201,7 +214,7 @@
   <div class="split">
     <section aria-labelledby="cat-results">
       <h2 id="cat-results" class="sr-only">{t('catalogue.results')}</h2>
-      <CatalogueBrowser selectable bind:selected bind:list {reload} current={item?.id ?? ''} onopen={open} />
+      <CatalogueBrowser selectable bind:selected bind:list {reload} current={item?.id ?? ''} onopen={open} onstarter={addStarter} />
     </section>
 
     <section class="detail card" aria-labelledby="cat-detail-title" aria-live="polite">

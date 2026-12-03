@@ -336,8 +336,16 @@ async function main() {
 
       // The catalogue page: list, details with review and statistics,
       // the import dialog.
+      // The list loads once and then stays put (it used to reload itself
+      // every 250 ms because the load effect read its own result).
+      let listLoads = 0;
+      const countLoads = (r) => { if (/\/api\/v1\/catalogue\?/.test(r.url())) listLoads++; };
+      page.on('request', countLoads);
       await page.goto(srv.url + '/catalogue');
       await page.waitForSelector('.results .item');
+      await page.waitForTimeout(1500);
+      page.off('request', countLoads);
+      if (listLoads > 2) throw new Error(`catalogue list loaded ${listLoads} times without any change`);
       // CI runs this setup once per theme on the same server, so the dark
       // pass sees each catalogue item twice; either copy will do.
       await check(page, 'catalogue', { settle: 600 });
