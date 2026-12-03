@@ -315,6 +315,18 @@ The exercise types add these participant inputs, all on the existing authenticat
 
 Presenter-side, the `phase` control needs present rights (or a phone remote token) like `reveal`; note moderation is the audited `entry_status`. Images on positioning, best–worst and pairwise items and on matching pairs must carry alt text, which the server checks.
 
+### Signed-in Google import, set-up checks and the status probe (v0.7)
+
+| Threat | Mitigation | Residual risk |
+|---|---|---|
+| S: login CSRF / forged OAuth callback — an attacker gets a victim to finish an import with the attacker's code, or reuses a victim's callback | Random 256-bit state, stored only as a hash, bound to the user **and** login session that started it, single-use (taken atomically), 10-minute expiry; the callback page posts code and state through the CSRF-protected API, so the `SameSite=Strict` cookie never crosses sites; PKCE S256 with a verifier derived from the state and a server key | A victim who starts an import and then pastes an attacker's callback URL in the same session imports a deck the attacker chose into their own account; nothing leaves the victim's account |
+| I: stealing Google tokens | Online access only (no refresh token), token kept in memory for one request and revoked afterwards; never logged, stored or sent to the browser; the code is removed from the address bar and the page sends `Referrer-Policy: no-referrer` | A memory dump of the server during an import shows one short-lived, read-only token |
+| T/I: SSRF through Google's export redirect | All Google requests use the SSRF-safe downloader with a Google-only host list; the access token is dropped on redirects to another host; size, type (`application/vnd.google-apps.presentation`) and time are bounded | – |
+| E: wider Drive access than needed | Read-only scope; `drive.file` available for deployments that use Drive's "Open with"; one file is read per consent | `drive.readonly` lets the server read every file the user can open for the token's lifetime (minutes); use an Internal consent screen and review the client in Google's admin console |
+| I: set-up checks reveal configuration | Admin only (`system.overview`); secrets are never part of a check result | – |
+| T/D: set-up "Test" used to make the server call arbitrary hosts | Only two fixed targets (the server's own `public_url` and Google's token endpoint), 5 s timeout, admin only, CSRF, audited | – |
+| I: the status probe reveals which sessions run | Public answer is limited to on/off flags and `live`/`not_live`/`unknown` for a code; code lookups share the join rate limit and the wrong-code budget, so it is no better than `/join` for sweeping codes | Anyone with a join code can see whether its presentation is running (as on the join page) |
+
 ## Abuse cases
 
 | # | Abuse case | Handling |
@@ -398,6 +410,11 @@ Presenter-side, the `phase` control needs present rights (or a phone remote toke
 | AB70 | A participant names themself or answers `<svg onload=…>` or `{\field{\*\fldinst HYPERLINK …}}` hoping a presenter's SVG or RTF export runs it | Text is escaped per format (XML entities, RTF `\{ \} \\`); SVG elements and attributes come from a fixed list; RTF never writes `\field` or `\object` |
 | AB71 | A presenter with results access requests JPEG pictures of a huge table in a loop to slow the server | Row, column and page limits bound one render; a small number of render slots with a 10 s wait and `503 busy`; exports are audited per request |
 | AB72 | Someone opens a downloaded SVG link directly in the browser to run it on Plenum's origin | It is sent as an attachment with a `sandbox` CSP and contains no script; `nosniff` applies |
+| AB115 | An attacker sends a colleague a link to `/import/google?code=…&state=…` from their own Google sign-in, hoping to import into the colleague's account or link their Google account | The state was stored for the attacker's own login session, so the colleague's session cannot take it (`400 state_invalid`, audited as `session_mismatch`, state deleted); no Google account is ever linked to a Plenum account |
+| AB116 | A presenter pastes a link to a huge file, a spreadsheet, or a file that redirects to an internal address, to make the server fetch it | The Drive metadata must say Google Slides (`422 unsupported`); the export is capped at `present_from.max_bytes` (`413`); redirects outside the Google host list or to private addresses are refused (`403 host_not_allowed`); starts share the "Present in Plenum" rate limit and at most 20 imports may wait for Google per user |
+| AB117 | Someone leaves many imports half-finished to fill the database with states | At most 20 pending states per user (`429`), 10-minute expiry, purged with the other expired rows; deleting a user deletes their states |
+| AB118 | A compromised operator account with `system.overview` uses the set-up tests to probe the network | The tests have fixed targets (own `public_url`, Google's token endpoint), a 5 s timeout and are audited as `integrations.check_test` |
+| AB119 | A script uses the public status probe to sweep join codes or to watch when sessions start | Code lookups count against the per-IP join limit and the wrong-code budget (AB5), returning `429` once spent; without a code the probe returns only configuration flags |
 
 ## Review cadence
 

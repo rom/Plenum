@@ -186,6 +186,7 @@ Several people can have the same presentation open in the editor at once: the ow
 * **In the room:** put the big-screen window on the projector (press `F` for full screen). Switch between it and PowerPoint with Alt-Tab or Cmd-Tab. Keep the presenter console on your laptop screen.
 * **Remote (Teams, Zoom, Meet):** share only the big-screen *window*. Participants answer on their phones or in another browser tab. The join code and QR code are always visible on the shared screen.
 * **Embedding:** **Embed link** in the presenter console gives a read-only big screen for iframes, and Plenum has a PowerPoint add-in, a Google Slides add-on and Teams and Zoom meeting apps; see [INTEGRATIONS.md](INTEGRATIONS.md).
+* **Use in…** (presenter console and editor) has a tab for each of PowerPoint, Google Slides, Teams and Zoom with numbered steps, copy buttons for the links you paste there, the join QR code and the packages your administrator installs. The status line says whether the embed link is ready, expires soon or was revoked, and whether your administrator turned an integration off. Use the arrow keys to move between the tabs.
 
 ### From a course in Moodle, Canvas or another LMS
 
@@ -1096,6 +1097,8 @@ Each AI call is recorded in the audit log (who, which feature, which provider, s
 | Mentimeter results export | `.xlsx`, `.csv` | Question titles, types and options, see [Mentimeter](#mentimeter) |
 
 Limits: 10 MB per file, 2000 rows, 64 columns, 200 slides and 32 worksheets. Formulas in `.xlsx` files are never run; Plenum uses the value Excel saved with the file.
+
+**Google Slides.** Choose **Google Slides** in the same dialog and paste the deck's link. If your administrator has set up the signed-in import, **Continue with Google** asks Google for read access once; after you agree, Plenum exports the deck, creates a presentation (with suggested polls, like a PowerPoint import) and opens it in the editor. The deck does not need to be shared publicly, Plenum gives the access back straight away and reads nothing else. If you cancel at Google, nothing is imported. Without the signed-in import, **Import from link** uses [Present in Plenum](INTEGRATIONS.md#google-slides-add-on-and-present-in-plenum), which needs a deck shared with anyone who has the link.
 
 ### CSV columns
 

@@ -10,6 +10,12 @@ All notable changes to Plenum are listed here. The format follows
 Work towards v0.2. Items are added here as each pull request is merged.
 
 ### Added
+- **Integrations finished from the user's side (v0.7):**
+  - **Set-up checks** in Admin → Integrations: 25 checks (https address, HSTS, clock, TLS certificate, embed links, frame ancestors, manifests and packages, pinned ids, Zoom headers, LTI), each pass, warn or fail with a one-line fix and a link to the guide; no network requests except two optional **Test** buttons (own health check, Google client) with a 5 s timeout (`GET /api/v1/admin/integrations/checks`, `POST …/checks/{check}/test`)
+  - **Use in…** in the presenter console and the editor: tabs for PowerPoint, Google Slides, Teams and Zoom with steps, copy buttons, the join QR code, package downloads and a status line
+  - **Signed-in Google Slides import** (`integrations.google`): OAuth 2.0 with PKCE, Drive export to PowerPoint, token used once and revoked; **Import file → Google Slides** falls back to Present in Plenum when it is not configured. New table `oauth_states` (migration appended at the end of the list)
+  - the PowerPoint add-in shows *link expired or revoked*, *embedding turned off*, *Plenum unreachable* (with Try again) and *not running*, and the Teams and Zoom pages name the first three instead of a generic error; pages of an integration the administrator turned off show a localised "turned off" page; the Google Slides add-on shows the same states through the new public status probe `GET /api/v1/integrations/status` and is translated into Swedish, Norwegian, Danish and Finnish
+  - Not done: store listings and vendor certification (see [ROADMAP](ROADMAP.md))
 - **Scheduled and recurring sessions (v0.7):** a presentation, quiz or survey can open by itself (**Schedule** in the editor and on the dashboard):
   - start at a date and time in an IANA time zone, a number of minutes after saving, relative to every start of another presentation's schedule (± minutes), or after another presentation's next session ends
   - daily, weekly (chosen weekdays) or monthly recurrence with an interval and a count or last date, at the same local time across daylight saving changes (RFC 5545 rules for gaps and ambiguous times); an answering window per start (a duration or an end time)
@@ -273,6 +279,7 @@ Work towards v0.2. Items are added here as each pull request is merged.
 - **Newer schema** (v0.7): starting an older binary against a database migrated by a newer release still fails, now with an error that names both schema versions and the way out (run the newer release or restore the backup).
 
 ### Security
+- **Signed-in Google import and integration checks** (v0.7): state bound to the login session and single-use, PKCE, no stored tokens, Google-only SSRF-safe downloads, admin-only checks with fixed test targets, rate-limited public status probe; threat model AB115–AB119.
 - **Join-code enumeration** (#3): unknown join codes on any audience endpoint now spend a per-IP miss budget (`rate_limit.code_misses_per_minute_per_ip`, default 30). Before this, all codes could be swept without throttling.
 - **systemd unit** (#3): the unit now allows the `@sandbox` system-call group, so Plenum's in-process Landlock and seccomp sandbox can start. Previously these failed, and with `hardening: required` the server refused to start.
 

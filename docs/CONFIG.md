@@ -544,6 +544,10 @@ Embed links, the PowerPoint add-in, the Google Slides add-on, the Teams and Zoom
 | `present_from.allowed_hosts` | []string | `[docs.google.com, "*.googleusercontent.com"]` | Hosts Plenum may download decks from, including every redirect target. DNS names only (no IP addresses); `*.name` matches sub-domains of `name`. Addresses that resolve to private, loopback, link-local or other reserved ranges are always refused. |
 | `present_from.max_bytes` | int | `52428800` (50 MiB) | 1 MiB–200 MiB; never more than the PowerPoint import limit (50 MiB). |
 | `present_from.timeout` | duration | `30s` | 1s–5m, for the whole download including redirects. |
+| `google.client_id` | string | empty (off) | OAuth client id ("Web application") of a Google Cloud project; turns on the signed-in Google Slides import (see [INTEGRATIONS.md](INTEGRATIONS.md#signed-in-google-import)). At most 200 characters, no spaces or `/?#&`. Register `<public_url>/import/google` as the redirect URI. |
+| `google.client_secret` | string | empty | Required with `client_id`. Prefer `google.client_secret_file` or `${NAME}` expansion; never shown in the redacted configuration. |
+| `google.client_secret_file` | path | empty | File holding the client secret (see [Secrets from files](#secrets-from-files-_file)). |
+| `google.scope` | string | `drive.readonly` | `drive.readonly` (any deck the user can open; restricted scope, use an Internal consent screen) or `drive.file` (only decks opened with Plenum from Google Drive's "Open with"). |
 
 ```yaml
 integrations:
@@ -552,6 +556,9 @@ integrations:
   google_slides: { enabled: false }
   present_from:
     allowed_hosts: [docs.google.com, "*.googleusercontent.com", contoso.sharepoint.com]
+  google:
+    client_id: 123456789012-abc.apps.googleusercontent.com
+    client_secret_file: /run/credentials/plenum.service/google_client_secret
 ```
 
 ## `lti`
