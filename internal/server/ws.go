@@ -25,7 +25,10 @@ const (
 
 var wsBye = []byte(`{"type":"bye"}`)
 
-// connCounter limits concurrent connections per client address.
+// connCounter limits concurrent connections per client address. It counts
+// per node on purpose, also with rate_limit.shared: it bounds the sockets
+// (memory, file descriptors) one client holds on this node, and a shared
+// counter could leak slots when a node dies with connections open.
 type connCounter struct {
 	mu sync.Mutex
 	n  map[string]int

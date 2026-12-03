@@ -11,7 +11,6 @@ import (
 	"github.com/rom/plenum/internal/auth"
 	"github.com/rom/plenum/internal/mail"
 	"github.com/rom/plenum/internal/model"
-	"github.com/rom/plenum/internal/ratelimit"
 	"github.com/rom/plenum/internal/store"
 	"github.com/rom/plenum/internal/textutil"
 )
@@ -54,7 +53,7 @@ func (s *Server) initMail(d Deps) {
 	m.slots = make(chan struct{}, 16)
 	// Addresses get at most 3 reset e-mails per 15 minutes, whatever the
 	// rate_limit settings, so the feature cannot be used to flood a mailbox.
-	s.lim.forgotAddr = ratelimit.New(0.2, 3, 100000)
+	s.lim.forgotAddr = s.rl.New("forgot_addr", 0.2, 3, 100000)
 }
 
 // FlushMail waits for background e-mail work and deliveries (shutdown and

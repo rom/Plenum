@@ -180,6 +180,11 @@ type RateLimit struct {
 	// CodeMissesPerMinutePerIP caps unknown join codes per IP across all
 	// audience endpoints (join-code enumeration guard). 0 disables it.
 	CodeMissesPerMinutePerIP float64 `yaml:"code_misses_per_minute_per_ip"`
+	// Shared keeps the token buckets in Redis so all nodes behind a load
+	// balancer share them (see ratelimit.Shared). Needs Redis: Redis below,
+	// or cluster.bus when its kind is redis.
+	Shared bool           `yaml:"shared"`
+	Redis  RateLimitRedis `yaml:"redis"`
 }
 
 // Moderation configures text filtering.
@@ -654,6 +659,7 @@ func (c *Config) finalize() error {
 	c.finalizeSSO(add)
 	c.finalizeCompliance(add)
 	c.finalizeCluster(add)
+	c.finalizeRateLimit(add)
 	return errors.Join(errs...)
 }
 
@@ -694,6 +700,8 @@ func (c *Config) Redacted() Config {
 	r.Mail.Password = redact(r.Mail.Password)
 	r.Cluster.Bus.Password = redact(r.Cluster.Bus.Password)
 	r.Cluster.Bus.URL = redactURL(r.Cluster.Bus.URL)
+	r.RateLimit.Redis.Password = redact(r.RateLimit.Redis.Password)
+	r.RateLimit.Redis.URL = redactURL(r.RateLimit.Redis.URL)
 	r.AI = redactAI(r.AI)
 	redactSSO(&r)
 	return r

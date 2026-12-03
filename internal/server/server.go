@@ -55,6 +55,9 @@ type Deps struct {
 	Integrations fs.FS
 	// AuditKey signs audit exports (nil: exports are unsigned).
 	AuditKey ed25519.PrivateKey
+	// RateLimits keeps rate-limit buckets in Redis, shared by all nodes
+	// (rate_limit.shared); nil keeps them in memory.
+	RateLimits *ratelimit.Shared
 }
 
 type limiters struct {
@@ -91,6 +94,8 @@ type Server struct {
 	remote     *auth.Signer
 	ai         *ai.Client
 	aiLim      *ratelimit.Limiter
+	// rl makes the limiters: shared through Redis, or local when nil.
+	rl         *ratelimit.Shared
 	videos     *videoCache
 	embed      *auth.Signer
 	integ      integState
@@ -126,6 +131,7 @@ func New(d Deps) *Server {
 		groups:     d.Store,
 		metrics:    metrics.New(), web: d.Web, templates: d.Templates, version: d.Version,
 		started: time.Now(), now: time.Now, videos: newVideoCache(cfg.Media.Video.CacheBytes),
+		rl: d.RateLimits,
 	}
 	s.collab, s.rbac = collab.NewHub(collab.Options{}), auth.NewPolicy(cfg.RBAC.Grants)
 	s.publicURL, _ = url.Parse(cfg.Server.PublicURL)
@@ -141,19 +147,19 @@ func New(d Deps) *Server {
 	if rl.Enabled {
 		const keys = 200000
 		s.lim = limiters{
-			join:    ratelimit.New(rl.JoinPerMinutePerIP, int(rl.JoinPerMinutePerIP/4)+10, keys),
-			respond: ratelimit.New(rl.RespondPerMinute, int(rl.RespondPerMinute/3)+5, keys),
-			qa:      ratelimit.New(rl.QAPerMinute, int(rl.QAPerMinute/2)+2, keys),
-			upvote:  ratelimit.New(rl.UpvotePerMinute, int(rl.UpvotePerMinute/3)+5, keys),
-			react:   ratelimit.New(120, 20, keys),
-			login:   ratelimit.New(rl.LoginPerMinutePerIP, int(rl.LoginPerMinutePerIP/2)+2, keys),
-			api:     ratelimit.New(rl.APIPerMinutePerIP, int(rl.APIPerMinutePerIP/4)+20, keys),
+			join:    s.rl.New("join", rl.JoinPerMinutePerIP, int(rl.JoinPerMinutePerIP/4)+10, keys),
+			respond: s.rl.New("respond", rl.RespondPerMinute, int(rl.RespondPerMinute/3)+5, keys),
+			qa:      s.rl.New("qa", rl.QAPerMinute, int(rl.QAPerMinute/2)+2, keys),
+			upvote:  s.rl.New("upvote", rl.UpvotePerMinute, int(rl.UpvotePerMinute/3)+5, keys),
+			react:   s.rl.New("react", 120, 20, keys),
+			login:   s.rl.New("login", rl.LoginPerMinutePerIP, int(rl.LoginPerMinutePerIP/2)+2, keys),
+			api:     s.rl.New("api", rl.APIPerMinutePerIP, int(rl.APIPerMinutePerIP/4)+20, keys),
 		}
 		if rl.CodeMissesPerMinutePerIP > 0 {
-			s.lim.codeMiss = ratelimit.New(rl.CodeMissesPerMinutePerIP, int(rl.CodeMissesPerMinutePerIP), keys)
+			s.lim.codeMiss = s.rl.New("code_miss", rl.CodeMissesPerMinutePerIP, int(rl.CodeMissesPerMinutePerIP), keys)
 		}
-		s.lim.forgot = ratelimit.New(rl.LoginPerMinutePerIP, int(rl.LoginPerMinutePerIP/2)+2, keys)
-		s.lim.search = ratelimit.New(60, 30, keys)
+		s.lim.forgot = s.rl.New("forgot", rl.LoginPerMinutePerIP, int(rl.LoginPerMinutePerIP/2)+2, keys)
+		s.lim.search = s.rl.New("search", 60, 30, keys)
 	}
 	s.initMail(d)
 	s.initAI()
@@ -410,6 +416,17 @@ func (s *Server) registerCollectors() {
 				up = 0
 			}
 			emit("plenum_cluster_bus_up", "1 while the bus is connected.", "gauge", up)
+		}
+		if s.rl != nil {
+			rs := s.rl.Stats()
+			emit("plenum_ratelimit_shared_requests_total", "Rate-limit decisions by the shared (Redis) limiters.", "counter", float64(rs.Requests))
+			emit("plenum_ratelimit_shared_errors_total", "Failed Redis calls of the shared rate limiters.", "counter", float64(rs.Errors))
+			emit("plenum_ratelimit_shared_fallbacks_total", "Rate-limit decisions made with node-local buckets because Redis was unavailable.", "counter", float64(rs.Fallbacks))
+			up := 0.0
+			if rs.Up {
+				up = 1
+			}
+			emit("plenum_ratelimit_shared_up", "1 while the shared rate-limit Redis answers (0 after an error until the next success).", "gauge", up)
 		}
 	})
 }

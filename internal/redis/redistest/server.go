@@ -1,8 +1,8 @@
 // Package redistest is a tiny in-process Redis server for tests. It speaks
 // enough RESP2 for Plenum's client: AUTH, SELECT, PING, ECHO, GET, SET,
 // INCR, DEL, PUBLISH, SUBSCRIBE, UNSUBSCRIBE, SCRIPT LOAD, EVALSHA and EVAL
-// (scripts "return 1" style are not executed: a hook answers them), plus
-// fault injection (drop connections, raw replies).
+// (scripts are not executed: a hook answers them; EVAL caches the script
+// like Redis does), plus fault injection (drop connections, raw replies).
 package redistest
 
 import (
@@ -72,6 +72,13 @@ func (s *Server) SetAuth(user, pass string) {
 func (s *Server) SetEval(fn func(script string, keys, args []string) string) {
 	s.mu.Lock()
 	s.eval = fn
+	s.mu.Unlock()
+}
+
+// FlushScripts forgets cached scripts (SCRIPT FLUSH, or a restart).
+func (s *Server) FlushScripts() {
+	s.mu.Lock()
+	s.scripts = map[string]string{}
 	s.mu.Unlock()
 }
 
@@ -316,6 +323,10 @@ func (s *Server) exec(c *client, cmd string, args []string) string {
 			if src, ok = s.scripts[args[0]]; !ok {
 				return "-NOSCRIPT No matching script. Please use EVAL.\r\n"
 			}
+		} else {
+			// Like Redis, EVAL caches the script for later EVALSHA calls.
+			h := sha1.Sum([]byte(src)) // #nosec G401
+			s.scripts[hex.EncodeToString(h[:])] = src
 		}
 		n, _ := strconv.Atoi(args[1])
 		if n < 0 || n > len(args)-2 {
