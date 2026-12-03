@@ -26,10 +26,17 @@ clone3 and io_uring_setup return ENOSYS (like Plenum's own filter) so that
 libraries fall back to clone/epoll; everything else not listed fails with
 EPERM, like SystemCallErrorNumber=EPERM.
 
-Usage (needs systemd-analyze and the golang.org/x/sys module from go.mod):
+The expansion of the systemd groups comes from the committed snapshot
+systemd-syscall-groups.json, so the result does not depend on the systemd
+or libseccomp version of the machine that runs this script.
 
-    python3 -I deploy/kubernetes/seccomp/generate.py          # rewrite generated files
-    python3 -I deploy/kubernetes/seccomp/generate.py --check  # fail on drift (CI)
+Usage (needs the golang.org/x/sys module from go.mod):
+
+    python3 -I deploy/kubernetes/seccomp/generate.py                   # rewrite generated files
+    python3 -I deploy/kubernetes/seccomp/generate.py --check           # fail on drift (CI)
+    python3 -I deploy/kubernetes/seccomp/generate.py --refresh-groups  # re-read systemd-analyze
+                                                                       # into the snapshot, then
+                                                                       # rewrite (review the diff)
 """
 
 import json
@@ -40,6 +47,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
+GROUPS = os.path.join(HERE, "systemd-syscall-groups.json")
 OUT = os.path.join(HERE, "plenum.json")
 CHART_COPY = os.path.join(ROOT, "deploy", "helm", "plenum", "files", "seccomp", "plenum.json")
 # The AppArmor profile is written by hand; it is only copied into the chart
@@ -69,7 +77,8 @@ EXTRA_ALLOW = ["execve", "capset"]
 ENOSYS = ["clone3", "io_uring_setup"]
 
 
-def systemd_groups():
+def systemd_groups_live():
+    """Reads the syscall groups from this machine's systemd-analyze."""
     out = subprocess.run(["systemd-analyze", "syscall-filter", "--no-pager"], check=True,
                          capture_output=True, text=True).stdout
     out = re.sub(r"\x1b\[[0-9;]*m", "", out)
@@ -84,6 +93,25 @@ def systemd_groups():
         elif cur:
             groups[cur].append(s.split()[0])
     return groups
+
+
+def systemd_version():
+    out = subprocess.run(["systemd-analyze", "--version"], check=True, capture_output=True,
+                         text=True).stdout
+    return out.splitlines()[0].strip() if out else "unknown"
+
+
+def systemd_groups():
+    """Returns the committed snapshot of the systemd syscall groups.
+
+    The expansion of groups such as @system-service depends on the systemd
+    and libseccomp versions of the machine that runs systemd-analyze, so the
+    profile is generated from a committed snapshot rather than from whatever
+    machine happens to run the check. Refresh it deliberately with
+    --refresh-groups and review the diff.
+    """
+    with open(GROUPS, encoding="utf-8") as f:
+        return json.load(f)["groups"]
 
 
 def expand(groups, name):
@@ -190,7 +218,18 @@ def outputs():
     }
 
 
+def refresh_groups():
+    groups = systemd_groups_live()
+    data = {"generated_with": systemd_version(),
+            "groups": {k: sorted(v) for k, v in sorted(groups.items())}}
+    with open(GROUPS, "w", encoding="utf-8") as f:
+        f.write(json.dumps(data, indent=2) + "\n")
+    print("wrote %d syscall groups from %s" % (len(groups), data["generated_with"]))
+
+
 def main():
+    if "--refresh-groups" in sys.argv[1:]:
+        refresh_groups()
     profile, files = outputs()
     if "--check" in sys.argv[1:]:
         bad = False

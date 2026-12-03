@@ -30,11 +30,9 @@ conform() {
 step() { printf '\n== %s\n' "$*"; }
 
 step "seccomp profile is up to date with the systemd unit and the sandbox"
-if command -v systemd-analyze >/dev/null 2>&1; then
-	python3 -I $K8S/seccomp/generate.py --check
-else
-	echo "systemd-analyze not found: skipped (CI runs it)"
-fi
+# Uses the committed systemd group snapshot, so the result does not depend
+# on this machine's systemd version.
+python3 -I $K8S/seccomp/generate.py --check
 
 step "helm lint"
 "$HELM" lint --strict $CHART

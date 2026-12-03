@@ -7,7 +7,7 @@ Plain manifests for Plenum, for people who do not use Helm (the chart is in [`..
 | `base/` | kustomize base: one pod, SQLite on a PersistentVolumeClaim, NetworkPolicy, hardened security context |
 | `overlays/cluster-postgres-redis/` | three pods with PostgreSQL and Redis (cluster mode), PodDisruptionBudget, ingress-nginx Ingress |
 | `seccomp/plenum.json` | seccomp allow-list matching the systemd unit and the in-process sandbox |
-| `seccomp/generate.py` | regenerates `plenum.json` (and its copies) from `systemd-analyze` and the sandbox deny-list |
+| `seccomp/generate.py` | regenerates `plenum.json` (and its copies) from the committed systemd group snapshot `systemd-syscall-groups.json` and the sandbox deny-list (`--refresh-groups` re-reads `systemd-analyze`) |
 | `apparmor/plenum` | AppArmor profile for the container |
 | `node-profiles/daemonset.yaml` | example DaemonSet that installs both profiles on every node |
 | `node-profiles/security-profiles-operator.yaml` | the same profiles as security-profiles-operator objects (generated) |
