@@ -13,6 +13,8 @@
   import { formatCode, joinURL } from '../lib/code';
   import { joinTarget } from '../lib/joinqr';
   import { remotePath, resultMessage, sendFollowUp, type FollowUpResult } from '../lib/followup';
+  import { clampScale, stepScale, SCALE_DEFAULT, SCALE_MAX, SCALE_MIN } from '../lib/projector';
+  import ZoomControls from '../components/ZoomControls.svelte';
 
   // Phone remote for a presenter: opened from the QR code in the presenter
   // console. Authorised only by the signed remote link, never by cookies.
@@ -98,6 +100,20 @@
       if (navigator.vibrate) navigator.vibrate(20);
     } catch (e) {
       if (!expired(e) && !(e instanceof ApiError && e.code === 'bad_action')) toast(errorText(e, t('common.error')), 'error');
+    } finally {
+      busy = false;
+    }
+  }
+
+  // Zoom of the big screen, for every open screen (persisted like the console's).
+  const zoom = $derived(clampScale(frame?.settings.projector_scale));
+  async function setZoom(scale: number) {
+    if (busy || scale === zoom) return;
+    busy = true;
+    try {
+      accept(await api.post<PresenterFrame>('/api/v1/remote/projector', { scale }, headers()));
+    } catch (e) {
+      if (!expired(e)) toast(errorText(e, t('common.error')), 'error');
     } finally {
       busy = false;
     }
@@ -200,6 +216,24 @@
         <button class="btn sm" type="button" onclick={() => (phoneQR = false)}>{t('joincode.hideOnPhone')}</button>
       </section>
     {/if}
+
+    <section class="card" aria-labelledby="zoom-h">
+      <h2 id="zoom-h">{t('projector.title')}</h2>
+      <ZoomControls
+        id="rzoom"
+        {zoom}
+        min={SCALE_MIN}
+        max={SCALE_MAX}
+        label={t('projector.textSize')}
+        inLabel={t('projector.bigger')}
+        outLabel={t('projector.smaller')}
+        resetLabel={t('projector.reset')}
+        nowLabel={t('projector.zoomNow', { zoom })}
+        canReset={zoom !== SCALE_DEFAULT}
+        onstep={(d) => setZoom(stepScale(zoom, d))}
+        onreset={() => setZoom(SCALE_DEFAULT)}
+      />
+    </section>
 
     <section class="card" aria-labelledby="notes-h">
       <h2 id="notes-h">{t('present.notes')}</h2>

@@ -126,4 +126,23 @@ describe('word cloud layout', () => {
     const l = layoutCloud([{ text: 'smörgåsbord', count: 3 }, { text: '日本語', count: 2 }, { text: '🎉', count: 1 }], { width: 600, height: 300 });
     expect(l.words.map((w) => w.text)).toEqual(['smörgåsbord', '日本語', '🎉']);
   });
+  it('follows the big screen zoom', () => {
+    const size = (scale?: number) => {
+      const l = layoutCloud(words(6), { width: 1200, height: 700, scale });
+      return Math.max(...l.words.map((w) => w.size));
+    };
+    expect(size(1)).toBe(size(undefined));
+    expect(size(0.5)).toBeLessThan(size(1));
+    expect(size(2)).toBeGreaterThan(size(1));
+    // Junk factors are ignored; extreme ones are bounded.
+    for (const bad of [0, -1, NaN, Infinity]) expect(size(bad)).toBe(size(1));
+    expect(size(50)).toBe(size(3));
+    // Zoomed in, everything still fits the canvas without overlaps.
+    const l = layoutCloud(words(40), { width: 900, height: 500, scale: 3 });
+    for (const w of l.words) {
+      expect(w.x - w.width / 2).toBeGreaterThanOrEqual(0);
+      expect(w.x + w.width / 2).toBeLessThanOrEqual(900);
+    }
+    for (let a = 0; a < l.words.length; a++) for (let b = a + 1; b < l.words.length; b++) expect(overlaps(l.words[a], l.words[b])).toBe(false);
+  });
 });

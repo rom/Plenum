@@ -10,6 +10,12 @@ All notable changes to Plenum are listed here. The format follows
 Work towards v0.2. Items are added here as each pull request is merged.
 
 ### Added
+- **Zoom in steps and large participant screens (v0.7):**
+  - the big screen zooms in twelve steps from 50 to 300 % (text, charts, lists and word clouds; the join bar, logo and vote counter scale less), from the console's *Big screen* card (− / + / reset), with `+` / `-` / `0` in the console, from the phone remote (new `POST /api/v1/remote/projector`, audited with `"via": "remote"`), and as the presentation setting *Screen zoom*; `settings.projector_scale` now accepts 50–300
+  - the big screen and embedded big screens can also be zoomed on their own (controls shown on mouse movement or keyboard focus, `+` / `-` / `0`); that zoom is remembered in the browser per presentation until the presenter zooms again
+  - participants get a text size control (80–200 %, remembered on the device, independent of browser zoom) that reflows without horizontal scrolling at 320 px
+  - on wide screens the participant page widens with the window, uses larger text and touch targets, lays out choices, quiz answers and pictures in columns, and shows the question and results side by side when results are on phones
+  - zoom changes are announced to screen readers; the accessibility run checks the zoomed big screen, the participant at 200 % text on 320 px (with a sideways-scrolling check on every slide) and a 1440 px wide participant screen; all five languages
 - **Scheduled and recurring sessions (v0.7):** a presentation, quiz or survey can open by itself (**Schedule** in the editor and on the dashboard):
   - start at a date and time in an IANA time zone, a number of minutes after saving, relative to every start of another presentation's schedule (± minutes), or after another presentation's next session ends
   - daily, weekly (chosen weekdays) or monthly recurrence with an interval and a count or last date, at the same local time across daylight saving changes (RFC 5545 rules for gaps and ambiguous times); an answering window per start (a duration or an end time)

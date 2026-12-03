@@ -1,13 +1,17 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { onDestroy, setContext } from 'svelte';
   import { api, ApiError } from '../lib/api';
   import { EMBED_STORAGE_KEY, takeEmbedToken } from '../lib/embed';
-  import { scaleStyle, screenSettings } from '../lib/projector';
+  import { shortcutFor } from '../lib/keys';
+  import { scaleStyle, screenSettings, SCALE_MAX, SCALE_MIN } from '../lib/projector';
+  import { store } from '../lib/storage';
+  import { createScreenZoom, ZOOM_CONTEXT, type ZoomSlot } from '../lib/zoom';
   import { LiveStream, realtimeOptions } from '../lib/sse';
   import type { PresenterFrame } from '../lib/types';
   import { app } from '../state/app.svelte';
   import { t } from '../state/i18n.svelte';
   import SlideStage from '../components/SlideStage.svelte';
+  import ZoomControls from '../components/ZoomControls.svelte';
 
   // The embeddable big screen: what the projector shows, without app chrome
   // and without controls, for iframes in PowerPoint, Teams, Zoom or an
@@ -74,11 +78,33 @@
     if (frame) document.title = `${frame.title} – ${app.info?.product_name ?? 'Plenum'}`;
   });
 
+  // Zoom: the presenter's unless this embed was zoomed on its own (+ / − / 0
+  // or the controls shown on hover and focus), remembered on this device.
+  const zslot = $state<ZoomSlot>({ local: null });
+  const zc = createScreenZoom(store, zslot);
+  const shared = $derived(frame?.settings.projector_scale);
+  $effect(() => {
+    if (!frame) return;
+    zc.load(frame.id);
+    zc.follow(shared);
+  });
+  const zoom = $derived(zc.zoom(shared));
+  setContext(ZOOM_CONTEXT, () => zoom / 100);
+  function onKey(e: KeyboardEvent) {
+    const a = frame ? shortcutFor(e) : null;
+    if (a === 'text_bigger' || a === 'text_smaller') zc.step(shared, a === 'text_bigger' ? 1 : -1);
+    else if (a === 'zoom_reset') zc.reset();
+    else return;
+    e.preventDefault();
+  }
+
   function fullscreen() {
     if (document.fullscreenElement) document.exitFullscreen();
     else document.documentElement.requestFullscreen?.();
   }
 </script>
+
+<svelte:window onkeydown={onKey} />
 
 <main
   id="main"
@@ -86,7 +112,7 @@
   ondblclick={fullscreen}
   data-ps=""
   data-projector={frame?.settings.projector_mode ? '' : undefined}
-  style={scaleStyle(frame?.settings.projector_scale)}
+  style={scaleStyle(zoom)}
   aria-label={frame?.title ?? t('embed.title')}
 >
   {#if invalid}
@@ -116,6 +142,21 @@
       join={frame.join}
       showQR={!!frame.state.join_qr}
     />
+    <div class="tools">
+      <ZoomControls
+        {zoom}
+        min={SCALE_MIN}
+        max={SCALE_MAX}
+        label={t('projector.zoomControls')}
+        inLabel={t('projector.bigger')}
+        outLabel={t('projector.smaller')}
+        resetLabel={t('projector.resetHere')}
+        nowLabel={t('projector.zoomNow', { zoom })}
+        canReset={zc.isLocal(shared)}
+        onstep={(d) => zc.step(shared, d)}
+        onreset={() => zc.reset()}
+      />
+    </div>
   {/if}
 </main>
 
@@ -124,4 +165,8 @@
   .msg { display: grid; place-items: center; align-content: center; gap: 0.5rem; height: 100%; padding: 1rem; color: #fff; text-align: center; }
   .msg h1 { font-size: 1.5rem; margin: 0; }
   .msg p { margin: 0; max-width: 40ch; }
+  /* Zoom controls: shown while the pointer is over the embed or a control has focus. */
+  .tools { position: absolute; left: 0.6rem; bottom: 0.6rem; z-index: 50; padding: 0.2rem 0.4rem; border-radius: var(--radius); background: var(--surface); color: var(--text); box-shadow: var(--shadow); opacity: 0; transition: opacity 0.3s; }
+  .embed-root:hover .tools, .tools:focus-within { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) { .tools { transition: none; } }
 </style>

@@ -51,6 +51,8 @@
   import SaveToCatalogueDialog from '../components/SaveToCatalogueDialog.svelte';
   import DrawSettingsEditor from '../components/DrawSettingsEditor.svelte';
   import { canShuffleQuestions, insertAfter, replaceSlide } from '../lib/catalogue';
+  import { clampScale } from '../lib/projector';
+  import { zoomChoices } from '../lib/zoom';
   import type { CatalogueUpdate } from '../lib/types';
 
   let { id }: { id: string } = $props();
@@ -1023,6 +1025,12 @@
             <div class="field"><span class="label">{t('editor.frame')}</span>
               <div class="seg-wrap">{#each frames as f (f)}<button class="btn sm" class:on={pres.settings.frame === f} aria-pressed={pres.settings.frame === f} onclick={() => pickStyle('frame', f)}>{t('frame.' + f)}</button>{/each}</div>
             </div>
+            <label class="field small"><span>{t('editor.screenZoom')}</span>
+              <select value={String(clampScale(pres.settings.projector_scale))} aria-describedby="zoom-hint" onchange={(e) => setSetting('projector_scale', clampScale((e.currentTarget as HTMLSelectElement).value))}>
+                {#each zoomChoices(pres.settings.projector_scale) as z (z)}<option value={String(z)}>{z} %</option>{/each}
+              </select>
+              <span class="hint" id="zoom-hint">{t('editor.screenZoomHint')}</span>
+            </label>
             <div class="grid2">
               <div class="field"><span class="label">{t('editor.primaryColor')}</span>
                 <div class="row">

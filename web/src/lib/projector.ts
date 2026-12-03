@@ -1,30 +1,27 @@
 // Projector mode for the big screen: a high-contrast variant of the theme
-// (colours come from /theme.css under [data-projector]) and a text scale.
+// (colours come from /theme.css under [data-projector]) and a zoom in steps.
 
 import type { Settings } from './types';
+import { chromeScale, clampZoom, SCREEN_STEPS, stepZoom, ZOOM_DEFAULT } from './zoom';
 
-export const SCALE_MIN = 80;
-export const SCALE_MAX = 160;
-export const SCALE_STEP = 10;
-export const SCALE_DEFAULT = 100;
+export const SCALE_MIN = SCREEN_STEPS[0];
+export const SCALE_MAX = SCREEN_STEPS[SCREEN_STEPS.length - 1];
+export const SCALE_DEFAULT = ZOOM_DEFAULT;
 
-/** Clamps a text scale (percent) to the allowed range; junk gives the default. */
+/** Clamps a zoom (percent) to the allowed range; junk gives the default. */
 export function clampScale(v: unknown): number {
-  const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
-  if (!Number.isFinite(n)) return SCALE_DEFAULT;
-  return Math.min(SCALE_MAX, Math.max(SCALE_MIN, Math.round(n)));
+  return clampZoom(SCREEN_STEPS, v);
 }
 
-/** The next scale one step up (dir 1) or down (dir -1), snapped to the step grid. */
+/** The next zoom step up (dir 1) or down (dir -1). */
 export function stepScale(current: unknown, dir: 1 | -1): number {
-  const cur = clampScale(current);
-  const snapped = dir > 0 ? Math.floor(cur / SCALE_STEP) * SCALE_STEP + SCALE_STEP : Math.ceil(cur / SCALE_STEP) * SCALE_STEP - SCALE_STEP;
-  return clampScale(snapped);
+  return stepZoom(SCREEN_STEPS, current, dir);
 }
 
-/** CSS custom property carrying the text scale factor. */
+/** CSS custom properties carrying the zoom of the content (--ps) and of the chrome (--pc). */
 export function scaleStyle(scale: unknown): string {
-  return `--ps: ${clampScale(scale) / 100}`;
+  const z = clampScale(scale);
+  return `--ps: ${z / 100}; --pc: ${chromeScale(z)}`;
 }
 
 /**

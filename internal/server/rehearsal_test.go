@@ -369,6 +369,7 @@ func TestRehearsal_SecurityPermissions(t *testing.T) {
 		t.Fatal("projector")
 	}
 	mustCode(t, editor.do("POST", rb+"/projector", map[string]any{"scale": 999}), 400, "scale")
+	mustCode(t, editor.do("POST", rb+"/projector", map[string]any{}), 400, "projector without changes")
 	var real model.Presentation
 	owner.do("GET", pb, nil).json(t, &real)
 	if real.Settings.ProjectorMode {
