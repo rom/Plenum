@@ -407,6 +407,22 @@ media:
 
 Only the enabled providers are added to the `frame-src` directive of the Content-Security-Policy; with none enabled the policy has no `frame-src` (frames fall back to `default-src 'self'`). Turning a provider off later keeps stored slides editable, but their embeds are not shown.
 
+### Audio
+
+Uploaded soundtracks and sound effects (see [USAGE](USAGE.md#sound)). Built-in effects are synthesised in the browser and need no upload or setting. Audio from other websites is never accepted, so nothing is added to the Content-Security-Policy: audio is served by Plenum itself under `media-src 'self'`.
+
+```yaml
+media:
+  audio:
+    max_bytes: 20971520   # 20 MiB per file; 0 turns audio uploads off
+    max_seconds: 1800     # longest accepted file (30 minutes); 0 = no limit
+```
+
+| Key | Type | Default | Notes |
+|---|---|---|---|
+| `audio.max_bytes` | int | `20971520` (20 MiB) | 0 (uploads off) or 64 KiB – 512 MiB. MP3, AAC (ADTS), M4A, Ogg (Opus or Vorbis) and WAV, sniffed from the file; never transcoded. Stored in the database like images and videos, served with range requests from the video cache (`video.cache_bytes`). |
+| `audio.max_seconds` | int | `1800` | 0 (no limit) – 14400. The duration is read from the file's header (WAV data size, Ogg granule position, MP4 movie header, MP3 Xing/Info header or bit rate, ADTS frames) without decoding; longer files are refused with `413 too_long`. |
+
 ## `branding`
 
 | Key | Type | Default | Notes |

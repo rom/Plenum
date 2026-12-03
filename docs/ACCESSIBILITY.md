@@ -28,7 +28,8 @@ The rules Plenum follows are described in [DESIGN.md](DESIGN.md#accessibility-wc
 * touch targets of at least 44 × 44 px and layouts from 320 px phones to 4K projectors, usable at 200 % zoom and 400 % reflow;
 * every theme checked for 4.5:1 text contrast and 3:1 non-text contrast (`web/tests/color.test.ts`), plus a high-contrast theme and the Atkinson Hyperlegible font;
 * `prefers-reduced-motion` honoured, `lang` set for the UI and for presentation content, specific error messages linked to their fields;
-* the UI in English, Swedish, Norwegian, Danish and Finnish.
+* the UI in English, Swedish, Norwegian, Danish and Finnish;
+* sound (soundtracks and effects) never carries information on its own: every cue goes with something visible (a new slide, the countdown, the reveal). Phones are silent until the participant turns sound on; every device that plays sound has mute (which stops tracks) and a volume control independent of the system volume (1.4.2 Audio Control); spoken tracks can have a transcript shown next to the controls (1.2.1); the big screen asks for one click when the browser blocks autoplay, with the button focused.
 
 ## How it is tested
 
@@ -43,6 +44,7 @@ The rules Plenum follows are described in [DESIGN.md](DESIGN.md#accessibility-wc
 | Big screen | multiple choice, word cloud, scale, quiz and Q&A slides |
 | LMS (LTI 1.3) | *Admin → LMS (LTI)* and its platform form; the launch view's error, blocked-cookie, deep linking picker, unlinked and linked teacher states (server answers mocked); the results' grades panel with the course roster; the participant page of an LMS-only presentation |
 | Participant (phone viewport, touch) | the nickname dialog, then every slide type: content, multiple choice (single and multi-select), word cloud, open text, scale, ranking, 100 points, number, 2 × 2 matrix, pin on image, form (all nine field kinds), quiz, leaderboard and Q&A — plus the *answered* state for multiple choice, quiz, word cloud, open text and Q&A |
+| Sound | the editor's slide sound and presentation sound settings, the presenter console's sound card, the big screen's enable-sound overlay and its sound controls with a transcript, and the phone's sound opt-in, sound on and muted-by-presenter states |
 
 Every view is checked in the light and (with `A11Y_THEME=dark`) the dark UI theme. Violations with impact **serious** or **critical** fail the run; *moderate* and *minor* ones are printed as warnings (`A11Y_FAIL_ON=moderate` makes those fail too).
 
@@ -79,6 +81,7 @@ Automated tools find roughly a third of accessibility problems. They complement,
 | Operators can set any brand colours and background images, and Plenum cannot check every combination. | 1.4.3, 1.4.11 | Check custom colours (see [operator responsibilities](#operator-responsibilities)); the built-in themes are tested. |
 | Results exports (XLSX, CSV) and documents generated from them have not been audited for accessibility. | – | Planned together with the external audit. |
 | Imported content (PowerPoint, spreadsheets, Markdown) keeps whatever structure the author gave it; Plenum cannot add missing alternative texts or fix unclear wording. | 1.1.1, 2.4.6 | Review imported slides in the editor before presenting. |
+| Spoken audio has a transcript field but no synchronised captions. | 1.2.1 | Write the full transcript; for synchronised captions use a video with a WebVTT track instead. |
 | No external audit yet. | all | Planned for v0.2 ([ROADMAP.md](ROADMAP.md)). |
 
 Report problems via your operator's contact address or as an issue in the Plenum repository; please include the view, the device, the browser and the assistive technology you use.

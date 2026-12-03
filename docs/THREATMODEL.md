@@ -299,6 +299,19 @@ Schedules add an actor that changes live sessions without a request (the schedul
 | Denial of service | Using schedules as a mail cannon, or flooding the database with occurrences | At most 500 recipients per schedule, 100 per request, invitations rate-limited per user, all schedule mail paced per node (`scheduler.mails_per_minute`, bounded queue); starts are only created up to `lookahead` ahead and at most 1000 per rule; one schedule per presentation; public link endpoints are rate-limited per address |
 | Elevation of privilege | A viewer or moderator pausing, skipping or deleting starts, or a removed collaborator's schedule continuing | Writes need *present* (viewers, moderators and others get `404` or `can_edit: false`); the scheduler acts for the presentation, not a user, and only opens the presentation itself; deleting or trashing the presentation stops its starts |
 
+### Sound and uploaded audio
+
+Audio adds a file type to the media upload path (B0, operators only), files served publicly by unguessable id, and sound played on participants' phones.
+
+| STRIDE | Threat | Mitigation |
+|---|---|---|
+| Spoofing | A file named `.mp3` that is really HTML, SVG or a script, served from Plenum's origin | The type is sniffed from the content (MP3/ADTS frame headers, MP4 `ftyp` and movie header, Ogg Opus/Vorbis first packet, RIFF WAVE `fmt`); file names and the declared `Content-Type` are ignored. Served with the sniffed `audio/*` type, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox` and `Cross-Origin-Resource-Policy: same-site` |
+| Tampering | Sound sources pointing elsewhere (tracking pixels, third-party audio, `javascript:` or `data:` URLs) | Only `/media/<id>` and `builtin:<name>` from a fixed list are accepted by the model and the web app; the CSP keeps `media-src 'self'`, so no third-party audio host is ever loaded (the video embed allow-list is not reused for audio) |
+| Repudiation | "I did not upload that" | `media.upload` is audited with kind `audio`, size, type and duration; rejected uploads are audited too |
+| Information disclosure | Phones learning the presenter-only parts of a presentation (screen-only tracks, the Q&A sound, transcripts of screen-only audio) | The participant projection only carries sounds whose target includes phones; the rest stays in the presenter frame |
+| Denial of service | Huge or very long files, decompression tricks, a flood of reaction sounds | Size (`media.audio.max_bytes`) and duration (`media.audio.max_seconds`) limits, header-only parsing without decoding, bounded box and frame walking; served from the shared bounded video cache with range requests; reaction sounds are throttled on the big screen; phones are silent until the participant opts in |
+| Elevation of privilege | A participant or viewer uploading audio, or muting other presenters' screens | Uploads need `media.upload` and CSRF; mute commands are presenter controls (`present` right or a phone-remote link) like every other live action |
+
 ## Abuse cases
 
 | # | Abuse case | Handling |
@@ -368,6 +381,12 @@ Schedules add an actor that changes live sessions without a request (the schedul
 | AB85 | A scheduled start interrupts a presenter who is presenting the same presentation by hand | Documented behaviour: the scheduled start ends the running session and opens a new one (the earlier answers stay in their session). The presenter can pause the schedule or skip that start; starts list in the editor and dashboard. **Residual risk:** a forgotten schedule can surprise a presenter |
 | AB86 | Participants answer before the start to get a head start, or after the window closes | Before the start the presentation is not running and answers are refused as for any stopped session; at the end the session is stopped and its run ended, so late answers are refused. The countdown is informational only |
 | AB87 | A schedule keeps opening a presentation whose owner left, or that was moved to the trash | Trashed, archived and deleted presentations do not open (starts are recorded as missed); deleting a presentation deletes its schedule, starts and recipients |
+| AB90 | A presenter uploads an HTML or SVG page named `song.mp3` to get script running on Plenum's origin | The content is sniffed and must parse as MP3, AAC, M4A, Ogg Opus/Vorbis or WAV; anything else is `415`. Even a polyglot that passes is served as `audio/*` with `nosniff` and a sandboxing CSP, so a browser never renders it as a document |
+| AB91 | A presenter points a slide's sound at a third-party URL to track who is in the audience (IP addresses, timing) | Only uploaded files and built-in effects are accepted (model validation and the web app), and `media-src 'self'` blocks other hosts even if a stored value slipped through |
+| AB92 | Blasting loud or startling sound at participants' phones, or autoplaying on a quiet train | Phones never play sound until the participant taps **Turn on sound**; they can mute, change the volume or turn sound off at any time; the presenter can mute all phones. Sound is never the only signal |
+| AB93 | An upload of a huge or endless file (a crafted header claiming hours, a WAV with a lying chunk size) to exhaust storage or memory | `media.audio.max_bytes` bounds the body before parsing; durations are computed from validated headers and checked against `media.audio.max_seconds`; lying chunk sizes are clamped to the bytes actually sent or rejected |
+| AB94 | A flood of reactions turns the big screen into a noise machine | Reaction sounds are off by default, big-screen only, and throttled to one per 1.5 seconds; the presenter can mute the big screen |
+| AB95 | Reading the transcript or title of a screen-only track from a phone | Only phone-targeted sounds are sent to participants (tested) |
 
 ## Review cadence
 

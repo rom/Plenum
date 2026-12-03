@@ -443,6 +443,7 @@ For networks whose proxies buffer or cut SSE, every stream also exists as a WebS
 * When `active` is false but Q&A is offered outside the session (within the opening hours, or a published follow-up list), `questions` is sent too.
 * Use `server_time` together with `quiz.deadline` (or `timer.deadline`) to show a countdown that does not depend on the phone's clock.
 * `rehearsal` (`"rehearsal"` or `"demo"`) is set in a [rehearsal or demo run](#rehearsal-and-demo-runs).
+* `sound_muted` is true while the presenter has muted phones (`phones_mute`). `settings.sound` and `slide.sound` carry only the [sounds](#sound) that play on phones.
 
 ### `PresenterFrame` (`type: "presenter"`)
 
@@ -899,6 +900,8 @@ Editors with the presentation open receive the change as a normal saved revision
 | `timer_add` | – | Add 30 s (capped at 30 min). After it ran out, reopens voting for 30 s. |
 | `timer_stop` | – | Cancel the countdown and reset it to the full duration. Voting stays as it is. |
 | `show_join_qr` / `hide_join_qr` | – | Show or hide the full-screen join QR code on the big screens (also from the phone remote) |
+| `sound_mute` / `sound_unmute` | – | Silence every big screen ([sound](#sound)); `state.sound_muted`. Also from the phone remote |
+| `phones_mute` / `phones_unmute` | – | Tell phones to stop playing sound; `state.phones_muted`, and `sound_muted` in the `ParticipantFrame`. Also from the phone remote |
 | `reset` | `target?` (slide ID) | Start a new round for the slide (current slide by default). Old answers are kept in the database but excluded from results and export. |
 | `reset_all` | – | New round for every slide |
 | `entry_status` | `target` (entry ID), `status` (`visible`/`hidden`/`pending`) | Moderate an open-text or word-cloud entry |
@@ -1292,10 +1295,11 @@ Read-only links to approved aggregate results for people without an account (see
 
 | `POST /api/v1/media/video` | `media.upload` | Raw MP4 or WebM bytes (≤ `media.video.max_bytes`, default 50 MiB; `403 disabled` when 0). The container is sniffed: MP4 by its `ftyp` major brand (QuickTime, audio-only M4A and HEIF/AVIF images are refused), WebM by its EBML `DocType`. Nothing is transcoded. → `201 {id, url, mime, size}`; anything else is `415 unsupported` (audited as a rejected `media.upload`). |
 | `POST /api/v1/media/captions` | `media.upload` | A WebVTT caption track (UTF-8 text starting with `WEBVTT`, ≤ 512 KiB). Stored as `text/vtt; charset=utf-8`. → `201 {id, url, mime, size}` |
+| `POST /api/v1/media/audio` | `media.upload` | Raw audio bytes (≤ `media.audio.max_bytes`, default 20 MiB; `403 disabled` when 0). Sniffed from the content, never from the name or `Content-Type`: MP3 (an optional ID3v2 tag, then two consecutive valid MPEG layer III frames) → `audio/mpeg`, AAC in ADTS frames → `audio/aac`, MP4 with an audio brand and a movie header → `audio/mp4`, Ogg with an Opus or Vorbis first packet → `audio/ogg`, RIFF WAVE with PCM or float samples → `audio/wav`. The duration is read from the header without decoding; longer than `media.audio.max_seconds` → `413 too_long`. → `201 {id, url, mime, size, duration}` (seconds, one decimal); anything else is `415 unsupported` (audited as a rejected `media.upload`). |
 
-Use the returned `url` (`/media/<id>`) in `slide.image`, `option.image`, `settings.background` or `settings.logo`; video and caption URLs go into `slide.video`.
+Use the returned `url` (`/media/<id>`) in `slide.image`, `option.image`, `settings.background` or `settings.logo`; video and caption URLs go into `slide.video`; audio URLs go into `slide.sound` and `settings.sound` ([Sound](#sound)). `GET /api/v1/info` describes the limits as `audio: {upload, max_bytes, max_seconds, builtin}` (next to `video`).
 
-Videos are served from a shared in-memory cache bounded by `media.video.cache_bytes` (least recently used first out) with `Accept-Ranges`, `Range`/`If-Range`, `HEAD`, an `ETag` and the same sandboxing headers as images, so players can seek and many viewers share one copy. All uploads are CSRF-protected and audited (`media.upload` with `kind`).
+Videos and audio files are served from a shared in-memory cache bounded by `media.video.cache_bytes` (least recently used first out) with `Accept-Ranges`, `Range`/`If-Range`, `HEAD`, an `ETag` and the same sandboxing headers as images, so players can seek and many viewers share one copy. All uploads are CSRF-protected and audited (`media.upload` with `kind`).
 
 ---
 
@@ -1537,8 +1541,37 @@ Also `revision` (bumped by every save) and `collab` (per-part change stamps); se
 | `join_qr_rotate` | bool | QR-only: a new QR join link for every new session (`POST /presentations/{id}/sessions`) |
 | `draw` | `Draw` | optional random questions from the [catalogue](#content-catalogue) for every session: `{enabled, source?, tags?, difficulty?, quiz_only?, count}`. `source` is a quiz set item id (draw from its questions); without it, question items matching all `tags` (≤ 5) and `difficulty` (0 = any). `count` 1–50, default 5. Drawn slides get the ids `dr_<item>_<index>` |
 | `shuffle_questions` | bool | self-paced: each participant sees the questions in their own order (content slides stay in place). The web app ignores it when any slide has skip logic |
+| `sound` | `SoundSettings` | `{background?, events?}`: a background `Sound` that continues across slides, and event sounds; see [Sound](#sound) |
 
-`PublicSettings` (sent to participants) is the subset `theme, font, background, frame, layout, logo, primary_color, accent_color, pace, results_on_phones, qa_enabled, qa_opens_at, qa_closes_at, qa_publish_followup, language, nicknames, reactions`, plus `teams` when team play is enabled.
+`PublicSettings` (sent to participants) is the subset `theme, font, background, frame, layout, logo, primary_color, accent_color, pace, results_on_phones, qa_enabled, qa_opens_at, qa_closes_at, qa_publish_followup, language, nicknames, reactions`, plus `teams` when team play is enabled and `sound` with only what plays on phones.
+
+### Sound
+
+A `Sound` is `{src, target?, volume?, loop?, fade_in?, fade_out?, title?, transcript?}`:
+
+| Field | Rules |
+|---|---|
+| `src` | `/media/<id>` of an uploaded audio file, or `builtin:<name>` with `name` one of `applause`, `chime`, `drumroll`, `fail`, `gong`, `pop`, `success`, `tick`, `whoosh` (synthesised by the web app). Any other address, including third-party URLs, → `400 invalid` |
+| `target` | `screen` (default), `phones` or `both` |
+| `volume` | 1–100, default 80 (relative to the device's own volume control) |
+| `loop` | repeat while shown (tracks; always false for `slide.sound.open`) |
+| `fade_in`, `fade_out` | milliseconds, 0–10000 |
+| `title` | ≤ 300 characters, names the sound in the controls |
+| `transcript` | ≤ 5000 characters (multi-line), the text of spoken audio, shown next to the sound controls |
+
+`SoundSettings.events` maps an event to where it plays; leaving an event out (or `"off"`) turns it off:
+
+| Event | Targets | Plays |
+|---|---|---|
+| `countdown` | `screen`, `phones`, `both` | a tick in each of the last 5 seconds of a quiz countdown or running voting timer |
+| `time_up` | `screen`, `phones`, `both` | a gong when the countdown reaches zero |
+| `reveal` | `screen`, `phones`, `both` | the big screen plays *success* when a quiz or target is revealed; a phone plays *success*, *fail* or *chime* for its own correct, wrong or partly correct answer |
+| `leaderboard` | `screen`, `phones`, `both` | a drumroll when a leaderboard slide opens |
+| `qa_question` | `console` | a chime on the presenter console when a new question arrives |
+| `answer` | `phones` | a soft pop when the phone's own answer is received |
+| `reaction` | `screen` | a pop for reactions, at most one per 1.5 seconds |
+
+The presenter frame carries everything; the participant frame only the background, slide sounds and events that play on phones. Cues are derived by each client from the frames it already receives (slide changes, `quiz`, `timer`, `state.revealed`, questions, reactions); there is no separate sound channel. Embed pages play sound only with `?sound=1` in the embed link.
 
 `TeamSettings`: `{enabled, assign, scoring, teams: [{id, name, color}]}`.
 
@@ -1585,6 +1618,7 @@ Teams lock when the quiz starts: a quiz slide is open in a running session, or a
 | `min_value`, `max_value`, `step`, `unit`, `correct_value` | number | finite, \|v\| ≤ 10¹²; `min_value` < `max_value` (default 0–100); `step` > 0 and ≤ the range (default 1), at most 10⁷ steps; `unit` ≤ 32 characters; optional `correct_value` within the range |
 | `min_value`, `max_value`, `step`, `unit`, `min_label`, `max_label`, `correct_value`, `tolerance` | slider | as for number; `correct_value` is the hidden target; `tolerance` 0..range (default 5 % of the range, only kept with a slider) |
 | `video` | any | `{kind, src, host?, title?, captions?, captions_lang?, on_phones?}`, see below |
+| `sound` | any | `{open?, track?, silence?}`: a `Sound` played once when the slide opens, a soundtrack that replaces the background track on this slide, or no background track on this slide; see [Sound](#sound) |
 | `x_label`, `y_label`, `quadrants` | matrix | axis labels; `quadrants` is empty or exactly 4 labels: top left, top right, bottom left, bottom right |
 | `max_pins` | pin | 1–10 (default 1); the pin image is `image` (optional: without one, participants pin on a blank grid) |
 | `merge_words` | bool | word cloud: merge similar words by default (the presenter can toggle it live) |
