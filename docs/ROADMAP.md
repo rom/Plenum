@@ -73,6 +73,10 @@ See [MVP.md](MVP.md).
 * ~~Vertical words in word and tag clouds~~ **Done:** a per-slide word direction (horizontal, mixed, vertical) on the screen and in PDF and PowerPoint reports, with rotated-box collision detection and the same words vertical everywhere.
 * Still open: a pin-on-image quiz (a correct area on the image).
 
+## v0.7 — Moderation and follow-up
+
+* ~~Q&A as a complete moderator tool: written replies, labels, assigning questions to speakers, merging duplicates, a moderator role, opening hours outside the live session and a follow-up list.~~ **Done:** public answers and private notes, labels with accessible colours, assignment with a speaker view, merging with distinct-voter counts and undo, the `moderator` share role with its own view, `qa_opens_at` / `qa_closes_at`, and a follow-up list exported as CSV, Excel and in the PDF report (see [USAGE.md](USAGE.md#moderating-qa-as-a-team) and [API.md](API.md#qa-moderation)).
+
 ## v1.0 — Platform
 
 * **Multi-tenancy:** tenant isolation, a **custom domain per tenant** with automatic TLS, and branding per tenant.

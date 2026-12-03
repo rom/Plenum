@@ -40,7 +40,7 @@ Plenum is a single Go binary with an embedded Svelte app. It runs on your own se
 * **Live Q&A** with upvotes, anonymous by default, and pre-moderation.
 * **Presenter control:** next/previous, hide results until you reveal them, lock voting, reset rounds, keyboard shortcuts, speaker notes, next-slide preview.
 * **Editing:** undo and redo, voting timers on every question, hidden slides that next/previous skips, personal folders and tags.
-* **Sharing:** give colleagues viewer, editor or co-owner access. Optional e-mail for forgotten passwords, invitations and share notifications.
+* **Sharing:** give colleagues viewer, Q&A moderator, editor or co-owner access. Optional e-mail for forgotten passwords, invitations and share notifications.
 * **Projector mode** (high contrast, larger text), a **phone remote** for the presenter, an installable participant app (PWA), and an optional WebSocket transport.
 * **Integrations:** embed links, a PowerPoint add-in, a Google Slides add-on, Microsoft Teams and Zoom meeting apps.
 * **Co-editing** with presence and conflict-free merging of edits to different slides, and an **organisation template gallery**.

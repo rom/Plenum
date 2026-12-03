@@ -295,8 +295,9 @@ func (s *Session) Mine(pid string) (*MyAnswers, error) {
 			out.Entries[id] = n
 		}
 	}
+	children := s.mergedChildren()
 	for _, id := range s.qOrder {
-		if s.questions[id].votes[pid] {
+		if q := s.questions[id]; q.q.MergedInto == "" && votedFor(pid, q, children[id]) {
 			out.Votes = append(out.Votes, id)
 		}
 	}
@@ -325,8 +326,8 @@ func (s *Session) ask(pid, text string, anonymous bool, key string) (*QuestionVi
 	if !ok {
 		return nil, ErrNotParticipant
 	}
-	if !s.pres.Settings.QAEnabled {
-		return nil, ErrQADisabled
+	if err := s.qaGate(); err != nil {
+		return nil, err
 	}
 	if len(s.questions) >= s.m.cfg.MaxQuestionsSession() {
 		return nil, ErrLimit
@@ -367,33 +368,47 @@ func (c Config) MaxQuestionsSession() int {
 }
 
 // Upvote toggles pid's vote on a question. Participants cannot vote for
-// hidden or pending questions.
+// hidden, pending or merged questions. A vote on a primary question counts
+// once even if the participant also voted on a question merged into it;
+// removing it removes the participant's votes on the merged ones too.
 func (s *Session) Upvote(pid, qid string, on bool) (int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, ok := s.participants[pid]; !ok {
 		return 0, ErrNotParticipant
 	}
-	if !s.pres.Settings.QAEnabled {
-		return 0, ErrQADisabled
+	if err := s.qaGate(); err != nil {
+		return 0, err
 	}
 	q, ok := s.questions[qid]
-	if !ok || (q.q.Status != store.StatusVisible && q.q.Status != store.StatusAnswered) {
+	if !ok || !publicStatus(q.q.Status) || q.q.MergedInto != "" {
 		return 0, ErrNotFound
 	}
-	if q.votes[pid] == on {
-		return len(q.votes), nil
+	kids := s.mergedChildren()[qid]
+	if votedFor(pid, q, kids) == on {
+		return voteCount(q, kids), nil
 	}
-	if !s.m.w.enqueue(store.SetVote{V: store.QAVote{QuestionID: qid, ParticipantID: pid, PresentationID: s.pres.ID}, On: on}) {
-		return 0, ErrBusy
+	targets := []*question{q}
+	if !on {
+		targets = targets[:0]
+		for _, x := range append([]*question{q}, kids...) {
+			if x.votes[pid] {
+				targets = append(targets, x)
+			}
+		}
 	}
-	if on {
-		q.votes[pid] = true
-	} else {
-		delete(q.votes, pid)
+	for _, x := range targets {
+		if !s.m.w.enqueue(store.SetVote{V: store.QAVote{QuestionID: x.q.ID, ParticipantID: pid, PresentationID: s.pres.ID}, On: on}) {
+			return 0, ErrBusy
+		}
+		if on {
+			x.votes[pid] = true
+		} else {
+			delete(x.votes, pid)
+		}
 	}
 	s.touch(false)
-	return len(q.votes), nil
+	return voteCount(q, kids), nil
 }
 
 // React records an emoji reaction shown on the big screen.
@@ -588,18 +603,8 @@ func (s *Session) Control(c Control) error {
 			return err
 		}
 	case "question_delete":
-		if _, ok := s.questions[c.Target]; !ok {
-			return ErrNotFound
-		}
-		if !s.m.w.enqueue(store.DeleteQuestion{ID: c.Target}) {
-			return ErrBusy
-		}
-		delete(s.questions, c.Target)
-		for i, id := range s.qOrder {
-			if id == c.Target {
-				s.qOrder = append(s.qOrder[:i], s.qOrder[i+1:]...)
-				break
-			}
+		if err := s.deleteQuestion(c.Target); err != nil {
+			return err
 		}
 	default:
 		return ErrBadAction
@@ -647,12 +652,18 @@ func (s *Session) setQuestionStatus(id, status string) error {
 	if !ok {
 		return ErrNotFound
 	}
-	upd := q.q
-	upd.Status = status
-	if !s.m.w.enqueue(store.PutQuestion{Q: upd}) {
-		return ErrBusy
+	err := s.updateQuestion(q, func(x *store.Question) {
+		// Keep the follow-up status in step with "answered".
+		if status == store.StatusAnswered {
+			x.Followup = model.FollowAnswered
+		} else if x.Status == store.StatusAnswered && x.Followup == model.FollowAnswered {
+			x.Followup = model.FollowOpen
+		}
+		x.Status = status
+	})
+	if err != nil {
+		return err
 	}
-	q.q.Status = status
 	s.touch(false)
 	return nil
 }
@@ -703,7 +714,7 @@ func (s *Session) Transcript() []string {
 	}
 	for _, id := range s.qOrder {
 		q := s.questions[id]
-		if q.q.Status != store.StatusHidden && q.q.Status != store.StatusPending {
+		if q.q.MergedInto == "" && q.q.Status != store.StatusHidden && q.q.Status != store.StatusPending {
 			out = append(out, strings.Repeat(q.q.Body+"\n", 1+min(len(q.votes), 3)))
 		}
 	}

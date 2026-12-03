@@ -490,6 +490,9 @@ func (s *Server) handleExportResults(w http.ResponseWriter, r *http.Request) {
 	}
 	members, standings := sess.TeamData()
 	sheets = append(sheets, export.TeamSheets(p, stored, rounds, members, standings)...)
+	if items := sess.Followup(); len(items) > 0 {
+		sheets = append(sheets, export.FollowupSheet(s.followupRows(r.Context(), items)))
+	}
 	name := safeFilename(p.Title) + "-results-" + s.now().UTC().Format("20060102")
 	var buf bytes.Buffer
 	if format == "csv" {
