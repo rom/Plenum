@@ -86,7 +86,11 @@ func TestValidate_SecurityNegative(t *testing.T) {
 		{"unknown deployment", func() string { c := base(); c[lti.ClaimDeploymentID] = "deploy-x"; return p.Sign(t, c) }, "n1", lti.ErrDeployment},
 		{"missing deployment", func() string { c := base(); delete(c, lti.ClaimDeploymentID); return p.Sign(t, c) }, "n1", lti.ErrDeployment},
 		{"wrong version", func() string { c := base(); c[lti.ClaimVersion] = "1.1"; return p.Sign(t, c) }, "n1", lti.ErrVersion},
-		{"unknown message type", func() string { c := base(); c[lti.ClaimMessageType] = "LtiSubmissionReviewRequest"; return p.Sign(t, c) }, "n1", lti.ErrMessageType},
+		{"unknown message type", func() string {
+			c := base()
+			c[lti.ClaimMessageType] = "LtiSubmissionReviewRequest"
+			return p.Sign(t, c)
+		}, "n1", lti.ErrMessageType},
 		{"no resource link", func() string { c := base(); delete(c, lti.ClaimResourceLink); return p.Sign(t, c) }, "n1", lti.ErrClaims},
 		{"anonymous", func() string { c := base(); delete(c, "sub"); return p.Sign(t, c) }, "n1", lti.ErrClaims},
 		{"deep link without settings", func() string {
@@ -217,11 +221,14 @@ func TestToolKey_SealOpenSign(t *testing.T) {
 	}
 	// Wrong secret, wrong kid (bound as AAD), tampering.
 	for name, f := range map[string]func() error{
-		"secret":  func() error { _, err := lti.OpenKey([]byte("other-secret-xxxxxxxxxxxxxxxxxxxxx"), k.KID, sealed); return err },
-		"kid":     func() error { _, err := lti.OpenKey(master, "other", sealed); return err },
-		"prefix":  func() error { _, err := lti.OpenKey(master, k.KID, "v2."+sealed[3:]); return err },
-		"base64":  func() error { _, err := lti.OpenKey(master, k.KID, "v1.!!!"); return err },
-		"short":   func() error { _, err := lti.OpenKey(master, k.KID, "v1.AAAA"); return err },
+		"secret": func() error {
+			_, err := lti.OpenKey([]byte("other-secret-xxxxxxxxxxxxxxxxxxxxx"), k.KID, sealed)
+			return err
+		},
+		"kid":    func() error { _, err := lti.OpenKey(master, "other", sealed); return err },
+		"prefix": func() error { _, err := lti.OpenKey(master, k.KID, "v2."+sealed[3:]); return err },
+		"base64": func() error { _, err := lti.OpenKey(master, k.KID, "v1.!!!"); return err },
+		"short":  func() error { _, err := lti.OpenKey(master, k.KID, "v1.AAAA"); return err },
 		"tampered": func() error {
 			b := []byte(sealed)
 			b[len(b)-2] ^= 1
