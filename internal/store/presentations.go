@@ -194,7 +194,7 @@ func (s *Store) DeleteResults(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	for _, t := range []string{"responses", "answer_keys", "text_entries", "qa_votes", "qa_replies", "qa_question_labels", "qa_questions", "participants", "presentation_sessions", "participant_sso"} {
+	for _, t := range []string{"responses", "answer_keys", "text_entries", "qa_votes", "qa_replies", "qa_question_labels", "qa_questions", "participants", "presentation_sessions", "participant_sso", "lti_learners"} {
 		if _, err := tx.ExecContext(ctx, s.d.rebind(`DELETE FROM `+t+` WHERE presentation_id=?`), id); err != nil {
 			tx.Rollback()
 			return err

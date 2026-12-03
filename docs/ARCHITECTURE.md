@@ -301,6 +301,22 @@ Slide videos (`model.Video`) are uploaded files in the `media` table or allow-li
 
 Embed links (`internal/server/embed.go`) reuse the remote design with a separate signer purpose and generation (`State.EmbedKey`). They subscribe to a third audience, `live.AudienceScreen`, whose frame the session builds once per tick like the participant and presenter frames: a presenter frame redacted for the big screen. The PowerPoint add-in, the Teams and Zoom apps and the Google Slides add-on are static files embedded from `integrations/` and served under `/integrations/` with the server's address filled in (`internal/integrations`); they show `/embed` and the participant view in an iframe and drive slides through the remote API. Each of these routes gets its own CSP (`deriveCSP` in `internal/server/integrations.go`). See [INTEGRATIONS.md](INTEGRATIONS.md).
 
+## Learning platforms (LTI 1.3)
+
+`internal/lti` is the protocol layer and knows nothing about Plenum: claims and roles, the tool's RSA keys (generation, sealing, JWKS, signing with go-jose), id_token validation (go-oidc `IDTokenVerifier` over a caching `KeySet` that refetches the platform JWKS on an unknown `kid`, plus the LTI claim checks), the OIDC login request, the deep linking response and the AGS and NRPS clients with a token cache. `internal/lti/ltitest` is a fake platform (JWKS, token endpoint that verifies the client assertion, line items, scores, paged memberships) used by the server tests for complete flows.
+
+`internal/server/lti*.go` wires it in:
+
+* **Launch** (`lti_launch.go`): `/lti/login` stores state and nonce in `lti_states` and binds the state to the browser with a partitioned cookie; `/lti/launch` takes the state once, validates the token, records the nonce in `lti_once` and redirects to the SPA view `/embed/lti` with a signed single-use ticket in the fragment. The SPA exchanges the ticket (`POST /api/v1/lti/session`) for a participant token (learners) or a teacher context token (header `X-LTI-Context`). Tickets and context tokens are `auth.Signer` payloads of their own purpose; single use is enforced through `lti_once`, so it holds across cluster nodes.
+* **Learners** become participants of the linked presentation under `partPseudo.Pseudonym("lti", presentation, issuer, sub)`, with a token from a separate signer (`ltiPart`). `participant_access: lti` makes `ssoGate` accept only such tokens; the live session itself is unchanged.
+* **Teachers** are operator accounts found through `lti_accounts` (platform, keyed hash of `sub`). Presenting happens in a new window: a hand-off ticket starts a normal session there.
+* **Course links** (`lti_links`) map (platform, deployment, resource link id) to a presentation and keep the AGS and NRPS endpoints from the latest launch. `lti_learners` holds one row per learner and link with the grade and its delivery state.
+* **Grades** (`lti_grades.go`): `live.Session.Gradebook()` computes correctness scores without the speed bonus. Stopping a session (or "Send grades to LMS") marks learners `pending`; the maintenance loop sends due grades every 5 s. Each grade is claimed with a conditional update of `next_at`, so only one node sends it; failures back off exponentially with jitter.
+* **CSP**: the origins of enabled platforms are computed when registrations change and kept in an atomic pointer; only `/embed/lti` and `/embed/j/…` add them to `frame-ancestors` and `form-action`.
+* **Keys** live in `lti_keys`, sealed under a key derived from the master secret, so every node signs with the same key and rotation needs no restart.
+
+Migration 14 adds the `lti_*` tables (independent of other tables).
+
 ## Projector mode
 
 `internal/theme` derives a boosted variant of every theme (`theme.Boost`: solid background, black/white text, other colours pushed until they meet 7:1 for text and 4.5:1 for graphics) and appends it to `/theme.css` under `[data-projector]`. Tests check every theme against those targets. The big screen sets `data-projector` from `settings.projector_mode` and a text-scale variable from `settings.projector_scale`; `web/src/projector.css` removes decorations and thickens chart strokes.

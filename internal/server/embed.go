@@ -200,8 +200,8 @@ func (s *Server) handleRemoteSlides(w http.ResponseWriter, r *http.Request, rc *
 // (/embed, /embed/j/<code>) with a CSP that lets the configured hosts
 // frame it. Every other page keeps server.frame_ancestors ('none').
 func (s *Server) handleEmbedPage(w http.ResponseWriter, r *http.Request) {
-	if s.cfg.Integrations.Embed.Enabled {
-		w.Header().Set("Content-Security-Policy", s.integ.cspEmbed)
+	if csp := s.embedCSP(); csp != "" {
+		w.Header().Set("Content-Security-Policy", csp)
 	}
 	s.handleStatic(w, r)
 }
