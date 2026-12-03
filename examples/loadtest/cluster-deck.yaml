@@ -1,0 +1,38 @@
+# Deck for scripts/loadtest-cluster.sh and the Kubernetes load test Job:
+# only aggregated slide types, so frames stay small at any audience size
+# (open text would grow every presenter frame by one entry per answer).
+title: Cluster load test
+settings:
+  theme: aurora
+  language: en
+slides:
+  - type: multiple_choice
+    title: Which goal matters most right now?
+    options:
+      - label: Customers
+      - label: Growth
+      - label: Quality
+      - label: Wellbeing
+  - type: scale
+    title: How well do you understand…
+    scale_min: 1
+    scale_max: 5
+    options:
+      - label: Our strategy
+      - label: How my work contributes
+  - type: word_cloud
+    title: One word for this quarter
+    max_entries: 1
+  - type: ranking
+    title: Rank these topics
+    options:
+      - label: Pricing
+      - label: Hiring
+      - label: Tooling
+      - label: Travel
+  - type: multiple_choice
+    title: Coffee or tea?
+    options:
+      - label: Coffee
+      - label: Tea
+      - label: Neither

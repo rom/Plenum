@@ -82,11 +82,11 @@ type nodeServer struct {
 
 // nodeSummary is the per-node view (client side and server side).
 type nodeSummary struct {
-	URL       string      `json:"url"`
-	Counters  counters    `json:"counters"`
-	Latency   latencies   `json:"latency"`
-	Errors    map[string]int64 `json:"errors,omitempty"`
-	Server    *nodeServer `json:"server,omitempty"`
+	URL      string           `json:"url"`
+	Counters counters         `json:"counters"`
+	Latency  latencies        `json:"latency"`
+	Errors   map[string]int64 `json:"errors,omitempty"`
+	Server   *nodeServer      `json:"server,omitempty"`
 }
 
 // tally compares the server's result counts with the answers accepted.
@@ -114,27 +114,27 @@ type generatorStats struct {
 // summary is the machine-readable result of one process, or of merged
 // shards.
 type summary struct {
-	Version      int                     `json:"version"`
-	Label        string                  `json:"label,omitempty"`
-	Shards       []string                `json:"shards"`
-	Code         string                  `json:"code"`
-	Presentation string                  `json:"presentation,omitempty"`
-	Transport    string                  `json:"transport"`
-	JoinNode     string                  `json:"join_node"`
-	VoteNode     string                  `json:"vote_node"`
-	Total        int                     `json:"participants_total"`
-	Started      time.Time               `json:"started"`
-	Seconds      float64                 `json:"seconds"`
-	Settings     map[string]string       `json:"settings,omitempty"`
-	Counters     counters                `json:"counters"`
-	Latency      latencies               `json:"latency"`
-	Errors       map[string]int64        `json:"errors"`
-	Accepted     map[string]int64        `json:"accepted_by_slide"`
-	Nodes        []*nodeSummary          `json:"nodes"`
-	Tally        tally                   `json:"tally"`
-	Generators   []generatorStats        `json:"generators"`
-	Criteria     []criterionResult       `json:"criteria,omitempty"`
-	Pass         *bool                   `json:"pass,omitempty"`
+	Version      int               `json:"version"`
+	Label        string            `json:"label,omitempty"`
+	Shards       []string          `json:"shards"`
+	Code         string            `json:"code"`
+	Presentation string            `json:"presentation,omitempty"`
+	Transport    string            `json:"transport"`
+	JoinNode     string            `json:"join_node"`
+	VoteNode     string            `json:"vote_node"`
+	Total        int               `json:"participants_total"`
+	Started      time.Time         `json:"started"`
+	Seconds      float64           `json:"seconds"`
+	Settings     map[string]string `json:"settings,omitempty"`
+	Counters     counters          `json:"counters"`
+	Latency      latencies         `json:"latency"`
+	Errors       map[string]int64  `json:"errors"`
+	Accepted     map[string]int64  `json:"accepted_by_slide"`
+	Nodes        []*nodeSummary    `json:"nodes"`
+	Tally        tally             `json:"tally"`
+	Generators   []generatorStats  `json:"generators"`
+	Criteria     []criterionResult `json:"criteria,omitempty"`
+	Pass         *bool             `json:"pass,omitempty"`
 }
 
 // expectedErrors are answers the server refuses by design while slides
@@ -385,7 +385,10 @@ func printReport(w io.Writer, s *summary) {
 	}
 	fmt.Fprintf(w, "  frames received   %d (%.0f/s), %d stale, %d reconnects\n", s.Counters.Frames, float64(s.Counters.Frames)/el, s.Counters.FramesStale, s.Counters.Reconnects)
 	fmt.Fprintf(w, "  errors           %s\n", fmtErrors(s.Errors))
+	partial := len(s.Shards) == 1 && !strings.HasSuffix(s.Shards[0], "/1")
 	switch {
+	case s.Tally.Checked && partial:
+		fmt.Fprintln(w, "  tally             server counts recorded; merge all shards to compare")
 	case s.Tally.Checked:
 		fmt.Fprintf(w, "  tally             %d lost, %d extra (results API vs accepted answers)\n", s.Tally.Lost, s.Tally.Extra)
 	case s.Tally.Error != "":
