@@ -40,7 +40,7 @@ See [MVP.md](MVP.md).
   * explicitly configured commercial APIs
 
   The AI is used for question generation from slides and documents, summarising open answers and Q&A into themes, and suggesting follow-up questions. AI is off by default; each provider is listed in the overview and the DPIA notes; prompts never include participant identifiers.
-* **Analytics over time:** compare rounds and sessions of the same presentation, trend charts, and cohort comparison (for example course runs).
+* ~~**Analytics over time:** compare rounds and sessions of the same presentation, trend charts, and cohort comparison (for example course runs).~~ **Done:** sessions (runs) with labels and cohorts, side-by-side comparison of sessions, rounds and cohorts with deltas, accessible trend charts with data tables, CSV/XLSX export and a trend section in the Markdown report, with small-group suppression (see [USAGE](USAGE.md#analytics-over-time) and [API](API.md#analytics-over-time)).
 * **Video in questions:** self-hosted MP4/WebM plus allow-listed embeds (PeerTube, Vimeo, YouTube via `frame-src`, opt-in).
 * New question types: **image choice** and a **slider with target**. (*Pin on image*, *2×2 matrix*, *100 points*, *number guess* and *forms* are done; see [USAGE](USAGE.md#question-types).)
 

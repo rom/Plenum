@@ -259,6 +259,7 @@ Audit events are written to `audit_log` (append-only for the application) and mi
 | Sharing | `share.grant`, `share.update` (user, e-mail, new role, role before), `share.revoke` (user, role, `self` when someone left on their own) |
 | Presentations | `presentation.create`, `.update`, `.delete`, `.duplicate`, `.import` |
 | Results | `results.export` (format), `results.erase` |
+| Analytics | `analytics.export` (format), `analytics.session_start` (explicit new session), `analytics.session_update` (label or cohort changed) |
 | Live | `live.start`, `live.stop`, `live.reset`, `live.reset_all`, `live.entry_status`, `live.question_status`, `live.question_delete`, `live.hide_word`, `live.show_word` |
 | Media | `media.upload`, `media.delete` |
 | System | `retention.purge` |
@@ -281,6 +282,7 @@ Plenum is designed for **data minimisation**:
 * **Operators:** for operator accounts Plenum stores e-mail, name, role and security metadata, plus audit entries with IP addresses. Audit entries serve a legitimate security interest and are subject to audit retention.
 * **Retention:** participant data older than `retention_days` (default 180) is purged automatically; presentations that are not currently running are then dropped from memory so purged answers cannot linger in cached results. **Erase results** deletes a presentation's participant data immediately, and deleting a presentation deletes everything belonging to it.
 * **Exports** are pseudonymous.
+* **Analytics over time** are aggregates only: no participant ids, pseudonyms, nicknames or free text. Breakdowns of sessions, rounds, cohorts and questions with fewer than `privacy.min_group_size` participants (default 5) are suppressed on the server, in the API, the exports and the Markdown report, so small groups cannot be singled out. The session history (times, labels, cohorts) is deleted by **Erase results**, by deleting the presentation, and by the retention purge (sessions that ended before the cutoff). Analytics routes use the same presentation check (`auth.Allowed`, `404` for others' presentations); reading needs the `results` action, labels need `write` and starting a session needs `present`.
 * **Data residency:** self-host on infrastructure in Sweden or the EU (or on premises) to meet requirements common in Swedish public sector and school procurement. Plenum makes no outbound connections except to your configured database and OIDC provider. Fonts and all assets are self-hosted: no CDN, no Google Fonts, no analytics.
 * **Processor agreement:** when you run Plenum for others (for example a municipality's IT department serving schools), you are the processor (*personuppgiftsbiträde*). Document the categories above in your processor agreement (*PUB-avtal*) and your record of processing activities. Set `privacy.data_region` so users can see where their data is stored.
 * **Transparency:** link your privacy notice via `branding.privacy_url`. It is shown on the join page.

@@ -217,10 +217,11 @@ All values must be > 0. Reactions have a fixed limit of 120 per minute per parti
 
 | Key | Type | Default | Notes |
 |---|---|---|---|
-| `retention_days` | int | `180` | ≥ 0. Participant data (responses, entries, Q&A, votes, participants) older than this is deleted. `0` disables the purge. |
+| `retention_days` | int | `180` | ≥ 0. Participant data (responses, entries, Q&A, votes, participants) older than this is deleted, together with the analytics sessions that ended before the cutoff. `0` disables the purge. |
 | `audit_retention_days` | int | `365` | ≥ 0. `0` keeps the audit log forever. |
 | `purge_interval` | duration | `1h` | > 0. How often the retention job and expired-session cleanup run. |
 | `data_region` | string | `EU` | Informational. Shown in `/api/v1/info` and the admin overview so users can see where data is stored. |
+| `min_group_size` | int | `5` | 1–1000. Analytics over time hide the breakdowns (shares, means, distributions, words, quiz figures) of sessions, rounds, cohorts and questions with fewer participants than this, to protect anonymity; only participation counts are shown. `1` switches the suppression off. |
 
 ## `media`
 

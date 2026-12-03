@@ -51,6 +51,7 @@ flowchart LR
 | `internal/moderation` | Multilingual profanity filter |
 | `internal/textutil` | Sanitising untrusted text (invisible and bidi characters, whitespace, length) |
 | `internal/ratelimit` | Sharded token buckets with bounded memory |
+| `internal/analytics` | Analytics over time: assigns stored answers to sessions, aggregates sessions, rounds and cohorts, comparisons with deltas, trends, small-group suppression, comparison sheets and the report trend section |
 | `internal/export` | CSV and a dependency-free XLSX writer, result sheets; results reports (one layout engine drawing PDF and PowerPoint pages, plus Markdown) |
 | `internal/pdf` | Small PDF 1.4 writer: vector shapes, standard Helvetica text (WinAnsi), PNG/JPEG images |
 | `internal/wordgroup` | Deterministic merging of similar words (folding, plural stemming, typo distance) and keyword themes for open text |
@@ -210,9 +211,16 @@ Every timestamp is a `BIGINT` of Unix milliseconds. Documents are stored as JSON
 | `media` | `id` | Uploaded image bytes and MIME type |
 | `audit_log` | `id`, indexed by `ts` | Append-only security events |
 | `presentation_access` | (`presentation_id`, `user_id`), indexed by `user_id` | Share grants: role (viewer, editor, co-owner), granted by, created |
+| `presentation_sessions` | `id`; unique (`presentation_id`, `seq`) | Sessions (runs) of a presentation: sequence number, label, cohort, started/ended time, closed flag |
 | `user_tokens` | `id` (the selector), indexed by `user_id` | Password-reset and invitation links: purpose, SHA-256 of the verifier, expiry, used time |
 
 Reset creates a new **round** instead of deleting data, so results history is preserved and exports stay consistent.
+
+### Sessions, rounds and analytics
+
+A **session** (`presentation_sessions`) is one run of a presentation; **rounds** stay per question within a session. Answers carry no session id: `internal/analytics` assigns each response and text entry to the latest session that started at or before its timestamp (the first session also takes older ones). This is sound because a new session always follows a reset of all results, so answers of different sessions never share a round, and answers are only accepted while presenting. The server keeps the table in step with presenter commands (`trackRun`, under one mutex): `start` opens a session when there is none or the latest was closed, otherwise resumes it; `stop` records the end; `reset_all` closes the session and, while presenting, opens the next. **Start new session** does a `reset_all` and opens a session explicitly. Bookkeeping failures are logged and never block presenting. The migration creates session 1 for every presentation that already has answers; a presentation with answers but no session (for example after its results were erased while presenting) gets one lazily on the first analytics request.
+
+Aggregates are computed on request from `LoadResults` (nothing is cached): a session's result per question is its latest round in that session, a round group takes the k-th round of every question, a cohort is the union of its sessions. Figures are flattened into named values (`share:<option>`, `mean:<statement>`, …) so comparisons, trends, CSV/XLSX and the Markdown trend section share one representation. Small-group suppression happens in the aggregation, before any output is built.
 
 ### Multi-database dialects
 
