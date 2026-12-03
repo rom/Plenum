@@ -137,6 +137,7 @@
     {/if}
   </header>
 
+  <main id="main" tabindex="-1" class="pmain">
   {#if live.error}
     <div class="center pad"><p class="error-text">{live.error}</p><a class="btn" href="/dashboard">{t('common.back')}</a></div>
   {:else if !f || !st}
@@ -266,6 +267,7 @@
       {/if}
     </div>
   {/if}
+  </main>
 </div>
 
 <Modal bind:open={help} title={t('present.shortcuts')}>
@@ -275,6 +277,7 @@
 </Modal>
 
 <style>
+  .pmain { display: contents; }
   .present { min-height: 100dvh; background: var(--bg); color: var(--text); }
   .bar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 1rem; background: var(--surface); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
   .ttl { display: flex; align-items: center; gap: 0.7rem; min-width: 0; }

@@ -119,7 +119,8 @@
   .chart { --fs: 1rem; width: 100%; }
   .chart.lg { --fs: var(--stage-fs, clamp(1rem, 2.1vw, 2.2rem)); }
   .chart.sm { --fs: 0.85rem; }
-  .dim { opacity: 0.35; transition: opacity 0.6s; }
+  /* Wrong answers fade but stay readable (WCAG 1.4.3). */
+  .dim { opacity: 0.7; filter: grayscale(0.85); transition: opacity 0.6s, filter 0.6s; }
   .bars { list-style: none; margin: 0; padding: 0; display: grid; gap: calc(var(--fs) * 0.7); font-size: var(--fs); }
   .bars li { display: grid; grid-template-columns: minmax(6em, 32%) 1fr 3.6em; align-items: center; gap: 0.8em; }
   .bars .lbl { font-weight: 650; display: flex; gap: 0.4em; align-items: center; overflow-wrap: anywhere; }

@@ -166,6 +166,55 @@ jobs:
           name: web-dist
           path: web/dist
 
+  a11y:
+    name: Accessibility (axe-core, WCAG 2.1 AA)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      # This repository uses SHA-256 object IDs. actions/checkout initialises a
+      # SHA-1 repository and then fails to fetch ("couldn't find remote ref"),
+      # so clone with plain git, which detects the object format.
+      - name: Checkout (SHA-256 repository)
+        shell: bash
+        working-directory: .
+        env:
+          TOKEN: ${{ github.token }}
+          REF: ${{ github.ref }}
+          SHA: ${{ github.sha }}
+        run: |
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')"
+          git -c http.extraheader="$auth" clone --quiet --no-checkout --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" .
+          if ! git -c http.extraheader="$auth" fetch --quiet --depth 1 origin "$SHA" 2>/dev/null; then
+            git -c http.extraheader="$auth" fetch --quiet --depth 1 origin "$REF"
+          fi
+          git checkout --quiet --detach FETCH_HEAD
+          git log -1 --format='checked out %H (%s)'
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+      - name: Build the app and run axe-core on every view (light and dark)
+        env:
+          A11Y_THEME: dark
+          A11Y_REPORT: a11y-report.json
+        run: npm run a11y
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: a11y-report
+          path: web/a11y-report.json
+          if-no-files-found: ignore
+
   docker:
     name: Container image
     runs-on: ubuntu-latest
