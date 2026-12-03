@@ -649,6 +649,34 @@ In YAML, give slides an `id` and refer to it:
 
 *The results page with exports, a chart per question and the word cloud.*
 
+### Break down by…
+
+**Break down by…** on the results page shows how different groups answered: pick a single-choice question to split participants by (multiple choice with one answer, or yes/no, for example *Which department are you in?*) and a question to compare (for example *Which option do you prefer?*).
+
+* **Choice questions** (multiple choice, image choice, yes/no, choice and true/false quizzes) give a table with one row per group and one column per option. Switch between **Count**, **Row %** (how each group split) and **Column %** (where each option's votes came from). A grouped bar chart shows the row percentages; the table above it lists the same figures, and the legend names the colours.
+* **Scale questions** (scale, slider, number and NPS) give each group's distribution, **mean** and **median**, and the NPS per group. Pick the **statement** of a scale with several statements. Numbers and sliders with more than 11 steps are put into 10 equal ranges.
+* Each participant counts once, with their **final answer** to each question. Answers are joined per participant on the server; participant ids never leave it.
+* **No answer** is the group of participants who answered the compared question but not the breakdown question. Below the table you see how many answered only the breakdown question.
+* By default you see the latest session; pick an earlier **session** in the list. Breakdowns are never computed across several sessions at once.
+* **Download CSV** and **Download Excel** export exactly the table you see.
+
+**Small groups are protected.** A group with fewer than 5 participants (`privacy.breakdown_min_group_size`; a presentation may raise it under **Settings → Minimum group size for breakdowns**, never lower it) is not shown on its own: it is merged into **Other (small groups)**, which lists the groups it contains. If *Other* would itself be smaller than the minimum, the smallest visible groups are added to it until it is large enough, so a small group can never be worked out as "the total minus the others". When fewer participants than the minimum answered at all, the whole table is hidden. The same rule applies on the big screen, in exports, in reports and in the API. See [THREATMODEL](THREATMODEL.md#breakdowns-and-differencing-attacks) for what this protects against and what it does not.
+
+**In the presenter console**, the side panel has a compact **Break down by…** with the latest answers (press **Refresh** for new ones). Nothing appears on the big screen until you press **Show on big screen**; the screen then shows a snapshot of the table over the current slide until you press **Hide from big screen** or change slides. Showing and hiding are audited.
+
+### Report builder
+
+The **Report builder** on the results page puts together a report from the parts you choose:
+
+* **Sections:** summary, results per question, breakdowns (choose up to 10 pairs), quiz and leaderboard, Q&A, open-text themes, session insights and, when AI is enabled for the presentation, AI insights (labelled as AI-generated, or as the built-in summary when the AI service is unavailable).
+* **Sessions:** the current results and/or up to 10 earlier sessions; each stored session gets its own part.
+* **Format:** PDF, PowerPoint, Excel, CSV or Markdown. PDF and PowerPoint use the presentation's theme colours and logo. **Add a data table after every chart** (on by default) puts the figures of each chart in a table next to it.
+* **Save report** stores the choices as a named report definition on the presentation (up to 50) for anyone who may edit it; everyone who may see the results can download a saved report, which is built from the current data every time. Scheduled reports are not supported.
+
+Reports contain only aggregates: no participant ids, pseudonyms, names or e-mail answers, and small groups are suppressed as above. Every report download is audited.
+
+**Accessibility of the PDF:** the PDF declares its language and title and, with data tables on, has every chart's figures as text. It is **not a tagged PDF**, so screen readers get no structure. Use Markdown, Excel or PowerPoint when you need fully accessible output.
+
 ---
 
 ## Analytics over time
@@ -657,6 +685,14 @@ Open **Results → Analytics over time** to see how the answers to the same pres
 
 * **Sessions, rounds and cohorts.** Every run of a presentation is a **session**. The first time you start presenting, session 1 begins. Stopping and starting again continues the same session. A new session begins when you start presenting after **Reset all** (or immediately, if you reset all while presenting), or when you press **Start new session** on the analytics page, which resets the current results for the new run. Resetting a *single* question within a session starts a new **round** of that question in the same session, exactly as before. Give sessions a **label** ("Course run spring 2027") and a **cohort**; sessions with the same cohort are combined when you compare cohorts. Results from before this feature existed form session 1 of each presentation.
 * **Compare** two sessions, two rounds of a session, two cohorts, or any mix. Each question shows its figures side by side with the change (B − A): choice shares, quiz correctness and mean score, scale means with their distribution, ranking scores, mean points and numbers, the top words of a word cloud, and participation. Changes are shown with an arrow and a sign, so they do not depend on colour. **Download CSV** or **Download Excel** exports the comparison together with all sessions and the trend of every figure.
+* **Session insights** shows, for one session at a time, how well each question worked:
+  * **response rate** (share of the session's participants who answered), **of first question** (the funnel: share of the first question's respondents still answering) and **drop-off** (percentage points lost against the previous question);
+  * **median time** to answer, counted from the first answer to the question in the session (the moment a slide was shown is not stored, so this slightly understates the time);
+  * for quizzes, **correct** (the share of fully correct answers, the item difficulty) and **discrimination**: the correlation, from −1 to 1, between getting the question right and the score on the other quiz questions. Low values mean the question does not separate strong from weak participants; a negative value usually means the answer key is wrong. It needs at least two quiz questions;
+  * a **participation timeline** of joins and answers (its figures are also listed in a table);
+  * **Q&A analytics:** the number of questions, how many were answered, waiting for moderation or hidden, upvotes per question, how many people asked and voted, and the most upvoted visible questions (without authors). The time to answer a question is not available because Plenum does not record when a question was marked answered.
+
+  Figures for fewer than `privacy.min_group_size` participants are shown as "–". **Download CSV** or **Download Excel** exports the three tables.
 * **Trend** plots one figure of one question (for example the share of an option, a mean, participation or the quiz score) across all sessions or cohorts as columns. The same values are listed in a table below the chart, and every control is a normal, keyboard-accessible select.
 * **Privacy.** Analytics never show who answered. Sessions, rounds and cohorts with fewer than `privacy.min_group_size` participants (default 5) only show how many took part; their breakdowns are hidden and marked *small group*. The Markdown report adds a short trend section when there are two or more sessions.
 * **Who can do what.** Everyone who may see a presentation's results (owner, viewer/editor/co-owner, analysts and admins) can open the analytics. Labels and cohorts are set by people who may edit; **Start new session** needs the right to present. **Erase results** and the retention purge also delete the session history.
@@ -1220,6 +1256,14 @@ For organisations with many schools or departments, administrators can delegate 
 ![The Units tab: a tree with Harbour Valley (example municipality), North District expanded with Birch Hill School and Oak Lane School, and South District. North District is selected; the panel on the right shows its name, parent unit, Save and Delete unit buttons, a New sub-unit field, the unit admin Kim Principal and the unit's presentations (read only).](screenshots/usage/admin-units.png)
 
 *The unit tree with a selected unit and its unit admin.*
+
+### Usage dashboard
+
+**Admin → Usage** shows how much Plenum is used: the number of **sessions** (runs of presentations), **participants** who joined and **active presenters** (people who started at least one session) per unit and per day, week or month, with a column chart, a table per period, a table per unit and a detailed table per unit and period. Pick the dates (at most two years), the interval and a unit (the unit includes all units below it).
+
+* Global administrators see every unit, including presentations whose owner has no unit (*No unit*). **Unit admins** see only their own units.
+* Only totals are shown: no names, presentations or answers. Participants are counted per presentation they joined, so someone joining two presentations counts twice, and only for as long as results are kept (`privacy.retention_days`, retention per presentation).
+* **Download CSV** or **Download Excel** exports the same figures; each export is audited (`admin.usage_export`) with the date range and scope.
 
 ### Exam mode (participant sign-in)
 

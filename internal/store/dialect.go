@@ -258,4 +258,6 @@ var migrations = [][]string{
 	// Content catalogue (migration 12): items, versions, search terms,
 	// provenance, random draws and runtime settings; moves org_templates.
 	catalogueMigration,
+	// Saved report definitions and usage indexes (migration 13).
+	reportsMigration,
 }

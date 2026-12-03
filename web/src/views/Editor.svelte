@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { portal } from '../lib/portal';
   import { onDestroy } from 'svelte';
   import { flip } from 'svelte/animate';
   import { api, ApiError } from '../lib/api';
@@ -55,6 +56,32 @@
   let status = $state<'saved' | 'saving' | 'dirty' | 'error' | 'conflict'>('saved');
   let saveError = $state('');
   let addOpen = $state(false);
+  // The add-slide menu is positioned against the window, not the slide
+  // list: the list scrolls (overflow) and is narrower than the menu, so an
+  // absolutely positioned menu was clipped on both axes.
+  let addBtn = $state<HTMLButtonElement | null>(null);
+  let addPos = $state('');
+  function placeAddMenu() {
+    if (!addBtn) return;
+    const r = addBtn.getBoundingClientRect();
+    const w = Math.min(320, window.innerWidth - 16);
+    const left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8));
+    const below = window.innerHeight - r.bottom - 14;
+    const above = r.top - 14;
+    addPos = below >= 260 || below >= above
+      ? `top:${r.bottom + 6}px;left:${left}px;width:${w}px;max-height:${Math.max(160, below)}px`
+      : `bottom:${window.innerHeight - r.top + 6}px;left:${left}px;width:${w}px;max-height:${above}px`;
+  }
+  function toggleAdd() {
+    addOpen = !addOpen;
+    if (addOpen) placeAddMenu();
+  }
+  function addOutside(e: PointerEvent) {
+    if (!addOpen) return;
+    const el = e.target as Node;
+    if (addBtn?.contains(el) || document.querySelector('.addmenu')?.contains(el)) return;
+    addOpen = false;
+  }
   let catOpen = $state(false);
   let catSaveOpen = $state(false);
   let catSaveMode = $state<'slide' | 'quiz' | 'template'>('slide');
@@ -590,6 +617,9 @@
 </script>
 
 <svelte:window
+  onpointerdown={addOutside}
+  onresize={() => { if (addOpen) placeAddMenu(); }}
+  onscroll={() => { if (addOpen) placeAddMenu(); }}
   onbeforeunload={(e) => { if (status === 'dirty' || status === 'saving') e.preventDefault(); }}
   onkeydown={(e) => {
     if (e.key === 'Escape') addOpen = false;
@@ -658,9 +688,9 @@
           <h2>{t('editor.slides')}</h2>
           <div class="addwrap" hidden={readonly}>
             <button class="btn sm" type="button" onclick={() => (catOpen = true)}><Icon name="folder" size={16} />{t('catalogue.fromCatalogue')}</button>
-            <button class="btn primary sm" aria-haspopup="menu" aria-expanded={addOpen} onclick={() => (addOpen = !addOpen)}><Icon name="plus" size={16} />{t('editor.addSlide')}</button>
+            <button class="btn primary sm" aria-haspopup="menu" aria-expanded={addOpen} bind:this={addBtn} onclick={toggleAdd}><Icon name="plus" size={16} />{t('editor.addSlide')}</button>
             {#if addOpen}
-              <div class="addmenu card" role="menu">
+              <div class="addmenu card" role="menu" style={addPos} use:portal>
                 {#each slideTypes as ty (ty)}
                   <button role="menuitem" onclick={() => addSlide(ty)}>
                     <span class="ticon"><Icon name={typeIcon[ty]} size={20} /></span>
@@ -1016,6 +1046,10 @@
             <label class="check"><input type="checkbox" checked={!!pres.settings.text_moderation} onchange={(e) => setSetting('text_moderation', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.textModeration')}</label>
             <label class="check"><input type="checkbox" checked={pres.settings.reactions} onchange={(e) => setSetting('reactions', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.reactions')}</label>
             {#if aiEnabled || pres.settings.ai_opt_out}<label class="check"><input type="checkbox" checked={!!pres.settings.ai_opt_out} onchange={(e) => setSetting('ai_opt_out', (e.currentTarget as HTMLInputElement).checked)} />{t('ai.optOut')}</label>{/if}
+            <label class="field small"><span>{t('editor.breakdownMin')}</span>
+              <input type="number" min="0" max="1000" value={pres.settings.breakdown_min_group || ''} aria-describedby="bd-min-hint" oninput={(e) => setSetting('breakdown_min_group', Math.max(0, Math.min(1000, Math.round(Number((e.currentTarget as HTMLInputElement).value) || 0))))} />
+              <span class="hint" id="bd-min-hint">{t('editor.breakdownMinHint')}</span>
+            </label>
             <label class="check"><input type="checkbox" checked={pres.settings.nicknames} onchange={(e) => setSetting('nicknames', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.nicknames')}</label>
             {#if pres.settings.teams?.enabled || pres.slides.some((x) => x.type === 'quiz')}<TeamsEditor settings={pres.settings} {changed} />{/if}
             <ParticipantAccessEditor settings={pres.settings} changed={() => changed('settings')} />
@@ -1058,10 +1092,10 @@
   .list-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
   .list-head h2 { font-size: 1rem; margin: 0; }
   .addwrap { position: relative; }
-  .addmenu { position: absolute; z-index: 40; top: calc(100% + 6px); left: 0; width: 300px; padding: 0.4rem; display: grid; }
-  .addmenu button { display: flex; gap: 0.7rem; align-items: center; text-align: start; padding: 0.55rem; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text); font: inherit; cursor: pointer; }
-  .addmenu button:hover, .addmenu button:focus-visible { background: var(--surface-2); }
-  .addmenu small { display: block; color: var(--muted); font-size: 0.8rem; }
+  :global(.addmenu) { position: fixed; z-index: 60; width: 320px; max-width: calc(100vw - 16px); padding: 0.4rem; display: grid; align-content: start; overflow-y: auto; overscroll-behavior: contain; }
+  :global(.addmenu button) { display: flex; gap: 0.7rem; align-items: center; text-align: start; padding: 0.55rem; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text); font: inherit; cursor: pointer; }
+  :global(.addmenu button:hover), :global(.addmenu button:focus-visible) { background: var(--surface-2); }
+  :global(.addmenu small) { display: block; color: var(--muted); font-size: 0.8rem; }
   .ticon { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; background: var(--primary-soft); color: var(--primary); flex: none; }
   .hint { font-size: 0.78rem; color: var(--muted); margin: 0.4rem 0 0.6rem; }
   .slides { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.4rem; }
