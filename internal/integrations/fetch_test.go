@@ -252,6 +252,9 @@ func TestFetch_ResilienceStatusAndTimeout(t *testing.T) {
 			case <-release:
 			case <-r.Context().Done():
 			}
+			// Never answer: returning normally would send an empty 200,
+			// which can reach the client just as its timeout fires.
+			panic(http.ErrAbortHandler)
 		}
 	}))
 	defer ts.Close()
