@@ -49,10 +49,6 @@ var ErrCodeTaken = errors.New("this join code is already in use")
 func (s *Store) SetPresentationCode(ctx context.Context, presID, code string, quarantine time.Duration) (string, error) {
 	now := s.ms()
 	cutoff := now - quarantine.Milliseconds()
-	// Expired holds are dead weight; clearing them keeps the table small.
-	if _, err := s.exec(ctx, `DELETE FROM join_code_holds WHERE released_at<?`, cutoff); err != nil {
-		return "", err
-	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return "", err
@@ -61,6 +57,15 @@ func (s *Store) SetPresentationCode(ctx context.Context, presID, code string, qu
 	ex := func(q string, args ...any) error {
 		_, err := tx.ExecContext(ctx, s.d.rebind(q), args...)
 		return err
+	}
+	// Expired holds are dead weight; clearing them keeps the table small.
+	// This write comes first on purpose: on SQLite (WAL) a transaction
+	// that reads and only then writes fails with SQLITE_BUSY at once,
+	// without waiting, if another connection committed in between.
+	// Writing first takes the write lock (honouring busy_timeout) before
+	// any snapshot is taken.
+	if err := ex(`DELETE FROM join_code_holds WHERE released_at<?`, cutoff); err != nil {
+		return "", err
 	}
 	var old string
 	if err := tx.QueryRowContext(ctx, s.d.rebind(`SELECT code FROM presentations WHERE id=?`), presID).Scan(&old); err != nil {

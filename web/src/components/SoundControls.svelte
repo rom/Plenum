@@ -83,7 +83,8 @@
   .tr summary { cursor: pointer; display: inline-flex; gap: 0.3rem; align-items: center; font-weight: 600; }
   .transcript { white-space: pre-line; margin: 0.4rem 0 0; max-height: 12rem; overflow: auto; }
   .screen {
-    position: fixed; left: 4.5rem; bottom: 1rem; z-index: 50; max-width: min(36rem, calc(100vw - 6rem));
+    /* Bottom right: the zoom tools are bottom left, the progress meter bottom centre. */
+    position: fixed; right: 1rem; bottom: 1rem; z-index: 50; max-width: min(36rem, 26vw, calc(100vw - 2rem));
     background: rgba(0, 0, 0, 0.78); color: #fff; padding: 0.3rem 0.5rem; border-radius: 0.6rem; transition: opacity 0.3s;
   }
   .screen.idle:not(:focus-within) { opacity: 0; }

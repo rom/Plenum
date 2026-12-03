@@ -298,8 +298,10 @@ async function soundChecks(browser, op, srv, ctxOpts) {
   await check(ed, 'presenter: sound card', { settle: 600 });
 
   // Autoplay blocked until a gesture: the big screen asks for a click.
-  // Headless Chromium never blocks Web Audio, so the page gets an audio
-  // context that behaves like a browser waiting for a user gesture.
+  // Headless Chromium never blocks audio, so the page gets an audio
+  // context and media elements that behave like a browser waiting for a
+  // user gesture. Both are needed: a media play() that succeeds clears
+  // "blocked", and whether the track loads before the check is a race.
   const sctx = await browser.newContext(ctxOpts);
   await sctx.addCookies(await op.cookies());
   const scr = await sctx.newPage();
@@ -315,6 +317,11 @@ async function soundChecks(browser, op, srv, ctxOpts) {
         this.#gated = false;
         return super.resume();
       }
+    };
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      if (!navigator.userActivation?.hasBeenActive) return Promise.reject(new DOMException('gesture needed', 'NotAllowedError'));
+      return play.call(this);
     };
   });
   await scr.goto(srv.url + '/screen/' + pres.id);
