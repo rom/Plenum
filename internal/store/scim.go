@@ -155,9 +155,23 @@ func (s *Store) PutSCIMUser(ctx context.Context, u *SCIMUser) error {
 		u.CreatedAt = now
 	}
 	u.UpdatedAt = now
-	q := s.d.upsert("scim_users", []string{"user_id", "external_id", "user_name", "user_name_key", "given_name", "family_name", "created_at", "updated_at"},
-		[]string{"user_id"}, []string{"external_id", "user_name", "user_name_key", "given_name", "family_name", "updated_at"})
-	_, err := s.exec(ctx, q, u.UserID, u.ExternalID, u.UserName, caseKey(u.UserName), u.GivenName, u.FamilyName, u.CreatedAt, u.UpdatedAt)
+	// Not an upsert: MySQL's ON DUPLICATE KEY UPDATE also fires on the
+	// user_name_key index, silently overwriting another user's row instead of
+	// reporting the clash.
+	key := caseKey(u.UserName)
+	if _, err := s.exec(ctx, `UPDATE scim_users SET external_id=?, user_name=?, user_name_key=?, given_name=?, family_name=?, updated_at=? WHERE user_id=?`,
+		u.ExternalID, u.UserName, key, u.GivenName, u.FamilyName, u.UpdatedAt, u.UserID); err != nil {
+		return s.conflict(err)
+	}
+	var n int
+	if err := s.queryRow(ctx, `SELECT COUNT(*) FROM scim_users WHERE user_id=?`, u.UserID).Scan(&n); err != nil {
+		return err
+	}
+	if n > 0 {
+		return nil
+	}
+	_, err := s.exec(ctx, `INSERT INTO scim_users (user_id, external_id, user_name, user_name_key, given_name, family_name, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)`,
+		u.UserID, u.ExternalID, u.UserName, key, u.GivenName, u.FamilyName, u.CreatedAt, u.UpdatedAt)
 	return s.conflict(err)
 }
 
