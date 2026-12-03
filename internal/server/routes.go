@@ -50,6 +50,8 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/v1/remote/ws", s.withRemoteStream(s.handleRemoteWS))
 	mux.HandleFunc("POST /api/v1/remote/control", s.withRemote(s.handleRemoteControl))
 	mux.HandleFunc("GET /api/v1/remote/slides", s.withRemote(s.handleRemoteSlides))
+	mux.HandleFunc("GET /api/v1/remote/followup", s.withRemote(s.handleRemoteFollowUpInfo))
+	mux.HandleFunc("POST /api/v1/remote/followup", s.withRemote(s.handleRemoteFollowUp))
 
 	// Embed links and integrations (signed embed link, no cookie).
 	mux.HandleFunc("GET /api/v1/embed", s.withEmbed(s.handleEmbedState))
@@ -95,6 +97,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/v1/presentations/{id}/live/stream", full(s.handlePresenterStream))
 	mux.HandleFunc("POST /api/v1/presentations/{id}/live", full(s.handleControl))
 	mux.HandleFunc("GET /api/v1/presentations/{id}/live/ws", full(s.handlePresenterWS))
+	mux.HandleFunc("POST /api/v1/presentations/{id}/live/followup", full(s.handleFollowUp))
 	mux.HandleFunc("POST /api/v1/presentations/{id}/projector", full(s.handleProjector))
 	mux.HandleFunc("POST /api/v1/presentations/{id}/remote", full(s.handleRemoteCreate))
 	mux.HandleFunc("DELETE /api/v1/presentations/{id}/remote", full(s.handleRemoteRevoke))
