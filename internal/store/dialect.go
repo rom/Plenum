@@ -255,4 +255,20 @@ var migrations = [][]string{
 	// Q&A moderation: replies, labels, assignment, follow-up status and
 	// merged duplicates (see qa.go).
 	qaModerationMigration,
+	// Schema versions 12-14 belong to workstreams merged in parallel (the
+	// content catalogue, reports, and one more); the placeholders keep
+	// this branch's numbering. They are replaced by the real migrations
+	// when the branches are merged.
+	reservedMigration12,
+	reservedMigration13,
+	reservedMigration14,
+	// 15: LMS integration with LTI 1.3 (see lti.go).
+	ltiMigration,
 }
+
+// Placeholders for schema versions taken by other workstreams.
+var (
+	reservedMigration12 = []string{}
+	reservedMigration13 = []string{}
+	reservedMigration14 = []string{}
+)

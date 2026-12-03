@@ -59,6 +59,24 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /embed/{rest...}", s.handleEmbedPage)
 	mux.HandleFunc("GET /integrations/{path...}", s.handleIntegrationFile)
 
+	// LMS integration (LTI 1.3, see lti*.go). Platform-facing endpoints:
+	// login initiation, launch, the tool's keys and dynamic registration.
+	mux.HandleFunc("GET /lti/login", s.handleLTILogin)
+	mux.HandleFunc("POST /lti/login", s.handleLTILogin)
+	mux.HandleFunc("POST /lti/launch", s.handleLTILaunch)
+	mux.HandleFunc("GET /lti/relogin", s.handleLTIRelogin)
+	mux.HandleFunc("GET /lti/jwks", s.handleLTIJWKS)
+	mux.HandleFunc("GET /.well-known/jwks.json", s.handleLTIJWKS)
+	mux.HandleFunc("GET /lti/register", s.handleLTIRegister)
+	mux.HandleFunc("GET /lti/register.js", s.handleLTIRegisterJS)
+	// The web app's LTI views (launch tickets and context tokens, no cookies).
+	mux.HandleFunc("POST /api/v1/lti/session", s.handleLTISession)
+	mux.HandleFunc("POST /api/v1/lti/signin", s.handleLTISignin)
+	mux.HandleFunc("GET /api/v1/lti/presentations", s.withLTIContext(s.handleLTIPresentations))
+	mux.HandleFunc("POST /api/v1/lti/bind", s.withLTIContext(s.handleLTIBind))
+	mux.HandleFunc("POST /api/v1/lti/deeplink", s.withLTIContext(s.handleLTIDeepLink))
+	mux.HandleFunc("POST /api/v1/lti/handoff", s.withLTIContext(s.handleLTIHandoff))
+
 	// Operator authentication.
 	mux.HandleFunc("POST /api/v1/auth/login", s.handleLogin)
 	mux.HandleFunc("GET /api/v1/auth/oidc/start", s.handleOIDCStart)
@@ -108,6 +126,10 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/v1/presentations/{id}/qa/assignees", full(s.handleQAAssignees))
 	mux.HandleFunc("GET /api/v1/presentations/{id}/qa/followup", full(s.handleQAFollowup))
 	mux.HandleFunc("GET /api/v1/presentations/{id}/qa/followup/export/{format}", full(s.handleQAFollowupExport))
+	// LMS links and grade passback (present access).
+	mux.HandleFunc("GET /api/v1/presentations/{id}/lti", full(s.handleLTIStatus))
+	mux.HandleFunc("POST /api/v1/presentations/{id}/lti/grades", full(s.handleLTISendGrades))
+	mux.HandleFunc("GET /api/v1/presentations/{id}/lti/roster", full(s.handleLTIRoster))
 	mux.HandleFunc("GET /api/v1/presentations/{id}/results", full(s.handleResults))
 	mux.HandleFunc("GET /api/v1/presentations/{id}/results/export/{format}", full(s.handleExportResults))
 	mux.HandleFunc("DELETE /api/v1/presentations/{id}/results", full(s.handleEraseResults))
@@ -186,6 +208,14 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/v1/admin/audit", p(auth.PermAuditRead, s.handleAudit))
 	mux.HandleFunc("GET /api/v1/admin/overview", p(auth.PermSystemOverview, s.handleOverview))
 	mux.HandleFunc("GET /api/v1/admin/integrations", p(auth.PermSystemOverview, s.handleIntegrations))
+	// LMS platform registrations and the tool's keys (global admins).
+	mux.HandleFunc("GET /api/v1/admin/lti", p(auth.PermUsersManage, s.handleLTITool))
+	mux.HandleFunc("GET /api/v1/admin/lti/platforms", p(auth.PermUsersManage, s.handleLTIListPlatforms))
+	mux.HandleFunc("POST /api/v1/admin/lti/platforms", p(auth.PermUsersManage, s.handleLTICreatePlatform))
+	mux.HandleFunc("PUT /api/v1/admin/lti/platforms/{pid}", p(auth.PermUsersManage, s.handleLTIUpdatePlatform))
+	mux.HandleFunc("DELETE /api/v1/admin/lti/platforms/{pid}", p(auth.PermUsersManage, s.handleLTIDeletePlatform))
+	mux.HandleFunc("POST /api/v1/admin/lti/keys/rotate", p(auth.PermUsersManage, s.handleLTIRotateKey))
+	mux.HandleFunc("POST /api/v1/admin/lti/registrations", p(auth.PermUsersManage, s.handleLTICreateRegistration))
 
 	// SCIM 2.0 provisioning (bearer token, no cookies).
 	mux.HandleFunc("/scim/v2/", s.handleSCIM)

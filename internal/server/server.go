@@ -117,6 +117,10 @@ type Server struct {
 	cl         *clusterState
 	clusterErr error
 	mux        *http.ServeMux
+	// lti is the LMS integration (nil when lti.enabled is false);
+	// ltiPart signs the participant tokens of LTI learners.
+	lti     *ltiState
+	ltiPart *auth.Signer
 }
 
 // New builds a server.
@@ -169,6 +173,7 @@ func New(d Deps) *Server {
 	s.initCompliance(d)
 	s.csp = buildCSP(cfg)
 	s.initIntegrations(d.Integrations)
+	s.initLTI(d.Secret)
 	if cfg.Cluster.Enabled {
 		s.cl, s.clusterErr = newClusterState(cfg.Cluster, d.Secret)
 	}
@@ -454,6 +459,7 @@ func (s *Server) RunMaintenance(ctx context.Context) {
 	t := time.NewTicker(s.cfg.Privacy.PurgeInterval)
 	defer t.Stop()
 	go s.runSAMLRefresh(ctx)
+	go s.runLTIGrades(ctx)
 	s.purge(ctx)
 	for {
 		select {
@@ -478,6 +484,7 @@ func (s *Server) purge(ctx context.Context) {
 	s.complianceMaintenance(ctx, s.now())
 	s.purgeTokens(ctx)
 	s.purgeSSO(ctx)
+	s.purgeLTI(ctx)
 	if d := s.cfg.Privacy.AuditRetentionDays; d > 0 {
 		if _, err := s.store.PurgeAuditBefore(ctx, now-int64(d)*day); err != nil {
 			s.log.Error("audit purge failed", "err", err)

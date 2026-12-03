@@ -14,9 +14,14 @@ import (
 // configured OpenID Connect provider; optionally only some e-mail domains
 // and/or IdP groups are admitted. Only a pseudonymous per-presentation id is
 // kept (see the server's participant SSO flow).
+//
+// With AccessLTI only learners who open the presentation from a learning
+// management system (an LTI 1.3 launch) can take part; their participant
+// id is a pseudonym of their LMS identity, so grades can be sent back.
 const (
 	AccessOpen = "open"
 	AccessSSO  = "sso"
+	AccessLTI  = "lti"
 )
 
 // Bounds of the access policy.
@@ -31,6 +36,9 @@ var domainRe = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9
 // AccessSSORequired reports whether participants must sign in.
 func (s Settings) AccessSSORequired() bool { return s.ParticipantAccess == AccessSSO }
 
+// AccessLTIRequired reports whether participants must come from an LMS.
+func (s Settings) AccessLTIRequired() bool { return s.ParticipantAccess == AccessLTI }
+
 // normalizeAccess validates the policy. "open" is stored as "" so existing
 // documents are unchanged; domains and groups only apply to "sso" and are
 // dropped otherwise.
@@ -41,8 +49,11 @@ func normalizeAccess(s *Settings) error {
 		return nil
 	case AccessSSO:
 		s.ParticipantAccess = AccessSSO
+	case AccessLTI:
+		s.ParticipantAccess, s.AccessDomains, s.AccessGroups = AccessLTI, nil, nil
+		return nil
 	default:
-		return verr("settings.participant_access", "must be open or sso")
+		return verr("settings.participant_access", "must be open, sso or lti")
 	}
 	if len(s.AccessDomains) > MaxAccessDomains {
 		return verr("settings.access_domains", "at most %d domains", MaxAccessDomains)
