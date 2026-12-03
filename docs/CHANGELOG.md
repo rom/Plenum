@@ -1,0 +1,63 @@
+# Changelog
+
+All notable changes to Plenum are listed here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/). Pull request numbers refer to
+`rom/Plenum`.
+
+## [Unreleased]
+
+Work towards v0.2. Items are added here as each pull request is merged.
+
+### Added
+- **Command-line listen options** (#5): `serve`, `config check` and `config print` accept `-listen HOST:PORT`, `-address HOST`, `-port N` and `-public-url URL`, which override `server.listen` and `server.public_url`. When only the port changes, a `localhost` public URL follows the new port. `healthcheck` accepts `-address` and `-port`.
+- **Forms** (#8): a slide type with short and long text, number, e-mail, single and multiple choice, checkbox, date and 1–5 rating fields, with required fields, help text, per-field summaries and one export column per field. E-mail addresses never appear in live views.
+- **New question types** (#8):
+  - **100 points:** participants share a budget between options.
+  - **Number guess:** the correct value is hidden until the presenter reveals it; results show a histogram.
+  - **2×2 matrix:** with tap-to-place, keyboard and slider input.
+  - **Pin on image:** results show as a heat map.
+- **Offline answer queue** (#8): answers, questions, upvotes and nicknames are saved on the phone (IndexedDB, then localStorage, then memory) until the server confirms them. They survive reloads and sleep, and are sent automatically when the connection returns.
+- **Idempotency keys** (#8): an `Idempotency-Key` header on answers and Q&A questions, so a resent request is never counted twice.
+- **Charts on content slides** (#8): 16 presenter-authored chart types (column, bar, grouped, stacked, line, area, pie, donut, scatter, radar, funnel, gauge, waterfall, table and more), with a data grid and CSV/TSV paste from Excel or Google Sheets.
+- **Fonts** (#8): 15 new self-hosted fonts, 21 in total, grouped by style and downloaded only when used.
+- **Themes** (#8): 17 new style themes, 39 in total, all WCAG 2.1 AA checked: professional, executive, corporate, minimal, academic, technical, artisan, studio, gallery, playful, bold, elegant, classic, retro, futuristic, cinematic and organic. A theme can suggest a font, frame and layout, without overriding your own choices.
+- **Templates** (#8): 19 new templates, 27 in total, including one per style theme, a charts showcase and a planning workshop. The template picker has search.
+- **Translations** (#8): all new text is in English, Swedish, Norwegian, Danish and Finnish.
+
+### Changed
+- **Go version** (#4): Go 1.26.11 is now required. It fixes standard-library vulnerabilities in `net/http` and `crypto/x509` that the code reaches (GO-2026-6859, GO-2026-6809, GO-2026-6617 and others).
+- **Dependencies** (#7): `github.com/go-jose/go-jose/v4` updated (Dependabot).
+
+### Fixed
+- **CI checkout** (#3, #6): repository checkout works with SHA-256 object IDs, and jobs that start after a PR is merged no longer fail at checkout.
+
+### Security
+- **Join-code enumeration** (#3): unknown join codes on any audience endpoint now spend a per-IP miss budget (`rate_limit.code_misses_per_minute_per_ip`, default 30). Before this, all codes could be swept without throttling.
+- **systemd unit** (#3): the unit now allows the `@sandbox` system-call group, so Plenum's in-process Landlock and seccomp sandbox can start. Previously these failed, and with `hardening: required` the server refused to start.
+
+## [0.1.0] - 2026-12-02
+
+The first release, the MVP (#2). See [MVP.md](MVP.md) for scope and acceptance criteria.
+
+### Added
+- Participants join with a code or QR code, in the browser, with no app and no login.
+- Question types: multiple choice, word cloud, open text, scale and rating, ranking, quiz with timer, points and leaderboard, Q&A with upvotes and moderation, and content slides.
+- Real-time results: server-side aggregation and Server-Sent Events snapshots every 250 ms.
+- Presenter console separate from the big screen: next/previous, hide and reveal results, lock, reset rounds, keyboard shortcuts, speaker notes.
+- Editor with live phone and big-screen preview, self-paced (audience pace) mode, emoji reactions, and nicknames for quizzes.
+- Anonymous participation with double-vote protection, and a profanity filter for five languages.
+- CSV and Excel export: pseudonymous, safe against formula injection.
+- Slides to questions (PPTX or outline) and conversation to recap slides, both computed locally.
+- Branding: logo, colours, backgrounds, frames, layouts, 22 themes, 6 fonts and 8 templates.
+- UI in English, Swedish, Norwegian, Danish and Finnish.
+- Operations:
+  - RBAC (admin, presenter, analyst), Argon2id passwords, TOTP MFA, OIDC SSO with role mapping, and an audit trail.
+  - `/healthz`, `/readyz` and `/metrics`, plus an admin overview.
+  - YAML configuration with `${ENV}` and `*_file` secrets.
+  - SQLite, PostgreSQL or MariaDB.
+- Hardening: Landlock, seccomp, `no_new_privs`, capability drop, a hardened systemd unit, and AppArmor and SELinux policies.
+- Tests: Go coverage at or above 90 %, category test suites, fuzzing, and a load-test tool.
+
+[Unreleased]: https://github.com/rom/Plenum/commits/rom
+[0.1.0]: https://github.com/rom/Plenum/pull/2
