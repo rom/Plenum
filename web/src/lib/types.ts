@@ -133,6 +133,8 @@ export interface Slide {
   /** Slider: distance from the target that counts as close (default 5 % of the range). */
   tolerance?: number;
   video?: Video;
+  /** Soundtrack and opening sound (lib/sound.ts). */
+  sound?: import('./sound').SlideSound;
   quiz_kind?: QuizKind;
   /** Type-answer and graded quizzes: accepted answers (sent to phones after the reveal). */
   accepted?: string[];
@@ -250,6 +252,8 @@ export interface Settings {
   draw?: DrawSettings;
   /** Self-paced: each participant gets the questions in their own order. */
   shuffle_questions?: boolean;
+  /** Background track and live event sounds (lib/sound.ts). */
+  sound?: import('./sound').SoundSettings;
 }
 
 export interface Presentation {
@@ -562,6 +566,8 @@ export interface ParticipantFrame {
   timer?: TimerView;
   /** Set in a rehearsal or demo run: answers are not kept. */
   rehearsal?: RehearsalMode;
+  /** The presenter muted sound on phones. */
+  sound_muted?: boolean;
 }
 
 export interface LiveState {
@@ -575,6 +581,9 @@ export interface LiveState {
   started_at?: number;
   /** The join QR code is shown full screen on the big screen. */
   join_qr?: boolean;
+  /** The presenter muted the big screen / told phones to mute. */
+  sound_muted?: boolean;
+  phones_muted?: boolean;
 }
 
 /** How people join, as the big screen shows it. */
@@ -767,6 +776,7 @@ export interface Info {
   password_reset?: boolean;
   realtime?: { websocket: boolean; prefer: 'sse' | 'websocket' };
   video?: VideoInfo;
+  audio?: AudioInfo;
   /** Embed links are enabled (integrations.embed). */
   embed?: boolean;
   /** Server-wide answer receipt mode (live.durability). */
@@ -784,6 +794,14 @@ export interface VideoInfo {
   max_bytes: number;
   caption_max_bytes: number;
   embeds: { youtube: boolean; vimeo: boolean; peertube: string[] };
+}
+
+/** What audio features the server offers (config media.audio). */
+export interface AudioInfo {
+  upload: boolean;
+  max_bytes: number;
+  max_seconds: number;
+  builtin: string[];
 }
 
 /** POST /api/v1/presentations/{id}/embed */

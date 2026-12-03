@@ -2,6 +2,7 @@
 import type { FieldKind, FormField, Option, QuizKind, Slide, SlideType } from './types';
 import { chartProblems } from './datachart';
 import { mediaProblems } from './media';
+import { soundProblems } from './sound';
 
 export const slideTypes: SlideType[] = [
   'multiple_choice', 'image_choice', 'yes_no', 'word_cloud', 'open_text', 'fill_blanks', 'scale', 'nps', 'ranking', 'points', 'number', 'slider', 'matrix',
@@ -303,6 +304,7 @@ export function slideProblems(s: Slide): string[] {
     else if (kind === 'number' && s.correct_value === undefined) p.push('editor.problem.correctValue');
   }
   p.push(...mediaProblems(s));
+  for (const x of [...soundProblems(s.sound?.open), ...soundProblems(s.sound?.track)]) if (!p.includes(x)) p.push(x);
   if (s.type === 'form') {
     const fields = s.fields ?? [];
     if (fields.length === 0) p.push('editor.problem.fields');

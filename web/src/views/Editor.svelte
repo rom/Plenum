@@ -28,6 +28,8 @@
   import SliderEditor from '../components/SliderEditor.svelte';
   import QuestionEditor from '../components/QuestionEditor.svelte';
   import VideoEditor from '../components/VideoEditor.svelte';
+  import SlideSoundEditor from '../components/SlideSoundEditor.svelte';
+  import SoundSettingsEditor from '../components/SoundSettingsEditor.svelte';
   import ParticipantAccessEditor from '../components/ParticipantAccessEditor.svelte';
   import JoinSettingsEditor from '../components/JoinSettingsEditor.svelte';
   import { isSelfPaced, pruneBranches } from '../lib/branching';
@@ -961,6 +963,7 @@
               {#if slide.type !== 'leaderboard'}
                 {#key slide.id + ':' + restored}<VideoEditor {slide} {changed} info={app.info?.video} />{/key}
               {/if}
+              {#key slide.id + ':' + restored}<SlideSoundEditor {slide} settings={pres.settings} {changed} info={app.info?.audio} />{/key}
               <div class="field"><span class="label">{t('editor.image')}</span>
                 {#if slide.image}
                   <div class="imgrow"><img src={slide.image} alt={t('editor.imageAlt')} /><button class="btn sm danger" onclick={() => { slide.image = ''; changed(); }}><Icon name="trash" size={16} />{t('editor.remove')}</button></div>
@@ -1069,6 +1072,7 @@
             {/if}
             <label class="check"><input type="checkbox" checked={!!pres.settings.text_moderation} onchange={(e) => setSetting('text_moderation', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.textModeration')}</label>
             <label class="check"><input type="checkbox" checked={pres.settings.reactions} onchange={(e) => setSetting('reactions', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.reactions')}</label>
+            <SoundSettingsEditor settings={pres.settings} changed={() => changed('settings')} info={app.info?.audio} />
             {#if aiEnabled || pres.settings.ai_opt_out}<label class="check"><input type="checkbox" checked={!!pres.settings.ai_opt_out} onchange={(e) => setSetting('ai_opt_out', (e.currentTarget as HTMLInputElement).checked)} />{t('ai.optOut')}</label>{/if}
             <label class="field small"><span>{t('editor.breakdownMin')}</span>
               <input type="number" min="0" max="1000" value={pres.settings.breakdown_min_group || ''} aria-describedby="bd-min-hint" oninput={(e) => setSetting('breakdown_min_group', Math.max(0, Math.min(1000, Math.round(Number((e.currentTarget as HTMLInputElement).value) || 0))))} />

@@ -9,6 +9,8 @@
     slider: 'M3 12h6M15 12h6M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z',
     video: 'M3 6h13v12H3ZM16 10l5-3v10l-5-3',
     volume: 'M11 5 6 9H3v6h3l5 4ZM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12',
+    'volume-off': 'M11 5 6 9H3v6h3l5 4ZM22 9l-6 6M16 9l6 6',
+    music: 'M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
     sliders: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4',
     list: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01',
     trophy: 'M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0ZM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3',

@@ -30,6 +30,9 @@
   import RehearsalBar from '../components/RehearsalBar.svelte';
   import { screenURL, type RehearsalSummary } from '../lib/rehearsal';
   import JoinCodeDialog from '../components/JoinCodeDialog.svelte';
+  import SoundControls from '../components/SoundControls.svelte';
+  import { soundDirector } from '../state/sound.svelte';
+  import { eventOn, hasSound, trackFor } from '../lib/sound';
 
   // With rid set this is the console of a rehearsal or demo run: the same
   // controls drive a private, unsaved copy with a simulated audience.
@@ -37,7 +40,12 @@
   const rid = untrack(() => props.rid ?? '');
   const rehearsing = rid !== '';
   const live = presenterLive(rehearsing ? rid : untrack(() => props.id ?? ''), { rehearsal: rehearsing });
-  onDestroy(() => live.stop());
+  onDestroy(() => {
+    live.stop();
+    consoleSound.stop();
+  });
+  // The console plays only the Q&A sound (when set to "presenter console").
+  const consoleSound = soundDirector('console');
   let summary = $state<RehearsalSummary | null>(null);
   $effect(() => {
     if (summary) live.stop();
@@ -67,6 +75,16 @@
   const canPrev = $derived(!!f && !!st && visibleStep(st.slide_index, -1, f.slide_count, f.hidden_slides) >= 0);
   const canNext = $derived(!!f && !!st && visibleStep(st.slide_index, 1, f.slide_count, f.hidden_slides) >= 0);
   const tm = $derived(f?.timer);
+  const sndSet = $derived(f?.settings.sound);
+  const allSlides = $derived<({ sound?: import('../lib/sound').SlideSound } | undefined)[]>([...(pres?.slides ?? []), f?.slide]);
+  const screenSound = $derived(hasSound(sndSet, allSlides, 'screen'));
+  const phoneSound = $derived(hasSound(sndSet, allSlides, 'phone'));
+  const qaSound = $derived(eventOn(sndSet, 'qa_question', 'console'));
+  const screenTrack = $derived(trackFor(slide, sndSet, 'screen'));
+  $effect(() => {
+    if (!f || !qaSound) return;
+    consoleSound.update({ settings: sndSet, active: f.state.active, questions: f.questions.length, slide: undefined });
+  });
 
   $effect(() => {
     if (slide?.type === 'open_text') tab = 'entries';
@@ -381,6 +399,32 @@
             <button class="btn sm icon" aria-label={t('projector.bigger')} disabled={scale >= SCALE_MAX} onclick={() => bump(1)}><Icon name="plus" size={16} /></button>
           </div>
         </section>
+        {#if screenSound || phoneSound || qaSound}
+          <section class="card sound" aria-labelledby="snd-h">
+            <h2 id="snd-h"><Icon name="volume" size={18} />{t('sound.title')}</h2>
+            {#if screenSound}
+              <button class="btn sm toggle" class:on={!!st.sound_muted} aria-pressed={!!st.sound_muted} onclick={() => act(st.sound_muted ? 'sound_unmute' : 'sound_mute')}>
+                <Icon name="volume-off" size={16} />{t('sound.muteScreen')}
+              </button>
+            {/if}
+            {#if phoneSound}
+              <button class="btn sm toggle" class:on={!!st.phones_muted} aria-pressed={!!st.phones_muted} onclick={() => act(st.phones_muted ? 'phones_unmute' : 'phones_mute')}>
+                <Icon name="phone" size={16} />{t('sound.mutePhones')}
+              </button>
+              <p class="hint">{t('sound.phonesHint')}</p>
+            {/if}
+            {#if screenTrack && (screenTrack.title || screenTrack.transcript)}
+              <details class="snd-track">
+                <summary><Icon name="music" size={16} />{screenTrack.title || t('sound.track')}</summary>
+                {#if screenTrack.transcript}<p class="transcript">{screenTrack.transcript}</p>{:else}<p class="muted">{t('sound.noTranscript')}</p>{/if}
+              </details>
+            {/if}
+            {#if qaSound}
+              <p class="hint">{t('sound.consoleHint')}</p>
+              <SoundControls sound={consoleSound} variant="console" idPrefix="console-snd" />
+            {/if}
+          </section>
+        {/if}
         <section class="card next">
           <h2>{t('present.upNext')}</h2>
           {#if f.next}
@@ -544,6 +588,12 @@
   kbd { font-family: var(--font-mono); background: var(--surface-2); border: 1px solid var(--border); border-bottom-width: 3px; border-radius: 6px; padding: 0.1rem 0.45rem; font-size: 0.85rem; white-space: nowrap; }
   .bigscreen { display: grid; gap: 0.5rem; }
   .bigscreen .toggle { justify-self: start; }
+  .sound { display: grid; gap: 0.5rem; }
+  .sound h2 { display: flex; align-items: center; gap: 0.4rem; }
+  .sound .toggle { justify-self: start; }
+  .sound .hint { margin: 0; }
+  .snd-track summary { cursor: pointer; display: inline-flex; gap: 0.3rem; align-items: center; font-weight: 600; }
+  .snd-track .transcript { white-space: pre-line; margin: 0.4rem 0 0; max-height: 10rem; overflow: auto; }
   .scale { display: flex; align-items: center; gap: 0.4rem; font-weight: 650; font-size: 0.9rem; }
   .scale span { flex: 1; }
   .scale output { min-width: 3.5em; text-align: center; font-variant-numeric: tabular-nums; font-weight: 800; }

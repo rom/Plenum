@@ -32,6 +32,9 @@
   import Icon from '../components/Icon.svelte';
   import ScheduleCountdown from '../components/ScheduleCountdown.svelte';
   import type { ParticipantSchedule } from '../lib/schedule';
+  import SoundControls from '../components/SoundControls.svelte';
+  import { soundDirector } from '../state/sound.svelte';
+  import { hasSound } from '../lib/sound';
 
   let props: { code: string } = $props();
   // The view is keyed by code in App.svelte, so reading it once is correct.
@@ -299,6 +302,7 @@
       if (frame?.settings.teams?.enabled && !mine.team) refreshMine(1000);
       app.announce = isSaved(rc) ? t('receipt.saved') : t('receipt.sent') + ' ' + t('receipt.sentFast');
       if (navigator.vibrate) navigator.vibrate(30);
+      answeredCount++;
     } else if (a.kind === 'ask') {
       message = (result as QuestionView).status === 'pending' ? t('part.askPending') : t('part.askSent');
       app.announce = message;
@@ -446,6 +450,7 @@
     window.removeEventListener('online', onOnline);
     window.removeEventListener('offline', onOffline);
     overrideLang(null);
+    phoneSound.stop();
   });
 
   const settings = $derived(frame?.settings);
@@ -519,6 +524,19 @@
     ['clap', '👏'],
   ];
   const remainingFor = (s: Slide) => Math.max(0, (s.max_entries ?? 1) - (mine.entries[s.id] ?? 0) - queuedFor(s).length);
+  // Sound on the phone: only after the participant opts in ("Turn on
+  // sound", a tap that also satisfies the browser's autoplay rules).
+  const phoneSound = soundDirector('phone');
+  let answeredCount = $state(0);
+  const soundSlide = $derived(settings?.pace === 'audience' ? curAudience : slide);
+  const soundy = $derived(phase === 'ready' && !!frame && hasSound(settings?.sound, [soundSlide], 'phone'));
+  $effect(() => {
+    if (!frame) return;
+    phoneSound.update({
+      settings: settings?.sound, slide: soundSlide, active: frame.active, quiz: frame.quiz, timer: frame.timer, skew: frame.server_time - Date.now(),
+      answered: answeredCount, verdict: quizResult, remoteMuted: !!frame.sound_muted,
+    });
+  });
   const quizResult = $derived.by(() => {
     if (!slide || slide.type !== 'quiz' || !frame?.quiz?.revealed) return null;
     // The server's verdict covers every quiz kind (and manual grades).
@@ -613,6 +631,7 @@
   </header>
 
   {#if rehearsal}<RehearsalBanner mode={rehearsal} variant="phone" />{/if}
+  {#if soundy}<div class="soundbar" inert={showNick}><SoundControls sound={phoneSound} variant="phone" idPrefix="part-snd" /></div>{/if}
   {#if !online || retrying || (queueWaiting && queued.length)}
     <div class="banner" role="status" transition:fade>
       {!online ? t('part.offline') : queueWaiting && queued.length ? t('queue.waiting', { count: queued.length }) : t('part.retrying')}
@@ -831,6 +850,7 @@
   .conn { display: flex; align-items: center; gap: 0.35rem; font-size: 0.8rem; font-weight: 700; padding: 0.3rem 0.6rem; border-radius: 999px; background: var(--surface-2); color: var(--muted); flex: none; }
   .conn.open { color: var(--success); }
   .conn.reconnecting, .conn.polling { color: var(--danger); }
+  .soundbar { margin: 0.4rem 1rem 0; display: flex; justify-content: flex-end; }
   .banner { margin: 0 1rem; padding: 0.6rem 0.9rem; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--danger) 14%, var(--surface)); color: var(--text); font-weight: 650; font-size: 0.9rem; }
   .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 0.3rem; margin: 0.4rem 1rem 0; padding: 0.3rem; background: var(--surface-2); border-radius: 999px; }
   .tabs button { display: flex; align-items: center; justify-content: center; gap: 0.4rem; min-height: 44px; border-radius: 999px; border: 0; background: none; color: var(--muted); font: inherit; font-weight: 700; cursor: pointer; }

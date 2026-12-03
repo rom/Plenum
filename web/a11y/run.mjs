@@ -228,6 +228,107 @@ function deck(image, video) {
   };
 }
 
+// A one-second silent 8 kHz mono WAV file (an uploaded soundtrack).
+function wav() {
+  const data = 16000;
+  const b = Buffer.alloc(44 + data);
+  b.write('RIFF', 0);
+  b.writeUInt32LE(36 + data, 4);
+  b.write('WAVEfmt ', 8);
+  b.writeUInt32LE(16, 16);
+  b.writeUInt16LE(1, 20);
+  b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(8000, 24);
+  b.writeUInt32LE(16000, 28);
+  b.writeUInt16LE(2, 32);
+  b.writeUInt16LE(16, 34);
+  b.write('data', 36);
+  b.writeUInt32LE(data, 40);
+  return b;
+}
+
+// Sound: the editor's sound settings, the presenter's sound card, the big
+// screen's "enable sound" overlay (in a browser that requires a gesture
+// before audio) and its controls, and the phone's opt-in, controls with a
+// transcript and the presenter's mute.
+async function soundChecks(browser, op, srv, ctxOpts) {
+  const track = await api(op, srv.url, 'POST', '/api/v1/media/audio', null, wav(), 'audio/wav');
+  const pres = await api(op, srv.url, 'POST', '/api/v1/presentations/import', {
+    title: 'Sound check',
+    settings: {
+      qa_enabled: true,
+      reactions: true,
+      sound: {
+        background: { src: track.url, target: 'both', loop: true, title: 'Calm theme', transcript: 'Instrumental music, no words.' },
+        events: { countdown: 'both', time_up: 'both', reveal: 'both', leaderboard: 'screen', qa_question: 'console', answer: 'phones', reaction: 'screen' },
+      },
+    },
+    slides: [
+      { type: 'content', title: 'Welcome with sound', sound: { open: { src: 'builtin:chime', target: 'both' }, track: { src: track.url, target: 'both', title: 'Welcome speech', transcript: 'Welcome, everybody. Phones out!', fade_in: 1000 } } },
+      { type: 'multiple_choice', title: 'Did you hear it?', options: [{ id: 'y', label: 'Yes' }, { id: 'n', label: 'No' }], sound: { silence: true } },
+    ],
+  });
+  const ed = await op.newPage();
+  await ed.goto(srv.url + '/edit/' + pres.id);
+  await ed.waitForSelector('.snd-ed');
+  await check(ed, 'editor: slide sound (opening sound and soundtrack)', { settle: 600 });
+  await ed.getByRole('tab', { name: 'Settings' }).click();
+  await ed.waitForSelector('.snd-set table');
+  await check(ed, 'editor: sound settings (background track and events)');
+  await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'start' });
+  await ed.goto(srv.url + '/present/' + pres.id);
+  await ed.waitForSelector('.card.sound');
+  await check(ed, 'presenter: sound card', { settle: 600 });
+
+  // Autoplay blocked until a gesture: the big screen asks for a click.
+  // Headless Chromium never blocks Web Audio, so the page gets an audio
+  // context that behaves like a browser waiting for a user gesture.
+  const sctx = await browser.newContext(ctxOpts);
+  await sctx.addCookies(await op.cookies());
+  const scr = await sctx.newPage();
+  await scr.addInitScript(() => {
+    const Real = window.AudioContext;
+    window.AudioContext = class extends Real {
+      #gated = true;
+      get state() {
+        return this.#gated ? 'suspended' : super.state;
+      }
+      resume() {
+        if (!navigator.userActivation?.isActive) return new Promise(() => {});
+        this.#gated = false;
+        return super.resume();
+      }
+    };
+  });
+  await scr.goto(srv.url + '/screen/' + pres.id);
+  await scr.waitForSelector('.gate', { timeout: 10000 });
+  await check(scr, 'screen: enable-sound overlay', { settle: 400 });
+  await scr.locator('.gate button.primary').click();
+  await scr.waitForSelector('.gate', { state: 'detached' });
+  await scr.mouse.move(200, 200);
+  await scr.locator('.snd.screen details summary').click();
+  await check(scr, 'screen: sound controls with transcript', { settle: 400 });
+  await sctx.close();
+
+  // Phones: silent until the participant opts in.
+  const pctx = await browser.newContext({ ...ctxOpts, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const ph = await pctx.newPage();
+  await ph.goto(srv.url + '/j/' + pres.code);
+  await ph.waitForSelector('.soundbar');
+  await check(ph, 'participant: sound opt-in', { settle: 600 });
+  await ph.locator('.soundbar button', { hasText: 'Turn on sound' }).click();
+  await ph.waitForSelector('.soundbar input[type=range]');
+  await ph.locator('.soundbar details summary').click();
+  await check(ph, 'participant: sound on (controls and transcript)', { settle: 400 });
+  await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'phones_mute' });
+  await ph.waitForSelector('.soundbar .note');
+  await check(ph, 'participant: sound muted by the presenter', { settle: 400 });
+  await pctx.close();
+  await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'stop' });
+  await ed.close();
+  await api(op, srv.url, 'DELETE', `/api/v1/presentations/${pres.id}`);
+}
+
 async function main() {
   const srv = await startServer();
   const browser = await chromium.launch();
@@ -1061,6 +1162,7 @@ async function main() {
       await qrCtx.close();
       await api(op, srv.url, 'POST', `/api/v1/presentations/${qrp.id}/live`, { action: 'stop' });
       await api(op, srv.url, 'DELETE', `/api/v1/presentations/${qrp.id}`);
+      await soundChecks(browser, op, srv, ctxOpts);
       // Compliance tabs (legal holds, trash, approvals, audit integrity).
       const tabs = page.locator('[role=tab]');
       for (let i = 3; i < (await tabs.count()); i++) {

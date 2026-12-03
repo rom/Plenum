@@ -8,6 +8,9 @@
   import { app } from '../state/app.svelte';
   import { t } from '../state/i18n.svelte';
   import SlideStage from '../components/SlideStage.svelte';
+  import SoundControls from '../components/SoundControls.svelte';
+  import { soundDirector } from '../state/sound.svelte';
+  import { embedSound, hasSound } from '../lib/sound';
 
   // The embeddable big screen: what the projector shows, without app chrome
   // and without controls, for iframes in PowerPoint, Teams, Zoom or an
@@ -22,6 +25,9 @@
     }
   }
 
+  // Embeds are silent unless the embedding page asks for ?sound=1.
+  const withSound = embedSound(location.search);
+  const sound = soundDirector('screen', { persist: false, off: !withSound });
   const picked = takeEmbedToken(location.hash, storage()?.getItem(EMBED_STORAGE_KEY) ?? null);
   const token = picked.token;
   if (picked.fromHash && token) {
@@ -31,7 +37,7 @@
       /* storage blocked in third-party frames: keep it in memory */
     }
   }
-  if (location.hash) history.replaceState(null, '', location.pathname);
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
 
   let frame = $state<PresenterFrame | null>(null);
   let invalid = $state(!token);
@@ -68,7 +74,24 @@
     }).start();
     poll().then(accept).catch(() => {});
   }
-  onDestroy(() => stream?.stop());
+  onDestroy(() => {
+    stream?.stop();
+    sound.stop();
+  });
+  const soundy = $derived(withSound && !!frame && hasSound(frame.settings.sound, [frame.slide], 'screen'));
+  let probed = false;
+  $effect(() => {
+    const f = frame;
+    if (!f || !withSound) return;
+    sound.update({
+      settings: f.settings.sound, slide: f.slide, active: f.state.active, revealed: f.state.revealed, quiz: f.quiz, timer: f.timer,
+      skew: f.server_time - Date.now(), reactions: Object.values(f.reactions ?? {}).reduce((a, b) => a + b, 0), remoteMuted: !!f.state.sound_muted,
+    });
+    if (soundy && !probed) {
+      probed = true;
+      void sound.probe();
+    }
+  });
 
   $effect(() => {
     if (frame) document.title = `${frame.title} – ${app.info?.product_name ?? 'Plenum'}`;
@@ -116,6 +139,7 @@
       join={frame.join}
       showQR={!!frame.state.join_qr}
     />
+    {#if soundy}<SoundControls {sound} variant="screen" idPrefix="embed-snd" />{/if}
   {/if}
 </main>
 
