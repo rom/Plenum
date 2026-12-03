@@ -252,6 +252,9 @@ type PresenterFrame struct {
 	// Overlay is an aggregate the presenter explicitly shows on the big
 	// screen over the current slide (a breakdown).
 	Overlay *Overlay `json:"overlay,omitempty"`
+	// Join tells the big screen how people join (QR-only presentations,
+	// the QR join link); see joincode.go.
+	Join *JoinView `json:"join,omitempty"`
 }
 
 // MaxQuestionsInFeed bounds Q&A items sent to participants.
@@ -374,6 +377,7 @@ func (s *Session) presenterFrame() *PresenterFrame {
 	}
 	f.HiddenSlides = s.hiddenIndexes()
 	f.Overlay = s.overlayView()
+	f.Join = s.joinView()
 	if len(s.reactions) > 0 {
 		f.Reactions = make(map[string]int, len(s.reactions))
 		for k, v := range s.reactions {

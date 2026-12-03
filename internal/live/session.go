@@ -49,6 +49,8 @@ type State struct {
 	VideoSeq     int     `json:"video_seq,omitempty"`
 	// EmbedKey is the secret generation of embed links (see embed.go).
 	EmbedKey string `json:"embed_key,omitempty"`
+	// JoinQR shows the join QR code full screen on the big screen.
+	JoinQR bool `json:"join_qr,omitempty"`
 	// QuizSeed keys the opaque ids and shuffled order of quiz items
 	// (order and matching quizzes). Never sent to clients.
 	QuizSeed string `json:"quiz_seed,omitempty"`
@@ -149,8 +151,11 @@ type FrameSource interface {
 // Session is the live state of one presentation.
 type Session struct {
 	m *Manager
-	// code is the join code, fixed for the life of a presentation.
+	// code is the join code the manager indexes the session by. It
+	// changes only through SetCode (guarded by m.mu).
 	code string
+	// joinURL is what the big screen's QR code encodes (see joincode.go).
+	joinURL string
 
 	// saveMu orders state saves, so an older snapshot never overwrites a
 	// newer one (other nodes read the saved state, e.g. link keys).
@@ -326,6 +331,9 @@ func (s *Session) UpdatePresentation(p *model.Presentation) {
 	if c := s.current(); c != nil {
 		curID = c.ID
 	}
+	// The join code changes only through SetCode: an edit saved from an
+	// older copy must not bring back the previous code.
+	p.Code = s.pres.Code
 	s.pres = p
 	if _, idx := p.SlideByID(curID); idx >= 0 {
 		s.state.SlideIndex = idx

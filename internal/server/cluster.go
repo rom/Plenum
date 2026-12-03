@@ -248,6 +248,12 @@ func (c *clusterState) presForCode(ctx context.Context, s *Server, code string) 
 	}
 	p, err := s.presByCode(ctx, code)
 	if err != nil {
+		// A code the presentation gave up (quarantine): route its
+		// participants to the owner, which checks their tokens. Not
+		// cached.
+		if id, herr := s.store.HeldCodeOwner(ctx, code, s.cfg.Live.CodeQuarantine); herr == nil {
+			return id
+		}
 		return ""
 	}
 	c.mu.Lock()

@@ -67,6 +67,7 @@ type limiters struct {
 	codeMiss                                     *ratelimit.Limiter // nil when disabled
 	forgot, search                               *ratelimit.Limiter // nil when disabled
 	forgotAddr                                   *ratelimit.Limiter // always on
+	codeChange                                   *ratelimit.Limiter // join code changes per user
 }
 
 // Server implements http.Handler.
@@ -112,7 +113,10 @@ type Server struct {
 	// partSSO signs participant sign-in state and cookies; partPseudo
 	// derives participant pseudonyms (exam mode, participant_sso.go).
 	partSSO, partPseudo *auth.Signer
-	comp                *complianceState
+	// joinQR derives QR join tokens; joinPass signs the pass cookie of
+	// QR-only presentations (joincode.go).
+	joinQR, joinPass *auth.Signer
+	comp             *complianceState
 	// cl routes requests between nodes (nil on a single node).
 	cl         *clusterState
 	clusterErr error
@@ -130,6 +134,8 @@ func New(d Deps) *Server {
 		embed:      auth.NewSigner(d.Secret, "embed"),
 		partSSO:    auth.NewSigner(d.Secret, "participant-sso"),
 		partPseudo: auth.NewSigner(d.Secret, "participant-pseudonym"),
+		joinQR:     auth.NewSigner(d.Secret, "join-qr"),
+		joinPass:   auth.NewSigner(d.Secret, "join-pass"),
 		groups:     d.Store,
 		metrics:    metrics.New(), web: d.Web, templates: d.Templates, version: d.Version,
 		started: time.Now(), now: time.Now, videos: newVideoCache(cfg.Media.Video.CacheBytes),
@@ -162,6 +168,7 @@ func New(d Deps) *Server {
 		}
 		s.lim.forgot = s.rl.New("forgot", rl.LoginPerMinutePerIP, int(rl.LoginPerMinutePerIP/2)+2, keys)
 		s.lim.search = s.rl.New("search", 60, 30, keys)
+		s.lim.codeChange = s.rl.New("code_change", 10, 5, keys)
 	}
 	s.initMail(d)
 	s.initAI()
@@ -171,6 +178,9 @@ func New(d Deps) *Server {
 	s.initIntegrations(d.Integrations)
 	if cfg.Cluster.Enabled {
 		s.cl, s.clusterErr = newClusterState(cfg.Cluster, d.Secret)
+	}
+	if s.live != nil {
+		s.live.SetJoinLinker(s.joinLinkFor)
 	}
 	s.registerCollectors()
 	s.handler = s.routes()

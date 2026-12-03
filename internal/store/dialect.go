@@ -260,4 +260,8 @@ var migrations = [][]string{
 	catalogueMigration,
 	// Saved report definitions and usage indexes (migration 13).
 	reportsMigration,
+	// Presenter-chosen join codes (quarantine holds) and QR join links
+	// (see joincodes.go). Goes after the LTI and result sharing
+	// migrations when those branches merge (migration 16 there).
+	joinCodesMigration,
 }

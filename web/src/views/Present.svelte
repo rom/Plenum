@@ -26,6 +26,7 @@
   import Icon from '../components/Icon.svelte';
   import VideoControls from '../components/VideoControls.svelte';
   import GradingQueue from '../components/GradingQueue.svelte';
+  import JoinCodeDialog from '../components/JoinCodeDialog.svelte';
 
   let props: { id: string } = $props();
   const id = untrack(() => props.id);
@@ -71,7 +72,7 @@
   async function copyLink() {
     if (!f) return;
     try {
-      await navigator.clipboard.writeText(joinURL(publicURL, f.code));
+      await navigator.clipboard.writeText(f.join?.qr_only && f.join.url ? f.join.url : joinURL(publicURL, f.code));
       copied = true;
       setTimeout(() => (copied = false), 1800);
     } catch {
@@ -113,6 +114,9 @@
       case 'toggle_qa':
         showQA = !showQA;
         break;
+      case 'toggle_join_qr':
+        act(st.join_qr ? 'hide_join_qr' : 'show_join_qr');
+        break;
       case 'toggle_projector':
         live.projector({ enabled: !f?.settings.projector_mode });
         break;
@@ -138,6 +142,10 @@
   function bump(dir: 1 | -1) {
     if (f) live.projector({ scale: stepScale(f.settings.projector_scale, dir) });
   }
+
+  // Session code and QR join link.
+  let codeOpen = $state(false);
+  const qrOnly = $derived(!!f?.join?.qr_only);
 
   // Embed link: the big screen for PowerPoint, Teams, Zoom and iframes.
   let embedOpen = $state(false);
@@ -209,7 +217,10 @@
     <div class="ttl">
       <h1>{f?.title ?? pres?.title ?? ''}</h1>
       {#if f}
-        <button class="code" onclick={copyLink} title={t('present.copyLink')}>{formatCode(f.code)} <Icon name={copied ? 'check' : 'link'} size={16} /><span class="sr-only">{copied ? t('present.copied') : t('present.copyLink')}</span></button>
+        <button class="code" onclick={copyLink} title={qrOnly ? t('joincode.copyLink') : t('present.copyLink')}>{qrOnly ? t('joincode.qrPill') : formatCode(f.code)} <Icon name={copied ? 'check' : 'link'} size={16} /><span class="sr-only">{copied ? t('present.copied') : qrOnly ? t('joincode.copyLink') : t('present.copyLink')}</span></button>
+        {#if perms?.actions.present}
+          <button class="btn sm ghost" onclick={() => (codeOpen = true)}>{t('joincode.change')}</button>
+        {/if}
       {/if}
     </div>
     <span class="spacer"></span>
@@ -224,6 +235,9 @@
       <span class="conn {live.conn}" title={live.conn}><span class="dot"></span>{live.conn === 'open' ? t('conn.live') : t('conn.reconnecting')}</span>
     {/if}
     <a class="btn sm ghost" href="/edit/{id}"><Icon name="edit" size={16} />{t('present.edit')}</a>
+    {#if st}
+      <button class="btn sm ghost" class:on={!!st.join_qr} aria-pressed={!!st.join_qr} aria-keyshortcuts="J" onclick={() => act(st.join_qr ? 'hide_join_qr' : 'show_join_qr')}><Icon name="qr" size={16} />{t('joincode.showQR')}</button>
+    {/if}
     <button class="btn sm" onclick={openScreen}><Icon name="screen" size={16} />{t('present.openScreen')}</button>
     <button class="btn sm ghost" onclick={openRemote}><Icon name="phone" size={16} />{t('remote.open')}</button>
     {#if app.info?.embed !== false}<button class="btn sm ghost" onclick={() => (embedOpen = true)}><Icon name="link" size={16} />{t('embed.open')}</button>{/if}
@@ -271,6 +285,8 @@
             active={st.active}
             {respondents}
             title={f.title}
+            join={f.join}
+            showQR={!!st.join_qr}
             preview
             onword={slide?.type === 'word_cloud' ? (w) => act('hide_word', { word: w }) : undefined}
           />
@@ -440,6 +456,7 @@
   />
 {/if}
 
+<JoinCodeDialog bind:open={codeOpen} presId={id} />
 <EmbedDialog bind:open={embedOpen} {id} title={f?.title ?? pres?.title ?? ''} />
 
 <Modal bind:open={help} title={t('present.shortcuts')}>

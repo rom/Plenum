@@ -236,6 +236,10 @@ export interface Settings {
   ai_opt_out?: boolean;
   /** Smallest group a breakdown shows on its own; can only raise the organisation's minimum (0: use it). */
   breakdown_min_group?: number;
+  /** Participants join only through the QR code / join link, not by typing the code. */
+  join_qr_only?: boolean;
+  /** A new QR join link for every new session. */
+  join_qr_rotate?: boolean;
   /** Exam mode: "sso" requires participant sign-in ("open"/absent: no login). */
   participant_access?: 'open' | 'sso' | '';
   access_domains?: string[];
@@ -565,6 +569,27 @@ export interface LiveState {
   quiz_slide?: string;
   quiz_start?: number;
   started_at?: number;
+  /** The join QR code is shown full screen on the big screen. */
+  join_qr?: boolean;
+}
+
+/** How people join, as the big screen shows it. */
+export interface JoinView {
+  /** Only the QR code / link admits participants: the code is not shown. */
+  qr_only?: boolean;
+  /** What the QR code encodes (the QR join link, or the code's join URL). */
+  url?: string;
+}
+
+/** GET /api/v1/presentations/{id}/join. */
+export interface JoinInfo {
+  code: string;
+  code_url: string;
+  qr_only: boolean;
+  qr_rotate: boolean;
+  qr_url?: string;
+  custom_codes: boolean;
+  code_length: number;
 }
 
 export interface PresenterFrame {
@@ -598,6 +623,8 @@ export interface PresenterFrame {
   video?: VideoView;
   /** A snapshot the presenter chose to show over the current slide on the big screen. */
   overlay?: { kind: 'breakdown'; slide: number; data: unknown };
+  /** How people join (QR-only presentations, the QR join link). */
+  join?: JoinView;
 }
 
 export type Frame = ParticipantFrame | PresenterFrame | { type: 'ping' } | { type: 'error' };

@@ -234,7 +234,10 @@ auth:
 |---|---|---|---|
 | `broadcast_interval` | duration | `250ms` | 50 ms – 5 s. How often changed sessions push a new snapshot. |
 | `max_participants` | int | `10000` | ≥ 1, per presentation. Above the limit, joins get `503 full`. |
-| `code_length` | int | `6` | 4–12 digits. The first digit is never 0. |
+| `code_length` | int | `6` | 4–12 digits. The first digit is never 0. Length of *random* codes; presenters may choose [their own](USAGE.md#session-code-and-qr-only-joining) of 4–12 letters or digits. |
+| `custom_codes` | bool | `true` | Let people who may present a presentation choose its join code. `false`: only **Generate random code** (the API answers `403 custom_codes_disabled`). |
+| `reserved_codes` | []string | `[]` | ≤ 1000. Extra codes nobody may choose (for example your organisation's name or `HELPDESK`), on top of the built-in list (`ADMIN`, `LOGIN`, `JOIN`, `PLENUM`, `SUPPORT`, …). Compared case-insensitively, separators ignored. Does not affect existing codes. |
+| `code_quarantine` | duration | `24h` | 1 min – 30 days. After a presentation changes its code, the old code stays reserved for it this long: nobody else can take it (so latecomers cannot be caught by an impostor), and participants who joined with it can still reconnect. |
 | `heartbeat_interval` | duration | `20s` | > 0. A `ping` frame keeps proxies from closing idle streams. |
 | `persist_interval` | duration | `2s` | > 0. How often presenter state is saved. The answer write queue flushes every `min(persist_interval, 500ms)`. |
 | `durability` | string | `durable` | `durable` or `fast`. The answer receipt mode, see below. |

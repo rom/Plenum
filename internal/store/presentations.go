@@ -66,6 +66,11 @@ func (s *Store) CreatePresentation(ctx context.Context, p *model.Presentation, c
 	var err error
 	for attempt := 0; attempt < 20; attempt++ {
 		p.Code = NewCode(codeLen)
+		if s.codeHeld(ctx, p.Code) {
+			// Recently given up by another presentation (quarantine).
+			err = ErrCodeTaken
+			continue
+		}
 		_, err = s.exec(ctx, `INSERT INTO presentations (`+presCols+`) VALUES (?,?,?,?,?,?,?,?,?)`,
 			p.ID, p.OwnerID, p.Title, p.Code, doc, p.CreatedAt, p.UpdatedAt, b2i(p.Archived), p.Revision)
 		if err == nil {
@@ -181,6 +186,9 @@ func (s *Store) DeletePresentation(ctx context.Context, id string) error {
 		return err
 	}
 	if err := s.deleteReportDefinitions(ctx, id); err != nil {
+		return err
+	}
+	if err := s.deleteJoinLink(ctx, id); err != nil {
 		return err
 	}
 	return affected(s.exec(ctx, `DELETE FROM presentations WHERE id=?`, id))

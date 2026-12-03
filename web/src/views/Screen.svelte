@@ -53,6 +53,7 @@
     else if (a === 'toggle_qa') qaWall = !qaWall;
     else if (a === 'start_stop') live.control(st.active ? 'stop' : 'start');
     else if (a === 'toggle_timer' && f.timer) live.control(f.timer.running ? 'timer_pause' : 'timer_start');
+    else if (a === 'toggle_join_qr') live.control(st.join_qr ? 'hide_join_qr' : 'show_join_qr');
     else if (a === 'toggle_projector') live.projector({ enabled: !f.settings.projector_mode });
     else if (a === 'text_bigger' || a === 'text_smaller') live.projector({ scale: stepScale(f.settings.projector_scale, a === 'text_bigger' ? 1 : -1) });
     else if (a.startsWith('goto:')) live.control('goto', { index: parseInt(a.slice(5), 10) });
@@ -105,6 +106,8 @@
       active={f.state.active}
       respondents={f.slide ? (f.respondents[f.slide.id] ?? 0) : 0}
       title={f.title}
+      join={f.join}
+      showQR={!!f.state.join_qr}
     />
   {/if}
   <button class="fs btn icon" onclick={fullscreen} aria-label={t('shortcut.fullscreen')}><Icon name="fullscreen" /></button>

@@ -217,7 +217,18 @@ Response `200`:
 }
 ```
 
-Archived presentations and unknown codes return `404`.
+Archived presentations and unknown codes return `404`. `code` is normalised before the lookup: case-insensitive, spaces, dashes and dots ignored, full-width digits accepted (`biology-7` is `BIOLOGY7`). A code a presentation gave up less than `live.code_quarantine` ago still resumes a participant whose `token` belongs to that presentation (nobody new is admitted with it).
+
+### QR-only join (`settings.join_qr_only`)
+
+QR-only presentations do not admit anyone by code alone: `POST /join`, `GET /access/{code}` and `GET /participant/sso/start` answer exactly like an unknown code (`404`, counted against the code-miss budget) unless the request carries a join pass cookie, a valid participant `token` for the presentation, or the exam-mode participant cookie.
+
+* The big screen's QR code encodes `<public_url>/q#<token>`: 16 characters of the pseudonym alphabet (80 bits), only its HMAC is stored. The token is in the fragment, so it is never sent in a request line, a log or a `Referer`; `/q` is served with `Referrer-Policy: no-referrer`.
+* `POST /api/v1/join/qr` `{"token": "…"}` → `200 {"code"}` and sets the join pass cookie `plenum_jqr_<presentation id>` (signed, HttpOnly, `SameSite=Lax`, `Path=/api/v1`, 12 hours). The page then joins with the code as usual. Unknown, rotated or malformed tokens → `404 not_found`, under the join rate limit and the code-miss budget.
+
+### `POST /api/v1/qr`
+
+`{"url": "…"}` → `{"qr": "data:image/svg+xml;base64,…"}`: the QR code of a join link of this server, `<public_url>/q#<token>` or `<public_url>/j/<CODE>` (anything else → `400 invalid`). The link travels in the body so it never lands in an access log. Used by the big screen, the presenter console and the phone remote for QR-only links.
 
 ### Exam mode (`participant_access: sso`)
 
@@ -361,7 +372,7 @@ Response: `{ "votes": 12, "on": true }`. Idempotent. Only `visible` or `answered
 
 ### `GET /api/v1/qr/{code}` (also `/api/v1/qr/{code}.svg`)
 
-An SVG QR code for `<public_url>/j/<code>`: black on white with a quiet zone, which scans best on projectors. Cached for one day.
+An SVG QR code for `<public_url>/j/<code>`: black on white with a quiet zone, which scans best on projectors. Cached for one day. QR-only links are rendered with [`POST /api/v1/qr`](#post-apiv1qr) instead, so their token never appears in a URL.
 
 `GET /api/v1/qr/{code}.png` returns the same code as a PNG, for tools that cannot insert SVG (the Google Slides add-on).
 
@@ -456,6 +467,7 @@ Sent on the presenter stream (presenter console and big screen):
 * `hidden_slides` lists the indexes of hidden slides, so consoles can dim them and disable *previous*/*next* when only hidden slides remain.
 * `state` also carries the timer fields `timer_slide`, `timer_running`, `timer_deadline`, `timer_remaining` and `timer_expired`; `timer` is the ready-to-display view.
 * `results` are always included. The big screen decides whether to show them using `state.results_visible`.
+* `join` (`{qr_only?, url?}`) says how people join: for QR-only presentations `qr_only: true` and `url` is the QR join link to show instead of the code. `state.join_qr` is true while the full-screen join QR is shown on the big screen.
 * `questions` include `pending` and `hidden` items for moderation, with all replies (with `visibility`, `author_id`, `author_name`), `labels` (label ids), `assignee` (user id), `followup` and `merged` (the merged originals: `{id, body, nickname?, status, votes, created_at, merged_at, replies?}`). `labels` lists the presentation's labels as `LabelView` `{id, name, color, bg, fg}`. The big screen receives the participant projection instead.
 * `reactions` count the reactions received since the previous frame, for the floating animation.
 * `online` is the number of connected participant streams. `participants` is everyone who has joined.
@@ -806,6 +818,18 @@ curl -b cj -H "X-CSRF-Token: $CSRF" --data-binary @deck.pptx \
 | `POST /api/v1/presentations/{id}/remote` | present | Create a phone remote link. `201` with `{"url", "token", "expires_at" (ms), "qr" (data: URI of an SVG QR code)}`, `Cache-Control: no-store`. Audited. |
 | `DELETE /api/v1/presentations/{id}/remote` | present | Revoke every remote link of the presentation. `204`. Audited. |
 | `POST /api/v1/presentations/{id}/live/followup` | write **and** present | [Ask a follow-up](#ask-a-follow-up): insert a question after a slide and optionally show it. |
+| `GET /api/v1/presentations/{id}/join` | present | How people join: `{code, code_url, qr_only, qr_rotate, qr_url?, custom_codes, code_length}` (`qr_url` only for QR-only presentations; `Cache-Control: no-store`) |
+| `PUT /api/v1/presentations/{id}/join/code` | present | [Change the session code](#session-codes): `{"code": "BIOLOGY7"}` or `{"random": true}`. Returns the join info. |
+| `POST /api/v1/presentations/{id}/join/qr` | present | Rotate the QR join link: the old link stops admitting new people at once. Returns the join info. Audited as `presentation.join_link_rotate`. |
+
+### Session codes
+
+`PUT /api/v1/presentations/{id}/join/code` sets the presentation's join code (people who may present: owner, co-owner, editor, presenter roles).
+
+* A chosen code is 4–12 characters A–Z and 0–9 after normalisation (case-insensitive; spaces, dashes and dots are dropped; any other character → `400 invalid`). Reserved words (built in, plus `live.reserved_codes`) and offensive words → `400 invalid` with `field: "code"`. With `live.custom_codes: false` only `{"random": true}` is accepted (`403 custom_codes_disabled`).
+* Codes are unique across the server, including codes given up less than `live.code_quarantine` ago (default 24 h): `409 code_taken` with `"suggestions": ["BIOLOGY72", …]` (up to five free codes). Two presentations racing for the same code cannot both get it.
+* The old code stops admitting new participants at once; connected participants are unaffected, and people who joined before can still resume with it until the quarantine ends. Across a cluster every node finds the presentation by its new code at once and by the old one through the quarantine table.
+* Rate limit: 10 changes a minute per user (`429 rate_limited`). Every change and every refused attempt is audited as `presentation.code_change` (`old`, `new`, `random`, or `reason: invalid|taken`).
 
 ### Ask a follow-up
 
@@ -865,6 +889,7 @@ Editors with the presentation open receive the change as a normal saved revision
 | `timer_pause` | – | Pause a running timer (`400 bad_action` when it is not running) |
 | `timer_add` | – | Add 30 s (capped at 30 min). After it ran out, reopens voting for 30 s. |
 | `timer_stop` | – | Cancel the countdown and reset it to the full duration. Voting stays as it is. |
+| `show_join_qr` / `hide_join_qr` | – | Show or hide the full-screen join QR code on the big screens (also from the phone remote) |
 | `reset` | `target?` (slide ID) | Start a new round for the slide (current slide by default). Old answers are kept in the database but excluded from results and export. |
 | `reset_all` | – | New round for every slide |
 | `entry_status` | `target` (entry ID), `status` (`visible`/`hidden`/`pending`) | Moderate an open-text or word-cloud entry |
@@ -1343,6 +1368,8 @@ Also `revision` (bumped by every save) and `collab` (per-part change stamps); se
 | `participant_access` | string | `open` (default, stored as empty) or `sso` (exam mode: participants sign in, see [USAGE.md](USAGE.md#exam-mode-participant-sign-in)) |
 | `access_domains` | []string | `sso` only: allowed e-mail domains, ≤ 20, lower-cased; cleared for `open` |
 | `access_groups` | []string | `sso` only: allowed IdP group claim values, ≤ 20 of ≤ 200 characters; cleared for `open` |
+| `join_qr_only` | bool | [QR-only joining](#qr-only-join-settingsjoin_qr_only): the screen shows a QR join link instead of the code, and the code alone admits nobody |
+| `join_qr_rotate` | bool | QR-only: a new QR join link for every new session (`POST /presentations/{id}/sessions`) |
 | `draw` | `Draw` | optional random questions from the [catalogue](#content-catalogue) for every session: `{enabled, source?, tags?, difficulty?, quiz_only?, count}`. `source` is a quiz set item id (draw from its questions); without it, question items matching all `tags` (≤ 5) and `difficulty` (0 = any). `count` 1–50, default 5. Drawn slides get the ids `dr_<item>_<index>` |
 | `shuffle_questions` | bool | self-paced: each participant sees the questions in their own order (content slides stay in place). The web app ignores it when any slide has skip logic |
 

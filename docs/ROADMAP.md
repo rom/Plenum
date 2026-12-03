@@ -99,6 +99,7 @@ See [MVP.md](MVP.md).
 ### Presenting
 
 * ~~Ask a follow-up from the presenter console: insert an open-text or multiple choice question after the current slide and show it at once, with optional AI suggestions, safe with concurrent editors.~~ **Done:** an idempotent server-side insert that merges with co-editors' changes, live in the running session and on the phone remote, with reviewed AI suggestions (see [USAGE.md](USAGE.md#ask-a-follow-up) and [ARCHITECTURE.md](ARCHITECTURE.md#follow-up-inserts-from-the-console)).
+* ~~Presenter-chosen session codes and QR-only joining.~~ **Done:** custom codes of 4–12 letters or digits (unique server-wide, reserved and offensive words refused, the old code quarantined after a change), a QR-only mode with a rotating, unguessable join link, and a full-screen join QR on the big screen (`J`) and the phone remote (see [USAGE.md](USAGE.md#session-code-and-qr-only-joining) and [ARCHITECTURE.md](ARCHITECTURE.md#join-codes-and-qr-join-links)).
 
 ### Releases and operations
 
