@@ -113,25 +113,57 @@ sequenceDiagram
 * Voting-timer deadlines (`internal/live/timer.go`) are evaluated in `tick` and again before every answer (`autoExpire`), so the server locks the slide at the deadline even between ticks and even when no presenter is connected. The deadline is part of the persisted `State`, so a restart keeps it. The clock is injectable (`Manager.now`), which makes the tests deterministic.
 * Hidden slides are skipped by `next`/`prev` (`visibleStep`); `goto` can still reach them. The presenter frame lists their indexes in `hidden_slides`.
 
-### Batched persistence
+### Batched persistence and durable receipts
 
 ```mermaid
 flowchart LR
   R[Respond / Ask / Vote / Moderate] -- enqueue non-blocking --> Q[[channel, 65536]]
   Q --> W[writer goroutine]
   W -- every 500 ms or 1000 ops --> TX[(one transaction)]
+  W -- commit_delay after a waiting answer --> TX
   TX -- failure --> RETRY[retry each op in its own tx]
+  TX -- committed --> C[resolve the answers' Commits]
+  C --> H[answer handlers send "saved"]
 ```
 
-* `store.Op` values (`PutResponse`, `PutEntry`, `PutParticipant`, `PutQuestion`, `DeleteQuestion`, `SetVote`) are upserts. Replaying them is idempotent.
-* A failing batch is retried op by op, so one bad row cannot lose the whole batch.
+Answers change the in-memory session at once; the database write happens in batches on one writer goroutine (`internal/live/writer.go`). What a receipt promises depends on the **receipt mode** (`live.durability`, see [CONFIG.md](CONFIG.md#live)):
+
+| Mode | When the phone gets its receipt | What the receipt means | A crash of the process can lose |
+|---|---|---|---|
+| `durable` (default) | after the transaction that holds the answer has committed (group commit) | **saved**: the answer is in the database | answers whose receipt said *sent* or that got no receipt; the phone still has them and sends them again |
+| `fast` | at once | **sent**: the server has the answer in memory | up to one write interval (`min(persist_interval, 500ms)`) of answers, all of them receipted as *sent*, never as *saved* |
+
+Exam mode (`participant_access: sso`) and presentations with `durable_answers: true` (binding votes) are always `durable`, whatever the server-wide mode (`live.DurabilityOf`).
+
+**Group commit.** In durable mode every answer is queued together with a `Commit` (`internal/live/durable.go`). The writer flushes at most `live.commit_delay` (10 ms) after the first op that someone waits for, and takes everything queued by then into the same transaction. A burst of a thousand answers therefore still becomes a handful of transactions, and each answer waits for about `commit_delay` plus one commit. The answer handler (`writeReceipt` in `internal/server/participant.go`) waits for its `Commit` at most `live.commit_timeout` (5 s):
+
+* committed: `200` with `"saved": true`;
+* still waiting after `commit_timeout` (the database is slow): `202` with `"saved": false`. The answer counts; the phone keeps it queued as *sent* and asks again with the same key, which waits for the same write;
+* the write failed: `503 not_saved` with `Retry-After`. The phone retries; the retry writes the answer again (see below).
+
+Measured with `cmd/plenum-loadtest` on SQLite (4 vCPU, shared machine): 300 participants, 1 800 answers: p50 0.6 ms / p99 2.6 ms in fast mode, p50 9.9 ms / p99 36 ms in durable mode. A burst of 1 000 participants answering within 200 ms (5 000 answers): p50 0.7 ms / p99 13–18 ms fast, p50 14 ms / p99 42 ms durable, with 124 transactions instead of 16 and no errors. The latency cost of durable receipts is about one `commit_delay` plus one commit per answer; throughput is unchanged. `plenum_answer_commit_wait_seconds` shows the real wait.
+
+**Exactly once.** Every keyed answer is written with its idempotency key (`store.PutAnswerKey`, table `answer_keys`, primary key `(presentation_id, participant_id, idem_key)`) as one `store.Atomic` unit, so the key is stored if and only if the answer is, also when a failed batch is retried op by op. Each participant keeps its 16 most recent keys in memory (`participant.keys`); on load the session reads them back from `answer_keys`. A repeated key never applies the answer twice:
+
+* a key from the database is confirmed as saved at once;
+* a key whose write is still running waits for the same `Commit`;
+* a key whose write failed (or that was accepted in fast mode before the presentation became durable) is written again: the ops are upserts and the key insert ignores duplicates. A failed choice answer that the participant has since replaced is not written over the newer one; the retry gets `409 superseded`.
+
+**Other facts.**
+
+* `store.Op` values (`PutResponse`, `PutEntry`, `PutParticipant`, `PutQuestion`, `DeleteQuestion`, `SetVote`, `PutAnswerKey`, `Atomic`) are upserts. Replaying them is idempotent.
+* A failing batch is retried op by op, so one bad row cannot lose the whole batch. `store.Apply` reports which ops still failed (`store.ApplyError`); the writer fails exactly those ops' Commits.
+* Q&A questions, upvotes, nicknames and moderation are batched as before and never wait: their receipts mean *accepted*. Questions are still created exactly once (derived ids, see below).
+* In durable mode SQLite runs with `synchronous=FULL`, so a committed answer also survives a power loss, not only a crash of the process. PostgreSQL (`synchronous_commit=on`) and MySQL/MariaDB (`innodb_flush_log_at_trx_commit=1`) are durable at commit with their default settings; if you relax those, *saved* means less.
 * Presenter `State` is saved separately every `persist_interval` (2 s), and on shutdown.
 * On graceful shutdown, `Manager.Close()` stops the ticker, saves all states and drains the queue.
-* If the process crashes, at most about 0.5 s of answers can be lost. This is an accepted trade-off for burst throughput.
+* The crash tests (`internal/app/crash_test.go`) start a real server process, hold it at failpoints (`internal/failpoint`) before the write, after the write and before the receipt, kill it with `SIGKILL` and check the database and the retries; see [TESTS.md](TESTS.md#crash-tests).
 
 ### Restart recovery
 
-When a session is loaded, `live_state` gives the presenter position and rounds. `LoadResults` then rebuilds participants, current-round responses and entries, questions and votes. Phones reconnect automatically (EventSource retry, plus jittered backoff in the client) and re-join with their stored token, so their earlier answers are recognised.
+When a session is loaded, `live_state` gives the presenter position and rounds. `LoadResults` then rebuilds participants, current-round responses and entries, questions, votes and the recent answer keys. Phones reconnect automatically (EventSource retry, plus jittered backoff in the client) and re-join with their stored token, so their earlier answers are recognised.
+
+Answers can be newer than the saved presenter state (it is saved every `persist_interval`). If the database holds answers in a later round than the state knows (results were reset just before a crash), the session adopts that round (`catchUpRounds`): rounds only grow, so a stored answer in a later round proves the reset happened, and saved answers are never hidden.
 
 Sessions with no subscribers are unloaded after `idle_unload_after` (6 h).
 
@@ -148,13 +180,21 @@ sequenceDiagram
   participant S as Session
   UI->>Q: enqueue(kind, path, body), new idempotency key
   Q->>DB: save the queue (before sending)
-  UI-->>UI: "Saved on your phone"
+  UI-->>UI: "Waiting for connection" / "Sending…"
   Q->>API: Idempotency-Key: k (in order, one at a time)
-  API->>S: RespondKeyed(pid, k, …)
-  S-->>API: receipt (or the remembered one, replayed)
-  API-->>Q: 200
-  Q->>DB: remove the item
-  Q-->>UI: "Your vote is registered"
+  API->>S: RespondDurable(pid, k, …)
+  S-->>API: receipt + Commit (or the remembered ones, replayed)
+  API->>API: wait for the commit (durable mode, ≤ commit_timeout)
+  alt committed
+    API-->>Q: 200 saved
+    Q->>DB: remove the item
+    Q-->>UI: "Your answer is saved" (green tick)
+  else not committed yet
+    API-->>Q: 202 not saved
+    Q->>DB: mark the item accepted, keep it first
+    Q-->>UI: "Sent"
+    Q->>API: same key again after a backoff
+  end
 ```
 
 **Client (`web/src/lib/outbox.ts`):**
@@ -164,12 +204,14 @@ sequenceDiagram
 * A newer action with the same `slot` replaces an unsent older one (a changed multiple-choice answer, a toggled upvote). Word-cloud, open-text and Q&A items have no slot, so each one is kept.
 * **Storage:** the queue is stored per join code and participant (`<code>:<participant>`) in IndexedDB (database `plenum`, store `outbox`). If IndexedDB is missing or fails to open, the queue falls back to `localStorage`, and then to memory (private mode). If a write fails (quota), the queue switches to memory and the page asks the participant to keep it open. Loaded data is validated item by item. When the server assigns a new participant id, the queue moves to the new key.
 * **Flushing:** items are sent strictly in order, one at a time. A flush runs on page load (after re-joining with the stored token), when the SSE stream (re)opens, on the `online` event, when the page becomes visible, after each enqueue, and on a timer with exponential backoff and full jitter (`lib/backoff.ts`, 1 s → 30 s). A `Retry-After` header on 429 or 503 overrides the backoff.
-* **Outcomes:** network errors, 408, 429 and 5xx are retried. A 401 triggers one re-join per flush. Every other 4xx (`not_current`, `closed`, `locked`, `time_up`, `limit`, `rejected`, `invalid`, `not_found` …) can never succeed, so the item is dropped with an unobtrusive message and the queue continues with the next item. `already_answered` is treated as confirmed. Items older than 12 hours are dropped as expired. The queue holds at most 200 items.
+* **Receipts:** an answer leaves the queue only when the server settled it (`settled`, `lib/receipt.ts`). A durable receipt that is not saved yet (`202`, `"saved": false`) marks the item `accepted`: it stays first in the queue, the UI shows *sent*, and it is sent again with the same key after a backoff (1 s → 15 s) until the server says *saved*. A newer answer in the same slot does not replace an accepted one. The participant view shows three states per slide: *waiting for connection* (queued), *sent* (accepted; in fast mode this is final) and *saved* (durable). Only *saved* shows the green tick, and each change is announced in the page's live region. After a reload the phone uses its own record of saved answers and the server's view (`/me` returns `durability` and `unsaved`).
+* **Outcomes:** network errors, 408, 429 and 5xx are retried. A 401 triggers one re-join per flush. Every other 4xx (`not_current`, `closed`, `locked`, `time_up`, `limit`, `rejected`, `invalid`, `not_found` …) can never succeed, so the item is dropped with an unobtrusive message and the queue continues with the next item. `already_answered` and `superseded` (a newer answer replaced this one) are treated as confirmed. Items older than 12 hours are dropped as expired. The queue holds at most 200 items.
 * Several tabs of the same participant may flush the same queue. The server's idempotency makes that harmless.
 
 **Server (`internal/live/idempotency.go`):**
 
-* Under the session mutex, `RespondKeyed` and `AskKeyed` check a bounded FIFO map from (action, participant, key) to the first result, with 4096 keys per session by default (`live.Config.MaxIdempotencyKeys`). A repeated key returns the stored receipt or question with `Idempotency-Replayed: true` and changes nothing. Only successful actions are remembered.
+* Answers: under the session mutex, `RespondDurable` checks the participant's recent answer keys (16 per participant, read back from `answer_keys` after a restart; see [durable receipts](#batched-persistence-and-durable-receipts)). A repeated key returns the first receipt with `Idempotency-Replayed: true` and changes nothing. Only successful answers are remembered.
+* Q&A questions: `AskKeyed` checks a bounded FIFO map from (participant, key) to the first result, with 4096 keys per session by default (`live.Config.MaxIdempotencyKeys`).
 * Word-cloud and open-text entries and Q&A questions created with a key get a **derived id**: `SHA-256(kind, presentation, participant, key)`, encoded like `model.NewID`. These ids are persisted, so a retry is still recognised after its key was evicted from memory or after a server restart, and the `PutEntry`/`PutQuestion` upserts stay idempotent.
 * Choice, scale and ranking answers replace the previous answer, so they are idempotent even without a key. A repeated quiz answer with the same key is replayed instead of returning `already_answered`.
 
@@ -389,7 +431,7 @@ With `cluster.enabled` ([CONFIG.md](CONFIG.md#cluster)), several nodes run behin
 
 **Bus messages** are `PB1 | kind | time | node | payload | HMAC-SHA256`, keyed by a key derived from the master secret, and the MAC covers the subject. Receivers drop messages with a bad MAC, older than 60 s, from the future, or from themselves. The bus is never trusted with authority: a forged message cannot change state, only nodes holding the secret can publish valid frames.
 
-**Moves.** On SIGTERM a node drains before shutting down: `/readyz` returns `503`, new loads are refused, every session is saved and the write queue flushed, leases are released, relays are told `gone`, and all streams close **without `bye`** (SSE just ends, WebSocket closes with 1012 "service restart"). Clients reconnect through the load balancer and another node takes the session over at once from the database. After a crash, the lease expires after `lease_ttl`; relays notice the missing heartbeat, close their streams, and the next request takes over. Answers and state changes since the last save (`persist_interval`, the write queue's 500 ms flush) can be lost in a crash, as on a single node.
+**Moves.** On SIGTERM a node drains before shutting down: `/readyz` returns `503`, new loads are refused, every session is saved and the write queue flushed, leases are released, relays are told `gone`, and all streams close **without `bye`** (SSE just ends, WebSocket closes with 1012 "service restart"). Clients reconnect through the load balancer and another node takes the session over at once from the database. After a crash, the lease expires after `lease_ttl`; relays notice the missing heartbeat, close their streams, and the next request takes over. As on a single node, presenter state since the last save (`persist_interval`) and, in `fast` mode, answers from the last write interval can be lost in a crash; in `durable` mode an answer whose receipt said *saved* is committed. A proxied answer request waits on the owner node for the commit, and the owner's receipt (`200` saved, `202`, `503 not_saved`) travels back through the proxy unchanged.
 
 **Load testing.** [LOADTEST.md](LOADTEST.md) describes the cluster load test (`cmd/plenum-loadtest`, `scripts/loadtest-cluster.sh`, the Kubernetes Job in `deploy/kubernetes/loadtest`), the measured baselines and the 50 000-participant procedure.
 

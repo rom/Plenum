@@ -166,6 +166,17 @@ type Live struct {
 	IdleUnloadAfter        time.Duration `yaml:"idle_unload_after"`
 	MaxOpenTextPerSlide    int           `yaml:"max_open_text_per_slide"`
 	MaxQuestionsPerSession int           `yaml:"max_questions_per_session"`
+	// Durability is the answer receipt mode: "durable" (a receipt says
+	// "saved" only once the answer is committed to the database) or
+	// "fast" (a receipt says "sent"; a crash can lose the last write
+	// interval of answers). Exam mode is always durable.
+	Durability string `yaml:"durability"`
+	// CommitDelay is how long the writer gathers more answers before it
+	// commits one that a durable receipt waits for (group commit).
+	CommitDelay time.Duration `yaml:"commit_delay"`
+	// CommitTimeout bounds how long an answer request waits for the
+	// commit; after it the phone shows "sent" and asks again later.
+	CommitTimeout time.Duration `yaml:"commit_timeout"`
 }
 
 // RateLimit configures abuse protection for anonymous endpoints.
@@ -332,6 +343,9 @@ func Default() *Config {
 			IdleUnloadAfter:        6 * time.Hour,
 			MaxOpenTextPerSlide:    5000,
 			MaxQuestionsPerSession: 2000,
+			Durability:             "durable",
+			CommitDelay:            10 * time.Millisecond,
+			CommitTimeout:          5 * time.Second,
 		},
 		RateLimit: RateLimit{
 			Enabled:                  true,
@@ -592,6 +606,17 @@ func (c *Config) finalize() error {
 	}
 	if c.Live.MaxParticipants < 1 || c.Live.MaxOpenTextPerSlide < 1 || c.Live.MaxQuestionsPerSession < 1 {
 		add("live: limits must be positive")
+	}
+	if c.Live.Durability != "durable" && c.Live.Durability != "fast" {
+		add("live.durability: must be durable or fast")
+	}
+	if c.Live.CommitDelay < 0 || c.Live.CommitDelay > 500*time.Millisecond {
+		add("live.commit_delay: must be between 0 and 500ms")
+	}
+	if c.Live.CommitTimeout < 100*time.Millisecond || c.Live.CommitTimeout > 30*time.Second {
+		add("live.commit_timeout: must be between 100ms and 30s")
+	} else if c.Server.WriteTimeout > 0 && c.Live.CommitTimeout >= c.Server.WriteTimeout {
+		add("live.commit_timeout: must be shorter than server.write_timeout")
 	}
 	rl := c.RateLimit
 	for name, v := range map[string]float64{

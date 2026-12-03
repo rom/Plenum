@@ -194,6 +194,8 @@ export interface Settings {
   participant_access?: 'open' | 'sso' | '';
   access_domains?: string[];
   access_groups?: string[];
+  /** Answer receipts wait until the answer is stored (binding votes; implied by exam mode). */
+  durable_answers?: boolean;
 }
 
 export interface Presentation {
@@ -475,6 +477,9 @@ export interface MyAnswers {
   /** Self-paced surveys: the participant's path, decided by the server. */
   path?: string[];
   team?: string;
+  /** Receipt mode of the session; unsaved lists slides whose answer is not stored yet. */
+  durability?: Durability;
+  unsaved?: string[];
 }
 
 export interface JoinResponse {
@@ -492,6 +497,9 @@ export interface Receipt {
   remaining: number;
   pending?: boolean;
   next?: string;
+  /** "durable": saved tells whether the answer is stored; "fast": accepted only. */
+  durability?: Durability;
+  saved?: boolean;
 }
 
 export interface User {
@@ -549,7 +557,12 @@ export interface Info {
   video?: VideoInfo;
   /** Embed links are enabled (integrations.embed). */
   embed?: boolean;
+  /** Server-wide answer receipt mode (live.durability). */
+  answer_durability?: Durability;
 }
+
+/** Answer receipt mode: "durable" receipts say "saved" only after the database commit. */
+export type Durability = 'durable' | 'fast';
 
 /** What video features the server offers (config media.video). */
 export interface VideoInfo {

@@ -68,7 +68,8 @@ func newEnv(t *testing.T, opts ...envOpt) *env {
 	log := slog.New(slog.NewTextHandler(sw, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	lm := live.NewManager(live.Config{BroadcastInterval: cfg.Live.BroadcastInterval, HeartbeatInterval: time.Second,
 		PersistInterval: cfg.Live.PersistInterval, IdleUnloadAfter: time.Hour, MaxParticipants: cfg.Live.MaxParticipants,
-		MaxOpenTextPerSlide: 100, MaxQuestionsPerSession: 100}, st, moderation.New(nil, nil), log)
+		MaxOpenTextPerSlide: 100, MaxQuestionsPerSession: 100, Durability: live.Durability(cfg.Live.Durability),
+		CommitTimeout: cfg.Live.CommitTimeout}, st, moderation.New(nil, nil), log)
 	tpl := &model.Presentation{Title: "Template", Slides: []model.Slide{{Type: model.WordCloud, Title: "One word"}}}
 	model.Normalize(tpl)
 	mem := &mail.Memory{}

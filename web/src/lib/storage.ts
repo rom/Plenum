@@ -92,11 +92,23 @@ export class Store {
     return typeof v === 'object' && !Array.isArray(v) ? v : {};
   }
   markAnswered(code: string, slideID: string, round: number): void {
-    const a = this.answered(code);
-    a[slideID] = round;
-    const keys = Object.keys(a);
-    if (keys.length > 300) delete a[keys[0]];
-    this.setJSON('answered:' + code, a);
+    this.mark('answered:' + code, slideID, round);
+  }
+  /** Slides whose answer the server confirmed as stored (durable receipts), by round. */
+  savedAnswers(code: string): Record<string, number> {
+    const v = this.getJSON<Record<string, number>>('saved:' + code, {});
+    return typeof v === 'object' && v !== null && !Array.isArray(v) ? v : {};
+  }
+  markSaved(code: string, slideID: string, round: number): void {
+    this.mark('saved:' + code, slideID, round);
+  }
+  private mark(key: string, slideID: string, round: number): void {
+    const a = this.getJSON<Record<string, number>>(key, {});
+    const m = typeof a === 'object' && a !== null && !Array.isArray(a) ? a : {};
+    m[slideID] = round;
+    const keys = Object.keys(m);
+    if (keys.length > 300) delete m[keys[0]];
+    this.setJSON(key, m);
   }
 }
 

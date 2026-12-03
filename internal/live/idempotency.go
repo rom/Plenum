@@ -95,55 +95,47 @@ func (s *Session) questionID(pid, key string) string {
 // RespondKeyed is Respond with an optional client idempotency key. A
 // repeated key from the same participant returns the first receipt with
 // replayed set, and changes nothing: a retry after a lost response never
-// counts twice. An empty key behaves like Respond.
+// counts twice. An empty key behaves like Respond. See RespondDurable for
+// the commit of the answer's write.
 func (s *Session) RespondKeyed(pid, key, slideID string, raw model.Answer) (rc *Receipt, replayed bool, err error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	defer func() {
-		if rc != nil {
-			rc.Version = s.version
-		}
-	}()
-	if key == "" {
-		rc, err = s.respond(pid, slideID, raw, "")
-		return rc, false, err
-	}
-	if _, ok := s.participants[pid]; !ok {
-		return nil, false, ErrNotParticipant
-	}
-	ck := "respond\x00" + pid + "\x00" + key
-	if r, ok := s.idem.get(ck); ok {
-		cp := *r.receipt
-		return &cp, true, nil
-	}
-	if rc = s.replayEntries(pid, key, slideID); rc == nil {
-		if rc, err = s.respond(pid, slideID, raw, key); err != nil {
-			return nil, false, err
-		}
-	} else {
-		replayed = true
-	}
-	cp := *rc
-	s.idem.put(ck, idemResult{receipt: &cp})
-	return rc, replayed, nil
+	rc, replayed, _, err = s.RespondDurable(pid, key, slideID, raw)
+	return rc, replayed, err
 }
 
 // replayEntries recognises a keyed word-cloud or open-text submission whose
-// key is no longer in memory, by the id derived from it. Caller holds s.mu.
-func (s *Session) replayEntries(pid, key, slideID string) *Receipt {
+// key is no longer remembered, by the id derived from it. In durable mode
+// the entries are written again (an idempotent upsert) so the retry can
+// still wait for a commit. Caller holds s.mu.
+func (s *Session) replayEntries(pid, key, slideID string) (*Receipt, *Commit, error) {
 	sl, _ := s.pres.SlideByID(slideID)
 	if sl == nil || (sl.Type != model.WordCloud && sl.Type != model.OpenText) {
-		return nil
+		return nil, nil, nil
 	}
 	d, ok := s.slides[sl.ID]
 	if !ok || d.round != s.state.Rounds[sl.ID] {
-		return nil
+		return nil, nil, nil
 	}
 	e, ok := d.byID[s.entryID(pid, key, 0)]
 	if !ok || e.ParticipantID != pid {
-		return nil
+		return nil, nil, nil
 	}
-	return &Receipt{SlideID: sl.ID, Round: d.round, Remaining: max(0, sl.MaxEntries-d.perPart[pid]), Pending: e.Status == store.StatusPending}
+	rc := &Receipt{SlideID: sl.ID, Round: d.round, Remaining: max(0, sl.MaxEntries-d.perPart[pid]), Pending: e.Status == store.StatusPending}
+	if s.durability() != DurabilityDurable {
+		return rc, nil, nil
+	}
+	var ops []store.Op
+	for i := 0; ; i++ {
+		x, ok := d.byID[s.entryID(pid, key, i)]
+		if !ok || x.ParticipantID != pid {
+			break
+		}
+		ops = append(ops, store.PutEntry{E: *x})
+	}
+	_, c, ok := s.enqueueAnswer(pid, key, sl.ID, d.round, e.CreatedAt, ops...)
+	if !ok {
+		return nil, nil, ErrBusy
+	}
+	return rc, c, nil
 }
 
 // AskKeyed is Ask with an optional client idempotency key; see
