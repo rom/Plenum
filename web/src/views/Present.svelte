@@ -15,6 +15,7 @@
   import OpenTextWall from '../components/OpenTextWall.svelte';
   import TextThemes from '../components/TextThemes.svelte';
   import MergedWords from '../components/MergedWords.svelte';
+  import AIInsights from '../components/AIInsights.svelte';
   import Modal from '../components/Modal.svelte';
   import Icon from '../components/Icon.svelte';
 
@@ -307,6 +308,7 @@
           <h2>{t('present.notes')}</h2>
           {#if slide?.notes}<p class="notes-text">{slide.notes}</p>{:else}<p class="muted">{t('present.noNotes')}</p>{/if}
         </section>
+        <AIInsights {id} optOut={!!pres?.settings.ai_opt_out} />
         <nav class="card strip" aria-label={t('a11y.slideList')}>
           <h2>{t('editor.slides')}</h2>
           <ol>

@@ -111,6 +111,8 @@ func TestAuthz_PresentationRoutesMatrix(t *testing.T) {
 		{"GET", "/results/export/csv", nil, auth.ActResults, false},
 		{"GET", "/results/export/xlsx", nil, auth.ActResults, false},
 		{"POST", "/recap", nil, auth.ActResults, false},
+		{"POST", "/ai/summary", nil, auth.ActResults, false},
+		{"POST", "/ai/followups", nil, auth.ActResults, false},
 		{"DELETE", "/results", nil, auth.ActDelete, false},
 		{"GET", "/access", nil, auth.ActShare, false},
 		{"POST", "/access", map[string]any{"email": "extra2@x.se", "role": "viewer"}, auth.ActShare, false},

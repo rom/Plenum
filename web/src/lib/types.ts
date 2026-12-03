@@ -160,6 +160,8 @@ export interface Settings {
   teams?: TeamSettings;
   projector_mode?: boolean;
   projector_scale?: number;
+  /** Keep this presentation's answers away from AI features. */
+  ai_opt_out?: boolean;
 }
 
 export interface Presentation {

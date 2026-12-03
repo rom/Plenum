@@ -188,6 +188,18 @@
           <dl class="kv">{#each Object.entries(o.counts) as [k, v] (k)}<dt>{k}</dt><dd>{formatNumber(v as number, lang())}</dd>{/each}</dl>
         </section>
       </div>
+      {#if o.ai}
+        <section class="card">
+          <h2><Icon name="sparkles" /> {t('ai.admin.title')}</h2>
+          <p class="muted">{t(o.ai.enabled ? 'ai.admin.enabled' : 'ai.admin.disabled')}</p>
+          {#if o.ai.providers?.length}
+            <table class="data">
+              <thead><tr><th scope="col">Name</th><th scope="col">Kind</th><th scope="col">Model</th><th scope="col">Host</th><th scope="col">{t('admin.region')}</th></tr></thead>
+              <tbody>{#each o.ai.providers as pv (pv.name)}<tr><td>{pv.name}</td><td>{pv.kind}</td><td>{pv.model}</td><td>{pv.host}</td><td>{pv.residency}</td></tr>{/each}</tbody>
+            </table>
+          {/if}
+        </section>
+      {/if}
       {#if o.sessions?.length}
         <section class="card">
           <h2>{t('admin.sessions')}</h2>

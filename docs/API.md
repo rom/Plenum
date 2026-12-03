@@ -14,7 +14,8 @@ Contents
 8. [Results & export](#results--export)
 9. [Media](#media)
 10. [Administration](#administration) — users, audit, overview
-11. [Data model reference](#data-model-reference)
+11. [AI assistant](#ai-assistant) — optional question drafts, summaries, follow-ups
+12. [Data model reference](#data-model-reference)
 
 ---
 
@@ -770,6 +771,30 @@ Audit event:
 
 The audit actions are listed in [SECURITY.md](SECURITY.md#audit-trail).
 
+The overview's `ai` object lists `enabled`, `rate_limit_per_hour`, `max_input_chars` and `providers` (`name`, `kind`, `model`, `residency`, `host`; never keys).
+
+---
+
+## AI assistant
+
+Optional and off by default ([CONFIG](CONFIG.md#ai)). Every AI endpoint also works when AI is off: it then answers with the deterministic built-in result. The `ai` object in each answer says which one the client got:
+
+```json
+{ "source": "ai", "provider": "eu", "residency": "EU" }
+{ "source": "fallback", "reason": "opted_out" }
+```
+
+`reason` is one of `disabled`, `opted_out` (the presentation's `ai_opt_out`), `rate_limited` (the caller's `ai.rate_limit_per_hour`, or HTTP 429 from the provider), `busy` (`ai.max_concurrent`), `timeout`, `input_too_large`, `output_too_large`, `invalid_output` (not one JSON object of the expected shape, or no valid item in it), `auth` (the provider refused the key), `empty` (nothing to analyse) or `unavailable`.
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /api/v1/ai` | signed in | `{enabled, providers:[{name, kind, residency}], residency:[…], features:["questions","summary","followups"], max_input_chars}`. Clients show the AI buttons only when `enabled` is true. |
+| `POST /api/v1/ai/questions` | `presentation.create` | Same body and query parameters as `POST /api/v1/convert/slides` (a `.pptx` file or outline text; `title`, `language`, `include_content`, `qa`, `rating`). → `{ai, presentation, source}` where `source` is the parsed source slides. AI drafts replace the generated questions (the optional Q&A and rating slides are kept); on fallback the response equals `/convert/slides` (with `images`). Nothing is stored. |
+| `POST /api/v1/presentations/{id}/ai/summary[?slide=<id>]` | results | Themes of the open answers, word-cloud words, free-text form answers and visible Q&A (one slide with `slide`; unknown slide `404`). → `{ai, overview, themes:[{title, summary, quotes:[…], count}], items}`. On fallback `themes` are the keyword themes with one example each. |
+| `POST /api/v1/presentations/{id}/ai/followups` | results | → `{ai, suggestions:[{slide, rationale}]}`: up to 5 validated slide drafts (`multiple_choice`, `word_cloud`, `open_text`, `scale`, `ranking`). On fallback: the follow-up questions of the recap generator, without rationale. |
+
+All four need a signed-in operator; the `POST`s need the CSRF token. Presentation endpoints answer `404` for presentations the caller may not see results of. Each AI attempt (success or fallback, but not while AI is off) is audited as `ai.questions`, `ai.summary` or `ai.followups` with `provider`, `kind`, `model`, `residency`, `attempts`, `input_chars`, `output_chars`, `items`, `duration_ms` and `reason`; never content.
+
 ---
 
 ## Data model reference
@@ -803,6 +828,7 @@ The audit actions are listed in [SECURITY.md](SECURITY.md#audit-trail).
 | `teams` | `TeamSettings` | optional quiz team play (below) |
 | `projector_mode` | bool | big screen uses the high-contrast projector variant of the theme |
 | `projector_scale` | int | big screen text size in percent, 80–160, default 100 |
+| `ai_opt_out` | bool | never send this presentation's answers to the AI assistant (the AI endpoints return the built-in result with reason `opted_out`) |
 
 `PublicSettings` (sent to participants) is the subset `theme, font, background, frame, layout, logo, primary_color, accent_color, pace, results_on_phones, qa_enabled, language, nicknames, reactions`, plus `teams` when team play is enabled.
 

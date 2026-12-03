@@ -53,6 +53,7 @@ Each of these keys reads its value from a file. The file content is trimmed, may
 | `auth.bootstrap_admin.password_file` | `auth.bootstrap_admin.password` |
 | `auth.oidc.client_secret_file` | `auth.oidc.client_secret` |
 | `metrics.token_file` | `metrics.token` |
+| `ai.providers[].api_key_file` | `ai.providers[].api_key` |
 
 This works well with systemd `LoadCredential=`, Docker/Kubernetes secrets and Vault agent templates.
 
@@ -292,6 +293,52 @@ E-mails are plain text with a simple HTML alternative, in the user's language (E
 |---|---|---|---|
 | `user_search` | string | `prefix` | How the share dialog finds colleagues. `prefix`: suggestions for e-mail addresses or names that start with what was typed (at least 3 characters, at most 8 suggestions). `exact`: only a complete e-mail address finds a colleague. See [SECURITY.md](SECURITY.md#sharing-presentations) for the enumeration trade-off. |
 | `notify` | bool | `true` | Offer to e-mail people when a presentation is shared with them (needs `mail`). The sharer can untick it per share. |
+
+## `ai`
+
+The optional AI assistant drafts questions from slides or outlines, groups open answers and Q&A into themes with representative quotes, and suggests follow-up questions ([USAGE](USAGE.md#ai-assistant-optional)). **It is off by default.** When it is off, when a presentation opts out, when the caller is over the limit or when every provider fails, Plenum answers with its deterministic built-in features instead and says so. Read the [DPIA notes](SECURITY.md#ai-features-and-dpia-notes) before you enable it.
+
+| Key | Type | Default | Validation / notes |
+|---|---|---|---|
+| `enabled` | bool | `false` | Turns the AI features on. Requires at least one provider. |
+| `providers` | list | `[]` | AI backends, tried in order: the next one is used when one fails (timeout, error, unusable answer). At most 8. Providers are validated even while `enabled` is false. |
+| `timeout` | duration | `60s` | 1s–5m. Limit for one call to one provider. |
+| `max_input_chars` | int | `24000` | 8000–400000. Prompt budget. Participant text is cut per answer and then dropped from the end until the prompt fits. |
+| `max_output_chars` | int | `16000` | 1000–200000. Longer answers are rejected (and the next provider or the built-in result is used). |
+| `max_output_tokens` | int | `2048` | 64–32768. Sent to the provider as its generation limit. |
+| `rate_limit_per_hour` | int | `30` | 1–100000. AI calls per operator account (token bucket, burst of a quarter of the hourly value). Over the limit, the built-in result is returned with reason `rate_limited`. |
+| `max_concurrent` | int | `4` | 1–256. Simultaneous AI calls on this server; beyond it, reason `busy`. |
+
+Each entry of `providers`:
+
+| Key | Type | Validation / notes |
+|---|---|---|
+| `name` | string | Required, unique, 1–32 of `a-z 0-9 - _`. Shown in the admin overview and audit log. |
+| `kind` | string | `ollama` (Ollama's `/api/chat`), `openai` (any OpenAI-compatible `/chat/completions` endpoint: llama.cpp server, vLLM, LocalAI, Mistral and most EU-hosted APIs) or `anthropic` (Anthropic Messages API, `/v1/messages`). |
+| `base_url` | string | API root without a trailing path for Ollama (`http://localhost:11434`); including the version for OpenAI-compatible APIs (`https://api.mistral.ai/v1`, `http://localhost:8080/v1`); defaults to `https://api.anthropic.com` for `anthropic`. **HTTPS is required**, except for local model servers: `localhost`, loopback, private and link-local addresses, single-label host names (`ollama` in Docker Compose) and `.local`, `.internal`, `.lan`, `.home.arpa` names. No credentials, query or fragment. Redirects are never followed. |
+| `model` | string | Required. The provider's model name; there are no built-in defaults (for example `llama3.1:8b`, `mistral-small-latest`, or `claude-sonnet-5-5` for Anthropic). |
+| `api_key` / `api_key_file` | string | Sent as `Authorization: Bearer` (Ollama behind a proxy, OpenAI-compatible) or `x-api-key` (Anthropic, where it is required). Prefer `api_key_file` or `${ENV}`. Redacted in `config print` and the admin overview; never logged. |
+| `residency` | string | Required, ≤ 32 characters. Where the data is processed, shown to users next to every AI feature: for example `local`, `EU`, `SE`, `US`. |
+| `timeout` | duration | Optional per-provider override of `ai.timeout` (1s–5m). |
+
+```yaml
+ai:
+  enabled: true
+  providers:
+    - name: local
+      kind: ollama
+      base_url: http://ollama:11434
+      model: llama3.1:8b
+      residency: local
+    - name: eu
+      kind: openai
+      base_url: https://api.mistral.ai/v1
+      model: mistral-small-latest
+      api_key_file: /run/credentials/plenum.service/mistral_key
+      residency: EU
+```
+
+The sandbox does not restrict outbound connections, so no hardening change is needed; allow the provider's host in your egress firewall.
 
 ---
 

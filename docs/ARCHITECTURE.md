@@ -54,6 +54,7 @@ flowchart LR
 | `internal/export` | CSV and a dependency-free XLSX writer, result sheets; results reports (one layout engine drawing PDF and PowerPoint pages, plus Markdown) |
 | `internal/pdf` | Small PDF 1.4 writer: vector shapes, standard Helvetica text (WinAnsi), PNG/JPEG images |
 | `internal/wordgroup` | Deterministic merging of similar words (folding, plural stemming, typo distance) and keyword themes for open text |
+| `internal/ai` | Optional AI assistant (off by default): `Provider` interface with stdlib HTTP backends for Ollama, OpenAI-compatible chat completions and the Anthropic Messages API; client with failover, timeouts, size and concurrency limits; redaction and data wrapping of prompts; strict JSON output parsing and validation for question drafts, summaries and follow-ups |
 | `internal/convert` | PPTX and outline parsing (speaker notes, pictures), question suggestion, theme extraction, recaps, question-file import (CSV, XLSX, Kahoot, Mentimeter), Plenum Markdown |
 | `internal/theme` | 22 colour themes, WCAG contrast checks, CSS generation |
 | `internal/qrcode` | SVG QR codes |
@@ -188,6 +189,28 @@ A presenter's phone drives a presentation through a signed link instead of a log
 ## Installable app and offline shell
 
 `web/src/sw.ts` is built to `/sw.js` by a small Vite plugin, which also derives the cache version and precache list from the build (policy in `web/src/lib/swpolicy.ts`). The worker precaches the entry page, its hashed assets, the translations, `/theme.css`, the manifest and `offline.html`. Participant pages (`/j/…`) are network-first with the cached shell, then `offline.html`, as fallback; `/assets/*` are cache-first; API calls, streams, WebSockets, media and all presenter/admin pages are never handled, so operators never run stale code. A new build installs a new cache and deletes the old ones. The server serves `/sw.js` with `no-cache` and `Service-Worker-Allowed: /` under the normal CSP (`worker-src 'self'`). Together with the offline answer queue and the last frame kept in `localStorage`, a participant who reloads without network sees the question and their queued answers.
+
+## AI assistant
+
+`internal/ai` is optional and off by default (`ai.enabled`). The server builds one `ai.Client` from `ai.providers`; the HTTP handlers (`internal/server/ai.go`) decide *whether* a call may be made and *what* goes into it, the package decides *how* it is sent and parsed.
+
+```mermaid
+flowchart LR
+  H[handler<br/>RBAC, CSRF] --> G{AI enabled?<br/>opt-out? per-user limit?}
+  G -- no --> F[deterministic fallback<br/>convert.Suggest / Themes / Summarize]
+  G -- yes --> C[collect: visible text only,<br/>no ids, nicknames, e-mail fields]
+  C --> P[redact, bound, wrap as<br/>participant_data JSON]
+  P --> R[Client.Run: providers in order,<br/>timeout, concurrency, size limits]
+  R --> V[strict JSON decode,<br/>validate, sanitise]
+  V -- invalid / error --> R
+  V -- ok --> O[response with provenance<br/>+ audit ai.*]
+  R -- all failed --> F
+```
+
+* **Provider interface:** `Complete(ctx, Request, maxOutput) (Response, error)`. A `Request` has a system prompt, messages, an optional JSON schema (enforced by Ollama's `format`) and a token limit. Backends are plain `net/http` clients that never follow redirects and map status codes to typed errors (`ErrAuth`, `ErrRateLimited`, `ErrTimeout`, …).
+* **Client:** tries providers in order; a provider error *or* an output the feature cannot parse moves on to the next. Calls beyond `max_concurrent` fail fast with `ErrBusy`.
+* **Features** (`features.go`) build the prompt from already-filtered data and parse the answer into Plenum types: question drafts become `model.Slide`s passed through `model.NormalizeSlide`; summary quotes must occur in the input; all text goes through `SanitizeOutput`.
+* **Fallbacks:** every endpoint answers 200 with the built-in result and `ai.source = "fallback"` plus a reason, so the UI never depends on the AI being available.
 
 ## Persistence model
 
