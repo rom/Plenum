@@ -129,6 +129,8 @@ Migrations run automatically at startup, and can also be run explicitly with `pl
 | `secret_key_file` | string | empty | Reads `secret_key` from a file. |
 | `bootstrap_admin.email` | string | empty | When the user table is empty at startup, creates an administrator with this e-mail address. |
 | `bootstrap_admin.password` / `password_file` | string | empty | Must be at least `password_min_length` characters when `email` is set. |
+| `password_reset_ttl` | duration | `30m` | 30m–1h. How long a "Forgot password?" link stays valid. Links work once. |
+| `invite_ttl` | duration | `72h` | 1h–720h. How long an invitation (set-password) link from an administrator stays valid. |
 
 ### `auth.oidc`
 
@@ -263,6 +265,29 @@ Linux only. On macOS everything is skipped, and `required` fails (see [SECURITY.
 | `enabled` | bool | `true` | Exposes `/metrics` in Prometheus text format. |
 | `token` / `token_file` | string | empty | If set, `/metrics` requires `Authorization: Bearer <token>`. |
 
+## `mail`
+
+Outgoing e-mail is optional. Without `host`, nothing is sent and the features that need e-mail are switched off: "Forgot password?" on the login page, invitations from the admin page, and notifications when a presentation is shared with you. Everything else works the same.
+
+| Key | Type | Default | Validation / notes |
+|---|---|---|---|
+| `host` | string | empty | SMTP server host name or IP address, without a port. Empty disables e-mail. |
+| `port` | int | `587` | 1–65535. Usually 587 for `starttls` and 465 for `tls`. |
+| `username` | string | empty | SMTP AUTH PLAIN user name. Leave empty for a relay that does not need it. |
+| `password` / `password_file` | string | empty | SMTP password. Prefer `password_file`. Redacted in logs and the admin overview. |
+| `from` | string | — | Required when `host` is set. Sender address, for example `"Plenum <plenum@example.se>"`. |
+| `security` | string | `starttls` | `starttls`: plain connection upgraded with STARTTLS, which is **required** (a server that does not offer it is refused, never silently downgraded). `tls`: implicit TLS from the first byte. `none`: unencrypted, only for a relay on the same host; with a `username` it is only accepted for `localhost`/`127.0.0.1`/`::1`. TLS certificates are always verified against the system trust store, with TLS 1.2 or newer. |
+| `timeout` | duration | `15s` | 1s–2m. Covers connecting and the whole SMTP conversation. Sending never blocks a request: e-mails are delivered in the background with up to 3 attempts. |
+
+E-mails are plain text with a simple HTML alternative, in the user's language (English, Swedish, Norwegian, Danish or Finnish). They contain no images, tracking pixels or remote resources; the only link points to `server.public_url`, so set that to the address people use. Delivery failures are logged with the recipient's domain only, never the address or the link.
+
+## `sharing`
+
+| Key | Type | Default | Validation / notes |
+|---|---|---|---|
+| `user_search` | string | `prefix` | How the share dialog finds colleagues. `prefix`: suggestions for e-mail addresses or names that start with what was typed (at least 3 characters, at most 8 suggestions). `exact`: only a complete e-mail address finds a colleague. See [SECURITY.md](SECURITY.md#sharing-presentations) for the enumeration trade-off. |
+| `notify` | bool | `true` | Offer to e-mail people when a presentation is shared with them (needs `mail`). The sharer can untick it per share. |
+
 ---
 
 ## Complete production example
@@ -304,4 +329,11 @@ logging:
   format: json
 metrics:
   token_file: /run/credentials/plenum.service/metrics_token
+mail:
+  host: smtp.example.se
+  port: 587
+  username: plenum
+  password_file: /run/credentials/plenum.service/smtp_password
+  from: "Kommunens Plenum <plenum@example.se>"
+  security: starttls
 ```

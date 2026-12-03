@@ -27,23 +27,34 @@ const MaxDocumentBytes = 2 << 20
 
 // loadPres loads a presentation and checks the caller may perform a.
 func (s *Server) loadPres(w http.ResponseWriter, r *http.Request, a auth.Action) (*model.Presentation, bool) {
+	p, _, ok := s.loadPresAccess(w, r, a)
+	return p, ok
+}
+
+// loadPresAccess is loadPres that also returns the access subject, for
+// handlers that make further decisions (always through auth.Allowed).
+func (s *Server) loadPresAccess(w http.ResponseWriter, r *http.Request, a auth.Action) (*model.Presentation, auth.Subject, bool) {
 	id := r.PathValue("id")
 	if !model.ValidID(id) {
 		writeErr(w, http.StatusNotFound, "not_found", "not found")
-		return nil, false
+		return nil, auth.Subject{}, false
 	}
 	p, err := s.store.GetPresentation(r.Context(), id)
 	if err != nil {
 		s.fail(w, r, err)
-		return nil, false
+		return nil, auth.Subject{}, false
 	}
-	u := principalFrom(r.Context()).user
-	if !auth.CanOnPresentation(u.Role, u.ID, p.OwnerID, a) {
+	sub, err := s.subjectFor(r.Context(), principalFrom(r.Context()).user, p)
+	if err != nil {
+		s.fail(w, r, err)
+		return nil, auth.Subject{}, false
+	}
+	if !auth.Allowed(sub, a) {
 		// Do not reveal existence of other users' presentations.
 		writeErr(w, http.StatusNotFound, "not_found", "not found")
-		return nil, false
+		return nil, auth.Subject{}, false
 	}
-	return p, true
+	return p, sub, true
 }
 
 type presSummary struct {
@@ -61,9 +72,17 @@ type presSummary struct {
 	// FolderID is the caller's folder for the presentation ("" = unfiled).
 	FolderID string   `json:"folder_id,omitempty"`
 	Tags     []string `json:"tags"`
+	// Set for presentations shared with the caller (scope=shared).
+	Access     string `json:"access,omitempty"`
+	OwnerEmail string `json:"owner_email,omitempty"`
+	OwnerName  string `json:"owner_name,omitempty"`
 }
 
 func (s *Server) handleListPresentations(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Query().Get("scope") == "shared" {
+		s.handleListShared(w, r)
+		return
+	}
 	u := principalFrom(r.Context()).user
 	owner := listOwner(r)
 	filter, err := parseListFilter(r)
@@ -231,7 +250,7 @@ func (s *Server) handleUpdatePresentation(w http.ResponseWriter, r *http.Request
 }
 
 func (s *Server) handleDeletePresentation(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.loadPres(w, r, auth.ActWrite)
+	p, ok := s.loadPres(w, r, auth.ActDelete)
 	if !ok {
 		return
 	}
@@ -503,7 +522,7 @@ func (s *Server) handleExportResults(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleEraseResults(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.loadPres(w, r, auth.ActWrite)
+	p, ok := s.loadPres(w, r, auth.ActDelete)
 	if !ok {
 		return
 	}

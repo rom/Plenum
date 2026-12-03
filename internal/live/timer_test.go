@@ -292,8 +292,12 @@ func TestTimer_ConcurrencyAnswersAtDeadline(t *testing.T) {
 	pids := join(t, s, 50)
 	ctl(t, s, "timer_start")
 	ck.add(19 * time.Second)
+	// One answer lands before the deadline for sure; the rest race it.
+	if _, err := s.Respond(pids[0], "mc", model.Answer{Choices: []string{"a"}}); err != nil {
+		t.Fatal(err)
+	}
 	var wg sync.WaitGroup
-	for i, pid := range pids {
+	for i, pid := range pids[1:] {
 		wg.Add(1)
 		go func(i int, pid string) {
 			defer wg.Done()

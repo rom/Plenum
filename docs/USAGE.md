@@ -460,6 +460,20 @@ The user interface is available in **English, Swedish (svenska), Norwegian Bokm�
 
 ---
 
+## Sharing with colleagues
+
+Open **Share** on a presentation (dashboard or editor) to give colleagues with a Plenum account access. Start typing a name or e-mail address and pick the person from the suggestions (or type the full address if your administrator has set `sharing.user_search: exact`), then choose a role:
+
+| Role | Can |
+|---|---|
+| **Viewer** | See the presentation and its results, export them, and duplicate the presentation if their role can create presentations |
+| **Editor** | Viewer, plus edit and present |
+| **Co-owner** | Editor, plus share with others, erase results and delete the presentation |
+
+Tick **Let them know by e-mail** to send them a short message with a link (when e-mail is configured). You can change a role or remove someone at any time; people can also leave a presentation that was shared with them (**Remove from my list**). Presentations shared with you are under **Shared with me** on the dashboard, with the owner's name and your role.
+
+A grant never gives more than your colleague's own role: analysts can only be viewers. Administrators can manage access to every presentation.
+
 ## Administration
 
 Administrators manage users in **Admin → Users**.
@@ -475,6 +489,8 @@ Administrators manage users in **Admin → Users**.
 ### Users and security settings
 
 * **Users:** create, disable, change role, reset password, reset MFA. The last administrator cannot be removed or demoted.
+* **Invitations:** when e-mail is configured ([CONFIG.md](CONFIG.md#mail)), tick **Send an invitation e-mail** instead of typing a password. The new user gets a link to choose their own password (valid for `auth.invite_ttl`, 72 hours by default). **E-mail password link** sends a fresh link and invalidates the old one.
+* **Forgotten passwords:** with e-mail configured and password login on, the login page offers **Forgot password?**. The user enters their address and receives a link that works once within 30 minutes (`auth.password_reset_ttl`). Setting a new password signs them out everywhere; MFA still applies at the next sign-in. The page always says the same thing, whether or not the address has an account.
 * **MFA:** each user can enable TOTP (any authenticator app) under **Account → Security**. Roles listed in `auth.require_mfa_roles` must enrol at their next login.
 * **Single sign-on (OIDC):** for Entra ID, Google Workspace, Keycloak, Okta and others. Roles are mapped from a group claim. See [CONFIG.md](CONFIG.md#authoidc).
 * **Audit log:** **Admin → Audit** lists logins, MFA events, user changes, presentation changes, exports, erasures, live control and moderation actions.

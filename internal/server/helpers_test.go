@@ -25,6 +25,7 @@ import (
 	"github.com/rom/plenum/internal/auth"
 	"github.com/rom/plenum/internal/config"
 	"github.com/rom/plenum/internal/live"
+	"github.com/rom/plenum/internal/mail"
 	"github.com/rom/plenum/internal/model"
 	"github.com/rom/plenum/internal/moderation"
 	"github.com/rom/plenum/internal/store"
@@ -41,6 +42,7 @@ type env struct {
 	admin *client
 	db    string
 	logMu *sync.Mutex
+	mail  *mail.Memory // receives e-mail when cfg.Mail.Host is set
 }
 
 type envOpt func(*config.Config)
@@ -69,13 +71,19 @@ func newEnv(t *testing.T, opts ...envOpt) *env {
 		MaxOpenTextPerSlide: 100, MaxQuestionsPerSession: 100}, st, moderation.New(nil, nil), log)
 	tpl := &model.Presentation{Title: "Template", Slides: []model.Slide{{Type: model.WordCloud, Title: "One word"}}}
 	model.Normalize(tpl)
+	mem := &mail.Memory{}
+	var mailer mail.Sender
+	if cfg.Mail.Host != "" {
+		mailer = mem
+	}
 	srv := New(Deps{Config: cfg, Store: st, Live: lm, Log: log, Secret: []byte("0123456789abcdef0123456789abcdef"),
-		Templates: []Template{{ID: "tpl", Presentation: tpl}}, Version: "test"})
+		Templates: []Template{{ID: "tpl", Presentation: tpl}}, Version: "test", Mailer: mailer})
 	ts := httptest.NewServer(srv)
-	e := &env{t: t, cfg: cfg, st: st, lm: lm, srv: srv, ts: ts, logs: logs, db: dbPath, logMu: &sw.mu}
+	e := &env{t: t, cfg: cfg, st: st, lm: lm, srv: srv, ts: ts, logs: logs, db: dbPath, logMu: &sw.mu, mail: mem}
 	t.Cleanup(func() {
 		ts.CloseClientConnections()
 		ts.Close()
+		srv.FlushMail(5 * time.Second)
 		lm.Close()
 		st.Close()
 	})

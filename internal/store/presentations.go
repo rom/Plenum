@@ -156,6 +156,9 @@ func (s *Store) DeletePresentation(ctx context.Context, id string) error {
 	if err := s.deleteOrganisation(ctx, id); err != nil {
 		return err
 	}
+	if err := s.DeleteGrants(ctx, id); err != nil {
+		return err
+	}
 	return affected(s.exec(ctx, `DELETE FROM presentations WHERE id=?`, id))
 }
 

@@ -13,10 +13,14 @@
   import Shell from '../components/Shell.svelte';
   import Modal from '../components/Modal.svelte';
   import Icon from '../components/Icon.svelte';
+  import ShareDialog from '../components/ShareDialog.svelte';
+  import { personLabel, shareAllows } from '../lib/sharing';
 
   let list = $state<PresentationSummary[] | null>(null);
   let query = $state('');
-  let scope = $state<'mine' | 'all'>('mine');
+  let scope = $state<'mine' | 'all' | 'shared'>('mine');
+  let shareTarget = $state<PresentationSummary | null>(null);
+  let shareOpen = $state(false);
   let templates = $state<Template[]>([]);
   let showTemplates = $state(false);
   let tplQuery = $state('');
@@ -54,7 +58,7 @@
   loadThemes();
   async function load() {
     try {
-      list = await api.get<PresentationSummary[]>('/api/v1/presentations' + (scope === 'all' ? '?scope=all' : ''));
+      list = await api.get<PresentationSummary[]>('/api/v1/presentations' + (scope === 'mine' ? '' : '?scope=' + scope));
     } catch (e) {
       error = errorText(e, t('common.error'));
       list = [];
@@ -233,6 +237,26 @@
     }
   }
 
+  // What the caller may do with a list item (the server decides for real).
+  const mayDo = (p: PresentationSummary, action: 'write' | 'present' | 'delete' | 'share') =>
+    p.access ? shareAllows(p.access, action) : p.owner_id === app.me?.user.id || can(action === 'present' ? 'presentation.present.any' : 'presentation.write.any');
+
+  function openShare(p: PresentationSummary) {
+    shareTarget = p;
+    shareOpen = true;
+  }
+
+  async function leave(p: PresentationSummary) {
+    if (!confirm(t('dash.confirmLeave', { title: p.title }))) return;
+    try {
+      await api.del('/api/v1/presentations/' + p.id + '/access/' + app.me?.user.id);
+      list = (list ?? []).filter((x) => x.id !== p.id);
+      toast(t('common.saved'));
+    } catch (e) {
+      toast(errorText(e, t('common.error')), 'error');
+    }
+  }
+
   function resetModals() {
     draft = null;
     error = '';
@@ -260,12 +284,13 @@
   <div class="head">
     <h1>{t('dash.title')}</h1>
     <div class="spacer"></div>
-    {#if can('presentation.read.any')}
-      <div class="seg" role="group" aria-label={t('dash.title')}>
-        <button class="btn sm" class:on={scope === 'mine'} aria-pressed={scope === 'mine'} onclick={() => (scope = 'mine')}>{t('dash.scopeMine')}</button>
+    <div class="seg" role="group" aria-label={t('dash.title')}>
+      <button class="btn sm" class:on={scope === 'mine'} aria-pressed={scope === 'mine'} onclick={() => (scope = 'mine')}>{t('dash.scopeMine')}</button>
+      <button class="btn sm" class:on={scope === 'shared'} aria-pressed={scope === 'shared'} onclick={() => (scope = 'shared')}>{t('dash.scopeShared')}</button>
+      {#if can('presentation.read.any')}
         <button class="btn sm" class:on={scope === 'all'} aria-pressed={scope === 'all'} onclick={() => (scope = 'all')}>{t('dash.scopeAll')}</button>
-      </div>
-    {/if}
+      {/if}
+    </div>
   </div>
 
   {#if can('presentation.create')}
@@ -316,9 +341,9 @@
   {:else if filtered.length === 0}
     <div class="empty card">
       <img src="/logo-mark.svg" alt="" width="64" height="64" />
-      <h2>{t('dash.empty')}</h2>
-      <p class="muted">{t('dash.emptyHint')}</p>
-      {#if can('presentation.create')}<button class="btn primary big" onclick={() => create({})}><Icon name="plus" />{t('dash.new')}</button>{/if}
+      <h2>{scope === 'shared' ? t('dash.emptyShared') : t('dash.empty')}</h2>
+      <p class="muted">{scope === 'shared' ? t('dash.emptySharedHint') : t('dash.emptyHint')}</p>
+      {#if can('presentation.create') && scope !== 'shared'}<button class="btn primary big" onclick={() => create({})}><Icon name="plus" />{t('dash.new')}</button>{/if}
     </div>
   {:else}
     <ul class="grid">
@@ -335,8 +360,11 @@
               <h2><a href="/edit/{p.id}">{p.title}</a></h2>
               <button class="btn sm ghost icon" aria-label="{t('folders.organize')}: {p.title}" title={t('folders.organize')} onclick={() => openOrganize(p)}><Icon name="folder" size={16} /></button>
               {#if can('presentation.create')}<button class="btn sm ghost icon" aria-label="{t('dash.duplicate')}: {p.title}" title={t('dash.duplicate')} onclick={() => duplicate(p)}><Icon name="copy" size={16} /></button>{/if}
-              {#if p.owner_id === app.me?.user.id || can('presentation.write.any')}<button class="btn sm ghost icon" aria-label="{t('dash.delete')}: {p.title}" title={t('dash.delete')} onclick={() => remove(p)}><Icon name="trash" size={16} /></button>{/if}
+              {#if mayDo(p, 'share')}<button class="btn sm ghost icon" aria-label="{t('share.button')}: {p.title}" title={t('share.button')} onclick={() => openShare(p)}><Icon name="share" size={16} /></button>{/if}
+              {#if mayDo(p, 'delete')}<button class="btn sm ghost icon" aria-label="{t('dash.delete')}: {p.title}" title={t('dash.delete')} onclick={() => remove(p)}><Icon name="trash" size={16} /></button>{/if}
+              {#if p.access}<button class="btn sm ghost icon" aria-label="{t('dash.leave')}: {p.title}" title={t('dash.leave')} onclick={() => leave(p)}><Icon name="logout" size={16} /></button>{/if}
             </div>
+            {#if p.access}<p class="muted small">{t('dash.sharedBy', { name: personLabel({ name: p.owner_name, email: p.owner_email }) || '—' })} · <span class="pill">{t('share.badge.' + p.access)}</span></p>{/if}
             <p class="muted small">{t('dash.slides', { count: p.slides })} · {t('dash.code', { code: formatCode(p.code) })} · {t('dash.updated', { when: relativeTime(p.updated_at, Date.now(), lang()) })}</p>
             {#if p.folder_id || p.tags?.length}
               <p class="small orgline">
@@ -347,8 +375,8 @@
             {#if p.live}<p class="small"><strong>{t('dash.online', { count: p.online })}</strong></p>{/if}
           </div>
           <div class="actions">
-            <a class="btn sm primary" href="/present/{p.id}"><Icon name="play" size={16} />{t('dash.present')}</a>
-            <a class="btn sm" href="/edit/{p.id}"><Icon name="edit" size={16} />{t('dash.edit')}</a>
+            {#if mayDo(p, 'present')}<a class="btn sm primary" href="/present/{p.id}"><Icon name="play" size={16} />{t('dash.present')}</a>{/if}
+            {#if mayDo(p, 'write')}<a class="btn sm" href="/edit/{p.id}"><Icon name="edit" size={16} />{t('dash.edit')}</a>{/if}
             <a class="btn sm" href="/results/{p.id}"><Icon name="bars" size={16} />{t('dash.results')}</a>
           </div>
         </li>
@@ -392,6 +420,7 @@
     <button class="btn primary" onclick={saveOrganize}>{t('common.save')}</button>
   {/snippet}
 </Modal>
+{#if shareTarget}<ShareDialog bind:open={shareOpen} presentationId={shareTarget.id} title={shareTarget.title} />{/if}
 
 <Modal bind:open={showTemplates} title={t('dash.fromTemplate')} wide>
   <label class="search tsearch"><Icon name="search" size={18} /><span class="sr-only">{t('dash.searchTemplates')}</span><input type="search" bind:value={tplQuery} placeholder={t('dash.searchTemplates')} /></label>

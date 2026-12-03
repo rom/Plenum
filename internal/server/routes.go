@@ -48,6 +48,8 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/v1/auth/mfa/enable", pre(s.handleMFAEnable))
 	mux.HandleFunc("POST /api/v1/auth/mfa/disable", full(s.handleMFADisable))
 	mux.HandleFunc("POST /api/v1/auth/password", full(s.handlePassword))
+	mux.HandleFunc("POST /api/v1/auth/password/forgot", s.handleForgotPassword)
+	mux.HandleFunc("POST /api/v1/auth/password/reset", s.handleResetPassword)
 
 	// Presentations (ownership checked per request).
 	mux.HandleFunc("GET /api/v1/presentations", p(auth.PermPresentationReadOwn, s.handleListPresentations))
@@ -67,6 +69,12 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/v1/presentations/{id}/recap", full(s.handleRecap))
 	mux.HandleFunc("PUT /api/v1/presentations/{id}/folder", full(s.handleMovePresentation))
 	mux.HandleFunc("PUT /api/v1/presentations/{id}/tags", full(s.handleSetTags))
+	mux.HandleFunc("GET /api/v1/presentations/{id}/permissions", full(s.handlePermissions))
+	mux.HandleFunc("GET /api/v1/presentations/{id}/access", full(s.handleListAccess))
+	mux.HandleFunc("POST /api/v1/presentations/{id}/access", full(s.handleGrantAccess))
+	mux.HandleFunc("PUT /api/v1/presentations/{id}/access/{user}", full(s.handleUpdateAccess))
+	mux.HandleFunc("DELETE /api/v1/presentations/{id}/access/{user}", full(s.handleRevokeAccess))
+	mux.HandleFunc("GET /api/v1/users/search", p(auth.PermPresentationWriteOwn, s.handleUserSearch))
 	mux.HandleFunc("GET /api/v1/templates", full(s.handleTemplates))
 
 	// Dashboard organisation (personal folders, tags).
@@ -89,6 +97,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("PUT /api/v1/admin/users/{id}", p(auth.PermUsersManage, s.handleUpdateUser))
 	mux.HandleFunc("DELETE /api/v1/admin/users/{id}", p(auth.PermUsersManage, s.handleDeleteUser))
 	mux.HandleFunc("POST /api/v1/admin/users/{id}/reset-mfa", p(auth.PermUsersManage, s.handleResetMFA))
+	mux.HandleFunc("POST /api/v1/admin/users/{id}/invite", p(auth.PermUsersManage, s.handleInviteUser))
 	mux.HandleFunc("GET /api/v1/admin/audit", p(auth.PermAuditRead, s.handleAudit))
 	mux.HandleFunc("GET /api/v1/admin/overview", p(auth.PermSystemOverview, s.handleOverview))
 

@@ -25,6 +25,8 @@
   import TeamsEditor from '../components/TeamsEditor.svelte';
   import { isSelfPaced, pruneBranches } from '../lib/branching';
   import Icon from '../components/Icon.svelte';
+  import ShareDialog from '../components/ShareDialog.svelte';
+  import type { PresPermissions } from '../lib/types';
 
   let { id }: { id: string } = $props();
 
@@ -43,10 +45,18 @@
   // Undo/redo history (see the undo section below).
   type Snap = { doc: string; sel: number };
   let history: History<Snap> | null = null;
+  let perms = $state<PresPermissions | null>(null);
+  let shareOpen = $state(false);
 
   loadThemes();
   (async () => {
     try {
+      // People a presentation is shared with as viewers see its results.
+      perms = await api.get<PresPermissions>('/api/v1/presentations/' + id + '/permissions');
+      if (!perms.actions.write) {
+        navigate('/results/' + id, true);
+        return;
+      }
       pres = await api.get<Presentation>('/api/v1/presentations/' + id);
       history = new History<Snap>({ doc: docString(), sel: 0 }, { limit: 100, coalesceMs: 1000, equals: (a, b) => a.doc === b.doc });
     } catch (e) {
@@ -394,8 +404,10 @@
       <span class="spacer"></span>
       <a class="btn sm ghost" href="/api/v1/presentations/{pres.id}/document?format=yaml" download><Icon name="download" size={16} />YAML</a>
       <a class="btn sm" href="/results/{pres.id}" onclick={flush}><Icon name="bars" size={16} />{t('dash.results')}</a>
-      <a class="btn sm primary" href="/present/{pres.id}" onclick={flush}><Icon name="play" size={16} />{t('dash.present')}</a>
+      {#if perms?.actions.share}<button class="btn sm" onclick={() => (shareOpen = true)}><Icon name="share" size={16} />{t('share.button')}</button>{/if}
+      {#if perms?.actions.present !== false}<a class="btn sm primary" href="/present/{pres.id}" onclick={flush}><Icon name="play" size={16} />{t('dash.present')}</a>{/if}
     </div>
+    <ShareDialog bind:open={shareOpen} presentationId={pres.id} title={pres.title} />
 
     <div class="editor">
       <!-- slide list -->

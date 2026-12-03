@@ -47,6 +47,7 @@ flowchart LR
 | `internal/store` | SQL persistence for three dialects, migrations, batch operations |
 | `internal/model` | Domain types, validation and normalisation, answer validation |
 | `internal/auth` | Argon2id passwords, TOTP, RBAC, HMAC token signer, OIDC relying party |
+| `internal/mail` | E-mail: message rendering in five languages, SMTP and in-memory senders, a bounded background outbox |
 | `internal/moderation` | Multilingual profanity filter |
 | `internal/textutil` | Sanitising untrusted text (invisible and bidi characters, whitespace, length) |
 | `internal/ratelimit` | Sharded token buckets with bounded memory |
@@ -196,6 +197,8 @@ Every timestamp is a `BIGINT` of Unix milliseconds. Documents are stored as JSON
 | `qa_questions`, `qa_votes` | `id`; (`question_id`, `participant_id`) | Q&A |
 | `media` | `id` | Uploaded image bytes and MIME type |
 | `audit_log` | `id`, indexed by `ts` | Append-only security events |
+| `presentation_access` | (`presentation_id`, `user_id`), indexed by `user_id` | Share grants: role (viewer, editor, co-owner), granted by, created |
+| `user_tokens` | `id` (the selector), indexed by `user_id` | Password-reset and invitation links: purpose, SHA-256 of the verifier, expiry, used time |
 
 Reset creates a new **round** instead of deleting data, so results history is preserved and exports stay consistent.
 
