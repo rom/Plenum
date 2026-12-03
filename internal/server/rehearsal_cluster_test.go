@@ -58,3 +58,26 @@ func TestCluster_RehearsalRouting(t *testing.T) {
 		t.Fatalf("unknown rehearsal code: %d", r.code)
 	}
 }
+
+// Presenter-chosen codes have 4-12 letters or digits, so a run code is not
+// always the default-length code plus digits: routing tries each prefix.
+func TestCluster_RehearsalRoutingCustomCode(t *testing.T) {
+	c := newCluster(t, "sqlite", "file:"+filepath.Join(t.TempDir(), "rhc.db"), 2)
+	a, b := c.nodes[0], c.nodes[1]
+	p := c.start(a)
+	mustCode(t, setCode(c.client(a), p.ID, map[string]string{"code": "CHEM"}), 200, "custom code")
+	r := c.client(b).do("POST", "/api/v1/presentations/"+p.ID+"/rehearsals", map[string]any{"participants": 2, "seed": 3, "allow_join": true})
+	mustCode(t, r, 201, "start via b")
+	var run runInfo
+	r.json(t, &run)
+	if !strings.HasPrefix(run.Code, "CHEM") || len(run.Code) != 12 {
+		t.Fatalf("run code %q", run.Code)
+	}
+	ph := c.join(b, run.Code)
+	var pf live.ParticipantFrame
+	ph.do("GET", "/api/v1/live/"+run.Code+"/state", nil).json(t, &pf)
+	if pf.Rehearsal != live.ModeRehearsal {
+		t.Fatal("phone via b did not reach the rehearsal of a custom-code presentation")
+	}
+	mustCode(t, c.client(b).do("DELETE", "/api/v1/rehearsals/"+run.ID, nil), 200, "end via b")
+}

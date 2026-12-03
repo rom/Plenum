@@ -62,6 +62,9 @@ func (s *Server) commitPresNote(ctx context.Context, cur, next *model.Presentati
 	if sess := s.live.Loaded(next.ID); sess != nil {
 		cp := *next
 		sess.UpdatePresentation(&cp)
+		if cur.Settings.JoinQROnly != next.Settings.JoinQROnly {
+			s.refreshJoin(ctx, next.ID)
+		}
 	}
 	s.collab.Publish(next.ID, collab.Update{Revision: next.Revision, By: by.ID, ByName: displayName(by), Slides: ch.Slides,
 		Deleted: ch.Deleted, Settings: ch.Settings, Order: ch.Order, FollowUp: followUp})

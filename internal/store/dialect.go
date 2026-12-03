@@ -264,4 +264,7 @@ var migrations = [][]string{
 	ltiMigration,
 	// Result sharing links (migration 15, see resultshares.go).
 	resultSharesMigration,
+	// Presenter-chosen join codes (quarantine holds) and QR join links
+	// (migration 16, see joincodes.go).
+	joinCodesMigration,
 }

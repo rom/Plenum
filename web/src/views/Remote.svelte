@@ -9,6 +9,9 @@
   import { t } from '../state/i18n.svelte';
   import Icon from '../components/Icon.svelte';
   import FollowUpDialog from '../components/FollowUpDialog.svelte';
+  import JoinQRImage from '../components/JoinQRImage.svelte';
+  import { formatCode, joinURL } from '../lib/code';
+  import { joinTarget } from '../lib/joinqr';
   import { remotePath, resultMessage, sendFollowUp, type FollowUpResult } from '../lib/followup';
 
   // Phone remote for a presenter: opened from the QR code in the presenter
@@ -35,6 +38,8 @@
   if (location.hash) history.replaceState(null, '', location.pathname);
 
   let frame = $state<PresenterFrame | null>(null);
+  // The join QR code on the phone itself, to show people up close.
+  let phoneQR = $state(false);
   let conn = $state<ConnState>('connecting');
   let invalid = $state(!token);
   let busy = $state(false);
@@ -183,7 +188,17 @@
       {#if ctl.reveal}<button class="btn" type="button" disabled={busy} onclick={() => act('reveal')}><Icon name="sparkles" />{t('present.reveal')}</button>{/if}
       {#if ctl.timer}<button class="btn" type="button" disabled={busy} onclick={() => act('restart_timer')}><Icon name="timer" />{t('present.restartTimer')}</button>{/if}
       {#if canFollowUp}<button class="btn" type="button" disabled={busy} onclick={() => (fuOpen = true)}><Icon name="plus" />{t('followup.ask')}</button>{/if}
+      <button class="btn" type="button" aria-pressed={!!st.join_qr} disabled={busy} onclick={() => act(st.join_qr ? 'hide_join_qr' : 'show_join_qr')}><Icon name="qr" />{t('joincode.showQR')}</button>
+      <button class="btn" type="button" aria-pressed={phoneQR} onclick={() => (phoneQR = !phoneQR)}><Icon name="phone" />{t('joincode.showOnPhone')}</button>
     </div>
+
+    {#if phoneQR}
+      <section id="phone-qr" class="card phoneqr" aria-labelledby="phoneqr-h">
+        <h2 id="phoneqr-h">{frame.join?.qr_only ? t('joincode.scan') : t('joincode.current', { code: formatCode(frame.code) })}</h2>
+        <JoinQRImage url={joinTarget(frame.join, joinURL(app.info?.public_url ?? location.origin, frame.code))} size={280} />
+        <button class="btn sm" type="button" onclick={() => (phoneQR = false)}>{t('joincode.hideOnPhone')}</button>
+      </section>
+    {/if}
 
     <section class="card" aria-labelledby="notes-h">
       <h2 id="notes-h">{t('present.notes')}</h2>
@@ -230,6 +245,9 @@
 {/if}
 
 <style>
+  .phoneqr { display: grid; justify-items: center; gap: 0.8rem; text-align: center; }
+  .phoneqr h2 { margin: 0; font-size: 1.1rem; }
+  .phoneqr :global(.joinqr) { width: min(280px, 80vw); }
   .remote { min-height: 100dvh; background: var(--bg); color: var(--text); padding: max(0.8rem, env(safe-area-inset-top)) 1rem max(1.5rem, env(safe-area-inset-bottom)); display: grid; gap: 1rem; align-content: start; max-width: 640px; margin: 0 auto; }
   .center-msg { min-height: 70dvh; display: grid; place-content: center; justify-items: center; text-align: center; gap: 0.6rem; }
   .center-msg h1 { font-size: 1.5rem; margin: 0; }

@@ -31,6 +31,14 @@ describe('router', () => {
   it('treats a bare code as a join shortcut', () => {
     expect(match('/123456')).toEqual({ name: 'join', params: { code: '123456' } });
     expect(match('/123').name).toBe('notfound');
+    expect(match('/MATH101')).toEqual({ name: 'join', params: { code: 'MATH101' } });
+    expect(match('/math101')).toEqual({ name: 'join', params: { code: 'math101' } });
+    expect(match('/QUIZ')).toEqual({ name: 'join', params: { code: 'QUIZ' } });
+    expect(match('/dashbord').name).toBe('notfound');
+  });
+  it('routes the QR join page', () => {
+    expect(match('/q')).toEqual({ name: 'qrjoin', params: {} });
+    expect(match('/q#abcdefghijkmnpqr')).toEqual({ name: 'qrjoin', params: {} });
   });
   it('returns notfound for unknown paths', () => {
     expect(match('/nope').name).toBe('notfound');

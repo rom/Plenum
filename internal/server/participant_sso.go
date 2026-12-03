@@ -141,6 +141,10 @@ func (s *Server) handleParticipantAccess(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	p := sess.Presentation()
+	if !s.codeAdmits(r, p, "") {
+		s.codeRefused(w, r)
+		return
+	}
 	info := accessInfo{ParticipantAccess: model.AccessOpen, Domains: []string{}}
 	if p.Settings.AccessLTIRequired() {
 		info = accessInfo{ParticipantAccess: model.AccessLTI, Title: p.Title, Available: s.lti != nil, Domains: []string{},
@@ -180,6 +184,10 @@ func (s *Server) handleParticipantSSOStart(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	p := sess.Presentation()
+	if !s.codeAdmits(r, p, "") {
+		s.codeRefused(w, r)
+		return
+	}
 	back := partReturnPrefix + url.PathEscape(p.Code)
 	if !p.Settings.AccessSSORequired() {
 		http.Redirect(w, r, back, http.StatusFound)

@@ -351,6 +351,16 @@ func (s *Server) handleNewRun(w http.ResponseWriter, r *http.Request) {
 	if p.Settings.Draw != nil && p.Settings.Draw.Enabled {
 		s.drawForRun(ctx, r, p, rs.ID)
 	}
+	if p.Settings.JoinQROnly && p.Settings.JoinQRRotate {
+		// A new QR join link for every session: last session's photo of
+		// the screen does not let anyone in.
+		if _, err := s.rotateQR(ctx, p.ID); err != nil {
+			s.log.Error("join link rotation failed", "presentation", p.ID, "err", err)
+		} else {
+			s.refreshJoin(ctx, p.ID)
+			s.audit(ctx, r, "", "presentation.join_link_rotate", "presentation", p.ID, "success", map[string]any{"session": rs.ID})
+		}
+	}
 	writeJSON(w, http.StatusCreated, rs)
 }
 

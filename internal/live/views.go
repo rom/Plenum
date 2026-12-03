@@ -257,6 +257,9 @@ type PresenterFrame struct {
 	Overlay *Overlay `json:"overlay,omitempty"`
 	// Rehearsal describes a sandbox run (rehearsal or demo).
 	Rehearsal *RehearsalView `json:"rehearsal,omitempty"`
+	// Join tells the big screen how people join (QR-only presentations,
+	// the QR join link); see joincode.go.
+	Join *JoinView `json:"join,omitempty"`
 }
 
 // MaxQuestionsInFeed bounds Q&A items sent to participants.
@@ -386,6 +389,7 @@ func (s *Session) presenterFrame() *PresenterFrame {
 		v := *s.rehearsal
 		f.Rehearsal = &v
 	}
+	f.Join = s.joinView()
 	if len(s.reactions) > 0 {
 		f.Reactions = make(map[string]int, len(s.reactions))
 		for k, v := range s.reactions {

@@ -95,6 +95,8 @@ type Manager struct {
 	// hot participant endpoints find a loaded session without a database
 	// query. Entries of unloaded sessions are pruned lazily.
 	codes map[string]string
+	// joinLinker computes the big screen's join URL (see joincode.go).
+	joinLinker JoinLinker
 
 	cl *cluster // nil on a single node
 
@@ -231,6 +233,9 @@ func (m *Manager) Get(ctx context.Context, presentationID string) (*Session, err
 		}
 	}
 	m.mu.Unlock()
+	if c.err == nil {
+		m.initJoin(ctx, c.s)
+	}
 	close(c.done)
 	if c.err == nil && m.cl != nil {
 		m.cl.tookOver(presentationID)
@@ -246,7 +251,8 @@ func (m *Manager) Loaded(presentationID string) *Session {
 }
 
 // LoadedByCode returns the session loaded with join code code, without
-// touching the database, or nil. Join codes never change, and deleted
+// touching the database, or nil. A code changes only through SetCode on the
+// node that runs the session (which updates this index), and deleted
 // (trashed) presentations are discarded from memory, so a hit is as good as
 // a lookup by code; callers still check the presentation (archived) and,
 // in cluster mode, the lease (through Get).
