@@ -1,5 +1,8 @@
 # Load test results
 
+Single node, SQLite. For several nodes (cluster mode), WebSocket and the
+50 000-participant procedure see [docs/LOADTEST.md](../../docs/LOADTEST.md).
+
 Tool: [`cmd/plenum-loadtest`](../../cmd/plenum-loadtest) — each simulated
 participant joins with the code, keeps a Server-Sent Events stream open
 (exactly like a phone) and answers every new question after a random delay.

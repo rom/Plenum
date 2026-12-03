@@ -1,0 +1,48 @@
+
+Results (349841, shards 0/3 1/3 2/3, sse, join same, vote random)
+  joined            20000 / 20000
+  join latency      n=20000 p50=1.7ms p95=613.6ms p99=2.7639s max=4.8703s
+  vote POST         n=99023 p50=876.4ms p95=2.8192s p99=3.4366s max=4.5602s
+  vote round trip   n=99023 p50=1.4379s p95=3.1749s p99=3.7943s max=4.7553s
+  slide propagation n=98720 p50=237.2ms p95=374ms p99=447ms max=475.9ms (0 before the control response)
+  votes             100000 sent, 99023 accepted, 0 never seen in the stream
+  frames received   5199513 (28828/s), 0 stale, 0 reconnects
+  errors            vote_409=977
+  tally             0 lost, 0 extra (results API vs accepted answers)
+  node http://127.0.0.1:18080
+    participants 6667, streams peak 6667, frames 1747976, reconnects 0, errors vote_409=333
+    propagation n=32904 p50=176.2ms p95=319.2ms p99=404.9ms max=475.7ms
+    vote rtt    n=33019 p50=1.0269s p95=2.8756s p99=3.5053s max=4.55s
+    server peak  cluster_bus_up=1 cluster_leases=1 goroutines=20895 live_active_sessions=1 live_participants=20000 live_sessions=1 live_subscribers=6667 live_write_queue_depth=13511 ratelimit_shared_up=1 streams_open=6667
+    server delta  cluster_frames_published_total=406 db_wait_count_total=135 http_requests_total=126724 live_broadcasts_total=406 live_dropped_frames_total=23 live_responses_total=99023 live_writes_total=119023 ratelimit_shared_errors_total=17578 ratelimit_shared_fallbacks_total=150234 ratelimit_shared_requests_total=253356
+  node http://127.0.0.1:18081
+    participants 6667, streams peak 6667, frames 1729504, reconnects 0, errors vote_409=339
+    propagation n=32908 p50=261.9ms p95=389.1ms p99=465.1ms max=475.9ms
+    vote rtt    n=33002 p50=1.7528s p95=3.1749s p99=3.647s max=4.5602s
+    server peak  cluster_bus_up=1 cluster_relayed_subscribers=6667 cluster_relays=1 goroutines=21521 live_subscribers=6667 ratelimit_shared_up=1 streams_open=6667
+    server delta  cluster_frames_relayed_total=406 cluster_proxied_requests_total=39717 db_wait_count_total=356 http_requests_total=46420 live_dropped_frames_total=14855 ratelimit_shared_errors_total=23 ratelimit_shared_fallbacks_total=561 ratelimit_shared_requests_total=13333
+  node http://127.0.0.1:18082
+    participants 6666, streams peak 6666, frames 1722033, reconnects 0, errors vote_409=305
+    propagation n=32908 p50=261.9ms p95=374ms p99=429.6ms max=468ms
+    vote rtt    n=33002 p50=1.496s p95=3.3692s p99=4.0265s max=4.7553s
+    server peak  cluster_bus_up=1 cluster_relayed_subscribers=6666 cluster_relays=1 goroutines=21435 live_subscribers=6666 ratelimit_shared_up=1 streams_open=6666
+    server delta  cluster_frames_relayed_total=405 cluster_proxied_requests_total=40076 db_wait_count_total=877 http_requests_total=46778 live_dropped_frames_total=22197 ratelimit_shared_errors_total=10 ratelimit_shared_fallbacks_total=486 ratelimit_shared_requests_total=13332
+  generator vm: 4 CPUs, 45.6 CPU s, max RSS 560 MiB, peak fds 10331 (limit 20000)
+  generator vm: 4 CPUs, 45.6 CPU s, max RSS 582 MiB, peak fds 10175 (limit 20000)
+  generator vm: 4 CPUs, 45.3 CPU s, max RSS 584 MiB, peak fds 10305 (limit 20000)
+  criteria
+    PASS joined                                 20000/20000 (limit >= 100.0%)
+    PASS p95 slide propagation                  374ms (limit < 1s)
+    FAIL p99 vote round trip                    3.7943s (limit < 2s)
+    PASS error rate                             0.0000% (0/140000) (limit < 0.100%)
+    PASS answers missing from the stream        0 (limit 0)
+    PASS lost votes (results API vs accepted)   0 lost, 0 extra (limit 0 lost)
+  verdict: FAIL
+  database          99023 answers stored, 99023 accepted: 0 lost, 0 extra
+  gen-4791     cpu    45.6 s over   185 s (avg 0.25 cores, busiest 2 s 0.61 cores), peak RSS    561 MiB
+  gen-4793     cpu    45.4 s over   181 s (avg 0.25 cores, busiest 2 s 0.65 cores), peak RSS    582 MiB
+  gen-4794     cpu    45.1 s over   181 s (avg 0.25 cores, busiest 2 s 0.61 cores), peak RSS    585 MiB
+  host         cpu   357.4 s over   185 s (avg 1.93 cores, busiest 2 s 4.10 cores) (all processes)
+  node-0       cpu    54.4 s over   185 s (avg 0.29 cores, busiest 2 s 0.80 cores), peak RSS    766 MiB
+  node-1       cpu    46.1 s over   185 s (avg 0.25 cores, busiest 2 s 0.85 cores), peak RSS    594 MiB
+  node-2       cpu    45.2 s over   185 s (avg 0.24 cores, busiest 2 s 0.69 cores), peak RSS    627 MiB
