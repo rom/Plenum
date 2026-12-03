@@ -274,11 +274,23 @@ func (c *clusterState) presForCode(ctx context.Context, s *Server, code string) 
 		return "", false // a run on this node: handled here
 	}
 	p, err := s.presByCode(ctx, code)
-	if err != nil && len(code) == 12 && s.cfg.Live.CodeLength <= 10 {
+	if err != nil {
+		// A code the presentation gave up (quarantine): route its
+		// participants to the owner, which checks their tokens. Not
+		// cached.
+		if id, herr := s.store.HeldCodeOwner(ctx, code, s.cfg.Live.CodeQuarantine); herr == nil {
+			return id, false
+		}
+	}
+	if err != nil && len(code) == 12 {
 		// A rehearsal code starts with the real presentation's code: route
-		// it to that presentation's owner, which runs the rehearsal.
-		p, err = s.presByCode(ctx, code[:s.cfg.Live.CodeLength])
-		run = true
+		// it to that presentation's owner, which runs the rehearsal. Codes
+		// chosen by presenters have 4-12 characters, so try each prefix
+		// that leaves room for random digits, longest first.
+		for n := 10; n >= 4 && err != nil; n-- {
+			p, err = s.presByCode(ctx, code[:n])
+		}
+		run = err == nil
 	}
 	if err != nil {
 		return "", false

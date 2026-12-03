@@ -142,6 +142,13 @@ live:
   max_participants: 10000
   # Digits in the join code.
   code_length: 6
+  # Presenters may choose their own join code (4-12 letters A-Z or digits).
+  custom_codes: true
+  # Codes nobody may choose, on top of the built-in list (e.g. your name).
+  reserved_codes: []
+  # A code given up stays blocked for others (and keeps working for the
+  # participants who joined with it) for this long.
+  code_quarantine: 24h
   heartbeat_interval: 20s
   # How often presenter state is saved (answers are written in batches).
   persist_interval: 2s

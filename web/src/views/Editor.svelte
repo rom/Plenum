@@ -28,6 +28,7 @@
   import QuestionEditor from '../components/QuestionEditor.svelte';
   import VideoEditor from '../components/VideoEditor.svelte';
   import ParticipantAccessEditor from '../components/ParticipantAccessEditor.svelte';
+  import JoinSettingsEditor from '../components/JoinSettingsEditor.svelte';
   import { isSelfPaced, pruneBranches } from '../lib/branching';
   import { fromLocalInput, toLocalInput } from '../lib/qa';
   import { aiStatus } from '../lib/ai';
@@ -1040,6 +1041,7 @@
             </label>
             <label class="check"><input type="checkbox" checked={pres.settings.nicknames} onchange={(e) => setSetting('nicknames', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.nicknames')}</label>
             {#if pres.settings.teams?.enabled || pres.slides.some((x) => x.type === 'quiz')}<TeamsEditor settings={pres.settings} {changed} />{/if}
+            <JoinSettingsEditor settings={pres.settings} changed={() => changed('settings')} code={pres.code} presId={pres.id} canPresent={!!perms?.actions.present && !readonly} oncode={(c) => pres && (pres.code = c)} />
             <ParticipantAccessEditor settings={pres.settings} changed={() => changed('settings')} />
             <label class="field"><span>{t('editor.profanity')}</span>
               <select value={pres.settings.profanity || 'inherit'} onchange={(e) => setSetting('profanity', (e.currentTarget as HTMLSelectElement).value)}>

@@ -375,6 +375,27 @@ async function main() {
       await check(page, 'presenter: embed link dialog');
       await page.locator('dialog[open] button[aria-label="Close"]').first().click();
       await page.waitForSelector('dialog[open]', { state: 'detached' });
+      // Session code: the change-code dialog (with a validation error) and
+      // the big-screen join QR, in the console preview and on the screen.
+      await page.locator('header button', { hasText: 'Change code' }).click();
+      await page.waitForSelector('dialog[open] input.codein');
+      await check(page, 'presenter: change code dialog');
+      await page.fill('dialog[open] input.codein', 'A1');
+      await page.locator('dialog[open] button[type=submit]').click();
+      await page.waitForSelector('dialog[open] #jc-err');
+      await check(page, 'presenter: change code dialog (error)');
+      await page.locator('dialog[open] button[aria-label="Close"]').first().click();
+      await page.waitForSelector('dialog[open]', { state: 'detached' });
+      await page.locator('header button', { hasText: 'Show QR' }).click();
+      await page.waitForSelector('.stage-box .qr-overlay');
+      await check(page, 'presenter: join QR shown', { settle: 600 });
+      const qrScreen = await op.newPage();
+      await qrScreen.goto(srv.url + '/screen/' + pres.id);
+      await qrScreen.waitForSelector('.qr-overlay img');
+      await check(qrScreen, 'screen: join QR overlay', { settle: 600 });
+      await qrScreen.close();
+      await page.locator('header button', { hasText: 'Show QR' }).click();
+      await page.waitForSelector('.stage-box .qr-overlay', { state: 'detached' });
       const embed = await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/embed`, {});
       const framed = await op.newPage();
       await framed.goto(embed.url);
@@ -570,6 +591,11 @@ async function main() {
       await remote.locator('button', { hasText: 'Ask follow-up' }).click();
       await remote.waitForSelector('dialog[open] form.fu');
       await check(remote, 'phone remote: ask follow-up dialog');
+      await remote.locator('dialog[open] button[aria-label="Close"]').first().click();
+      await remote.waitForSelector('dialog[open]', { state: 'detached' });
+      await remote.locator('button', { hasText: 'Show join QR here' }).click();
+      await remote.waitForSelector('#phone-qr img');
+      await check(remote, 'phone remote: join QR on the phone');
       await remote.close();
 
       // Q&A moderation: a label, an assignment, a public answer and a private
@@ -941,6 +967,30 @@ async function main() {
       await check(examPhone, 'participant: sign-in required (exam mode)');
       await examCtx.close();
       await api(op, srv.url, 'DELETE', `/api/v1/presentations/${exam.id}`);
+      // QR-only joining: the screen before and after the start, joining
+      // through the QR link, and a dead link.
+      const qrp = await api(op, srv.url, 'POST', '/api/v1/presentations/import', { ...deck(media.url, clip.url), settings: { join_qr_only: true, show_join_bar: true } });
+      const qrScr = await op.newPage();
+      await qrScr.goto(srv.url + '/screen/' + qrp.id);
+      await qrScr.waitForSelector('.hero-qr img');
+      await check(qrScr, 'screen: QR-only (starting soon)', { settle: 600 });
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${qrp.id}/live`, { action: 'start' });
+      await qrScr.waitForSelector('.joinbar.qronly img');
+      await check(qrScr, 'screen: QR-only join bar', { settle: 600 });
+      await qrScr.close();
+      const qrInfo = await api(op, srv.url, 'GET', `/api/v1/presentations/${qrp.id}/join`);
+      const qrCtx = await browser.newContext({ ...ctxOpts, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+      const qrPhone = await qrCtx.newPage();
+      await qrPhone.goto(srv.url + '/q#zzzzzzzzzzzzzzzz');
+      await qrPhone.waitForSelector('main h1');
+      await check(qrPhone, 'QR join: invalid link');
+      await qrPhone.goto(qrInfo.qr_url);
+      await qrPhone.waitForURL(/\/j\//);
+      await qrPhone.waitForSelector('main');
+      await check(qrPhone, 'participant: joined via QR link', { settle: 1000 });
+      await qrCtx.close();
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${qrp.id}/live`, { action: 'stop' });
+      await api(op, srv.url, 'DELETE', `/api/v1/presentations/${qrp.id}`);
       // Compliance tabs (legal holds, trash, approvals, audit integrity).
       const tabs = page.locator('[role=tab]');
       for (let i = 3; i < (await tabs.count()); i++) {

@@ -113,6 +113,8 @@
       active={frame.state.active}
       respondents={frame.slide ? (frame.respondents[frame.slide.id] ?? 0) : 0}
       title={frame.title}
+      join={frame.join}
+      showQR={!!frame.state.join_qr}
     />
   {/if}
 </main>

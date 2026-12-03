@@ -29,6 +29,8 @@ func (s *Server) routes() http.Handler {
 
 	// Participants: no login, ever.
 	mux.HandleFunc("POST /api/v1/join", s.handleJoin)
+	mux.HandleFunc("POST /api/v1/join/qr", s.handleJoinQR)
+	mux.HandleFunc("POST /api/v1/qr", s.handleQRImage)
 	mux.HandleFunc("GET /api/v1/live/{code}/stream", s.withParticipantSource(s.handleParticipantStream))
 	mux.HandleFunc("GET /api/v1/live/{code}/state", s.withParticipant(s.handleState))
 	mux.HandleFunc("GET /api/v1/live/{code}/me", s.withParticipant(s.handleMine))
@@ -136,6 +138,10 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/v1/presentations/{id}/remote", full(s.handleRemoteCreate))
 	mux.HandleFunc("DELETE /api/v1/presentations/{id}/remote", full(s.handleRemoteRevoke))
 	mux.HandleFunc("POST /api/v1/presentations/{id}/embed", full(s.handleEmbedCreate))
+	// Join code and QR join link (present access, see joincode.go).
+	mux.HandleFunc("GET /api/v1/presentations/{id}/join", full(s.handleJoinInfo))
+	mux.HandleFunc("PUT /api/v1/presentations/{id}/join/code", full(s.handleSetCode))
+	mux.HandleFunc("POST /api/v1/presentations/{id}/join/qr", full(s.handleRotateQR))
 	mux.HandleFunc("DELETE /api/v1/presentations/{id}/embed", full(s.handleEmbedRevoke))
 	mux.HandleFunc("GET /api/v1/presentations/{id}/result-links", full(s.handleListResultShares))
 	mux.HandleFunc("POST /api/v1/presentations/{id}/result-links", full(s.handleCreateResultShare))
@@ -317,12 +323,17 @@ func (s *Server) routes() http.Handler {
 // cached forever; every other path falls back to index.html so client side
 // routes (/j/123456, /present/...) work on reload.
 func (s *Server) handleStatic(w http.ResponseWriter, r *http.Request) {
+	name := strings.TrimPrefix(path.Clean("/"+r.URL.Path), "/")
+	if name == "q" {
+		// The QR join page carries its token in the fragment; never let
+		// the page's own requests or links tell anyone where it was.
+		w.Header().Set("Referrer-Policy", "no-referrer")
+	}
 	if s.web == nil {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		_, _ = w.Write([]byte("Plenum API is running. The web app was not built into this binary (run `make web`)."))
 		return
 	}
-	name := strings.TrimPrefix(path.Clean("/"+r.URL.Path), "/")
 	if name == "" {
 		name = "index.html"
 	}

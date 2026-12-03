@@ -252,6 +252,7 @@ You need the right to edit the presentation *and* to present it (owner, co-owner
 | `Q` | Open the Q&A panel |
 | `T` | Start / pause the voting timer |
 | `C` | Projector mode on / off (high contrast on the big screen) |
+| `J` | Show / hide the full-screen join QR code on the big screen |
 | `+` / `-` | Larger / smaller text on the big screen (80–160 %) |
 | `?` | Show all shortcuts |
 
@@ -310,6 +311,24 @@ sequenceDiagram
 
 *The phone remote: slide controls, speaker notes and Q&A moderation on the presenter's phone.*
 
+### Session code and QR-only joining
+
+Every presentation has a **session code**. By default it is random (`live.code_length` digits), but you can choose your own, such as `BIOLOGY7` or `2026`, so it is easy to say out loud and to print on a handout.
+
+* **Where:** **Change code** next to the code in the presenter console header, or **Joining → Change code** on the editor's **Settings** tab. Owners, co-owners, editors and presenter roles may change it; viewers and pure Q&A moderators may not.
+* **Rules:** 4–12 letters (A–Z) or digits. Codes are not case-sensitive (`biology7` is `BIOLOGY7`) and spaces and dashes are ignored. A few words that would be confusing (`ADMIN`, `LOGIN`, `JOIN`, `PLENUM`, …, plus anything an administrator adds in `live.reserved_codes`) and anything offensive are refused.
+* **Unique on the whole server:** if the code is taken you get "already in use" and a few free variations to pick with one click. **Generate random code** draws a new random code.
+* **During a live session:** people who already joined stay connected. The old code stops letting new people in at once and stays reserved for your presentation for `live.code_quarantine` (24 hours by default), so nobody else can take it and catch latecomers; people who joined before can still reconnect with it in that time.
+* Code changes are rate-limited and written to the audit log (`presentation.code_change`, with old and new code).
+
+**QR-only joining.** Tick **Join only via QR code or link** in **Settings → Joining** when the code must not be shared further (an exam, a closed workshop, a hybrid meeting where the code would leak into the chat). Then:
+
+* The big screen shows a large QR code and the short link (for example `live.example.org/q#k3m9…`) instead of the code. The link contains a long random token instead of the code; typing the code on the join page does not work (people see the same "no session with that code" as for any wrong code).
+* **New QR link** in the change-code dialog makes a new token: the old QR code and link stop working for anyone who has not joined yet. Tick **New QR link for every session** to get a new one automatically each time you start a new session (**Start new session** in the analytics).
+* Names, [exam mode](#exam-mode-participant-sign-in) and participant limits work as usual. The token never reaches server logs (it is after `#`) and the phone removes it from the address bar right away.
+
+**Show QR (`J`).** **Show QR** in the console header (or `J` in the console and on the big screen) puts a full-screen QR code over the big screen, so people at the back can scan it; press again to hide it. It works with codes too (it then shows the code's QR code and the code). On the **phone remote**, **Show QR** does the same, and **Show join QR here** shows the QR code on your phone, to walk it over to someone.
+
 ---
 
 ## Rehearsal and demo mode
@@ -344,7 +363,7 @@ Who can use it: anyone who may present the presentation (owners, editors and peo
 
 ## Participating
 
-1. Scan the QR code, or open the address and type the code. `123 456` and `123-456` both work.
+1. Scan the QR code, or open the address and type the code. `123 456` and `123-456` both work, and codes with letters are not case-sensitive (tap **Code has letters** on a phone to get the full keyboard). In [QR-only](#session-code-and-qr-only-joining) presentations only the QR code or its link works.
 2. Answer with one tap.
 3. You see **"Your answer is saved"** with a green tick, and then **"Waiting for the next question"**. You never see an empty screen.
 
