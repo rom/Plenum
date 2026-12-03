@@ -8,7 +8,7 @@ package store
 // objective, difficulty, scope); their content (the slides) is versioned
 // in catalogue_versions. The organisation template gallery is the set of
 // approved organisation-scope items of kind "template" (see gallery.go);
-// migration 11 moved the old org_templates rows here.
+// migration 12 moved the old org_templates rows here.
 //
 // Search is portable and indexed: every item's words are folded to
 // [a-z0-9] terms in catalogue_terms (indexed by term), and a query word
@@ -34,6 +34,12 @@ import (
 
 // catalogueMigration adds the catalogue and moves the template gallery
 // into it.
+// reservedQAMigration holds slot 11 for the Q&A moderation migration that
+// is merged before the catalogue; it changes nothing on its own. It only
+// sets the schema version, so it must be replaced (not kept next to the
+// real Q&A migration) when the branches are merged.
+var reservedQAMigration = []string{`SELECT 1`}
+
 var catalogueMigration = []string{
 	`CREATE TABLE catalogue_items (
 		id {KEY} PRIMARY KEY,

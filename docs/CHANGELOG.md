@@ -167,10 +167,10 @@ Work towards v0.2. Items are added here as each pull request is merged.
   - per-question **statistics**: uses, answers, share correct, average time to answer (measured on the server), option distribution, discrimination index (top vs bottom 27 %) and flags (too easy, too hard, possibly ambiguous, low discrimination, small sample), aggregates only and withheld below `privacy.min_group_size`
   - **random questions** drawn from a quiz set or by tags and difficulty when a session starts, fixed and recorded per session; **shuffled question order** per participant in self-paced presentations
   - import and export as YAML or JSON (`plenum-catalogue` files, or one item per slide of any presentation), and CSV import with `tags`, `difficulty`, `topic` and `objective`
-  - new tables `catalogue_items`, `catalogue_versions`, `catalogue_terms`, `catalogue_usage`, `catalogue_draws` and `app_settings` (migration 11 for SQLite, PostgreSQL and MySQL/MariaDB)
+  - new tables `catalogue_items`, `catalogue_versions`, `catalogue_terms`, `catalogue_usage`, `catalogue_draws` and `app_settings` (migration 12 for SQLite, PostgreSQL and MySQL/MariaDB)
 
 ### Changed
-- **Organisation templates** (v0.7) are now content catalogue items (kind `template`, organisation scope, approved). Migration 11 moves the existing templates and drops `org_templates`; the gallery API and UI are unchanged.
+- **Organisation templates** (v0.7) are now content catalogue items (kind `template`, organisation scope, approved). Migration 12 moves the existing templates and drops `org_templates`; the gallery API and UI are unchanged.
 - **Framing** (v0.3): `server.frame_ancestors` now defaults to `'none'`. Only embed and integration pages can be framed, by `'self'` and the hosts in `integrations.frame_ancestors`. If you frame the whole app elsewhere, set `server.frame_ancestors` explicitly.
 - **Go version** (#4): Go 1.26.11 is now required. It fixes standard-library vulnerabilities in `net/http` and `crypto/x509` that the code reaches (GO-2026-6859, GO-2026-6809, GO-2026-6617 and others).
 - **Dependencies** (#7): `github.com/go-jose/go-jose/v4` updated (Dependabot).

@@ -252,7 +252,11 @@ var migrations = [][]string{
 	leasesMigration,
 	// Durable answer receipts: idempotency keys of stored answers.
 	answerKeysMigration,
-	// Content catalogue (migration 11): items, versions, search terms,
+	// Migration 11 is reserved for the Q&A moderation work (qa_replies,
+	// qa_labels, qa_question_labels), which merges before the catalogue.
+	// When merging, replace this placeholder with that migration.
+	reservedQAMigration,
+	// Content catalogue (migration 12): items, versions, search terms,
 	// provenance, random draws and runtime settings; moves org_templates.
 	catalogueMigration,
 }

@@ -234,7 +234,7 @@ sequenceDiagram
 
 ## Organisation template gallery
 
-Published templates are content catalogue items of kind `template`, scope `org` and status `approved` (migration 11 moved the old `org_templates` rows there and dropped the table); `store/gallery.go` is a view over them that keeps the gallery API unchanged. Publishing needs the `template.publish` permission and share access to the source; using a template goes through the normal `createPresentation` path, so a used template is an ordinary new presentation with a fresh code, revision 1 and no results, grants or participants. Images are copied by reference (`/media/<id>`); publish checks that they exist. `auth.Policy` layers configured grants (`rbac.grants`) on top of the fixed role table; only `template.publish` and `catalogue.review` are grantable.
+Published templates are content catalogue items of kind `template`, scope `org` and status `approved` (migration 12 moved the old `org_templates` rows there and dropped the table); `store/gallery.go` is a view over them that keeps the gallery API unchanged. Publishing needs the `template.publish` permission and share access to the source; using a template goes through the normal `createPresentation` path, so a used template is an ordinary new presentation with a fresh code, revision 1 and no results, grants or participants. Images are copied by reference (`/media/<id>`); publish checks that they exist. `auth.Policy` layers configured grants (`rbac.grants`) on top of the fixed role table; only `template.publish` and `catalogue.review` are grantable.
 
 ## Content catalogue
 
