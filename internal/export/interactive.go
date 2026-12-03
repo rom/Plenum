@@ -39,7 +39,7 @@ func describeInteractive(sl *model.Slide, a model.Answer) string {
 	case model.Matrix:
 		for _, o := range sl.Options {
 			if p, ok := a.Positions[o.ID]; ok {
-				out = append(out, fmt.Sprintf("%s: (%s, %s)", lb[o.ID], f1(p.X), f1(p.Y)))
+				out = append(out, fmt.Sprintf("%s: (%s, %s)", lb[o.ID], posText(p.X), posText(p.Y)))
 			}
 		}
 	case model.Pin:
@@ -100,7 +100,14 @@ func summaryInteractive(n string, sl *model.Slide, r *live.Results) ([][]string,
 		}
 	case len(r.Matrix) > 0:
 		for _, m := range r.Matrix {
-			rows = append(rows, row(m.Label, strconv.Itoa(m.Count), fmt.Sprintf("x %s, y %s", f1(m.X), f1(m.Y)), ""))
+			rows = append(rows, row(m.Label, strconv.Itoa(m.Count), fmt.Sprintf("x %s, y %s", posText(m.X), posText(m.Y)), ""))
+		}
+		if r.Plane != nil && len(sl.Quadrants) == 4 {
+			for i, q := range sl.Quadrants {
+				if i < len(r.Plane.Quadrants) {
+					rows = append(rows, row("Quadrant: "+q, strconv.Itoa(r.Plane.Quadrants[i]), "", ""))
+				}
+			}
 		}
 	case len(r.Fields) > 0:
 		for _, fr := range r.Fields {

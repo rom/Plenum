@@ -14,7 +14,6 @@ func items(n int) []Option {
 	return out
 }
 
-
 func TestExercise_NormalizeSlides(t *testing.T) {
 	qn := Slide{Type: QuadrantNotes, Title: "SWOT", Preset: "swot"}
 	if err := NormalizeSlideIn(&qn, 0, "sv"); err != nil {

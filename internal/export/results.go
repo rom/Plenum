@@ -37,6 +37,13 @@ func labels(opts []model.Option) map[string]string {
 }
 
 func describe(sl *model.Slide, a model.Answer) string {
+	return describeAnswer(sl, a) + confidenceSuffix(sl, a)
+}
+
+func describeAnswer(sl *model.Slide, a model.Answer) string {
+	if s, ok := describeExercise(sl, a); ok {
+		return s
+	}
 	if s, ok := describeQuestion(sl, a); ok {
 		return s
 	}
@@ -87,6 +94,10 @@ func Build(p *model.Presentation, res *store.Results, rounds map[string]int, cur
 			continue
 		}
 		t := string(sl.Type)
+		if rows, ok := summaryExercise(n, &sl, r); ok {
+			summary.Rows = append(summary.Rows, rows...)
+			continue
+		}
 		if rows, ok := summaryQuestion(n, &sl, r); ok {
 			summary.Rows = append(append(summary.Rows, rows...), quizInfoRows(n, &sl)...)
 			continue
@@ -123,6 +134,7 @@ func Build(p *model.Presentation, res *store.Results, rounds map[string]int, cur
 		default:
 			summary.Rows = append(summary.Rows, []string{n, t, sl.Title, "", strconv.Itoa(r.Respondents), "", ""})
 		}
+		summary.Rows = append(summary.Rows, confidenceRows(n, &sl, r)...)
 		summary.Rows = append(summary.Rows, quizInfoRows(n, &sl)...)
 	}
 
@@ -145,7 +157,7 @@ func Build(p *model.Presentation, res *store.Results, rounds map[string]int, cur
 				continue
 			}
 			texts.Rows = append(texts.Rows, []string{strconv.Itoa(i + 1), sl.Title, strconv.Itoa(e.Round),
-				pseudonym(p.ID, e.ParticipantID), e.Body, e.Status, ts(e.CreatedAt)})
+				pseudonym(p.ID, e.ParticipantID), entryText(sl, e), e.Status, ts(e.CreatedAt)})
 		}
 		votes := map[string]int{}
 		for _, v := range res.Votes {
