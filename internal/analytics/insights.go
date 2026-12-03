@@ -358,6 +358,22 @@ func pearson(xs, ys []float64) (float64, bool) {
 	return sxy / math.Sqrt(sxx*syy), true
 }
 
+// qaQuestions selects the Q&A questions that Q&A analytics count: those
+// asked within [from, to). It reads only existing fields of qa_questions.
+// This is the single place to adjust when questions gain fields that
+// change what counts, for example excluding merged duplicates (a non-null
+// merged_into) so that a duplicate and its primary count once; votes are
+// counted only for the questions returned here.
+func qaQuestions(res *store.Results, from, to int64) []store.Question {
+	var qs []store.Question
+	for _, q := range res.Questions {
+		if inWindow(q.CreatedAt, from, to) {
+			qs = append(qs, q)
+		}
+	}
+	return qs
+}
+
 // qaStats summarises the Q&A questions asked during the session window.
 func (ix *Index) qaStats(res *store.Results, from, to, step int64, tl []TimelinePoint) QAStats {
 	st := QAStats{Top: []QATopQ{}, PerBucket: []QAPoint{}}
@@ -365,13 +381,9 @@ func (ix *Index) qaStats(res *store.Results, from, to, step int64, tl []Timeline
 	voters := map[string]bool{}
 	in := map[string]bool{}
 	askers := map[string]bool{}
-	var qs []store.Question
-	for _, q := range res.Questions {
-		if !inWindow(q.CreatedAt, from, to) {
-			continue
-		}
+	qs := qaQuestions(res, from, to)
+	for _, q := range qs {
 		in[q.ID] = true
-		qs = append(qs, q)
 		askers[q.ParticipantID] = true
 		st.Questions++
 		switch q.Status {

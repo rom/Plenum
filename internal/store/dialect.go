@@ -252,6 +252,12 @@ var migrations = [][]string{
 	leasesMigration,
 	// Durable answer receipts: idempotency keys of stored answers.
 	answerKeysMigration,
-	// Saved report definitions and usage indexes (migration 11).
+	// Migrations 11 (Q&A moderation) and 12 (catalogue) are developed on
+	// other branches; these empty placeholders keep the numbering so that
+	// the reports migration is 13. Replace them with the real migrations
+	// when those branches are merged.
+	{},
+	{},
+	// Saved report definitions and usage indexes (migration 13).
 	reportsMigration,
 }
