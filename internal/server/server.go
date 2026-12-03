@@ -395,6 +395,15 @@ func (s *Server) registerCollectors() {
 		emit("plenum_live_write_queue_depth", "Pending database writes.", "gauge", float64(st.QueueDepth))
 		emit("plenum_live_writes_total", "Persisted writes.", "counter", float64(st.WritesOK))
 		emit("plenum_live_writes_failed_total", "Failed writes.", "counter", float64(st.WritesFailed))
+		emit("plenum_live_write_transactions_total", "Write batches (transactions) attempted.", "counter", float64(st.Commits))
+		for _, m := range []live.Durability{live.DurabilityDurable, live.DurabilityFast} {
+			v := 0.0
+			if st.Durability == m {
+				v = 1
+			}
+			emit("plenum_answer_durability_mode", "Server-wide answer receipt mode (1 for the active one; see live.durability).", "gauge", v, "mode", string(m))
+		}
+		emit("plenum_live_durable_sessions", "Loaded sessions whose answer receipts wait for the database commit.", "gauge", float64(st.DurableSessions))
 		db := s.store.Stats()
 		emit("plenum_db_open_connections", "Open DB connections.", "gauge", float64(db.OpenConnections))
 		emit("plenum_db_in_use_connections", "DB connections in use.", "gauge", float64(db.InUse))

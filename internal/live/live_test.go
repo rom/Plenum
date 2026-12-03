@@ -94,7 +94,15 @@ func (f *fakeStore) Apply(_ context.Context, ops []store.Op) error {
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.ops = append(f.ops, ops...)
+	for _, op := range ops {
+		// Answers with an idempotency key are written as one atomic unit:
+		// record its parts so tests can look for the answer ops.
+		if a, ok := op.(store.Atomic); ok {
+			f.ops = append(f.ops, a...)
+			continue
+		}
+		f.ops = append(f.ops, op)
+	}
 	return f.applyErr
 }
 
@@ -1392,7 +1400,7 @@ func TestWriter_BatchingAndFailure(t *testing.T) {
 			return errors.New("db down")
 		}
 		return nil
-	}, 5000, time.Hour, 100, quiet)
+	}, 5000, time.Hour, time.Millisecond, 100, quiet)
 	for i := 0; i < 250; i++ {
 		if !w.enqueue(store.PutParticipant{}) {
 			t.Fatal("enqueue failed")
@@ -1428,7 +1436,7 @@ func TestWriter_BatchingAndFailure(t *testing.T) {
 
 func TestWriter_TickerFlush(t *testing.T) {
 	done := make(chan struct{}, 1)
-	w := newWriter(func(context.Context, []store.Op) error { done <- struct{}{}; return nil }, 10, 5*time.Millisecond, 1000, quiet)
+	w := newWriter(func(context.Context, []store.Op) error { done <- struct{}{}; return nil }, 10, 5*time.Millisecond, time.Millisecond, 1000, quiet)
 	defer w.close()
 	w.enqueue(store.PutParticipant{})
 	select {
@@ -1440,7 +1448,7 @@ func TestWriter_TickerFlush(t *testing.T) {
 
 func TestWriter_CloseFlushesPending(t *testing.T) {
 	var n atomic.Int32
-	w := newWriter(func(_ context.Context, ops []store.Op) error { n.Add(int32(len(ops))); return nil }, 10, time.Hour, 1000, quiet)
+	w := newWriter(func(_ context.Context, ops []store.Op) error { n.Add(int32(len(ops))); return nil }, 10, time.Hour, time.Millisecond, 1000, quiet)
 	w.enqueue(store.PutParticipant{})
 	w.enqueue(store.PutParticipant{})
 	w.close()

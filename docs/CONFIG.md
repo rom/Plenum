@@ -235,9 +235,19 @@ auth:
 | `code_length` | int | `6` | 4–12 digits. The first digit is never 0. |
 | `heartbeat_interval` | duration | `20s` | > 0. A `ping` frame keeps proxies from closing idle streams. |
 | `persist_interval` | duration | `2s` | > 0. How often presenter state is saved. The answer write queue flushes every `min(persist_interval, 500ms)`. |
+| `durability` | string | `durable` | `durable` or `fast`. The answer receipt mode, see below. |
+| `commit_delay` | duration | `10ms` | 0–500 ms. Durable mode: how long the writer waits for more answers before it commits a group. `0` commits at once. |
+| `commit_timeout` | duration | `5s` | 100 ms – 30 s, and shorter than `server.write_timeout`. Durable mode: how long an answer request waits for its commit before it answers `202` (accepted, not yet saved). |
 | `idle_unload_after` | duration | `6h` | > 0. Sessions with no subscribers are unloaded from memory after this long. |
 | `max_open_text_per_slide` | int | `5000` | ≥ 1. Total word-cloud and open-text entries per slide and round. |
 | `max_questions_per_session` | int | `2000` | ≥ 1. Q&A questions per presentation. |
+
+**Answer receipts (`durability`).**
+
+* `durable` (default): a phone shows **saved** (with the green tick) only after the answer is committed to the database. Answers that arrive together are committed together (group commit, at most `commit_delay` apart), so the cost is latency, not throughput: in the bundled load test the median answer took about 10–14 ms instead of under 1 ms. SQLite then runs with `synchronous=FULL`, so saved answers also survive a power cut. PostgreSQL and MySQL/MariaDB are durable at commit with their default settings (`synchronous_commit=on`, `innodb_flush_log_at_trx_commit=1`); if you relax those, a power cut can lose saved answers.
+* `fast`: a phone shows **sent** as soon as the server has the answer in memory, and never *saved*. If the process crashes, answers from the last write interval (`min(persist_interval, 500ms)`) can be lost. Use it only for informal polls where speed matters more.
+
+Exam mode (`participant_access: sso`) and presentations with **Confirm answers only once they are saved** (`settings.durable_answers`) always use `durable`. The mode is shown in the admin overview and in `/metrics` (`plenum_answer_durability_mode`, `plenum_answer_commit_wait_seconds`, `plenum_answer_receipts_total{state}`). In a cluster the receipt comes from the node that owns the session and is passed back through the proxying node unchanged.
 
 ## `rate_limit`
 

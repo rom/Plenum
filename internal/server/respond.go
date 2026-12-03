@@ -61,6 +61,8 @@ func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
 		errors.Is(err, live.ErrTimeUp), errors.Is(err, live.ErrAlreadyAnswered), errors.Is(err, live.ErrLimit),
 		errors.Is(err, live.ErrQADisabled):
 		writeErr(w, http.StatusConflict, errCode(err), err.Error())
+	case errors.Is(err, live.ErrSuperseded):
+		writeErr(w, http.StatusConflict, "superseded", err.Error())
 	case errors.Is(err, live.ErrRejected):
 		writeErr(w, http.StatusUnprocessableEntity, "rejected", err.Error())
 	case errors.Is(err, live.ErrBadAction):

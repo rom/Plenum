@@ -19,13 +19,13 @@ Where Mentimeter will remain stronger: polish across many question types, integr
 
 | Principle | How Plenum implements it |
 |---|---|
-| **Vote in under ten seconds** | Scan the QR code → the answer screen opens directly (`/j/<code>`) → one tap → "Your vote is registered". There is no name prompt (nicknames are optional and only offered for quizzes) and no cookie wall. The code tolerates `123 456` and `123-456`. |
+| **Vote in under ten seconds** | Scan the QR code → the answer screen opens directly (`/j/<code>`) → one tap → "Your answer is saved" (only after the database commit; "Sent" or "Waiting for connection" before that). There is no name prompt (nicknames are optional and only offered for quizzes) and no cookie wall. The code tolerates `123 456` and `123-456`. |
 | **One thing per screen, big tap targets** | The participant view shows only the current question. Options are full-width buttons at least 56 px high. In self-paced surveys, questions come one at a time with clear progress. |
 | **Readable from the back row** | The big screen uses very large type (the question at roughly 5 % of viewport height), high-contrast themes, few words, a join bar with a large code and QR code, and no chrome. Test on a real projector: projectors wash out mid-tones, so the `contrast` and `midnight` themes are recommended in bright rooms. |
 | **Results that feel alive** | Bars grow with spring easing. The word cloud grows: new words fade and scale in, and existing words resize smoothly without jumping. Counters tick. Reactions float up. The 250 ms server pacing keeps animation fluid instead of jittery. |
 | **The presenter feels in control** | A separate presenter console shows exactly what participants see, the next slide, notes, response counts and who is online. Keyboard shortcuts work. Results stay hidden until you choose to show them, and you can lock voting and reset. |
 | **Fast editing** | A new presentation opens with a starter question. Pressing Enter adds an option. The preview updates live and saves automatically. There are templates and an importer from slides. Good defaults matter more than many settings. |
-| **Confirmation instead of uncertainty** | "Your vote is registered", "Waiting for the next question", "Waiting for the presenter", "Reconnecting…" (with the vote kept), and "Sent — waiting for approval" when moderation is on. Never an empty screen. |
+| **Confirmation instead of uncertainty** | "Your answer is saved", "Waiting for connection", "Waiting for the next question", "Waiting for the presenter", "Reconnecting…" (with the vote kept), and "Sent — waiting for approval" when moderation is on. Never an empty screen. |
 | **Never a login for participants** | This is a hard rule enforced by the API design: participant endpoints have no authentication beyond the anonymous signed token. |
 
 ## Visual language

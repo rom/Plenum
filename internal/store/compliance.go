@@ -287,6 +287,7 @@ func (s *Store) purgeWhere(ctx context.Context, cutoff int64, cond func(col stri
 	}
 	stmts := []string{
 		`DELETE FROM responses WHERE created_at<? AND ` + c,
+		`DELETE FROM answer_keys WHERE created_at<? AND ` + c,
 		`DELETE FROM text_entries WHERE created_at<? AND ` + c,
 		votes,
 		`DELETE FROM qa_questions WHERE created_at<? AND ` + c,

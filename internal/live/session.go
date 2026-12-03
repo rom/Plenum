@@ -80,6 +80,7 @@ type participant struct {
 	nickname string
 	joined   int64
 	lastSeen int64
+	keys     []*keyRec // recent answer keys (durable.go)
 }
 
 type question struct {
@@ -189,6 +190,7 @@ func (s *Session) restore(r *store.Results) {
 	for _, p := range r.Participants {
 		s.participants[p.ID] = &participant{nickname: p.Nickname, joined: p.CreatedAt}
 	}
+	s.catchUpRounds(r)
 	for i := range r.Responses {
 		resp := r.Responses[i]
 		if resp.Round != s.state.Rounds[resp.SlideID] {
@@ -212,7 +214,30 @@ func (s *Session) restore(r *store.Results) {
 			q.votes[v.ParticipantID] = true
 		}
 	}
+	s.restoreKeys(r.Keys)
 	s.restoreTeams()
+}
+
+// catchUpRounds repairs a presenter state that is older than the stored
+// answers. State is saved every persist_interval, answers on their own
+// schedule (at once in durable mode), so after a crash an answer can be
+// stored in a round that the saved state does not know yet ("reset
+// results" just before the crash). Rounds only grow, so a stored answer in
+// a later round proves the reset happened: adopt it, so saved answers are
+// never hidden.
+func (s *Session) catchUpRounds(r *store.Results) {
+	seen := func(slide string, round int) {
+		if round > s.state.Rounds[slide] {
+			s.state.Rounds[slide] = round
+			s.stateDirty = true
+		}
+	}
+	for _, x := range r.Responses {
+		seen(x.SlideID, x.Round)
+	}
+	for _, e := range r.Entries {
+		seen(e.SlideID, e.Round)
+	}
 }
 
 // data returns the slide data for the current round, creating it. Caller

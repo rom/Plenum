@@ -126,7 +126,7 @@ sequenceDiagram
   A->>S: Join with the code or QR code
   S-->>A: Current question
   A->>S: Answer
-  S-->>A: "Your vote is registered"
+  S-->>A: "Your answer is saved" (once it is in the database)
   S-->>P: Live results and response count
   S-->>B: Live results (unless hidden)
   P->>S: Next, lock voting or reveal
@@ -283,7 +283,7 @@ sequenceDiagram
 
 1. Scan the QR code, or open the address and type the code. `123 456` and `123-456` both work.
 2. Answer with one tap.
-3. You see **"Your vote is registered"**, and then **"Waiting for the next question"**. You never see an empty screen.
+3. You see **"Your answer is saved"** with a green tick, and then **"Waiting for the next question"**. You never see an empty screen.
 
 <p>
 <img src="screenshots/usage/phone-join.png" width="240" alt="The join page on a phone: Join a live session, no app, no account, just the code on the screen; a large code field with a six-digit code typed in, and a Join button.">
@@ -298,25 +298,29 @@ Participant details:
 * **Anonymity:** participants are anonymous by default (presentations in [exam mode](#exam-mode-participant-sign-in) ask you to sign in first and then use a pseudonym). A random identifier is stored in the browser so that a reload or a flaky connection does not lose your vote, and so you cannot vote twice.
 * **Changing your answer:** you can change multiple-choice, image choice, scale, ranking, points, number, slider, matrix, pin and form answers until the presenter locks voting (number guesses and sliders with a target also close when the answer is revealed). Quiz answers are final.
 * **Bad connections:** on poor Wi-Fi the page reconnects automatically, and **no answer is lost**. Every answer, question, upvote and nickname is first saved on the phone (in the browser's IndexedDB) and then sent.
-
-  In short: the phone saves each answer first and then sends it. Without a connection it keeps the answer and tries again until the server confirms or refuses it. The server recognises a resent answer by its key, so nothing is counted twice.
+  In short: the phone stores each answer first and then sends it. Without a connection it keeps the answer and tries again until the server confirms it is saved or refuses it. The server recognises a resent answer by its key, so nothing is counted twice.
 
   ```mermaid
   flowchart TD
     accTitle: Answering on an unreliable connection
-    accDescr: An answer is saved on the phone, then sent. If sending fails it is retried later. If the server accepts it the phone shows Your vote is registered; if the server refuses it the phone says why and drops it.
-    A["Tap an answer"] --> B["Saved on the phone"]
+    accDescr: An answer is stored on the phone, then sent. If sending fails it is retried later. When the server has it the phone shows Sent; when the database has stored it the phone shows Your answer is saved. If the server refuses it the phone says why and drops it.
+    A["Tap an answer"] --> B["Stored on the phone"]
     B --> C{"Online?"}
-    C -- No --> W["Saved on your phone: retry when back online, on reload or wake-up, and every 1–30 s"]
+    C -- No --> W["Waiting for connection: retry when back online, on reload or wake-up, and every 1–30 s"]
     W --> C
     C -- Yes --> D["Send with an idempotency key"]
     D --> E{"Server reply"}
-    E -- "Accepted or already counted" --> OK["Your vote is registered"]
+    E -- "Accepted, not yet stored" --> S["Sent: ask again until saved"]
+    S --> D
+    E -- "Stored in the database, or already counted" --> OK["Your answer is saved"]
     E -- "No network or server busy" --> W
     E -- "Refused: voting closed, moved on, time up" --> X["Short message, answer dropped"]
   ```
 
-  * While an answer waits, the phone shows **"Saved on your phone"** and "It will be sent when you're back online". A small counter next to the connection indicator shows how many answers are waiting. When the server confirms, the screen changes to **"Your vote is registered"**.
+  * The phone shows one of three states for each answer, and a screen reader announces each change:
+    * **Waiting for connection**: the answer is stored on this phone and will be sent automatically. A small counter next to the connection indicator shows how many answers are waiting.
+    * **Sent**: the server has the answer and is saving it. On servers set to fast receipts this is the last state: the server has the answer, but it is not confirmed as stored.
+    * **Your answer is saved** (green tick): the answer is stored in the database. Only this state has the green tick. The phone keeps an answer until it is saved, and asks again if the server is slow.
   * Saved answers are sent in order as soon as the connection returns, when the page is opened or reloaded, when the phone wakes up, and otherwise with growing pauses (1 s up to 30 s). Closing the tab or restarting the phone does not lose them: they are sent the next time the page is opened.
   * The server recognises a resent answer, so a word-cloud entry or a question is never counted twice.
   * An answer that can no longer be accepted is discarded with a short message such as "Your answer was not sent: the question is no longer open." This happens when the presenter has moved on, locked voting or stopped the presentation, when the quiz time ran out, or when the answer was rejected. Saved answers older than 12 hours are discarded too.
@@ -1051,6 +1055,8 @@ By default nobody needs an account to take part. For an exam or a binding vote w
 1. In the editor, under **Who can take part**, choose **Only people who sign in with the organisation's account (exam mode)**.
 2. Optionally list **allowed e-mail domains** (for example `elev.school.se`) and/or **identity provider groups** (one per line, for example a class group ID). If you set both, both must match.
 3. Participants scan the QR code as usual. The join page tells them why they must sign in, what is shared and what is not stored, and offers **Continue with …**. After signing in they come back to the presentation and answer as usual.
+
+Exam mode always uses durable receipts: a participant sees **"Your answer is saved"** only after the answer is stored in the database, even if the server is set to fast receipts. For a binding vote without sign-in, tick **Confirm answers only once they are saved** under **Who can take part**. If you run the server yourself, keep `live.durability: durable` (the default) and, for PostgreSQL or MySQL, the default commit settings; see [CONFIG.md](CONFIG.md#live).
 
 Plenum stores neither their name nor their e-mail address, only a pseudonym that is the same for one person in this presentation and different in every other one. Signing in on another phone continues the same answers. Results and exports look like any other poll. People outside the allowed domains or groups see "Your account is not allowed to take part". Switching back to **Anyone with the code** removes all restrictions. See [SECURITY.md](SECURITY.md#exam-mode-participant-sign-in) for the privacy details to put in your record of processing.
 
