@@ -9,7 +9,7 @@
   import { LiveStream, realtimeOptions } from '../lib/sse';
   import type { PresenterFrame } from '../lib/types';
   import { app } from '../state/app.svelte';
-  import { t } from '../state/i18n.svelte';
+  import { audienceLang, audienceT, provideAudience } from '../state/audience.svelte';
   import SlideStage from '../components/SlideStage.svelte';
   import ZoomControls from '../components/ZoomControls.svelte';
 
@@ -38,6 +38,11 @@
   if (location.hash) history.replaceState(null, '', location.pathname);
 
   let frame = $state<PresenterFrame | null>(null);
+  // An embed is seen by the audience: all of it, zoom buttons included, is
+  // in the presentation's language.
+  provideAudience(() => frame?.settings.language);
+  const ta = audienceT();
+  const audience = audienceLang();
   let invalid = $state(!token);
   const headers = () => ({ 'X-Embed-Token': token ?? '' });
 
@@ -109,19 +114,20 @@
 <main
   id="main"
   class="embed-root"
+  lang={audience()}
   ondblclick={fullscreen}
   data-ps=""
   data-projector={frame?.settings.projector_mode ? '' : undefined}
   style={scaleStyle(zoom)}
-  aria-label={frame?.title ?? t('embed.title')}
+  aria-label={frame?.title ?? ta('embed.title')}
 >
   {#if invalid}
     <div class="msg">
-      <h1>{t('embed.invalidTitle')}</h1>
-      <p>{t('embed.invalid')}</p>
+      <h1>{ta('embed.invalidTitle')}</h1>
+      <p>{ta('embed.invalid')}</p>
     </div>
   {:else if !frame}
-    <div class="msg" aria-busy="true"><span class="spinner"></span><span class="sr-only">{t('common.loading')}</span></div>
+    <div class="msg" aria-busy="true"><span class="spinner"></span><span class="sr-only">{ta('common.loading')}</span></div>
   {:else}
     <SlideStage
       slide={frame.slide}
@@ -147,11 +153,11 @@
         {zoom}
         min={SCALE_MIN}
         max={SCALE_MAX}
-        label={t('projector.zoomControls')}
-        inLabel={t('projector.bigger')}
-        outLabel={t('projector.smaller')}
-        resetLabel={t('projector.resetHere')}
-        nowLabel={t('projector.zoomNow', { zoom })}
+        label={ta('projector.zoomControls')}
+        inLabel={ta('projector.bigger')}
+        outLabel={ta('projector.smaller')}
+        resetLabel={ta('projector.resetHere')}
+        nowLabel={ta('projector.zoomNow', { zoom })}
         canReset={zc.isLocal(shared)}
         onstep={(d) => zc.step(shared, d)}
         onreset={() => zc.reset()}

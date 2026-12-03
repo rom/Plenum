@@ -1,7 +1,8 @@
 <script lang="ts">
   import type { Answer, Slide } from '../lib/types';
-  import { t } from '../state/i18n.svelte';
+  import { audienceT } from '../state/audience.svelte';
   import Icon from './Icon.svelte';
+  const ta = audienceT();
 
   // Correct-order quiz: move items up and down with buttons (keyboard and
   // touch). The items arrive shuffled by the server; moves are announced.
@@ -18,25 +19,25 @@
     const o = [...order];
     [o[i], o[j]] = [o[j], o[i]];
     order = o;
-    status = t('part.orderMoved', { item: label(o[j]), position: j + 1, total: o.length });
+    status = ta('part.orderMoved', { item: label(o[j]), position: j + 1, total: o.length });
     // Keep focus on the moved item's matching button.
     requestAnimationFrame(() => document.getElementById(`ord-${slide.id}-${j}-${d < 0 ? 'up' : 'down'}`)?.focus());
   }
 </script>
 
 <div class="order">
-  <p class="hint">{t('part.orderHint')}</p>
+  <p class="hint">{ta('part.orderHint')}</p>
   <ol>
     {#each order as id, i (id)}
       <li>
         <span class="n" aria-hidden="true">{i + 1}</span><span class="lbl">{label(id)}</span>
-        <button id="ord-{slide.id}-{i}-up" class="btn sm icon ghost" type="button" aria-label={t('part.rankMoveUp', { item: label(id) })} disabled={disabled || i === 0} onclick={() => moveItem(i, -1)}><Icon name="chevron-up" size={18} /></button>
-        <button id="ord-{slide.id}-{i}-down" class="btn sm icon ghost" type="button" aria-label={t('part.rankMoveDown', { item: label(id) })} disabled={disabled || i === order.length - 1} onclick={() => moveItem(i, 1)}><Icon name="chevron-down" size={18} /></button>
+        <button id="ord-{slide.id}-{i}-up" class="btn sm icon ghost" type="button" aria-label={ta('part.rankMoveUp', { item: label(id) })} disabled={disabled || i === 0} onclick={() => moveItem(i, -1)}><Icon name="chevron-up" size={18} /></button>
+        <button id="ord-{slide.id}-{i}-down" class="btn sm icon ghost" type="button" aria-label={ta('part.rankMoveDown', { item: label(id) })} disabled={disabled || i === order.length - 1} onclick={() => moveItem(i, 1)}><Icon name="chevron-down" size={18} /></button>
       </li>
     {/each}
   </ol>
   <p class="sr-only" aria-live="polite">{status}</p>
-  <button class="btn primary xl" type="button" disabled={order.length === 0 || busy || disabled} onclick={() => onsubmit({ order: [...order] })}>{busy ? t('part.sending') : t('part.submit')}</button>
+  <button class="btn primary xl" type="button" disabled={order.length === 0 || busy || disabled} onclick={() => onsubmit({ order: [...order] })}>{busy ? ta('part.sending') : ta('part.submit')}</button>
 </div>
 
 <style>

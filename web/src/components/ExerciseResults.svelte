@@ -2,10 +2,11 @@
   import type { EntryView, Results, Slide } from '../lib/types';
   import { scaleValues, scoreText } from '../lib/exercises';
   import { formatNumber } from '../lib/format';
-  import { t } from '../state/i18n.svelte';
+  import { audienceT } from '../state/audience.svelte';
   import ChoiceChart from './ChoiceChart.svelte';
   import NumberResults from './NumberResults.svelte';
   import OpenTextWall from './OpenTextWall.svelte';
+  const ta = audienceT();
 
   // Results of the exercise types: the quadrant board, prediction against
   // the actual answer with reflections, before/after shifts, best–worst
@@ -37,7 +38,7 @@
   <div class="board {size}" role="list" aria-label={slide.title}>
     {#each results.areas ?? [] as a (a.id)}
       {@const notes = entries.filter((e) => e.area === a.id)}
-      <section class="area" role="listitem" aria-label="{a.label}: {t('results.notesN', { count: a.count })}">
+      <section class="area" role="listitem" aria-label="{a.label}: {ta('results.notesN', { count: a.count })}">
         <h3><span>{a.label}</span><span class="cnt">{a.count}</span></h3>
         <ul>
           {#each notes.slice(0, max) as e (e.id)}
@@ -45,13 +46,13 @@
               <span class="body">{e.body}</span>
               {#if moderate}
                 <span class="mod">
-                  {#if e.status !== 'visible'}<button class="btn sm" onclick={() => moderate(e.id, 'visible')}>{t('results.approve')}</button>{/if}
-                  {#if e.status !== 'hidden'}<button class="btn sm ghost" onclick={() => moderate(e.id, 'hidden')}>{t('results.hide')}</button>{/if}
+                  {#if e.status !== 'visible'}<button class="btn sm" onclick={() => moderate(e.id, 'visible')}>{ta('results.approve')}</button>{/if}
+                  {#if e.status !== 'hidden'}<button class="btn sm ghost" onclick={() => moderate(e.id, 'hidden')}>{ta('results.hide')}</button>{/if}
                 </span>
               {/if}
             </li>
           {/each}
-          {#if notes.length > max}<li class="more">{t('results.moreNotes', { count: notes.length - max })}</li>{/if}
+          {#if notes.length > max}<li class="more">{ta('results.moreNotes', { count: notes.length - max })}</li>{/if}
         </ul>
       </section>
     {/each}
@@ -59,8 +60,8 @@
 {:else if slide.type === 'prediction' && pred}
   <div class="stack {size}">
     <p class="summary">
-      {t('results.predictions', { count: pred.count })}
-      {#if revealed && pred.right !== undefined} · <strong>{t('results.predictedRight', { count: pred.right, pct: pct(pred.count ? (100 * pred.right) / pred.count : 0) })}</strong>{/if}
+      {ta('results.predictions', { count: pred.count })}
+      {#if revealed && pred.right !== undefined} · <strong>{ta('results.predictedRight', { count: pred.right, pct: pct(pred.count ? (100 * pred.right) / pred.count : 0) })}</strong>{/if}
     </p>
     {#if pred.options}
       <ChoiceChart options={pred.options} chart="bars" {size} {lang} showCorrect={revealed} />
@@ -69,26 +70,26 @@
     {/if}
     {#if revealed && slide.explanation}<aside class="explanation">{slide.explanation}</aside>{/if}
     {#if revealed && size !== 'sm'}
-      <h3 class="sub">{t('results.reflections', { count: pred.reflections })}</h3>
+      <h3 class="sub">{ta('results.reflections', { count: pred.reflections })}</h3>
       <OpenTextWall {entries} layout="list" {size} {moderate} max={size === 'lg' ? 12 : 60} />
     {/if}
   </div>
 {:else if slide.type === 'before_after' && shift}
   <div class="stack {size}">
     <p class="summary">
-      <span class="phase" class:on={shift.phase === 'before'}>{t('results.before')}: {shift.before.count}</span>
-      <span class="phase" class:on={shift.phase === 'after'}>{t('results.after')}: {shift.after.count}</span>
-      <span>{t('results.paired', { count: shift.paired })}</span>
+      <span class="phase" class:on={shift.phase === 'before'}>{ta('results.before')}: {shift.before.count}</span>
+      <span class="phase" class:on={shift.phase === 'after'}>{ta('results.after')}: {shift.after.count}</span>
+      <span>{ta('results.paired', { count: shift.paired })}</span>
     </p>
     <table class="data ba">
       <caption class="sr-only">{slide.title}</caption>
-      <thead><tr><th scope="col">{t('results.answer')}</th><th scope="col">{t('results.before')}</th><th scope="col">{t('results.after')}</th></tr></thead>
+      <thead><tr><th scope="col">{ta('results.answer')}</th><th scope="col">{ta('results.before')}</th><th scope="col">{ta('results.after')}</th></tr></thead>
       <tbody>
         {#each phaseLabels as l, i (i)}
           {@const b = shift.before.counts[i] ?? 0}
           {@const a = shift.after.counts[i] ?? 0}
           <tr>
-            <th scope="row">{l}{#if slide.format === 'choice' && slide.correct?.includes(slide.options?.[i]?.id ?? '')} <span class="ok" aria-label={t('results.correct')}>✓</span>{/if}</th>
+            <th scope="row">{l}{#if slide.format === 'choice' && slide.correct?.includes(slide.options?.[i]?.id ?? '')} <span class="ok" aria-label={ta('results.correct')}>✓</span>{/if}</th>
             <td><span class="bar before" style:width="{(b / maxCount) * 100}%"></span><span class="v">{b}</span></td>
             <td><span class="bar after" style:width="{(a / maxCount) * 100}%"></span><span class="v">{a}</span></td>
           </tr>
@@ -96,20 +97,20 @@
       </tbody>
       {#if shift.before.mean !== undefined || shift.before.correct !== undefined}
         <tfoot>
-          {#if shift.before.mean !== undefined}<tr><th scope="row">{t('results.mean')}</th><td>{n1(shift.before.mean)}</td><td>{n1(shift.after.mean)}</td></tr>{/if}
-          {#if shift.before.correct !== undefined}<tr><th scope="row">{t('results.correct')}</th><td>{shift.before.correct}</td><td>{shift.after.correct ?? 0}</td></tr>{/if}
+          {#if shift.before.mean !== undefined}<tr><th scope="row">{ta('results.mean')}</th><td>{n1(shift.before.mean)}</td><td>{n1(shift.after.mean)}</td></tr>{/if}
+          {#if shift.before.correct !== undefined}<tr><th scope="row">{ta('results.correct')}</th><td>{shift.before.correct}</td><td>{shift.after.correct ?? 0}</td></tr>{/if}
         </tfoot>
       {/if}
     </table>
     {#if shift.suppressed}
-      <p class="note">{t('results.shiftHidden', { min: shift.min_group })}</p>
+      <p class="note">{ta('results.shiftHidden', { min: shift.min_group })}</p>
     {:else if shift.changed !== undefined}
       <ul class="shift">
-        {#if shift.mean_shift !== undefined}<li><strong>{(shift.mean_shift > 0 ? '+' : shift.mean_shift < 0 ? '−' : '±') + n1(Math.abs(shift.mean_shift))}</strong> {t('results.meanShift')}</li>{/if}
-        {#if shift.up !== undefined}<li><strong>{shift.up}</strong> {t(slide.format === 'choice' ? 'results.becameRight' : 'results.wentUp')}</li>{/if}
-        {#if shift.same !== undefined}<li><strong>{shift.same}</strong> {t('results.unchanged')}</li>{/if}
-        {#if shift.down !== undefined}<li><strong>{shift.down}</strong> {t(slide.format === 'choice' ? 'results.becameWrong' : 'results.wentDown')}</li>{/if}
-        <li><strong>{shift.changed}</strong> {t('results.changedAnswer')}</li>
+        {#if shift.mean_shift !== undefined}<li><strong>{(shift.mean_shift > 0 ? '+' : shift.mean_shift < 0 ? '−' : '±') + n1(Math.abs(shift.mean_shift))}</strong> {ta('results.meanShift')}</li>{/if}
+        {#if shift.up !== undefined}<li><strong>{shift.up}</strong> {ta(slide.format === 'choice' ? 'results.becameRight' : 'results.wentUp')}</li>{/if}
+        {#if shift.same !== undefined}<li><strong>{shift.same}</strong> {ta('results.unchanged')}</li>{/if}
+        {#if shift.down !== undefined}<li><strong>{shift.down}</strong> {ta(slide.format === 'choice' ? 'results.becameWrong' : 'results.wentDown')}</li>{/if}
+        <li><strong>{shift.changed}</strong> {ta('results.changedAnswer')}</li>
       </ul>
     {/if}
   </div>
@@ -121,15 +122,15 @@
         <span class="lbl">{#if r.image ?? o?.image}<img src={r.image ?? o?.image} alt="" />{/if}{r.label || r.alt}</span>
         <span class="div" aria-hidden="true"><span class="neg" style:width="{Math.max(0, -r.score) * 50}%"></span><span class="pos" style:width="{Math.max(0, r.score) * 50}%"></span></span>
         <span class="v">{scoreText(r.score, lang)}</span>
-        <span class="sr-only">{t('results.bwRow', { best: r.best, worst: r.worst, shown: r.shown })}</span>
+        <span class="sr-only">{ta('results.bwRow', { best: r.best, worst: r.worst, shown: r.shown })}</span>
       </li>
     {/each}
   </ol>
-  {#if size !== 'sm'}<p class="note">{t('results.bwHint')}</p>{/if}
+  {#if size !== 'sm'}<p class="note">{ta('results.bwHint')}</p>{/if}
 {:else if slide.type === 'pairwise' && results.pairwise}
   <table class="data rank-table {size}">
     <caption class="sr-only">{slide.title}</caption>
-    <thead><tr><th scope="col">#</th><th scope="col">{t('results.item')}</th><th scope="col">{t('results.strength')}</th><th scope="col" class="num">{t('results.winRate')}</th></tr></thead>
+    <thead><tr><th scope="col">#</th><th scope="col">{ta('results.item')}</th><th scope="col">{ta('results.strength')}</th><th scope="col" class="num">{ta('results.winRate')}</th></tr></thead>
     <tbody>
       {#each results.pairwise as r, i (r.id)}
         <tr>
@@ -141,7 +142,7 @@
       {/each}
     </tbody>
   </table>
-  {#if size !== 'sm'}<p class="note">{t('results.pairwiseHint')}</p>{/if}
+  {#if size !== 'sm'}<p class="note">{ta('results.pairwiseHint')}</p>{/if}
 {/if}
 
 <style>

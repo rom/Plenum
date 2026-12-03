@@ -2,7 +2,9 @@
   import { api } from '../lib/api';
   import { qrTokenFromHash } from '../lib/code';
   import { app, navigate, uiTheme } from '../state/app.svelte';
-  import { t } from '../state/i18n.svelte';
+  import { audienceT } from '../state/audience.svelte';
+  // The presentation is not known yet, so this is in the device's language.
+  const ta = audienceT();
 
   // /q#<token>: the link in a QR-only presentation's QR code. The token is
   // in the fragment, so it never reaches a server log or a Referer header;
@@ -22,7 +24,7 @@
   });
 
   $effect(() => {
-    document.title = `${invalid ? t('joincode.invalidTitle') : t('joincode.opening')} – ${app.info?.product_name ?? 'Plenum'}`;
+    document.title = `${invalid ? ta('joincode.invalidTitle') : ta('joincode.opening')} – ${app.info?.product_name ?? 'Plenum'}`;
   });
 </script>
 
@@ -30,14 +32,14 @@
   <main id="main" tabindex="-1">
     {#if invalid}
       <div class="card msg">
-        <h1>{t('joincode.invalidTitle')}</h1>
-        <p>{t('joincode.invalid')}</p>
-        <a class="btn primary" href="/">{t('joincode.goHome')}</a>
+        <h1>{ta('joincode.invalidTitle')}</h1>
+        <p>{ta('joincode.invalid')}</p>
+        <a class="btn primary" href="/">{ta('joincode.goHome')}</a>
       </div>
     {:else}
       <div class="msg" aria-busy="true">
         <span class="spinner" aria-hidden="true"></span>
-        <p role="status">{t('joincode.opening')}</p>
+        <p role="status">{ta('joincode.opening')}</p>
       </div>
     {/if}
   </main>

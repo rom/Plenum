@@ -43,7 +43,7 @@ describe('translations', () => {
     const missing = new Set<string>();
     for (const f of files) {
       const src = readFileSync(f, 'utf8');
-      for (const m of src.matchAll(/\bt\('([a-zA-Z0-9_.]+)'(?!\s*\+)/g)) {
+      for (const m of src.matchAll(/\b(?:t|ta|tPresenter)\('([a-zA-Z0-9_.]+)'(?!\s*\+)/g)) {
         const k = m[1];
         if (!(k in en) && !(`${k}.other` in en)) missing.add(k);
       }

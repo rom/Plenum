@@ -4,7 +4,7 @@
   import VideoPlayer from './VideoPlayer.svelte';
   import { brandingVars, styleString } from '../lib/color';
   import { isInteractive } from '../lib/slides';
-  import { t } from '../state/i18n.svelte';
+  import { audienceLang, audienceT, provideAudience } from '../state/audience.svelte';
   import { decorationOf, loadThemes } from '../state/themes.svelte';
   import ResultsView from './ResultsView.svelte';
   import JoinBar from './JoinBar.svelte';
@@ -62,7 +62,12 @@
   } = $props();
 
   loadThemes();
-  const lang = $derived(settings.language || 'en');
+  // Everything on the stage is for the audience: in the presentation's
+  // language, also in the presenter's console preview and the editor.
+  provideAudience(() => settings.language);
+  const ta = audienceT();
+  const audience = audienceLang();
+  const lang = $derived(audience());
   const vars = $derived(styleString({ ...brandingVars(settings.primary_color, settings.accent_color), ...(settings.background ? { 'background-image': `url("${settings.background}")` } : {}) }));
   const layout = $derived(settings.layout || 'classic');
   const showResults = $derived(!!slide && (slide.type === 'leaderboard' || (resultsVisible && isInteractive(slide.type))));
@@ -93,13 +98,13 @@
     {#if !active}
       <div class="hero">
         <h1 class="title">{title}</h1>
-        <p class="sub">{t('screen.startingSoon')}</p>
+        <p class="sub">{ta('screen.startingSoon')}</p>
         {#if qrOnly && !preview && !showQR}
           <div class="hero-qr"><JoinQRImage url={join!.url!} size={320} /></div>
         {/if}
       </div>
     {:else if !slide}
-      <div class="hero"><h1 class="title">{t('screen.ended')}</h1></div>
+      <div class="hero"><h1 class="title">{ta('screen.ended')}</h1></div>
     {:else if slide.type === 'content' && slide.data_chart}
       <div class="content-chart" class:with-image={!!slide.image}>
         <header class="cc-head">
@@ -150,19 +155,19 @@
           {:else if showResults}
             <ResultsView {slide} {results} size="lg" {lang} {revealed} {onword} />
             {#if isInteractive(slide.type) && (results?.respondents ?? 0) === 0 && !(slide.type === 'word_cloud' && (results?.words?.length ?? 0) > 0)}
-              <p class="waiting">{t('screen.waiting')}</p>
+              <p class="waiting">{ta('screen.waiting')}</p>
             {/if}
           {:else if isInteractive(slide.type)}
             <div class="hidden-res">
               <div class="bubble"><Icon name="users" size={40} /><span class="count">{respondents}</span></div>
-              <p>{slide.type === 'quiz' && !revealed ? t('screen.votes', { count: respondents }) : t('screen.resultsSoon')}</p>
+              <p>{slide.type === 'quiz' && !revealed ? ta('screen.votes', { count: respondents }) : ta('screen.resultsSoon')}</p>
             </div>
           {/if}
         </div>
         {#if slide.image && !slide.video && layout !== 'split' && slide.type !== 'pin'}<img src={slide.image} alt="" class="img corner" />{/if}
       </div>
       {#if isInteractive(slide.type) && showResults}
-        <div class="foot"><Icon name="users" size={18} /> {t('screen.votes', { count: results?.respondents ?? respondents })}</div>
+        <div class="foot"><Icon name="users" size={18} /> {ta('screen.votes', { count: results?.respondents ?? respondents })}</div>
       {/if}
     {/if}
   </div>
@@ -170,13 +175,13 @@
   {#if showQR && (qrOnly || code)}
     <section class="qr-overlay" aria-labelledby="qr-overlay-title">
       <div class="qr-card">
-        <h2 id="qr-overlay-title" class="qr-title">{qrOnly ? t('joincode.scan') : t('screen.joinAt') + ' ' + displayHost(publicURL)}</h2>
+        <h2 id="qr-overlay-title" class="qr-title">{qrOnly ? ta('joincode.scan') : ta('screen.joinAt') + ' ' + displayHost(publicURL)}</h2>
         {#if qrOnly}
           <JoinQRImage url={join!.url!} size={640} cls="qr-big" />
-          <p class="qr-link"><span>{t('joincode.orOpen')}</span> <strong>{displayURL(join!.url!)}</strong></p>
+          <p class="qr-link"><span>{ta('joincode.orOpen')}</span> <strong>{displayURL(join!.url!)}</strong></p>
         {:else}
           <img class="qr-big" src="/api/v1/qr/{code}" alt="QR {formatCode(code)}" width="640" height="640" />
-          <p class="qr-link"><span>{t('screen.useCode')}</span> <strong class="qr-code">{formatCode(code)}</strong></p>
+          <p class="qr-link"><span>{ta('screen.useCode')}</span> <strong class="qr-code">{formatCode(code)}</strong></p>
         {/if}
       </div>
     </section>

@@ -1,7 +1,8 @@
 <script lang="ts">
   import type { Point } from '../lib/types';
   import { heatCells } from '../lib/interactive';
-  import { t } from '../state/i18n.svelte';
+  import { audienceT } from '../state/audience.svelte';
+  const ta = audienceT();
 
   let { pins = [], heat, image = '', alt = '', size = 'md' }: { pins?: Point[]; heat?: number[]; image?: string; alt?: string; size?: string } = $props();
   const cells = $derived(heatCells(heat, 20));
@@ -23,7 +24,7 @@
       <span class="dot" style:left="{p.x * 100}%" style:top="{p.y * 100}%" aria-hidden="true"></span>
     {/each}
   </div>
-  <p class="sr-only">{t('results.pinsSummary', { count: pins.length })}</p>
+  <p class="sr-only">{ta('results.pinsSummary', { count: pins.length })}</p>
 </div>
 
 <style>

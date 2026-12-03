@@ -3,7 +3,9 @@
   import { api } from '../lib/api';
   import { crossedMilestone, formatCountdown, milestoneText, type ParticipantSchedule } from '../lib/schedule';
   import { formatDateTime } from '../lib/format';
-  import { lang, t } from '../state/i18n.svelte';
+  import { audienceLang, audienceT } from '../state/audience.svelte';
+  const ta = audienceT();
+  const alang = audienceLang();
 
   // The waiting page of a scheduled start: when it starts (in the
   // audience's language), a visible countdown and, for screen readers,
@@ -54,18 +56,18 @@
     prev = s;
     if (m !== null) {
       const x = milestoneText(m);
-      said = t(x.key, x.params);
+      said = ta(x.key, x.params);
     }
   });
 </script>
 
 <div class="sched">
   {#if sched.status === 'upcoming'}
-    <p class="when">{t('schedule.startsAt', { when: formatDateTime(sched.starts_at, lang()) })}</p>
-    <p class="clock" role="timer" aria-live="off"><span class="sr-only">{t('schedule.timeLeft')} </span>{left > 0 ? formatCountdown(left, t('schedule.dayUnit')) : t('schedule.startingNow')}</p>
-    <p class="muted">{t('schedule.noAnswersYet')}</p>
+    <p class="when">{ta('schedule.startsAt', { when: formatDateTime(sched.starts_at, alang()) })}</p>
+    <p class="clock" role="timer" aria-live="off"><span class="sr-only">{ta('schedule.timeLeft')} </span>{left > 0 ? formatCountdown(left, ta('schedule.dayUnit')) : ta('schedule.startingNow')}</p>
+    <p class="muted">{ta('schedule.noAnswersYet')}</p>
   {:else if sched.ends_at}
-    <p class="when">{t('schedule.openUntil', { when: formatDateTime(sched.ends_at, lang()) })}</p>
+    <p class="when">{ta('schedule.openUntil', { when: formatDateTime(sched.ends_at, alang()) })}</p>
   {/if}
   <p class="sr-only" aria-live="polite" aria-atomic="true">{said}</p>
 </div>

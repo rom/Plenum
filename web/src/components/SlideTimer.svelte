@@ -3,8 +3,9 @@
   // and phones). The server owns the deadline; this only displays it.
   import { formatClock, timerMilestone, timerSecondsLeft } from '../lib/timer';
   import type { TimerView } from '../lib/types';
-  import { t } from '../state/i18n.svelte';
+  import { audienceT } from '../state/audience.svelte';
   import Icon from './Icon.svelte';
+  const ta = audienceT();
 
   let { timer, serverTime, big = false, announce = true }: { timer: TimerView; serverTime: number; big?: boolean; announce?: boolean } = $props();
 
@@ -22,14 +23,14 @@
   const left = $derived(timerSecondsLeft(timer, serverTime, clientAt, now));
   const frac = $derived(timer.duration > 0 ? Math.min(1, left / timer.duration) : 0);
   const low = $derived(timer.running && left <= 10 && left > 0);
-  const label = $derived(timer.expired || left === 0 ? t('timer.up') : t('timer.left', { time: formatClock(left) }));
+  const label = $derived(timer.expired || left === 0 ? ta('timer.up') : ta('timer.left', { time: formatClock(left) }));
 
   // Screen readers hear milestones only (each minute, 30/10/5 s, time up),
   // never every second.
   let spoken = $state('');
   $effect(() => {
     if (!announce) return;
-    if (timer.expired) spoken = t('timer.up');
+    if (timer.expired) spoken = ta('timer.up');
     else if (timer.running && timerMilestone(left)) spoken = label;
   });
 </script>

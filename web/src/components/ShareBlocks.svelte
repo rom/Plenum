@@ -5,8 +5,10 @@
   // table. Works in print.
   import { barPercent, wordSize, type ShareBlock } from '../lib/resultshare';
   import { formatPercent } from '../lib/format';
-  import { lang, t } from '../state/i18n.svelte';
+  import { audienceLang, audienceT } from '../state/audience.svelte';
   import Icon from './Icon.svelte';
+  const ta = audienceT();
+  const alang = audienceLang();
 
   let { blocks }: { blocks: ShareBlock[] } = $props();
   const maxWord = (b: ShareBlock) => Math.max(1, ...(b.words ?? []).map((w) => w.count));
@@ -20,7 +22,7 @@
         {#each b.bars ?? [] as bar, j (j)}
           <li class:hl={bar.highlight}>
             <span class="lbl">
-              {#if bar.highlight}<Icon name="check" size={16} /><span class="sr-only">{t('rshare.correct')}: </span>{/if}{bar.label}
+              {#if bar.highlight}<Icon name="check" size={16} /><span class="sr-only">{ta('rshare.correct')}: </span>{/if}{bar.label}
             </span>
             <span class="track" aria-hidden="true"><span class="fill" style:width="{barPercent(bar.value, b.max)}%"></span></span>
             <span class="val">{bar.display}</span>
@@ -59,20 +61,20 @@
         <table>
           <thead>
             <tr>
-              <th scope="col">{t('a11y.option')}</th>
+              <th scope="col">{ta('a11y.option')}</th>
               <th scope="col">{b.x_label || 'X'}</th>
               <th scope="col">{b.y_label || 'Y'}</th>
             </tr>
           </thead>
           <tbody>
             {#each b.points ?? [] as p, j (j)}
-              <tr><th scope="row">{p.label || j + 1}</th><td>{formatPercent(p.x * 100, lang())}</td><td>{formatPercent(p.y * 100, lang())}</td></tr>
+              <tr><th scope="row">{p.label || j + 1}</th><td>{formatPercent(p.x * 100, alang())}</td><td>{formatPercent(p.y * 100, alang())}</td></tr>
             {/each}
           </tbody>
         </table>
       </div>
     {/if}
-    {#if b.more}<p class="more">{t('rshare.more', { count: b.more })}</p>{/if}
+    {#if b.more}<p class="more">{ta('rshare.more', { count: b.more })}</p>{/if}
   </div>
 {/each}
 

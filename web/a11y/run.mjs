@@ -1170,6 +1170,43 @@ async function main() {
       await api(op, srv.url, 'POST', `/api/v1/presentations/${survey.id}/live`, { action: 'stop' });
       await progCtx.close();
 
+      // Audience language: a Finnish presentation presented from an English
+      // interface. The big screen and the phone are in Finnish (texts, lang
+      // attributes and accessible names); the presenter's own full-screen and
+      // zoom tools on the big screen stay in English.
+      const fiDeck = await api(op, srv.url, 'POST', '/api/v1/presentations/import', {
+        title: 'Kielitesti',
+        settings: { language: 'fi', results_on_phones: true, qa_enabled: true },
+        slides: [{ type: 'multiple_choice', title: 'Mikä päivä sopii?', options: [{ id: 'o0', label: 'Maanantai' }, { id: 'o1', label: 'Perjantai' }] }],
+      });
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${fiDeck.id}/live`, { action: 'start' });
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${fiDeck.id}/live`, { action: 'show_results' });
+      const langBad = [];
+      const fiScreen = await op.newPage();
+      await fiScreen.goto(srv.url + '/screen/' + fiDeck.id);
+      await fiScreen.waitForSelector('.stage .foot');
+      const foot = (await fiScreen.locator('.stage .foot').innerText()).trim();
+      if (!/ääni|ääntä/.test(foot)) langBad.push(`screen footer "${foot}" is not Finnish`);
+      if ((await fiScreen.locator('.stage').first().getAttribute('lang')) !== 'fi') langBad.push('screen stage has no lang="fi"');
+      if ((await fiScreen.locator('.tools button').first().getAttribute('aria-label')) !== 'Full screen') langBad.push('presenter tools on the screen are not in the interface language');
+      await check(fiScreen, 'screen: Finnish audience, English interface', { settle: 500 });
+      await fiScreen.close();
+      const fiCtx = await browser.newContext({ ...ctxOpts, locale: 'en-US', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+      const fiPhone = await fiCtx.newPage();
+      await fiPhone.goto(srv.url + '/j/' + fiDeck.code);
+      await fiPhone.waitForSelector('main h1, main h2');
+      await fiPhone.waitForTimeout(800);
+      if ((await fiPhone.evaluate(() => document.documentElement.lang)) !== 'fi') langBad.push('phone document is not lang="fi"');
+      const phoneText = await fiPhone.locator('body').innerText();
+      for (const en of ['Results as a table', 'Send', 'Ask a question', 'votes']) if (phoneText.includes(en)) langBad.push(`phone shows English "${en}"`);
+      await check(fiPhone, 'participant: Finnish audience on an English phone', { settle: 300 });
+      await fiCtx.close();
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${fiDeck.id}/live`, { action: 'stop' });
+      if (langBad.length) {
+        console.log('✗ audience language — ' + langBad.join('; '));
+        results.push({ page: 'audience language', url: srv.url, violations: [{ id: 'audience-language', impact: 'serious', help: langBad.join('; '), nodes: [] }] });
+      }
+
       await page.goto(srv.url + '/account');
       await page.waitForSelector('main');
       await check(page, 'account');

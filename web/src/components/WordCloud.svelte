@@ -1,9 +1,10 @@
 <script lang="ts">
   import { estimateWidth, layoutCloud, type PlacedWord } from '../lib/wordcloud';
   import type { WordCount } from '../lib/types';
-  import { t } from '../state/i18n.svelte';
+  import { audienceT } from '../state/audience.svelte';
   import { getContext } from 'svelte';
   import { ZOOM_CONTEXT } from '../lib/zoom';
+  const ta = audienceT();
 
   let {
     words,
@@ -80,8 +81,8 @@
   {/each}
   <table class="sr-only">
     <!-- The table stays horizontal whatever the cloud layout. -->
-    <caption>{label ?? t('a11y.resultsTable')}</caption>
-    <thead><tr><th>{t('a11y.word')}</th><th>{t('a11y.count')}</th></tr></thead>
+    <caption>{label ?? ta('a11y.resultsTable')}</caption>
+    <thead><tr><th>{ta('a11y.word')}</th><th>{ta('a11y.count')}</th></tr></thead>
     <tbody>{#each words as x (x.text)}<tr><td>{x.text}</td><td>{x.count}</td></tr>{/each}</tbody>
   </table>
 </div>
