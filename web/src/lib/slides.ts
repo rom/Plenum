@@ -1,11 +1,15 @@
 // Editor helpers for slides.
-import type { FieldKind, FormField, Option, Slide, SlideType } from './types';
+import type { FieldKind, FormField, Option, QuizKind, Slide, SlideType } from './types';
 import { chartProblems } from './datachart';
 import { mediaProblems } from './media';
 
 export const slideTypes: SlideType[] = [
-  'multiple_choice', 'image_choice', 'word_cloud', 'open_text', 'scale', 'ranking', 'points', 'number', 'slider', 'matrix', 'pin', 'form', 'quiz', 'leaderboard', 'qa', 'content',
+  'multiple_choice', 'image_choice', 'yes_no', 'word_cloud', 'open_text', 'fill_blanks', 'scale', 'nps', 'ranking', 'points', 'number', 'slider', 'matrix',
+  'categorize', 'pin', 'form', 'quiz', 'leaderboard', 'qa', 'content',
 ];
+
+/** Quiz variants in the order the editor offers them ('' is the classic choice quiz). */
+export const quizKinds: QuizKind[] = ['', 'true_false', 'type_answer', 'order', 'number', 'match', 'categorize', 'graded'];
 
 export const fieldKinds: FieldKind[] = ['short_text', 'long_text', 'number', 'email', 'single_choice', 'multi_choice', 'checkbox', 'date', 'rating'];
 
@@ -22,6 +26,10 @@ export const typeIcon: Record<SlideType, string> = {
   matrix: 'grid',
   pin: 'pin',
   form: 'clipboard',
+  yes_no: 'check',
+  nps: 'heart',
+  fill_blanks: 'edit',
+  categorize: 'folder',
   quiz: 'trophy',
   leaderboard: 'podium',
   qa: 'question',
@@ -31,13 +39,104 @@ export const typeIcon: Record<SlideType, string> = {
 export function isInteractive(t: SlideType | undefined): boolean {
   return (
     t === 'multiple_choice' || t === 'word_cloud' || t === 'open_text' || t === 'scale' || t === 'ranking' || t === 'quiz' ||
-    t === 'points' || t === 'number' || t === 'matrix' || t === 'pin' || t === 'form' || t === 'image_choice' || t === 'slider'
+    t === 'points' || t === 'number' || t === 'matrix' || t === 'pin' || t === 'form' || t === 'image_choice' || t === 'slider' ||
+    t === 'yes_no' || t === 'nps' || t === 'fill_blanks' || t === 'categorize'
   );
 }
 
 /** Slide types whose options are edited as a list in the editor. */
-export function hasOptionList(t: SlideType): boolean {
-  return t === 'multiple_choice' || t === 'quiz' || t === 'ranking' || t === 'scale' || t === 'points' || t === 'matrix';
+export function hasOptionList(t: SlideType, kind: QuizKind = ''): boolean {
+  if (t === 'quiz') return kind === '' || kind === 'order';
+  return t === 'multiple_choice' || t === 'ranking' || t === 'scale' || t === 'points' || t === 'matrix';
+}
+
+/** Whether a quiz kind (or choice slide) offers per-participant option shuffling. */
+export function canShuffle(s: Slide): boolean {
+  return s.type === 'multiple_choice' || s.type === 'image_choice' || (s.type === 'quiz' && !s.quiz_kind);
+}
+
+/**
+ * The options of a slide in the order one participant sees them. With
+ * shuffling on, the order is a seeded Fisher–Yates shuffle keyed on the
+ * participant and the slide, so it stays the same across reloads; answers
+ * still carry the canonical option ids.
+ */
+export function optionsFor<T>(s: Slide, list: T[], participant: string): T[] {
+  if (!s.shuffle || !canShuffle(s) || !participant || list.length < 2) return list;
+  let x = 0x811c9dc5;
+  for (const ch of `${participant}\0${s.id}`) x = Math.imul(x ^ ch.codePointAt(0)!, 0x01000193) >>> 0;
+  // mulberry32
+  const rand = () => {
+    x = (x + 0x6d2b79f5) >>> 0;
+    let t = x;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+/** Fixed option ids of yes/no polls and true/false quizzes. */
+export const YES = 'yes';
+export const NO = 'no';
+export const UNSURE = 'unsure';
+
+/** Number of blanks (runs of three or more underscores) in a cloze text. */
+export function countBlanks(cloze: string | undefined): number {
+  return (cloze ?? '').match(/_{3,}/g)?.length ?? 0;
+}
+
+/** Splits a cloze text at its blanks: n blanks give n + 1 parts. */
+export function clozeParts(cloze: string | undefined): string[] {
+  return (cloze ?? '').split(/_{3,}/);
+}
+
+/** Options of a yes/no poll with localised labels. */
+export function yesNoOptions(t: (k: string) => string, dontKnow: boolean, prev: Option[] = []): Option[] {
+  const label = (id: string, key: string) => prev.find((o) => o.id === id)?.label || t(key);
+  const out = [
+    { id: YES, label: label(YES, 'yesno.yes') },
+    { id: NO, label: label(NO, 'yesno.no') },
+  ];
+  if (dontKnow) out.push({ id: UNSURE, label: label(UNSURE, 'yesno.unsure') });
+  return out;
+}
+
+/** A quiz slide of the given kind, keeping id, title and media of base. */
+export function quizOfKind(base: Slide, kind: QuizKind, t: (k: string) => string): Slide {
+  const opt = (n: number, key = 'editor.option'): Option[] => Array.from({ length: n }, (_, i) => ({ id: localID('o'), label: `${t(key)} ${i + 1}` }));
+  const out: Slide = {
+    id: base.id, type: 'quiz', title: base.title, image: base.image, notes: base.notes, video: base.video, explanation: base.explanation,
+    time_limit: kind === 'graded' ? 60 : base.time_limit && base.time_limit <= 300 ? base.time_limit : 20, points: base.points ?? 1000,
+  };
+  if (kind) out.quiz_kind = kind;
+  switch (kind) {
+    case '': {
+      const o = base.options && base.options.length >= 2 && !base.quiz_kind ? base.options : opt(4);
+      return { ...out, options: o, correct: base.correct?.length ? base.correct : [o[0].id] };
+    }
+    case 'true_false':
+      return { ...out, options: [{ id: 'true', label: t('quiz.true') }, { id: 'false', label: t('quiz.false') }], correct: ['true'] };
+    case 'type_answer':
+      return { ...out, accepted: [''], max_length: 100 };
+    case 'graded':
+      return { ...out, accepted: [], max_length: 500 };
+    case 'order':
+      return { ...out, options: opt(4, 'editor.step') };
+    case 'number':
+      return { ...out, min_value: 0, max_value: 100, step: 1, correct_value: 50 };
+    case 'match':
+      return { ...out, options: opt(3, 'editor.pairLeft').map((o, i) => ({ ...o, match: `${t('editor.pairRight')} ${i + 1}` })) };
+    case 'categorize': {
+      const cats = opt(2, 'editor.category');
+      return { ...out, categories: cats, options: opt(4, 'editor.item').map((o, i) => ({ ...o, match: cats[i % 2].id })) };
+    }
+  }
 }
 
 /** A new form field of a kind; choice fields get two options to start with. */
@@ -115,6 +214,16 @@ export function newSlide(type: SlideType, t: (k: string) => string): Slide {
       };
     case 'pin':
       return { ...base, title: t('editor.default.pin'), max_pins: 1 };
+    case 'yes_no':
+      return { ...base, title: t('editor.default.yesNo'), options: yesNoOptions(t, false) };
+    case 'nps':
+      return { ...base, title: t('editor.default.nps'), min_label: t('nps.minLabel'), max_label: t('nps.maxLabel') };
+    case 'fill_blanks':
+      return { ...base, title: t('editor.default.fillBlanks'), cloze: t('editor.default.cloze'), max_length: 40 };
+    case 'categorize': {
+      const cats = [1, 2].map((n) => ({ id: localID('c'), label: `${t('editor.category')} ${n}` }));
+      return { ...base, title: t('editor.default.categorize'), categories: cats, options: opt(4).map((o, i) => ({ ...o, label: `${t('editor.item')} ${i + 1}` })) };
+    }
     case 'form':
       return {
         ...base,
@@ -146,6 +255,7 @@ export function convertSlide(s: Slide, type: SlideType, t: (k: string) => string
   if (numeric(s.type) && numeric(type)) Object.assign(out, { min_value: s.min_value, max_value: s.max_value, step: s.step, unit: s.unit, correct_value: s.correct_value });
   if (keepOptions) out.options = s.options!.map((o) => ({ ...o }));
   if (type === 'quiz' && out.options && out.options.length > 0) out.correct = [out.options[0].id];
+  if (type === 'yes_no') out.options = yesNoOptions(t, false);
   if (type === 'quiz' && out.options && out.options.length < 2) out.options.push({ id: localID('o'), label: t('editor.option') + ' 2' });
   return out;
 }
@@ -155,18 +265,34 @@ export function slideProblems(s: Slide): string[] {
   const p: string[] = [];
   if (!s.title.trim() && isInteractive(s.type)) p.push('editor.problem.title');
   const opts = s.options ?? [];
-  if (hasOptionList(s.type)) {
+  if (hasOptionList(s.type, s.quiz_kind) || s.type === 'categorize' || s.quiz_kind === 'match' || s.quiz_kind === 'categorize') {
     const min = s.type === 'multiple_choice' || s.type === 'scale' || s.type === 'matrix' ? 1 : 2;
     if (opts.length < min) p.push('editor.problem.options');
     if (opts.some((o) => !o.label.trim() && !o.image)) p.push('editor.problem.emptyOption');
   }
   if (s.type === 'content' && s.data_chart) p.push(...chartProblems(s.data_chart));
-  if (s.type === 'quiz' && !(s.correct && s.correct.some((c) => opts.some((o) => o.id === c)))) p.push('editor.problem.correct');
-  if (s.type === 'number') {
+  const kind = s.type === 'quiz' ? (s.quiz_kind ?? '') : undefined;
+  if ((kind === '' || kind === 'true_false') && !(s.correct && s.correct.some((c) => opts.some((o) => o.id === c)))) p.push('editor.problem.correct');
+  if (kind === 'type_answer' && !(s.accepted ?? []).some((a) => a.trim())) p.push('editor.problem.accepted');
+  if (kind === 'match') {
+    const keys = opts.map((o) => (o.match ?? '').trim().toLowerCase());
+    if (keys.some((k) => !k) || new Set(keys).size !== keys.length) p.push('editor.problem.pairs');
+  }
+  if (s.type === 'categorize' || kind === 'categorize') {
+    const cats = s.categories ?? [];
+    if (cats.length < 2 || cats.some((c) => !c.label.trim())) p.push('editor.problem.categories');
+    if (kind === 'categorize' && opts.some((o) => !cats.some((c) => c.id === o.match))) p.push('editor.problem.itemCategory');
+  }
+  if (s.type === 'fill_blanks') {
+    const n = countBlanks(s.cloze);
+    if (n === 0 || n > 10) p.push('editor.problem.blanks');
+  }
+  if (s.type === 'number' || kind === 'number') {
     const lo = s.min_value ?? 0;
     const hi = s.max_value ?? 100;
     if (!(hi > lo) || !((s.step ?? 1) > 0) || (s.step ?? 1) > hi - lo) p.push('editor.problem.range');
     else if (s.correct_value !== undefined && (s.correct_value < lo || s.correct_value > hi)) p.push('editor.problem.correctValue');
+    else if (kind === 'number' && s.correct_value === undefined) p.push('editor.problem.correctValue');
   }
   p.push(...mediaProblems(s));
   if (s.type === 'form') {
@@ -182,7 +308,7 @@ export function slideProblems(s: Slide): string[] {
 export function duplicateSlide(s: Slide): Slide {
   const copy: Slide = JSON.parse(JSON.stringify(s));
   copy.id = localID('s');
-  if (copy.options) {
+  if (copy.options && copy.type !== 'yes_no' && copy.quiz_kind !== 'true_false') {
     const ids = new Map<string, string>();
     copy.options = copy.options.map((o) => {
       const id = localID('o');
@@ -190,6 +316,15 @@ export function duplicateSlide(s: Slide): Slide {
       return { ...o, id };
     });
     if (copy.correct) copy.correct = copy.correct.map((c) => ids.get(c) ?? c);
+  }
+  if (copy.categories) {
+    const cids = new Map<string, string>();
+    copy.categories = copy.categories.map((c) => {
+      const id = localID('c');
+      cids.set(c.id, id);
+      return { ...c, id };
+    });
+    if (copy.quiz_kind === 'categorize' && copy.options) copy.options = copy.options.map((o) => ({ ...o, match: o.match ? (cids.get(o.match) ?? o.match) : o.match }));
   }
   return copy;
 }

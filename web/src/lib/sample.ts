@@ -11,7 +11,57 @@ export function sampleResults(s: Slide): Results {
   const n = (i: number, max = 20) => 1 + ((seed >>> (i % 24)) + i * 7) % max;
   const base: Results = { slide_id: s.id, type: s.type, round: 0, respondents: 24 };
   const opts = s.options ?? [];
+  const kind = s.type === 'quiz' ? (s.quiz_kind ?? '') : '';
+  const cats = s.categories ?? [];
+  const sorted = () =>
+    opts.map((o, i) => {
+      const counts = cats.map((c, k) => (o.match === c.id ? 12 + n(i, 8) : n(i * 3 + k, 6)));
+      const count = counts.reduce((a, b) => a + b, 0);
+      return { id: o.id, label: o.label || '…', count, counts, match: kind === 'categorize' ? o.match : undefined, right: kind === 'categorize' ? counts[cats.findIndex((c) => c.id === o.match)] : undefined };
+    });
+  if (kind && kind !== 'true_false') {
+    const quiz = { kind, correct: 14, partial: kind === 'order' || kind === 'match' || kind === 'categorize' || kind === 'number' || kind === 'graded' ? 5 : 0 };
+    switch (kind) {
+      case 'type_answer':
+      case 'graded': {
+        const right = (s.accepted ?? []).filter((a) => a.trim());
+        const answers = [...right.slice(0, 2).map((a, i) => ({ text: a, count: 9 - i * 4, correct: true })), { text: '…', count: 3 }];
+        return { ...base, quiz: { ...quiz, answers, pending: kind === 'graded' ? 4 : undefined } };
+      }
+      case 'order':
+        return { ...base, quiz: { ...quiz, items: opts.map((o, i) => ({ id: o.id, label: o.label || '…', right: 20 - i * 3 - n(i, 3), avg_position: i + 1 + (n(i, 5) - 3) / 10 })) } };
+      case 'match':
+        return { ...base, quiz: { ...quiz, items: opts.map((o, i) => ({ id: o.id, label: o.label || '…', match: o.match, right: 22 - n(i, 8) })) } };
+      case 'categorize':
+        return { ...base, quiz, sorted: sorted() };
+      case 'number': {
+        const lo = s.min_value ?? 0;
+        const hi = s.max_value ?? 100;
+        const step = (hi - lo) / 8;
+        const bins = Array.from({ length: 8 }, (_, i) => ({ from: lo + i * step, to: lo + (i + 1) * step, count: [1, 2, 4, 6, 5, 3, 2, 1][i] }));
+        return { ...base, quiz, number: { count: 24, mean: lo + (hi - lo) * 0.48, median: lo + (hi - lo) / 2, min: lo + step / 2, max: hi - step / 2, bins, correct: s.correct_value, tolerance: s.tolerance } };
+      }
+    }
+  }
   switch (s.type) {
+    case 'yes_no': {
+      const counts = opts.map((o) => (o.id === 'yes' ? 15 : o.id === 'no' ? 7 : 2));
+      const total = counts.reduce((a, b) => a + b, 0) || 1;
+      return { ...base, respondents: total, options: opts.map((o, i) => ({ id: o.id, label: o.label || '…', count: counts[i], percent: Math.round((counts[i] / total) * 1000) / 10 })) };
+    }
+    case 'nps': {
+      const histogram = [0, 1, 0, 1, 1, 2, 2, 4, 5, 5, 3];
+      return { ...base, nps: { count: 24, score: 4, promoters: 8, passives: 9, detractors: 7, average: 7.1, histogram } };
+    }
+    case 'fill_blanks': {
+      const blanks = Math.max(0, (s.cloze ?? '').split(/_{3,}/).length - 1);
+      return {
+        ...base,
+        blanks: Array.from({ length: blanks }, (_, b) => ({ index: b, count: 24, words: sampleWords.slice(b * 3, b * 3 + 7).map((w, i) => ({ text: w, count: n(i + b, 9) })).sort((x, y) => y.count - x.count) })),
+      };
+    }
+    case 'categorize':
+      return { ...base, sorted: sorted() };
     case 'multiple_choice':
     case 'image_choice':
     case 'quiz': {

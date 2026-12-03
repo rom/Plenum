@@ -122,6 +122,7 @@
         <div class="htext">
           <h1 class="title">{slide.title}</h1>
           {#if slide.body && layout !== 'focus'}<p class="text small">{slide.body}</p>{/if}
+          {#if slide.type === 'fill_blanks' && slide.cloze}<p class="text small">{slide.cloze}</p>{/if}
         </div>
         {#if slide.type === 'quiz' && quiz && !quiz.revealed}
           <Countdown {quiz} {serverTime} limit={slide.time_limit ?? 20} big={!preview} />

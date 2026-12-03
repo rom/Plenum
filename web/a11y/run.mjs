@@ -200,7 +200,24 @@ function deck(image, video) {
           { label: 'Comments', kind: 'long_text' },
         ],
       },
-      { type: 'quiz', title: 'What is 2 + 2?', options: opt('3', '4', '5'), correct: ['o1'] },
+      { type: 'quiz', title: 'What is 2 + 2?', options: opt('3', '4', '5'), correct: ['o1'], shuffle: true, explanation: 'Two plus two is four.' },
+      // v0.7 question types and quiz kinds.
+      { type: 'yes_no', title: 'Coffee break now?', dont_know: true },
+      { type: 'nps', title: 'Would you recommend us?' },
+      { type: 'fill_blanks', title: 'Complete the sentence', cloze: 'I like ___ and ___.', cloud_layout: 'vertical' },
+      { type: 'categorize', title: 'Sort the food', categories: opt('Fruit', 'Vegetable'), options: [{ id: 'i0', label: 'Apple' }, { id: 'i1', label: 'Carrot' }] },
+      { type: 'word_cloud', title: 'Vertical words', cloud_layout: 'vertical' },
+      { type: 'quiz', quiz_kind: 'true_false', title: 'The sun is a star.', correct: ['true'], explanation: 'It is the closest star.' },
+      { type: 'quiz', quiz_kind: 'type_answer', title: 'Capital of Norway?', accepted: ['Oslo'], fuzzy: true },
+      { type: 'quiz', quiz_kind: 'order', title: 'Order the numbers', options: opt('One', 'Two', 'Three'), partial_credit: true },
+      { type: 'quiz', quiz_kind: 'number', title: 'How many legs has a spider?', min_value: 0, max_value: 20, step: 1, correct_value: 8 },
+      { type: 'quiz', quiz_kind: 'match', title: 'Match the capitals', options: [{ label: 'Sweden', match: 'Stockholm' }, { label: 'Finland', match: 'Helsinki' }] },
+      {
+        type: 'quiz', quiz_kind: 'categorize', title: 'Mammal or bird?',
+        categories: [{ id: 'm', label: 'Mammal' }, { id: 'b', label: 'Bird' }],
+        options: [{ label: 'Cat', match: 'm' }, { label: 'Owl', match: 'b' }],
+      },
+      { type: 'quiz', quiz_kind: 'graded', title: 'Explain photosynthesis', accepted: ['light to sugar'], explanation: 'Plants turn light into sugar.' },
       { type: 'leaderboard', title: '' },
       { type: 'qa', title: 'Questions' },
     ],
@@ -264,7 +281,11 @@ async function main() {
       await page.goto(srv.url + '/edit/' + pres.id);
       await page.waitForSelector('main');
       await check(page, 'editor', { settle: 800 });
-      for (const label of ['Which day suits you?', 'Sign up', 'What is 2 + 2?', 'Which picture do you like?', 'How warm is it?', 'Watch this']) {
+      for (const label of [
+        'Which day suits you?', 'Sign up', 'What is 2 + 2?', 'Which picture do you like?', 'How warm is it?', 'Watch this',
+        'Coffee break now?', 'Would you recommend us?', 'Complete the sentence', 'Sort the food', 'Vertical words', 'The sun is a star.',
+        'Capital of Norway?', 'Order the numbers', 'How many legs has a spider?', 'Match the capitals', 'Mammal or bird?', 'Explain photosynthesis',
+      ]) {
         const item = page.getByText(label, { exact: true }).first();
         if (await item.count()) {
           await item.click().catch(() => {});
@@ -295,7 +316,8 @@ async function main() {
       await page.locator('header button', { hasText: 'Embed link' }).click();
       await page.waitForSelector('dialog[open] #embed-url');
       await check(page, 'presenter: embed link dialog');
-      await page.keyboard.press('Escape');
+      await page.locator('dialog[open] button[aria-label="Close"]').first().click();
+      await page.waitForSelector('dialog[open]', { state: 'detached' });
       const embed = await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/embed`, {});
       const framed = await op.newPage();
       await framed.goto(embed.url);
@@ -331,9 +353,52 @@ async function main() {
         const s = created.slides[i];
         await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'goto', index: i });
         await phone.waitForTimeout(700);
-        await check(phone, `participant: ${s.type} — ${s.title || '(untitled)'}`);
+        const kind = s.type === 'quiz' ? `quiz:${s.quiz_kind || ''}` : s.type;
+        await check(phone, `participant: ${kind} — ${s.title || '(untitled)'}`);
+        const submit = () => phone.locator('main button.primary.xl').first().click();
+        const eachGroup = async (pick) => {
+          const groups = phone.locator('main fieldset');
+          for (let g = 0; g < (await groups.count()); g++) await groups.nth(g).locator('label.target').nth(pick(g)).click();
+        };
         // Answer a few types to also check the "answered" and results states.
         const answer = {
+          yes_no: async () => phone.locator('main button.choice').first().click(),
+          nps: async () => {
+            await phone.locator('main label.val').nth(9).click();
+            await submit();
+          },
+          fill_blanks: async () => {
+            const blanks = phone.locator('main input.blank');
+            for (let b = 0; b < (await blanks.count()); b++) await blanks.nth(b).fill('tea');
+            await submit();
+          },
+          categorize: async () => {
+            await eachGroup(() => 0);
+            await submit();
+          },
+          'quiz:': async () => phone.locator('main button.choice').nth(1).click(),
+          'quiz:true_false': async () => phone.locator('main button.choice').first().click(),
+          'quiz:type_answer': async () => {
+            await phone.locator('#ans').fill('Olso');
+            await submit();
+          },
+          'quiz:graded': async () => {
+            await phone.locator('#ans').fill('Plants make sugar from light');
+            await submit();
+          },
+          'quiz:order': submit,
+          'quiz:number': async () => {
+            await phone.locator('#num-in').fill('7');
+            await submit();
+          },
+          'quiz:match': async () => {
+            await eachGroup((g) => g);
+            await submit();
+          },
+          'quiz:categorize': async () => {
+            await eachGroup(() => 0);
+            await submit();
+          },
           multiple_choice: async () => phone.locator('main button.choice').first().click(),
           image_choice: async () => phone.locator('main button.pic').first().click(),
           slider: async () => {
@@ -341,7 +406,6 @@ async function main() {
             await phone.keyboard.press('ArrowRight');
             await phone.locator('main button[type=submit]').first().click();
           },
-          quiz: async () => phone.locator('main button.choice').nth(1).click(),
           word_cloud: async () => {
             await phone.locator('main input[type=text], main input:not([type])').first().fill('crisp');
             await phone.locator('main button[type=submit]').first().click();
@@ -354,17 +418,35 @@ async function main() {
             await phone.locator('main textarea, main input[type=text]').first().fill('When is lunch?');
             await phone.locator('main button[type=submit]').first().click();
           },
-        }[s.type];
+        }[kind];
         if (answer && !(s.type === 'multiple_choice' && s.multi_select)) {
           try {
             await answer();
-            await check(phone, `participant: ${s.type} answered`, { settle: 1200 });
+            await check(phone, `participant: ${kind} answered`, { settle: 1200 });
           } catch (e) {
-            console.log(`   could not answer ${s.type}: ${e.message.split('\n')[0]}`);
+            console.log(`   could not answer ${kind}: ${e.message.split('\n')[0]}`);
           }
         }
-        if (['multiple_choice', 'image_choice', 'slider', 'word_cloud', 'scale', 'quiz', 'qa'].includes(s.type) || s.video) {
-          await check(screen, `screen: ${s.type}`);
+        if (s.quiz_kind === 'graded') {
+          // The presenter's grading queue, then a manual grade with a comment.
+          await page.waitForTimeout(800);
+          await check(page, 'presenter: grading queue');
+          const item = page.locator('.gq li').first();
+          if (await item.count()) {
+            await item.locator('label.pick').nth(1).click();
+            await item.locator('input:not([type=radio]):not([type=number])').fill('Good start, mention chlorophyll.');
+            await item.locator('button.primary').click();
+          }
+        }
+        if (s.type === 'quiz') {
+          await check(screen, `screen: ${kind}`);
+          // After the reveal: correct answers, the explanation and the verdict.
+          await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'reveal' });
+          await phone.waitForTimeout(2600);
+          await check(phone, `participant: ${kind} revealed`, { settle: 400 });
+          await check(screen, `screen: ${kind} revealed`);
+        } else if (['multiple_choice', 'image_choice', 'slider', 'word_cloud', 'scale', 'qa', 'yes_no', 'nps', 'fill_blanks', 'categorize'].includes(s.type) || s.video) {
+          await check(screen, `screen: ${s.type}${s.cloud_layout ? ` (${s.cloud_layout})` : ''}`);
         }
       }
       await check(page, 'presenter (last slide)');

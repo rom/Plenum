@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { convertSlide, duplicateSlide, fieldKinds, hasOptionList, isInteractive, localID, move, newField, newSlide, parseNumber, slideProblems, slideTypes, typeIcon } from '../src/lib/slides';
+import {
+  canShuffle, clozeParts, convertSlide, countBlanks, duplicateSlide, fieldKinds, hasOptionList, isInteractive, localID, move, newField, newSlide, optionsFor,
+  parseNumber, quizKinds, quizOfKind, slideProblems, slideTypes, typeIcon, yesNoOptions,
+} from '../src/lib/slides';
 import { sampleResults } from '../src/lib/sample';
+import en from '../src/i18n/en.json';
 
-const t = (k: string) => k;
+const dict = en as Record<string, string>;
+// Defaults such as the cloze sentence must be real text, so use English.
+const t = (k: string) => (k.startsWith('editor.default.') ? (dict[k] ?? k) : k);
 
 describe('slides', () => {
   it('creates valid defaults for every type', () => {
@@ -58,7 +64,7 @@ describe('slides', () => {
     const single = convertSlide({ ...mc, options: [{ id: 'x', label: 'only' }] }, 'quiz', t);
     expect(single.options).toHaveLength(2);
     const fromEmpty = convertSlide({ ...newSlide('content', t), title: '' }, 'scale', t);
-    expect(fromEmpty.title).toBe('editor.default.scale');
+    expect(fromEmpty.title).toBe(dict['editor.default.scale']);
   });
   it('duplicates with fresh ids and remapped correct answers', () => {
     const q = newSlide('quiz', t);
@@ -175,5 +181,99 @@ describe('newer interactive types', () => {
     expect(sampleResults({ ...f, fields: undefined }).fields).toEqual([]);
     const withRange = { ...newSlide('form', t), fields: [{ ...newField('number', t), min: 3, max: 9 }] };
     expect(sampleResults(withRange).fields![0].stats).toMatchObject({ min: 3, max: 9 });
+  });
+});
+
+describe('v0.7 question and quiz types', () => {
+  it('every quiz kind starts valid and keeps id, title and explanation', () => {
+    const base = { ...newSlide('quiz', t), title: 'Q', explanation: 'Because.' };
+    for (const k of quizKinds) {
+      const q = quizOfKind(base, k, t);
+      expect(q.id).toBe(base.id);
+      expect(q.title).toBe('Q');
+      expect(q.explanation).toBe('Because.');
+      expect(q.quiz_kind ?? '').toBe(k);
+      if (k === 'type_answer') expect(slideProblems(q)).toEqual(['editor.problem.accepted']);
+      else expect(slideProblems(q), k).toEqual([]);
+      expect(hasOptionList('quiz', k)).toBe(k === '' || k === 'order');
+      expect(sampleResults(q).type).toBe('quiz');
+    }
+    expect(quizOfKind(base, 'graded', t).time_limit).toBe(60);
+    expect(quizOfKind({ ...base, time_limit: 600 }, 'order', t).time_limit).toBe(20);
+    // Switching back to choice keeps earlier options only from a choice quiz.
+    expect(quizOfKind(quizOfKind(base, 'order', t), '', t).options).toHaveLength(4);
+    expect(quizOfKind(base, '', t).options).toEqual(base.options);
+  });
+  it('reports problems of the new kinds', () => {
+    const base = newSlide('quiz', t);
+    const ta = quizOfKind(base, 'type_answer', t);
+    expect(slideProblems({ ...ta, accepted: ['Oslo'] })).toEqual([]);
+    const m = quizOfKind(base, 'match', t);
+    expect(slideProblems({ ...m, options: m.options!.map((o) => ({ ...o, match: 'same' })) })).toContain('editor.problem.pairs');
+    expect(slideProblems({ ...m, options: [{ ...m.options![0], match: '' }, ...m.options!.slice(1)] })).toContain('editor.problem.pairs');
+    const c = quizOfKind(base, 'categorize', t);
+    expect(slideProblems({ ...c, options: [{ ...c.options![0], match: 'ghost' }, ...c.options!.slice(1)] })).toContain('editor.problem.itemCategory');
+    expect(slideProblems({ ...c, categories: c.categories!.slice(0, 1) })).toContain('editor.problem.categories');
+    const nq = quizOfKind(base, 'number', t);
+    expect(slideProblems({ ...nq, correct_value: undefined })).toContain('editor.problem.correctValue');
+    const fb = newSlide('fill_blanks', t);
+    expect(countBlanks(fb.cloze)).toBe(2);
+    expect(slideProblems({ ...fb, cloze: 'no blanks' })).toContain('editor.problem.blanks');
+    expect(slideProblems({ ...fb, cloze: '___ '.repeat(11) })).toContain('editor.problem.blanks');
+    expect(slideProblems(newSlide('categorize', t))).toEqual([]);
+  });
+  it('counts and splits blanks', () => {
+    expect(countBlanks(undefined)).toBe(0);
+    expect(countBlanks('a __ b ___ c _____')).toBe(2);
+    expect(clozeParts('I like ___ and ____.')).toEqual(['I like ', ' and ', '.']);
+  });
+  it('builds yes/no options and keeps edited labels', () => {
+    expect(yesNoOptions(t, false).map((o) => o.id)).toEqual(['yes', 'no']);
+    const three = yesNoOptions(t, true, [{ id: 'yes', label: 'Absolutely' }]);
+    expect(three.map((o) => o.id)).toEqual(['yes', 'no', 'unsure']);
+    expect(three[0].label).toBe('Absolutely');
+    expect(newSlide('yes_no', t).options).toHaveLength(2);
+    expect(convertSlide(newSlide('multiple_choice', t), 'yes_no', t).options!.map((o) => o.id)).toEqual(['yes', 'no']);
+  });
+  it('shuffles options per participant, deterministically, with canonical ids', () => {
+    const s = { ...newSlide('multiple_choice', t), shuffle: true, options: 'abcdefgh'.split('').map((id) => ({ id, label: id })) };
+    const a = optionsFor(s, s.options, 'p1');
+    expect(optionsFor(s, s.options, 'p1')).toEqual(a);
+    expect([...a].map((o) => o.id).sort()).toEqual(s.options.map((o) => o.id));
+    const orders = new Set(['p1', 'p2', 'p3', 'p4', 'p5'].map((p) => optionsFor(s, s.options, p).map((o) => o.id).join('')));
+    expect(orders.size).toBeGreaterThan(1);
+    // Another slide shuffles differently for the same participant.
+    expect(optionsFor({ ...s, id: 'other' }, s.options, 'p1').map((o) => o.id)).not.toEqual(a.map((o) => o.id));
+    expect(optionsFor({ ...s, shuffle: false }, s.options, 'p1')).toBe(s.options);
+    expect(optionsFor(s, s.options, '')).toBe(s.options);
+    expect(optionsFor({ ...s, type: 'ranking' }, s.options, 'p1')).toBe(s.options);
+    expect(canShuffle({ ...newSlide('quiz', t) })).toBe(true);
+    expect(canShuffle(quizOfKind(newSlide('quiz', t), 'order', t))).toBe(false);
+    expect(canShuffle(newSlide('image_choice', t))).toBe(true);
+  });
+  it('duplicates categorisation quizzes with remapped groups', () => {
+    const c = quizOfKind(newSlide('quiz', t), 'categorize', t);
+    const d = duplicateSlide(c);
+    expect(d.categories!.map((x) => x.id)).not.toEqual(c.categories!.map((x) => x.id));
+    for (const o of d.options!) expect(d.categories!.some((x) => x.id === o.match)).toBe(true);
+    const tf = quizOfKind(newSlide('quiz', t), 'true_false', t);
+    expect(duplicateSlide(tf).options!.map((o) => o.id)).toEqual(['true', 'false']);
+    expect(duplicateSlide(newSlide('yes_no', t)).options!.map((o) => o.id)).toEqual(['yes', 'no']);
+  });
+  it('sample results cover the new types', () => {
+    const nps = sampleResults(newSlide('nps', t)).nps!;
+    expect(nps.histogram.reduce((a, b) => a + b, 0)).toBe(nps.count);
+    expect(nps.promoters + nps.passives + nps.detractors).toBe(nps.count);
+    expect(sampleResults(newSlide('fill_blanks', t)).blanks).toHaveLength(2);
+    expect(sampleResults(newSlide('categorize', t)).sorted).toHaveLength(newSlide('categorize', t).options!.length);
+    expect(sampleResults(newSlide('yes_no', t)).options![0].count).toBe(15);
+    const base = newSlide('quiz', t);
+    expect(sampleResults({ ...quizOfKind(base, 'type_answer', t), accepted: ['Oslo'] }).quiz!.answers![0]).toMatchObject({ text: 'Oslo', correct: true });
+    expect(sampleResults(quizOfKind(base, 'graded', t)).quiz!.pending).toBe(4);
+    expect(sampleResults(quizOfKind(base, 'match', t)).quiz!.items![0].match).toBeTruthy();
+    expect(sampleResults(quizOfKind(base, 'order', t)).quiz!.items).toHaveLength(4);
+    expect(sampleResults(quizOfKind(base, 'categorize', t)).sorted![0].match).toBeTruthy();
+    expect(sampleResults(quizOfKind(base, 'number', t)).number!.correct).toBe(50);
+    expect(sampleResults(quizOfKind(base, 'true_false', t)).options).toHaveLength(2);
   });
 });
