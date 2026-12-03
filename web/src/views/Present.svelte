@@ -11,6 +11,8 @@
   import SlideStage from '../components/SlideStage.svelte';
   import QAList from '../components/QAList.svelte';
   import OpenTextWall from '../components/OpenTextWall.svelte';
+  import TextThemes from '../components/TextThemes.svelte';
+  import MergedWords from '../components/MergedWords.svelte';
   import Modal from '../components/Modal.svelte';
   import Icon from '../components/Icon.svelte';
 
@@ -123,6 +125,11 @@
     {#if f}
       <span class="stat"><Icon name="users" size={18} />{t('present.online', { count: f.online })}</span>
       <span class="stat muted">{t('present.joined', { count: f.participants })}</span>
+      {#if f.team_sizes && f.settings.teams?.enabled}
+        <span class="stat muted teamsizes" title={t('teams.title')}>
+          {#each f.settings.teams.teams ?? [] as tm (tm.id)}<span class="tsz"><i style:background={tm.color} aria-hidden="true"></i><span class="sr-only">{tm.name}:</span>{f.team_sizes[tm.id] ?? 0}</span>{/each}
+        </span>
+      {/if}
       <span class="conn {live.conn}" title={live.conn}><span class="dot"></span>{live.conn === 'open' ? t('conn.live') : t('conn.reconnecting')}</span>
     {/if}
     <a class="btn sm ghost" href="/edit/{id}"><Icon name="edit" size={16} />{t('present.edit')}</a>
@@ -246,6 +253,7 @@
               <QAList questions={f.questions} moderate={moderateQ} />
             {:else if tab === 'entries' && slide?.type === 'open_text'}
               {#if (f.results?.entries ?? []).length === 0}<p class="muted">{t('present.noEntries')}</p>{/if}
+              <TextThemes themes={f.results?.themes} entries={f.results?.entries} samples={1} />
               <OpenTextWall entries={f.results?.entries ?? []} layout="list" moderate={(eid, status) => act('entry_status', { target: eid, status })} />
             {:else if tab === 'words' && slide?.type === 'word_cloud'}
               <p class="hint">{t('present.clickWordToHide')}</p>
@@ -260,6 +268,7 @@
                   {#each f.hidden_words as w (w)}<button class="btn sm on" onclick={() => act('show_word', { word: w })}><s>{w}</s> <Icon name="eye" size={14} /></button>{/each}
                 </div>
               {/if}
+              <MergedWords words={f.results?.words} enabled={!!f.merge_words} unmerged={f.unmerged_words ?? []} {act} />
             {/if}
           </div>
         </section>
@@ -281,6 +290,9 @@
   .ttl h1 { font-size: 1.15rem; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40vw; }
   .code { display: inline-flex; align-items: center; gap: 0.3rem; border: 0; border-radius: 999px; padding: 0.3rem 0.7rem; background: var(--primary); color: var(--on-primary); font: inherit; font-weight: 800; letter-spacing: 0.06em; cursor: pointer; }
   .stat { display: inline-flex; align-items: center; gap: 0.3rem; font-weight: 700; font-size: 0.9rem; }
+  .teamsizes { gap: 0.5rem; }
+  .tsz { display: inline-flex; align-items: center; gap: 0.2rem; }
+  .tsz i { width: 0.7rem; height: 0.7rem; border-radius: 50%; }
   .conn { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.8rem; font-weight: 700; color: var(--muted); }
   .conn .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--danger); }
   .conn.open .dot { background: var(--success); animation: pulse 2s infinite; }

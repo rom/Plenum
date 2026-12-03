@@ -21,6 +21,7 @@
     onword,
     moderate,
     audience = true,
+    myTeam = '',
   }: {
     slide: Slide;
     results: Results | undefined;
@@ -30,6 +31,7 @@
     onword?: (w: string) => void;
     moderate?: (id: string, status: string) => void;
     audience?: boolean;
+    myTeam?: string;
   } = $props();
 
   const entries = $derived((results?.entries ?? []).filter((e) => !audience || !e.status || e.status === 'visible'));
@@ -47,7 +49,7 @@
   {:else if slide.type === 'open_text'}
     <OpenTextWall {entries} layout={slide.layout || 'cards'} {size} {moderate} max={size === 'sm' ? 6 : 60} />
   {:else if slide.type === 'leaderboard'}
-    <Leaderboard entries={results.leaderboard ?? []} {lang} {size} celebrate={size === 'lg'} />
+    <Leaderboard entries={results.leaderboard ?? []} teams={results.teams} {myTeam} {lang} {size} celebrate={size === 'lg'} />
   {:else if slide.type === 'points' && results.points}
     <PointsResults points={results.points} budget={slide.budget} {lang} {size} />
   {:else if slide.type === 'number' && results.number}

@@ -32,6 +32,7 @@ func (s *Session) Join(pid, newPID string) (string, error) {
 	if pid != "" {
 		if p, ok := s.participants[pid]; ok {
 			p.lastSeen = now
+			s.autoTeam(pid)
 			return pid, nil
 		}
 	} else {
@@ -44,6 +45,7 @@ func (s *Session) Join(pid, newPID string) (string, error) {
 		return "", ErrBusy
 	}
 	s.participants[pid] = &participant{joined: now, lastSeen: now}
+	s.autoTeam(pid)
 	s.touch(false)
 	return pid, nil
 }
@@ -77,6 +79,9 @@ type Receipt struct {
 	Round     int    `json:"round"`
 	Remaining int    `json:"remaining"`
 	Pending   bool   `json:"pending,omitempty"`
+	// Next is the slide the server sends the participant to after this
+	// answer in a self-paced survey (model.EndSurvey at the end).
+	Next string `json:"next,omitempty"`
 }
 
 // Respond records an answer from participant pid.
@@ -106,6 +111,8 @@ func (s *Session) respond(pid, slideID string, raw model.Answer, key string) (*R
 		if s.state.Locked {
 			return nil, ErrLocked
 		}
+	} else if err := s.checkPath(pid, sl.ID); err != nil {
+		return nil, err
 	}
 	if sl.Type == model.Number && s.revealedFor(sl) {
 		// Once the correct value is shown, guesses are closed.
@@ -183,6 +190,7 @@ func (s *Session) respond(pid, slideID string, raw model.Answer, key string) (*R
 				return nil, ErrTimeUp
 			}
 			score = quizScore(sl, ans.Choices, elapsed)
+			s.ensureTeam(pid)
 		}
 		r := &store.Response{PresentationID: s.pres.ID, SlideID: sl.ID, Round: d.round, ParticipantID: pid,
 			Answer: ans, Score: score, CreatedAt: now}
@@ -190,6 +198,9 @@ func (s *Session) respond(pid, slideID string, raw model.Answer, key string) (*R
 			return nil, ErrBusy
 		}
 		d.responses[pid] = r
+	}
+	if audiencePace {
+		rc.Next = s.nextAfter(pid, sl.ID)
 	}
 	s.m.responses.Add(1)
 	s.touch(false)
@@ -204,6 +215,11 @@ type MyAnswers struct {
 	Entries  map[string]int          `json:"entries"`
 	Votes    []string                `json:"votes"`
 	Score    int                     `json:"score"`
+	// Path is the participant's way through a self-paced survey, decided
+	// by the server from their answers.
+	Path []string `json:"path,omitempty"`
+	// Team is the id of the participant's quiz team.
+	Team string `json:"team,omitempty"`
 }
 
 // Mine returns the participant's own data.
@@ -232,6 +248,10 @@ func (s *Session) Mine(pid string) (*MyAnswers, error) {
 		}
 	}
 	out.Score = s.scores()[pid]
+	if s.audiencePaced() {
+		out.Path = s.path(pid)
+	}
+	out.Team = s.teamOf(pid)
 	return out, nil
 }
 
@@ -444,6 +464,7 @@ func (s *Session) Control(c Control) error {
 		}
 		s.state.Rounds[id]++
 		delete(s.state.HiddenWords, id)
+		delete(s.state.Unmerged, id)
 		delete(s.slides, id)
 		if cur.ID == id {
 			s.enterSlide(s.state.SlideIndex)
@@ -453,6 +474,7 @@ func (s *Session) Control(c Control) error {
 			s.state.Rounds[sl.ID]++
 		}
 		s.state.HiddenWords = map[string][]string{}
+		s.state.Unmerged = map[string][]string{}
 		s.slides = map[string]*slideData{}
 		s.enterSlide(s.state.SlideIndex)
 	case "entry_status":
@@ -474,6 +496,8 @@ func (s *Session) Control(c Control) error {
 			out = append(out, w)
 		}
 		s.state.HiddenWords[cur.ID] = out
+	case "merge_words", "split_word", "join_word":
+		return s.controlMerge(c)
 	case "question_status":
 		return s.setQuestionStatus(c.Target, c.Status)
 	case "question_delete":

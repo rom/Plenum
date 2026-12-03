@@ -219,6 +219,20 @@ Cells that are empty or not numbers become 0.
 * **Reveal:** results are revealed automatically when time is up. You can also reveal early (`reveal`) or restart the timer.
 * **Leaderboard:** add a *Leaderboard* slide. Enable *nicknames* so participants can pick a name. Otherwise they get friendly pseudonyms such as "Brave Otter".
 
+### Team play
+
+Turn on **Play quizzes in teams** under *Settings* (shown when the deck has a quiz slide).
+
+* **Teams:** 2–12 teams, each with a name and a colour. New teams get distinct default colours with at least 3:1 contrast.
+* **Team choice:**
+  * *Participants pick a team when they join* (default): phones show a team picker. Participants can switch until the quiz starts.
+  * *Assign automatically*: everyone is put in the smallest team when they join (the first team in your list on a tie).
+  * Anyone who answers a quiz question without a team is balanced into the smallest team, so every point counts for a team.
+* **Teams lock when the quiz starts:** as soon as a quiz question is open in a running session, or any quiz question has answers. *Reset all* (on a slide that is not a quiz) unlocks them for a new game.
+* **Team score:** the *average* of the members' points (default, so a big team does not win on size alone) or the *sum*. Every member counts, including those who scored 0. Empty teams score 0. Teams with the same score share a rank.
+* **Leaderboard:** with team play on, the leaderboard slide shows the team standings with animated bars next to the individual podium. Phones show the participant's team at the top and highlight it on the leaderboard.
+* Removing a team in the editor removes its members from team scoring. Turning team play off hides all team data.
+
 ---
 
 ## Q&A and moderation
@@ -233,6 +247,15 @@ Cells that are empty or not numbers become 0.
   * The administrator can add or allow words in the configuration.
 * **Hide a word:** hide a single word from a live word cloud with one click.
 
+### Smarter word clouds and themes
+
+* **Merge similar words** (per word cloud slide in the editor, or live in the presenter console's *Word cloud* tab) counts "Climate", "climates" and "climte" as one word. It runs locally, without any AI service, and always gives the same result:
+  * capital letters, accents (é → e, å → a, ö → o, æ → ae, ø → o), hyphens and apostrophes are ignored; emoji are kept;
+  * a few plural endings are removed in the presentation's language, only from words of four or more letters and always leaving three: English *-s, -es, -ies*; Swedish *-ar, -or, -er, -arna, -orna, -erna*; Norwegian *-e, -er, -ene*; Danish *-e, -er, -ene, -erne*; Finnish plural *-t*;
+  * small typos are merged into a more frequent word with the same first letter: one edit from seven letters, two from eleven.
+* The console lists every merge ("climate ← climates, climte"). Select a spelling to keep it separate, and select it again under *Kept separate* to undo. Hiding a merged word hides all its spellings.
+* **Themes** group open-text answers by shared keywords (common words such as "the" or "och" are ignored). They appear on the results page and in the presenter console, never on the big screen or phones.
+
 Questions are anonymous unless the participant has set a nickname and chooses to show it.
 
 ---
@@ -241,6 +264,42 @@ Questions are anonymous unless the participant has set a nickname and chooses to
 
 Set **pace: audience** in the presentation settings. Participants can then answer all questions (except quizzes) in their own order and at their own time, which works well for course evaluations. Start the presentation, share the link, and stop it when the survey closes. See `examples/presentations/training-evaluation.yaml`.
 
+### Skip logic (branching)
+
+Self-paced surveys can send participants down different paths. In the editor, the **Skip logic** box under each question reads as a sentence: *If the answer is "Product" go to slide 5*, *Else if … go to …*, *Otherwise go to the next question*.
+
+* **Conditions:**
+  * *multiple choice*: an option is chosen;
+  * *scale*: a statement is rated at least / at most a value;
+  * *number*: the answer is in a range;
+  * *form*: a field has a value (an option, a number range, checked or not, or a text that matches, ignoring case).
+* Rules are checked **top to bottom**; the first that matches decides. When none matches (or the question was skipped) the *otherwise* target applies. Every other self-paced question type can have an *after this question, go to* target.
+* **Targets** are a later question or *the end of the survey*. Jumps can only go **forward**, so no path can loop; participants can still go back to earlier questions on their path and change answers, which may change the path.
+* **The server decides.** Each participant's path is computed on the server from their own answers. Answers to questions that are not on their path are refused, so required paths cannot be bypassed. The phone runs the same logic so it keeps working offline.
+* **Flow overview:** *Settings → Pace* shows the whole flow as a list, with a warning on questions no answer leads to.
+* Deleting or moving a question, option or form field removes the rules that no longer fit, and the editor says how many. The server refuses rules with unknown or backward targets.
+* Skip logic is ignored when the presenter controls the pace.
+
+In YAML, give slides an `id` and refer to it:
+
+```yaml
+- id: role
+  type: multiple_choice
+  title: What is your role?
+  options: [{id: dev, label: Developer}, {id: pm, label: Product}]
+  branching:
+    rules:
+      - {option: pm, goto: "@end"}       # "@end" ends the survey
+    otherwise: rate                       # default: the next question
+- id: rate
+  type: scale
+  title: How do you rate the course?
+  options: [{id: overall, label: Overall}]
+  branching:
+    rules:
+      - {option: overall, min: 4, goto: thanks}
+```
+
 ---
 
 ## Results and export
@@ -248,6 +307,8 @@ Set **pace: audience** in the presentation settings. Participants can then answe
 * The **results page** shows every slide's results and the full Q&A list.
 * **Export CSV** has a UTF-8 byte order mark, so Excel shows å, ä, ö, æ and ø correctly.
 * **Export Excel (XLSX)** contains four sheets: Summary, Responses, Text answers and Q&A. Participants appear only as pseudonyms such as `P-1a2b3c4d`.
+* **PDF report**, **PowerPoint** and **Markdown** give a ready-to-share summary: a title page with the date, participant count, theme colours and logo, then a page per slide with a chart of its results (bars, histograms, the word cloud, open-text themes and answers, matrix and pin plots, form summaries, data charts), and the top Q&A questions. Reports contain no participant identities, e-mail answers or Q&A names, and leave out hidden and pending answers. The PDF prints Nordic characters correctly but shows emoji as `?`; PowerPoint and Markdown keep them. See [API](API.md#results--export) for limits.
+* **Paths and teams:** self-paced surveys with skip logic add a *Paths* sheet (the slide numbers each participant visited). Team play adds *Teams* (rank, members, total, average and score per team) and *Team members* (team and points per participant). Participants are pseudonyms here too.
 * **Erase results** permanently deletes all participant data of a presentation.
 * Participant data is also deleted automatically after `privacy.retention_days` (default 180).
 

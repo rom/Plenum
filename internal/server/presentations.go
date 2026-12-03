@@ -439,7 +439,7 @@ func (s *Server) handleExportResults(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	format := r.PathValue("format")
-	if format != "csv" && format != "xlsx" {
+	if format != "csv" && format != "xlsx" && !reportFormats[format] {
 		writeErr(w, http.StatusNotFound, "not_found", "unknown format")
 		return
 	}
@@ -448,13 +448,23 @@ func (s *Server) handleExportResults(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	if reportFormats[format] {
+		s.writeReport(w, r, p, sess, byID, format)
+		return
+	}
 	s.live.Flush()
 	stored, err := s.store.LoadResults(r.Context(), p.ID)
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
-	sheets := export.Build(p, stored, sess.State().Rounds, byID)
+	rounds := sess.State().Rounds
+	sheets := export.Build(p, stored, rounds, byID)
+	if paths, ok := export.PathSheet(p, stored, rounds); ok {
+		sheets = append(sheets, paths)
+	}
+	members, standings := sess.TeamData()
+	sheets = append(sheets, export.TeamSheets(p, stored, rounds, members, standings)...)
 	name := safeFilename(p.Title) + "-results-" + s.now().UTC().Format("20060102")
 	var buf bytes.Buffer
 	if format == "csv" {

@@ -18,6 +18,10 @@
   import DataChartEditor from '../components/DataChartEditor.svelte';
   import DataChartView from '../components/DataChartView.svelte';
   import FormFieldsEditor from '../components/FormFieldsEditor.svelte';
+  import BranchingEditor from '../components/BranchingEditor.svelte';
+  import FlowOverview from '../components/FlowOverview.svelte';
+  import TeamsEditor from '../components/TeamsEditor.svelte';
+  import { isSelfPaced, pruneBranches } from '../lib/branching';
   import Icon from '../components/Icon.svelte';
 
   let { id }: { id: string } = $props();
@@ -66,6 +70,13 @@
     }
     inflight = true;
     status = 'saving';
+    // Skip logic that points at deleted or moved slides, options or fields
+    // can never apply: remove it before saving and say so.
+    const pruned = pruneBranches($state.snapshot(pres.slides) as Slide[]);
+    if (pruned.removed) {
+      pres.slides = pruned.slides;
+      toast(t('branch.pruned', { count: pruned.removed }));
+    }
     const snapshot = $state.snapshot(pres);
     try {
       const saved = await api.put<Presentation>('/api/v1/presentations/' + id, { ...snapshot, expect_updated_at: snapshot.updated_at });
@@ -468,11 +479,17 @@
               {#if slide.type === 'form'}
                 <FormFieldsEditor {slide} {changed} />
               {/if}
+              {#if isSelfPaced(slide.type) && (pres.settings.pace === 'audience' || slide.branching)}
+                {#key slide.id}<BranchingEditor slides={pres.slides} index={Math.min(sel, pres.slides.length - 1)} pace={pres.settings.pace} {changed} />{/key}
+              {/if}
               {#if slide.type === 'word_cloud' || slide.type === 'open_text'}
                 <div class="grid2">
                   <label class="field"><span>{t('editor.maxEntries')}</span><input type="number" min="1" max="10" value={slide.max_entries ?? 3} oninput={(e) => { slide.max_entries = numberInput(e); changed(); }} /></label>
                   <label class="field"><span>{t('editor.maxLength')}</span><input type="number" min="1" max={slide.type === 'word_cloud' ? 50 : 1000} value={slide.max_length ?? (slide.type === 'word_cloud' ? 25 : 280)} oninput={(e) => { slide.max_length = numberInput(e); changed(); }} /></label>
                 </div>
+                {#if slide.type === 'word_cloud'}
+                  <label class="check"><input type="checkbox" checked={!!slide.merge_words} onchange={(e) => { slide.merge_words = (e.currentTarget as HTMLInputElement).checked; changed(); }} />{t('editor.mergeWords')}</label>
+                {/if}
               {/if}
               {#if slide.type === 'open_text'}
                 <div class="field"><span class="label">{t('editor.wall')}</span>
@@ -561,6 +578,9 @@
               <label class="check"><input type="radio" name="pace" checked={pres.settings.pace !== 'audience'} onchange={() => setSetting('pace', 'presenter')} />{t('editor.pace.presenter')}</label>
               <label class="check"><input type="radio" name="pace" checked={pres.settings.pace === 'audience'} onchange={() => setSetting('pace', 'audience')} />{t('editor.pace.audience')}</label>
             </fieldset>
+            {#if pres.settings.pace === 'audience'}
+              <FlowOverview slides={pres.slides} onselect={(i) => { sel = i; panel = 'content'; }} />
+            {/if}
             <label class="check"><input type="checkbox" checked={pres.settings.results_on_phones} onchange={(e) => setSetting('results_on_phones', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.resultsOnPhones')}</label>
             <label class="check"><input type="checkbox" checked={!!pres.settings.hide_results} onchange={(e) => setSetting('hide_results', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.hideResults')}</label>
             <label class="check"><input type="checkbox" checked={pres.settings.show_join_bar !== false} onchange={(e) => setSetting('show_join_bar', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.showJoinBar')}</label>
@@ -569,6 +589,7 @@
             <label class="check"><input type="checkbox" checked={!!pres.settings.text_moderation} onchange={(e) => setSetting('text_moderation', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.textModeration')}</label>
             <label class="check"><input type="checkbox" checked={pres.settings.reactions} onchange={(e) => setSetting('reactions', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.reactions')}</label>
             <label class="check"><input type="checkbox" checked={pres.settings.nicknames} onchange={(e) => setSetting('nicknames', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.nicknames')}</label>
+            {#if pres.settings.teams?.enabled || pres.slides.some((x) => x.type === 'quiz')}<TeamsEditor settings={pres.settings} {changed} />{/if}
             <label class="field"><span>{t('editor.profanity')}</span>
               <select value={pres.settings.profanity || 'inherit'} onchange={(e) => setSetting('profanity', (e.currentTarget as HTMLSelectElement).value)}>
                 {#each ['inherit', 'mask', 'block', 'off'] as p (p)}<option value={p}>{t('editor.profanity.' + p)}</option>{/each}
