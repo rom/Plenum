@@ -57,6 +57,7 @@ Every error has the same shape:
 | 409 | `already_answered` | A second answer to a quiz question. |
 | 409 | `limit` | Maximum word-cloud/open-text entries per participant or per slide, or the Q&A cap. |
 | 409 | `qa_disabled` | Q&A is not enabled for this presentation. |
+| 409 | `qa_not_open`, `qa_closed` | Asking or voting before the Q&A opening hours begin (`qa_opens_at`) or after they end (`qa_closes_at`). |
 | 409 | `not_on_path` | Self-paced survey with skip logic: the slide is not on this participant's path (decided from their own answers). |
 | 409 | `teams_disabled` | Team play is not enabled for this presentation. |
 | 409 | `teams_locked` | Teams are locked because the quiz has started, or teams are assigned automatically. |
@@ -340,7 +341,7 @@ Response `201` (`QuestionView`):
 { "id": "…", "body": "Will slides be shared?", "status": "visible", "votes": 0, "created_at": 1796227116577 }
 ```
 
-`status` is `pending` when `qa_moderation` is on. The nickname is attached only when `anonymous` is false and the participant has set one. Send an [`Idempotency-Key`](#idempotency-keys) so that a resent question is posted once.
+`status` is `pending` when `qa_moderation` is on. Questions can be asked while the session is live or, when Q&A [opening hours](#qa-moderation) are set, at any time within them (live or not); otherwise `409 closed`, `409 qa_not_open` or `409 qa_closed`. The nickname is attached only when `anonymous` is false and the participant has set one. Send an [`Idempotency-Key`](#idempotency-keys) so that a resent question is posted once.
 
 ### `POST /api/v1/live/{code}/questions/{qid}/vote`
 
@@ -348,7 +349,7 @@ Response `201` (`QuestionView`):
 { "on": true }
 ```
 
-Response: `{ "votes": 12, "on": true }`. Idempotent. Only `visible` or `answered` questions can be voted on.
+Response: `{ "votes": 12, "on": true }`. Idempotent. Only `visible` or `answered` questions can be voted on, under the same opening rules as asking. A question that was merged into another returns `404`; `votes` of a question with merged duplicates counts each participant once.
 
 ### `POST /api/v1/live/{code}/react`
 
@@ -421,7 +422,8 @@ For networks whose proxies buffer or cut SSE, every stream also exists as a WebS
 * `slides` is sent in audience pace: all interactive slides except quizzes and [hidden slides](#hidden-slides), so participants can answer in their own time.
 * `timer` is the [voting timer](#voting-timers) of the current slide (presenter pace only).
 * `results` is included when `results_visible && (settings.results_on_phones || quiz or number revealed)`, and always for leaderboard slides.
-* `questions` is included when Q&A is enabled: only `visible` and `answered` questions, at most 100, sorted unanswered first, then by votes, then by age.
+* `questions` is included when Q&A is enabled: only `visible` and `answered` questions, at most 100, sorted unanswered first, then by votes, then by age. Questions merged into another are left out. Each question carries its public `replies` (`{id, body, created_at}`), and its `followup` status only when `qa_publish_followup` is on and the session is not live. Labels, assignees, private notes and merged originals are never sent to participants or the big screen.
+* When `active` is false but Q&A is offered outside the session (within the opening hours, or a published follow-up list), `questions` is sent too.
 * Use `server_time` together with `quiz.deadline` (or `timer.deadline`) to show a countdown that does not depend on the phone's clock.
 
 ### `PresenterFrame` (`type: "presenter"`)
@@ -454,7 +456,7 @@ Sent on the presenter stream (presenter console and big screen):
 * `hidden_slides` lists the indexes of hidden slides, so consoles can dim them and disable *previous*/*next* when only hidden slides remain.
 * `state` also carries the timer fields `timer_slide`, `timer_running`, `timer_deadline`, `timer_remaining` and `timer_expired`; `timer` is the ready-to-display view.
 * `results` are always included. The big screen decides whether to show them using `state.results_visible`.
-* `questions` include `pending` and `hidden` items for moderation.
+* `questions` include `pending` and `hidden` items for moderation, with all replies (with `visibility`, `author_id`, `author_name`), `labels` (label ids), `assignee` (user id), `followup` and `merged` (the merged originals: `{id, body, nickname?, status, votes, created_at, merged_at, replies?}`). `labels` lists the presentation's labels as `LabelView` `{id, name, color, bg, fg}`. The big screen receives the participant projection instead.
 * `reactions` count the reactions received since the previous frame, for the floating animation.
 * `online` is the number of connected participant streams. `participants` is everyone who has joined.
 * `team_sizes` (team play only) counts the members of each team. Participant ids and team assignments are never sent.
@@ -524,7 +526,7 @@ The *Permission* column refers to [RBAC](SECURITY.md#rbac). For per-presentation
 
 | Method & path | Permission | Description |
 |---|---|---|
-| `GET /api/v1/presentations[?scope=all\|shared][&folder=][&tag=][&q=]` | `presentation.read.own` | Summaries of your presentations. `scope=all` needs `presentation.read.any`. `scope=shared` lists presentations other people shared with you; those items also carry `access` (`viewer`, `editor`, `co-owner`), `owner_email` and `owner_name`. Optional filters: `folder` (one of your folder IDs, or `none` for unfiled), `tag` (normalised like stored tags; invalid → `400`), `q` (title, join code or tag substring). |
+| `GET /api/v1/presentations[?scope=all\|shared][&folder=][&tag=][&q=]` | `presentation.read.own` | Summaries of your presentations. `scope=all` needs `presentation.read.any`. `scope=shared` lists presentations other people shared with you; those items also carry `access` (`viewer`, `moderator`, `editor`, `co-owner`), `owner_email` and `owner_name`. Optional filters: `folder` (one of your folder IDs, or `none` for unfiled), `tag` (normalised like stored tags; invalid → `400`), `q` (title, join code or tag substring). |
 | `POST /api/v1/presentations` | `presentation.create` | `{title?, language?, template?}` → `201 Presentation`. Without a template, creates one starter multiple-choice question. |
 | `POST /api/v1/presentations/import[?format=md]` | `presentation.create` | Body: a presentation document as JSON, YAML or [Plenum Markdown](USAGE.md#markdown) (≤ 2 MiB). Markdown is selected by `Content-Type: text/markdown` (or `text/x-markdown`) or `?format=md`; it must be UTF-8 (a BOM is fine). → `201` |
 | `GET /api/v1/presentations/{id}` | read | `Presentation` |
@@ -580,14 +582,14 @@ curl -b cj -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/yaml' \
 
 | Method & path | Permission | Description |
 |---|---|---|
-| `GET /api/v1/presentations/{id}/permissions` | read | What you may do: `{presentation_id, access, actions:{read,write,present,results,delete,share}}`. `access` is `owner`, a share role, or `role` (your global role grants access, e.g. admin or analyst). |
-| `GET /api/v1/presentations/{id}/access` | share | `{owner:{id,email,name}, grants:[Grant], roles:["viewer","editor","co-owner"], notify, user_search}` |
+| `GET /api/v1/presentations/{id}/permissions` | read | What you may do: `{presentation_id, access, actions:{read,write,present,results,delete,share,moderate}}`. `access` is `owner`, a share role, or `role` (your global role grants access, e.g. admin or analyst). |
+| `GET /api/v1/presentations/{id}/access` | share | `{owner:{id,email,name}, grants:[Grant], roles:["viewer","moderator","editor","co-owner"], notify, user_search}` |
 | `POST /api/v1/presentations/{id}/access` | share | `{email, role, notify?}` → `201` (new) or `200` (role changed) `{user_id, email, name, role, notified}`. `404 no_user` when no enabled account has that address, `409 owner` / `409 self` / `409 limit` (200 grants), `422 role_not_allowed` (an analyst can only be a viewer). Rate-limited together with the user search. `notify` e-mails the person (new grants only, when mail is configured and `sharing.notify` is on). |
 | `PUT /api/v1/presentations/{id}/access/{user_id}` | share | `{role}` → `200`. `404` when that user has no grant. |
 | `DELETE /api/v1/presentations/{id}/access/{user_id}` | share, or your own grant | `204`. Anyone may remove their own grant ("Remove from my list"). |
 | `GET /api/v1/users/search?q=` | `presentation.write.own` | Colleague picker: up to 8 enabled accounts `[{id, email, name}]`, never yourself. With `sharing.user_search: prefix` the e-mail address or name must start with `q` (at least 3 characters); with `exact` only a full e-mail address matches. Shorter queries return `[]`. Rate-limited per user (60/min). |
 
-Share roles: `viewer` (read the presentation, see and export results), `editor` (viewer + edit and present), `co-owner` (editor + share, delete the presentation and erase results). A grant never gives more than the grantee's global role allows on presentations of their own.
+Share roles: `viewer` (read the presentation, see and export results), `moderator` (viewer + [moderate Q&A](#qa-moderation); no editing, presenting or session control), `editor` (viewer + moderator + edit and present), `co-owner` (editor + share, delete the presentation and erase results). A grant never gives more than the grantee's global role allows on presentations of their own.
 
 Group grants (the access list also returns `groups: [GroupGrant]`; members get the strongest of their own and their groups' grants, capped by their role; `access` in permissions and lists can also be `unit` for unit admins' read access):
 
@@ -856,6 +858,59 @@ The screen frame is a `PresenterFrame` redacted for the big screen: speaker note
 | `GET /integrations/{vendor}/{file}` | none | Add-in and app pages and manifests (`powerpoint`, `teams`, `zoom`, `google-slides`, `shared`), with the server's address filled in. `404` when the integration is disabled. Each vendor directory has its own CSP (see [SECURITY.md](SECURITY.md#content-security-policy-per-route)). `/integrations/teams/plenum-teams.zip` and `/integrations/google-slides/plenum-google-slides.zip` are the generated packages. |
 | `POST /api/v1/present-from` | `presentation.create` | `{url, language?}` → `201 Presentation`. Downloads a Google Slides deck (exported as PowerPoint) or a `.pptx` link from `integrations.present_from.allowed_hosts` and imports it. Errors: `400 bad_url`, `403 host_not_allowed` (host not allowed, private address or not https), `413 too_large`, `422 unsupported` (not a PowerPoint file), `502 fetch_failed`, `429 rate_limited` (6 per minute per user), `404` when disabled. Audited as `present_from.fetch` (host and outcome) and `presentation.present_from`. |
 | `GET /api/v1/admin/integrations` | `system.overview` | `{public_url, host, https, hsts, embed, embed_ttl_hours, frame_ancestors, present_from, allowed_hosts, integrations: [{id, enabled, valid, error?, app_id?, files: [{name, url}]}]}` |
+
+---
+
+## Q&A moderation
+
+Moderation endpoints for the presentation owner, co-owners, editors and the **moderator** share role (permission `moderate`: `presentation.present.own` on your own presentations, `presentation.present.any` on others'). They never control the session. All need a signed-in operator, and the `POST` needs the CSRF header. A presentation that is not running still has a session object, so moderation works before and after the event.
+
+| Method & path | Description |
+|---|---|
+| `GET /api/v1/presentations/{id}/qa` | The [`PresenterFrame`](#presenterframe-type-presenter) for moderation (same as `GET …/live`, which needs `present`). |
+| `GET /api/v1/presentations/{id}/qa/stream`, `…/qa/ws` | The presenter stream over SSE or WebSocket, like `…/live/stream` and `…/live/ws`. |
+| `POST /api/v1/presentations/{id}/qa` | A moderation command (below) → `{id, frame}`: `id` is the new reply or label, `frame` the updated `PresenterFrame`. Body ≤ 32 KiB. Audited as `qa.<action>`. |
+| `GET /api/v1/presentations/{id}/qa/assignees` | People questions can be assigned to: the owner and everyone with a direct grant that allows moderation, plus current assignees and yourself: `[{id, name, email}]`. |
+| `GET /api/v1/presentations/{id}/qa/followup` | The follow-up list: `{items: [FollowupItem], statuses: ["open","in_progress","answered","wont_answer"]}`. Hidden and merged questions are left out. |
+| `GET /api/v1/presentations/{id}/qa/followup/export/{csv,xlsx}` | The follow-up list as a file (columns: question, votes, labels, owner, status, moderation, answer, merged, asked). Audited as `qa.followup.export`. |
+
+Commands (`action` plus the fields shown):
+
+| `action` | Fields | Effect |
+|---|---|---|
+| `status` | `target`, `status` | `pending`, `visible`, `answered` or `hidden`. `answered` also sets the follow-up status to `answered`. |
+| `delete` | `target` | Deletes the question; questions merged into it become separate again. |
+| `reply` | `target`, `body` (≤ 2000), `visibility` (`public` or `private`), `mark_answered?` | Adds a reply (≤ 20 per question). `mark_answered` with a public reply also marks the question answered. |
+| `reply_edit` | `target`, `reply`, `body?`, `visibility?` | Edits or re-publishes a reply. |
+| `reply_delete` | `target`, `reply` | Deletes a reply. |
+| `labels` | `target`, `labels` | Sets the question's labels (label ids, ≤ 5). |
+| `assign` | `target`, `assignee` | Assigns to a user who may moderate this presentation (`""` unassigns); otherwise `400` with field `assignee`. |
+| `followup` | `target`, `status` | `open`, `in_progress`, `answered` or `wont_answer`. |
+| `merge` | `target`, `ids` | Merges up to 50 questions into `target`. Merging a question that has duplicates moves them to the new target, so merges are never nested. |
+| `unmerge` | `target` | Restores a merged question. |
+| `label_create` | `name` (≤ 40), `color` | Creates a label (≤ 30 per presentation). |
+| `label_update` | `label`, `name?`, `color?` | Renames or recolours a label. |
+| `label_delete` | `label` | Deletes a label and removes it from every question. |
+
+Label colours: `blue`, `green`, `purple`, `orange`, `red`, `teal`, `pink`, `yellow`, `gray`; every `fg`/`bg` pair has at least 4.5:1 contrast.
+
+Merged votes: a question's `votes` is the number of distinct participants who voted for it or for any question merged into it. Unmerging restores each question's own votes.
+
+`FollowupItem`:
+
+```json
+{ "id": "…", "question": "Will slides be shared?", "nickname": "Ann", "votes": 7, "status": "answered",
+  "moderation": "answered", "assignee": "<user id>", "owner": "Ann Andersson", "labels": ["Logistics"],
+  "answer": "Yes, after the event.", "merged": 2, "created_at": 1796227116577 }
+```
+
+`answer` joins the public replies. The [PDF report](#results--export) has a *Follow-up* section when any question has an owner, a public answer or the status *in progress* or *won't answer*; the results CSV and Excel exports add a *Follow-up* sheet whenever there are questions.
+
+```bash
+curl -b cj -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' \
+     -d '{"action":"reply","target":"'$QID'","body":"Yes, after the event.","visibility":"public","mark_answered":true}' \
+     $B/api/v1/presentations/$ID/qa
+```
 
 ---
 
@@ -1143,6 +1198,8 @@ Also `revision` (bumped by every save) and `collab` (per-part change stamps); se
 | `results_on_phones` | bool | also show results on participants' phones |
 | `hide_results` | bool | results start hidden on every slide |
 | `qa_enabled`, `qa_moderation` | bool | Q&A on; pre-moderate questions |
+| `qa_opens_at`, `qa_closes_at` | RFC 3339 | optional Q&A opening hours, stored in UTC; participants may ask and vote within them even when no session is running. `qa_closes_at` must be after `qa_opens_at`; years 2000–2200 |
+| `qa_publish_followup` | bool | show follow-up statuses and public answers to participants once the session is not live |
 | `text_moderation` | bool | pre-moderate word-cloud and open-text entries |
 | `profanity` | string | `inherit` (default), `mask`, `block`, `off` |
 | `show_join_bar`, `nicknames`, `reactions` | bool | |
@@ -1156,7 +1213,7 @@ Also `revision` (bumped by every save) and `collab` (per-part change stamps); se
 | `access_domains` | []string | `sso` only: allowed e-mail domains, ≤ 20, lower-cased; cleared for `open` |
 | `access_groups` | []string | `sso` only: allowed IdP group claim values, ≤ 20 of ≤ 200 characters; cleared for `open` |
 
-`PublicSettings` (sent to participants) is the subset `theme, font, background, frame, layout, logo, primary_color, accent_color, pace, results_on_phones, qa_enabled, language, nicknames, reactions`, plus `teams` when team play is enabled.
+`PublicSettings` (sent to participants) is the subset `theme, font, background, frame, layout, logo, primary_color, accent_color, pace, results_on_phones, qa_enabled, qa_opens_at, qa_closes_at, qa_publish_followup, language, nicknames, reactions`, plus `teams` when team play is enabled.
 
 `TeamSettings`: `{enabled, assign, scoring, teams: [{id, name, color}]}`.
 

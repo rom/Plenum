@@ -160,6 +160,11 @@ func (s *Store) DeletePresentation(ctx context.Context, id string) error {
 	if _, err := s.exec(ctx, `DELETE FROM live_state WHERE presentation_id=?`, id); err != nil {
 		return err
 	}
+	// Q&A labels are part of the presentation's setup, not its results:
+	// they survive "erase results" and go with the presentation.
+	if _, err := s.exec(ctx, `DELETE FROM qa_labels WHERE presentation_id=?`, id); err != nil {
+		return err
+	}
 	if err := s.deleteOrganisation(ctx, id); err != nil {
 		return err
 	}
@@ -183,7 +188,7 @@ func (s *Store) DeleteResults(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	for _, t := range []string{"responses", "answer_keys", "text_entries", "qa_votes", "qa_questions", "participants", "presentation_sessions", "participant_sso"} {
+	for _, t := range []string{"responses", "answer_keys", "text_entries", "qa_votes", "qa_replies", "qa_question_labels", "qa_questions", "participants", "presentation_sessions", "participant_sso"} {
 		if _, err := tx.ExecContext(ctx, s.d.rebind(`DELETE FROM `+t+` WHERE presentation_id=?`), id); err != nil {
 			tx.Rollback()
 			return err

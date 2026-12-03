@@ -280,19 +280,17 @@ func (s *Store) PurgeResults(ctx context.Context, now int64, policy RetentionPol
 // arguments).
 func (s *Store) purgeWhere(ctx context.Context, cutoff int64, cond func(col string) string, args ...any) (int64, error) {
 	c := cond("presentation_id")
-	votes := `DELETE FROM qa_votes WHERE question_id IN (SELECT id FROM qa_questions WHERE created_at<? AND ` + c + `)`
-	if s.d.name == "mysql" {
-		// Multi-table delete, as in PurgeBefore.
-		votes = `DELETE v FROM qa_votes v JOIN qa_questions q ON q.id=v.question_id WHERE q.created_at<? AND ` + cond("q.presentation_id")
-	}
 	stmts := []string{
 		`DELETE FROM responses WHERE created_at<? AND ` + c,
 		`DELETE FROM answer_keys WHERE created_at<? AND ` + c,
 		`DELETE FROM text_entries WHERE created_at<? AND ` + c,
-		votes,
-		`DELETE FROM qa_questions WHERE created_at<? AND ` + c,
-		`DELETE FROM participants WHERE created_at<? AND ` + c,
 	}
+	// Votes, replies and labels of the questions that go (see qa.go).
+	stmts = append(stmts, s.purgeChildren(func(col string) string { return " AND " + cond(col) })...)
+	stmts = append(stmts,
+		`DELETE FROM qa_questions WHERE created_at<? AND `+c,
+		`DELETE FROM participants WHERE created_at<? AND `+c,
+	)
 	var total int64
 	for _, q := range stmts {
 		res, err := s.exec(ctx, q, append([]any{cutoff}, args...)...)

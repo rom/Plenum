@@ -3,7 +3,6 @@ package live
 import (
 	"context"
 	"encoding/json"
-	"sort"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -90,8 +89,10 @@ type participant struct {
 }
 
 type question struct {
-	q     store.Question
-	votes map[string]bool
+	q       store.Question
+	votes   map[string]bool
+	labels  []string
+	replies []*store.QAReply
 }
 
 // Audience selects which view a subscriber receives.
@@ -172,6 +173,8 @@ type Session struct {
 	discarded    bool
 	idem         idemCache
 	teamSize     map[string]int
+	labels       []store.QALabel // Q&A labels (see qa.go)
+	qaWindowSeen int             // last Q&A opening-hours state + 2
 
 	// Cluster mode (see cluster.go). leaseUntil is the local fencing
 	// deadline (Unix ns): no state is persisted and no request served
@@ -218,6 +221,17 @@ func (s *Session) restore(r *store.Results) {
 	for _, v := range r.Votes {
 		if q, ok := s.questions[v.QuestionID]; ok {
 			q.votes[v.ParticipantID] = true
+		}
+	}
+	for i := range r.Replies {
+		if q, ok := s.questions[r.Replies[i].QuestionID]; ok {
+			q.replies = append(q.replies, &r.Replies[i])
+		}
+	}
+	s.labels = append(s.labels, r.Labels...)
+	for _, l := range r.LabelLinks {
+		if q, ok := s.questions[l.QuestionID]; ok {
+			q.labels = append(q.labels, l.LabelID)
 		}
 	}
 	s.restoreKeys(r.Keys)
@@ -389,6 +403,7 @@ func (s *Session) tick() {
 	s.mu.Lock()
 	s.autoReveal()
 	s.autoExpire()
+	s.autoQAWindow()
 	var remote [3]bool
 	anyRemote := false
 	if len(s.remote) > 0 {
@@ -527,29 +542,4 @@ func (s *Session) results(sl *model.Slide, audience bool) *Results {
 	s.moderateQuestion(r, audience)
 	s.groupWords(sl, r, audience)
 	return r
-}
-
-// sortedQuestions returns Q&A questions ordered by votes then age. Caller
-// holds s.mu.
-func (s *Session) sortedQuestions(audience bool) []QuestionView {
-	out := make([]QuestionView, 0, len(s.qOrder))
-	for _, id := range s.qOrder {
-		q := s.questions[id]
-		if audience && q.q.Status != store.StatusVisible && q.q.Status != store.StatusAnswered {
-			continue
-		}
-		v := QuestionView{ID: q.q.ID, Body: q.q.Body, Nickname: q.q.Nickname, Status: q.q.Status, Votes: len(q.votes), CreatedAt: q.q.CreatedAt}
-		out = append(out, v)
-	}
-	sort.SliceStable(out, func(i, j int) bool {
-		ai, aj := out[i].Status == store.StatusAnswered, out[j].Status == store.StatusAnswered
-		if ai != aj {
-			return !ai
-		}
-		if out[i].Votes != out[j].Votes {
-			return out[i].Votes > out[j].Votes
-		}
-		return out[i].CreatedAt < out[j].CreatedAt
-	})
-	return out
 }

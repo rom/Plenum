@@ -132,7 +132,7 @@ func (s *Server) shareTarget(w http.ResponseWriter, r *http.Request, p *model.Pr
 	me := principalFrom(r.Context()).user
 	switch {
 	case !auth.ValidShareRole(role):
-		s.fail(w, r, &model.ValidationError{Field: "role", Message: "role must be viewer, editor or co-owner"})
+		s.fail(w, r, &model.ValidationError{Field: "role", Message: "role must be viewer, moderator, editor or co-owner"})
 	case target.ID == p.OwnerID:
 		writeErr(w, http.StatusConflict, "owner", "this person owns the presentation")
 	case target.ID == me.ID:

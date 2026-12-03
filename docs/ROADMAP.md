@@ -77,6 +77,10 @@ See [MVP.md](MVP.md).
 
 * ~~Signed releases, SBOMs, verifiable binaries, and upgrade and rollback procedures.~~ **Done:** reproducible static binaries for five platforms, cosign-signed checksums and image, SLSA provenance and SBOM attestations, SPDX and CycloneDX SBOMs ([RELEASES.md](RELEASES.md)); an upgrade and rollback guide for systemd, Docker, Helm and cluster mode, with migrations serialised across nodes ([UPGRADING.md](UPGRADING.md)).
 
+## v0.7 — Moderation and follow-up
+
+* ~~Q&A as a complete moderator tool: written replies, labels, assigning questions to speakers, merging duplicates, a moderator role, opening hours outside the live session and a follow-up list.~~ **Done:** public answers and private notes, labels with accessible colours, assignment with a speaker view, merging with distinct-voter counts and undo, the `moderator` share role with its own view, `qa_opens_at` / `qa_closes_at`, and a follow-up list exported as CSV, Excel and in the PDF report (see [USAGE.md](USAGE.md#moderating-qa-as-a-team) and [API.md](API.md#qa-moderation)).
+
 ## v1.0 — Platform
 
 * **Multi-tenancy:** tenant isolation, a **custom domain per tenant** with automatic TLS, and branding per tenant.

@@ -319,7 +319,7 @@
   }
 
   // What the caller may do with a list item (the server decides for real).
-  const mayDo = (p: PresentationSummary, action: 'write' | 'present' | 'delete' | 'share') =>
+  const mayDo = (p: PresentationSummary, action: 'write' | 'present' | 'delete' | 'share' | 'moderate') =>
     p.access ? shareAllows(p.access, action) : p.owner_id === app.me?.user.id || can(action === 'present' ? 'presentation.present.any' : 'presentation.write.any');
 
   function openShare(p: PresentationSummary) {
@@ -461,6 +461,7 @@
           </div>
           <div class="actions">
             {#if mayDo(p, 'present')}<a class="btn sm primary" href="/present/{p.id}"><Icon name="play" size={16} />{t('dash.present')}</a>{/if}
+            {#if p.access && mayDo(p, 'moderate') && !mayDo(p, 'present')}<a class="btn sm primary" href="/moderate/{p.id}"><Icon name="question" size={16} />{t('dash.moderate')}</a>{/if}
             {#if mayDo(p, 'write')}<a class="btn sm" href="/edit/{p.id}"><Icon name="edit" size={16} />{t('dash.edit')}</a>{/if}
             <a class="btn sm" href="/results/{p.id}"><Icon name="bars" size={16} />{t('dash.results')}</a>
           </div>

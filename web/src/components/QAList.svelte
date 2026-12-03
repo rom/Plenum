@@ -3,6 +3,7 @@
   import type { QuestionView } from '../lib/types';
   import Icon from './Icon.svelte';
   import { t } from '../state/i18n.svelte';
+  import { publicReplies } from '../lib/qa';
 
   let {
     questions,
@@ -11,6 +12,7 @@
     moderate,
     size = 'md',
     max = 100,
+    followup = false,
   }: {
     questions: QuestionView[];
     myVotes?: Set<string>;
@@ -18,6 +20,8 @@
     moderate?: (id: string, action: string) => void;
     size?: string;
     max?: number;
+    /** Show the follow-up status (participants, once the list is published). */
+    followup?: boolean;
   } = $props();
 </script>
 
@@ -42,7 +46,12 @@
             {#if q.nickname}<span>{q.nickname}</span>{/if}
             {#if q.status === 'answered'}<span class="pill ok">{t('part.answeredQ')}</span>{/if}
             {#if q.status === 'pending'}<span class="pill">{t('present.pending')}</span>{/if}
+            {#if followup && q.followup && q.followup !== 'answered'}<span class="pill">{t('qa.follow.' + q.followup)}</span>{/if}
           </div>
+          {#each publicReplies(q.replies) as r (r.id)}
+            <!-- Only public answers are shown here, even when the frame holds private notes. -->
+            <p class="answer"><span class="sr-only">{t('qa.publicAnswer')}: </span>{r.body}</p>
+          {/each}
           {#if moderate}
             <div class="row mod">
               {#if q.status !== 'visible'}<button class="btn sm" type="button" onclick={() => moderate?.(q.id, 'visible')}>{q.status === 'pending' ? t('present.approve') : t('present.show')}</button>{/if}
@@ -61,7 +70,9 @@
   .qa { --fs: 1rem; list-style: none; margin: 0; padding: 0; display: grid; gap: 0.7em; font-size: var(--fs); }
   .qa.lg { --fs: var(--stage-fs, clamp(1rem, 1.8vw, 2rem)); }
   li { display: grid; grid-template-columns: auto 1fr; gap: 0.9em; align-items: start; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.8em 1em; box-shadow: var(--shadow); }
-  li.answered { opacity: 0.6; }
+  /* Answered questions recede without fading below the contrast minimum. */
+  li.answered { box-shadow: none; background: var(--surface-2); }
+  li.answered .body > p { color: var(--muted); font-weight: 500; }
   li.pending { border-style: dashed; }
   li.hidden { opacity: 0.45; }
   .vote { display: grid; justify-items: center; gap: 0.1em; min-width: 3.2em; min-height: 3.2em; padding: 0.35em; border-radius: var(--radius-sm); border: 1.5px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; font-weight: 800; cursor: pointer; }
@@ -71,5 +82,6 @@
   .body p { margin: 0; font-weight: 600; overflow-wrap: anywhere; white-space: pre-line; }
   .meta { display: flex; gap: 0.6em; color: var(--muted); font-size: 0.85em; margin-top: 0.25em; }
   .mod { margin-top: 0.5em; }
+  .answer { margin: 0.45em 0 0; padding: 0.35em 0.7em; border-left: 3px solid var(--primary); background: var(--surface-2); border-radius: var(--radius-sm); font-weight: 500; white-space: pre-line; overflow-wrap: anywhere; }
   .empty { text-align: center; padding: 2em 1em; }
 </style>

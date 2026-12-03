@@ -57,6 +57,13 @@ type Question struct {
 	Body           string `json:"body"`
 	Status         string `json:"status"`
 	CreatedAt      int64  `json:"created_at"`
+	// Moderation (see qa.go): the user the question is assigned to, the
+	// follow-up status ("" = derived from Status), and the primary
+	// question it was merged into with the time of the merge.
+	Assignee   string `json:"assignee,omitempty"`
+	Followup   string `json:"followup,omitempty"`
+	MergedInto string `json:"merged_into,omitempty"`
+	MergedAt   int64  `json:"merged_at,omitempty"`
 }
 
 // QAVote is an upvote.
@@ -111,24 +118,26 @@ func (o PutParticipant) apply(ctx context.Context, tx *sql.Tx, d dialect) error 
 	return err
 }
 
-// PutQuestion upserts a Q&A question (status changes).
+// PutQuestion upserts a Q&A question (status and moderation changes).
 type PutQuestion struct{ Q Question }
 
 func (o PutQuestion) apply(ctx context.Context, tx *sql.Tx, d dialect) error {
 	q := o.Q
 	_, err := tx.ExecContext(ctx, d.rebind(d.upsert("qa_questions",
-		[]string{"id", "presentation_id", "participant_id", "nickname", "body", "status", "created_at"},
-		[]string{"id"}, []string{"status"})),
-		q.ID, q.PresentationID, q.ParticipantID, q.Nickname, q.Body, q.Status, q.CreatedAt)
+		[]string{"id", "presentation_id", "participant_id", "nickname", "body", "status", "created_at", "assignee", "followup", "merged_into", "merged_at"},
+		[]string{"id"}, []string{"status", "assignee", "followup", "merged_into", "merged_at"})),
+		q.ID, q.PresentationID, q.ParticipantID, q.Nickname, q.Body, q.Status, q.CreatedAt, q.Assignee, q.Followup, q.MergedInto, q.MergedAt)
 	return err
 }
 
-// DeleteQuestion removes a question and its votes.
+// DeleteQuestion removes a question with its votes, replies and labels.
 type DeleteQuestion struct{ ID string }
 
 func (o DeleteQuestion) apply(ctx context.Context, tx *sql.Tx, d dialect) error {
-	if _, err := tx.ExecContext(ctx, d.rebind(`DELETE FROM qa_votes WHERE question_id=?`), o.ID); err != nil {
-		return err
+	for _, t := range questionChildren {
+		if _, err := tx.ExecContext(ctx, d.rebind(`DELETE FROM `+t+` WHERE question_id=?`), o.ID); err != nil {
+			return err
+		}
 	}
 	_, err := tx.ExecContext(ctx, d.rebind(`DELETE FROM qa_questions WHERE id=?`), o.ID)
 	return err
@@ -195,6 +204,10 @@ type Results struct {
 	Participants []Participant
 	Questions    []Question
 	Votes        []QAVote
+	// Q&A moderation (see qa.go).
+	Replies    []QAReply
+	Labels     []QALabel
+	LabelLinks []QALabelLink
 	// Keys are the idempotency keys of stored answers (answer_keys).
 	Keys []AnswerKey
 }
@@ -257,13 +270,13 @@ func (s *Store) LoadResults(ctx context.Context, pid string) (*Results, error) {
 		return nil, err
 	}
 
-	rows, err = s.query(ctx, `SELECT id,participant_id,nickname,body,status,created_at FROM qa_questions WHERE presentation_id=? ORDER BY created_at, id`, pid)
+	rows, err = s.query(ctx, `SELECT id,participant_id,nickname,body,status,created_at,assignee,followup,merged_into,merged_at FROM qa_questions WHERE presentation_id=? ORDER BY created_at, id`, pid)
 	if err != nil {
 		return nil, err
 	}
 	for rows.Next() {
 		q := Question{PresentationID: pid}
-		if err := rows.Scan(&q.ID, &q.ParticipantID, &q.Nickname, &q.Body, &q.Status, &q.CreatedAt); err != nil {
+		if err := rows.Scan(&q.ID, &q.ParticipantID, &q.Nickname, &q.Body, &q.Status, &q.CreatedAt, &q.Assignee, &q.Followup, &q.MergedInto, &q.MergedAt); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -278,18 +291,22 @@ func (s *Store) LoadResults(ctx context.Context, pid string) (*Results, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	for rows.Next() {
 		v := QAVote{PresentationID: pid}
 		if err := rows.Scan(&v.QuestionID, &v.ParticipantID); err != nil {
+			rows.Close()
 			return nil, err
 		}
 		r.Votes = append(r.Votes, v)
 	}
+	rows.Close()
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
 	if r.Keys, err = s.loadAnswerKeys(ctx, pid); err != nil {
+		return nil, err
+	}
+	if err := s.loadQA(ctx, pid, r); err != nil {
 		return nil, err
 	}
 	return r, nil
@@ -303,18 +320,16 @@ func (s *Store) PurgeBefore(ctx context.Context, cutoff int64) (int64, error) {
 		`DELETE FROM responses WHERE created_at<?`,
 		`DELETE FROM answer_keys WHERE created_at<?`,
 		`DELETE FROM text_entries WHERE created_at<?`,
-		`DELETE FROM qa_votes WHERE question_id IN (SELECT id FROM qa_questions WHERE created_at<?)`,
+	}
+	// Votes, replies and labels of the questions that go (see qa.go).
+	stmts = append(stmts, s.purgeChildren(func(string) string { return "" })...)
+	stmts = append(stmts,
 		`DELETE FROM qa_questions WHERE created_at<?`,
 		`DELETE FROM participants WHERE created_at<?`,
 		// Sessions that ended before the cutoff have no answers left.
 		`DELETE FROM presentation_sessions WHERE ended_at>0 AND ended_at<?`,
 		`DELETE FROM participant_sso WHERE created_at<?`,
-	}
-	if s.d.name == "mysql" {
-		// MySQL cannot delete from a table using a subquery on a table it
-		// joins with in some versions; use a multi-table delete instead.
-		stmts[3] = `DELETE v FROM qa_votes v JOIN qa_questions q ON q.id=v.question_id WHERE q.created_at<?`
-	}
+	)
 	for _, q := range stmts {
 		res, err := s.exec(ctx, q, cutoff)
 		if err != nil {

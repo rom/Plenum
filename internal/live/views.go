@@ -139,6 +139,11 @@ type PublicSettings struct {
 	Reactions       bool   `json:"reactions"`
 	// Teams is set when team play is on.
 	Teams *model.TeamSettings `json:"teams,omitempty"`
+	// Q&A opening hours (RFC 3339) and whether the follow-up list is
+	// published; phones show "Questions open until …" from them.
+	QAOpensAt         string `json:"qa_opens_at,omitempty"`
+	QAClosesAt        string `json:"qa_closes_at,omitempty"`
+	QAPublishFollowup bool   `json:"qa_publish_followup,omitempty"`
 }
 
 // PublicSettingsOf projects settings for participants.
@@ -148,7 +153,8 @@ func publicSettings(s model.Settings) PublicSettings {
 	return PublicSettings{Theme: s.Theme, Font: s.Font, Background: s.Background, Frame: s.Frame, Layout: s.Layout,
 		Logo: s.Logo, PrimaryColor: s.PrimaryColor, AccentColor: s.AccentColor, Pace: s.Pace,
 		ResultsOnPhones: s.ResultsOnPhones, QAEnabled: s.QAEnabled, Language: s.Language,
-		Nicknames: s.Nicknames, Reactions: s.Reactions, Teams: publicTeams(s)}
+		Nicknames: s.Nicknames, Reactions: s.Reactions, Teams: publicTeams(s),
+		QAOpensAt: s.QAOpensAt, QAClosesAt: s.QAClosesAt, QAPublishFollowup: s.QAPublishFollowup}
 }
 
 func publicTeams(s model.Settings) *model.TeamSettings {
@@ -166,6 +172,15 @@ type QuestionView struct {
 	Status    string `json:"status"`
 	Votes     int    `json:"votes"`
 	CreatedAt int64  `json:"created_at"`
+	// Followup is the follow-up status (moderators; participants only
+	// once the follow-up list is published). Replies are the written
+	// replies: public ones for participants, all for moderators.
+	Followup string      `json:"followup,omitempty"`
+	Replies  []ReplyView `json:"replies,omitempty"`
+	// Moderator view only (see qa.go).
+	Labels   []string     `json:"labels,omitempty"`
+	Assignee string       `json:"assignee,omitempty"`
+	Merged   []MergedView `json:"merged,omitempty"`
 }
 
 // QuizView carries timer information for the current quiz slide.
@@ -232,6 +247,8 @@ type PresenterFrame struct {
 	HiddenSlides []int `json:"hidden_slides,omitempty"`
 	// Video is the big screen's playback of the current slide's video.
 	Video *VideoView `json:"video,omitempty"`
+	// Labels are the presentation's Q&A labels (moderators).
+	Labels []LabelView `json:"labels,omitempty"`
 }
 
 // MaxQuestionsInFeed bounds Q&A items sent to participants.
@@ -275,6 +292,11 @@ func (s *Session) participantFrame() *ParticipantFrame {
 		f.TeamsLocked = s.teamsLocked()
 	}
 	if !s.state.Active {
+		// Questions can be collected before and after the session within
+		// the Q&A opening hours, and the follow-up list can be published.
+		if s.qaOffline() {
+			f.Questions = s.feedQuestions()
+		}
 		return f
 	}
 	if set.Pace == "audience" {
@@ -298,13 +320,19 @@ func (s *Session) participantFrame() *ParticipantFrame {
 		}
 	}
 	if set.QAEnabled {
-		qs := s.sortedQuestions(true)
-		if len(qs) > MaxQuestionsInFeed {
-			qs = qs[:MaxQuestionsInFeed]
-		}
-		f.Questions = qs
+		f.Questions = s.feedQuestions()
 	}
 	return f
+}
+
+// feedQuestions is the bounded participant projection of the questions.
+// Caller holds s.mu.
+func (s *Session) feedQuestions() []QuestionView {
+	qs := s.sortedQuestions(true)
+	if len(qs) > MaxQuestionsInFeed {
+		qs = qs[:MaxQuestionsInFeed]
+	}
+	return qs
 }
 
 func (s *Session) presenterFrame() *PresenterFrame {
@@ -312,7 +340,7 @@ func (s *Session) presenterFrame() *PresenterFrame {
 		Type: "presenter", Version: s.version, ServerTime: s.m.now().UnixMilli(),
 		ID: s.pres.ID, Title: s.pres.Title, Code: s.pres.Code, Settings: s.pres.Settings,
 		State: s.state, SlideCount: len(s.pres.Slides), Online: s.online + s.remoteOn, Participants: len(s.participants),
-		Respondents: map[string]int{}, Questions: s.sortedQuestions(false),
+		Respondents: map[string]int{}, Questions: s.sortedQuestions(false), Labels: s.labelViews(),
 	}
 	f.State.Rounds, f.State.HiddenWords, f.State.Teams = nil, nil, nil
 	f.State.MergeWords, f.State.Unmerged = nil, nil

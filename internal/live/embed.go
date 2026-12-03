@@ -78,11 +78,8 @@ func (s *Session) SlideList() []SlideRef {
 // s.mu.
 func (s *Session) screenFrame() *PresenterFrame {
 	f := s.presenterFrame()
-	f.Next, f.HiddenWords, f.UnmergedWords, f.HiddenSlides, f.TeamSizes = nil, nil, nil, nil, nil
-	f.Questions = s.sortedQuestions(true)
-	if len(f.Questions) > MaxQuestionsInFeed {
-		f.Questions = f.Questions[:MaxQuestionsInFeed]
-	}
+	f.Next, f.HiddenWords, f.UnmergedWords, f.HiddenSlides, f.TeamSizes, f.Labels = nil, nil, nil, nil, nil, nil
+	f.Questions = s.feedQuestions()
 	if cur := s.current(); cur != nil && f.Slide != nil {
 		if !s.revealedFor(cur) {
 			h := hideAnswers(cur, s.state.QuizSeed)

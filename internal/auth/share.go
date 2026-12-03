@@ -3,13 +3,19 @@ package auth
 // Share roles a presentation owner (or co-owner, or an admin) can grant to
 // another operator for one presentation.
 const (
-	ShareViewer  = "viewer"   // read the presentation and its results
-	ShareEditor  = "editor"   // viewer + edit and present
-	ShareCoOwner = "co-owner" // editor + share, delete and erase results
+	ShareViewer = "viewer" // read the presentation and its results
+	// ShareModerator is viewer + moderate Q&A (approve, hide, reply,
+	// label, assign, merge, mark answered). It cannot edit the
+	// presentation, change slides or control the live session.
+	ShareModerator = "moderator"
+	ShareEditor    = "editor"   // viewer + moderate, edit and present
+	ShareCoOwner   = "co-owner" // editor + share, delete and erase results
 )
 
-// ShareRoles lists the share roles from least to most privileged.
-var ShareRoles = []string{ShareViewer, ShareEditor, ShareCoOwner}
+// ShareRoles lists the share roles from least to most privileged. Every
+// role can do everything the roles before it can, so the strongest of
+// several grants never loses an action.
+var ShareRoles = []string{ShareViewer, ShareModerator, ShareEditor, ShareCoOwner}
 
 // ValidShareRole reports whether r is a known share role.
 func ValidShareRole(r string) bool {
@@ -18,13 +24,14 @@ func ValidShareRole(r string) bool {
 }
 
 var shareActions = map[string]map[Action]bool{
-	ShareViewer:  {ActRead: true, ActResults: true},
-	ShareEditor:  {ActRead: true, ActResults: true, ActWrite: true, ActPresent: true},
-	ShareCoOwner: {ActRead: true, ActResults: true, ActWrite: true, ActPresent: true, ActDelete: true, ActShare: true},
+	ShareViewer:    {ActRead: true, ActResults: true},
+	ShareModerator: {ActRead: true, ActResults: true, ActModerate: true},
+	ShareEditor:    {ActRead: true, ActResults: true, ActModerate: true, ActWrite: true, ActPresent: true},
+	ShareCoOwner:   {ActRead: true, ActResults: true, ActModerate: true, ActWrite: true, ActPresent: true, ActDelete: true, ActShare: true},
 }
 
 // AllActions lists every presentation action (for tests and the UI).
-var AllActions = []Action{ActRead, ActWrite, ActPresent, ActResults, ActDelete, ActShare}
+var AllActions = []Action{ActRead, ActWrite, ActPresent, ActResults, ActDelete, ActShare, ActModerate}
 
 // String names an action (used in API responses).
 func (a Action) String() string {
@@ -41,6 +48,8 @@ func (a Action) String() string {
 		return "delete"
 	case ActShare:
 		return "share"
+	case ActModerate:
+		return "moderate"
 	}
 	return "unknown"
 }
@@ -53,7 +62,9 @@ func actionPerms(a Action) (own, anyP Permission, ok bool) {
 		return PermPresentationReadOwn, PermPresentationReadAny, true
 	case ActWrite, ActDelete, ActShare:
 		return PermPresentationWriteOwn, PermPresentationWriteAny, true
-	case ActPresent:
+	case ActPresent, ActModerate:
+		// Moderating Q&A is part of presenting: whoever may present may
+		// moderate, and a moderator grant needs a role that may present.
 		return PermPresentOwn, PermPresentAny, true
 	case ActResults:
 		return PermResultsOwn, PermResultsAny, true

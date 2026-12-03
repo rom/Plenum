@@ -29,6 +29,7 @@
   import VideoEditor from '../components/VideoEditor.svelte';
   import ParticipantAccessEditor from '../components/ParticipantAccessEditor.svelte';
   import { isSelfPaced, pruneBranches } from '../lib/branching';
+  import { fromLocalInput, toLocalInput } from '../lib/qa';
   import { aiStatus } from '../lib/ai';
   import Icon from '../components/Icon.svelte';
   import ShareDialog from '../components/ShareDialog.svelte';
@@ -933,6 +934,15 @@
             <label class="check"><input type="checkbox" checked={pres.settings.show_join_bar !== false} onchange={(e) => setSetting('show_join_bar', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.showJoinBar')}</label>
             <label class="check"><input type="checkbox" checked={pres.settings.qa_enabled} onchange={(e) => setSetting('qa_enabled', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.qaEnabled')}</label>
             {#if pres.settings.qa_enabled}<label class="check indent"><input type="checkbox" checked={!!pres.settings.qa_moderation} onchange={(e) => setSetting('qa_moderation', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.qaModeration')}</label>{/if}
+            {#if pres.settings.qa_enabled}
+              <fieldset class="qahours indent">
+                <legend>{t('editor.qaHours')}</legend>
+                <p class="hint" id="qa-hours-hint">{t('editor.qaHoursHint', { tz: Intl.DateTimeFormat().resolvedOptions().timeZone })}</p>
+                <label class="field"><span>{t('editor.qaOpensAt')}</span><input type="datetime-local" aria-describedby="qa-hours-hint" value={toLocalInput(pres.settings.qa_opens_at)} onchange={(e) => setSetting('qa_opens_at', fromLocalInput((e.currentTarget as HTMLInputElement).value))} /></label>
+                <label class="field"><span>{t('editor.qaClosesAt')}</span><input type="datetime-local" aria-describedby="qa-hours-hint" value={toLocalInput(pres.settings.qa_closes_at)} onchange={(e) => setSetting('qa_closes_at', fromLocalInput((e.currentTarget as HTMLInputElement).value))} /></label>
+                <label class="check"><input type="checkbox" checked={!!pres.settings.qa_publish_followup} onchange={(e) => setSetting('qa_publish_followup', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.qaPublishFollowup')}</label>
+              </fieldset>
+            {/if}
             <label class="check"><input type="checkbox" checked={!!pres.settings.text_moderation} onchange={(e) => setSetting('text_moderation', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.textModeration')}</label>
             <label class="check"><input type="checkbox" checked={pres.settings.reactions} onchange={(e) => setSetting('reactions', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.reactions')}</label>
             {#if aiEnabled || pres.settings.ai_opt_out}<label class="check"><input type="checkbox" checked={!!pres.settings.ai_opt_out} onchange={(e) => setSetting('ai_opt_out', (e.currentTarget as HTMLInputElement).checked)} />{t('ai.optOut')}</label>{/if}

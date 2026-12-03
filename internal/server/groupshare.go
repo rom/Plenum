@@ -66,7 +66,7 @@ func (s *Server) handleGrantGroupAccess(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if !auth.ValidShareRole(in.Role) {
-		s.fail(w, r, &model.ValidationError{Field: "role", Message: "role must be viewer, editor or co-owner"})
+		s.fail(w, r, &model.ValidationError{Field: "role", Message: "role must be viewer, moderator, editor or co-owner"})
 		return
 	}
 	if !model.ValidID(in.GroupID) {
@@ -122,7 +122,7 @@ func (s *Server) handleUpdateGroupAccess(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if !auth.ValidShareRole(in.Role) {
-		s.fail(w, r, &model.ValidationError{Field: "role", Message: "role must be viewer, editor or co-owner"})
+		s.fail(w, r, &model.ValidationError{Field: "role", Message: "role must be viewer, moderator, editor or co-owner"})
 		return
 	}
 	before, err := s.store.GetGroupGrantRole(r.Context(), p.ID, gid)
