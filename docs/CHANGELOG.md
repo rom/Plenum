@@ -34,7 +34,7 @@ Work towards v0.2. Items are added here as each pull request is merged.
   - per slide: an opening sound and a soundtrack (loop, volume, fades, title and transcript), each for the screen, phones or both; a background track for the whole presentation that continues across slides, with per-slide silence
   - event sounds for the countdown, time up, reveal (correct and wrong on phones), leaderboard, new Q&A question (presenter console only), the phone's own answer and reactions, each on or off and per target
   - phones opt in to sound; every device has mute and volume; the big screen asks for a click when the browser blocks autoplay; the presenter can mute the big screen and all phones (also from the phone remote); embeds play sound only with **Play sound** in the embed dialog (`?sound=1`); the editor plays nothing unless you press **Preview**
-  - no database migration; threat model AB90–AB95
+  - no database migration; threat model AB79–AB84
  a presentation, quiz or survey can open by itself (**Schedule** in the editor and on the dashboard):
   - start at a date and time in an IANA time zone, a number of minutes after saving, relative to every start of another presentation's schedule (± minutes), or after another presentation's next session ends
   - daily, weekly (chosen weekdays) or monthly recurrence with an interval and a count or last date, at the same local time across daylight saving changes (RFC 5545 rules for gaps and ambiguous times); an answering window per start (a duration or an end time)
@@ -44,7 +44,7 @@ Work towards v0.2. Items are added here as each pull request is merged.
   - phones show the start time and a countdown in the presentation's language before the start, announced to screen readers only at a few milestones; the join link always leads to the current or next start
   - optional invitation and reminder e-mails with calendar and unsubscribe links (confirmation page at `/unsubscribe`); recipients are stored separately from answers, capped and rate-limited; nothing is sent without `mail`
   - a scheduler on every node with no leader: starts are created once (unique key, `INSERT … ON CONFLICT DO NOTHING` / `INSERT IGNORE`) and opened and closed with compare-and-set updates; tested with concurrent schedulers, two cluster nodes, a restart mid-open, downtime catch-up and DST
-  - new `scheduler:` configuration (`interval`, `catch_up` skip/late, `grace`, `catch_up_window`, `lookahead`, `mails_per_minute`); database migration 17 (`schedules`, `schedule_occurrences`, `schedule_recipients`); endpoints under `/api/v1/presentations/{id}/schedule` and `/api/v1/schedule/*`; all five languages; threat model AB80–AB87
+  - new `scheduler:` configuration (`interval`, `catch_up` skip/late, `grace`, `catch_up_window`, `lookahead`, `mails_per_minute`); database migration 17 (`schedules`, `schedule_occurrences`, `schedule_recipients`); endpoints under `/api/v1/presentations/{id}/schedule` and `/api/v1/schedule/*`; all five languages; threat model AB58–AB65
 - **Rehearsal and demo mode (v0.7):** **Rehearse** on the dashboard and in the editor starts a private, unsaved copy of a presentation with a simulated audience:
   - 5–500 simulated participants (default 30) that answer every question type, including all v0.7 types, ask and upvote Q&A questions, react, and write word-cloud and open-text answers in the presentation's language (all five UI languages); realistic join and answer timing, non-responders and changed answers; quiz correctness from an *audience skill* setting; reproducible with a seed
   - the presenter console, big screen and phones show a persistent **Rehearsal** or **Demo** banner; the console has *Pause audience*, *Speed* (0.5–8×) and **End rehearsal**, which discards everything and shows a summary (time per slide, busiest slides) to the presenter only
@@ -299,7 +299,7 @@ Work towards v0.2. Items are added here as each pull request is merged.
 - **Newer schema** (v0.7): starting an older binary against a database migrated by a newer release still fails, now with an error that names both schema versions and the way out (run the newer release or restore the backup).
 
 ### Security
-- **Signed-in Google import and integration checks** (v0.7): state bound to the login session and single-use, PKCE, no stored tokens, Google-only SSRF-safe downloads, admin-only checks with fixed test targets, rate-limited public status probe; threat model AB115–AB119.
+- **Signed-in Google import and integration checks** (v0.7): state bound to the login session and single-use, PKCE, no stored tokens, Google-only SSRF-safe downloads, admin-only checks with fixed test targets, rate-limited public status probe; threat model AB85–AB89.
 - **Join-code enumeration** (#3): unknown join codes on any audience endpoint now spend a per-IP miss budget (`rate_limit.code_misses_per_minute_per_ip`, default 30). Before this, all codes could be swept without throttling.
 - **systemd unit** (#3): the unit now allows the `@sandbox` system-call group, so Plenum's in-process Landlock and seccomp sandbox can start. Previously these failed, and with `hardening: required` the server refused to start.
 
