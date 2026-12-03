@@ -40,6 +40,11 @@
   import PresenceBar from '../components/PresenceBar.svelte';
   import ConflictDialog from '../components/ConflictDialog.svelte';
   import PublishTemplateDialog from '../components/PublishTemplateDialog.svelte';
+  import CataloguePanel from '../components/CataloguePanel.svelte';
+  import SaveToCatalogueDialog from '../components/SaveToCatalogueDialog.svelte';
+  import DrawSettingsEditor from '../components/DrawSettingsEditor.svelte';
+  import { canShuffleQuestions, insertAfter, replaceSlide } from '../lib/catalogue';
+  import type { CatalogueUpdate } from '../lib/types';
 
   let { id }: { id: string } = $props();
 
@@ -50,6 +55,11 @@
   let status = $state<'saved' | 'saving' | 'dirty' | 'error' | 'conflict'>('saved');
   let saveError = $state('');
   let addOpen = $state(false);
+  let catOpen = $state(false);
+  let catSaveOpen = $state(false);
+  let catSaveMode = $state<'slide' | 'quiz' | 'template'>('slide');
+  let catUpdates = $state<CatalogueUpdate[]>([]);
+  let catUpdating = $state('');
   let uploading = $state('');
   let dragFrom = $state<number | null>(null);
   let dragOver = $state<number | null>(null);
@@ -86,10 +96,46 @@
       base = baseFrom(pres as ServerDoc);
       history = new History<Snap>({ doc: docString(), sel: 0 }, { limit: 100, coalesceMs: 1000, equals: (a, b) => a.doc === b.doc });
       startPresence();
+      if (!readonly) loadCatalogueUpdates();
     } catch (e) {
       loadError = errorText(e, t('common.error'));
     }
   })();
+
+  // ---------- content catalogue ----------
+  async function loadCatalogueUpdates() {
+    catUpdates = (await api.get<{ updates: CatalogueUpdate[] }>('/api/v1/presentations/' + id + '/catalogue/updates').catch(() => ({ updates: [] }))).updates ?? [];
+  }
+  function insertFromCatalogue(add: Slide[]) {
+    if (!pres || readonly || !add.length) return;
+    const r = insertAfter(pres.slides, pres.slides.length ? sel : -1, add);
+    pres.slides = r.slides;
+    sel = r.index;
+    panel = 'content';
+    app.announce = t('catalogue.inserted', { count: add.length });
+    changed('add');
+  }
+  async function updateFromCatalogue(u: CatalogueUpdate) {
+    if (!pres || readonly) return;
+    catUpdating = u.slide_id;
+    try {
+      const r = await api.post<{ slides: Slide[] }>('/api/v1/presentations/' + pres.id + '/catalogue/insert', { items: [{ id: u.item_id, index: u.index, slide_id: u.slide_id }] });
+      if (r.slides[0]) {
+        pres.slides = replaceSlide(pres.slides, r.slides[0]);
+        catUpdates = catUpdates.filter((x) => x.slide_id !== u.slide_id);
+        app.announce = t('catalogue.updatedSlide', { title: u.title });
+        changed('catalogue');
+      }
+    } catch (e) {
+      toast(errorText(e, t('common.error')), 'error');
+    } finally {
+      catUpdating = '';
+    }
+  }
+  function openCatalogueSave(mode: 'slide' | 'quiz' | 'template') {
+    catSaveMode = mode;
+    catSaveOpen = true;
+  }
 
   const slide = $derived(pres?.slides[Math.min(sel, (pres?.slides.length ?? 1) - 1)]);
   const tr = (k: string) => t(k);
@@ -586,6 +632,21 @@
       {#if perms?.actions.present !== false}<a class="btn sm primary" href="/present/{pres.id}" onclick={flush}><Icon name="play" size={16} />{t('dash.present')}</a>{/if}
     </div>
     <ShareDialog bind:open={shareOpen} presentationId={pres.id} title={pres.title} />
+    {#if catOpen}<CataloguePanel bind:open={catOpen} presentationId={pres.id} position={sel} oninsert={insertFromCatalogue} />{/if}
+    {#if catSaveOpen}<SaveToCatalogueDialog bind:open={catSaveOpen} {pres} {sel} mode={catSaveMode} />{/if}
+    {#if catUpdates.length && !readonly}
+      <section class="cat-updates" aria-labelledby="cat-upd-title">
+        <h2 id="cat-upd-title">{t('catalogue.updatesTitle')}</h2>
+        <ul>
+          {#each catUpdates as u (u.slide_id)}
+            <li>
+              <span>{t('catalogue.newerVersion', { title: u.title, from: u.version, to: u.approved_version })}</span>
+              <button class="btn sm" type="button" disabled={catUpdating === u.slide_id} onclick={() => updateFromCatalogue(u)}>{t('catalogue.updateSlide')}<span class="sr-only">: {u.title}</span></button>
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/if}
     {#if publishOpen}<PublishTemplateDialog bind:open={publishOpen} presentationId={pres.id} title={pres.title} language={pres.settings.language} />{/if}
     {#if conflictRemote && conflicts.length}<ConflictDialog bind:open={conflictOpen} {conflicts} local={docOf()} remote={conflictRemote} onresolve={resolveConflict} />{/if}
     {#if readonly}<p class="ro-note" role="note">{t('collab.readOnly')}</p>{/if}
@@ -596,6 +657,7 @@
         <div class="list-head">
           <h2>{t('editor.slides')}</h2>
           <div class="addwrap" hidden={readonly}>
+            <button class="btn sm" type="button" onclick={() => (catOpen = true)}><Icon name="folder" size={16} />{t('catalogue.fromCatalogue')}</button>
             <button class="btn primary sm" aria-haspopup="menu" aria-expanded={addOpen} onclick={() => (addOpen = !addOpen)}><Icon name="plus" size={16} />{t('editor.addSlide')}</button>
             {#if addOpen}
               <div class="addmenu card" role="menu">
@@ -864,6 +926,11 @@
                 <button class="btn sm" onclick={() => dupSlide(sel)}><Icon name="copy" size={16} />{t('editor.duplicate')}</button>
                 <button class="btn sm danger" onclick={() => removeSlide(sel)}><Icon name="trash" size={16} />{t('editor.delete')}</button>
               </div>
+              <div class="row slide-actions">
+                <button class="btn sm" type="button" onclick={() => openCatalogueSave('slide')}><Icon name="folder" size={16} />{t('catalogue.saveSlide')}</button>
+                {#if pres.slides.some((x) => x.type === 'quiz')}<button class="btn sm" type="button" onclick={() => openCatalogueSave('quiz')}><Icon name="folder" size={16} />{t('catalogue.saveQuiz')}</button>{/if}
+              </div>
+              {#if slide.source}<p class="hint">{t(slide.source.draw ? 'catalogue.drawnFrom' : 'catalogue.fromVersion', { n: slide.source.version })}</p>{/if}
             {/if}
           {:else if panel === 'design'}
             <div class="field"><span class="label">{t('editor.theme')}</span>
@@ -928,7 +995,10 @@
             </fieldset>
             {#if pres.settings.pace === 'audience'}
               <FlowOverview slides={pres.slides} onselect={(i) => { sel = i; panel = 'content'; }} />
+              <label class="check"><input type="checkbox" checked={!!pres.settings.shuffle_questions} disabled={!canShuffleQuestions(pres.slides)} onchange={(e) => setSetting('shuffle_questions', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.shuffleQuestions')}</label>
+              <p class="hint">{t(canShuffleQuestions(pres.slides) ? 'editor.shuffleQuestionsHint' : 'editor.shuffleQuestionsBranching')}</p>
             {/if}
+            <DrawSettingsEditor settings={pres.settings} presentationId={pres.id} changed={() => changed('settings')} />
             <label class="check"><input type="checkbox" checked={pres.settings.results_on_phones} onchange={(e) => setSetting('results_on_phones', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.resultsOnPhones')}</label>
             <label class="check"><input type="checkbox" checked={!!pres.settings.hide_results} onchange={(e) => setSetting('hide_results', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.hideResults')}</label>
             <label class="check"><input type="checkbox" checked={pres.settings.show_join_bar !== false} onchange={(e) => setSetting('show_join_bar', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.showJoinBar')}</label>
@@ -965,6 +1035,7 @@
               <a class="btn sm" href="/api/v1/presentations/{pres.id}/document?format=yaml" download><Icon name="download" size={16} />{t('editor.exportYAML')}</a>
               <a class="btn sm" href="/api/v1/presentations/{pres.id}/document?format=md" download><Icon name="download" size={16} />{t('editor.exportMarkdown')}</a>
             </div>
+            <div class="row"><button class="btn sm" type="button" onclick={() => openCatalogueSave('template')}><Icon name="folder" size={16} />{t('catalogue.saveTemplate')}</button></div>
           {/if}
           </fieldset>
         </div>
@@ -1050,6 +1121,10 @@
   .upload { cursor: pointer; justify-self: start; }
   .problems { color: var(--danger); font-weight: 600; font-size: 0.9rem; padding-left: 1.1rem; }
   .slide-actions { margin-top: 0.5rem; }
+  .cat-updates { border: 1px solid var(--border); border-inline-start: 4px solid var(--primary); border-radius: var(--radius-sm); padding: 0.5rem 0.8rem; margin-bottom: 0.8rem; background: var(--surface); }
+  .cat-updates h2 { font-size: 0.95rem; margin: 0 0 0.3rem; }
+  .cat-updates ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
+  .cat-updates li { display: flex; gap: 0.6rem; align-items: center; justify-content: space-between; flex-wrap: wrap; }
   .themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 0.45rem; }
   .swatch { position: relative; aspect-ratio: 4 / 3; border-radius: var(--radius-sm); border: 2px solid var(--border); padding: 0.35rem; cursor: pointer; display: grid; grid-template-rows: auto 1fr auto; text-align: start; overflow: hidden; }
   .swatch.on { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }

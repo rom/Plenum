@@ -33,13 +33,16 @@ const (
 	PermTemplateManage Permission = "template.manage"
 	// PermLegalHold places and releases legal holds.
 	PermLegalHold Permission = "legal.hold"
+	// PermCatalogueReview approves and rejects content catalogue items
+	// (admins by default; see config rbac.grants).
+	PermCatalogueReview Permission = "catalogue.review"
 )
 
 var rolePerms = map[string]map[Permission]bool{
 	RoleAdmin: set(PermPresentationCreate, PermPresentationReadOwn, PermPresentationReadAny,
 		PermPresentationWriteOwn, PermPresentationWriteAny, PermPresentOwn, PermPresentAny,
 		PermResultsOwn, PermResultsAny, PermMediaUpload, PermUsersManage, PermAuditRead, PermSystemOverview,
-		PermTemplatePublish, PermTemplateManage, PermLegalHold),
+		PermTemplatePublish, PermTemplateManage, PermLegalHold, PermCatalogueReview),
 	RolePresenter: set(PermPresentationCreate, PermPresentationReadOwn, PermPresentationWriteOwn,
 		PermPresentOwn, PermResultsOwn, PermMediaUpload),
 	RoleAnalyst: set(PermPresentationReadOwn, PermPresentationReadAny, PermResultsOwn, PermResultsAny),
@@ -87,7 +90,7 @@ func Permissions(role string) []Permission {
 	for _, p := range []Permission{PermPresentationCreate, PermPresentationReadOwn, PermPresentationReadAny,
 		PermPresentationWriteOwn, PermPresentationWriteAny, PermPresentOwn, PermPresentAny,
 		PermResultsOwn, PermResultsAny, PermMediaUpload, PermUsersManage, PermAuditRead, PermSystemOverview,
-		PermTemplatePublish, PermTemplateManage, PermLegalHold} {
+		PermTemplatePublish, PermTemplateManage, PermLegalHold, PermCatalogueReview} {
 		if Can(role, p) {
 			out = append(out, p)
 		}
