@@ -17,6 +17,10 @@ type AuditEvent struct {
 	IP         string `json:"ip"`
 	Outcome    string `json:"outcome"`
 	Detail     string `json:"detail"`
+	// Hash chain (see package auditchain); set by AppendAudit.
+	Seq      int64  `json:"seq"`
+	PrevHash string `json:"prev_hash"`
+	Hash     string `json:"hash"`
 }
 
 // AppendAudit writes an audit event. The audit log is append-only from the
@@ -25,9 +29,7 @@ func (s *Store) AppendAudit(ctx context.Context, e *AuditEvent) error {
 	if e.TS == 0 {
 		e.TS = s.ms()
 	}
-	_, err := s.exec(ctx, `INSERT INTO audit_log (id,ts,actor_id,actor,action,target_type,target_id,ip,outcome,detail) VALUES (?,?,?,?,?,?,?,?,?,?)`,
-		e.ID, e.TS, e.ActorID, e.Actor, e.Action, e.TargetType, e.TargetID, e.IP, e.Outcome, e.Detail)
-	return err
+	return s.appendChained(ctx, e)
 }
 
 // AuditFilter narrows ListAudit.
@@ -59,38 +61,27 @@ func (s *Store) ListAudit(ctx context.Context, f AuditFilter) ([]AuditEvent, err
 		where = append(where, "ts<?")
 		args = append(args, f.Before)
 	}
-	q := `SELECT id,ts,actor_id,actor,action,target_type,target_id,ip,outcome,detail FROM audit_log`
+	q := `SELECT ` + auditCols + ` FROM audit_log`
 	if len(where) > 0 {
 		q += " WHERE " + strings.Join(where, " AND ")
 	}
 	if f.Limit <= 0 || f.Limit > 1000 {
 		f.Limit = 200
 	}
-	q += " ORDER BY ts DESC, id DESC LIMIT ?"
+	q += " ORDER BY ts DESC, seq DESC LIMIT ?"
 	args = append(args, f.Limit)
 	rows, err := s.query(ctx, q, args...)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	out := []AuditEvent{}
-	for rows.Next() {
-		var e AuditEvent
-		if err := rows.Scan(&e.ID, &e.TS, &e.ActorID, &e.Actor, &e.Action, &e.TargetType, &e.TargetID, &e.IP, &e.Outcome, &e.Detail); err != nil {
-			return nil, err
-		}
-		out = append(out, e)
-	}
-	return out, rows.Err()
+	return scanAudit(rows)
 }
 
-// PurgeAuditBefore removes audit events older than cutoff.
+// PurgeAuditBefore removes audit events older than cutoff. Only a prefix
+// of the hash chain is removed, and never entries about an object under
+// legal hold (see purgeAuditPrefix).
 func (s *Store) PurgeAuditBefore(ctx context.Context, cutoff int64) (int64, error) {
-	res, err := s.exec(ctx, `DELETE FROM audit_log WHERE ts<?`, cutoff)
-	if err != nil {
-		return 0, err
-	}
-	return res.RowsAffected()
+	return s.purgeAuditPrefix(ctx, cutoff)
 }
 
 // Media is an uploaded image.

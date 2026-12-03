@@ -64,6 +64,7 @@ flowchart LR
 | `internal/integrations` | SSRF-safe downloader for "Present in Plenum"; manifest templating, packaging (Teams and Google Slides zips) and validation |
 | `integrations` | Embedded sources of the PowerPoint add-in, Teams and Zoom apps and Google Slides add-on (`integrations/embed.go`); `cmd/plenum-integrations` builds the packages offline |
 | `internal/metrics` | Minimal Prometheus registry |
+| `internal/auditchain` | Audit hash chain (canonical encoding, verification), signed export ZIP (JSONL, manifest, Ed25519 signature), key files |
 | `internal/harden` | Linux sandbox (no_new_privs, capabilities, Landlock, seccomp); no-op elsewhere |
 | `examples` | Embedded example presentations, which double as templates |
 | `web` | Svelte 5 + Vite single page app; `web/dist` is embedded by `web/embed.go` |
@@ -261,11 +262,29 @@ Every timestamp is a `BIGINT` of Unix milliseconds. Documents are stored as JSON
 | `participants` | (`presentation_id`, `id`) | Optional nickname. No IP address, user agent or other identifier. |
 | `qa_questions`, `qa_votes` | `id`; (`question_id`, `participant_id`) | Q&A |
 | `media` | `id` | Uploaded image, video (MP4/WebM) and WebVTT caption bytes and MIME type |
-| `audit_log` | `id`, indexed by `ts` | Append-only security events |
+| `audit_log` | `id`, indexed by `ts` and `seq` | Append-only security events, hash-chained: `seq`, `prev_hash`, `hash` |
+| `audit_head` | single row `id = 1` | Sequence number and hash of the newest audit entry; survives audit purges |
+| `legal_holds` | `id`, indexed by `target_id` | Holds on presentations or users: reason, case reference, who and when, release |
+| `presentation_retention` | `presentation_id` | Retention override in days (`-1` = until deleted); no row = organisation default |
+| `trash` | `target_id`, indexed by `owner_id` | Soft-deleted presentations and users: label, who and when, purge time, previous disabled flag |
+| `deletion_requests` | `id`, indexed by `status` | Four-eyes requests: action, target, requester, expiry, status, decider |
 | `presentation_access` | (`presentation_id`, `user_id`), indexed by `user_id` | Share grants: role (viewer, editor, co-owner), granted by, created |
 | `presentation_sessions` | `id`; unique (`presentation_id`, `seq`) | Sessions (runs) of a presentation: sequence number, label, cohort, started/ended time, closed flag |
 | `user_tokens` | `id` (the selector), indexed by `user_id` | Password-reset and invitation links: purpose, SHA-256 of the verifier, expiry, used time |
 | `org_templates` | `id`, indexed by `created_at` | Organisation gallery: source presentation, publisher, title, description, category, language, featured flag, `doc` snapshot |
+
+### Audit hash chain
+
+All audit writes go through `Store.AppendAudit`. It holds a process-wide mutex and, in one transaction, increments `audit_head.seq` with `UPDATE … SET seq = seq + 1`, which takes a row lock on PostgreSQL and MySQL and the write lock on SQLite. It then reads the previous hash, computes `hash = SHA-256(canonical(entry, prev_hash))` (`auditchain.Hash`), inserts the entry and stores the new head. Concurrent requests, and a second process on the same database, therefore always extend the chain linearly. At startup, after the migrations, rows written before the chain existed are chained once, in (`ts`, `id`) order and in batches.
+
+The audit purge deletes only a prefix (`seq` below a cut-off), and the cut-off stops before the first entry about an object under legal hold. What remains is still one contiguous chain whose first `prev_hash` is the anchor. The maintenance job logs the head (`audit anchor` with `seq` and `head_hash`) every `compliance.audit.anchor_interval`.
+
+### Trash, holds and retention
+
+* **Trash:** a trashed presentation keeps its rows. Every query that serves presentations (`Get`, `ByCode`, `List`, the shared list) excludes IDs found in `trash`, so it behaves as deleted until it is restored or purged.
+* **Users:** a trashed user is disabled and their sessions are deleted. Restore puts back the previous disabled flag.
+* **Purge jobs:** the maintenance job, which runs every `purge_interval`, hard-deletes trash entries that are due and not held. It also expires approval requests.
+* **Retention:** `PurgeResults` deletes participant data per presentation using `config.RetentionDays(override)`, and skips presentations that are held directly or through their owner.
 
 Reset creates a new **round** instead of deleting data, so results history is preserved and exports stay consistent.
 
@@ -328,12 +347,12 @@ The participant routes use `withParticipant`: join code → presentation → ses
 
 ## Startup and shutdown
 
-1. Load and validate the configuration. Build the logger. Load or create `secret.key`.
+1. Load and validate the configuration. Build the logger. Load or create `secret.key` and, if configured, the audit signing key.
 2. Open the database and run migrations. Load templates. Create the live manager and the HTTP server.
 3. Create the bootstrap admin if the user table is empty.
 4. Bind the listener and load TLS.
 5. **Apply the sandbox:** no_new_privs → drop capabilities → Landlock → seccomp. Nothing after this point needs new files outside the allowed paths, new privileges, or `execve`.
-6. Serve. Notify systemd (`READY=1`). The retention job runs every `purge_interval`.
+6. Serve. Notify systemd (`READY=1`). The maintenance job (retention, trash purge, approval expiry, audit anchor) runs every `purge_interval`.
 7. On SIGTERM: `STOPPING=1`, cancel the base context (this ends SSE streams), `http.Server.Shutdown`, close the live manager (flush), close the database.
 
 ## Scaling

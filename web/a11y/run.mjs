@@ -405,7 +405,7 @@ async function main() {
       await page.click('role=tab[name="Groups"]');
       await page.waitForSelector('table');
       await check(page, 'admin: groups', { settle: 500 });
-      const exam = await api(op, srv.url, 'POST', '/api/v1/presentations/import', { ...deck(media.url), settings: { participant_access: 'sso' } });
+      const exam = await api(op, srv.url, 'POST', '/api/v1/presentations/import', { ...deck(media.url, clip.url), settings: { participant_access: 'sso' } });
       const examCtx = await browser.newContext({ ...ctxOpts, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
       const examPhone = await examCtx.newPage();
       await examPhone.goto(srv.url + '/j/' + exam.code);
@@ -413,6 +413,12 @@ async function main() {
       await check(examPhone, 'participant: sign-in required (exam mode)');
       await examCtx.close();
       await api(op, srv.url, 'DELETE', `/api/v1/presentations/${exam.id}`);
+      // Compliance tabs (legal holds, trash, approvals, audit integrity).
+      const tabs = page.locator('[role=tab]');
+      for (let i = 3; i < (await tabs.count()); i++) {
+        await tabs.nth(i).click();
+        await check(page, `admin tab ${i}`, { settle: 500 });
+      }
       await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'stop' });
       await api(op, srv.url, 'DELETE', `/api/v1/presentations/${pres.id}`);
       await op.close();

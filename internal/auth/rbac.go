@@ -31,13 +31,15 @@ const (
 	PermTemplatePublish Permission = "template.publish"
 	// PermTemplateManage features and unpublishes anybody's templates.
 	PermTemplateManage Permission = "template.manage"
+	// PermLegalHold places and releases legal holds.
+	PermLegalHold Permission = "legal.hold"
 )
 
 var rolePerms = map[string]map[Permission]bool{
 	RoleAdmin: set(PermPresentationCreate, PermPresentationReadOwn, PermPresentationReadAny,
 		PermPresentationWriteOwn, PermPresentationWriteAny, PermPresentOwn, PermPresentAny,
 		PermResultsOwn, PermResultsAny, PermMediaUpload, PermUsersManage, PermAuditRead, PermSystemOverview,
-		PermTemplatePublish, PermTemplateManage),
+		PermTemplatePublish, PermTemplateManage, PermLegalHold),
 	RolePresenter: set(PermPresentationCreate, PermPresentationReadOwn, PermPresentationWriteOwn,
 		PermPresentOwn, PermResultsOwn, PermMediaUpload),
 	RoleAnalyst: set(PermPresentationReadOwn, PermPresentationReadAny, PermResultsOwn, PermResultsAny),
@@ -82,7 +84,7 @@ func Permissions(role string) []Permission {
 	for _, p := range []Permission{PermPresentationCreate, PermPresentationReadOwn, PermPresentationReadAny,
 		PermPresentationWriteOwn, PermPresentationWriteAny, PermPresentOwn, PermPresentAny,
 		PermResultsOwn, PermResultsAny, PermMediaUpload, PermUsersManage, PermAuditRead, PermSystemOverview,
-		PermTemplatePublish, PermTemplateManage} {
+		PermTemplatePublish, PermTemplateManage, PermLegalHold} {
 		if Can(role, p) {
 			out = append(out, p)
 		}

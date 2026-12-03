@@ -115,7 +115,7 @@ func (s *Store) ListSharedWith(ctx context.Context, userID string) ([]SharedPres
 	cols := "p." + strings.ReplaceAll(presCols, ",", ",p.")
 	rows, err := s.query(ctx, `SELECT `+cols+`,a.role,COALESCE(u.email,''),COALESCE(u.name,'')
 		FROM presentation_access a JOIN presentations p ON p.id=a.presentation_id LEFT JOIN users u ON u.id=p.owner_id
-		WHERE a.user_id=? AND p.owner_id<>? ORDER BY p.updated_at DESC, p.id`, userID, userID)
+		WHERE a.user_id=? AND p.owner_id<>?`+notTrashedP+` ORDER BY p.updated_at DESC, p.id`, userID, userID)
 	if err != nil {
 		return nil, err
 	}

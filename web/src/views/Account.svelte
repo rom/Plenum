@@ -5,6 +5,8 @@
   import { t } from '../state/i18n.svelte';
   import Shell from '../components/Shell.svelte';
   import Icon from '../components/Icon.svelte';
+  import TrashPanel from '../components/admin/TrashPanel.svelte';
+  import { download } from '../lib/compliance';
 
   let current = $state('');
   let next = $state('');
@@ -44,6 +46,17 @@
       toast(t('account.mfaEnabled'));
     } catch (err) {
       mfaError = errorText(err, t('common.error'));
+    }
+  }
+  let exporting = $state(false);
+  async function exportMine() {
+    exporting = true;
+    try {
+      await download('/api/v1/account/export', 'plenum-my-data.zip');
+    } catch (err) {
+      toast(errorText(err, t('common.error')), 'error');
+    } finally {
+      exporting = false;
     }
   }
   async function disable(e: SubmitEvent) {
@@ -95,12 +108,22 @@
         {/if}
         {#if mfaError}<p class="error-text" role="alert">{mfaError}</p>{/if}
       </section>
+      <section class="card">
+        <h2><Icon name="download" /> {t('dsar.title')}</h2>
+        <p class="muted">{t('dsar.intro')}</p>
+        <button class="btn primary" onclick={exportMine} disabled={exporting} aria-busy={exporting}><Icon name="download" size={18} />{t('dsar.download')}</button>
+      </section>
     </div>
+    <section class="trash">
+      <h2><Icon name="trash" /> {t('trash.mine')}</h2>
+      <TrashPanel scope="mine" />
+    </section>
   {/if}
 </Shell>
 
 <style>
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1rem; }
   h2 { display: flex; align-items: center; gap: 0.5rem; font-size: 1.15rem; }
+  .trash { margin-top: 1.5rem; }
   .qr { background: #fff; padding: 8px; border-radius: var(--radius-sm); }
 </style>

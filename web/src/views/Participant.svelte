@@ -15,7 +15,8 @@
   import { signInURL, ssoResult } from '../lib/org';
   import type { ParticipantAccessInfo, Answer, JoinResponse, MyAnswers, ParticipantFrame, QuestionView, Receipt, Slide } from '../lib/types';
   import { overrideLang, t, lang } from '../state/i18n.svelte';
-  import { app } from '../state/app.svelte';
+  import { app, errorText } from '../state/app.svelte';
+  import { download } from '../lib/compliance';
   import { decorationOf, loadThemes } from '../state/themes.svelte';
   import AnswerForm from '../components/AnswerForm.svelte';
   import ResultsView from '../components/ResultsView.svelte';
@@ -67,6 +68,15 @@
 
   loadThemes();
   const headers = () => ({ 'X-Participant': token });
+  let exportError = $state('');
+  async function downloadMine() {
+    exportError = '';
+    try {
+      await download(`/api/v1/live/${code}/export`, 'plenum-my-answers.json', headers());
+    } catch (e) {
+      exportError = errorText(e, t('common.error'));
+    }
+  }
   // Last frame on the phone: an offline reload shows the question again.
   const frameKV = pickStorage(() => window.localStorage);
   let frameSavedAt = 0;
@@ -650,6 +660,11 @@
     {/if}
   </main>
 
+  {#if phase === 'ready' && frame && !frame.active}
+    <p class="mydata"><button class="linkish" type="button" onclick={downloadMine}><Icon name="download" size={16} />{t('part.downloadMine')}</button></p>
+    {#if exportError}<p class="mydata" role="alert">{exportError}</p>{/if}
+  {/if}
+
   {#if settings?.reactions && frame?.active && phase === 'ready'}
     <footer class="reacts" inert={showNick} aria-label={t('part.react')}>
       {#each reactions as [k, e] (k)}
@@ -735,6 +750,8 @@
   .score { font-weight: 800; font-size: 1.2rem; }
   .center-text { text-align: center; }
   .center-row { justify-content: center; }
+  .mydata { text-align: center; margin: 0.5rem 0 1rem; }
+  .linkish { display: inline-flex; align-items: center; gap: 0.35rem; min-height: 44px; padding: 0 0.6rem; background: none; border: 0; color: inherit; font: inherit; font-size: 0.9rem; text-decoration: underline; cursor: pointer; }
   .waiting { display: flex; align-items: center; gap: 0.6rem; justify-content: center; color: var(--muted); font-weight: 650; margin-top: 0.6rem; }
   .dots { display: inline-flex; gap: 4px; }
   .dots i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: pulse 1.2s infinite; }

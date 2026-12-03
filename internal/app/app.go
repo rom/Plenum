@@ -23,6 +23,7 @@ import (
 
 	"github.com/rom/plenum/examples"
 	integrationsrc "github.com/rom/plenum/integrations"
+	"github.com/rom/plenum/internal/auditchain"
 	"github.com/rom/plenum/internal/auth"
 	"github.com/rom/plenum/internal/config"
 	"github.com/rom/plenum/internal/harden"
@@ -41,6 +42,8 @@ Usage:
   plenum user add -email E -role R [-name N] [-password-file F]
   plenum user list
   plenum migrate                         apply database migrations and exit
+  plenum audit verify FILE [-pubkey KEY] verify a signed audit export (hash chain + Ed25519 signature)
+  plenum audit keygen -out FILE          create an Ed25519 audit signing key (FILE.pub holds the public key)
   plenum config check  [listen flags]    validate the configuration and exit
   plenum config print  [listen flags]    print the effective configuration (secrets redacted)
   plenum healthcheck [-url URL] [-address HOST] [-port N]
@@ -74,6 +77,8 @@ func Main(args []string, version string, stdout, stderr io.Writer) int {
 		err = cmdUser(args, stdout, stderr)
 	case "migrate":
 		err = cmdMigrate(args, stdout, stderr)
+	case "audit":
+		err = cmdAudit(args, stdout, stderr)
 	case "config":
 		err = cmdConfig(args, stdout, stderr)
 	case "healthcheck":
@@ -262,6 +267,14 @@ func Build(ctx context.Context, cfg *config.Config, version string, logOut io.Wr
 	if err != nil {
 		return nil, fmt.Errorf("secret: %w", err)
 	}
+	auditKey, generated, err := auditchain.LoadKey(cfg.Compliance.Audit.SigningKeyFile, cfg.Compliance.Audit.GenerateSigningKey)
+	if err != nil {
+		return nil, fmt.Errorf("compliance.audit.signing_key_file: %w", err)
+	}
+	if generated {
+		log.Warn("generated a new audit signing key; keep a copy of the public key outside this server",
+			"file", cfg.Compliance.Audit.SigningKeyFile, "public_key", cfg.Compliance.Audit.SigningKeyFile+".pub")
+	}
 	st, err := openStore(ctx, cfg)
 	if err != nil {
 		return nil, err
@@ -279,7 +292,7 @@ func Build(ctx context.Context, cfg *config.Config, version string, logOut io.Wr
 		MaxQuestionsPerSession: cfg.Live.MaxQuestionsPerSession, ProfanityMode: moderation.Mode(cfg.Moderation.ProfanityFilter),
 	}, st, filter, log)
 	srv := server.New(server.Deps{Config: cfg, Store: st, Live: lm, Log: log, Secret: secret, Web: web.FS(), Templates: tpls, Version: version,
-		Integrations: integrationsrc.FS()})
+		Integrations: integrationsrc.FS(), AuditKey: auditKey})
 	if err := srv.SSOError(); err != nil {
 		lm.Close()
 		st.Close()

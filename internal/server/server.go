@@ -5,6 +5,7 @@ package server
 
 import (
 	"context"
+	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/hex"
 	"io/fs"
@@ -52,6 +53,8 @@ type Deps struct {
 	Mailer mail.Sender
 	// Integrations are the add-in and meeting app sources (may be nil).
 	Integrations fs.FS
+	// AuditKey signs audit exports (nil: exports are unsigned).
+	AuditKey ed25519.PrivateKey
 }
 
 type limiters struct {
@@ -102,6 +105,7 @@ type Server struct {
 	// partSSO signs participant sign-in state and cookies; partPseudo
 	// derives participant pseudonyms (exam mode, participant_sso.go).
 	partSSO, partPseudo *auth.Signer
+	comp                *complianceState
 }
 
 // New builds a server.
@@ -150,6 +154,7 @@ func New(d Deps) *Server {
 	s.initMail(d)
 	s.initAI()
 	s.initSSO(d)
+	s.initCompliance(d)
 	s.csp = buildCSP(cfg)
 	s.initIntegrations(d.Integrations)
 	s.registerCollectors()
@@ -392,21 +397,9 @@ func (s *Server) purge(ctx context.Context) {
 	}
 	day := int64(24 * time.Hour / time.Millisecond)
 	now := s.now().UnixMilli()
-	if d := s.cfg.Privacy.RetentionDays; d > 0 {
-		if n, err := s.store.PurgeBefore(ctx, now-int64(d)*day); err != nil {
-			s.log.Error("retention purge failed", "err", err)
-		} else if n > 0 {
-			s.log.Info("retention purge", "rows", n)
-			s.audit(ctx, nil, "", "retention.purge", "system", "", "ok", map[string]any{"rows": n})
-			// Drop cached sessions that are not running so purged answers
-			// do not linger in memory; they reload from the database.
-			for _, a := range s.live.Sessions() {
-				if !a.Active {
-					s.live.Unload(a.PresentationID)
-				}
-			}
-		}
-	}
+	// Global and per-presentation retention; legal holds are honoured.
+	s.purgeRetention(ctx, now)
+	s.complianceMaintenance(ctx, s.now())
 	s.purgeTokens(ctx)
 	s.purgeSSO(ctx)
 	if d := s.cfg.Privacy.AuditRetentionDays; d > 0 {

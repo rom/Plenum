@@ -243,6 +243,9 @@ func (s *Server) handleDeleteUser(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if s.interceptUserDelete(w, r, u) {
+		return
+	}
 	if err := s.store.DeleteUser(r.Context(), id); err != nil {
 		s.fail(w, r, err)
 		return

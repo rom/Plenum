@@ -15,6 +15,7 @@ Plenum is built to be self-hosted by schools, public sector bodies and companies
 - [Secrets](#secrets)
 - [Privacy and GDPR](#privacy-and-gdpr)
 - [AI features and DPIA notes](#ai-features-and-dpia-notes)
+- [Compliance: GDPR, legal hold and audit integrity](#compliance-gdpr-legal-hold-and-audit-integrity)
 - [Defensive programming practices](#defensive-programming-practices)
 - [Dependencies](#dependencies)
 - [Reporting vulnerabilities](#reporting-vulnerabilities)
@@ -212,6 +213,7 @@ Permissions are defined in `internal/auth/rbac.go`:
 | `system.overview` | ✓ | | |
 | `template.publish` | ✓ | configurable | |
 | `template.manage` | ✓ | | |
+| `legal.hold` | ✓ | | |
 
 * `CanOnPresentation` grants an action when the role has the `.any` permission, or when the user owns the presentation and the role has the `.own` permission.
 * Access to someone else's presentation returns `404`, not `403`, so presentation IDs cannot be enumerated.
@@ -392,8 +394,10 @@ Audit events are written to `audit_log` (append-only for the application) and mi
 | Media | `media.upload`, `media.delete` |
 | System | `retention.purge` |
 | AI | `ai.questions`, `ai.summary`, `ai.followups` (outcome `success` or `fallback`; detail: provider, kind, model, residency, attempts, input and output sizes in characters, item count, duration, reason; never prompt or output text) |
+| System | `retention.purge`, `approval.expire` |
+| Compliance | `legal_hold.place`, `legal_hold.release`, `retention.set`, `presentation.trash`, `user.trash`, `presentation.restore`, `user.restore`, `presentation.purge`, `user.purge`, `approval.request`, `approval.approve`, `approval.reject`, `approval.cancel`, `dsar.export` (with `self`), `dsar.participant_export`, `audit.export`, `audit.verify` |
 
-Audit entries are kept for `privacy.audit_retention_days` (default 365). Admins read them in **Admin → Audit** or via `GET /api/v1/admin/audit`. Forward the JSON logs to your SIEM for tamper-evident storage.
+Audit entries are kept for `privacy.audit_retention_days` (default 365). Admins read them in **Admin → Audit** or via `GET /api/v1/admin/audit`. Entries are hash-chained and can be exported with a signature (see [Audit integrity](#audit-integrity)). Still forward the JSON logs to your SIEM: an external copy is what makes a rewritten database detectable.
 
 ## Secrets
 
@@ -440,6 +444,76 @@ The AI assistant ([USAGE](USAGE.md#ai-assistant-optional), [CONFIG](CONFIG.md#ai
 * Every call is audited (`ai.*`).
 
 **Residual risks.** A participant can still type personal data in a form the masking does not recognise (names, addresses). A model can produce biased, wrong or offensive summaries; presenters must review results before showing or acting on them, and the summary is never shown on the big screen or phones automatically. Prompt injection cannot be ruled out completely; its impact is limited to the presenter's own view of a draft or summary.
+* **Access and portability (Art. 15 and 20):** operators download their own data, and participants download their own answers; see [Data subject access](#data-subject-access-dsar).
+* **Data residency:** self-host on infrastructure in Sweden or the EU (or on premises) to meet requirements common in Swedish public sector and school procurement. Plenum makes no outbound connections except to your configured database and OIDC provider. Fonts and all assets are self-hosted: no CDN, no Google Fonts, no analytics.
+* **Processor agreement:** when you run Plenum for others (for example a municipality's IT department serving schools), you are the processor (*personuppgiftsbiträde*). Document the categories above in your processor agreement (*PUB-avtal*) and your record of processing activities. Set `privacy.data_region` so users can see where their data is stored.
+* **Transparency:** link your privacy notice via `branding.privacy_url`. It is shown on the join page.
+
+## Compliance: GDPR, legal hold and audit integrity
+
+Configured under `compliance` (see [CONFIG.md](CONFIG.md#compliance)). With the defaults, deletes are immediate and need no approval, as in earlier versions.
+
+### Data subject access (DSAR)
+
+* **Operators:** **Account → Your data** (`GET /api/v1/account/export`) downloads a ZIP. It holds `manifest.json`, `profile.json`, `sessions.json` (no token hashes), `presentations/<id>.json` (full content), `grants.json`, `folders.json`, `media.json` with the uploaded images (while they fit in half the size limit), `audit.json`, and a readable `summary.md` and `summary.html`.
+* **Admins** export any account from **Admin → Users** (`GET /api/v1/admin/users/{id}/export`). This is audited as `dsar.export` on the subject, with `self: false`.
+* **Other people's data is never included:**
+  * Grants and access lists name other people by ID and role only.
+  * Audit entries are those the subject made or that target the subject. The actor e-mail and IP address are shown only for the subject's own actions, and e-mail addresses inside audit details are redacted.
+  * Participant answers and Q&A are not part of an operator's export. They belong to anonymous participants, and the presenter already has the results export.
+  * Legal-hold entries are withheld, so an export cannot tip off the subject of an investigation.
+* **Limits:**
+  * Exports are rate-limited per requesting account (`dsar.per_user_per_hour`) and capped in size (`dsar.max_bytes`, answering 413).
+  * A trashed or disabled account cannot sign in, so only an admin can export it.
+* **Participants** are pseudonymous: Plenum stores no name, e-mail or IP for them, so the participant token in their browser is the only key to their data.
+  * As long as the join code still opens the presentation, **Download my answers** on the participant page (`GET /api/v1/live/{code}/export`, with the participant token) returns a JSON file. It contains their nickname, their answers, their Q&A questions and their own votes, and nothing from other participants.
+  * The export is rate-limited per IP (6 per minute) and audited as `dsar.participant_export`, without any identifier.
+  * Once the presentation is closed or deleted, or the browser storage has been cleared, participants cannot be identified any more. Plenum cannot answer a participant's request then, which is expected under GDPR Art. 11.
+
+### Retention overrides
+
+The owner can set a retention for a single presentation on its results page: the organisation default, a number of days, or "until the presentation is deleted". The choice must lie within `compliance.retention` bounds and is audited as `retention.set`. The purge job uses the override, clamped to the current bounds.
+
+### Legal hold
+
+* **Who:** a user with `legal.hold` (admins by default) places a hold on a presentation or a user account, giving a reason and an optional case reference (**Admin → Legal holds**, `POST /api/v1/admin/holds`). Releasing a hold also needs a reason.
+* **Audit:** placing and releasing a hold are audited (`legal_hold.place` and `legal_hold.release`), and released holds stay listed.
+* **While a hold is active:**
+  * Deleting the presentation or user, erasing results, purging from the trash and approving a pending deletion all answer **409** `legal_hold` (audited as `denied`).
+  * The retention job skips the presentation's participant data, and the trash job keeps the item.
+  * Audit entries about the held object are not purged by `audit_retention_days`. The purge stops at the first such entry, so the chain stays a contiguous suffix.
+* **Account holds:** a hold on a user also covers every presentation that user owns.
+
+### Soft delete and four-eyes approval
+
+* **Soft delete:** with `deletion.soft_delete`, deleting a presentation or a user moves it to the trash for `trash_days`.
+  * Trashed presentations disappear from every list, from the join code and from the API (404).
+  * A trashed user is disabled and all their sessions are revoked.
+  * Owners restore their own presentations on their **Account** page; admins see everything in **Admin → Trash**, where they can restore it or delete it for good at once.
+  * When the period ends, the maintenance job deletes the item permanently (`presentation.purge` or `user.purge`).
+* **Four-eyes approval:** with `deletion.four_eyes`, deleting a user or erasing results creates a pending request (202, `approval.request`) instead of acting.
+  * Another administrator must approve it in **Admin → Approvals**. The requester gets 403 `four_eyes` when trying to approve their own request.
+  * The requester can withdraw it, and requests expire after `expiry`.
+  * Approving, rejecting and withdrawing use one conditional update, so a request is decided exactly once even when two admins click at the same time.
+  * On approval, the last-admin, self-delete and legal-hold rules are checked again before the deletion runs.
+
+### Audit integrity
+
+* **Hash chain:** every audit entry carries a sequence number, the previous entry's hash and its own hash.
+  * The hash is SHA-256 over a length-prefixed canonical encoding (`plenum-audit-v1`) of all fields plus `prev_hash`. The first entry links to 64 zeros.
+  * Entries are written through one path. It takes an in-process lock and increments a head row in the same transaction, so concurrent writers, and other processes sharing the database, cannot fork the chain.
+  * Entries from before the upgrade are chained once at the first start, in (timestamp, ID) order.
+* **Verification:**
+  * **Admin → Audit integrity** (`GET /api/v1/admin/audit/verify`) re-computes the chain in the database and reports the first broken link.
+  * **Export** (`GET /api/v1/admin/audit/export`, optionally `?from=&to=` as sequence numbers) downloads a ZIP: `audit.jsonl`, `manifest.json` (count, first and last sequence, anchor and head hash, SHA-256 of the JSONL, key ID, public key) and `manifest.sig`, a detached Ed25519 signature over the manifest. Exports are rate-limited and audited, and the `audit.export` entry is the last line of the export itself.
+  * Verify offline with `plenum audit verify export.zip -pubkey audit.pub`. It checks the signature, the JSONL digest and every link, and prints the first broken link (exit status 1).
+  * Pin the public key out of band. The key embedded in the manifest only proves that the file is internally consistent.
+* **Signing key:** set `audit.signing_key_file`, generated by `plenum audit keygen -out FILE` or by `generate_signing_key: true`. Keep it outside the database backups. Without a key, exports are chained but unsigned.
+* **Anchors:** with `audit.anchor_interval` (default daily), the chain head (`seq` and `hash`) is logged at INFO. Ship these lines to a separate log store.
+* **Limits:**
+  * Retention (`audit_retention_days`) deletes the oldest entries. A verifier then sees a chain that starts later, which is indistinguishable from someone deleting a prefix.
+  * Someone with write access to the database can rewrite the whole chain consistently.
+  * Only an anchor or export kept outside Plenum detects either case. See [THREATMODEL.md](THREATMODEL.md#audit-log-and-compliance).
 
 ## Defensive programming practices
 

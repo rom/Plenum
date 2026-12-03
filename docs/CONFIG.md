@@ -55,6 +55,8 @@ Each of these keys reads its value from a file. The file content is trimmed, may
 | `metrics.token_file` | `metrics.token` |
 | `ai.providers[].api_key_file` | `ai.providers[].api_key` |
 
+`compliance.audit.signing_key_file` is also a file, but it holds an Ed25519 key, not text that overrides another key.
+
 This works well with systemd `LoadCredential=`, Docker/Kubernetes secrets and Vault agent templates.
 
 ---
@@ -455,6 +457,27 @@ rbac:
   grants:
     presenter: [template.publish]   # presenters may publish to the organisation gallery
 ```
+## `compliance`
+
+Retention overrides, deletion workflows, audit-log integrity and data exports (see [SECURITY.md](SECURITY.md#compliance-gdpr-legal-hold-and-audit-integrity)). The defaults keep the behaviour of earlier versions: deletes are immediate and need no approval. Audit entries are always hash-chained.
+
+| Key | Type | Default | Validation / notes |
+|---|---|---|---|
+| `retention.allow_override` | bool | `true` | Lets owners set a retention for one presentation on its results page. When `false`, every presentation uses `privacy.retention_days` and stored overrides are ignored. |
+| `retention.min_days` / `retention.max_days` | int | `0` / `0` | ≥ 0, `min_days` ≤ `max_days`. `0` means no bound. An override outside the bounds is refused with 400. If the bounds change later, stored overrides are clamped into them. `privacy.retention_days` must lie within the bounds when they are set. |
+| `retention.allow_keep_forever` | bool | `true` | Allows "keep until the presentation is deleted". When `false`, a stored "forever" counts as `max_days` (or the global value if there is no maximum). |
+| `deletion.soft_delete` | bool | `false` | Deleting a presentation or a user moves it to the **trash**, where it can be restored for `trash_days`. After that the maintenance job deletes it for good. A trashed user is signed out and cannot sign in. |
+| `deletion.trash_days` | int | `30` | 1–3650 when `soft_delete` is on. |
+| `deletion.four_eyes.user_delete` | bool | `false` | Deleting a user account creates a request that a **second** administrator must approve. The request answers 202. |
+| `deletion.four_eyes.results_erase` | bool | `false` | The same for erasing a presentation's results. |
+| `deletion.four_eyes.expiry` | duration | `72h` | 1h–720h. Requests that are not approved in time expire. |
+| `audit.signing_key_file` | path | empty | Ed25519 private key (PEM PKCS#8 or a base64 32-byte seed) that signs audit exports. Without it, exports are still hash-chained but unsigned. |
+| `audit.generate_signing_key` | bool | `false` | Creates `signing_key_file` (mode 0600) and `<file>.pub` on the first start if the file does not exist. Needs `signing_key_file`. |
+| `audit.anchor_interval` | duration | `24h` | `0` (off) or ≥ 1m. Logs the audit chain head (`audit anchor`, with `seq` and `head_hash`) at INFO this often. Ship these lines to an external log store so a truncated or rewritten chain can be detected. |
+| `dsar.max_bytes` | int | `52428800` (50 MiB) | 1 MiB – 1 GiB. Largest "my data" export. A larger export fails with 413. |
+| `dsar.per_user_per_hour` | int | `5` | 1–1000. Data exports each account may request per hour (its own export, or an admin exporting other accounts). |
+
+Legal holds have no settings: anyone with the `legal.hold` permission (the `admin` role by default) can place them.
 
 ---
 

@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	// SQL drivers.
@@ -38,6 +39,8 @@ type Store struct {
 	d  dialect
 	// now is replaceable in tests.
 	now func() time.Time
+	// auditMu serialises audit chain writers (see appendChained).
+	auditMu sync.Mutex
 }
 
 func driverName(driver string) (string, error) {
@@ -101,6 +104,15 @@ func Open(ctx context.Context, driver, dsn string, opts Options) (*Store, error)
 	if err := s.migrate(ctx); err != nil {
 		db.Close()
 		return nil, err
+	}
+	// The chain columns come with complianceMigration; a store opened at
+	// an older schema (only done by upgrade tests) has nothing to chain.
+	if !registered(complianceMigration) {
+		return s, nil
+	}
+	if err := s.initAuditChain(ctx); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("store: audit chain: %w", err)
 	}
 	return s, nil
 }
@@ -213,4 +225,14 @@ func mustJSON(v any) string {
 		panic(err) // only called with JSON-safe types
 	}
 	return string(b)
+}
+
+// registered reports whether m is in the migrations list (by identity).
+func registered(m []string) bool {
+	for _, x := range migrations {
+		if len(x) > 0 && len(m) > 0 && &x[0] == &m[0] {
+			return true
+		}
+	}
+	return false
 }

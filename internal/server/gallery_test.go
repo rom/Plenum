@@ -33,7 +33,7 @@ func (c *client) publish(id string, body map[string]any) resp {
 	return c.do("POST", "/api/v1/presentations/"+id+"/publish", body)
 }
 
-func (e *env) auditActions(action string) int {
+func (e *env) auditCount(action string) int {
 	e.t.Helper()
 	list, err := e.st.ListAudit(context.Background(), store.AuditFilter{Limit: 500})
 	if err != nil {
@@ -70,7 +70,7 @@ func TestGallery_LogicPublishListUse(t *testing.T) {
 	if tpl.Title != "Team quiz" || tpl.Slides != 5 || tpl.Language != "sv" || !tpl.Mine || tpl.FirstSlide != "Pick" || len(tpl.Types) != 5 {
 		t.Fatalf("%+v", tpl)
 	}
-	if e.auditActions("template.publish") != 1 {
+	if e.auditCount("template.publish") != 1 {
 		t.Fatal("publish not audited")
 	}
 	// Presenters see it, filter by category, language and text.
@@ -101,7 +101,7 @@ func TestGallery_LogicPublishListUse(t *testing.T) {
 	if len(res.Participants) != 0 || len(res.Responses) != 0 || len(res.Questions) != 0 {
 		t.Fatalf("copy has participant data: %+v", res)
 	}
-	if e.auditActions("template.use") != 1 {
+	if e.auditCount("template.use") != 1 {
 		t.Fatal("use not audited")
 	}
 	// Edits of the source do not change the published snapshot.
@@ -168,7 +168,7 @@ func TestGallery_SecurityPermissions(t *testing.T) {
 	if r := c.publish(p.ID, body); r.code != 403 || r.errCode() != "csrf" {
 		t.Fatalf("csrf: %d", r.code)
 	}
-	if e.auditActions("access.denied") == 0 {
+	if e.auditCount("access.denied") == 0 {
 		t.Fatal("denied publish not audited")
 	}
 }
@@ -216,7 +216,7 @@ func TestGallery_SecurityConfiguredPublishers(t *testing.T) {
 	if r := owner.do("DELETE", "/api/v1/gallery/"+tpl.ID, nil); r.code != 204 {
 		t.Fatalf("own unpublish: %d", r.code)
 	}
-	if e.auditActions("template.unpublish") != 1 {
+	if e.auditCount("template.unpublish") != 1 {
 		t.Fatal("unpublish not audited")
 	}
 }
@@ -238,7 +238,7 @@ func TestGallery_LogicFeatureAndUnpublish(t *testing.T) {
 		t.Fatalf("featured first: %+v", g.Templates)
 	}
 	e.admin.do("PUT", "/api/v1/gallery/"+a.ID, map[string]any{"featured": false})
-	if e.auditActions("template.feature") != 1 || e.auditActions("template.unfeature") != 1 {
+	if e.auditCount("template.feature") != 1 || e.auditCount("template.unfeature") != 1 {
 		t.Fatal("feature not audited")
 	}
 	if r := e.admin.do("PUT", "/api/v1/gallery/nope0000nope0000", map[string]any{"featured": true}); r.code != 404 {

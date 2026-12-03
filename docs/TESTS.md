@@ -120,6 +120,28 @@ The AI tests never touch the network. Every backend (Ollama, OpenAI-compatible, 
 * `internal/server/collab_test.go` covers revisions and `409 stale`, patch merge and conflict, two editors racing saves (`TestPatchPresentation_ConcurrencyRacingEditors`, run with `-race`: no edit is lost), RBAC and CSRF (a viewer cannot patch, a user without access gets `404` on every presence route), presence over SSE and WebSocket, revoked access ending the stream, expiry with `bye`, and stream limits.
 * `internal/server/gallery_test.go` covers publish, list, filter and use (the copy has a new code and no answers, participants or Q&A), permissions including configured publishers, feature and unpublish, unexpected input (unknown category or language, missing images) and the template limit.
 * `web/tests/collab.test.ts` tests the client side: building patches, rebasing local edits and undo history onto remote changes, conflict pins, *keep mine* / *take theirs*, and the presence helpers.
+### Compliance
+
+* **Hash chain** (`internal/auditchain`): verification of a valid chain. Every kind of tampering is detected and reported at the first broken link: an edited field, a deleted, inserted or reordered entry, a forged hash. The canonical encoding is unambiguous (`TestCanonical_EncodingUnambiguous`). A signed export round-trips; a changed byte in the JSONL, the manifest or the signature, or a wrong pinned key, fails.
+* **Store** (`internal/store/compliance_test.go`, on every database in the matrix):
+  * 16 goroutines writing 400 audit entries in parallel still form one linear chain (`TestAuditChain_Concurrency`).
+  * Rows written before the upgrade are chained at startup.
+  * The audit purge removes only a prefix and stops at entries about held objects.
+  * Retention overrides and holds in `PurgeResults`.
+  * Trash restore and purge.
+  * A four-eyes request is decided exactly once, and never by its requester.
+* **HTTP** (`internal/server/compliance_test.go`):
+  * Defaults keep the old behaviour.
+  * A legal hold makes delete, erase, trash purge and approval answer 409.
+  * RBAC and CSRF on every compliance route; IDOR on someone else's trash and requests answers 404.
+  * Retention bounds ± 1; soft delete and restore, including trashed presentations being invisible by ID, code and list.
+  * Four-eyes approval: self-approval is 403, expiry is 410, and the last-admin and self rules are checked again.
+  * DSAR exports never contain another user's e-mail or Q&A (`TestDSAR_SecurityExcludesOthersData`). DSAR and audit exports have size and rate limits.
+  * A participant export holds only that participant's data.
+  * A signed audit export verifies and ends with its own `audit.export` entry; anchors are logged once per interval.
+  * Database faults give clean 5xx.
+* **CLI** (`internal/app/audit_test.go`): `plenum audit verify` on valid, tampered and malformed exports, with and without `-pubkey`, and `audit keygen`.
+* **Frontend** (`web/tests/compliance.test.ts`): retention validation and texts, delete outcomes (trashed, pending, held), approval permissions and download helpers. The a11y run also checks the four compliance tabs of the admin page.
 
 ### Fault injection
 

@@ -11,11 +11,16 @@
   import AdminIntegrations from '../components/AdminIntegrations.svelte';
   import AdminUnits from '../components/AdminUnits.svelte';
   import AdminGroups from '../components/AdminGroups.svelte';
+  import HoldsPanel from '../components/admin/HoldsPanel.svelte';
+  import TrashPanel from '../components/admin/TrashPanel.svelte';
+  import ApprovalsPanel from '../components/admin/ApprovalsPanel.svelte';
+  import IntegrityPanel from '../components/admin/IntegrityPanel.svelte';
+  import { deleteOutcome, download } from '../lib/compliance';
 
   // Global admins have users.manage; unit admins users.manage.unit (their
   // units only, enforced by the server).
   const manages = can('users.manage') || can('users.manage.unit');
-  let tab = $state<'users' | 'units' | 'groups' | 'audit' | 'overview' | 'integrations'>(manages ? 'users' : 'audit');
+  let tab = $state<'users' | 'units' | 'groups' | 'audit' | 'overview' | 'integrations' | 'holds' | 'trash' | 'approvals' | 'integrity'>(manages ? 'users' : 'audit');
   let unitsView = $state<UnitsView | null>(null);
   const unitOpts = $derived(unitOptions(unitsView?.units ?? []));
   let users = $state<User[]>([]);
@@ -99,8 +104,17 @@
   async function remove(u: User) {
     if (!confirm(t('admin.confirmDeleteUser', { email: u.email }))) return;
     try {
-      await api.del('/api/v1/admin/users/' + u.id);
+      const out = deleteOutcome(await api.del('/api/v1/admin/users/' + u.id));
+      if (out.kind === 'pending') toast(t('approvals.requested'));
+      else if (out.kind === 'trashed') toast(t('trash.moved', { name: u.email }));
       loadUsers();
+    } catch (err) {
+      toast(errorText(err, t('common.error')), 'error');
+    }
+  }
+  async function exportUser(u: User) {
+    try {
+      await download('/api/v1/admin/users/' + u.id + '/export', 'plenum-user-data.zip');
     } catch (err) {
       toast(errorText(err, t('common.error')), 'error');
     }
@@ -123,6 +137,10 @@
     {#if can('audit.read')}<button role="tab" aria-selected={tab === 'audit'} onclick={() => (tab = 'audit')}><Icon name="log" size={18} />{t('admin.audit')}</button>{/if}
     {#if can('system.overview')}<button role="tab" aria-selected={tab === 'overview'} onclick={() => (tab = 'overview')}><Icon name="activity" size={18} />{t('admin.overview')}</button>{/if}
     {#if can('system.overview')}<button role="tab" aria-selected={tab === 'integrations'} onclick={() => (tab = 'integrations')}><Icon name="link" size={18} />{t('integrations.title')}</button>{/if}
+    {#if can('legal.hold')}<button role="tab" aria-selected={tab === 'holds'} onclick={() => (tab = 'holds')}><Icon name="lock" size={18} />{t('admin.holds')}</button>{/if}
+    {#if can('users.manage')}<button role="tab" aria-selected={tab === 'trash'} onclick={() => (tab = 'trash')}><Icon name="trash" size={18} />{t('admin.trash')}</button>{/if}
+    {#if can('users.manage')}<button role="tab" aria-selected={tab === 'approvals'} onclick={() => (tab = 'approvals')}><Icon name="check" size={18} />{t('admin.approvals')}</button>{/if}
+    {#if can('audit.read')}<button role="tab" aria-selected={tab === 'integrity'} onclick={() => (tab = 'integrity')}><Icon name="shield" size={18} />{t('admin.integrity')}</button>{/if}
   </div>
 
   <div role="tabpanel" class="panel">
@@ -156,6 +174,7 @@
                   {#if u.id !== app.me?.user.id}
                     <button class="btn sm" onclick={() => update(u, { disabled: !u.disabled })}>{u.disabled ? t('admin.enable') : t('admin.disable')}</button>
                     {#if u.mfa_enabled}<button class="btn sm" onclick={() => resetMFA(u)}>{t('admin.resetMfa')}</button>{/if}
+                    <button class="btn sm" onclick={() => exportUser(u)}><Icon name="download" size={16} />{t('dsar.exportUser')}<span class="sr-only"> {u.email}</span></button>
                     {#if canInvite && !u.disabled && !u.oidc_subject}<button class="btn sm" onclick={() => invite(u)}><Icon name="mail" size={16} />{t('admin.resendInvite')}</button>{/if}
                     {#if can('users.manage')}<button class="btn sm ghost icon" aria-label="{t('common.delete')} {u.email}" onclick={() => remove(u)}><Icon name="trash" size={16} /></button>{/if}
                   {/if}
@@ -173,7 +192,7 @@
       <form class="row" onsubmit={(e) => { e.preventDefault(); loadAudit(); }}>
         <label class="sr-only" for="af">{t('admin.filterAction')}</label>
         <input id="af" bind:value={actionFilter} placeholder={t('admin.filterAction') + ' (auth.login, presentation.update…)'} style="max-width: 24rem" />
-        <button class="btn" type="submit"><Icon name="search" size={18} /></button>
+        <button class="btn" type="submit" aria-label={t('admin.filterAction')}><Icon name="search" size={18} /></button>
       </form>
       <div class="table-wrap card">
         <table class="data">
@@ -196,6 +215,14 @@
       {#if audit.length >= 100}<button class="btn" onclick={() => loadAudit(true)}>{t('admin.loadMore')}</button>{/if}
     {:else if tab === 'integrations'}
       <AdminIntegrations />
+    {:else if tab === 'holds'}
+      <HoldsPanel />
+    {:else if tab === 'trash'}
+      <TrashPanel scope="all" />
+    {:else if tab === 'approvals'}
+      <ApprovalsPanel />
+    {:else if tab === 'integrity'}
+      <IntegrityPanel />
     {:else if overview}
       {@const o = overview}
       <div class="tiles">

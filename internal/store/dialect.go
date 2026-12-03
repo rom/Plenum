@@ -245,4 +245,7 @@ var migrations = [][]string{
 	// Organisational units, groups, delegated administration, group grants
 	// and participant sign-in records (exam mode). See units.go.
 	unitsMigration,
+	// Compliance: audit hash chain, legal holds, per-presentation
+	// retention, trash (soft delete) and four-eyes deletion requests.
+	complianceMigration,
 }

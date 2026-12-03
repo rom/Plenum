@@ -45,6 +45,7 @@ type Config struct {
 	Integrations Integrations `yaml:"integrations"`
 	RBAC         RBAC         `yaml:"rbac"`
 	SCIM         SCIM         `yaml:"scim"`
+	Compliance   Compliance   `yaml:"compliance"`
 }
 
 // Server holds HTTP listener settings.
@@ -365,6 +366,8 @@ func Default() *Config {
 		Sharing: Sharing{UserSearch: "prefix", Notify: true},
 		AI:      defaultAI(),
 		SCIM:    defaultSCIM(),
+
+		Compliance: defaultCompliance(),
 	}
 }
 
@@ -646,6 +649,7 @@ func (c *Config) finalize() error {
 	c.finalizeIntegrations(add)
 	c.validateRBAC(add)
 	c.finalizeSSO(add)
+	c.finalizeCompliance(add)
 	return errors.Join(errs...)
 }
 

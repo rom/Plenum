@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/rom/plenum/internal/auth"
+	"github.com/rom/plenum/internal/store"
 )
 
 func (s *Server) routes() http.Handler {
@@ -40,6 +41,7 @@ func (s *Server) routes() http.Handler {
 	// Exam mode: participant sign-in for presentations with participant_access "sso".
 	mux.HandleFunc("GET /api/v1/access/{code}", s.handleParticipantAccess)
 	mux.HandleFunc("GET /api/v1/participant/sso/start", s.handleParticipantSSOStart)
+	mux.HandleFunc("GET /api/v1/live/{code}/export", s.withParticipant(s.handleParticipantExport))
 
 	// Phone remote control (signed remote link, no cookie).
 	mux.HandleFunc("GET /api/v1/remote", s.withRemote(s.handleRemoteState))
@@ -178,6 +180,26 @@ func (s *Server) routes() http.Handler {
 
 	// SCIM 2.0 provisioning (bearer token, no cookies).
 	mux.HandleFunc("/scim/v2/", s.handleSCIM)
+
+	// Compliance: data subject access, retention, legal holds, trash,
+	// four-eyes approvals, signed audit export.
+	mux.HandleFunc("GET /api/v1/account/export", full(s.handleMyData))
+	mux.HandleFunc("GET /api/v1/admin/users/{id}/export", p(auth.PermUsersManage, s.handleUserData))
+	mux.HandleFunc("GET /api/v1/presentations/{id}/retention", full(s.handleGetRetention))
+	mux.HandleFunc("PUT /api/v1/presentations/{id}/retention", full(s.handleSetRetention))
+	mux.HandleFunc("GET /api/v1/trash", full(s.handleListTrash))
+	mux.HandleFunc("POST /api/v1/trash/{tid}/restore", full(s.handleRestoreTrash))
+	mux.HandleFunc("DELETE /api/v1/admin/trash/{tid}", p(auth.PermUsersManage, s.handlePurgeTrash))
+	mux.HandleFunc("GET /api/v1/admin/holds", p(auth.PermLegalHold, s.handleListHolds))
+	mux.HandleFunc("POST /api/v1/admin/holds", p(auth.PermLegalHold, s.handleCreateHold))
+	mux.HandleFunc("POST /api/v1/admin/holds/{hid}/release", p(auth.PermLegalHold, s.handleReleaseHold))
+	mux.HandleFunc("GET /api/v1/admin/approvals", p(auth.PermUsersManage, s.handleListApprovals))
+	mux.HandleFunc("POST /api/v1/admin/approvals/{rid}/approve", p(auth.PermUsersManage, s.handleDecideApproval(store.RequestApproved)))
+	mux.HandleFunc("POST /api/v1/admin/approvals/{rid}/reject", p(auth.PermUsersManage, s.handleDecideApproval(store.RequestRejected)))
+	mux.HandleFunc("POST /api/v1/approvals/{rid}/cancel", full(s.handleDecideApproval(store.RequestCancelled)))
+	mux.HandleFunc("GET /api/v1/admin/audit/export", p(auth.PermAuditRead, s.handleAuditExport))
+	mux.HandleFunc("GET /api/v1/admin/audit/verify", p(auth.PermAuditRead, s.handleAuditVerify))
+	mux.HandleFunc("GET /api/v1/admin/audit/pubkey", p(auth.PermAuditRead, s.handleAuditPublicKey))
 
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		switch {

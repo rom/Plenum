@@ -222,7 +222,7 @@ func (s *Server) handleGetPresentation(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleDeletePresentation(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.loadPres(w, r, auth.ActDelete)
-	if !ok {
+	if !ok || s.interceptPresentationDelete(w, r, p) {
 		return
 	}
 	s.live.Flush()
@@ -506,7 +506,7 @@ func (s *Server) handleExportResults(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleEraseResults(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.loadPres(w, r, auth.ActDelete)
-	if !ok {
+	if !ok || s.interceptErase(w, r, p) {
 		return
 	}
 	s.live.Flush()

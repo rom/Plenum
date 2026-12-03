@@ -57,10 +57,12 @@ Plenum is a single Go binary with an embedded Svelte app. It runs on your own se
 * **Self-paced surveys:** audience pace with skip logic, for asynchronous use.
 * **Team quizzes** and **smarter word clouds** that merge similar answers (with presenter undo).
 * **Operators:**
-  * RBAC (admin, presenter, analyst)
+  * RBAC (admin, presenter, analyst), groups, and delegated administration per school or department
   * TOTP MFA
-  * OIDC SSO (Entra ID, Google, Keycloak, …)
-  * audit trail
+  * OIDC and SAML 2.0 SSO (Entra ID, Google, Okta, Keycloak, …) and SCIM 2.0 provisioning
+  * hash-chained, signed audit trail
+* **Exam mode** (opt-in): participants sign in through your identity provider, and only a pseudonym is stored.
+* **Compliance:** data exports for access requests, legal holds, retention per presentation, trash and four-eyes approval for deletions.
 * **Operations:**
   * `/healthz`, `/readyz` and Prometheus `/metrics`
   * admin overview API

@@ -90,7 +90,7 @@ flowchart LR
 | S: credential stuffing and spraying | Argon2id, per-IP login rate limit, account lockout (5 attempts / 15 min), MFA (required per role), SSO | Lockout lets an attacker deliberately lock a known account for 15 minutes |
 | S: session theft | `HttpOnly` + `Secure` + `SameSite=Strict` cookie; only a hash is stored server-side; TTL; revocation on password change | XSS would still allow actions *within* the page, which the CSP mitigates |
 | T: CSRF | Per-session `X-CSRF-Token` and Origin check | – |
-| R: denial of admin actions | Audit log with actor, IP and outcome; retention | A DB-level admin can delete audit rows; forward logs to a SIEM |
+| R: denial of admin actions | Audit log with actor, IP and outcome; hash chain, signed export and anchors (see [below](#audit-log-and-compliance)) | A DB-level admin can delete or rewrite audit rows; the chain detects it only against an external anchor or export, so forward logs to a SIEM |
 | I: IDOR, reading other users' presentations | One central decision (`auth.Allowed` via `loadPres`) on every presentation route, including share grants; `404` instead of `403`; an exhaustive route × role × ownership test | – |
 | E: sharing used to escalate (an analyst made editor, a viewer re-sharing, an editor deleting) | Grants are capped by the grantee's global role; only owner, co-owners and admins manage access; delete and share are separate actions that only co-owners get | A co-owner can remove other people's access and delete the presentation, by design |
 | I: enumerating colleagues' accounts through the share dialog | Search only for roles that can share, ≥ 3 characters, ≤ 8 results with only name and e-mail, per-user rate limit shared with grants, disabled accounts hidden, `sharing.user_search: exact` to switch suggestions off | Anyone who can share can confirm that a colleague's address has an account; see [SECURITY.md](SECURITY.md#sharing-presentations) |
@@ -178,6 +178,19 @@ flowchart LR
 | Data leak through backups | Sessions stored only as hashes, passwords as Argon2id; participant data minimised and pseudonymous; retention purge |
 | Unavailability | `/readyz` reports it; the live engine keeps serving from memory while writes queue (`busy` once the queue is full) |
 
+### Audit log and compliance
+
+| Threat | Mitigation | Residual risk |
+|---|---|---|
+| T: an attacker with database access edits or deletes single audit rows | SHA-256 hash chain over a canonical encoding; **Admin → Audit integrity** and `plenum audit verify` report the first broken link | – |
+| T: rewriting the whole chain consistently, or deleting its oldest part | Signed exports (Ed25519, key outside the database); the chain head logged at INFO every `anchor_interval` to an external store | Retention purges the oldest entries by design, so a chain that starts later looks the same as a deleted prefix. Only anchors or exports kept outside Plenum, and a signing key the attacker cannot read, detect this |
+| R: an admin denies deleting a user or erasing results | Every step is audited (`approval.*`, `user.delete`, `results.erase`, with the request ID); optional four-eyes approval with a second admin | Two colluding admins can still approve each other's requests |
+| T: deleting evidence under investigation | Legal hold blocks delete, erase, trash purge and retention for the target (409), and stops the audit purge before entries about it | A DB-level admin bypasses the application; restore from backups |
+| I: a data export reveals other people's data | DSAR exports keep only IDs and roles of other people, redact e-mail addresses in audit details, show actor and IP only for the subject's own actions, leave out participant answers and legal-hold entries | Free-text content the subject wrote (slides, titles) is exported as written, even if it names others |
+| I/S: a stolen participant token used to download someone's answers | The token is HMAC-signed and bound to the presentation; export rate-limited per IP | Whoever has the device has the answers, as in the live session |
+| D: repeated large exports | Per-account (DSAR) and per-IP (participant) rate limits, size cap, audit-export rate limit | – |
+| E: a requester approves their own deletion | The approve update requires `requested_by <> approver`; 403 `four_eyes` | – |
+
 ### Reverse proxy (B1)
 
 | Threat | Mitigation | Residual risk |
@@ -218,6 +231,8 @@ flowchart LR
 | AB19 | An IdP group owner adds themselves to the admin group | Roles come from `role_mapping`/`group_role_mapping`; SCIM role changes are audited (`scim.user.role`). Keep IdP group ownership as tight as Plenum admin rights |
 | AB20 | A student answers an exam twice from two phones | Exam mode: the participant ID is the per-presentation pseudonym of the IdP account, so both phones share one answer set |
 | AB21 | A school's unit admin promotes a friend to admin or edits another school's users | Refused by the role ceiling (`403`, audited) and the scope check (`404`) |
+| AB22 | An admin deletes a colleague's account or results to hide something | Optional four-eyes approval and soft delete with a restorable trash; legal hold blocks it entirely; every step is in the hash-chained audit log |
+| AB23 | Someone floods a person with data exports, or uses them to scrape | Exports are rate-limited per account and capped in size, and each one is audited |
 
 ## Review cadence
 
