@@ -7,8 +7,9 @@
   import Shell from '../components/Shell.svelte';
   import Modal from '../components/Modal.svelte';
   import Icon from '../components/Icon.svelte';
+  import AdminIntegrations from '../components/AdminIntegrations.svelte';
 
-  let tab = $state<'users' | 'audit' | 'overview'>(can('users.manage') ? 'users' : 'audit');
+  let tab = $state<'users' | 'audit' | 'overview' | 'integrations'>(can('users.manage') ? 'users' : 'audit');
   let users = $state<User[]>([]);
   let audit = $state<AuditEvent[]>([]);
   let actionFilter = $state('');
@@ -36,7 +37,7 @@
   $effect(() => {
     if (tab === 'users') loadUsers();
     else if (tab === 'audit') loadAudit();
-    else loadOverview();
+    else if (tab === 'overview') loadOverview();
   });
 
   async function addUser(e: SubmitEvent) {
@@ -97,6 +98,7 @@
     {#if can('users.manage')}<button role="tab" aria-selected={tab === 'users'} onclick={() => (tab = 'users')}><Icon name="users" size={18} />{t('admin.users')}</button>{/if}
     {#if can('audit.read')}<button role="tab" aria-selected={tab === 'audit'} onclick={() => (tab = 'audit')}><Icon name="log" size={18} />{t('admin.audit')}</button>{/if}
     {#if can('system.overview')}<button role="tab" aria-selected={tab === 'overview'} onclick={() => (tab = 'overview')}><Icon name="activity" size={18} />{t('admin.overview')}</button>{/if}
+    {#if can('system.overview')}<button role="tab" aria-selected={tab === 'integrations'} onclick={() => (tab = 'integrations')}><Icon name="link" size={18} />{t('integrations.title')}</button>{/if}
   </div>
 
   <div role="tabpanel" class="panel">
@@ -157,6 +159,8 @@
         </table>
       </div>
       {#if audit.length >= 100}<button class="btn" onclick={() => loadAudit(true)}>{t('admin.loadMore')}</button>{/if}
+    {:else if tab === 'integrations'}
+      <AdminIntegrations />
     {:else if overview}
       {@const o = overview}
       <div class="tiles">

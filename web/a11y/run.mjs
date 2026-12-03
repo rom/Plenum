@@ -270,6 +270,28 @@ async function main() {
       await page.waitForSelector('main');
       await check(page, 'presenter', { settle: 800 });
 
+      // Integrations: the embed link dialog, the embeddable big screen, the
+      // add-in/app pages that do not need a vendor host, and "Present in
+      // Plenum".
+      await page.locator('header button', { hasText: 'Embed link' }).click();
+      await page.waitForSelector('dialog[open] #embed-url');
+      await check(page, 'presenter: embed link dialog');
+      await page.keyboard.press('Escape');
+      const embed = await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/embed`, {});
+      const framed = await op.newPage();
+      await framed.goto(embed.url);
+      await framed.waitForSelector('.embed-root');
+      await check(framed, 'embed (big screen)', { settle: 800 });
+      for (const [name, path] of [['integration: Zoom app setup', '/integrations/zoom/index.html'], ['integration: PowerPoint add-in setup', '/integrations/powerpoint/content.html']]) {
+        await framed.goto(srv.url + path);
+        await framed.waitForSelector('main:not([hidden])', { timeout: 15000 }).catch(() => {});
+        await check(framed, name);
+      }
+      await framed.goto(srv.url + '/present-from?url=' + encodeURIComponent('https://docs.google.com/presentation/d/abcdefghijkl/edit'));
+      await framed.waitForSelector('main');
+      await check(framed, 'present in Plenum');
+      await framed.close();
+
       const participant = await browser.newContext({ ...ctxOpts, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
       const phone = await participant.newPage();
       phone.on('pageerror', (e) => console.log('   page error:', e.message));
@@ -349,6 +371,9 @@ async function main() {
       await page.goto(srv.url + '/admin');
       await page.waitForSelector('main');
       await check(page, 'admin', { settle: 800 });
+      await page.getByRole('tab', { name: 'Integrations' }).click();
+      await page.waitForSelector('[role=tabpanel] table');
+      await check(page, 'admin: integrations', { settle: 400 });
       await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'stop' });
       await api(op, srv.url, 'DELETE', `/api/v1/presentations/${pres.id}`);
       await op.close();

@@ -58,7 +58,9 @@ flowchart LR
 | `internal/ai` | Optional AI assistant (off by default): `Provider` interface with stdlib HTTP backends for Ollama, OpenAI-compatible chat completions and the Anthropic Messages API; client with failover, timeouts, size and concurrency limits; redaction and data wrapping of prompts; strict JSON output parsing and validation for question drafts, summaries and follow-ups |
 | `internal/convert` | PPTX and outline parsing (speaker notes, pictures), question suggestion, theme extraction, recaps, question-file import (CSV, XLSX, Kahoot, Mentimeter), Plenum Markdown |
 | `internal/theme` | 22 colour themes, WCAG contrast checks, CSS generation |
-| `internal/qrcode` | SVG QR codes |
+| `internal/qrcode` | SVG and PNG QR codes |
+| `internal/integrations` | SSRF-safe downloader for "Present in Plenum"; manifest templating, packaging (Teams and Google Slides zips) and validation |
+| `integrations` | Embedded sources of the PowerPoint add-in, Teams and Zoom apps and Google Slides add-on (`integrations/embed.go`); `cmd/plenum-integrations` builds the packages offline |
 | `internal/metrics` | Minimal Prometheus registry |
 | `internal/harden` | Linux sandbox (no_new_privs, capabilities, Landlock, seccomp); no-op elsewhere |
 | `examples` | Embedded example presentations, which double as templates |
@@ -188,6 +190,10 @@ A presenter's phone drives a presentation through a signed link instead of a log
 Image choice reuses the multiple-choice tally (`internal/live/results.go`); options carry `alt` text, which is also the result label when a picture has no caption. A slider is tallied like a number guess, but `internal/live/media.go` bins it over the slider's whole range and, once revealed, adds the target, tolerance, mean absolute error and share within tolerance; the reveal and the participant-frame filtering are the number guess's.
 
 Slide videos (`model.Video`) are uploaded files in the `media` table or allow-listed embeds. `internal/server/video.go` sniffs uploads, serves them with `http.ServeContent` (ranges, `HEAD`, `If-Range`) from a size-bounded LRU cache shared by all viewers, and enforces the embed policy on save; `frame-src` is only added to the CSP for enabled providers. Playback on the big screen is part of the live `State`: `video_play`/`video_pause`/`video_restart`/`video_seek` store a position anchored to the server clock (`VideoPos` at `VideoAt`, plus elapsed time while playing) and bump `VideoSeq` on jumps. Presenter frames carry it as `video`; each screen computes the expected position from `server_time` and seeks only on a jump or when it drifts more than two seconds (`web/src/lib/media.ts`). Embeds are driven with the providers' postMessage APIs. Entering a slide resets playback to paused at 0.
+
+## Embed links and integrations
+
+Embed links (`internal/server/embed.go`) reuse the remote design with a separate signer purpose and generation (`State.EmbedKey`). They subscribe to a third audience, `live.AudienceScreen`, whose frame the session builds once per tick like the participant and presenter frames: a presenter frame redacted for the big screen. The PowerPoint add-in, the Teams and Zoom apps and the Google Slides add-on are static files embedded from `integrations/` and served under `/integrations/` with the server's address filled in (`internal/integrations`); they show `/embed` and the participant view in an iframe and drive slides through the remote API. Each of these routes gets its own CSP (`deriveCSP` in `internal/server/integrations.go`). See [INTEGRATIONS.md](INTEGRATIONS.md).
 
 ## Projector mode
 

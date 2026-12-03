@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Plenum PowerPoint content add-in (add-in only manifest, XML).
+  Served with the placeholders filled in at /integrations/powerpoint/manifest.xml.
+  See docs/INTEGRATIONS.md for sideloading and Microsoft 365 admin center
+  deployment.
+-->
+<OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1"
+           xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+           xsi:type="ContentApp">
+  <Id>{{APP_ID}}</Id>
+  <Version>1.0.0.0</Version>
+  <ProviderName>{{PRODUCT_NAME}}</ProviderName>
+  <DefaultLocale>en-US</DefaultLocale>
+  <DisplayName DefaultValue="{{PRODUCT_NAME}}">
+    <Override Locale="sv-SE" Value="{{PRODUCT_NAME}}"/>
+  </DisplayName>
+  <Description DefaultValue="Show a live Plenum poll on a slide and move Plenum along with your slide show.">
+    <Override Locale="sv-SE" Value="Visa en direktsänd Plenum-omröstning på en bild och byt bild i Plenum samtidigt med bildspelet."/>
+    <Override Locale="nb-NO" Value="Vis en direkte Plenum-avstemning på et lysbilde og bytt lysbilde i Plenum sammen med fremvisningen."/>
+    <Override Locale="da-DK" Value="Vis en direkte Plenum-afstemning på et dias og skift dias i Plenum sammen med diasshowet."/>
+    <Override Locale="fi-FI" Value="Näytä Plenum-kysely suorana dialla ja vaihda Plenumin diaa diaesityksen mukana."/>
+  </Description>
+  <IconUrl DefaultValue="{{PUBLIC_URL}}/integrations/powerpoint/icon-32.png"/>
+  <HighResolutionIconUrl DefaultValue="{{PUBLIC_URL}}/integrations/powerpoint/icon-64.png"/>
+  <SupportUrl DefaultValue="{{PUBLIC_URL}}/"/>
+  <AppDomains>
+    <AppDomain>{{PUBLIC_URL}}</AppDomain>
+  </AppDomains>
+  <Hosts>
+    <Host Name="Presentation"/>
+  </Hosts>
+  <DefaultSettings>
+    <SourceLocation DefaultValue="{{PUBLIC_URL}}/integrations/powerpoint/content.html"/>
+    <RequestedWidth>960</RequestedWidth>
+    <RequestedHeight>540</RequestedHeight>
+  </DefaultSettings>
+  <Permissions>ReadDocument</Permissions>
+  <AllowSnapshot>true</AllowSnapshot>
+</OfficeApp>

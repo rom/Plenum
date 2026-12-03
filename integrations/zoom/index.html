@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Plenum</title>
+  <link rel="stylesheet" href="../shared/integrations.css">
+  <!-- Zoom Apps SDK, self-hosted copy (MIT licence, see the file header):
+       Zoom publishes no versioned CDN URL, so SRI pinning is not possible. -->
+  <script src="vendor/zoomappssdk-0.16.43.min.js"></script>
+  <script src="../shared/common.js"></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div id="stage" class="stage" hidden></div>
+  <div class="toolbar" id="toolbar" hidden>
+    <button type="button" class="ghost" id="to-participant" data-t="participantView">Participant view</button>
+    <button type="button" class="ghost" id="to-screen" data-t="bigScreen">Big screen</button>
+    <button type="button" class="ghost" id="open-settings" data-t="settings">Settings</button>
+  </div>
+  <main id="settings" hidden>
+    <h1><img src="icon-64.png" alt="" width="24" height="24">Plenum</h1>
+    <form id="form" novalidate>
+      <label for="embed" data-t="embedLabel">Embed link</label>
+      <input id="embed" type="url" autocomplete="off" spellcheck="false" aria-describedby="embed-help embed-error" required>
+      <p class="help" id="embed-help" data-t="zoomHelp"></p>
+      <p class="error" id="embed-error" role="alert"></p>
+      <div class="row"><button type="submit" data-t="save">Save</button></div>
+    </form>
+  </main>
+</body>
+</html>

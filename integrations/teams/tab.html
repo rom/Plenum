@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Plenum</title>
+  <link rel="stylesheet" href="../shared/integrations.css">
+  <script src="https://res.cdn.office.net/teams-js/2.60.0/js/MicrosoftTeams.min.js"
+          integrity="sha384-oM1pbPWSxyAWgEVI9GzHDR2xzdMMehbAdsl9cH5emcTxX9Qr/kE4IS/Ld5IdcLmy"
+          crossorigin="anonymous"></script>
+  <script src="../shared/common.js"></script>
+  <script src="tab.js" defer></script>
+</head>
+<body>
+  <div id="stage" class="stage" hidden></div>
+  <div class="toolbar" id="toolbar" hidden>
+    <button type="button" id="share" data-t="shareToStage">Share to stage</button>
+  </div>
+  <main id="message" hidden>
+    <h1><img src="../powerpoint/icon-32.png" alt="" width="24" height="24">Plenum</h1>
+    <p class="error" id="error" role="alert"></p>
+  </main>
+</body>
+</html>

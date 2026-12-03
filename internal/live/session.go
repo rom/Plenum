@@ -47,6 +47,8 @@ type State struct {
 	VideoPos     float64 `json:"video_pos,omitempty"`
 	VideoAt      int64   `json:"video_at,omitempty"`
 	VideoSeq     int     `json:"video_seq,omitempty"`
+	// EmbedKey is the secret generation of embed links (see embed.go).
+	EmbedKey string `json:"embed_key,omitempty"`
 }
 
 func (st *State) normalize(slides int) {
@@ -306,19 +308,12 @@ func (s *Session) tick() {
 		return
 	}
 	s.sentVersion = s.version
-	var pf, prf []byte
+	var frames [3][]byte // one serialization per audience
 	for sub := range s.subs {
-		if sub.audience == AudiencePresenter {
-			if prf == nil {
-				prf = s.frame(AudiencePresenter)
-			}
-			s.deliver(sub, prf)
-		} else {
-			if pf == nil {
-				pf = s.frame(AudienceParticipant)
-			}
-			s.deliver(sub, pf)
+		if frames[sub.audience] == nil {
+			frames[sub.audience] = s.frame(sub.audience)
 		}
+		s.deliver(sub, frames[sub.audience])
 	}
 	for k := range s.reactions {
 		delete(s.reactions, k)

@@ -1,0 +1,42 @@
+{
+  "$schema": "https://developer.microsoft.com/en-us/json-schemas/teams/v1.19/MicrosoftTeams.schema.json",
+  "manifestVersion": "1.19",
+  "version": "1.0.0",
+  "id": "{{APP_ID}}",
+  "developer": {
+    "name": "{{PRODUCT_NAME}}",
+    "websiteUrl": "{{PUBLIC_URL}}/",
+    "privacyUrl": "{{PUBLIC_URL}}/",
+    "termsOfUseUrl": "{{PUBLIC_URL}}/"
+  },
+  "name": {
+    "short": "{{PRODUCT_NAME}}",
+    "full": "{{PRODUCT_NAME}} live polls"
+  },
+  "description": {
+    "short": "Live polls, quizzes and Q&A in your meeting.",
+    "full": "Show a Plenum presentation on the meeting stage and let everyone answer from the side panel. Participants join automatically; no account or download is needed."
+  },
+  "icons": {
+    "color": "color.png",
+    "outline": "outline.png"
+  },
+  "accentColor": "#5B5BF7",
+  "configurableTabs": [
+    {
+      "configurationUrl": "{{PUBLIC_URL}}/integrations/teams/config.html",
+      "canUpdateConfiguration": true,
+      "scopes": ["groupChat"],
+      "context": ["meetingSidePanel", "meetingStage", "meetingChatTab", "meetingDetailsTab"]
+    }
+  ],
+  "permissions": ["identity"],
+  "validDomains": ["{{HOST}}"],
+  "authorization": {
+    "permissions": {
+      "resourceSpecific": [
+        { "name": "MeetingStage.Write.Chat", "type": "Delegated" }
+      ]
+    }
+  }
+}
