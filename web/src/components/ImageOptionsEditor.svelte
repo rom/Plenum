@@ -83,9 +83,10 @@
   .hint { margin: 0; color: var(--muted); font-size: 0.85rem; }
   .io { display: grid; grid-template-columns: 6.5rem 1fr auto; gap: 0.6rem; align-items: start; padding: 0.6rem; border: 1px solid var(--border); border-radius: var(--radius-sm); }
   .pic { display: grid; gap: 0.35rem; justify-items: center; }
-  .pic img, .pic :global(svg) { width: 6.5rem; height: 4.9rem; object-fit: cover; border-radius: var(--radius-sm); background: var(--surface-2); }
-  .pic :global(svg) { padding: 1.4rem; color: var(--muted); }
-  .upload { cursor: pointer; position: relative; }
+  /* Only the thumbnail and the empty-picture placeholder, not the icon in the upload button. */
+  .pic > img, .pic > :global(svg) { width: 6.5rem; height: 4.9rem; object-fit: cover; border-radius: var(--radius-sm); background: var(--surface-2); }
+  .pic > :global(svg) { padding: 1.4rem; color: var(--muted); }
+  .upload { cursor: pointer; position: relative; max-width: 100%; white-space: normal; text-align: center; padding-inline: 0.5rem; }
   .upload:focus-within { box-shadow: var(--focus); }
   .texts { display: grid; gap: 0.4rem; min-width: 0; }
   .acts { display: grid; gap: 0.2rem; }

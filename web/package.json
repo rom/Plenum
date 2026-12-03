@@ -12,7 +12,8 @@
     "test": "vitest run",
     "coverage": "vitest run --coverage",
     "a11y": "npm run build && node a11y/run.mjs",
-    "a11y:only": "node a11y/run.mjs"
+    "a11y:only": "node a11y/run.mjs",
+    "screenshots": "node docs-screenshots/run.mjs"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.2",

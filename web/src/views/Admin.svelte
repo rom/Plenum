@@ -320,8 +320,9 @@
 </Modal>
 
 <style>
-  .tabs { display: flex; gap: 0.3rem; border-bottom: 1px solid var(--border); margin-bottom: 1rem; }
-  .tabs button { display: flex; gap: 0.4rem; align-items: center; min-height: 46px; padding: 0 1rem; border: 0; background: none; font: inherit; font-weight: 650; color: var(--muted); cursor: pointer; border-bottom: 3px solid transparent; }
+  /* Labels never break inside; when the tabs do not fit on one line they wrap as whole tabs. */
+  .tabs { display: flex; flex-wrap: wrap; gap: 0 0.2rem; border-bottom: 1px solid var(--border); margin-bottom: 1rem; }
+  .tabs button { display: flex; gap: 0.4rem; align-items: center; min-height: 46px; padding: 0 0.8rem; white-space: nowrap; border: 0; background: none; font: inherit; font-weight: 650; color: var(--muted); cursor: pointer; border-bottom: 3px solid transparent; }
   .tabs button[aria-selected='true'] { color: var(--text); border-bottom-color: var(--primary); }
   .panel { display: grid; gap: 1rem; }
   .table-wrap { padding: 0; overflow: auto; }
