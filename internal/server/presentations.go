@@ -454,7 +454,13 @@ func (s *Server) handleExportResults(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	sheets := export.Build(p, stored, sess.State().Rounds, byID)
+	rounds := sess.State().Rounds
+	sheets := export.Build(p, stored, rounds, byID)
+	if paths, ok := export.PathSheet(p, stored, rounds); ok {
+		sheets = append(sheets, paths)
+	}
+	members, standings := sess.TeamData()
+	sheets = append(sheets, export.TeamSheets(p, stored, rounds, members, standings)...)
 	name := safeFilename(p.Title) + "-results-" + s.now().UTC().Format("20060102")
 	var buf bytes.Buffer
 	if format == "csv" {

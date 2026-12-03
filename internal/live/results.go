@@ -78,6 +78,8 @@ type Results struct {
 	// Moderated is set on form results when text moderation is on: free
 	// text answers are then kept off public displays.
 	Moderated bool `json:"moderated,omitempty"`
+	// Teams is the team leaderboard (leaderboard slides with team play).
+	Teams []TeamEntry `json:"teams,omitempty"`
 }
 
 // MaxWords bounds the number of distinct words sent to clients.

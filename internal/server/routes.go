@@ -35,6 +35,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/v1/live/{code}/questions", s.withParticipant(s.handleAsk))
 	mux.HandleFunc("POST /api/v1/live/{code}/questions/{qid}/vote", s.withParticipant(s.handleUpvote))
 	mux.HandleFunc("POST /api/v1/live/{code}/react", s.withParticipant(s.handleReact))
+	mux.HandleFunc("POST /api/v1/live/{code}/team", s.withParticipant(s.handleTeam))
 
 	// Operator authentication.
 	mux.HandleFunc("POST /api/v1/auth/login", s.handleLogin)

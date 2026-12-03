@@ -24,6 +24,8 @@ type State struct {
 	QuizSlide      string              `json:"quiz_slide,omitempty"`
 	QuizStart      int64               `json:"quiz_start,omitempty"`
 	StartedAt      int64               `json:"started_at,omitempty"`
+	// Teams maps participant ids to their quiz team (team play).
+	Teams map[string]string `json:"teams,omitempty"`
 }
 
 func (st *State) normalize(slides int) {
@@ -38,6 +40,9 @@ func (st *State) normalize(slides int) {
 	}
 	if st.HiddenWords == nil {
 		st.HiddenWords = map[string][]string{}
+	}
+	if st.Teams == nil {
+		st.Teams = map[string]string{}
 	}
 }
 
@@ -90,6 +95,7 @@ type Session struct {
 	lastActivity time.Time
 	discarded    bool
 	idem         idemCache
+	teamSize     map[string]int
 }
 
 func newSession(m *Manager, p *model.Presentation) *Session {
@@ -98,7 +104,7 @@ func newSession(m *Manager, p *model.Presentation) *Session {
 		slides: map[string]*slideData{}, participants: map[string]*participant{},
 		questions: map[string]*question{}, subs: map[*Subscriber]struct{}{},
 		reactions: map[string]int{}, lastActivity: m.now(), version: 1,
-		idem: idemCache{max: m.cfg.IdempotencyKeys()},
+		idem: idemCache{max: m.cfg.IdempotencyKeys()}, teamSize: map[string]int{},
 	}
 }
 
@@ -129,6 +135,7 @@ func (s *Session) restore(r *store.Results) {
 			q.votes[v.ParticipantID] = true
 		}
 	}
+	s.restoreTeams()
 }
 
 // data returns the slide data for the current round, creating it. Caller
@@ -376,7 +383,7 @@ func hiddenSet(words []string) map[string]bool {
 // results computes the results of a slide. Caller holds s.mu.
 func (s *Session) results(sl *model.Slide, audience bool) *Results {
 	if sl.Type == model.Leaderboard {
-		return &Results{SlideID: sl.ID, Type: sl.Type, Leaderboard: leaderboard(s.scores(), s.nickname, 10)}
+		return &Results{SlideID: sl.ID, Type: sl.Type, Leaderboard: leaderboard(s.scores(), s.nickname, 10), Teams: s.teams()}
 	}
 	if !sl.Type.Interactive() {
 		return nil
