@@ -99,6 +99,18 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/v1/presentations/{id}/live/ws", full(s.handlePresenterWS))
 	mux.HandleFunc("POST /api/v1/presentations/{id}/live/followup", full(s.handleFollowUp))
 	mux.HandleFunc("POST /api/v1/presentations/{id}/projector", full(s.handleProjector))
+	// Rehearsal and demo runs (node-local sandbox, rehearsal.go).
+	mux.HandleFunc("POST /api/v1/presentations/{id}/rehearsals", full(s.handleStartRehearsal))
+	mux.HandleFunc("GET /api/v1/rehearsal", full(s.handleRehearsalSettings))
+	mux.HandleFunc("GET /api/v1/rehearsals", full(s.handleListRehearsals))
+	mux.HandleFunc("GET /api/v1/rehearsals/{rid}/live", full(s.handleRehearsalSnapshot))
+	mux.HandleFunc("GET /api/v1/rehearsals/{rid}/live/stream", full(s.handleRehearsalStream))
+	mux.HandleFunc("GET /api/v1/rehearsals/{rid}/live/ws", full(s.handleRehearsalWS))
+	mux.HandleFunc("POST /api/v1/rehearsals/{rid}/live", full(s.handleRehearsalControl))
+	mux.HandleFunc("POST /api/v1/rehearsals/{rid}/projector", full(s.handleRehearsalProjector))
+	mux.HandleFunc("POST /api/v1/rehearsals/{rid}/qa", full(s.handleRehearsalQA))
+	mux.HandleFunc("POST /api/v1/rehearsals/{rid}/sim", full(s.handleRehearsalSim))
+	mux.HandleFunc("DELETE /api/v1/rehearsals/{rid}", full(s.handleEndRehearsal))
 	mux.HandleFunc("POST /api/v1/presentations/{id}/remote", full(s.handleRemoteCreate))
 	mux.HandleFunc("DELETE /api/v1/presentations/{id}/remote", full(s.handleRemoteRevoke))
 	mux.HandleFunc("POST /api/v1/presentations/{id}/embed", full(s.handleEmbedCreate))
@@ -173,6 +185,8 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/v1/presentations/{id}/draws", full(s.handleListDraws))
 	mux.HandleFunc("GET /api/v1/admin/catalogue/settings", p(auth.PermUsersManage, s.handleGetCatalogueSettings))
 	mux.HandleFunc("PUT /api/v1/admin/catalogue/settings", p(auth.PermUsersManage, s.handlePutCatalogueSettings))
+	mux.HandleFunc("GET /api/v1/admin/rehearsal/settings", p(auth.PermUsersManage, s.handleGetDemoSettings))
+	mux.HandleFunc("PUT /api/v1/admin/rehearsal/settings", p(auth.PermUsersManage, s.handlePutDemoSettings))
 
 	// Dashboard organisation (personal folders, tags).
 	mux.HandleFunc("GET /api/v1/folders", p(auth.PermPresentationReadOwn, s.handleListFolders))

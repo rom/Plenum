@@ -61,7 +61,8 @@ type SandboxConfig struct {
 	MaxRuns int
 	// MaxDuration ends a run automatically.
 	MaxDuration time.Duration
-	// RealJoiners is how many real phones may join one run.
+	// RealJoiners is how many real phones may join one run (negative:
+	// DefaultSandboxJoiners).
 	RealJoiners int
 	// Tick is the simulator step (default 100ms).
 	Tick time.Duration
@@ -90,8 +91,6 @@ func (c *SandboxConfig) normalize() {
 		c.MaxDuration = DefaultSandboxDuration
 	}
 	if c.RealJoiners < 0 {
-		c.RealJoiners = 0
-	} else if c.RealJoiners == 0 {
 		c.RealJoiners = DefaultSandboxJoiners
 	}
 	if c.Tick <= 0 {
@@ -195,6 +194,8 @@ type Sandbox struct {
 	// OnTick is called with every run on each step (cluster mode keeps
 	// the real presentation's lease alive with it). Set before use.
 	OnTick func(*Run)
+	// OnExpire is called when a run ends because it ran too long.
+	OnExpire func(*Run, *Summary)
 }
 
 // NewSandbox starts a node's sandbox. Its engine never has a database.
@@ -276,7 +277,9 @@ func (b *Sandbox) loop() {
 func (b *Sandbox) Step(now time.Time) {
 	for _, r := range b.List() {
 		if now.After(r.Expires) {
-			b.End(r.ID)
+			if sum := b.End(r.ID); sum != nil && b.OnExpire != nil {
+				b.OnExpire(r, sum)
+			}
 			continue
 		}
 		r.sim.Advance(now)
@@ -509,4 +512,14 @@ func (r *Run) Summary(now time.Time) *Summary {
 		out.Busiest = append(out.Busiest, x.ID)
 	}
 	return out
+}
+
+// Rehearsal returns the run mode of a sandbox session ("" for a real one).
+func (s *Session) Rehearsal() Mode {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.rehearsal == nil {
+		return ""
+	}
+	return s.rehearsal.Mode
 }

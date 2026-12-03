@@ -117,6 +117,10 @@ type Server struct {
 	cl         *clusterState
 	clusterErr error
 	mux        *http.ServeMux
+	// reh is the node-local rehearsal sandbox (rehearsal.go); rehLim
+	// limits how often a user starts runs.
+	reh    rehearsalState
+	rehLim *ratelimit.Limiter
 }
 
 // New builds a server.
@@ -162,6 +166,9 @@ func New(d Deps) *Server {
 		}
 		s.lim.forgot = s.rl.New("forgot", rl.LoginPerMinutePerIP, int(rl.LoginPerMinutePerIP/2)+2, keys)
 		s.lim.search = s.rl.New("search", 60, 30, keys)
+	}
+	if n := cfg.Rehearsal.StartsPerHour; n > 0 {
+		s.rehLim = s.rl.New("rehearsal", float64(n)/60, max(1, n/4), 10000)
 	}
 	s.initMail(d)
 	s.initAI()

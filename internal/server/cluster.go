@@ -184,6 +184,14 @@ func (s *Server) target(r *http.Request, pattern string) (id string, stream, ok 
 		if len(seg) > 4 && model.ValidID(seg[4]) {
 			id = seg[4]
 		}
+	case strings.HasPrefix(path, "/api/v1/rehearsals/{rid}"):
+		// A run lives on the node that owns its presentation, whose id
+		// starts the run id.
+		if len(seg) > 4 {
+			if pid, _, ok := strings.Cut(seg[4], "-"); ok && model.ValidID(pid) {
+				id = pid
+			}
+		}
 	case strings.HasPrefix(path, "/api/v1/live/{code}/"):
 		if len(seg) > 4 {
 			id = s.cl.presForCode(ctx, s, seg[4])
@@ -246,7 +254,15 @@ func (c *clusterState) presForCode(ctx context.Context, s *Server, code string) 
 	if ok && now.Before(e.exp) {
 		return e.id
 	}
+	if s.rehearsalByCode(code) != nil {
+		return "" // a run on this node: handled here
+	}
 	p, err := s.presByCode(ctx, code)
+	if err != nil && len(code) == 12 && s.cfg.Live.CodeLength <= 10 {
+		// A rehearsal code starts with the real presentation's code: route
+		// it to that presentation's owner, which runs the rehearsal.
+		p, err = s.presByCode(ctx, code[:s.cfg.Live.CodeLength])
+	}
 	if err != nil {
 		return ""
 	}
