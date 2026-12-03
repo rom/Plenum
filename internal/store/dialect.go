@@ -235,4 +235,7 @@ var migrations = [][]string{
 		){TABLEOPTS}`,
 		`CREATE INDEX user_tokens_user ON user_tokens (user_id)`,
 	},
+	// Organisational units, groups, delegated administration, group grants
+	// and participant sign-in records (exam mode). See units.go.
+	unitsMigration,
 }

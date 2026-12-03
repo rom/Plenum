@@ -138,6 +138,13 @@ type OIDC struct {
 	// TrustMFAClaim treats an "amr" claim containing "mfa"/"otp"/"hwk" as
 	// satisfying the MFA requirement.
 	TrustMFAClaim bool `yaml:"trust_mfa_claim"`
+	// ParticipantGroupsClaim is the ID token claim holding the groups that
+	// a presentation's access_groups are matched against in exam mode
+	// (default: role_claim, else "groups").
+	ParticipantGroupsClaim string `yaml:"participant_groups_claim"`
+	// ParticipantTTL is how long a participant sign-in (exam mode) lasts
+	// before the participant must sign in again (default 8h, 5m-7d).
+	ParticipantTTL time.Duration `yaml:"participant_ttl"`
 }
 
 // Live configures the realtime engine.
@@ -542,6 +549,9 @@ func (c *Config) finalize() error {
 			if !validRole(v) {
 				add("auth.oidc.role_mapping[%s]: unknown role %q", k, v)
 			}
+		}
+		if d := o.ParticipantTTL; d != 0 && (d < 5*time.Minute || d > 7*24*time.Hour) {
+			add("auth.oidc.participant_ttl: must be between 5m and 168h")
 		}
 	}
 	if c.Auth.BootstrapAdmin.Email != "" && len(c.Auth.BootstrapAdmin.Password) < c.Auth.PasswordMinLength {

@@ -12,7 +12,8 @@
   import { isInteractive } from '../lib/slides';
   import { END_SURVEY, surveyPath } from '../lib/branching';
   import { teamById } from '../lib/teams';
-  import type { Answer, JoinResponse, MyAnswers, ParticipantFrame, QuestionView, Receipt, Slide } from '../lib/types';
+  import { signInURL, ssoResult } from '../lib/org';
+  import type { ParticipantAccessInfo, Answer, JoinResponse, MyAnswers, ParticipantFrame, QuestionView, Receipt, Slide } from '../lib/types';
   import { overrideLang, t, lang } from '../state/i18n.svelte';
   import { app } from '../state/app.svelte';
   import { decorationOf, loadThemes } from '../state/themes.svelte';
@@ -28,7 +29,10 @@
   // The view is keyed by code in App.svelte, so reading it once is correct.
   const code = untrack(() => normalizeCode(props.code));
 
-  type Phase = 'joining' | 'ready' | 'notfound' | 'invalid' | 'error';
+  type Phase = 'joining' | 'ready' | 'notfound' | 'invalid' | 'error' | 'signin';
+  // Exam mode: the presentation requires participant sign-in.
+  let access = $state<ParticipantAccessInfo | null>(null);
+  const ssoReturn = typeof location === 'undefined' ? '' : ssoResult(location.search);
   let phase = $state<Phase>(code ? 'joining' : 'invalid');
   let token = '';
   let frame = $state<ParticipantFrame | null>(null);
@@ -94,6 +98,11 @@
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) {
         phase = 'notfound';
+        return;
+      }
+      if (e instanceof ApiError && e.status === 403 && (e.code === 'sso_required' || e.code === 'sso_unavailable')) {
+        access = await api.get<ParticipantAccessInfo>('/api/v1/access/' + encodeURIComponent(code)).catch(() => null);
+        phase = 'signin';
         return;
       }
       if (e instanceof ApiError && e.code === 'full') {
@@ -519,6 +528,31 @@
       <div class="state"><h1>{t('home.invalid')}</h1><a class="btn primary big" href="/">{t('common.goHome')}</a></div>
     {:else if phase === 'notfound'}
       <div class="state"><div class="tick lock" aria-hidden="true"><Icon name="search" size={40} /></div><h1>{t('home.notFound')}</h1><a class="btn primary big" href="/">{t('common.back')}</a></div>
+    {:else if phase === 'signin'}
+      <section class="state signin" aria-labelledby="signin-h">
+        <div class="tick lock" aria-hidden="true"><Icon name="lock" size={40} /></div>
+        <h1 id="signin-h">{t('part.sso.title')}</h1>
+        {#if access?.title}<p><strong>{access.title}</strong></p>{/if}
+        {#if ssoReturn === 'denied'}<p class="error-text" role="alert">{t('part.sso.denied')}</p>
+        {:else if ssoReturn === 'failed'}<p class="error-text" role="alert">{t('part.sso.failed')}</p>{/if}
+        {#if access && !access.available}
+          <p role="alert">{t('part.sso.unavailable')}</p>
+        {:else}
+          <p>{t('part.sso.intro', { provider: access?.provider || 'SSO' })}</p>
+          <div class="shared">
+            <h2>{t('part.sso.sharedTitle')}</h2>
+            <ul>
+              <li>{t('part.sso.shared1')}</li>
+              {#if access?.domains?.length}<li>{t('part.sso.sharedDomains', { list: access.domains.join(', ') })}</li>{/if}
+              {#if access?.groups_required}<li>{t('part.sso.sharedGroups')}</li>{/if}
+              <li>{t('part.sso.shared2')}</li>
+              <li>{t('part.sso.shared3')}</li>
+            </ul>
+            {#if access?.privacy_url}<p><a href={access.privacy_url} target="_blank" rel="noopener noreferrer">{t('part.sso.privacy')}</a></p>{/if}
+          </div>
+          <a class="btn primary big" href={signInURL(code)}><Icon name="lock" size={20} />{t('part.sso.continue', { provider: access?.provider || 'SSO' })}</a>
+        {/if}
+      </section>
     {:else if phase === 'error'}
       <div class="state"><h1>{message}</h1><button class="btn primary big" onclick={join}>{t('common.retry')}</button></div>
     {:else if !frame}
@@ -727,4 +761,7 @@
   .teambadge { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.78rem; font-weight: 750; color: var(--text); background: none; border: 0; padding: 0; min-height: 44px; cursor: pointer; justify-self: start; }
   .teambadge:disabled { cursor: default; }
   .teambadge i { width: 0.7rem; height: 0.7rem; border-radius: 50%; flex: none; }
+  .signin { max-width: 34rem; margin-inline: auto; text-align: start; }
+  .signin .shared { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.4rem 1rem; margin: 0.6rem 0 1rem; }
+  .signin h2 { font-size: 1rem; margin: 0.4rem 0; }
 </style>

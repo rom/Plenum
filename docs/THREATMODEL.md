@@ -94,6 +94,9 @@ flowchart LR
 | T: SMTP downgrade or credential sniffing | STARTTLS mandatory in `starttls` mode, certificate verification, implicit TLS available, no AUTH without TLS except on loopback; header fields checked for CR/LF | `security: none` to a remote relay without credentials sends mail in clear text; use it only for a local relay |
 | D: expensive endpoints (PPTX conversion, exports) | Require login plus `presentation.create`; size and decompression limits; per-IP API limit | A valid presenter can still create load |
 | E: presenter → admin | RBAC matrix; role changes only via `users.manage`; last-admin and self-demotion guards | – |
+| E: unit admin escalating beyond their units (promoting someone to admin, managing a peer school, a wider unit admin or an administrator) | One decision, `auth.CanAdminUser`, for every user action; role ceiling `presenter`/`analyst`; targets with an admin scope outside the actor's are off limits; no password setting or deletion; units and unit-admin appointments only by global admins; out-of-scope objects answer `404`; an exhaustive actor × target × action test | A unit admin can disable or re-role every non-admin user in their subtree, by design; audit entries record each change |
+| I: unit admin reading presentations outside their scope, or editing in scope | `UnitScope` in `auth.Subject` only grants `read` and `results`, and only for owners whose home unit is in scope | A unit admin can read every presentation and result of their units, by design |
+| E: group sharing used to escalate | Group grants go through the same `auth.Allowed` decision; the strongest grant wins but is capped by the member's global role; only owner, co-owners and admins manage group access | Adding a user to a group gives them that group's grants; group membership is managed by global and unit admins only, and audited |
 
 ### OIDC (B3)
 
@@ -104,6 +107,9 @@ flowchart LR
 | Privilege via claims | Roles come only from `role_mapping` entries the admin configured; re-evaluated on every login | IdP group administration becomes part of the trust base |
 | **Account linking by e-mail** | First SSO login links to an existing local account with the same e-mail, unless that account is bound to another subject; `email_verified=false` is refused; `allowed_domains` | If the IdP lets users choose unverified e-mail addresses *and* omits `email_verified`, a user could take over a not-yet-linked local account with that address. Mitigation: use an IdP that verifies e-mail, set `allowed_domains`, or set `auth.oidc.link_by_email: false` to refuse linking. |
 | IdP outage | Lazy discovery; local login can remain enabled as a break-glass path | – |
+| Participant sign-in (exam mode) turned into operator access | Separate state cookie and flow; the callback is routed by that cookie and never creates an account or operator session; the participant cookie is a different signed purpose and only accepted on participant routes of one presentation | – |
+| Participant de-anonymisation in exam mode | Only an HMAC pseudonym per presentation and the admission result are stored; identity claims are dropped after the check; exports are pseudonymous | With the secret key and the IdP's subject list, pseudonyms can be recomputed; see [SECURITY.md](SECURITY.md#exam-mode-participant-sign-in) |
+| Exam-mode bypass (joining without signing in, reusing another presentation's cookie) | The join and every participant route check a signed cookie bound to the presentation and to the participant ID; missing or foreign cookies give `403 sso_required` | Someone can let another person sign in for them; exam mode proves the account, not the person at the keyboard |
 
 ### Database (B2)
 
@@ -144,7 +150,9 @@ flowchart LR
 | AB9 | Replaying a sniffed TOTP code | Replay protection with the last-step counter |
 | AB10 | A formula in an open answer (`=HYPERLINK(...)`) | Neutralised in CSV and XLSX exports |
 | AB11 | A presenter shares a presentation with a hundred people to spam them with notifications | Notifications are opt-in per grant, can be switched off (`sharing.notify`), share attempts are rate-limited per user, and an access list holds at most 200 people |
-| AB12 | A leaver keeps access through a shared presentation | Disabling an account blocks sign-in and invalidates its e-mail links; deleting it removes its grants |
+| AB12 | A leaver keeps access through a shared presentation | Disabling an account blocks sign-in and invalidates its e-mail links; deleting it removes its grants and group memberships |
+| AB13 | A student answers an exam twice from two phones | Exam mode: the participant ID is the per-presentation pseudonym of the IdP account, so both phones share one answer set |
+| AB14 | A school's unit admin promotes a friend to admin or edits another school's users | Refused by the role ceiling (`403`, audited) and the scope check (`404`) |
 
 ## Review cadence
 

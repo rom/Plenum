@@ -1,26 +1,44 @@
 <script lang="ts">
   import { api } from '../lib/api';
-  import type { AuditEvent, User } from '../lib/types';
+  import type { AuditEvent, User, UnitsView } from '../lib/types';
+  import { unitOptions } from '../lib/org';
   import { app, can, errorText, toast } from '../state/app.svelte';
   import { t, lang } from '../state/i18n.svelte';
   import { formatDateTime, formatNumber } from '../lib/format';
   import Shell from '../components/Shell.svelte';
   import Modal from '../components/Modal.svelte';
   import Icon from '../components/Icon.svelte';
+  import AdminUnits from '../components/AdminUnits.svelte';
+  import AdminGroups from '../components/AdminGroups.svelte';
 
-  let tab = $state<'users' | 'audit' | 'overview'>(can('users.manage') ? 'users' : 'audit');
+  // Global admins have users.manage; unit admins users.manage.unit (their
+  // units only, enforced by the server).
+  const manages = can('users.manage') || can('users.manage.unit');
+  let tab = $state<'users' | 'units' | 'groups' | 'audit' | 'overview'>(manages ? 'users' : 'audit');
+  let unitsView = $state<UnitsView | null>(null);
+  const unitOpts = $derived(unitOptions(unitsView?.units ?? []));
   let users = $state<User[]>([]);
   let audit = $state<AuditEvent[]>([]);
   let actionFilter = $state('');
   let overview = $state<Record<string, any> | null>(null);
   let adding = $state(false);
-  let form = $state({ email: '', name: '', role: 'presenter', password: '', invite: false });
+  let form = $state({ email: '', name: '', role: 'presenter', password: '', invite: false, unit_id: '' });
   const canInvite = $derived(!!app.info?.mail && app.info?.local_login !== false);
   let formError = $state('');
-  const roles = ['admin', 'presenter', 'analyst'];
+  const roles = $derived(unitsView?.roles ?? ['admin', 'presenter', 'analyst']);
 
   async function loadUsers() {
     users = await api.get<User[]>('/api/v1/admin/users').catch(() => []);
+    unitsView = await api.get<UnitsView>('/api/v1/admin/units').catch(() => null);
+    if (!unitsView?.global && !form.unit_id && unitOpts.length) form.unit_id = unitOpts[0].id;
+  }
+  async function setUnit(u: User, unit: string) {
+    try {
+      await api.put('/api/v1/admin/users/' + u.id + '/unit', { unit_id: unit });
+    } catch (err) {
+      toast(errorText(err, t('common.error')), 'error');
+    }
+    loadUsers();
   }
   async function loadAudit(more = false) {
     const before = more && audit.length ? audit[audit.length - 1].ts : 0;
@@ -36,18 +54,20 @@
   $effect(() => {
     if (tab === 'users') loadUsers();
     else if (tab === 'audit') loadAudit();
-    else loadOverview();
+    else if (tab === 'overview') loadOverview();
   });
 
   async function addUser(e: SubmitEvent) {
     e.preventDefault();
     formError = '';
     try {
-      const body = form.invite ? { email: form.email, name: form.name, role: form.role, invite: true, language: lang() } : { email: form.email, name: form.name, role: form.role, password: form.password };
+      const body = form.invite
+        ? { email: form.email, name: form.name, role: form.role, invite: true, language: lang(), unit_id: form.unit_id }
+        : { email: form.email, name: form.name, role: form.role, password: form.password, unit_id: form.unit_id };
       await api.post('/api/v1/admin/users', body);
       if (form.invite) toast(t('admin.inviteSent', { email: form.email }));
       adding = false;
-      form = { email: '', name: '', role: 'presenter', password: '', invite: false };
+      form = { email: '', name: '', role: 'presenter', password: '', invite: false, unit_id: form.unit_id };
       loadUsers();
     } catch (err) {
       formError = errorText(err, t('common.error'));
@@ -94,7 +114,11 @@
 <Shell>
   <h1>{t('nav.admin')}</h1>
   <div class="tabs" role="tablist">
-    {#if can('users.manage')}<button role="tab" aria-selected={tab === 'users'} onclick={() => (tab = 'users')}><Icon name="users" size={18} />{t('admin.users')}</button>{/if}
+    {#if manages}
+      <button role="tab" aria-selected={tab === 'users'} onclick={() => (tab = 'users')}><Icon name="users" size={18} />{t('admin.users')}</button>
+      <button role="tab" aria-selected={tab === 'units'} onclick={() => (tab = 'units')}><Icon name="folder" size={18} />{t('org.units')}</button>
+      <button role="tab" aria-selected={tab === 'groups'} onclick={() => (tab = 'groups')}><Icon name="users" size={18} />{t('org.groups')}</button>
+    {/if}
     {#if can('audit.read')}<button role="tab" aria-selected={tab === 'audit'} onclick={() => (tab = 'audit')}><Icon name="log" size={18} />{t('admin.audit')}</button>{/if}
     {#if can('system.overview')}<button role="tab" aria-selected={tab === 'overview'} onclick={() => (tab = 'overview')}><Icon name="activity" size={18} />{t('admin.overview')}</button>{/if}
   </div>
@@ -104,12 +128,19 @@
       <div class="row"><span class="spacer"></span><button class="btn primary" onclick={() => (adding = true)}><Icon name="plus" size={18} />{t('admin.addUser')}</button></div>
       <div class="table-wrap card">
         <table class="data">
-          <thead><tr><th>{t('login.email')}</th><th>{t('admin.name')}</th><th>{t('admin.role')}</th><th>{t('admin.mfa')}</th><th>{t('admin.lastLogin')}</th><th>{t('admin.status')}</th><th><span class="sr-only">{t('admin.action')}</span></th></tr></thead>
+          <thead><tr><th>{t('login.email')}</th><th>{t('admin.name')}</th><th>{t('org.unit')}</th><th>{t('admin.role')}</th><th>{t('admin.mfa')}</th><th>{t('admin.lastLogin')}</th><th>{t('admin.status')}</th><th><span class="sr-only">{t('admin.action')}</span></th></tr></thead>
           <tbody>
             {#each users as u (u.id)}
               <tr>
                 <td><strong>{u.email}</strong>{#if u.oidc_subject}<br /><small class="muted">SSO</small>{/if}</td>
                 <td>{u.name}</td>
+                <td>
+                  <label class="sr-only" for="unit-{u.id}">{t('org.unit')} {u.email}</label>
+                  <select id="unit-{u.id}" value={u.unit_id ?? ''} onchange={(e) => setUnit(u, (e.currentTarget as HTMLSelectElement).value)} disabled={u.id === app.me?.user.id}>
+                    {#if unitsView?.global || !u.unit_id}<option value="">—</option>{/if}
+                    {#each unitOpts as o (o.id)}<option value={o.id}>{o.label}</option>{/each}
+                  </select>
+                </td>
                 <td>
                   <label class="sr-only" for="role-{u.id}">{t('admin.role')} {u.email}</label>
                   <select id="role-{u.id}" value={u.role} onchange={(e) => update(u, { role: (e.currentTarget as HTMLSelectElement).value })} disabled={u.id === app.me?.user.id}>
@@ -124,7 +155,7 @@
                     <button class="btn sm" onclick={() => update(u, { disabled: !u.disabled })}>{u.disabled ? t('admin.enable') : t('admin.disable')}</button>
                     {#if u.mfa_enabled}<button class="btn sm" onclick={() => resetMFA(u)}>{t('admin.resetMfa')}</button>{/if}
                     {#if canInvite && !u.disabled && !u.oidc_subject}<button class="btn sm" onclick={() => invite(u)}><Icon name="mail" size={16} />{t('admin.resendInvite')}</button>{/if}
-                    <button class="btn sm ghost icon" aria-label="{t('common.delete')} {u.email}" onclick={() => remove(u)}><Icon name="trash" size={16} /></button>
+                    {#if can('users.manage')}<button class="btn sm ghost icon" aria-label="{t('common.delete')} {u.email}" onclick={() => remove(u)}><Icon name="trash" size={16} /></button>{/if}
                   {/if}
                 </td>
               </tr>
@@ -132,6 +163,10 @@
           </tbody>
         </table>
       </div>
+    {:else if tab === 'units'}
+      <AdminUnits />
+    {:else if tab === 'groups'}
+      <AdminGroups />
     {:else if tab === 'audit'}
       <form class="row" onsubmit={(e) => { e.preventDefault(); loadAudit(); }}>
         <label class="sr-only" for="af">{t('admin.filterAction')}</label>
@@ -205,6 +240,10 @@
     <label class="field"><span>{t('login.email')}</span><input type="email" bind:value={form.email} required /></label>
     <label class="field"><span>{t('admin.name')}</span><input bind:value={form.name} /></label>
     <label class="field"><span>{t('admin.role')}</span><select bind:value={form.role}>{#each roles as r (r)}<option value={r}>{t('admin.role.' + r)}</option>{/each}</select></label>
+    <label class="field"><span>{t('org.unit')}</span><select bind:value={form.unit_id}>
+      {#if unitsView?.global}<option value="">—</option>{/if}
+      {#each unitOpts as o (o.id)}<option value={o.id}>{o.label}</option>{/each}
+    </select></label>
     {#if canInvite}<label class="check"><input type="checkbox" bind:checked={form.invite} />{t('admin.invite')}</label>{/if}
     {#if !form.invite}<label class="field"><span>{t('admin.initialPassword')}</span><input type="password" bind:value={form.password} autocomplete="new-password" /></label>{/if}
     {#if formError}<p class="error-text" role="alert">{formError}</p>{/if}

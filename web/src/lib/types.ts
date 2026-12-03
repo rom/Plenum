@@ -160,6 +160,10 @@ export interface Settings {
   teams?: TeamSettings;
   projector_mode?: boolean;
   projector_scale?: number;
+  /** Exam mode: "sso" requires participant sign-in ("open"/absent: no login). */
+  participant_access?: 'open' | 'sso' | '';
+  access_domains?: string[];
+  access_groups?: string[];
 }
 
 export interface Presentation {
@@ -461,6 +465,9 @@ export interface User {
   disabled: boolean;
   created_at: number;
   last_login: number;
+  /** Home unit (administration lists only). */
+  unit_id?: string;
+  admin_units?: string[];
 }
 
 export interface Me {
@@ -552,6 +559,7 @@ export interface ShareGrant {
 export interface AccessList {
   owner: { id: string; email: string; name: string };
   grants: ShareGrant[];
+  groups?: GroupGrant[];
   roles: string[];
   notify: boolean;
   user_search: 'prefix' | 'exact';
@@ -567,4 +575,66 @@ export interface UserMatch {
   id: string;
   email: string;
   name: string;
+}
+
+export interface Unit {
+  id: string;
+  parent_id: string;
+  name: string;
+  created_at: number;
+  depth?: number;
+  users?: number;
+}
+
+export interface UnitsView {
+  units: Unit[];
+  global: boolean;
+  admin_units: string[];
+  roles: string[];
+  max_depth: number;
+}
+
+export interface Group {
+  id: string;
+  unit_id: string;
+  name: string;
+  created_at: number;
+  members: number;
+}
+
+export interface GroupMember {
+  user_id: string;
+  email: string;
+  name: string;
+  disabled: boolean;
+}
+
+export interface UnitAdmin {
+  user_id: string;
+  unit_id: string;
+  created_at: number;
+  granted_by: string;
+  email: string;
+  name: string;
+}
+
+export interface GroupGrant {
+  presentation_id: string;
+  group_id: string;
+  role: 'viewer' | 'editor' | 'co-owner';
+  name: string;
+  unit_id: string;
+  members: number;
+}
+
+/** What the join page shows before a participant signs in (exam mode). */
+export interface ParticipantAccessInfo {
+  participant_access: 'open' | 'sso';
+  title?: string;
+  provider?: string;
+  available: boolean;
+  domains: string[];
+  groups_required: boolean;
+  signed_in: boolean;
+  privacy_url?: string;
 }

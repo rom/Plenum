@@ -226,6 +226,17 @@ Reset creates a new **round** instead of deleting data, so results history is pr
 
 Migrations are versioned lists of statements, each applied in a transaction. A database newer than the binary is refused.
 
+## Units, groups and directory sync
+
+Organisational units (`org_units`, a tree of at most 5 levels), home units (`user_units`), unit admins (`unit_admins`), operator groups (`operator_groups`, `group_members`) and group grants (`presentation_group_access`) are in `internal/store/units.go`. All permission decisions stay in `internal/auth`: `auth.Allowed` for presentations (with the strongest of user and group grants, plus `UnitScope` read access for unit admins) and `auth.CanAdminUser` for accounts. `internal/server/org.go` builds an `auth.Actor` (role plus administered units) per request and computes unit paths from the tree.
+
+The server reads groups through the small `store.GroupDirectory` interface (`GetGroup`, `ListGroups`, `GroupsOfUser`, `ListGroupMembers`), implemented by `*store.Store`. A SCIM 2.0 provisioning endpoint (with its own `scim_groups` tables) can map onto it in either of two ways:
+
+* **Sync:** each SCIM Group upsert writes `operator_groups` (keyed by a link table `scim_groups.id → operator_groups.id`, or an `external_id` column) and replaces `group_members` from the SCIM `members` list (SCIM user IDs resolved to Plenum user IDs). Grants in `presentation_group_access` keep referring to the stable Plenum group ID, so renames and membership changes from the IdP apply immediately and deleting the SCIM group removes its grants. A unit can come from an enterprise extension attribute (for example `urn:…:plenum:unit`) or from the group name prefix.
+* **Adapter:** implement `GroupDirectory` over the SCIM tables directly and pass it to the server instead of the store; only the admin UI's group editing would then be read-only for synced groups.
+
+Exam mode (`internal/server/participant_sso.go`) reuses the OIDC relying party (`auth.(*OIDC).ParticipantExchange`) and the operator callback URL, routed by a separate signed state cookie; only `participant_sso` (presentation, pseudonym, admitted) is persisted.
+
 ## Request pipeline
 
 `middleware` (every request) → optional per-IP API rate limit → `ServeMux` route (Go 1.22 patterns) → `requireAuth` / `requirePerm` (session cookie, CSRF, MFA state, role permission) → handler → ownership check (`auth.CanOnPresentation`) → domain call → JSON response or `fail()` error mapping.

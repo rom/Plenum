@@ -23,6 +23,7 @@
   import BranchingEditor from '../components/BranchingEditor.svelte';
   import FlowOverview from '../components/FlowOverview.svelte';
   import TeamsEditor from '../components/TeamsEditor.svelte';
+  import ParticipantAccessEditor from '../components/ParticipantAccessEditor.svelte';
   import { isSelfPaced, pruneBranches } from '../lib/branching';
   import Icon from '../components/Icon.svelte';
   import ShareDialog from '../components/ShareDialog.svelte';
@@ -734,6 +735,7 @@
             <label class="check"><input type="checkbox" checked={pres.settings.reactions} onchange={(e) => setSetting('reactions', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.reactions')}</label>
             <label class="check"><input type="checkbox" checked={pres.settings.nicknames} onchange={(e) => setSetting('nicknames', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.nicknames')}</label>
             {#if pres.settings.teams?.enabled || pres.slides.some((x) => x.type === 'quiz')}<TeamsEditor settings={pres.settings} {changed} />{/if}
+            <ParticipantAccessEditor settings={pres.settings} changed={() => changed('settings')} />
             <label class="field"><span>{t('editor.profanity')}</span>
               <select value={pres.settings.profanity || 'inherit'} onchange={(e) => setSetting('profanity', (e.currentTarget as HTMLSelectElement).value)}>
                 {#each ['inherit', 'mask', 'block', 'off'] as p (p)}<option value={p}>{t('editor.profanity.' + p)}</option>{/each}
