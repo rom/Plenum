@@ -7,8 +7,8 @@ package redistest
 
 import (
 	"bufio"
-	"crypto/tls"
 	"crypto/sha1" // #nosec G505 -- script ids
+	"crypto/tls"
 	"encoding/hex"
 	"fmt"
 	"io"
@@ -28,7 +28,7 @@ type Server struct {
 	scripts map[string]string
 	// Raw, when set, is written instead of the reply to the next command
 	// (fault injection), then cleared.
-	raw string
+	raw        string
 	user, pass string
 	eval       func(script string, keys, args []string) string
 	// Commands counts commands by name.
