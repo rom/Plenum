@@ -583,6 +583,7 @@
             <div class="row">
               <a class="btn sm" href="/api/v1/presentations/{pres.id}/document?format=json" download><Icon name="download" size={16} />{t('editor.exportJSON')}</a>
               <a class="btn sm" href="/api/v1/presentations/{pres.id}/document?format=yaml" download><Icon name="download" size={16} />{t('editor.exportYAML')}</a>
+              <a class="btn sm" href="/api/v1/presentations/{pres.id}/document?format=md" download><Icon name="download" size={16} />{t('editor.exportMarkdown')}</a>
             </div>
           {/if}
         </div>
