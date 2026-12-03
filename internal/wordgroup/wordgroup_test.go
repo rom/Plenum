@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-func TestFold(t *testing.T) {
+func TestFold_Encoding(t *testing.T) {
 	cases := map[string]string{
 		"Climate":          "climate",
 		"  Smörgås  bord ": "smorgas bord",
@@ -133,7 +133,7 @@ func groupsText(gs []Group) string {
 	return strings.Join(parts, " ")
 }
 
-func TestMerge_CorpusEnglish(t *testing.T) {
+func TestMergeEnglish_Corpus(t *testing.T) {
 	counts := map[string]int{
 		"climate": 5, "Climate": 2, "climates": 1, "climte": 1, // typo is too short (6) for typo merge
 		"sustainability": 3, "sustainabilty": 1, "sustianabilty": 1,
@@ -150,7 +150,7 @@ func TestMerge_CorpusEnglish(t *testing.T) {
 	}
 }
 
-func TestMerge_CorpusSwedish(t *testing.T) {
+func TestMergeSwedish_Corpus(t *testing.T) {
 	counts := map[string]int{
 		"bil": 2, "bilar": 3, "bilarna": 1, "Bilar": 1,
 		"hållbarhet": 4, "hallbarhet": 1, "hållbarheten": 1, // diacritics; definite "-en" is not stripped
@@ -165,7 +165,7 @@ func TestMerge_CorpusSwedish(t *testing.T) {
 	}
 }
 
-func TestMerge_CorpusFinnish(t *testing.T) {
+func TestMergeFinnish_Corpus(t *testing.T) {
 	counts := map[string]int{
 		"talo": 2, "talot": 2, "Kissat": 1, "kissa": 3,
 		"yhteistyö": 3, "yhteistyo": 1, "yhteistoy": 1, // diacritics, transposition
@@ -201,6 +201,13 @@ func TestMerge_IgnoresInvalid(t *testing.T) {
 	}
 }
 
+func TestMerge_TypoNeverDisplayed(t *testing.T) {
+	got := Merge(map[string]int{"sustainability": 1, "sustainabilty": 1}, "en", nil)
+	if len(got) != 1 || got[0].Text != "sustainability" {
+		t.Fatal(groupsText(got))
+	}
+}
+
 func TestMerge_DisplayTieBreak(t *testing.T) {
 	got := Merge(map[string]int{"Climate": 1, "climate": 1}, "en", nil)
 	if got[0].Text != "climate" {
@@ -216,7 +223,7 @@ func TestMerge_DisplayTieBreak(t *testing.T) {
 	}
 }
 
-func TestMerge_Deterministic(t *testing.T) {
+func TestMerge_Determinism(t *testing.T) {
 	words := []string{"climate", "Climate", "climates", "klimat", "klimaatti", "energy", "energi", "energia", "sustainability",
 		"sustainabilty", "🎉", "data", "Data", "datas", "hållbarhet", "hallbarhet", "talot", "talo", "cities", "city"}
 	counts := map[string]int{}
@@ -236,7 +243,7 @@ func TestMerge_Deterministic(t *testing.T) {
 	}
 }
 
-func TestMerge_LargeInputBounded(t *testing.T) {
+func TestMerge_Size(t *testing.T) {
 	counts := map[string]int{}
 	for i := 0; i < 5000; i++ {
 		counts[fmt.Sprintf("wordnumber%05d", i)] = 1 + i%7
@@ -255,7 +262,7 @@ func TestMerge_LargeInputBounded(t *testing.T) {
 	}
 }
 
-func TestThemes_CorpusEnglish(t *testing.T) {
+func TestThemesEnglish_Corpus(t *testing.T) {
 	docs := []Doc{
 		{"1", "More focus on climate change"},
 		{"2", "Climate goals for the company"},
@@ -281,7 +288,7 @@ func TestThemes_CorpusEnglish(t *testing.T) {
 	}
 }
 
-func TestThemes_CorpusSwedishFinnish(t *testing.T) {
+func TestThemesNordic_Corpus(t *testing.T) {
 	sv := []Doc{
 		{"a", "Fler cyklar och bättre cykelbanor"},
 		{"b", "Bättre kollektivtrafik"},
@@ -306,7 +313,7 @@ func TestThemes_CorpusSwedishFinnish(t *testing.T) {
 	}
 }
 
-func TestThemes_EdgeCases(t *testing.T) {
+func TestThemes_Edge(t *testing.T) {
 	if Themes(nil, "en", 3) != nil {
 		t.Fatal("nil docs")
 	}
@@ -335,7 +342,7 @@ func TestThemes_EdgeCases(t *testing.T) {
 	}
 }
 
-func TestThemes_Deterministic(t *testing.T) {
+func TestThemes_Determinism(t *testing.T) {
 	docs := []Doc{{"1", "alpha beta"}, {"2", "beta gamma"}, {"3", "gamma alpha"}, {"4", "delta"}, {"5", "alpha"}}
 	first := fmt.Sprint(Themes(docs, "en", 0))
 	for i := 0; i < 30; i++ {

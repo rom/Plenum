@@ -11,6 +11,8 @@
   import SlideStage from '../components/SlideStage.svelte';
   import QAList from '../components/QAList.svelte';
   import OpenTextWall from '../components/OpenTextWall.svelte';
+  import TextThemes from '../components/TextThemes.svelte';
+  import MergedWords from '../components/MergedWords.svelte';
   import Modal from '../components/Modal.svelte';
   import Icon from '../components/Icon.svelte';
 
@@ -246,6 +248,7 @@
               <QAList questions={f.questions} moderate={moderateQ} />
             {:else if tab === 'entries' && slide?.type === 'open_text'}
               {#if (f.results?.entries ?? []).length === 0}<p class="muted">{t('present.noEntries')}</p>{/if}
+              <TextThemes themes={f.results?.themes} entries={f.results?.entries} samples={1} />
               <OpenTextWall entries={f.results?.entries ?? []} layout="list" moderate={(eid, status) => act('entry_status', { target: eid, status })} />
             {:else if tab === 'words' && slide?.type === 'word_cloud'}
               <p class="hint">{t('present.clickWordToHide')}</p>
@@ -260,6 +263,7 @@
                   {#each f.hidden_words as w (w)}<button class="btn sm on" onclick={() => act('show_word', { word: w })}><s>{w}</s> <Icon name="eye" size={14} /></button>{/each}
                 </div>
               {/if}
+              <MergedWords words={f.results?.words} enabled={!!f.merge_words} unmerged={f.unmerged_words ?? []} {act} />
             {/if}
           </div>
         </section>

@@ -95,7 +95,7 @@ func TestResults_ReportExports(t *testing.T) {
 	}
 }
 
-func TestResults_ReportExports_Authz(t *testing.T) {
+func TestResults_ReportExports_Security(t *testing.T) {
 	e := newEnv(t)
 	p := e.admin.createPres(quizDeck())
 	other := e.user("other@example.com", auth.RolePresenter)

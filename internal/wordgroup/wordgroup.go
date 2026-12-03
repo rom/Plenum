@@ -228,6 +228,21 @@ type group struct {
 	key      string
 	count    int
 	variants map[string]int
+	text     string // display spelling, fixed before typo merging
+}
+
+func sortedVariants(m map[string]int) []Variant {
+	vs := make([]Variant, 0, len(m))
+	for v, c := range m {
+		vs = append(vs, Variant{Text: v, Count: c})
+	}
+	sort.Slice(vs, func(a, b int) bool {
+		if vs[a].Count != vs[b].Count {
+			return vs[a].Count > vs[b].Count
+		}
+		return vs[a].Text < vs[b].Text
+	})
+	return vs
 }
 
 // display picks the spelling shown for a group: most frequent, then
@@ -296,6 +311,11 @@ func Merge(counts map[string]int, lang string, keepApart map[string]bool) []Grou
 		}
 		return groups[i].key < groups[j].key
 	})
+	// A group keeps the spelling chosen from its own variants: a typo that
+	// joins it later never becomes the displayed word.
+	for _, g := range groups {
+		g.text = display(sortedVariants(g.variants))
+	}
 	// Typo pass: each group may join an earlier (more frequent) root.
 	n := min(len(groups), MaxTypoGroups)
 	merged := make([]bool, len(groups))
@@ -328,17 +348,8 @@ func Merge(counts map[string]int, lang string, keepApart map[string]bool) []Grou
 		if merged[i] {
 			continue
 		}
-		vs := make([]Variant, 0, len(g.variants))
-		for v, c := range g.variants {
-			vs = append(vs, Variant{Text: v, Count: c})
-		}
-		sort.Slice(vs, func(a, b int) bool {
-			if vs[a].Count != vs[b].Count {
-				return vs[a].Count > vs[b].Count
-			}
-			return vs[a].Text < vs[b].Text
-		})
-		gr := Group{Text: display(vs), Count: g.count}
+		vs := sortedVariants(g.variants)
+		gr := Group{Text: g.text, Count: g.count}
 		if len(vs) > 1 {
 			gr.Variants = vs
 		}

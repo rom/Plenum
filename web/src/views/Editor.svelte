@@ -473,6 +473,9 @@
                   <label class="field"><span>{t('editor.maxEntries')}</span><input type="number" min="1" max="10" value={slide.max_entries ?? 3} oninput={(e) => { slide.max_entries = numberInput(e); changed(); }} /></label>
                   <label class="field"><span>{t('editor.maxLength')}</span><input type="number" min="1" max={slide.type === 'word_cloud' ? 50 : 1000} value={slide.max_length ?? (slide.type === 'word_cloud' ? 25 : 280)} oninput={(e) => { slide.max_length = numberInput(e); changed(); }} /></label>
                 </div>
+                {#if slide.type === 'word_cloud'}
+                  <label class="check"><input type="checkbox" checked={!!slide.merge_words} onchange={(e) => { slide.merge_words = (e.currentTarget as HTMLInputElement).checked; changed(); }} />{t('editor.mergeWords')}</label>
+                {/if}
               {/if}
               {#if slide.type === 'open_text'}
                 <div class="field"><span class="label">{t('editor.wall')}</span>

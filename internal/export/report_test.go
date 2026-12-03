@@ -166,7 +166,7 @@ func TestBuildReport(t *testing.T) {
 	}
 }
 
-func TestBuildReport_Bounds(t *testing.T) {
+func TestBuildReport_Size(t *testing.T) {
 	p := &model.Presentation{Title: "Big"}
 	res := map[string]*live.Results{}
 	for i := 0; i < MaxReportSlides+20; i++ {
@@ -462,7 +462,7 @@ func TestWriteMarkdown(t *testing.T) {
 	}
 }
 
-func TestMDText_Injection(t *testing.T) {
+func TestMDText_Security(t *testing.T) {
 	cases := map[string]string{
 		"plain text":                      "plain text",
 		"[x](https://evil.example)":       `\[x\](https\[:\]//evil.example)`,
@@ -544,4 +544,29 @@ func TestPPTX_ConvertsWithLibreOffice(t *testing.T) {
 	if len(b) < 1000 {
 		t.Fatal("empty conversion")
 	}
+}
+
+// FuzzMDText checks that no user text can produce unescaped Markdown or
+// HTML markup, a line break or an auto-linked URL or address.
+func FuzzMDText(f *testing.F) {
+	for _, s := range []string{"[x](https://e.example)", "<b>", "www.a.b", "a@b.c", "# h", "1. x", "`c`", "|", `\[`, "é 🎉", "WWW.X"} {
+		f.Add(s)
+	}
+	// A markup character preceded by an even number of backslashes is active.
+	active := regexp.MustCompile("(^|[^\\\\])(\\\\\\\\)*[<>\\[\\]|`*_~&]")
+	// GFM auto-links "scheme://" and "www." at a word start.
+	autolink := regexp.MustCompile(`[a-z0-9+.-]://|(^|[^a-z0-9])www\.`)
+	f.Fuzz(func(t *testing.T, s string) {
+		got := mdText(s)
+		if strings.ContainsAny(got, "\n\r") {
+			t.Fatalf("line break in %q", got)
+		}
+		if m := active.FindString(got); m != "" {
+			t.Fatalf("mdText(%q)=%q: unescaped %q", s, got, m)
+		}
+		shown := strings.ToLower(regexp.MustCompile(`\\(.)`).ReplaceAllString(got, "$1"))
+		if autolink.MatchString(shown) || strings.Contains(shown, "@") {
+			t.Fatalf("mdText(%q) renders %q", s, shown)
+		}
+	})
 }

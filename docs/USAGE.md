@@ -233,6 +233,15 @@ Cells that are empty or not numbers become 0.
   * The administrator can add or allow words in the configuration.
 * **Hide a word:** hide a single word from a live word cloud with one click.
 
+### Smarter word clouds and themes
+
+* **Merge similar words** (per word cloud slide in the editor, or live in the presenter console's *Word cloud* tab) counts "Climate", "climates" and "climte" as one word. It runs locally, without any AI service, and always gives the same result:
+  * capital letters, accents (é → e, å → a, ö → o, æ → ae, ø → o), hyphens and apostrophes are ignored; emoji are kept;
+  * a few plural endings are removed in the presentation's language, only from words of four or more letters and always leaving three: English *-s, -es, -ies*; Swedish *-ar, -or, -er, -arna, -orna, -erna*; Norwegian *-e, -er, -ene*; Danish *-e, -er, -ene, -erne*; Finnish plural *-t*;
+  * small typos are merged into a more frequent word with the same first letter: one edit from seven letters, two from eleven.
+* The console lists every merge ("climate ← climates, climte"). Select a spelling to keep it separate, and select it again under *Kept separate* to undo. Hiding a merged word hides all its spellings.
+* **Themes** group open-text answers by shared keywords (common words such as "the" or "och" are ignored). They appear on the results page and in the presenter console, never on the big screen or phones.
+
 Questions are anonymous unless the participant has set a nickname and chooses to show it.
 
 ---
@@ -248,6 +257,7 @@ Set **pace: audience** in the presentation settings. Participants can then answe
 * The **results page** shows every slide's results and the full Q&A list.
 * **Export CSV** has a UTF-8 byte order mark, so Excel shows å, ä, ö, æ and ø correctly.
 * **Export Excel (XLSX)** contains four sheets: Summary, Responses, Text answers and Q&A. Participants appear only as pseudonyms such as `P-1a2b3c4d`.
+* **PDF report**, **PowerPoint** and **Markdown** give a ready-to-share summary: a title page with the date, participant count, theme colours and logo, then a page per slide with a chart of its results (bars, histograms, the word cloud, open-text themes and answers, matrix and pin plots, form summaries, data charts), and the top Q&A questions. Reports contain no participant identities, e-mail answers or Q&A names, and leave out hidden and pending answers. The PDF prints Nordic characters correctly but shows emoji as `?`; PowerPoint and Markdown keep them. See [API](API.md#results--export) for limits.
 * **Erase results** permanently deletes all participant data of a presentation.
 * Participant data is also deleted automatically after `privacy.retention_days` (default 180).
 

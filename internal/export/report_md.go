@@ -22,17 +22,15 @@ var reListStart = regexp.MustCompile(`^(\d{1,9})([.)])(\s|$)`)
 
 var (
 	// Defang anything GitHub-flavoured Markdown would auto-link.
-	reScheme = regexp.MustCompile(`(?i)([a-z][a-z0-9+.-]*):(//)`)
-	reWWW    = regexp.MustCompile(`(?i)\b(www)\.`)
-	reAt     = regexp.MustCompile(`@`)
+	reWWW = regexp.MustCompile(`(?i)(www)\.`)
 )
 
 // mdText returns s as inline Markdown text that renders literally.
 func mdText(s string) string {
 	s = strings.Join(strings.Fields(s), " ") // no line breaks in a line
-	s = reScheme.ReplaceAllString(s, "$1[:]$2")
+	s = strings.ReplaceAll(s, "://", "[:]//")
 	s = reWWW.ReplaceAllString(s, "$1[.]")
-	s = reAt.ReplaceAllString(s, "[at]")
+	s = strings.ReplaceAll(s, "@", "[at]")
 	var b strings.Builder
 	if strings.IndexAny(s, "-+#=") == 0 {
 		b.WriteByte('\\')
