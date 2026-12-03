@@ -94,6 +94,14 @@
     score: t('analytics.metric.score'),
     correct: t('analytics.metric.correct'),
     count: t('analytics.metric.count'),
+    before_mean: t('analytics.metric.before_mean'),
+    after_mean: t('analytics.metric.after_mean'),
+    before_share: t('analytics.metric.before_share'),
+    after_share: t('analytics.metric.after_share'),
+    win_rate: t('analytics.metric.win_rate'),
+    x_mean: t('analytics.metric.x_mean'),
+    y_mean: t('analytics.metric.y_mean'),
+    confident: t('analytics.metric.confident'),
   });
   function figureName(v: Pick<Value, 'item' | 'metric'>): string {
     const m = metricNames()[v.metric] ?? v.metric;

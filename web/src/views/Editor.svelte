@@ -3,7 +3,7 @@
   import { flip } from 'svelte/animate';
   import { api, ApiError } from '../lib/api';
   import type { DataChart, Option, Presentation, Settings, Slide, SlideType } from '../lib/types';
-  import { convertSlide, duplicateSlide, hasOptionList, localID, move, newSlide, parseNumber, slideProblems, slideTypes, typeIcon, isInteractive } from '../lib/slides';
+  import { convertSlide, duplicateSlide, editsOptions, localID, move, newSlide, parseNumber, slideProblems, slideTypes, typeIcon, isInteractive } from '../lib/slides';
   import { sampleResults } from '../lib/sample';
   import { brandingVars, styleString } from '../lib/color';
   import { languageNames, supported } from '../lib/i18n';
@@ -26,6 +26,7 @@
   import ImageOptionsEditor from '../components/ImageOptionsEditor.svelte';
   import SliderEditor from '../components/SliderEditor.svelte';
   import QuestionEditor from '../components/QuestionEditor.svelte';
+  import ExerciseEditor from '../components/ExerciseEditor.svelte';
   import VideoEditor from '../components/VideoEditor.svelte';
   import ParticipantAccessEditor from '../components/ParticipantAccessEditor.svelte';
   import { isSelfPaced, pruneBranches } from '../lib/branching';
@@ -530,9 +531,11 @@
   }
   function toggleCorrect(o: Option) {
     if (!slide) return;
-    slide.correct = [o.id];
+    // A before/after question may have no correct answer.
+    slide.correct = slide.type === 'before_after' && slide.correct?.includes(o.id) ? [] : [o.id];
     changed();
   }
+  const marksCorrect = (s: Slide) => (s.type === 'quiz' && !s.quiz_kind) || s.type === 'prediction' || s.type === 'before_after';
   function optKey(e: KeyboardEvent, i: number) {
     if (e.key === 'Enter') {
       e.preventDefault();
@@ -781,13 +784,13 @@
 
               {#key slide.id + ':' + restored}<QuestionEditor {slide} {changed} />{/key}
 
-              {#if hasOptionList(slide.type, slide.quiz_kind ?? '')}
+              {#if editsOptions(slide)}
                 <fieldset class="opts">
-                  <legend>{slide.type === 'scale' ? t('editor.statements') : slide.type === 'matrix' ? t('editor.items') : t('editor.options')}</legend>
+                  <legend>{slide.type === 'scale' ? t('editor.statements') : slide.type === 'matrix' || slide.type === 'best_worst' || slide.type === 'pairwise' ? t('editor.items') : t('editor.options')}</legend>
                   {#each slide.options ?? [] as o, i (o.id)}
                     <div class="opt" animate:flip={{ duration: 180 }}>
-                      {#if slide.type === 'quiz' && !slide.quiz_kind}
-                        <button class="correct" class:on={slide.correct?.includes(o.id)} aria-pressed={slide.correct?.includes(o.id)} aria-label={t('editor.markCorrect', { option: o.label })} title={t('editor.correct')} onclick={() => toggleCorrect(o)}><Icon name="check" size={16} /></button>
+                      {#if marksCorrect(slide)}
+                        <button class="correct" class:on={slide.correct?.includes(o.id)} aria-pressed={slide.correct?.includes(o.id)} aria-label={t(slide.type === 'prediction' ? 'editor.markActual' : 'editor.markCorrect', { option: o.label })} title={t(slide.type === 'prediction' ? 'editor.actual' : 'editor.correct')} onclick={() => toggleCorrect(o)}><Icon name="check" size={16} /></button>
                       {:else}
                         <span class="dot" style:background="var(--chart-{(i % 6) + 1})"></span>
                       {/if}
@@ -798,9 +801,10 @@
                       <button class="btn sm ghost icon" aria-label="{t('editor.remove')} {o.label}" onclick={() => removeOption(o)}><Icon name="x" size={16} /></button>
                     </div>
                   {/each}
-                  <button class="btn sm" onclick={addOption}><Icon name="plus" size={16} />{slide.type === 'scale' ? t('editor.addStatement') : t('editor.addOption')}</button>
+                  <button class="btn sm" disabled={(slide.type === 'best_worst' || slide.type === 'pairwise') && (slide.options?.length ?? 0) >= 20} onclick={addOption}><Icon name="plus" size={16} />{slide.type === 'scale' ? t('editor.addStatement') : t('editor.addOption')}</button>
                 </fieldset>
               {/if}
+              {#key slide.id + ':' + restored}<ExerciseEditor {slide} {changed} />{/key}
 
               {#if slide.type === 'image_choice'}
                 {#key slide.id + ':' + restored}<ImageOptionsEditor {slide} {changed} />{/key}

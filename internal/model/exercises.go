@@ -145,6 +145,9 @@ func normalizeExercise(s *Slide, f func(string) string, lang string) error {
 		if s.Rounds < 1 || s.Rounds > MaxBWRounds {
 			return verr(f("rounds"), "from 1 to %d rounds", MaxBWRounds)
 		}
+		if err := requireItemAlt(s, f); err != nil {
+			return err
+		}
 		l := labelsFor(bestWorstLabels, lang)
 		if s.MaxLabel == "" {
 			s.MaxLabel = l[0]
@@ -164,6 +167,7 @@ func normalizeExercise(s *Slide, f func(string) string, lang string) error {
 		if s.Rounds < 1 || s.Rounds > hi {
 			return verr(f("rounds"), "from 1 to %d rounds", hi)
 		}
+		return requireItemAlt(s, f)
 	}
 	return nil
 }

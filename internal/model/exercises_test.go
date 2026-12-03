@@ -363,6 +363,8 @@ func TestPositioning(t *testing.T) {
 		{Type: Matrix, Title: "x", Options: items(1), Steps: 1},
 		{Type: Matrix, Title: "x", Options: items(1), Steps: MaxMatrixSteps + 1},
 		{Type: Matrix, Title: "x", Options: []Option{{ID: "a", Image: "/media/abc"}}},
+		{Type: BestWorst, Title: "x", Options: append(items(3), Option{ID: "i", Image: "/media/abc"})},
+		{Type: Pairwise, Title: "x", Options: append(items(3), Option{ID: "i", Image: "/media/abc"})},
 	} {
 		if err := NormalizeSlide(&b, 0); err == nil {
 			t.Errorf("accepted %+v", b)

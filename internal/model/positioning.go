@@ -115,6 +115,12 @@ func normalizePositioning(s *Slide, f func(string) string, lang string) error {
 	if s.Steps != 0 && (s.Steps < 2 || s.Steps > MaxMatrixSteps) {
 		return verr(f("steps"), "use 0 (continuous) or 2 to %d steps", MaxMatrixSteps)
 	}
+	return requireItemAlt(s, f)
+}
+
+// requireItemAlt makes image-only items (positioning, best–worst,
+// pairwise) carry a text alternative.
+func requireItemAlt(s *Slide, f func(string) string) error {
 	for i, o := range s.Options {
 		if o.Image != "" && o.Alt == "" && o.Label == "" {
 			return verr(fmt.Sprintf("%s[%d].alt", f("options"), i), "describe the image")

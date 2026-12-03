@@ -3,6 +3,7 @@
   import { canShuffle, countBlanks, localID, move, parseNumber, quizKinds, quizOfKind, yesNoOptions } from '../lib/slides';
   import { t } from '../state/i18n.svelte';
   import Icon from './Icon.svelte';
+  import ImageField from './ImageField.svelte';
 
   // Settings of the new question types (yes/no, NPS, fill in the blanks,
   // categorise), the quiz variant and its answer key, the explanation shown
@@ -146,7 +147,12 @@
           <input id="pr-{o.id}" value={o.match ?? ''} maxlength="200" oninput={(e) => patchOption(i, { match: (e.currentTarget as HTMLInputElement).value })} />
           <button class="btn sm ghost icon" aria-label="{t('editor.remove')} {o.label}" disabled={(slide.options?.length ?? 0) <= 2} onclick={() => setOptions((slide.options ?? []).filter((_, k) => k !== i))}><Icon name="x" size={16} /></button>
         </div>
+        <div class="pairimgs">
+          <ImageField id="pli-{o.id}" name="{t('editor.pairLeft')} {i + 1}" image={o.image} alt={o.alt} onchange={(image, alt) => patchOption(i, { image, alt })} />
+          <ImageField id="pri-{o.id}" name="{t('editor.pairRight')} {i + 1}" image={o.match_image} alt={o.match_alt} onchange={(image, alt) => patchOption(i, { match_image: image, match_alt: alt })} />
+        </div>
       {/each}
+      <p class="hint">{t('editor.pairImagesHint')}</p>
       <button class="btn sm" disabled={(slide.options?.length ?? 0) >= 8} onclick={() => setOptions([...(slide.options ?? []), { id: localID('o'), label: '', match: '' }])}><Icon name="plus" size={16} />{t('editor.addPair')}</button>
     </fieldset>
   {/if}
@@ -209,6 +215,7 @@
   .row, .pair { display: flex; gap: 0.35rem; align-items: center; }
   .row input, .pair input { flex: 1; min-width: 0; }
   .row select { max-width: 40%; }
+  .pairimgs { display: grid; grid-template-columns: 1fr 1fr; gap: 0.35rem; margin-bottom: 0.4rem; }
   .hint { display: block; margin: 0 0 0.5rem; color: var(--muted); }
   .seg-wrap { display: flex; flex-wrap: wrap; gap: 0.35rem; }
   .btn.on { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
