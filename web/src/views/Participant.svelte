@@ -216,6 +216,8 @@
       } else {
         mine.answers = { ...mine.answers, [m.slideId]: (a.body as { answer: Answer }).answer };
       }
+      // A quiz answer puts a player without a team into one: show it.
+      if (frame?.settings.teams?.enabled && !mine.team) refreshMine(1000);
       app.announce = t('part.registered');
       if (navigator.vibrate) navigator.vibrate(30);
     } else if (a.kind === 'ask') {
@@ -390,7 +392,7 @@
   }
   const teamSet = $derived(settings?.teams);
   const myTeam = $derived(teamById(teamSet, mine.team));
-  const askTeam = $derived(!!teamSet?.enabled && teamSet.assign !== 'auto' && (teamOpen || (!mine.team && !teamLater)) && !showNick && phase === 'ready');
+  const askTeam = $derived(!!teamSet?.enabled && teamSet.assign !== 'auto' && !frame?.teams_locked && (teamOpen || (!mine.team && !teamLater)) && !showNick && phase === 'ready');
   const doneCount = $derived(audienceSlides.filter((s) => answeredNow(s)).length);
   const reactions = [
     ['like', '👍'],
@@ -468,7 +470,7 @@
         <strong>{frame?.title ?? ''}</strong>
         <span class="muted">{formatCode(code)}</span>
         {#if myTeam}
-          <button class="teambadge" type="button" onclick={() => (teamOpen = true)} disabled={teamSet?.assign === 'auto'} aria-label={t('teams.yourTeam', { team: myTeam.name })}>
+          <button class="teambadge" type="button" onclick={() => (teamOpen = true)} disabled={teamSet?.assign === 'auto' || frame?.teams_locked} aria-label={t('teams.yourTeam', { team: myTeam.name })}>
             <i style:background={myTeam.color} aria-hidden="true"></i>{myTeam.name}
           </button>
         {/if}
@@ -530,7 +532,7 @@
         <h1>{frame.title}</h1>
         <p class="waiting">{t('part.waitingStart')}</p>
         {#if mine.nickname && settings?.nicknames}<p class="muted">{t('part.youAre', { name: mine.nickname })}</p>{/if}
-        {#if teamSet?.enabled && teamSet.assign !== 'auto' && !mine.team}
+        {#if teamSet?.enabled && teamSet.assign !== 'auto' && !mine.team && !frame.teams_locked}
           <button class="btn primary big" type="button" onclick={() => (teamOpen = true)}>{t('teams.pick')}</button>
         {/if}
       </div>

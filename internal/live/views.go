@@ -136,6 +136,8 @@ type ParticipantFrame struct {
 	Results        *Results       `json:"results,omitempty"`
 	Quiz           *QuizView      `json:"quiz,omitempty"`
 	Questions      []QuestionView `json:"questions,omitempty"`
+	// TeamsLocked tells phones not to offer a team choice any more.
+	TeamsLocked bool `json:"teams_locked,omitempty"`
 }
 
 // PresenterFrame is broadcast to presenter consoles and big screens.
@@ -196,6 +198,9 @@ func (s *Session) participantFrame() *ParticipantFrame {
 		Title: s.pres.Title, Code: s.pres.Code, Settings: publicSettings(set),
 		Active: s.state.Active, SlideIndex: s.state.SlideIndex, SlideCount: len(s.pres.Slides),
 		Locked: s.state.Locked, ResultsVisible: s.state.ResultsVisible,
+	}
+	if set.TeamsOn() {
+		f.TeamsLocked = s.teamsLocked()
 	}
 	if !s.state.Active {
 		return f

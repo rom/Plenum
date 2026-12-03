@@ -109,6 +109,7 @@
  "branch.slide": "lysbilde {n}: {title}",
  "branch.title": "Hopplogikk",
  "branch.unchecked": "ikke krysset av",
+ "branch.unreachable": "Ingen svar fører til dette spørsmålet, så ingen vil se det.",
  "branch.value": "Svar å sammenligne med",
  "chart.a11y.table": "Diagramdata",
  "chart.add": "Legg til diagram",

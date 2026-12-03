@@ -64,7 +64,7 @@ flowchart LR
 Every running presentation has exactly one in-memory `live.Session`, created by `live.Manager.Get`. Concurrent loads of the same presentation share one load call. A session holds:
 
 * the presentation (slides and settings), swapped in place when the editor saves;
-* the presenter `State`: `active`, `slide_index`, `results_visible`, `locked`, `revealed`, per-slide `rounds`, hidden words, quiz timer;
+* the presenter `State`: `active`, `slide_index`, `results_visible`, `locked`, `revealed`, per-slide `rounds`, hidden words, quiz timer, and the quiz team of each participant (team play);
 * per-slide data for the **current round**: responses keyed by participant, text entries, entry counts per participant;
 * participants, Q&A questions and their votes, and the reaction counters since the last frame;
 * the subscribers (open SSE streams), each tagged *participant* or *presenter*.
@@ -156,6 +156,11 @@ sequenceDiagram
 * Under the session mutex, `RespondKeyed` and `AskKeyed` check a bounded FIFO map from (action, participant, key) to the first result, with 4096 keys per session by default (`live.Config.MaxIdempotencyKeys`). A repeated key returns the stored receipt or question with `Idempotency-Replayed: true` and changes nothing. Only successful actions are remembered.
 * Word-cloud and open-text entries and Q&A questions created with a key get a **derived id**: `SHA-256(kind, presentation, participant, key)`, encoded like `model.NewID`. These ids are persisted, so a retry is still recognised after its key was evicted from memory or after a server restart, and the `PutEntry`/`PutQuestion` upserts stay idempotent.
 * Choice, scale and ranking answers replace the previous answer, so they are idempotent even without a key. A repeated quiz answer with the same key is replayed instead of returning `already_answered`.
+
+### Skip logic and team play
+
+* **Skip logic** (`model/branching.go`) is stateless: a participant's path through a self-paced survey is a pure function of the deck and their own current-round answers (`model.SurveyPath`). The session recomputes it under the mutex for each answer and refuses slides off the path (`not_on_path`), so an edited deck or a changed earlier answer takes effect at once and nothing extra is stored. Targets must lie after their slide, so every walk moves forward and ends; the walk also ignores invalid targets at run time. `web/src/lib/branching.ts` runs the identical walk so the phone can move on while its answers wait in the offline queue.
+* **Team play** (`live/teams.go`): team assignments live in the persisted presenter `State` (no schema change) and are never sent to presenters or participants; only per-team sizes and standings are. On load, assignments of participants that no longer exist (erased results) are dropped. Team sizes are kept incrementally, so balancing a join costs O(teams). Team standings are computed from the same per-participant quiz scores as the individual leaderboard.
 
 ## Why Server-Sent Events, not WebSockets
 

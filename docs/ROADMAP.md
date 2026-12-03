@@ -15,6 +15,8 @@ See [MVP.md](MVP.md).
 * Presenter remote control from a phone, with next/previous and moderation.
 * Better slide conversion: speaker notes from PPTX, image extraction, Keynote and ODP via an export guide.
 * More import formats: CSV of questions, and Mentimeter/Kahoot export files (data only).
+* ~~Skip logic for self-paced surveys.~~ **Done:** per-question rules evaluated and enforced on the server, forward-only jumps, a sentence-style editor and a flow overview (see [USAGE](USAGE.md#skip-logic-branching)).
+* ~~Team play for quizzes.~~ **Done:** 2–12 teams, chosen or auto-balanced, average or sum scoring, a team leaderboard and team columns in exports (see [USAGE](USAGE.md#team-play)).
 
 ## v0.3 — Integrations and teams
 

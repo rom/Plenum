@@ -109,6 +109,7 @@
  "branch.slide": "dia {n}: {title}",
  "branch.title": "Ohituslogiikka",
  "branch.unchecked": "ei valittu",
+ "branch.unreachable": "Mikään vastaus ei johda tähän kysymykseen, joten kukaan ei näe sitä.",
  "branch.value": "Vastaus, johon verrataan",
  "chart.a11y.table": "Kaavion tiedot",
  "chart.add": "Lisää kaavio",

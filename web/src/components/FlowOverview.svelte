@@ -21,6 +21,7 @@
           <button class="slide-link" type="button" onclick={() => onselect?.(s.index)}>
             <span class="num">{s.index + 1}</span><span class="ell">{s.slide.title || t('editor.untitled')}</span>
           </button>
+          {#if s.unreachable}<p class="warn">{t('branch.unreachable')}</p>{/if}
           {#if s.rules.length}
             <ul class="rules">
               {#each s.rules as r, k (k)}<li>{t('branch.flowRule', { condition: r.condition, target: r.target })}</li>{/each}
@@ -43,5 +44,6 @@
   .slide-link:hover { background: var(--surface-3); }
   .num { font-weight: 800; color: var(--muted); min-width: 1.4rem; }
   .ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .warn { margin: 0.2rem 0 0 2.2rem; color: var(--danger); font-weight: 650; font-size: 0.86rem; }
   .rules { margin: 0.25rem 0 0 2.2rem; padding: 0; font-size: 0.86rem; display: grid; gap: 0.15rem; }
 </style>

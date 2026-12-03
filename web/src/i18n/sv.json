@@ -109,6 +109,7 @@
  "branch.slide": "bild {n}: {title}",
  "branch.title": "Hopplogik",
  "branch.unchecked": "inte ikryssad",
+ "branch.unreachable": "Inget svar leder till den här frågan, så ingen kommer att se den.",
  "branch.value": "Svar att jämföra med",
  "chart.a11y.table": "Diagramdata",
  "chart.add": "Lägg till diagram",

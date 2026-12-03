@@ -53,6 +53,9 @@ Every error has the same shape:
 | 409 | `already_answered` | A second answer to a quiz question. |
 | 409 | `limit` | Maximum word-cloud/open-text entries per participant or per slide, or the Q&A cap. |
 | 409 | `qa_disabled` | Q&A is not enabled for this presentation. |
+| 409 | `not_on_path` | Self-paced survey with skip logic: the slide is not on this participant's path (decided from their own answers). |
+| 409 | `teams_disabled` | Team play is not enabled for this presentation. |
+| 409 | `teams_locked` | Teams are locked because the quiz has started, or teams are assigned automatically. |
 | 409 | `stale` | Optimistic locking failed (`expect_updated_at` mismatch). |
 | 409 | `conflict` | Unique constraint violated, for example a duplicate e-mail address. |
 | 409 | `self`, `last_admin` | Cannot demote, disable or delete yourself or the last administrator. |
@@ -224,6 +227,11 @@ The participant's own data (`MyAnswers`), used to restore "your vote is register
 
 `answers` holds choice, scale, ranking, points, number, matrix, pin and form answers for the current round. `entries` counts word-cloud and open-text submissions. `votes` lists the Q&A questions this participant has upvoted.
 
+Two optional fields:
+
+* `path` (audience pace only): the slide ids this participant's skip logic leads through, in order, computed by the server from their answers. See [Skip logic](#skip-logic-branching).
+* `team` (team play only): the id of the participant's team.
+
 ### `POST /api/v1/live/{code}/respond`
 
 ```json
@@ -238,6 +246,7 @@ Which `answer` field to send depends on the slide type (see [Answer](#answer)). 
 
 * `remaining`: how many more word-cloud or open-text entries this participant may submit.
 * `pending: true`: text moderation is on, so the entry waits for approval before it appears.
+* `next` (audience pace only): the slide the server sends this participant to after this answer, or `"@end"` when the survey is over.
 
 Semantics:
 
@@ -246,7 +255,9 @@ Semantics:
 * Form text answers go through the profanity filter (`rejected` in block mode, masked in mask mode).
 * Quiz answers are accepted **once** and scored at answer time.
 * Word-cloud and open-text submissions **append** until `max_entries` is reached.
-* Errors: `closed`, `not_current`, `locked`, `time_up`, `already_answered`, `limit`, `rejected`, `invalid`, `busy`, `rejoin`.
+* In audience pace with skip logic, an answer to a slide that is not on the participant's path is refused with `not_on_path`. Going back to earlier slides on the path is always allowed; a changed answer can change the rest of the path.
+* With team play on, a participant without a team who answers a quiz question is put into the smallest team.
+* Errors: `closed`, `not_current`, `locked`, `time_up`, `already_answered`, `limit`, `rejected`, `not_on_path`, `invalid`, `busy`, `rejoin`.
 * Send an [`Idempotency-Key`](#idempotency-keys) so that a resent answer is counted once.
 
 ### `POST /api/v1/live/{code}/nickname`
@@ -256,6 +267,16 @@ Semantics:
 ```
 
 Response: `{ "nickname": "Swift Fox" }`. An empty nickname resets to the generated pseudonym. Offensive nicknames return `422 rejected`.
+
+### `POST /api/v1/live/{code}/team`
+
+Pick or switch the participant's quiz team (team play with `assign: choose`).
+
+```json
+{ "team": "<team id>" }
+```
+
+Response: `{ "team": "<team id>" }`. Picking one's own team again always succeeds. Errors: `invalid` (unknown team), `teams_disabled`, `teams_locked` (the quiz has started, or `assign` is `auto`), `rejoin`, `rate_limited`.
 
 ### `POST /api/v1/live/{code}/questions`
 
@@ -327,13 +348,15 @@ curl -s -H "X-Participant: $TOK" -H 'Content-Type: application/json' -H "Idempot
   "locked": false, "results_visible": false,
   "results": { "...Results": "" },
   "quiz": { "started_at": 1796227110000, "deadline": 1796227130000, "revealed": false },
-  "questions": [ { "...QuestionView": "" } ]
+  "questions": [ { "...QuestionView": "" } ],
+  "teams_locked": false
 }
 ```
 
 * When `active` is false, only the header fields are sent. Clients show "Waiting for the presenter".
 * `slide` is sent in presenter pace. Content slides include their `data_chart` (see [Content slide charts](#content-slide-charts-data_chart)).
-* `slides` is sent in audience pace: all interactive slides except quizzes, so participants can answer in their own time.
+* `slides` is sent in audience pace: all interactive slides except quizzes, so participants can answer in their own time. Each slide includes its `branching`, so phones can follow the same path offline; the server still checks every answer.
+* `teams_locked` is true with team play on once the quiz has started; phones then stop offering a team choice.
 * `results` is included when `results_visible && (settings.results_on_phones || quiz or number revealed)`, and always for leaderboard slides.
 * `questions` is included when Q&A is enabled: only `visible` and `answered` questions, at most 100, sorted unanswered first, then by votes, then by age.
 * Use `server_time` together with `quiz.deadline` to show a countdown that does not depend on the phone's clock.
@@ -356,7 +379,8 @@ Sent on the presenter stream (presenter console and big screen):
   "questions": [ { "...QuestionView": "" } ],
   "quiz": { "...QuizView": "" },
   "reactions": { "clap": 3 },
-  "hidden_words": ["…"]
+  "hidden_words": ["…"],
+  "team_sizes": { "<team id>": 12 }
 }
 ```
 
@@ -365,6 +389,7 @@ Sent on the presenter stream (presenter console and big screen):
 * `questions` include `pending` and `hidden` items for moderation.
 * `reactions` count the reactions received since the previous frame, for the floating animation.
 * `online` is the number of connected participant streams. `participants` is everyone who has joined.
+* `team_sizes` (team play only) counts the members of each team. Participant ids and team assignments are never sent.
 
 ---
 
@@ -549,6 +574,8 @@ curl -b cj -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' \
 | `GET /api/v1/presentations/{id}/results` | results | `{presentation, slides:[{slide, results}], questions, participants}` |
 | `GET /api/v1/presentations/{id}/results/export/csv` | results | CSV (UTF-8 BOM). Sections: Summary, Responses, Text answers, Q&A. |
 | `GET /api/v1/presentations/{id}/results/export/xlsx` | results | Excel workbook with the same four sheets |
+
+Additional sheets appear when they apply: *Paths* (audience pace with skip logic: the slide numbers each participant visited, slides on the path, how many were answered, whether the last one was answered) and *Teams* plus *Team members* (team play: rank, members, total, average and score per team; team and quiz points per participant).
 | `DELETE /api/v1/presentations/{id}/results` | write | Erases all participant data of the presentation (GDPR). `204` |
 
 Exports have these properties:
@@ -625,8 +652,22 @@ The audit actions are listed in [SECURITY.md](SECURITY.md#audit-trail).
 | `profanity` | string | `inherit` (default), `mask`, `block`, `off` |
 | `show_join_bar`, `nicknames`, `reactions` | bool | |
 | `language` | string | `en` (default), `sv`, `nb`, `da`, `fi` |
+| `teams` | `TeamSettings` | optional quiz team play (below) |
 
-`PublicSettings` (sent to participants) is the subset `theme, font, background, frame, layout, logo, primary_color, accent_color, pace, results_on_phones, qa_enabled, language, nicknames, reactions`.
+`PublicSettings` (sent to participants) is the subset `theme, font, background, frame, layout, logo, primary_color, accent_color, pace, results_on_phones, qa_enabled, language, nicknames, reactions`, plus `teams` when team play is enabled.
+
+`TeamSettings`: `{enabled, assign, scoring, teams: [{id, name, color}]}`.
+
+| Field | Rules |
+|---|---|
+| `enabled` | team play on. When on, 2–12 teams are required; a disabled configuration is kept and may have fewer. |
+| `assign` | `choose` (default: participants pick with `POST /live/{code}/team`) or `auto` (put in the smallest team on joining) |
+| `scoring` | `average` (default: the members' average quiz points, rounded) or `sum` |
+| `teams[].id` | `[A-Za-z0-9_-]{1,32}`, generated if empty, unique |
+| `teams[].name` | required, ≤ 40 characters, unique ignoring case and width |
+| `teams[].color` | `#RRGGBB`, upper-cased; empty picks a default colour with ≥ 3:1 contrast |
+
+Teams lock when the quiz starts: a quiz slide is open in a running session, or any quiz slide has answers in its current round.
 
 ### Slide
 
@@ -650,6 +691,7 @@ The audit actions are listed in [SECURITY.md](SECURITY.md#audit-trail).
 | `max_pins` | pin | 1–10 (default 1); the pin image is `image` (optional: without one, participants pin on a blank grid) |
 | `fields` | form | 1–30 `FormField`s (below) |
 | `layout` | any | free-form hint for the UI (for example `cards` for open text) |
+| `branching` | self-paced types (all interactive types except quiz) | skip logic, see below |
 
 `PublicSlide` omits `notes`, and includes `correct` only after a quiz is revealed and `correct_value` only after a number slide is revealed. It adds `round`.
 
@@ -668,6 +710,30 @@ The audit actions are listed in [SECURITY.md](SECURITY.md#audit-trail).
 | `rating` | integer 1–5 | |
 
 `label` is required (≤ 200), `help` ≤ 300 characters. Blank optional fields are dropped.
+
+#### Skip logic (`branching`)
+
+Used only when `settings.pace` is `audience`; ignored otherwise.
+
+```json
+"branching": {
+  "rules": [ { "option": "pm", "goto": "@end" }, { "option": "ops", "goto": "ops_question" } ],
+  "otherwise": "rate"
+}
+```
+
+* `rules` (at most 20) are checked in order and the first match decides; `otherwise` applies when none matches or the slide was not answered. Empty `otherwise` means the next self-paced slide.
+* `goto` / `otherwise` is a slide id or `"@end"` (end of survey). Targets must exist, be self-paced and come **after** the slide: only forward jumps are allowed, so paths cannot loop and always end. Invalid targets are rejected with `invalid` and the field path (for example `slides[0].branching.rules[1].goto`).
+* Conditions per slide type (other self-paced types may only set `otherwise`):
+
+| Slide type | Condition fields | Matches when |
+|---|---|---|
+| `multiple_choice` | `option` | the option is among the chosen ones |
+| `scale` | `option` (statement; optional with one statement), `min` and/or `max` (whole numbers within the scale) | the statement's rating is within the bounds |
+| `number` | `min` and/or `max` (`min` ≤ `max`) | the answer is within the bounds |
+| `form` | `field` plus: `option` (choice fields), `min`/`max` (number, rating), `value` `"true"`/`"false"` (checkbox; an unsent box is unchecked), `value` (text, e-mail, date: equal ignoring case) | the field's value matches |
+
+Unknown options, statements or fields are rejected, so deleting them requires removing their rules (the editor does this automatically). Fields that do not apply to the slide type are cleared.
 
 ### Answer
 
@@ -717,6 +783,7 @@ The audit actions are listed in [SECURITY.md](SECURITY.md#audit-trail).
 * Pin: the most recent 1000 pins and a 20 × 20 density grid over all pins.
 * Form: per field, `options` for choice, checkbox (`true`/`false`) and rating fields, `stats` for number and rating fields, `texts` (newest first, at most 50 per field and 300 per form) for text and date fields. E-mail fields only report `count` (`hidden: true`). With text moderation on, `moderated` is true: participants never receive free-text answers and the big screen hides them; presenters see them in the results page and export.
 * Quiz scoring: `points × (1 − 0.5 × elapsed / time_limit)` for a correct answer, otherwise 0. The leaderboard shows the top 10, and ties share a rank.
+* With team play on, leaderboard results add `teams`: `[{rank, id, name, color, score, total, members}]` for every team (empty ones too), ranked by `score` (the rounded average or the sum, per `scoring`); ties share a rank and keep the configured team order. `members` counts everyone assigned to the team, including members who scored 0.
 
 ### QuestionView
 

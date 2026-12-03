@@ -318,6 +318,7 @@ export interface ParticipantFrame {
   results?: Results;
   quiz?: QuizView;
   questions?: QuestionView[];
+  teams_locked?: boolean;
 }
 
 export interface LiveState {

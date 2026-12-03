@@ -6,6 +6,7 @@ import {
   conditionText,
   flowOverview,
   hasBranching,
+  reachable,
   isBranchable,
   isSelfPaced,
   newRule,
@@ -230,5 +231,20 @@ describe('editor helpers', () => {
     ]);
     expect(f[1].then).toBe('branch.slide(4|Pages per week)');
     expect(f[3].then).toBe('branch.next');
+    expect(f.filter((x) => x.unreachable)).toEqual([]);
+  });
+  it('finds slides no path leads to', () => {
+    const s: Slide[] = [
+      { id: 'a', type: 'multiple_choice', title: '', options: [{ id: 'x', label: 'X' }], branching: { rules: [{ option: 'x', goto: 'd' }], otherwise: 'c' } },
+      { id: 'b', type: 'open_text', title: '' },
+      { id: 'c', type: 'open_text', title: '', branching: { otherwise: END_SURVEY } },
+      { id: 'ct', type: 'content', title: '' },
+      { id: 'd', type: 'word_cloud', title: '' },
+      { id: 'e', type: 'word_cloud', title: '', branching: { otherwise: 'zzz' } },
+      { id: 'f', type: 'open_text', title: '' },
+    ];
+    expect([...reachable(s)].sort()).toEqual(['a', 'c', 'd', 'e', 'f']);
+    expect(flowOverview(s, t).filter((x) => x.unreachable).map((x) => x.slide.id)).toEqual(['b']);
+    expect(reachable([]).size).toBe(0);
   });
 });

@@ -109,6 +109,7 @@
  "branch.slide": "slide {n}: {title}",
  "branch.title": "Springlogik",
  "branch.unchecked": "ikke markeret",
+ "branch.unreachable": "Intet svar fører til dette spørgsmål, så ingen vil se det.",
  "branch.value": "Svar at sammenligne med",
  "chart.a11y.table": "Diagramdata",
  "chart.add": "Tilføj diagram",

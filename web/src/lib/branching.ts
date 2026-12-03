@@ -263,15 +263,40 @@ export interface FlowStep {
   slide: Slide;
   rules: { condition: string; target: string }[];
   then: string;
+  /** No combination of answers leads here. */
+  unreachable: boolean;
+}
+
+/** Ids of the self-paced slides some combination of answers leads to. */
+export function reachable(slides: Slide[]): Set<string> {
+  const seen = new Set<string>();
+  const first = nextSelfPaced(slides, -1);
+  const todo = first >= 0 ? [first] : [];
+  const go = (i: number, target: string | undefined) => {
+    if (target === END_SURVEY) return;
+    let j = target ? slides.findIndex((x) => x.id === target) : -1;
+    if (!(j > i && isSelfPaced(slides[j].type))) j = nextSelfPaced(slides, i);
+    if (j >= 0) todo.push(j);
+  };
+  while (todo.length) {
+    const i = todo.pop()!;
+    const s = slides[i];
+    if (seen.has(s.id)) continue;
+    seen.add(s.id);
+    for (const r of s.branching?.rules ?? []) go(i, r.goto);
+    go(i, s.branching?.otherwise);
+  }
+  return seen;
 }
 
 /** The whole self-paced flow as readable steps, for the overview. */
 export function flowOverview(slides: Slide[], t: T): FlowStep[] {
   const out: FlowStep[] = [];
+  const live = reachable(slides);
   slides.forEach((s, index) => {
     if (!isSelfPaced(s.type)) return;
     const rules = (s.branching?.rules ?? []).map((r) => ({ condition: conditionText(s, r, t), target: targetText(slides, r.goto, t) }));
-    out.push({ index, slide: s, rules, then: targetText(slides, s.branching?.otherwise, t) });
+    out.push({ index, slide: s, rules, then: targetText(slides, s.branching?.otherwise, t), unreachable: !live.has(s.id) });
   });
   return out;
 }

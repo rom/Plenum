@@ -46,8 +46,14 @@ func TestTeams_LogicChooseAndLock(t *testing.T) {
 	if m, _ := s.Mine(pids[0]); m.Team != "blue" {
 		t.Fatalf("mine: %+v", m)
 	}
+	if s.ParticipantSnapshot().TeamsLocked {
+		t.Fatal("locked before the quiz")
+	}
 	// The quiz starts: teams lock, re-picking one's own team is harmless.
 	goTo(t, s, "qz")
+	if !s.ParticipantSnapshot().TeamsLocked {
+		t.Fatal("phones must learn that teams are locked")
+	}
 	if _, err := s.SetTeam(pids[0], "red"); !errors.Is(err, ErrTeamsLocked) {
 		t.Fatalf("want locked, got %v", err)
 	}

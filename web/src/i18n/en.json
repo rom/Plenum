@@ -109,6 +109,7 @@
  "branch.slide": "slide {n}: {title}",
  "branch.title": "Skip logic",
  "branch.unchecked": "not checked",
+ "branch.unreachable": "No answer leads to this question, so nobody will see it.",
  "branch.value": "Answer to compare with",
  "chart.a11y.table": "Chart data",
  "chart.add": "Add chart",

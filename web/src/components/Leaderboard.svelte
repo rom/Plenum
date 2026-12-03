@@ -71,9 +71,10 @@
   .lbwrap.lg { font-size: var(--stage-fs, clamp(1rem, 1.8vw, 2rem)); }
   .teams h3 { margin: 0 0 0.5em; font-size: 1em; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
   .teams ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.45em; }
-  .teams li { display: grid; grid-template-columns: 1.6em minmax(5em, 11em) 1fr auto; align-items: center; gap: 0.6em; padding: 0.35em 0.6em; border-radius: var(--radius-sm); background: var(--surface-2); font-weight: 700; }
+  .teams li { display: grid; grid-template-columns: 1.6em minmax(0, 1fr) auto; align-items: center; gap: 0.25em 0.6em; padding: 0.4em 0.7em; border-radius: var(--radius-sm); background: var(--surface-2); font-weight: 700; }
+  .teams .track { grid-column: 2 / -1; grid-row: 2; }
   .teams li.mine { outline: 2px solid var(--primary); }
-  .teams .r { font-weight: 900; text-align: center; }
+  .teams .r { font-weight: 900; text-align: center; grid-row: span 2; }
   .tname { display: flex; align-items: center; gap: 0.4em; overflow-wrap: anywhere; }
   .sw { width: 0.8em; height: 0.8em; border-radius: 50%; flex: none; }
   .you { font-size: 0.7em; font-weight: 700; color: var(--muted); }
