@@ -15,12 +15,13 @@
   import TrashPanel from '../components/admin/TrashPanel.svelte';
   import ApprovalsPanel from '../components/admin/ApprovalsPanel.svelte';
   import IntegrityPanel from '../components/admin/IntegrityPanel.svelte';
+  import UsagePanel from '../components/admin/UsagePanel.svelte';
   import { deleteOutcome, download } from '../lib/compliance';
 
   // Global admins have users.manage; unit admins users.manage.unit (their
   // units only, enforced by the server).
   const manages = can('users.manage') || can('users.manage.unit');
-  let tab = $state<'users' | 'units' | 'groups' | 'audit' | 'overview' | 'integrations' | 'holds' | 'trash' | 'approvals' | 'integrity'>(manages ? 'users' : 'audit');
+  let tab = $state<'users' | 'units' | 'groups' | 'audit' | 'overview' | 'integrations' | 'holds' | 'trash' | 'approvals' | 'integrity' | 'usage'>(manages ? 'users' : 'audit');
   let unitsView = $state<UnitsView | null>(null);
   const unitOpts = $derived(unitOptions(unitsView?.units ?? []));
   let users = $state<User[]>([]);
@@ -133,6 +134,7 @@
       <button role="tab" aria-selected={tab === 'users'} onclick={() => (tab = 'users')}><Icon name="users" size={18} />{t('admin.users')}</button>
       <button role="tab" aria-selected={tab === 'units'} onclick={() => (tab = 'units')}><Icon name="folder" size={18} />{t('org.units')}</button>
       <button role="tab" aria-selected={tab === 'groups'} onclick={() => (tab = 'groups')}><Icon name="users" size={18} />{t('org.groups')}</button>
+      <button role="tab" aria-selected={tab === 'usage'} onclick={() => (tab = 'usage')}><Icon name="bars" size={18} />{t('usage.tab')}</button>
     {/if}
     {#if can('audit.read')}<button role="tab" aria-selected={tab === 'audit'} onclick={() => (tab = 'audit')}><Icon name="log" size={18} />{t('admin.audit')}</button>{/if}
     {#if can('system.overview')}<button role="tab" aria-selected={tab === 'overview'} onclick={() => (tab = 'overview')}><Icon name="activity" size={18} />{t('admin.overview')}</button>{/if}
@@ -223,6 +225,8 @@
       <ApprovalsPanel />
     {:else if tab === 'integrity'}
       <IntegrityPanel />
+    {:else if tab === 'usage'}
+      <UsagePanel />
     {:else if overview}
       {@const o = overview}
       <div class="tiles">

@@ -63,6 +63,7 @@ func WritePDF(w io.Writer, rep *Report) error {
 	d := pdf.New(pdf.A4LandscapeW, pdf.A4LandscapeH)
 	d.Title = rep.Title + " – " + rep.L.Results
 	d.Author = "Plenum"
+	d.Lang = rep.Lang
 	d.Created = rep.Created
 	lo := &layout{c: &pdfCanvas{d: d, images: map[*Logo]*pdf.Image{}}, rep: rep, W: d.W, H: d.H, margin: 36}
 	lo.logoW, lo.logoH = logoSize(rep.Logo)

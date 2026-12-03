@@ -185,6 +185,14 @@ Work towards v0.2. Items are added here as each pull request is merged.
   - **random questions** drawn from a quiz set or by tags and difficulty when a session starts, fixed and recorded per session; **shuffled question order** per participant in self-paced presentations
   - import and export as YAML or JSON (`plenum-catalogue` files, or one item per slide of any presentation), and CSV import with `tags`, `difficulty`, `topic` and `objective`
   - new tables `catalogue_items`, `catalogue_versions`, `catalogue_terms`, `catalogue_usage`, `catalogue_draws` and `app_settings` (migration 12 for SQLite, PostgreSQL and MySQL/MariaDB)
+- **Break down by…** (v0.7), see [USAGE](USAGE.md#break-down-by):
+  - crosstabs of a choice, scale, slider, number or NPS question by a single-choice or yes/no question, per session, using each participant's final answer; counts, row and column percentages, or distribution, mean, median and NPS per group; *No answer* and answered-only-one counts
+  - results page (picker, table, grouped bar chart with legend and the table as its text alternative, CSV/XLSX), a compact version in the presenter console, and a snapshot on the big screen only after **Show on big screen** (audited)
+  - small groups are merged into *Other (small groups)*, which is grown until it cannot be recovered by subtraction; new `privacy.breakdown_min_group_size` (default 5) and per-presentation `settings.breakdown_min_group`, which can only raise it; one suppressed table for every output, see [THREATMODEL](THREATMODEL.md#breakdowns-and-differencing-attacks)
+- **Session insights** (v0.7) on the analytics page: response rate, funnel and drop-off per question, median time to answer, quiz difficulty and discrimination, a participation timeline and Q&A analytics, with CSV/XLSX export (audited)
+- **Report builder** (v0.7) on the results page: choose sections (summary, per-question results, breakdowns, quiz, Q&A, open-text themes, session insights, AI insights), sessions and a format (PDF, PowerPoint, Excel, CSV, Markdown), with a data table after every chart; save the choice as a named report definition per presentation (new table `report_definitions`, migration 13)
+- **Usage dashboard** (v0.7) under **Admin → Usage**: sessions, participants and active presenters per unit and day, week or month, aggregated only, scoped to a unit admin's units, with audited CSV/XLSX export
+- **PDF reports** declare their language (`/Lang`) and display their title; they are still not tagged PDFs
 
 ### Changed
 - **Builds** (v0.7): `make build`, the Dockerfile and the release builds clear the Go build ID and stamp the commit and its time, so a build no longer depends on when or where it ran. The Dockerfile takes `COMMIT` and `SOURCE_DATE_EPOCH` build arguments (`make docker` passes them).

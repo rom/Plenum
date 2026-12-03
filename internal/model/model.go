@@ -239,7 +239,14 @@ type Settings struct {
 	// own question order in self-paced mode (see catalogue.go).
 	Draw             *Draw `json:"draw,omitempty" yaml:"draw,omitempty"`
 	ShuffleQuestions bool  `json:"shuffle_questions,omitempty" yaml:"shuffle_questions,omitempty"`
+	// BreakdownMinGroup raises the minimum group size of "Break down
+	// by…" tables for this presentation (0: the organisation minimum,
+	// which it can never lower).
+	BreakdownMinGroup int `json:"breakdown_min_group,omitempty" yaml:"breakdown_min_group,omitempty"`
 }
+
+// MaxBreakdownMinGroup bounds Settings.BreakdownMinGroup.
+const MaxBreakdownMinGroup = 1000
 
 // Presentation is an editable deck of slides.
 type Presentation struct {
@@ -435,6 +442,9 @@ func NormalizeSettings(s *Settings) error {
 	}
 	if err := normalizeDraw(s); err != nil {
 		return err
+	}
+	if s.BreakdownMinGroup < 0 || s.BreakdownMinGroup > MaxBreakdownMinGroup {
+		return verr("settings.breakdown_min_group", "must be between 0 and %d", MaxBreakdownMinGroup)
 	}
 	return normalizeAccess(s)
 }
