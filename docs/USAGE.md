@@ -202,6 +202,27 @@ Presenter controls:
 
 *The presenter console with live results, a running voting timer, speaker notes and what comes next.*
 
+### Ask a follow-up
+
+When an answer surprises you, ask about it straight away without leaving the console. Click **Ask follow-up** (next to the slide controls) and fill in the small dialog:
+
+* **Question type:** *Multiple choice* (2–8 options, optionally **Allow several choices**) or *Open answers* (1–10 answers per participant).
+* **Show it now and open voting** (on by default): the console goes to the new question and voting opens at once. If the session was not started yet, starting it is part of this. Untick it to insert the question for later.
+* The question is inserted **after the slide you are on** and becomes part of the running session immediately: participants keep their place, nobody has to rejoin, and the results, exports and analytics include it like any other slide.
+
+The dialog is fully keyboard operable: focus starts in the question field, `Enter` inserts, `Esc` cancels, and errors are announced next to the field they concern. After inserting, the console announces where the question went (for example "Follow-up question inserted as slide 4. It is showing now and voting is open.").
+
+**Suggestions.** When the [AI assistant](#ai-assistant-optional) is on and the presentation has not opted out, the dialog has a **Suggest** button. It proposes up to five open-text or multiple-choice follow-ups based on the current question and its results so far (vote counts, averages, visible answers); tick **Also use Q&A questions** to include the visible audience questions. A suggestion only fills in the form: you review and edit it, and nothing is inserted until you click **Insert**. The same privacy rules as for the other AI features apply (nothing is sent for opted-out presentations, never names, participant ids, e-mail answers or hidden entries). Questions that started as a suggestion get the speaker note "Suggested by AI — review before presenting." and are marked as AI-assisted in the audit log.
+
+**Editing at the same time.** The insert is a single "insert this slide after that one" change on the server, not a save of the whole presentation, so it never overwrites what co-editors do:
+
+* Someone who has the presentation open in the editor sees the new slide appear at once (with an announcement), and their own unsaved changes are kept and saved as usual.
+* If a co-editor **moved** the slide you are on, the question goes after it at its new position. If they **deleted** it, the question is added at the end and the console tells you so.
+* Clicking twice, or a retry after a network hiccup, inserts the question only once.
+* If you have the editor open yourself, the inserted question is one step in your undo history: **Undo** removes it again. Other people's follow-ups are never undone by your undo.
+
+You need the right to edit the presentation *and* to present it (owner, co-owner or editor). Viewers and Q&A moderators do not see the button. The **phone remote** offers **Ask follow-up** too (without the Suggest button) when the presenter who created the link may edit the presentation.
+
 ![The big screen: a join bar at the top says Join at live.example.org and use the code, followed by the six-digit code and a QR code. Below, the question Which day suits the next workshop? with a countdown ring and large bars for Monday 21 percent, Wednesday 50 percent and Friday 29 percent, and 24 votes.](screenshots/usage/screen-results.png)
 
 *The big screen for the projector: the join bar with code and QR code, the question, the timer and the results.*
@@ -241,7 +262,7 @@ Both are saved with the presentation and reach every open big screen at once. On
 
 ### Phone remote
 
-Click **Phone remote** in the presenter console and scan the QR code with your phone. The phone shows big **Previous / Next** buttons, start/stop, show/hide results, close voting, reveal and restart timer for quizzes, the slide title, your speaker notes, the next slide, the number of participants online, and the audience questions with **Approve**, **Mark answered** and **Hide**. Destructive actions (reset, delete) stay in the console.
+Click **Phone remote** in the presenter console and scan the QR code with your phone. The phone shows big **Previous / Next** buttons, start/stop, show/hide results, close voting, reveal and restart timer for quizzes, the slide title, your speaker notes, the next slide, the number of participants online, and the audience questions with **Approve**, **Mark answered** and **Hide**. Destructive actions (reset, delete) stay in the console. If you may also edit the presentation, the phone has **Ask follow-up** as well ([without suggestions](#ask-a-follow-up)).
 
 * The link is personal: it acts as you, for this one presentation only, and is valid for 12 hours (`auth.remote_ttl`). If your account is disabled or loses the right to present, the link stops working at once.
 * **Revoke all remote links** in the same dialog invalidates every remote link of the presentation immediately (also after a server restart). Create a new one afterwards.
@@ -582,6 +603,7 @@ Self-paced surveys can send participants down different paths. In the editor, th
 * **Flow overview:** *Settings → Pace* shows the whole flow as a list, with a warning on questions no answer leads to.
 * Deleting or moving a question, option or form field removes the rules that no longer fit, and the editor says how many. The server refuses rules with unknown or backward targets.
 * Skip logic is ignored when the presenter controls the pace.
+* Skip logic and **Shuffle the question order for each participant** exclude each other (see [Random questions and shuffling](#random-questions-and-shuffling)).
 
 For example, the open-day survey in the screenshots below sends parents to their own question, people who are just looking around straight to the rating, and everyone else to the course ranking first. Only visitors who rate their visit 2 or lower are asked what to improve.
 
@@ -648,6 +670,34 @@ In YAML, give slides an `id` and refer to it:
 
 *The results page with exports, a chart per question and the word cloud.*
 
+### Break down by…
+
+**Break down by…** on the results page shows how different groups answered: pick a single-choice question to split participants by (multiple choice with one answer, or yes/no, for example *Which department are you in?*) and a question to compare (for example *Which option do you prefer?*).
+
+* **Choice questions** (multiple choice, image choice, yes/no, choice and true/false quizzes) give a table with one row per group and one column per option. Switch between **Count**, **Row %** (how each group split) and **Column %** (where each option's votes came from). A grouped bar chart shows the row percentages; the table above it lists the same figures, and the legend names the colours.
+* **Scale questions** (scale, slider, number and NPS) give each group's distribution, **mean** and **median**, and the NPS per group. Pick the **statement** of a scale with several statements. Numbers and sliders with more than 11 steps are put into 10 equal ranges.
+* Each participant counts once, with their **final answer** to each question. Answers are joined per participant on the server; participant ids never leave it.
+* **No answer** is the group of participants who answered the compared question but not the breakdown question. Below the table you see how many answered only the breakdown question.
+* By default you see the latest session; pick an earlier **session** in the list. Breakdowns are never computed across several sessions at once.
+* **Download CSV** and **Download Excel** export exactly the table you see.
+
+**Small groups are protected.** A group with fewer than 5 participants (`privacy.breakdown_min_group_size`; a presentation may raise it under **Settings → Minimum group size for breakdowns**, never lower it) is not shown on its own: it is merged into **Other (small groups)**, which lists the groups it contains. If *Other* would itself be smaller than the minimum, the smallest visible groups are added to it until it is large enough, so a small group can never be worked out as "the total minus the others". When fewer participants than the minimum answered at all, the whole table is hidden. The same rule applies on the big screen, in exports, in reports and in the API. See [THREATMODEL](THREATMODEL.md#breakdowns-and-differencing-attacks) for what this protects against and what it does not.
+
+**In the presenter console**, the side panel has a compact **Break down by…** with the latest answers (press **Refresh** for new ones). Nothing appears on the big screen until you press **Show on big screen**; the screen then shows a snapshot of the table over the current slide until you press **Hide from big screen** or change slides. Showing and hiding are audited.
+
+### Report builder
+
+The **Report builder** on the results page puts together a report from the parts you choose:
+
+* **Sections:** summary, results per question, breakdowns (choose up to 10 pairs), quiz and leaderboard, Q&A, open-text themes, session insights and, when AI is enabled for the presentation, AI insights (labelled as AI-generated, or as the built-in summary when the AI service is unavailable).
+* **Sessions:** the current results and/or up to 10 earlier sessions; each stored session gets its own part.
+* **Format:** PDF, PowerPoint, Excel, CSV or Markdown. PDF and PowerPoint use the presentation's theme colours and logo. **Add a data table after every chart** (on by default) puts the figures of each chart in a table next to it.
+* **Save report** stores the choices as a named report definition on the presentation (up to 50) for anyone who may edit it; everyone who may see the results can download a saved report, which is built from the current data every time. Scheduled reports are not supported.
+
+Reports contain only aggregates: no participant ids, pseudonyms, names or e-mail answers, and small groups are suppressed as above. Every report download is audited.
+
+**Accessibility of the PDF:** the PDF declares its language and title and, with data tables on, has every chart's figures as text. It is **not a tagged PDF**, so screen readers get no structure. Use Markdown, Excel or PowerPoint when you need fully accessible output.
+
 ---
 
 ## Analytics over time
@@ -656,6 +706,14 @@ Open **Results → Analytics over time** to see how the answers to the same pres
 
 * **Sessions, rounds and cohorts.** Every run of a presentation is a **session**. The first time you start presenting, session 1 begins. Stopping and starting again continues the same session. A new session begins when you start presenting after **Reset all** (or immediately, if you reset all while presenting), or when you press **Start new session** on the analytics page, which resets the current results for the new run. Resetting a *single* question within a session starts a new **round** of that question in the same session, exactly as before. Give sessions a **label** ("Course run spring 2027") and a **cohort**; sessions with the same cohort are combined when you compare cohorts. Results from before this feature existed form session 1 of each presentation.
 * **Compare** two sessions, two rounds of a session, two cohorts, or any mix. Each question shows its figures side by side with the change (B − A): choice shares, quiz correctness and mean score, scale means with their distribution, ranking scores, mean points and numbers, the top words of a word cloud, and participation. Changes are shown with an arrow and a sign, so they do not depend on colour. **Download CSV** or **Download Excel** exports the comparison together with all sessions and the trend of every figure.
+* **Session insights** shows, for one session at a time, how well each question worked:
+  * **response rate** (share of the session's participants who answered), **of first question** (the funnel: share of the first question's respondents still answering) and **drop-off** (percentage points lost against the previous question);
+  * **median time** to answer, counted from the first answer to the question in the session (the moment a slide was shown is not stored, so this slightly understates the time);
+  * for quizzes, **correct** (the share of fully correct answers, the item difficulty) and **discrimination**: the correlation, from −1 to 1, between getting the question right and the score on the other quiz questions. Low values mean the question does not separate strong from weak participants; a negative value usually means the answer key is wrong. It needs at least two quiz questions;
+  * a **participation timeline** of joins and answers (its figures are also listed in a table);
+  * **Q&A analytics:** the number of questions, how many were answered, waiting for moderation or hidden, upvotes per question, how many people asked and voted, and the most upvoted visible questions (without authors). The time to answer a question is not available because Plenum does not record when a question was marked answered.
+
+  Figures for fewer than `privacy.min_group_size` participants are shown as "–". **Download CSV** or **Download Excel** exports the three tables.
 * **Trend** plots one figure of one question (for example the share of an option, a mean, participation or the quiz score) across all sessions or cohorts as columns. The same values are listed in a table below the chart, and every control is a normal, keyboard-accessible select.
 * **Privacy.** Analytics never show who answered. Sessions, rounds and cohorts with fewer than `privacy.min_group_size` participants (default 5) only show how many took part; their breakdowns are hidden and marked *small group*. The Markdown report adds a short trend section when there are two or more sessions.
 * **Who can do what.** Everyone who may see a presentation's results (owner, viewer/editor/co-owner, analysts and admins) can open the analytics. Labels and cohorts are set by people who may edit; **Start new session** needs the right to present. **Erase results** and the retention purge also delete the session history.
@@ -747,13 +805,14 @@ All of the above runs locally on your server with deterministic heuristics. No t
 
 ## AI assistant (optional)
 
-Administrators can connect Plenum to an AI model ([CONFIG](CONFIG.md#ai)): a local model (Ollama, llama.cpp, vLLM), an EU-hosted API, or an explicitly configured commercial API. **It is off by default.** When it is on, three buttons appear; when it is off they are not shown and everything above works as before.
+Administrators can connect Plenum to an AI model ([CONFIG](CONFIG.md#ai)): a local model (Ollama, llama.cpp, vLLM), an EU-hosted API, or an explicitly configured commercial API. **It is off by default.** When it is on, these buttons appear; when it is off they are not shown and everything above works as before.
 
 | Where | Button | What it does |
 |---|---|---|
 | Dashboard → **Slides → questions** | **Suggest with AI** | Drafts 3–12 varied questions (multiple choice, word cloud, open text, scale, ranking, quiz) from the slides, speaker notes or outline, in the chosen language. Every draft is validated like a hand-made slide; invalid ones are dropped. Each generated slide gets the speaker note "Suggested by AI — review before presenting." The optional Q&A and rating slides are added as usual. Pictures and content slides are only produced by **Suggest questions**. |
 | Results page and presenter console → **AI assistant** | **Summarise answers** | Groups open-text answers, word-cloud words, free-text form answers and visible Q&A questions into up to 8 themes, each with a short summary, a count and up to 3 quotes. Quotes are checked against the actual answers: anything the model did not copy word for word is dropped. |
 | Results page and presenter console → **AI assistant** | **Suggest follow-up questions** | Suggests up to 5 next questions from the results so far (vote counts, averages, words and answers), each with a one-line rationale. |
+| Presenter console → **Ask follow-up** | **Suggest** | Suggests open-text and multiple choice follow-ups to the current question from its results (and the visible Q&A questions if you tick it). A suggestion only fills in the dialog; you review it and insert it yourself ([Ask a follow-up](#ask-a-follow-up)). |
 
 Every result is labelled **AI-generated** together with where it was processed (the provider's *residency*, for example `local` or `EU`). If AI is not available (switched off, the presentation opted out, the hourly limit reached, a timeout, an unusable answer) you get the built-in result instead, with a short explanation.
 
@@ -801,6 +860,10 @@ The first non-empty row is a header that names the columns. Column names are cas
 | `partial_credit` | | Order and matching quizzes: `yes` gives points for partly correct answers |
 | `fuzzy` | `typo_tolerance` | Type-the-answer and graded quizzes: `yes` accepts small typos |
 | `dont_know` | `don't_know` | Yes/No: `yes` adds *Don't know* |
+| `tags` | `tag` | [Catalogue](#content-catalogue) import: tags separated by `\|`, `;` or `,` |
+| `difficulty` | `level` | Catalogue import: `1`–`5`, or *easy*, *medium*, *hard* (also in Swedish, Norwegian, Danish and Finnish) |
+| `topic` | `subject` | Catalogue import: the topic |
+| `objective` | `learning_objective`, `goal` | Catalogue import: the learning objective |
 
 **New types in CSV.** Use these `type` values (other spellings in brackets):
 
@@ -952,6 +1015,81 @@ Besides the built-in templates, your organisation can share its own. Open **Temp
 ![The Templates dialog on the Organisation tab: a search box, category and language filters, and four template cards with generated previews (Open day visitor survey marked Featured, Friday quiz, Team retrospective and Course feedback), each with category, language, number of slides, theme, publisher, and Feature or Remove from featured and Unpublish buttons.](screenshots/usage/templates-organisation.png)
 
 *The organisation template gallery. Administrators see Feature and Unpublish on every card.*
+
+The gallery shows the organisation's approved templates from the [content catalogue](#content-catalogue); the Organisation tab links to the catalogue for review, versions and the other kinds of items.
+
+---
+
+## Content catalogue
+
+The content catalogue keeps questions, slides, quiz sets and templates that you and your colleagues reuse. Open **Catalogue** in the top navigation or the **Content catalogue** tile on the dashboard. In the editor, **From catalogue** in the slide list inserts items, and **Save to catalogue** under each slide saves it.
+
+* **Kinds:** a *question* is one interactive slide (any question or quiz type), a *slide* is any single slide (content slides too), a *quiz set* is up to 50 quiz questions, and a *template* is a whole presentation. Organisation templates (above) are templates in the catalogue: what the gallery shows is the catalogue's approved organisation templates.
+* **Who sees an item (scope):**
+  * *Only me* (personal): your own items. Anyone who may create presentations can save personal items.
+  * *A unit*: shared with a unit and its sub-units. Unit admins publish to the units they administer, and global administrators to any unit.
+  * *The organisation*: shared with everyone signed in. People with the `template.publish` permission (administrators by default) publish here.
+
+  The server checks the scope on every request: people who may not see an item get *not found*, and people who may see but not change it get *forbidden*.
+* **Search and filters:** the search box looks in titles, option texts, explanations, descriptions, tags, topics and learning objectives (word prefixes match, so *capi* finds *capital*). Filter by kind, slide type, language, difficulty (1–5), status, scope, tags and *only mine*, and sort by relevance, recently changed, most used or title. Results are paged, 20 at a time.
+* **Preview and multi-select:** in the editor's panel, choose an item to preview its content (option texts with the correct ones marked, accepted answers and explanations), tick several items and press **Insert … after slide N**. The slides are copies with their own ids; editing them does not change the catalogue.
+* **Saving:** **Save to catalogue** saves the current slide as a question (or as a slide), **Save quiz set** saves the quiz questions you tick, and **Save as template in the catalogue** (in *Settings*) saves the whole presentation. Add a title, description, tags, difficulty, topic and learning objective, and choose the scope. Items start as drafts; tick *Submit for review now* to send them for review at once.
+
+### Review and versions
+
+Every item has numbered versions. The latest version moves through *draft → review → approved*, and an item can be *retired* at any time.
+
+```mermaid
+stateDiagram-v2
+  accTitle: Review flow of a catalogue item
+  accDescr: A new item starts as a draft. The author submits it for review. A reviewer approves it, or sends it back to draft with a note. The author can withdraw it from review back to draft. Editing an approved item creates a new draft version while the approved version stays in use. Any status can be retired, which hides the item from people who only use it.
+  [*] --> Draft: save to catalogue
+  Draft --> Review: submit
+  Review --> Draft: withdraw, or send back with a note
+  Review --> Approved: approve (logged)
+  Approved --> Draft: edit (new version)
+  Draft --> Retired: retire
+  Review --> Retired: retire
+  Approved --> Retired: retire
+  Retired --> [*]
+```
+
+* **Reviewers** have the `catalogue.review` permission (administrators by default; grant it to other roles with `rbac.grants`, see [CONFIG.md](CONFIG.md#rbac)). Unit admins also review the items of their units. Sending a version back needs a note that says what to change. Approvals and every other status change are written to the audit log; an approval of one's own item is marked as such.
+* **New versions:** editing the content of an approved item creates a new draft version. Presentations and people who only use the item keep getting the approved version until the new one is approved. Metadata (title, tags, scope …) is not versioned.
+* **Who sees what:** the people who manage an item (the owner of a personal item, unit admins for unit items, publishers of their own organisation items, administrators with `template.manage` for all organisation items) see every version; reviewers see items in review. Everyone else sees only the latest approved version of items shared with them, and nothing once an item is retired.
+* **Only approved items:** an administrator can turn on **Only approved items can be inserted into presentations** on the Catalogue page. Then nobody, not even the author of a draft, can insert or draw an unapproved item. The change is logged.
+
+### Provenance and updates
+
+Slides inserted from the catalogue remember the item and the version they came from (shown under the slide in the editor). When a newer version of the item is approved, the editor shows **Newer catalogue versions** with an **Update** button per slide: the slide is replaced in place, keeping its id, so earlier results stay with it.
+
+### Question statistics
+
+Open an item on the Catalogue page and press **Show statistics** (pick the question of a quiz set first). The numbers aggregate every presentation that used the item (the most recent 200 uses) and contain no names or individual answers:
+
+* times used and number of answers;
+* for quizzes, the share of correct answers and the average time to answer (measured by the server);
+* the distribution of answers over the options, with the correct options marked;
+* the **discrimination index**: the share correct among the top 27 % of the quiz's scorers minus that among the bottom 27 % (from −1 to 1; only presentations with at least 10 quiz participants count, and both groups must reach the privacy minimum);
+* flags: *too easy* (more than 90 % correct), *too hard* (fewer than 30 % correct), *possibly ambiguous* (the top scorers prefer a wrong option), *low discrimination* (index below 0.2).
+
+With fewer than 30 answers a *small sample* warning is shown. When fewer people answered than the privacy minimum (`privacy.min_group_size`), only the counts are shown. Results that have been deleted or expired under the retention rules are not counted, and deleting a presentation removes its uses.
+
+### Random questions and shuffling
+
+* **Random questions:** in the editor's *Settings*, **Random questions** draws questions from the catalogue for every session: from one quiz set, or from question items with given tags and difficulty (optionally only quiz questions). When a session starts, the server draws the number of questions you chose, puts them into the presentation where the previous draw was (or at the start), and records the draw with the session, so the questions stay the same for that session and results and exports refer to the questions that were asked. The same catalogue question always gets the same slide id, so results of different sessions line up. Questions from an earlier draw that were not drawn again are hidden, not deleted. The draw uses only what the person starting the session may use (only approved items when the organisation requires it). If nothing matches, the session starts anyway and the failed draw is logged.
+* **Shuffled question order:** in a self-paced presentation, **Shuffle the question order for each participant** gives every participant their own order of the questions; content slides stay where they are. The order is derived from the participant's id, so it survives a reload. It is not available together with skip logic, which depends on the order.
+* **Shuffled options** (per question, see [Quiz](#quiz)) give each participant their own option order; answers are always stored with the original option ids.
+
+### Import and export
+
+* **Export:** tick items on the Catalogue page and press **Export** (YAML, or JSON), or use the YAML link of one item. A catalogue file has `format: plenum-catalogue` and a list of items with their metadata and slides.
+* **Import:** **Import** on the Catalogue page reads a catalogue file, or any presentation document (each slide becomes one item), or a CSV question file (the columns of [Importing questions](#csv-columns), plus `tags`, `difficulty`, `topic` and `objective`). Imported items are drafts in the scope you choose; you need the right to publish to that scope. Up to 500 items per file; rows that fail are listed and skipped.
+
+```csv
+type,title,options,correct,explanation,tags,difficulty,topic,objective
+quiz,Capital of Norway?,Oslo | Bergen,Oslo,Oslo has been the capital since 1814.,geography; capitals,easy,Geography,Name the Nordic capitals
+```
 
 ---
 
@@ -1140,6 +1278,14 @@ For organisations with many schools or departments, administrators can delegate 
 ![The Units tab: a tree with Harbour Valley (example municipality), North District expanded with Birch Hill School and Oak Lane School, and South District. North District is selected; the panel on the right shows its name, parent unit, Save and Delete unit buttons, a New sub-unit field, the unit admin Kim Principal and the unit's presentations (read only).](screenshots/usage/admin-units.png)
 
 *The unit tree with a selected unit and its unit admin.*
+
+### Usage dashboard
+
+**Admin → Usage** shows how much Plenum is used: the number of **sessions** (runs of presentations), **participants** who joined and **active presenters** (people who started at least one session) per unit and per day, week or month, with a column chart, a table per period, a table per unit and a detailed table per unit and period. Pick the dates (at most two years), the interval and a unit (the unit includes all units below it).
+
+* Global administrators see every unit, including presentations whose owner has no unit (*No unit*). **Unit admins** see only their own units.
+* Only totals are shown: no names, presentations or answers. Participants are counted per presentation they joined, so someone joining two presentations counts twice, and only for as long as results are kept (`privacy.retention_days`, retention per presentation).
+* **Download CSV** or **Download Excel** exports the same figures; each export is audited (`admin.usage_export`) with the date range and scope.
 
 ### Exam mode (participant sign-in)
 

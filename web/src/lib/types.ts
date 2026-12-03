@@ -150,6 +150,8 @@ export interface Slide {
   /** Matching quizzes on phones: the right-hand items with opaque ids. */
   right?: Option[];
   cloud_layout?: CloudLayout;
+  /** Content catalogue provenance. */
+  source?: SlideSource;
 }
 
 /** Target that ends a self-paced survey (internal/model/branching.go). */
@@ -232,12 +234,18 @@ export interface Settings {
   projector_scale?: number;
   /** Keep this presentation's answers away from AI features. */
   ai_opt_out?: boolean;
+  /** Smallest group a breakdown shows on its own; can only raise the organisation's minimum (0: use it). */
+  breakdown_min_group?: number;
   /** Exam mode: "sso" requires participant sign-in ("open"/absent: no login). */
   participant_access?: 'open' | 'sso' | '';
   access_domains?: string[];
   access_groups?: string[];
   /** Answer receipts wait until the answer is stored (binding votes; implied by exam mode). */
   durable_answers?: boolean;
+  /** Random questions from the content catalogue for every session. */
+  draw?: DrawSettings;
+  /** Self-paced: each participant gets the questions in their own order. */
+  shuffle_questions?: boolean;
 }
 
 export interface Presentation {
@@ -588,6 +596,8 @@ export interface PresenterFrame {
   /** Q&A labels of the presentation (moderators). */
   labels?: LabelView[];
   video?: VideoView;
+  /** A snapshot the presenter chose to show over the current slide on the big screen. */
+  overlay?: { kind: 'breakdown'; slide: number; data: unknown };
 }
 
 export type Frame = ParticipantFrame | PresenterFrame | { type: 'ping' } | { type: 'error' };
@@ -911,4 +921,149 @@ export interface ParticipantAccessInfo {
   groups_required: boolean;
   signed_in: boolean;
   privacy_url?: string;
+}
+
+// ---------- content catalogue (internal/store/catalogue.go) ----------
+
+/** Where a slide came from in the content catalogue. */
+export interface SlideSource {
+  item: string;
+  version: number;
+  index?: number;
+  /** Added by the random draw at session start. */
+  draw?: boolean;
+}
+
+/** Random questions from the catalogue, drawn for every new session. */
+export interface DrawSettings {
+  enabled: boolean;
+  source?: string;
+  tags?: string[];
+  difficulty?: number;
+  quiz_only?: boolean;
+  count: number;
+}
+
+export type CatalogueKind = 'question' | 'slide' | 'quiz' | 'template';
+export type CatalogueStatus = 'draft' | 'review' | 'approved' | 'retired';
+export type CatalogueScope = 'personal' | 'unit' | 'org';
+
+export interface CatalogueItem {
+  id: string;
+  kind: CatalogueKind;
+  scope: CatalogueScope;
+  unit_id: string;
+  owner_id: string;
+  owner_name: string;
+  status: CatalogueStatus;
+  version: number;
+  approved_version: number;
+  title: string;
+  description: string;
+  slide_type: string;
+  quiz_kind: string;
+  language: string;
+  category: string;
+  topic: string;
+  objective: string;
+  difficulty: number;
+  tags: string[];
+  featured: boolean;
+  uses: number;
+  slides: number;
+  created_at: number;
+  updated_at: number;
+  mine: boolean;
+  can_manage: boolean;
+  can_review: boolean;
+  can_use: boolean;
+  visible_version: number;
+}
+
+export interface CatalogueList {
+  items: CatalogueItem[];
+  total: number;
+  limit: number;
+  offset: number;
+  approved_only: boolean;
+  kinds: CatalogueKind[];
+  statuses: CatalogueStatus[];
+  scopes: CatalogueScope[];
+  slide_types: SlideType[];
+  quiz_kinds: string[];
+  languages: string[];
+  categories: string[];
+  can: { publish_org: boolean; review: boolean; units: Unit[]; settings: boolean };
+}
+
+export interface CatalogueDoc {
+  title: string;
+  settings: Settings;
+  slides: Slide[];
+}
+
+export interface CatalogueVersion {
+  version: number;
+  status: CatalogueStatus;
+  note: string;
+  created_by: string;
+  created_at: number;
+  reviewed_by: string;
+  reviewed_at: number;
+  created_by_name: string;
+  reviewed_by_name: string;
+}
+
+export interface CatalogueDetail {
+  item: CatalogueItem;
+  doc?: CatalogueDoc;
+  versions: CatalogueVersion[];
+  unit_name?: string;
+}
+
+export interface CatalogueOptionStat {
+  id: string;
+  label: string;
+  count: number;
+  share: number;
+  correct?: boolean;
+  upper: number;
+}
+
+export interface CatalogueStats {
+  uses: number;
+  responses: number;
+  correct_share?: number;
+  avg_time_ms?: number;
+  discrimination?: number;
+  upper_share?: number;
+  lower_share?: number;
+  options: CatalogueOptionStat[];
+  flags: string[];
+  suppressed?: boolean;
+  min_responses: number;
+}
+
+export interface CatalogueUpdate {
+  slide_id: string;
+  item_id: string;
+  title: string;
+  index: number;
+  version: number;
+  approved_version: number;
+}
+
+export interface DrawnItem {
+  item_id: string;
+  version: number;
+  index: number;
+  slide_id: string;
+  title: string;
+}
+
+export interface CatalogueDraw {
+  id: string;
+  run_id: string;
+  items: DrawnItem[];
+  created_at: number;
 }

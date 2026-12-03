@@ -183,6 +183,9 @@ type Slide struct {
 	// CloudLayout (word clouds and fill in the blanks) is "horizontal",
 	// "mixed" (default, stored as "") or "vertical".
 	CloudLayout string `json:"cloud_layout,omitempty" yaml:"cloud_layout,omitempty"`
+	// Source records the content catalogue item (and version) the slide
+	// was inserted from (see catalogue.go).
+	Source *SlideSource `json:"source,omitempty" yaml:"source,omitempty"`
 }
 
 // Settings controls presentation behaviour and look.
@@ -231,7 +234,19 @@ type Settings struct {
 	ParticipantAccess string   `json:"participant_access,omitempty" yaml:"participant_access,omitempty"`
 	AccessDomains     []string `json:"access_domains,omitempty" yaml:"access_domains,omitempty"`
 	AccessGroups      []string `json:"access_groups,omitempty" yaml:"access_groups,omitempty"`
+	// Draw adds questions drawn at random from the content catalogue to
+	// every new session; ShuffleQuestions gives each participant their
+	// own question order in self-paced mode (see catalogue.go).
+	Draw             *Draw `json:"draw,omitempty" yaml:"draw,omitempty"`
+	ShuffleQuestions bool  `json:"shuffle_questions,omitempty" yaml:"shuffle_questions,omitempty"`
+	// BreakdownMinGroup raises the minimum group size of "Break down
+	// by…" tables for this presentation (0: the organisation minimum,
+	// which it can never lower).
+	BreakdownMinGroup int `json:"breakdown_min_group,omitempty" yaml:"breakdown_min_group,omitempty"`
 }
+
+// MaxBreakdownMinGroup bounds Settings.BreakdownMinGroup.
+const MaxBreakdownMinGroup = 1000
 
 // Presentation is an editable deck of slides.
 type Presentation struct {
@@ -425,6 +440,12 @@ func NormalizeSettings(s *Settings) error {
 	if err := normalizeQAWindow(s); err != nil {
 		return err
 	}
+	if err := normalizeDraw(s); err != nil {
+		return err
+	}
+	if s.BreakdownMinGroup < 0 || s.BreakdownMinGroup > MaxBreakdownMinGroup {
+		return verr("settings.breakdown_min_group", "must be between 0 and %d", MaxBreakdownMinGroup)
+	}
 	return normalizeAccess(s)
 }
 
@@ -493,6 +514,9 @@ func normalizeSlide(s *Slide, index int, lang string) error {
 		return verr(f("chart"), "unknown chart %q", s.Chart)
 	}
 	s.Layout = textutil.Line(s.Layout, 32)
+	if err := normalizeSource(s, f); err != nil {
+		return err
+	}
 	var err error
 	switch s.Type {
 	case MultipleChoice:
@@ -664,6 +688,10 @@ type Answer struct {
 	// Grade is set by the server on graded free-text quiz answers (auto
 	// accepted or graded by the presenter); clients cannot send it.
 	Grade *Grade `json:"grade,omitempty"`
+	// Elapsed is set by the server on quiz answers: milliseconds from the
+	// start of the question to the answer (catalogue statistics). Clients
+	// cannot send it.
+	Elapsed int64 `json:"elapsed_ms,omitempty"`
 }
 
 func optionSet(opts []Option) map[string]bool {

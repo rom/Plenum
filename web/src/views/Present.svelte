@@ -6,7 +6,10 @@
   import { clampScale, stepScale, SCALE_MAX, SCALE_MIN } from '../lib/projector';
   import { isInteractive, typeIcon } from '../lib/slides';
   import { visibleStep } from '../lib/timer';
-  import type { Presentation } from '../lib/types';
+  import type { PresPermissions, Presentation } from '../lib/types';
+  import { aiStatus } from '../lib/ai';
+  import { consolePath, resultMessage, sendFollowUp, type FollowUpResult } from '../lib/followup';
+  import FollowUpDialog from '../components/FollowUpDialog.svelte';
   import { app, errorText, toast, uiTheme } from '../state/app.svelte';
   import { t, lang } from '../state/i18n.svelte';
   import { presenterLive } from '../state/presenter.svelte';
@@ -17,6 +20,7 @@
   import TextThemes from '../components/TextThemes.svelte';
   import MergedWords from '../components/MergedWords.svelte';
   import AIInsights from '../components/AIInsights.svelte';
+  import Breakdown from '../components/Breakdown.svelte';
   import Modal from '../components/Modal.svelte';
   import EmbedDialog from '../components/EmbedDialog.svelte';
   import Icon from '../components/Icon.svelte';
@@ -168,6 +172,30 @@
   }
   const expiresText = $derived(remote ? new Intl.DateTimeFormat(lang(), { dateStyle: 'medium', timeStyle: 'short' }).format(remote.expires_at) : '');
 
+  // "Ask follow-up": insert a question after the current slide without the
+  // editor. Offered to people who may edit the presentation and present it.
+  let perms = $state<PresPermissions | null>(null);
+  api.get<PresPermissions>(`/api/v1/presentations/${id}/permissions`).then((p) => (perms = p)).catch(() => {});
+  let aiOn = $state(false);
+  aiStatus(api).then((s) => (aiOn = s.enabled));
+  const canFollowUp = $derived(!!perms?.actions.write && !!perms?.actions.present);
+  let fuOpen = $state(false);
+  const fuCurrent = $derived(slide && st ? { id: slide.id, index: st.slide_index, title: slide.title } : null);
+  function followUpDone(r: FollowUpResult) {
+    if (r.presentation) pres = r.presentation;
+    const m = resultMessage(r);
+    // toast() also announces it (aria-live).
+    toast(t(m.key, m.params), r.anchor === 'missing' || (r.replayed && r.index < 0) ? 'error' : 'ok');
+  }
+  // The slide list follows structural changes made elsewhere (an editor, or
+  // a follow-up inserted from the phone remote).
+  $effect(() => {
+    const n = f?.slide_count;
+    if (n !== undefined && pres && n !== pres.slides.length) {
+      api.get<Presentation>('/api/v1/presentations/' + id).then((p) => (pres = p)).catch(() => {});
+    }
+  });
+
   // People questions can be assigned to (names for the Q&A panel).
   let people = $state<Person[]>([]);
   api.get<Person[]>(`/api/v1/presentations/${id}/qa/assignees`).then((p) => (people = p)).catch(() => {});
@@ -283,6 +311,9 @@
               {/if}
             </div>
           {/if}
+          {#if canFollowUp}
+            <button class="btn" onclick={() => (fuOpen = true)}><Icon name="plus" />{t('followup.ask')}</button>
+          {/if}
           <span class="spacer"></span>
           <span class="resp">{t('present.responses', { count: respondents })}</span>
           <button class="btn big primary" disabled={!canNext} onclick={() => act('next')}>{t('present.next')}<Icon name="chevron-right" /></button>
@@ -322,6 +353,7 @@
           {#if slide?.notes}<p class="notes-text">{slide.notes}</p>{:else}<p class="muted">{t('present.noNotes')}</p>{/if}
         </section>
         <AIInsights {id} optOut={!!pres?.settings.ai_opt_out} />
+        <Breakdown {id} compact onScreen={f.overlay?.kind === 'breakdown'} />
         <nav class="card strip" aria-label={t('a11y.slideList')}>
           <h2>{t('editor.slides')}</h2>
           <ol>
@@ -397,6 +429,16 @@
     </div>
   {/if}
 </Modal>
+
+{#if canFollowUp}
+  <FollowUpDialog
+    bind:open={fuOpen}
+    current={fuCurrent}
+    ai={aiOn ? { presId: id, optOut: !!pres?.settings.ai_opt_out } : null}
+    send={(body) => sendFollowUp(api, consolePath(id), body)}
+    oninserted={followUpDone}
+  />
+{/if}
 
 <EmbedDialog bind:open={embedOpen} {id} title={f?.title ?? pres?.title ?? ''} />
 

@@ -33,7 +33,7 @@ const maxRefLen = 200
 // "stop" records the end time, and "reset_all" closes the current session
 // and, while presenting, opens the next one at once. Failures are logged;
 // they never block the presenter.
-func (s *Server) trackRun(ctx context.Context, p *model.Presentation, sess *live.Session, action string) {
+func (s *Server) trackRun(ctx context.Context, r *http.Request, p *model.Presentation, sess *live.Session, action string) {
 	if action != "start" && action != "stop" && action != "reset_all" {
 		return
 	}
@@ -50,11 +50,13 @@ func (s *Server) trackRun(ctx context.Context, p *model.Presentation, sess *live
 	if len(list) > 0 {
 		last = &list[len(list)-1]
 	}
+	var created *store.RunSession
 	switch action {
 	case "start":
 		switch {
 		case last == nil || last.Closed:
-			err = s.store.CreateRunSession(ctx, &store.RunSession{PresentationID: p.ID, StartedAt: now})
+			created = &store.RunSession{PresentationID: p.ID, StartedAt: now}
+			err = s.store.CreateRunSession(ctx, created)
 		case last.EndedAt != 0:
 			last.EndedAt = 0
 			err = s.store.UpdateRunSession(ctx, last)
@@ -67,11 +69,17 @@ func (s *Server) trackRun(ctx context.Context, p *model.Presentation, sess *live
 	case "reset_all":
 		err = s.closeRun(ctx, last, now)
 		if err == nil && sess.State().Active {
-			err = s.store.CreateRunSession(ctx, &store.RunSession{PresentationID: p.ID, StartedAt: now})
+			created = &store.RunSession{PresentationID: p.ID, StartedAt: now}
+			err = s.store.CreateRunSession(ctx, created)
 		}
 	}
 	if err != nil {
 		s.log.Error("session tracking failed", "presentation", p.ID, "action", action, "err", err)
+		return
+	}
+	if created != nil && p.Settings.Draw != nil && p.Settings.Draw.Enabled {
+		// A new session draws its random catalogue questions.
+		s.drawForRun(ctx, r, p, created.ID)
 	}
 }
 
@@ -90,11 +98,27 @@ func (s *Server) closeRun(ctx context.Context, last *store.RunSession, now int64
 // answers but no session yet (answers given before sessions were tracked,
 // or after its results were erased while presenting) gets one.
 func (s *Server) analyticsIndex(ctx context.Context, p *model.Presentation) (*analytics.Index, error) {
+	ix, _, err := s.analyticsData(ctx, p)
+	return ix, err
+}
+
+// analyticsData is analyticsIndex that also returns the loaded results.
+func (s *Server) analyticsData(ctx context.Context, p *model.Presentation) (*analytics.Index, *store.Results, error) {
 	s.live.Flush()
 	res, err := s.store.LoadResults(ctx, p.ID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
+	list, err := s.runSessions(ctx, p, res)
+	if err != nil {
+		return nil, nil, err
+	}
+	return analytics.NewIndex(p, list, res, s.cfg.Privacy.MinGroupSize), res, nil
+}
+
+// runSessions lists the sessions of p, creating the first one when there
+// are answers in res but no session yet.
+func (s *Server) runSessions(ctx context.Context, p *model.Presentation, res *store.Results) ([]store.RunSession, error) {
 	runMu.Lock()
 	defer runMu.Unlock()
 	list, err := s.store.ListRunSessions(ctx, p.ID)
@@ -124,7 +148,7 @@ func (s *Server) analyticsIndex(ctx context.Context, p *model.Presentation) (*an
 		}
 		list = []store.RunSession{rs}
 	}
-	return analytics.NewIndex(p, list, res, s.cfg.Privacy.MinGroupSize), nil
+	return list, nil
 }
 
 type analyticsQuestion struct {
@@ -324,6 +348,9 @@ func (s *Server) handleNewRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.audit(ctx, r, "", "analytics.session_start", "presentation", p.ID, "success", map[string]any{"session": rs.ID, "seq": rs.Seq})
+	if p.Settings.Draw != nil && p.Settings.Draw.Enabled {
+		s.drawForRun(ctx, r, p, rs.ID)
+	}
 	writeJSON(w, http.StatusCreated, rs)
 }
 
