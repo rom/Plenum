@@ -172,7 +172,7 @@ func TestParticipantSSO_Flow(t *testing.T) {
 // assertNoPII scans every table for the given strings.
 func assertNoPII(t *testing.T, e *env, needles ...string) {
 	t.Helper()
-	db, err := sql.Open("sqlite", "file:"+e.db)
+	db, err := sql.Open("sqlite", "file:"+e.db+"?_pragma=busy_timeout(5000)")
 	if err != nil {
 		t.Fatal(err)
 	}

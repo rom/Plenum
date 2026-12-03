@@ -114,6 +114,7 @@ Create a presentation (it starts with a question ready to edit) and click **Pres
 | [SECURITY.md](docs/SECURITY.md) | Hardening, authentication, RBAC, privacy and GDPR |
 | [THREATMODEL.md](docs/THREATMODEL.md) | STRIDE threat model and abuse cases |
 | [TESTS.md](docs/TESTS.md) | Test strategy, categories, coverage, load testing |
+| [LOADTEST.md](docs/LOADTEST.md) | Cluster load testing: method, measured baselines, the 50 000-participant procedure |
 | [MVP.md](docs/MVP.md) | MVP scope and acceptance criteria |
 | [ROADMAP.md](docs/ROADMAP.md) | What comes next |
 | [INTEGRATIONS.md](docs/INTEGRATIONS.md) | PowerPoint, Google Slides, Teams and Zoom setup |

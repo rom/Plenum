@@ -68,6 +68,7 @@ One template per style theme. Each uses the theme of the same name with its sugg
 | [`caddy/Caddyfile`](caddy/Caddyfile) | Caddy with automatic HTTPS, `flush_interval -1` for SSE |
 | [`kubernetes/plenum.yaml`](kubernetes/plenum.yaml) | Deployment (non-root, read-only rootfs, RuntimeDefault seccomp), Service, Ingress with SSE annotations |
 | [`loadtest/RESULTS.md`](loadtest/RESULTS.md) | Load test results (thousands of simultaneous participants) |
+| [`loadtest/cluster-baseline-2026-12-03/`](loadtest/cluster-baseline-2026-12-03) | Cluster load test baselines (1 and 3 nodes, SSE and WebSocket; see [LOADTEST.md](../docs/LOADTEST.md)) and [`loadtest/cluster-deck.yaml`](loadtest/cluster-deck.yaml) |
 
 All containers run as non-root with all capabilities dropped,
 `no-new-privileges`, and a read-only root file system.

@@ -290,3 +290,55 @@ func TestDerivedID_Determinism(t *testing.T) {
 		t.Fatal("ambiguous")
 	}
 }
+
+func TestManager_LoadedByCode(t *testing.T) {
+	m, s, _, _ := started(t, deck())
+	if m.LoadedByCode("123456") != s || m.LoadedByCode("654321") != nil || s.Archived() {
+		t.Fatal("lookup")
+	}
+	m.Unload(s.ID())
+	if m.LoadedByCode("123456") != nil {
+		t.Fatal("unloaded session still found")
+	}
+	m.mu.Lock()
+	_, stale := m.codes["123456"]
+	m.mu.Unlock()
+	if stale {
+		t.Fatal("stale entry not pruned")
+	}
+	s2, err := m.Get(context.Background(), "pres")
+	if err != nil || m.LoadedByCode("123456") != s2 {
+		t.Fatal(err)
+	}
+	m.Discard("pres")
+	if m.LoadedByCode("123456") != nil {
+		t.Fatal("discarded session still found")
+	}
+}
+
+func TestRespond_ReceiptVersionMatchesFrames(t *testing.T) {
+	_, s, _, _ := started(t, deck())
+	goTo(t, s, "mc")
+	pids := join(t, s, 2)
+	before := s.ParticipantSnapshot().Version
+	rc, err := s.Respond(pids[0], "mc", model.Answer{Choices: []string{"a"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rc.Version <= before {
+		t.Fatalf("receipt version %d not after %d", rc.Version, before)
+	}
+	// The next frame (version >= receipt) holds the answer.
+	if snap := s.ParticipantSnapshot(); snap.Version < rc.Version {
+		t.Fatalf("snapshot version %d < receipt %d", snap.Version, rc.Version)
+	}
+	// A keyed replay reports the current version, never an older one.
+	rc1, _, err := s.RespondKeyed(pids[1], "version-key-aaaaaaa", "mc", model.Answer{Choices: []string{"a"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rc2, rep, err := s.RespondKeyed(pids[1], "version-key-aaaaaaa", "mc", model.Answer{Choices: []string{"a"}})
+	if err != nil || !rep || rc2.Version < rc1.Version {
+		t.Fatal(rc1, rc2, rep, err)
+	}
+}

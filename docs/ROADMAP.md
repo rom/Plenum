@@ -58,7 +58,7 @@ See [MVP.md](MVP.md).
 * ~~Session ownership with a lease per presentation, and NATS or Redis pub/sub fan-out of snapshot frames to edge nodes that hold the SSE and WebSocket connections.~~ **Done:** `cluster:` mode with database leases and fencing, signed Redis or NATS fan-out to relaying nodes, proxying to the owner and graceful hand-over (see [ARCHITECTURE.md](ARCHITECTURE.md#scale-out)).
 * ~~Shared rate limiting in Redis.~~ **Done:** `rate_limit.shared` keeps all token buckets in Redis (atomic Lua script, server time, hashed keys) and falls back to node-local limits while Redis is down (see [ARCHITECTURE.md](ARCHITECTURE.md#shared-rate-limits)).
 * ~~Helm chart. Kubernetes manifests with seccomp and AppArmor annotations matching the in-process sandbox.~~ **Done:** `deploy/helm/plenum` and `deploy/kubernetes` (kustomize base and 3-replica overlay), with a seccomp allow-list generated from the systemd unit and a container AppArmor profile; see [KUBERNETES.md](KUBERNETES.md).
-* Published load test baselines: 50 000 concurrent participants across nodes.
+* Published load test baselines: 50 000 concurrent participants across nodes. *Partly done:* the cluster load test tooling (multi-node, SSE/WebSocket, sharded generators, Kubernetes Job, pass/fail criteria) and a small-scale baseline measured on one 4-vCPU machine are published in [LOADTEST.md](LOADTEST.md); the 50 000-participant run on real infrastructure is still open.
 
 ## v1.0 — Platform
 

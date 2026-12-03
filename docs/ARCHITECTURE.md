@@ -391,6 +391,8 @@ With `cluster.enabled` ([CONFIG.md](CONFIG.md#cluster)), several nodes run behin
 
 **Moves.** On SIGTERM a node drains before shutting down: `/readyz` returns `503`, new loads are refused, every session is saved and the write queue flushed, leases are released, relays are told `gone`, and all streams close **without `bye`** (SSE just ends, WebSocket closes with 1012 "service restart"). Clients reconnect through the load balancer and another node takes the session over at once from the database. After a crash, the lease expires after `lease_ttl`; relays notice the missing heartbeat, close their streams, and the next request takes over. Answers and state changes since the last save (`persist_interval`, the write queue's 500 ms flush) can be lost in a crash, as on a single node.
 
+**Load testing.** [LOADTEST.md](LOADTEST.md) describes the cluster load test (`cmd/plenum-loadtest`, `scripts/loadtest-cluster.sh`, the Kubernetes Job in `deploy/kubernetes/loadtest`), the measured baselines and the 50 000-participant procedure.
+
 **Operations.** `/healthz` is liveness; `/readyz` in cluster mode needs the database and the bus and reports the node id. Metrics: `plenum_cluster_leases`, `_relays`, `_relayed_subscribers`, `_frames_published_total`, `_frames_relayed_total`, `_proxied_requests_total{outcome}`, `_forward_rejected_total`, `_bus_up`, `_bus_publish_errors_total`, `_bus_receive_errors_total`, `_bus_bad_mac_total`, `_lease_renew_errors_total`, `_leases_lost_total`. The admin overview lists the leases of all nodes.
 
 **Limits** (see also [SECURITY.md](SECURITY.md#inter-node-trust)):

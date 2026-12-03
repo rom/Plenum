@@ -99,6 +99,11 @@ func (s *Session) questionID(pid, key string) string {
 func (s *Session) RespondKeyed(pid, key, slideID string, raw model.Answer) (rc *Receipt, replayed bool, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	defer func() {
+		if rc != nil {
+			rc.Version = s.version
+		}
+	}()
 	if key == "" {
 		rc, err = s.respond(pid, slideID, raw, "")
 		return rc, false, err

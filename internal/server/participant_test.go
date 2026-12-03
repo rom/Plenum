@@ -47,6 +47,58 @@ func TestJoin_Negative(t *testing.T) {
 	}
 }
 
+// Regression (cluster load test, docs/LOADTEST.md): every participant POST
+// used to look the join code up in the database, so under load the
+// connection pool, not the CPU, limited answers per second, and lease
+// renewals waited behind it. A loaded session is now found in memory.
+func TestRespond_LoadedSessionSkipsCodeQuery(t *testing.T) {
+	e := newEnv(t)
+	p := e.admin.createPres(quizDeck())
+	e.admin.control(p.ID, live.Control{Action: "start"})
+	a := e.join(p.Code)
+	if r := a.respond("mc", model.Answer{Choices: []string{"a"}}); r.code != 200 {
+		t.Fatalf("%d %s", r.code, r.body)
+	}
+	// Without the presentations table, a code lookup would fail with 500.
+	e.sqlExec("ALTER TABLE presentations RENAME TO presentations_hidden")
+	r := a.respond("mc", model.Answer{Choices: []string{"b"}})
+	react := a.do("POST", "/api/v1/live/"+p.Code+"/react", map[string]string{"emoji": "heart"})
+	e.sqlExec("ALTER TABLE presentations_hidden RENAME TO presentations")
+	if r.code != 200 {
+		t.Fatalf("answer needed the database: %d %s", r.code, r.body)
+	}
+	if react.code >= 500 {
+		t.Fatalf("reaction needed the database: %d %s", react.code, react.body)
+	}
+	// Archiving closes the in-memory path too.
+	cur := *p
+	e.admin.do("GET", "/api/v1/presentations/"+p.ID, nil).json(t, &cur)
+	cur.Archived = true
+	if r := e.admin.do("PUT", "/api/v1/presentations/"+p.ID, &cur); r.code != 200 {
+		t.Fatalf("archive: %d %s", r.code, r.body)
+	}
+	if r := a.respond("mc", model.Answer{Choices: []string{"a"}}); r.code != 404 {
+		t.Fatalf("archived: %d %s", r.code, r.body)
+	}
+	// A deleted presentation is discarded from memory and its code is gone.
+	cur.Archived = false
+	e.admin.do("GET", "/api/v1/presentations/"+p.ID, nil).json(t, &cur)
+	cur.Archived = false
+	e.admin.do("PUT", "/api/v1/presentations/"+p.ID, &cur)
+	if r := a.respond("mc", model.Answer{Choices: []string{"a"}}); r.code != 200 {
+		t.Fatalf("unarchived: %d %s", r.code, r.body)
+	}
+	if r := e.admin.do("DELETE", "/api/v1/presentations/"+p.ID, nil); r.code >= 300 {
+		t.Fatalf("delete: %d %s", r.code, r.body)
+	}
+	if e.srv.live.LoadedByCode(p.Code) != nil {
+		t.Fatal("deleted session still indexed by code")
+	}
+	if r := a.respond("mc", model.Answer{Choices: []string{"a"}}); r.code != 404 {
+		t.Fatalf("deleted: %d %s", r.code, r.body)
+	}
+}
+
 func TestJoin_TokenReuse(t *testing.T) {
 	e := newEnv(t)
 	p := e.admin.createPres(quizDeck())

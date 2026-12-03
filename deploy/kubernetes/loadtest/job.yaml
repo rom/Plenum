@@ -1,0 +1,157 @@
+# Load generator for the 50 000-participant test: an Indexed Job of 10 pods,
+# each running shard $(JOB_COMPLETION_INDEX)/10 (5 000 participants) from its
+# own pod IP. Pod 0 also drives the presenter, reads every Plenum pod's
+# /metrics (through the headless Service) and records the results API
+# tally. Every pod prints its summary as one PLENUM-LOADTEST-JSON line;
+# README.md shows how to collect and merge them.
+#
+# Edit before applying: the image, the ConfigMap values (code, presentation,
+# start time) and, if your release is not called "plenum", the Service names
+# and the client label (<release fullname>-client: "true", which the
+# chart's NetworkPolicy admits).
+apiVersion: v1
+kind: Service
+metadata:
+  name: plenum-headless
+  labels:
+    app.kubernetes.io/part-of: plenum-loadtest
+spec:
+  # One DNS record per ready Plenum pod: -urls/-metrics-urls dns+http://...
+  # address every node directly.
+  clusterIP: None
+  publishNotReadyAddresses: false
+  selector:
+    app.kubernetes.io/name: plenum
+    app.kubernetes.io/instance: plenum
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: plenum-loadtest
+  labels:
+    app.kubernetes.io/part-of: plenum-loadtest
+data:
+  # Join code and presentation id of a fresh, started presentation
+  # (examples/loadtest/cluster-deck.yaml).
+  CODE: "123456"
+  PRESENTATION: "replace-with-presentation-id"
+  # Presenter account that owns the presentation (password in the Secret).
+  ADMIN_EMAIL: "loadtest@example.org"
+  # Where participants connect. Through the Ingress (realistic: TLS, the
+  # controller's timeouts and buffering) ...
+  URLS: "https://plenum.example.org"
+  # ... or straight to every pod, which also gives per-pod client figures:
+  # URLS: "dns+http://plenum-headless:8080"
+  METRICS_URLS: "dns+http://plenum-headless:8080"
+  # Every shard starts at this moment (RFC 3339 or Unix seconds), so pods
+  # scheduled seconds apart still run together. Set it a few minutes ahead.
+  START_AT: "2027-01-15T10:00:00Z"
+  TRANSPORT: "mixed"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: plenum-loadtest
+  labels:
+    app.kubernetes.io/part-of: plenum-loadtest
+type: Opaque
+stringData:
+  PLENUM_PASSWORD: "replace-me"
+  # metrics.token of the release, if set (secrets.metricsToken).
+  PLENUM_METRICS_TOKEN: ""
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: plenum-loadtest
+  labels:
+    app.kubernetes.io/part-of: plenum-loadtest
+spec:
+  completionMode: Indexed
+  completions: 10
+  parallelism: 10
+  # Never retried: a rerun would not be the same experiment. Shards exit
+  # 0 unless they cannot run at all; the verdict comes from the merge.
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/part-of: plenum-loadtest
+        # Admitted by the chart's NetworkPolicy (<release fullname>-client).
+        plenum-client: "true"
+    spec:
+      restartPolicy: Never
+      # One generator per node, away from the Plenum pods: generators
+      # never compete with each other or with Plenum for CPU.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  app.kubernetes.io/part-of: plenum-loadtest
+              topologyKey: kubernetes.io/hostname
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: plenum
+                topologyKey: kubernetes.io/hostname
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+        sysctls:
+          # 5 000 long-lived connections per pod plus API requests: use
+          # the whole ephemeral port range (a namespaced "safe" sysctl).
+          - name: net.ipv4.ip_local_port_range
+            value: "1024 65000"
+      containers:
+        - name: loadtest
+          image: ghcr.io/rom/plenum-loadtest:latest
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: plenum-loadtest
+            - secretRef:
+                name: plenum-loadtest
+          args:
+            - -urls=$(URLS)
+            - -metrics-urls=$(METRICS_URLS)
+            - -code=$(CODE)
+            - -participants=50000
+            # env: the index comes from JOB_COMPLETION_INDEX.
+            - -shard=env/10
+            - -start-at=$(START_AT)
+            - -transport=$(TRANSPORT)
+            - -join-node=random
+            - -vote-node=random
+            - -ramp=120s
+            - -duration=600s
+            - -advance=8s
+            - -vote-delay=3s
+            - -admin-email=$(ADMIN_EMAIL)
+            - -presentation=$(PRESENTATION)
+            # Pod 0 reads the final tally: wait for shards that started a
+            # little late and for the write queues.
+            - -settle=30s
+            - -json-stdout
+            - "-label=50k: 5 Plenum pods, 10 generator pods x 5000"
+          resources:
+            requests:
+              cpu: "2"
+              memory: 2Gi
+            limits:
+              memory: 3Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]

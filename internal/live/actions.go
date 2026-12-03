@@ -82,6 +82,9 @@ type Receipt struct {
 	// Next is the slide the server sends the participant to after this
 	// answer in a self-paced survey (model.EndSurvey at the end).
 	Next string `json:"next,omitempty"`
+	// Version is the session version once the answer is applied: the
+	// first realtime frame whose version is at least this one includes it.
+	Version uint64 `json:"version"`
 }
 
 // Respond records an answer from participant pid.
