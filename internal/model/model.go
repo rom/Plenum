@@ -224,7 +224,14 @@ type Settings struct {
 	ParticipantAccess string   `json:"participant_access,omitempty" yaml:"participant_access,omitempty"`
 	AccessDomains     []string `json:"access_domains,omitempty" yaml:"access_domains,omitempty"`
 	AccessGroups      []string `json:"access_groups,omitempty" yaml:"access_groups,omitempty"`
+	// BreakdownMinGroup raises the minimum group size of "Break down
+	// by…" tables for this presentation (0: the organisation minimum,
+	// which it can never lower).
+	BreakdownMinGroup int `json:"breakdown_min_group,omitempty" yaml:"breakdown_min_group,omitempty"`
 }
+
+// MaxBreakdownMinGroup bounds Settings.BreakdownMinGroup.
+const MaxBreakdownMinGroup = 1000
 
 // Presentation is an editable deck of slides.
 type Presentation struct {
@@ -414,6 +421,9 @@ func NormalizeSettings(s *Settings) error {
 	}
 	if s.ProjectorScale < ProjectorScaleMin || s.ProjectorScale > ProjectorScaleMax {
 		return verr("settings.projector_scale", "must be between %d and %d", ProjectorScaleMin, ProjectorScaleMax)
+	}
+	if s.BreakdownMinGroup < 0 || s.BreakdownMinGroup > MaxBreakdownMinGroup {
+		return verr("settings.breakdown_min_group", "must be between 0 and %d", MaxBreakdownMinGroup)
 	}
 	return normalizeAccess(s)
 }

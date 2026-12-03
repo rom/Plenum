@@ -252,4 +252,6 @@ var migrations = [][]string{
 	leasesMigration,
 	// Durable answer receipts: idempotency keys of stored answers.
 	answerKeysMigration,
+	// Saved report definitions and usage indexes (migration 11).
+	reportsMigration,
 }

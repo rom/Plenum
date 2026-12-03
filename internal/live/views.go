@@ -232,6 +232,9 @@ type PresenterFrame struct {
 	HiddenSlides []int `json:"hidden_slides,omitempty"`
 	// Video is the big screen's playback of the current slide's video.
 	Video *VideoView `json:"video,omitempty"`
+	// Overlay is an aggregate the presenter explicitly shows on the big
+	// screen over the current slide (a breakdown).
+	Overlay *Overlay `json:"overlay,omitempty"`
 }
 
 // MaxQuestionsInFeed bounds Q&A items sent to participants.
@@ -342,6 +345,7 @@ func (s *Session) presenterFrame() *PresenterFrame {
 		}
 	}
 	f.HiddenSlides = s.hiddenIndexes()
+	f.Overlay = s.overlayView()
 	if len(s.reactions) > 0 {
 		f.Reactions = make(map[string]int, len(s.reactions))
 		for k, v := range s.reactions {

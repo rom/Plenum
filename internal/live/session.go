@@ -172,6 +172,9 @@ type Session struct {
 	discarded    bool
 	idem         idemCache
 	teamSize     map[string]int
+	// overlay is an aggregate the presenter put on the big screen (see
+	// overlay.go); never persisted.
+	overlay *Overlay
 
 	// Cluster mode (see cluster.go). leaseUntil is the local fencing
 	// deadline (Unix ns): no state is persisted and no request served
