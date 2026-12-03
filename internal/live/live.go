@@ -262,6 +262,9 @@ func (m *Manager) discard(presentationID string, forward bool) {
 	m.mu.Unlock()
 	if s == nil {
 		if m.cl != nil && forward {
+			// This node knows the presentation is gone: end its own relay
+			// now rather than waiting for the owner's message on the bus.
+			m.cl.endRelay(presentationID)
 			m.cl.forwardDiscard(presentationID)
 		}
 		return
