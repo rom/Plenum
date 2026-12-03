@@ -163,13 +163,14 @@ func (s *Store) DeletePresentation(ctx context.Context, id string) error {
 }
 
 // DeleteResults removes all participant data of a presentation (responses,
-// text entries, Q&A, participants) — used for "erase results" and GDPR.
+// text entries, Q&A, participants) and its session history — used for
+// "erase results" and GDPR.
 func (s *Store) DeleteResults(ctx context.Context, id string) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
-	for _, t := range []string{"responses", "text_entries", "qa_votes", "qa_questions", "participants"} {
+	for _, t := range []string{"responses", "text_entries", "qa_votes", "qa_questions", "participants", "presentation_sessions"} {
 		if _, err := tx.ExecContext(ctx, s.d.rebind(`DELETE FROM `+t+` WHERE presentation_id=?`), id); err != nil {
 			tx.Rollback()
 			return err

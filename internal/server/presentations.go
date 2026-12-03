@@ -435,6 +435,7 @@ func (s *Server) handleControl(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	s.trackRun(r.Context(), p, sess, c.Action)
 	if auditedControls[c.Action] {
 		s.audit(r.Context(), r, "", "live."+c.Action, "presentation", p.ID, "success",
 			map[string]any{"target": textutil.Line(c.Target, 64), "status": textutil.Line(c.Status, 16)})

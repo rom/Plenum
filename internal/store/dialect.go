@@ -235,4 +235,6 @@ var migrations = [][]string{
 		){TABLEOPTS}`,
 		`CREATE INDEX user_tokens_user ON user_tokens (user_id)`,
 	},
+	// Presentation sessions (runs) for analytics over time.
+	runSessionsMigration,
 }

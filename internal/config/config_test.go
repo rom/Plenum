@@ -241,3 +241,20 @@ func TestValidate_CodeMissesNegativeRejected(t *testing.T) {
 		t.Fatalf("0 disables the guard and must be valid: %v", err)
 	}
 }
+
+func TestValidate_BoundaryMinGroupSize(t *testing.T) {
+	if Default().Privacy.MinGroupSize != 5 {
+		t.Fatal("default min_group_size must be 5")
+	}
+	for v, ok := range map[int]bool{0: false, 1: true, 5: true, 1000: true, 1001: false, -3: false} {
+		c := Default()
+		c.Privacy.MinGroupSize = v
+		if err := c.finalize(); (err == nil) != ok {
+			t.Errorf("min_group_size %d: %v", v, err)
+		}
+	}
+	c, err := parse(t, "privacy:\n  min_group_size: 10\n")
+	if err != nil || c.Privacy.MinGroupSize != 10 {
+		t.Fatalf("parse: %v", err)
+	}
+}

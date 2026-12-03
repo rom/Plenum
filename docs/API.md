@@ -733,6 +733,29 @@ Exports have these properties:
 
 The PDF, PowerPoint and Markdown **reports** contain a title page (title, date, participant count, theme colours and the logo when it is an uploaded PNG or JPEG; remote logos are never fetched) and a page per slide with results: bars for choice, quiz, points, ranking and scale slides, a histogram and statistics for number slides, the word cloud, themes and the newest visible answers for open text, matrix and pin plots, form field summaries, data charts of content slides, the leaderboard, and the top Q&A questions by votes. They are pseudonymous: no participant IDs, tokens, e-mail answers or Q&A author names, and hidden or pending answers are left out. Sizes are bounded: at most 200 slides, 30 bars, 60 words, 15 answers (280 characters each), 20 questions and 500 pins are drawn ("+ n more" marks the rest). PDF text uses the standard Helvetica fonts (Windows-1252: English and the Nordic languages); characters outside that set, such as emoji, print as `?`. PowerPoint and Markdown keep all characters. In Markdown, user text is escaped so it cannot create links, images, HTML or table cells, and URLs and e-mail addresses are defanged (`https[:]//`, `www[.]`, `[at]`). Labels follow the presentation language.
 
+### Analytics over time
+
+A **session** is one run of a presentation (see [USAGE](USAGE.md#analytics-over-time)). Answers are not tagged with a session: an answer belongs to the latest session that started at or before it (the first session also takes anything older). A session's result for a question is its **latest round** in that session; `round:<id>:<k>` selects the k-th round (1-based) of every question that was reset within the session. A **cohort** is the union of the sessions carrying the same cohort label.
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /api/v1/presentations/{id}/analytics` | results | `{presentation, min_group, sessions:[SessionSummary], cohorts:[{label, sessions, participants, suppressed}], questions:[{slide_id, number, title, type}], can_edit, can_present}` |
+| `GET /api/v1/presentations/{id}/analytics/compare?a=<ref>&b=<ref>` | results | Side by side: `{a: Group, b: Group, questions:[{slide_id, number, title, type, a: Question, b: Question, rows:[Row]}]}` |
+| `GET /api/v1/presentations/{id}/analytics/trend?slide=<id>&by=session\|cohort` | results | One question across all sessions (default) or cohorts, oldest first: `{slide_id, by, min_group, points:[{group: Group, values:[Value]}]}` |
+| `GET /api/v1/presentations/{id}/analytics/export/{csv\|xlsx}?a=<ref>&b=<ref>` | results | The comparison as CSV or Excel with the sheets *Groups*, *Comparison* (#, question, type, item, metric, A, B, delta B − A), *Sessions* and *Trend* (every figure of every question, one column per session, at most the 200 latest). Formula-safe like all exports; audited (`analytics.export`). |
+| `POST /api/v1/presentations/{id}/sessions` | present | **Start new session:** `{label?, cohort?}`. Resets all results (they stay in the history, as with *reset all*), closes the current session and opens a new one. `201` with the session; `409 limit` beyond 1000 sessions. Audited (`analytics.session_start`). |
+| `PUT /api/v1/presentations/{id}/sessions/{sid}` | write | `{label?, cohort?}` (each ≤ 80 characters, cleaned like other text). `200` with the session; an id of another presentation is `404`. Audited (`analytics.session_update`). |
+
+References (`ref`): `session:<id>`, `round:<id>:<k>` (1 ≤ k ≤ 1000) or `cohort:<label>` (URL-encoded); at most 200 characters. An unknown reference is `404`, a missing one `400`.
+
+* **SessionSummary:** `{id, seq, label, cohort, started_at, ended_at, closed, created_at, open, participants, rounds, suppressed}`. `ended_at` is 0 while the session is current; `closed` is set once its results were reset; `participants` counts the distinct participants who answered at least once in the session; `rounds` is the highest number of rounds of any question in it.
+* **Group:** `{ref, kind, label, sessions, started_at, participants, suppressed}`.
+* **Question:** `{slide_id, number, title, type, respondents, participation, suppressed, options, statements, ranking, points, words, quiz, number_stat}`: choice and quiz options with `count` and `value` (share of respondents in %), scale statements with `mean`, `min` and `distribution` (counts from `min`), ranking items with their Borda `value`, points items with the mean points, the top 10 visible words, quiz `{correct, correct_share, mean_score}` and number `{count, mean}`. Open text, matrix, pin and form questions report participation only.
+* **Value / Row:** figures are named by `key` (`respondents`, `participation`, `share:<option>`, `correct`, `score`, `mean:<statement>`, `dist:<statement>:<value>`, `rank:<option>`, `points:<option>`, `number`, `word:<word>`) with `item` (the option, statement or word) and `metric` (`respondents`, `participation`, `share`, `mean`, `score`, `correct`, `count`). A Value has `value`; a Row has `a`, `b` and `delta` (b − a). Percentages are 0–100, so deltas of percentages are percentage points. Missing or hidden figures are `null`.
+* **Small-group suppression:** when a group has fewer than `privacy.min_group_size` participants (default 5), or a question in it fewer respondents, only `respondents` and `participation` are returned and `suppressed` is `true`; all other figures are `null` and no words are listed. Rounds and cohorts are suppressed the same way.
+* No output contains participant ids, pseudonyms, nicknames or free-text answers.
+* The Markdown report (`results/export/md`) ends with a **trend section** when a presentation has two or more sessions: the 8 latest sessions and up to 12 main figures per question (`–` marks hidden or missing figures).
+
 ---
 
 ## Media

@@ -119,6 +119,8 @@ type Report struct {
 	Slides       []ReportSlide
 	Questions    []Block
 	L            Labels
+	// Trend is an optional section comparing sessions (Markdown only).
+	Trend *TrendSection
 }
 
 // Labels are the fixed texts of a report in its language.
