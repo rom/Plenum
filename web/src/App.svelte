@@ -14,6 +14,8 @@
     edit: () => import('./views/Editor.svelte'),
     present: () => import('./views/Present.svelte'),
     screen: () => import('./views/Screen.svelte'),
+    rehearse: () => import('./views/Present.svelte'),
+    rehearsescreen: () => import('./views/Screen.svelte'),
     results: () => import('./views/Results.svelte'),
     moderate: () => import('./views/Moderate.svelte'),
     speaker: () => import('./views/Moderate.svelte'),

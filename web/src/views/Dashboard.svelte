@@ -15,6 +15,7 @@
   import Modal from '../components/Modal.svelte';
   import Icon from '../components/Icon.svelte';
   import ShareDialog from '../components/ShareDialog.svelte';
+  import RehearseDialog from '../components/RehearseDialog.svelte';
   import TemplatePicker from '../components/TemplatePicker.svelte';
   import { personLabel, shareAllows } from '../lib/sharing';
   import { aiQuestions, aiStatus, metaKey, type AIMeta } from '../lib/ai';
@@ -345,6 +346,10 @@
     aiMeta = null;
     resetImport();
   }
+
+  // "Rehearse with simulated audience" (a private, unsaved run).
+  let rehearseOpen = $state(false);
+  let rehearseId = $state('');
 </script>
 
 {#snippet draftPreview()}
@@ -462,6 +467,7 @@
           </div>
           <div class="actions">
             {#if mayDo(p, 'present')}<a class="btn sm primary" href="/present/{p.id}"><Icon name="play" size={16} />{t('dash.present')}</a>{/if}
+            {#if mayDo(p, 'present')}<button class="btn sm" onclick={() => { rehearseId = p.id; rehearseOpen = true; }}><Icon name="users" size={16} />{t('rehearsal.short')}<span class="sr-only">: {p.title}</span></button>{/if}
             {#if p.access && mayDo(p, 'moderate') && !mayDo(p, 'present')}<a class="btn sm primary" href="/moderate/{p.id}"><Icon name="question" size={16} />{t('dash.moderate')}</a>{/if}
             {#if mayDo(p, 'write')}<a class="btn sm" href="/edit/{p.id}"><Icon name="edit" size={16} />{t('dash.edit')}</a>{/if}
             <a class="btn sm" href="/results/{p.id}"><Icon name="bars" size={16} />{t('dash.results')}</a>
@@ -471,6 +477,8 @@
     </ul>
   {/if}
 </Shell>
+
+{#if rehearseId}<RehearseDialog bind:open={rehearseOpen} id={rehearseId} />{/if}
 
 <Modal bind:open={showFolder} title={folderEdit ? t('folders.renameShort') : t('folders.new')}>
   <form onsubmit={(e) => { e.preventDefault(); saveFolder(); }}>
