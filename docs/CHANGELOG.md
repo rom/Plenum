@@ -16,6 +16,7 @@ Work towards v0.2. Items are added here as each pull request is merged.
   - other requests are proxied to the owner with a signed forwarding header; streams are authorised locally
   - graceful hand-over on SIGTERM (streams close without "bye", WebSocket 1012), `/readyz` includes the bus, `plenum_cluster_*` metrics
   - stdlib Redis and NATS clients; no new dependencies. Nothing changes with `cluster.enabled: false`
+  - shared rate limits (`rate_limit.shared`, `rate_limit.redis`): token buckets in Redis shared by all nodes (also without cluster mode), keys stored as keyed hashes, Redis server time, and a fall-back to node-local buckets while Redis is unavailable (`plenum_ratelimit_shared_*` metrics)
 - **SAML 2.0 single sign-on:**
   - a service provider with signed and optionally encrypted assertions
   - protection against replay, signature wrapping, comment truncation and XXE

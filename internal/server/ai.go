@@ -13,7 +13,6 @@ import (
 	"github.com/rom/plenum/internal/convert"
 	"github.com/rom/plenum/internal/live"
 	"github.com/rom/plenum/internal/model"
-	"github.com/rom/plenum/internal/ratelimit"
 	"github.com/rom/plenum/internal/store"
 	"github.com/rom/plenum/internal/textutil"
 )
@@ -41,7 +40,7 @@ func (s *Server) initAI() {
 	if per < 1 {
 		per = 1
 	}
-	s.aiLim = ratelimit.New(float64(per)/60, max(1, per/4), 50000)
+	s.aiLim = s.rl.New("ai", float64(per)/60, max(1, per/4), 50000)
 }
 
 // aiMeta is the provenance part of every AI response.

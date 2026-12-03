@@ -132,8 +132,9 @@ jobs:
         with:
           go-version-file: go.mod
       # -p 1: the packages share (and reset) the same databases.
+      # internal/ratelimit runs its Lua token bucket against the Redis service.
       - name: Store, server and cluster tests against real databases and buses
-        run: go test -p 1 -count=1 ./internal/store/... ./internal/server/... ./internal/live/... ./internal/redis/... ./internal/nats/... ./internal/cluster/...
+        run: go test -p 1 -count=1 ./internal/store/... ./internal/server/... ./internal/live/... ./internal/redis/... ./internal/nats/... ./internal/cluster/... ./internal/ratelimit/...
 
   web:
     name: Web app

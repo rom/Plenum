@@ -1,5 +1,10 @@
 // Package ratelimit provides keyed token-bucket rate limiting with bounded
 // memory, used to protect anonymous endpoints from scripted abuse.
+//
+// A Limiter keeps its buckets in memory by default. Limiters made by a
+// Shared keep them in Redis instead, so several nodes behind one load
+// balancer share one budget per key; they fall back to their in-memory
+// buckets while Redis is unreachable (see Shared).
 package ratelimit
 
 import (
@@ -18,6 +23,9 @@ type Limiter struct {
 	maxKeys int
 	now     func() time.Time
 	shards  [shards]shard
+	// shared and name are set for limiters made by Shared.New.
+	shared *Shared
+	name   string
 }
 
 type shard struct {
@@ -47,7 +55,8 @@ func New(perMinute float64, burst int, maxKeys int) *Limiter {
 	return l
 }
 
-// SetClock replaces the time source (tests).
+// SetClock replaces the time source (tests). Shared limiters use it only
+// for their local fallback buckets; Redis uses its own clock.
 func (l *Limiter) SetClock(now func() time.Time) { l.now = now }
 
 func (l *Limiter) shard(key string) *shard {
@@ -63,6 +72,11 @@ func (l *Limiter) Allow(key string) bool { return l.AllowN(key, 1) }
 func (l *Limiter) AllowN(key string, n float64) bool {
 	if l == nil {
 		return true
+	}
+	if l.shared != nil {
+		if ok, err := l.shared.take(l.name, key, l.rate, l.burst, n); err == nil {
+			return ok
+		}
 	}
 	now := l.now()
 	sh := l.shard(key)
@@ -96,6 +110,11 @@ func (l *Limiter) AllowN(key string, n float64) bool {
 func (l *Limiter) Exhausted(key string) bool {
 	if l == nil {
 		return false
+	}
+	if l.shared != nil {
+		if ex, err := l.shared.exhausted(l.name, key, l.rate); err == nil {
+			return ex
+		}
 	}
 	now := l.now()
 	sh := l.shard(key)
@@ -133,7 +152,8 @@ func (l *Limiter) evict(sh *shard, now time.Time) {
 	}
 }
 
-// Len returns the number of tracked keys.
+// Len returns the number of keys tracked in memory (for a shared limiter:
+// the keys that were limited locally while Redis was unreachable).
 func (l *Limiter) Len() int {
 	n := 0
 	for i := range l.shards {
