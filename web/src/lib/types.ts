@@ -119,6 +119,8 @@ export interface Settings {
   language: string;
   nicknames: boolean;
   reactions: boolean;
+  projector_mode?: boolean;
+  projector_scale?: number;
 }
 
 export interface Presentation {
@@ -390,6 +392,7 @@ export interface Info {
   languages: string[];
   slide_types: SlideType[];
   data_region: string;
+  realtime?: { websocket: boolean; prefer: 'sse' | 'websocket' };
 }
 
 export interface Template {

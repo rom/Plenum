@@ -1,0 +1,61 @@
+import { describe, expect, it } from 'vitest';
+import { clampScale, scaleStyle, screenSettings, stepScale, SCALE_DEFAULT, SCALE_MAX, SCALE_MIN } from '../src/lib/projector';
+import type { Settings } from '../src/lib/types';
+
+describe('clampScale', () => {
+  it('keeps values in range and rounds', () => {
+    expect(clampScale(120)).toBe(120);
+    expect(clampScale(119.6)).toBe(120);
+    expect(clampScale('140')).toBe(140);
+    expect(clampScale(SCALE_MIN)).toBe(80);
+    expect(clampScale(SCALE_MAX)).toBe(160);
+  });
+  it('clamps out of range values', () => {
+    expect(clampScale(79)).toBe(80);
+    expect(clampScale(-5)).toBe(80);
+    expect(clampScale(161)).toBe(160);
+    expect(clampScale(1e9)).toBe(160);
+  });
+  it('falls back to the default for junk', () => {
+    for (const v of [undefined, null, NaN, Infinity, '', ' ', 'big', {}, []]) expect(clampScale(v)).toBe(SCALE_DEFAULT);
+  });
+});
+
+describe('stepScale', () => {
+  it('steps by 10 and snaps to the grid', () => {
+    expect(stepScale(100, 1)).toBe(110);
+    expect(stepScale(100, -1)).toBe(90);
+    expect(stepScale(105, 1)).toBe(110);
+    expect(stepScale(105, -1)).toBe(100);
+    expect(stepScale(undefined, 1)).toBe(110);
+  });
+  it('stops at the bounds', () => {
+    expect(stepScale(160, 1)).toBe(160);
+    expect(stepScale(80, -1)).toBe(80);
+    expect(stepScale(155, 1)).toBe(160);
+    expect(stepScale(85, -1)).toBe(80);
+  });
+});
+
+describe('scaleStyle', () => {
+  it('renders the factor', () => {
+    expect(scaleStyle(100)).toBe('--ps: 1');
+    expect(scaleStyle(150)).toBe('--ps: 1.5');
+    expect(scaleStyle('junk')).toBe('--ps: 1');
+  });
+});
+
+describe('screenSettings', () => {
+  const base = { theme: 'light', font: 'inter', frame: 'none', layout: 'classic', pace: 'presenter', results_on_phones: false, qa_enabled: false, language: 'en', nicknames: false, reactions: false, primary_color: '#123456', accent_color: '#654321', background: '/media/abc' } as Settings;
+  it('is unchanged without projector mode', () => {
+    expect(screenSettings(base)).toBe(base);
+  });
+  it('drops unchecked brand colours and backgrounds in projector mode', () => {
+    const s = screenSettings({ ...base, projector_mode: true });
+    expect(s.primary_color).toBe('');
+    expect(s.accent_color).toBe('');
+    expect(s.background).toBe('');
+    expect(s.theme).toBe('light');
+    expect(base.primary_color).toBe('#123456');
+  });
+});

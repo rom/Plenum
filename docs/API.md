@@ -206,6 +206,10 @@ Archived presentations and unknown codes return `404`.
 
 A Server-Sent Events stream of `ParticipantFrame` snapshots. See [Realtime protocol](#realtime-protocol-sse).
 
+### `GET /api/v1/live/{code}/ws`
+
+The same frames over WebSocket (see [Realtime protocol](#realtime-protocol-sse)). Token as `?t=`. `404` when `server.websocket.enabled` is false.
+
 ### `GET /api/v1/live/{code}/state`
 
 The current `ParticipantFrame`, as a REST fallback for clients that cannot keep a stream open.
@@ -314,6 +318,16 @@ curl -s -H "X-Participant: $TOK" -H 'Content-Type: application/json' -H "Idempot
 * **Heartbeat:** `data: {"type":"ping"}` every `live.heartbeat_interval` (20 s) when nothing else was sent.
 * **End:** `event: bye` followed by `data: {}` when the session is unloaded or the presentation is deleted. The client should re-join.
 * **Capacity:** at most `server.max_streams` concurrent streams. Beyond that the server answers `503 busy` with `Retry-After: 5`.
+
+### WebSocket transport
+
+For networks whose proxies buffer or cut SSE, every stream also exists as a WebSocket: `GET /api/v1/live/{code}/ws?t=<token>`, `GET /api/v1/presentations/{id}/live/ws` (session cookie) and `GET /api/v1/remote/ws?t=<remote token>`.
+
+* **Frames:** one text message per frame, exactly the JSON of the SSE `data:` lines (including `{"type":"ping"}`). The end of a session is `{"type":"bye"}` followed by close code `1001`.
+* **Read-only:** clients send nothing; answers still use the `POST` endpoints. Any data message, or one over 512 bytes, closes the socket (`1008` / `1009`).
+* **Keepalive:** the server pings every `server.websocket.ping_interval` (25 s) and drops peers that do not answer.
+* **Checks:** the `Origin` must be this host or `server.public_url` (otherwise `403 csrf`); at most `server.websocket.max_per_ip` sockets per client address (`429`); the sockets count towards `server.max_streams` (`503`). Refusals are counted in `plenum_ws_rejected_total{reason}`.
+* **Discovery:** `GET /api/v1/info` contains `"realtime": {"websocket": true, "prefer": "sse" | "websocket"}`. The web app tries the preferred transport first, switches to the other after two failed attempts, sticks to whichever worked, and falls back to polling the REST snapshot when both fail.
 
 ### `ParticipantFrame` (`type: "state"`)
 
@@ -503,6 +517,10 @@ curl -b cj -H "X-CSRF-Token: $CSRF" --data-binary @deck.pptx \
 | `GET /api/v1/presentations/{id}/live` | present | Current `PresenterFrame` |
 | `GET /api/v1/presentations/{id}/live/stream` | present | SSE stream of `PresenterFrame` |
 | `POST /api/v1/presentations/{id}/live` | present | Send a `Control`. Returns the new `PresenterFrame`. |
+| `GET /api/v1/presentations/{id}/live/ws` | present | WebSocket stream of `PresenterFrame` |
+| `POST /api/v1/presentations/{id}/projector` | present | Big screen display: `{"enabled": bool?, "scale": 80–160?}` (omitted fields keep their value; at least one is required). Saved in `settings.projector_mode` / `settings.projector_scale`, audited as `live.projector`. Returns the new `PresenterFrame`. |
+| `POST /api/v1/presentations/{id}/remote` | present | Create a phone remote link. `201` with `{"url", "token", "expires_at" (ms), "qr" (data: URI of an SVG QR code)}`, `Cache-Control: no-store`. Audited. |
+| `DELETE /api/v1/presentations/{id}/remote` | present | Revoke every remote link of the presentation. `204`. Audited. |
 
 `Control`:
 
@@ -539,6 +557,21 @@ Quiz timing:
 curl -b cj -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' \
      -d '{"action":"next"}' $B/api/v1/presentations/$ID/live
 ```
+
+---
+
+### Phone remote API
+
+A remote link is `<public_url>/remote#<token>`. The token is HMAC-signed (purpose `remote`) and names the presentation, the user who created it, its expiry (`auth.remote_ttl`, default 12 h) and the presentation's current remote generation. Revoking rotates the generation, which is stored with the live state, so revoked links stay dead after a restart. Every request re-checks that the user exists, is enabled and may present the presentation, and that it is not archived; any failure is `401 remote_invalid`.
+
+Send the token in the `X-Remote-Token` header. It carries no ambient credentials, so no CSRF token is needed; cross-origin `POST`s are still refused (`403 csrf`). Only `GET` requests (the event stream) accept it as `?t=`.
+
+| Method & path | Description |
+|---|---|
+| `GET /api/v1/remote` | Current `PresenterFrame` (`Cache-Control: no-store`) |
+| `GET /api/v1/remote/stream?t=` | SSE stream of `PresenterFrame` |
+| `GET /api/v1/remote/ws?t=` | The same over WebSocket |
+| `POST /api/v1/remote/control` | A `Control`, limited to `start`, `stop`, `next`, `prev`, `goto`, `show_results`, `hide_results`, `lock`, `unlock`, `reveal`, `restart_timer` and `question_status` with `visible`, `hidden` or `answered`. Other actions: `403 forbidden` (audited as `remote.denied`). Every action is audited as `live.<action>` with `"via": "remote"`. |
 
 ---
 
@@ -625,6 +658,8 @@ The audit actions are listed in [SECURITY.md](SECURITY.md#audit-trail).
 | `profanity` | string | `inherit` (default), `mask`, `block`, `off` |
 | `show_join_bar`, `nicknames`, `reactions` | bool | |
 | `language` | string | `en` (default), `sv`, `nb`, `da`, `fi` |
+| `projector_mode` | bool | big screen uses the high-contrast projector variant of the theme |
+| `projector_scale` | int | big screen text size in percent, 80–160, default 100 |
 
 `PublicSettings` (sent to participants) is the subset `theme, font, background, frame, layout, logo, primary_color, accent_color, pace, results_on_phones, qa_enabled, language, nicknames, reactions`.
 

@@ -67,6 +67,7 @@
     hash: 'M4 9h16M4 15h16M10 3 8 21M16 3l-2 18',
     grid: 'M3 3h18v18H3ZM12 3v18M3 12h18',
     pin: 'M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12ZM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z',
+    phone: 'M7 2h10a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1ZM11 18h2',
     clipboard: 'M9 4h6v3H9ZM9 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-3M8.5 12h7M8.5 16h5',
   };
   const d = $derived(paths[name] ?? paths.question);

@@ -22,6 +22,7 @@ export const routes: Route[] = [
   { name: 'results', pattern: '/results/:id' },
   { name: 'admin', pattern: '/admin' },
   { name: 'account', pattern: '/account' },
+  { name: 'remote', pattern: '/remote' },
 ];
 
 export function match(path: string, table: Route[] = routes): Match {

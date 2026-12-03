@@ -32,6 +32,12 @@ server:
   hsts: false
   # Maximum concurrent realtime streams (≈ connected participants + screens).
   max_streams: 20000
+  # Optional WebSocket transport with the same frames, for proxies that break SSE.
+  websocket:
+    enabled: true
+    prefer: false
+    max_per_ip: 2000
+    ping_interval: 25s
 
 database:
   # sqlite | postgres | mysql (mariadb is an alias for mysql)

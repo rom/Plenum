@@ -17,6 +17,7 @@
     results: () => import('./views/Results.svelte'),
     admin: () => import('./views/Admin.svelte'),
     account: () => import('./views/Account.svelte'),
+    remote: () => import('./views/Remote.svelte'),
   };
 
   let authChecked = $state(false);

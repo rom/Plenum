@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy, untrack } from 'svelte';
   import { shortcutFor } from '../lib/keys';
+  import { scaleStyle, screenSettings, stepScale } from '../lib/projector';
   import { app } from '../state/app.svelte';
   import { t } from '../state/i18n.svelte';
   import { presenterLive } from '../state/presenter.svelte';
@@ -49,6 +50,8 @@
     else if (a === 'fullscreen') fullscreen();
     else if (a === 'toggle_qa') qaWall = !qaWall;
     else if (a === 'start_stop') live.control(st.active ? 'stop' : 'start');
+    else if (a === 'toggle_projector') live.projector({ enabled: !f.settings.projector_mode });
+    else if (a === 'text_bigger' || a === 'text_smaller') live.projector({ scale: stepScale(f.settings.projector_scale, a === 'text_bigger' ? 1 : -1) });
     else if (a.startsWith('goto:')) live.control('goto', { index: parseInt(a.slice(5), 10) });
   }
 
@@ -59,7 +62,15 @@
 
 <svelte:window onkeydown={onKey} onmousemove={wake} />
 
-<div class="screen-root" class:idle ondblclick={fullscreen} role="presentation">
+<div
+  class="screen-root"
+  class:idle
+  ondblclick={fullscreen}
+  role="presentation"
+  data-ps=""
+  data-projector={f?.settings.projector_mode ? '' : undefined}
+  style={scaleStyle(f?.settings.projector_scale)}
+>
   {#if live.error}
     <div class="msg"><p>{live.error}</p></div>
   {:else if !f}
@@ -72,7 +83,7 @@
   {:else}
     <SlideStage
       slide={f.slide}
-      settings={f.settings}
+      settings={screenSettings(f.settings)}
       results={f.results}
       resultsVisible={f.state.results_visible}
       revealed={f.state.revealed}

@@ -73,7 +73,11 @@ This works well with systemd `LoadCredential=`, Docker/Kubernetes secrets and Va
 | `frame_ancestors` | []string | `["'self'"]` | CSP `frame-ancestors` sources. Entries must be non-empty and contain no `;`, `,` or newlines. Add `https://teams.microsoft.com` and similar to embed Plenum. |
 | `tls.cert_file` / `tls.key_file` | string | empty | Optional built-in TLS (minimum TLS 1.2, h2). Both or neither. Usually TLS is terminated at a reverse proxy instead. |
 | `hsts` | bool | `false` | Sends `Strict-Transport-Security: max-age=63072000; includeSubDomains`. Enable only behind HTTPS. |
-| `max_streams` | int | `20000` | ≥ 1. Maximum concurrent realtime (SSE) streams. Beyond it, clients get `503` with `Retry-After: 5`. |
+| `max_streams` | int | `20000` | ≥ 1. Maximum concurrent realtime streams (SSE and WebSocket together). Beyond it, clients get `503` with `Retry-After: 5`. |
+| `websocket.enabled` | bool | `true` | Offer the WebSocket transport (same frames as SSE) for networks whose proxies break SSE. When false, the `/ws` endpoints answer `404` and clients use SSE and polling. |
+| `websocket.prefer` | bool | `false` | Make clients try WebSocket before SSE. |
+| `websocket.max_per_ip` | int | `2000` | ≥ 1. Concurrent WebSocket connections per client address (`429` beyond). A school or company often shares one address: keep it generous. |
+| `websocket.ping_interval` | duration | `25s` | 1s–5m. Keepalive ping; peers that do not answer within the interval are dropped. |
 
 ## `database`
 
@@ -120,6 +124,7 @@ Migrations run automatically at startup, and can also be run explicitly with `pl
 | Key | Type | Default | Validation / notes |
 |---|---|---|---|
 | `session_ttl` | duration | `12h` | > 0. Lifetime of an operator session. |
+| `remote_ttl` | duration | `12h` | 5m–168h. Lifetime of a phone remote-control link. |
 | `cookie_secure` | bool | `false` | Set to `true` in production (HTTPS) so cookies get the `Secure` flag. |
 | `local_enabled` | bool | `true` | E-mail and password login. At least one of `local_enabled` and `oidc.enabled` must be true. |
 | `password_min_length` | int | `12` | 8–128 (counted in characters/runes). |
