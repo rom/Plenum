@@ -376,7 +376,7 @@ func (s *Server) handleRehearsalControl(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, http.StatusOK, sess.Snapshot())
 }
 
-// handleRehearsalProjector changes projector mode and text size of the
+// handleRehearsalProjector changes projector mode and zoom of the
 // run's copy only.
 func (s *Server) handleRehearsalProjector(w http.ResponseWriter, r *http.Request) {
 	run, _, ok := s.rehearsalRun(w, r)
@@ -390,15 +390,9 @@ func (s *Server) handleRehearsalProjector(w http.ResponseWriter, r *http.Request
 	}
 	sess := run.Session()
 	p := sess.Presentation()
-	if in.Enabled != nil {
-		p.Settings.ProjectorMode = *in.Enabled
-	}
-	if in.Scale != nil {
-		if *in.Scale < model.ProjectorScaleMin || *in.Scale > model.ProjectorScaleMax {
-			s.fail(w, r, &model.ValidationError{Field: "scale", Message: "must be between 80 and 160"})
-			return
-		}
-		p.Settings.ProjectorScale = *in.Scale
+	if err := in.apply(&p.Settings); err != nil {
+		s.fail(w, r, err)
+		return
 	}
 	sess.UpdatePresentation(&p)
 	writeJSON(w, http.StatusOK, sess.Snapshot())

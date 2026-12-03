@@ -37,12 +37,12 @@ func TestProjector_ToggleAndScale(t *testing.T) {
 	if f.Settings.ProjectorMode || f.Settings.ProjectorScale != 140 {
 		t.Fatalf("partial update: %+v", f.Settings)
 	}
-	e.admin.do("POST", path, map[string]any{"scale": 80}).json(t, &f)
-	if f.Settings.ProjectorScale != 80 {
-		t.Fatalf("boundary 80: %+v", f.Settings)
+	e.admin.do("POST", path, map[string]any{"scale": 50}).json(t, &f)
+	if f.Settings.ProjectorScale != 50 {
+		t.Fatalf("boundary 50: %+v", f.Settings)
 	}
-	if r := e.admin.do("POST", path, map[string]any{"scale": 160}); r.code != 200 {
-		t.Fatalf("boundary 160: %d", r.code)
+	if r := e.admin.do("POST", path, map[string]any{"scale": 300}); r.code != 200 {
+		t.Fatalf("boundary 300: %d", r.code)
 	}
 	// Participants never see projector settings.
 	pt := e.join(p.Code)
@@ -59,7 +59,7 @@ func TestProjector_Validation(t *testing.T) {
 	p := e.admin.createPres(quizDeck())
 	path := "/api/v1/presentations/" + p.ID + "/projector"
 	for _, body := range []any{
-		map[string]any{"scale": 79}, map[string]any{"scale": 161}, map[string]any{"scale": -100}, map[string]any{"scale": 0},
+		map[string]any{"scale": 49}, map[string]any{"scale": 301}, map[string]any{"scale": -100}, map[string]any{"scale": 0},
 		map[string]any{}, map[string]any{"scale": "big"}, map[string]any{"enabled": "yes"}, map[string]any{"enabled": true, "x": 1},
 		"not json", `{"enabled":true}{"enabled":false}`, `{"scale":1e999}`, `{"scale":120.5}`,
 		strings.Repeat(" ", 2000) + `{"enabled":true}`,
@@ -76,9 +76,84 @@ func TestProjector_Validation(t *testing.T) {
 	}
 	var cur model.Presentation
 	e.admin.do("GET", "/api/v1/presentations/"+p.ID, nil).json(t, &cur)
-	cur.Settings.ProjectorScale = 79
+	cur.Settings.ProjectorScale = 49
 	if r := e.admin.do("PUT", "/api/v1/presentations/"+p.ID, cur); r.code != 400 {
 		t.Fatalf("put: %d", r.code)
+	}
+}
+
+// The phone remote can zoom the big screen (and switch projector mode)
+// with its signed link; the change is persisted and audited like the
+// console's.
+func TestProjector_Remote(t *testing.T) {
+	re := newRemoteEnv(t)
+	tok := re.link.Token
+	path := "/api/v1/remote/projector"
+	r := re.remote("POST", path, tok, map[string]any{"scale": 175})
+	if r.code != 200 {
+		t.Fatalf("%d %s", r.code, r.body)
+	}
+	if r.header.Get("Cache-Control") != "no-store" {
+		t.Fatal("remote projector response cacheable")
+	}
+	var f live.PresenterFrame
+	r.json(t, &f)
+	if f.Settings.ProjectorScale != 175 || f.Settings.ProjectorMode {
+		t.Fatalf("frame: %+v", f.Settings)
+	}
+	var got model.Presentation
+	re.owner.do("GET", "/api/v1/presentations/"+re.pres.ID, nil).json(t, &got)
+	if got.Settings.ProjectorScale != 175 {
+		t.Fatalf("not persisted: %+v", got.Settings)
+	}
+	if evs := aiAudits(t, re.env, "live.projector"); len(evs) != 1 || !strings.Contains(evs[0].Detail, `"via":"remote"`) {
+		t.Fatalf("remote change not audited: %+v", evs)
+	}
+	// Validation and authentication.
+	for _, body := range []any{map[string]any{}, map[string]any{"scale": 49}, map[string]any{"scale": 301}, map[string]any{"scale": "big"}, "nope"} {
+		if r := re.remote("POST", path, tok, body); r.code != 400 {
+			t.Errorf("%v: %d %s", body, r.code, r.body)
+		}
+	}
+	for _, bad := range []string{"", "garbage", flipLast(tok)} {
+		if r := re.remote("POST", path, bad, map[string]any{"scale": 100}); r.code != 401 {
+			t.Errorf("token %q: %d", bad, r.code)
+		}
+	}
+	if r := re.client().do("POST", path+"?t="+tok, map[string]any{"scale": 100}); r.code != 401 {
+		t.Fatalf("token in query: %d", r.code)
+	}
+	cs := re.client()
+	cs.headers[remoteHeader] = tok
+	if r := cs.raw("POST", path, strings.NewReader(`{"scale":100}`), map[string]string{"Origin": "https://evil.example", "Content-Type": "application/json"}); r.code != 403 {
+		t.Fatalf("cross-origin: %d", r.code)
+	}
+	// A revoked link can no longer zoom.
+	if r := re.owner.do("DELETE", "/api/v1/presentations/"+re.pres.ID+"/remote", nil); r.code != 204 {
+		t.Fatalf("revoke: %d", r.code)
+	}
+	if r := re.remote("POST", path, tok, map[string]any{"scale": 100}); r.code != 401 {
+		t.Fatalf("revoked: %d", r.code)
+	}
+	re.owner.do("GET", "/api/v1/presentations/"+re.pres.ID, nil).json(t, &got)
+	if got.Settings.ProjectorScale != 175 {
+		t.Fatalf("changed after failures: %+v", got.Settings)
+	}
+}
+
+func TestProjectorInput_Apply(t *testing.T) {
+	on, low, high, ok := true, 49, 301, 67
+	var st model.Settings
+	if err := (projectorInput{}).apply(&st); !model.IsValidation(err) {
+		t.Fatalf("empty: %v", err)
+	}
+	for _, v := range []*int{&low, &high} {
+		if err := (projectorInput{Scale: v, Enabled: &on}).apply(&st); !model.IsValidation(err) || st.ProjectorMode {
+			t.Fatalf("%d: %v %+v", *v, err, st)
+		}
+	}
+	if err := (projectorInput{Scale: &ok, Enabled: &on}).apply(&st); err != nil || st.ProjectorScale != 67 || !st.ProjectorMode {
+		t.Fatalf("ok: %v %+v", err, st)
 	}
 }
 

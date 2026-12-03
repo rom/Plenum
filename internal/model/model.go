@@ -219,7 +219,8 @@ type Settings struct {
 	// Teams configures team play for quizzes (see teams.go).
 	Teams *TeamSettings `json:"teams,omitempty" yaml:"teams,omitempty"`
 	// ProjectorMode forces the high-contrast variant of the theme on the
-	// big screen; ProjectorScale scales its text (percent, 80–160).
+	// big screen; ProjectorScale is the big screen's zoom (percent,
+	// 50–300): it scales the slide text, charts and word clouds.
 	ProjectorMode  bool `json:"projector_mode" yaml:"projector_mode,omitempty"`
 	ProjectorScale int  `json:"projector_scale" yaml:"projector_scale,omitempty"`
 	// AIOptOut keeps this presentation's answers away from AI features
@@ -280,10 +281,11 @@ func (p *Presentation) SlideByID(id string) (*Slide, int) {
 	return nil, -1
 }
 
-// Bounds of Settings.ProjectorScale (percent of the normal text size).
+// Bounds of Settings.ProjectorScale (the big screen zoom, percent of the
+// normal size).
 const (
-	ProjectorScaleMin     = 80
-	ProjectorScaleMax     = 160
+	ProjectorScaleMin     = 50
+	ProjectorScaleMax     = 300
 	ProjectorScaleDefault = 100
 )
 
