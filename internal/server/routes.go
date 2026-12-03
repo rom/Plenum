@@ -100,6 +100,8 @@ func (s *Server) routes() http.Handler {
 
 	// Media.
 	mux.HandleFunc("POST /api/v1/media", p(auth.PermMediaUpload, s.handleUpload))
+	mux.HandleFunc("POST /api/v1/media/video", p(auth.PermMediaUpload, s.handleVideoUpload))
+	mux.HandleFunc("POST /api/v1/media/captions", p(auth.PermMediaUpload, s.handleCaptionsUpload))
 	mux.HandleFunc("GET /api/v1/media", p(auth.PermMediaUpload, s.handleListMedia))
 	mux.HandleFunc("DELETE /api/v1/media/{id}", p(auth.PermMediaUpload, s.handleDeleteMedia))
 

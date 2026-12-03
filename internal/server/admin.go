@@ -318,7 +318,7 @@ func (s *Server) handleInfo(w http.ResponseWriter, r *http.Request) {
 		"themes": theme.Names(), "fonts": model.Fonts, "frames": model.Frames, "layouts": model.Layouts,
 		"languages": model.Langs, "slide_types": model.SlideTypes, "data_region": s.cfg.Privacy.DataRegion,
 		"mail": s.mailer.enabled, "password_reset": s.passwordResetEnabled(),
-		"realtime": s.realtimeInfo(),
+		"realtime": s.realtimeInfo(), "video": s.videoInfo(),
 	})
 }
 
@@ -440,6 +440,7 @@ func (s *Server) handleDeleteMedia(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	s.videos.evict(m.ID)
 	s.audit(r.Context(), r, "", "media.delete", "media", m.ID, "success", nil)
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -452,9 +453,16 @@ func (s *Server) handleMedia(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusNotFound, "not_found", "not found")
 		return
 	}
+	if s.serveCachedVideo(w, r, id) {
+		return
+	}
 	m, err := s.store.GetMedia(r.Context(), id)
 	if err != nil {
 		s.fail(w, r, err)
+		return
+	}
+	if isVideoMIME(m.MIME) {
+		s.serveStoredVideo(w, r, m)
 		return
 	}
 	h := w.Header()
