@@ -2,12 +2,14 @@
 
 export type SlideType =
   | 'multiple_choice'
+  | 'image_choice'
   | 'word_cloud'
   | 'open_text'
   | 'scale'
   | 'ranking'
   | 'points'
   | 'number'
+  | 'slider'
   | 'matrix'
   | 'pin'
   | 'form'
@@ -20,6 +22,29 @@ export interface Option {
   id: string;
   label: string;
   image?: string;
+  /** Describes the image for screen readers (required on image choice). */
+  alt?: string;
+}
+
+/** A video on a slide (internal/model/media.go). */
+export type VideoKind = 'file' | 'youtube' | 'vimeo' | 'peertube';
+export interface Video {
+  kind: VideoKind;
+  /** "/media/<id>" for files, the provider's video id for embeds. */
+  src: string;
+  host?: string;
+  captions?: string;
+  captions_lang?: string;
+  title?: string;
+  on_phones?: boolean;
+}
+
+/** Big screen playback of the current slide's video (presenter frames). */
+export interface VideoView {
+  playing: boolean;
+  /** Seconds, as of the frame's server_time. */
+  position: number;
+  seq: number;
 }
 
 export type FieldKind = 'short_text' | 'long_text' | 'number' | 'email' | 'single_choice' | 'multi_choice' | 'checkbox' | 'date' | 'rating';
@@ -85,6 +110,9 @@ export interface Slide {
   hidden?: boolean;
   /** Voting countdown in seconds (non-quiz interactive slides). */
   timer?: number;
+  /** Slider: distance from the target that counts as close (default 5 % of the range). */
+  tolerance?: number;
+  video?: Video;
 }
 
 /** Target that ends a self-paced survey (internal/model/branching.go). */
@@ -220,6 +248,7 @@ export interface OptionResult {
   id: string;
   label: string;
   image?: string;
+  alt?: string;
   count: number;
   percent: number;
   correct?: boolean;
@@ -280,6 +309,10 @@ export interface NumberResult {
   max: number;
   bins: Bin[];
   correct?: number;
+  /** Sliders with the target shown. */
+  tolerance?: number;
+  mae?: number;
+  within?: number;
 }
 export interface MatrixResult {
   id: string;
@@ -408,6 +441,7 @@ export interface PresenterFrame {
   timer?: TimerView;
   /** Indexes of hidden slides (skipped by next/previous). */
   hidden_slides?: number[];
+  video?: VideoView;
 }
 
 export type Frame = ParticipantFrame | PresenterFrame | { type: 'ping' } | { type: 'error' };
@@ -500,6 +534,15 @@ export interface Info {
   /** "Forgot password?" is available on the login page. */
   password_reset?: boolean;
   realtime?: { websocket: boolean; prefer: 'sse' | 'websocket' };
+  video?: VideoInfo;
+}
+
+/** What video features the server offers (config media.video). */
+export interface VideoInfo {
+  upload: boolean;
+  max_bytes: number;
+  caption_max_bytes: number;
+  embeds: { youtube: boolean; vimeo: boolean; peertube: string[] };
 }
 
 export interface Template {

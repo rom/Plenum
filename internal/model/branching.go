@@ -66,7 +66,7 @@ func (t SlideType) SelfPaced() bool { return t.Interactive() && t != Quiz }
 
 // Branchable reports whether slides of type t can hold conditional rules.
 func (t SlideType) Branchable() bool {
-	return t == MultipleChoice || t == Scale || t == Number || t == Form
+	return t == MultipleChoice || t == Scale || t == Number || t == Form || t == ImageChoice || t == Slider
 }
 
 // HasBranching reports whether any slide of p carries skip logic.
@@ -174,7 +174,7 @@ func hasOption(opts []Option, id string) bool {
 func normalizeCondition(s *Slide, r *BranchRule, f func(string) string) error {
 	keepField, keepOption, keepRange, keepValue := false, false, false, false
 	switch s.Type {
-	case MultipleChoice:
+	case MultipleChoice, ImageChoice:
 		keepOption = true
 		if !hasOption(s.Options, r.Option) {
 			return verr(f("option"), "unknown option")
@@ -195,7 +195,7 @@ func normalizeCondition(s *Slide, r *BranchRule, f func(string) string) error {
 				return verr(f("min"), "use whole numbers from %d to %d", s.ScaleMin, s.ScaleMax)
 			}
 		}
-	case Number:
+	case Number, Slider:
 		keepRange = true
 		if err := checkRange(r, f("min")); err != nil {
 			return err
@@ -270,12 +270,12 @@ func (r *BranchRule) Matches(s *Slide, a *Answer) bool {
 		return false
 	}
 	switch s.Type {
-	case MultipleChoice:
+	case MultipleChoice, ImageChoice:
 		return contains(a.Choices, r.Option)
 	case Scale:
 		v, ok := a.Scores[r.Option]
 		return ok && inBounds(float64(v), r)
-	case Number:
+	case Number, Slider:
 		return a.Number != nil && inBounds(*a.Number, r)
 	case Form:
 		v, answered := a.Fields[r.Field]

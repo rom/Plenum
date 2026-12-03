@@ -32,7 +32,7 @@ func describeInteractive(sl *model.Slide, a model.Answer) string {
 				out = append(out, fmt.Sprintf("%s: %d", o.Label, v))
 			}
 		}
-	case model.Number:
+	case model.Number, model.Slider:
 		if a.Number != nil {
 			return withUnit(*a.Number, sl.Unit)
 		}
@@ -91,8 +91,9 @@ func summaryInteractive(n string, sl *model.Slide, r *live.Results) ([][]string,
 		rows = append(rows, row("Mean", c, withUnit(nr.Mean, sl.Unit), ""), row("Median", c, withUnit(nr.Median, sl.Unit), ""),
 			row("Min", c, withUnit(nr.Min, sl.Unit), ""), row("Max", c, withUnit(nr.Max, sl.Unit), ""))
 		if nr.Correct != nil {
-			rows = append(rows, row("Correct ✓", "", withUnit(*nr.Correct, sl.Unit), ""))
+			rows = append(rows, row(correctLabel(sl), "", withUnit(*nr.Correct, sl.Unit), ""))
 		}
+		rows = append(rows, sliderSummary(sl, nr, row)...)
 	case len(r.Points) > 0:
 		for _, p := range r.Points {
 			rows = append(rows, row(p.Label, strconv.Itoa(p.Count), f1(p.Average), ""))

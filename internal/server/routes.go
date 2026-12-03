@@ -80,6 +80,12 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/v1/presentations/{id}/recap", full(s.handleRecap))
 	mux.HandleFunc("POST /api/v1/presentations/{id}/ai/summary", full(s.handleAISummary))
 	mux.HandleFunc("POST /api/v1/presentations/{id}/ai/followups", full(s.handleAIFollowUps))
+	mux.HandleFunc("GET /api/v1/presentations/{id}/analytics", full(s.handleAnalytics))
+	mux.HandleFunc("GET /api/v1/presentations/{id}/analytics/compare", full(s.handleAnalyticsCompare))
+	mux.HandleFunc("GET /api/v1/presentations/{id}/analytics/trend", full(s.handleAnalyticsTrend))
+	mux.HandleFunc("GET /api/v1/presentations/{id}/analytics/export/{format}", full(s.handleAnalyticsExport))
+	mux.HandleFunc("POST /api/v1/presentations/{id}/sessions", full(s.handleNewRun))
+	mux.HandleFunc("PUT /api/v1/presentations/{id}/sessions/{sid}", full(s.handleUpdateRun))
 	mux.HandleFunc("PUT /api/v1/presentations/{id}/folder", full(s.handleMovePresentation))
 	mux.HandleFunc("PUT /api/v1/presentations/{id}/tags", full(s.handleSetTags))
 	mux.HandleFunc("GET /api/v1/presentations/{id}/permissions", full(s.handlePermissions))
@@ -104,6 +110,8 @@ func (s *Server) routes() http.Handler {
 
 	// Media.
 	mux.HandleFunc("POST /api/v1/media", p(auth.PermMediaUpload, s.handleUpload))
+	mux.HandleFunc("POST /api/v1/media/video", p(auth.PermMediaUpload, s.handleVideoUpload))
+	mux.HandleFunc("POST /api/v1/media/captions", p(auth.PermMediaUpload, s.handleCaptionsUpload))
 	mux.HandleFunc("GET /api/v1/media", p(auth.PermMediaUpload, s.handleListMedia))
 	mux.HandleFunc("DELETE /api/v1/media/{id}", p(auth.PermMediaUpload, s.handleDeleteMedia))
 

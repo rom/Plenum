@@ -1,5 +1,7 @@
 <script lang="ts">
-  import type { QuestionView, QuizView, Results, Settings, Slide, TimerView } from '../lib/types';
+  import type { QuestionView, QuizView, Results, Settings, Slide, TimerView, VideoView } from '../lib/types';
+  import { app } from '../state/app.svelte';
+  import VideoPlayer from './VideoPlayer.svelte';
   import { brandingVars, styleString } from '../lib/color';
   import { isInteractive } from '../lib/slides';
   import { t } from '../state/i18n.svelte';
@@ -31,6 +33,7 @@
     title = '',
     onword,
     timer,
+    video,
   }: {
     slide: Slide | undefined;
     settings: Settings;
@@ -49,6 +52,7 @@
     title?: string;
     onword?: (w: string) => void;
     timer?: TimerView;
+    video?: VideoView;
   } = $props();
 
   loadThemes();
@@ -58,6 +62,10 @@
   const showResults = $derived(!!slide && (slide.type === 'leaderboard' || (resultsVisible && isInteractive(slide.type))));
   const visibleQs = $derived(questions.filter((q) => q.status === 'visible' || q.status === 'answered'));
 </script>
+
+{#snippet player(s: Slide)}
+  {#if s.video}<VideoPlayer video={s.video} mode={preview ? 'preview' : 'screen'} view={video} {serverTime} info={app.info?.video} />{/if}
+{/snippet}
 
 <div
   class="stage screen layout-{layout}"
@@ -93,6 +101,14 @@
           {#if slide.image}<img src={slide.image} alt="" class="img cc-img" />{/if}
         </div>
       </div>
+    {:else if slide.type === 'content' && slide.video}
+      <div class="content with-video">
+        <div>
+          <h1 class="title">{slide.title}</h1>
+          {#if slide.body}<p class="text small">{slide.body}</p>{/if}
+        </div>
+        <div class="vid">{@render player(slide)}</div>
+      </div>
     {:else if slide.type === 'content'}
       <div class="content" class:with-image={!!slide.image}>
         <div>
@@ -115,7 +131,8 @@
         {/if}
       </header>
       <div class="main">
-        {#if slide.image && layout === 'split' && slide.type !== 'pin'}<img src={slide.image} alt="" class="img side" />{/if}
+        {#if slide.video}<div class="vid side">{@render player(slide)}</div>
+        {:else if slide.image && layout === 'split' && slide.type !== 'pin'}<img src={slide.image} alt="" class="img side" />{/if}
         <div class="res">
           {#if slide.type === 'qa'}
             <QAList questions={visibleQs} size="lg" max={preview ? 3 : 8} />
@@ -131,7 +148,7 @@
             </div>
           {/if}
         </div>
-        {#if slide.image && layout !== 'split' && slide.type !== 'pin'}<img src={slide.image} alt="" class="img corner" />{/if}
+        {#if slide.image && !slide.video && layout !== 'split' && slide.type !== 'pin'}<img src={slide.image} alt="" class="img corner" />{/if}
       </div>
       {#if isInteractive(slide.type) && showResults}
         <div class="foot"><Icon name="users" size={18} /> {t('screen.votes', { count: results?.respondents ?? respondents })}</div>
@@ -168,6 +185,12 @@
   .content { display: grid; align-content: center; gap: 3cqw; height: 100%; grid-row: 1 / -1; }
   .content.with-image { grid-template-columns: 1fr 1fr; align-items: center; }
   .content .img { width: 100%; max-height: 70cqh; }
+  .content.with-video { grid-template-rows: auto minmax(0, 1fr); align-content: stretch; gap: 2cqh; }
+  .content.with-video .title { font-size: clamp(14px, 4cqw, 88px); }
+  .vid { display: flex; align-items: center; justify-content: center; min-height: 0; min-width: 0; }
+  .vid :global(.vp) { max-height: 100%; width: auto; height: 100%; max-width: 100%; }
+  .vid.side { width: 48%; flex: none; }
+  .vid.side :global(.vp) { width: 100%; height: auto; }
   .content .title { font-size: clamp(16px, 5.4cqw, 116px); }
   .content-chart { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 2cqh; height: 100%; min-height: 0; grid-row: 1 / -1; }
   .content-chart .title { font-size: clamp(14px, 4cqw, 88px); }

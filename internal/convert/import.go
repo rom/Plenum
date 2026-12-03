@@ -210,6 +210,7 @@ var typeAliases = map[string]model.SlideType{
 	"content": model.Content, "slide": model.Content, "info": model.Content,
 	"points": model.Points, "100_points": model.Points,
 	"number": model.Number, "guess_the_number": model.Number, "numeric": model.Number,
+	"slider": model.Slider, "slider_with_target": model.Slider,
 	"leaderboard": model.Leaderboard,
 }
 
@@ -388,7 +389,7 @@ func importCSVRows(p *model.Presentation, rows []TableRow, sheet string, res *Im
 			}
 		}
 		s.MultiSelect = parseBool(get(r, "multi_select"))
-		if st == model.Number {
+		if st == model.Number || st == model.Slider {
 			s.Unit = get(r, "unit")
 			for name, dst := range map[string]*float64{"min": &s.MinValue, "max": &s.MaxValue} {
 				if v := get(r, name); v != "" {

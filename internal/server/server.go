@@ -85,6 +85,7 @@ type Server struct {
 	remote     *auth.Signer
 	ai         *ai.Client
 	aiLim      *ratelimit.Limiter
+	videos     *videoCache
 }
 
 // New builds a server.
@@ -96,7 +97,7 @@ func New(d Deps) *Server {
 		oidcSigner: auth.NewSigner(d.Secret, "oidc-state"),
 		remote:     auth.NewSigner(d.Secret, "remote"),
 		metrics:    metrics.New(), web: d.Web, templates: d.Templates, version: d.Version,
-		started: time.Now(), now: time.Now,
+		started: time.Now(), now: time.Now, videos: newVideoCache(cfg.Media.Video.CacheBytes),
 	}
 	s.publicURL, _ = url.Parse(cfg.Server.PublicURL)
 	for _, c := range cfg.Server.TrustedProxies {
@@ -143,7 +144,7 @@ func buildCSP(cfg *config.Config) string {
 	font = append(font, cfg.Branding.FontOrigins...)
 	style := []string{"'self'", "'unsafe-inline'"}
 	style = append(style, cfg.Branding.FontOrigins...)
-	return strings.Join([]string{
+	directives := []string{
 		"default-src 'self'",
 		"script-src 'self'",
 		"style-src " + strings.Join(style, " "),
@@ -157,7 +158,11 @@ func buildCSP(cfg *config.Config) string {
 		"frame-ancestors " + strings.Join(cfg.Server.FrameAncestors, " "),
 		"manifest-src 'self'",
 		"worker-src 'self'",
-	}, "; ")
+	}
+	if frames := frameSources(cfg.Media.Video.EmbedOrigins()); frames != "" {
+		directives = append(directives, frames)
+	}
+	return strings.Join(directives, "; ")
 }
 
 // ServeHTTP implements http.Handler.

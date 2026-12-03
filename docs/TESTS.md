@@ -13,7 +13,7 @@ cd web && npm test      # frontend unit tests (vitest) with coverage thresholds
 node scripts/pwa-smoke.js ./plenum   # browser smoke test of the offline app shell (needs Playwright and a built binary)
 ```
 
-`scripts/pwa-smoke.js` starts its own server, joins a poll in headless Chromium, stops the server, answers and reloads: the service worker must serve the participant page with the last question and the queued answer, operator pages must not be served from it, and the answer must arrive once the server is back. The realtime and remote features are covered by Go tests: WebSocket handshake, origin rejection, per-address and stream limits, read-only and size limits, keepalive and `bye` (`internal/server/ws_test.go`); remote link creation, allow-listed actions, forged/expired/revoked tokens, revocation across restarts and loss of rights (`remote_test.go`); projector settings validation and authorisation, PWA headers and CSP (`projector_test.go`); and contrast of every boosted theme (`internal/theme/projector_test.go`).
+`scripts/pwa-smoke.js` starts its own server, joins a poll in headless Chromium, stops the server, answers and reloads: the service worker must serve the participant page with the last question and the queued answer, operator pages must not be served from it, and the answer must arrive once the server is back. The realtime and remote features are covered by Go tests: WebSocket handshake, origin rejection, per-address and stream limits, read-only and size limits, keepalive and `bye` (`internal/server/ws_test.go`); remote link creation, allow-listed actions, forged/expired/revoked tokens, revocation across restarts and loss of rights (`remote_test.go`); projector settings validation and authorisation, PWA headers and CSP (`projector_test.go`); and contrast of every boosted theme (`internal/theme/projector_test.go`). Analytics over time are covered by `internal/analytics` (session assignment by time, every question type, rounds and cohorts, deltas, small-group suppression, formula-safe sheets, trend bounds), `internal/store/runsessions_test.go` (sequence numbers under concurrency, the migration backfill, erase and retention purge) and `internal/server/analytics_test.go` (the session lifecycle from start/stop/reset, compare/trend/export, RBAC with analysts and foreign presenters, CSRF, IDOR, malformed references and bodies, database failures).
 
 ### Coverage floor: 90 %
 
@@ -81,6 +81,7 @@ go test ./internal/ai -fuzz=FuzzParseQuestions -fuzztime=30s
 go test ./internal/ai -fuzz=FuzzParseSummary -fuzztime=30s
 go test ./internal/ai -fuzz=FuzzParseFollowUps -fuzztime=30s
 go test ./internal/ai -fuzz=FuzzRedact -fuzztime=30s
+go test ./internal/server -fuzz=FuzzSniffVideo -fuzztime=30s
 ```
 
 The invariants checked include: output is valid UTF-8, contains no invisible characters and respects the length limit; parsing never panics; normalisation is idempotent. Crashers are committed under `testdata/fuzz/` and become regression tests.
@@ -107,7 +108,7 @@ The AI tests never touch the network. Every backend (Ollama, OpenAI-compatible, 
 
 `web/` uses **vitest**:
 
-* unit tests for `src/lib`: the SSE client with backoff and jitter, the answer retry queue, word-cloud layout (determinism, no overlaps, bounds), chart scaling, i18n catalogue parity (all five languages have the same keys), formatting, the theme loader, the editor's undo/redo history (coalescing, bounds), voting-timer display and hidden-slide navigation, and tag normalisation and dashboard filtering;
+* unit tests for `src/lib`: the SSE client with backoff and jitter, the answer retry queue, word-cloud layout (determinism, no overlaps, bounds), chart scaling, i18n catalogue parity (all five languages have the same keys), formatting, the theme loader, the editor's undo/redo history (coalescing, bounds), voting-timer display and hidden-slide navigation, and tag normalisation and dashboard filtering, image choice and slider editor checks, slider maths, video address parsing (mirroring the server), embed URLs and player commands, and big screen playback sync (`tests/media.test.ts`);
 * component tests for the participant flows ("vote registered", "waiting");
 * coverage thresholds of 90 % on `src/lib`.
 
@@ -122,7 +123,16 @@ npm run a11y                                  # build + check (light theme)
 A11Y_THEME=dark npm run a11y:only             # light and dark, reusing the last build
 ```
 
+The deck includes an image choice slide, a slider with a target and a content slide with an uploaded video offered on phones, so the picture buttons, the slider, the video players and their editors are checked too.
+
 Environment variables: `A11Y_THEME=dark`, `A11Y_FAIL_ON=moderate`, `A11Y_REPORT=<file.json>`, `A11Y_SCREENSHOTS=<dir>`, `PLENUM_BIN` (use an existing binary), and `PLENUM_URL` with `PLENUM_EMAIL`/`PLENUM_PASSWORD` to check a running server. What is covered and the manual checks that complement it are described in [ACCESSIBILITY.md](ACCESSIBILITY.md).
+
+### Image choice, slider and video tests
+
+* `internal/model/media_test.go`: image choice validation (2–12 pictures, image and alt text required, alt trimmed and capped), slider ranges, targets and tolerance bounds, video kinds and ids, caption references and language codes, address parsing for every provider and malformed or hostile URLs.
+* `internal/live/media_test.go`: image choice tallies with alt-text labels, slider bins over the whole range, the target, MAE and within-tolerance share only after the reveal (and never in participant frames before it), answers closing at the reveal, video play/pause/restart/seek with a fake clock, reset on slide change, and phones receiving the video only when it is offered.
+* `internal/server/video_test.go`: MP4 and WebM sniffing (QuickTime, M4A, HEIF, truncated and lying headers refused), WebVTT checks (BOM, NUL, non-UTF-8), uploads with CSRF, RBAC and audit, `403` when uploads are off, `Range` and `HEAD` serving, cache size bounds and concurrent access, the embed policy (off by default, allow-listed hosts, stored embeds kept), `frame-src` only when enabled, and video control through the console and the phone remote.
+* `internal/export/media_test.go` and `internal/convert/media_test.go`: slider statistics in CSV/XLSX summaries and reports, and Markdown round trips of alt texts, slider targets and videos.
 
 ### Import and conversion tests
 

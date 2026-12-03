@@ -11,12 +11,15 @@ export const MAX_RULES = 20;
 
 /** Slides participants answer at their own pace (quizzes need a shared timer). */
 export function isSelfPaced(t: SlideType): boolean {
-  return t === 'multiple_choice' || t === 'word_cloud' || t === 'open_text' || t === 'scale' || t === 'ranking' || t === 'points' || t === 'number' || t === 'matrix' || t === 'pin' || t === 'form';
+  return (
+    t === 'multiple_choice' || t === 'image_choice' || t === 'word_cloud' || t === 'open_text' || t === 'scale' || t === 'ranking' || t === 'points' ||
+    t === 'number' || t === 'slider' || t === 'matrix' || t === 'pin' || t === 'form'
+  );
 }
 
 /** Slide types that can hold conditional rules. */
 export function isBranchable(t: SlideType): boolean {
-  return t === 'multiple_choice' || t === 'scale' || t === 'number' || t === 'form';
+  return t === 'multiple_choice' || t === 'image_choice' || t === 'scale' || t === 'number' || t === 'slider' || t === 'form';
 }
 
 const inBounds = (x: number, r: BranchRule) => (r.min === undefined || x >= r.min) && (r.max === undefined || x <= r.max);
@@ -31,12 +34,14 @@ export function ruleMatches(s: Slide, r: BranchRule, a: Answer | undefined): boo
   if (!a) return false;
   switch (s.type) {
     case 'multiple_choice':
+    case 'image_choice':
       return !!r.option && (a.choices ?? []).includes(r.option);
     case 'scale': {
       const v = r.option ? a.scores?.[r.option] : undefined;
       return v !== undefined && inBounds(v, r);
     }
     case 'number':
+    case 'slider':
       return typeof a.number === 'number' && inBounds(a.number, r);
     case 'form': {
       const f = fieldOf(s, r.field);
@@ -111,10 +116,12 @@ function validTarget(slides: Slide[], i: number, target: string | undefined): bo
 function conditionExists(s: Slide, r: BranchRule): boolean {
   switch (s.type) {
     case 'multiple_choice':
+    case 'image_choice':
       return !!s.options?.some((o) => o.id === r.option);
     case 'scale':
       return !!s.options?.some((o) => o.id === r.option) || (!r.option && s.options?.length === 1);
     case 'number':
+    case 'slider':
       return true;
     case 'form': {
       const f = fieldOf(s, r.field);
@@ -192,6 +199,7 @@ export function newRule(slides: Slide[], i: number): BranchRule {
     case 'scale':
       return { option: s.options?.[0]?.id, min: s.scale_max ?? 5, goto };
     case 'number':
+    case 'slider':
       return { min: s.min_value ?? 0, goto };
     case 'form': {
       const f = s.fields?.[0];
@@ -221,7 +229,10 @@ export function conditionDefaults(f: FormField | undefined): Partial<BranchRule>
 
 type T = (k: string, v?: Record<string, string | number>) => string;
 
-const label = (list: { id: string; label: string }[] | undefined, id: string | undefined) => list?.find((o) => o.id === id)?.label ?? '?';
+const label = (list: { id: string; label: string; alt?: string }[] | undefined, id: string | undefined) => {
+  const o = list?.find((x) => x.id === id);
+  return o ? o.label || o.alt || '?' : '?';
+};
 
 function rangeText(r: BranchRule, t: T): string {
   if (r.min !== undefined && r.max !== undefined) return r.min === r.max ? t('branch.cond.equals', { a: r.min }) : t('branch.cond.between', { a: r.min, b: r.max });
@@ -233,10 +244,12 @@ function rangeText(r: BranchRule, t: T): string {
 export function conditionText(s: Slide, r: BranchRule, t: T): string {
   switch (s.type) {
     case 'multiple_choice':
+    case 'image_choice':
       return t('branch.cond.choice', { option: label(s.options, r.option) });
     case 'scale':
       return t('branch.cond.statement', { item: label(s.options, r.option ?? s.options?.[0]?.id), range: rangeText(r, t) });
     case 'number':
+    case 'slider':
       return t('branch.cond.number', { range: rangeText(r, t) });
     case 'form': {
       const f = fieldOf(s, r.field);

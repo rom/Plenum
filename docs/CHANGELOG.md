@@ -10,6 +10,19 @@ All notable changes to Plenum are listed here. The format follows
 Work towards v0.2. Items are added here as each pull request is merged.
 
 ### Added
+- **Image choice** question: options are pictures with required alt text and optional captions, single or multiple choice, with thumbnails in the results and full keyboard and screen-reader support.
+- **Slider with target** question: a slider over a configurable range with unit and end labels, and an optional hidden target revealed by the presenter. Results show a histogram with mean and median, and after the reveal the target, a tolerance band, the mean absolute error and the share within tolerance.
+- **Video** in questions and content slides:
+  - uploads of MP4 or WebM, detected from the file contents, with WebVTT captions and range requests
+  - embeds from YouTube (no-cookie player), Vimeo and configured PeerTube hosts, all off by default and added to the CSP only when enabled
+  - the presenter controls playback on every big screen, kept in sync by the server clock
+  - nothing plays automatically, and phones get the video only when the presenter enables it
+- **Analytics over time:**
+  - each run of a presentation is recorded as a session, with a label and a cohort
+  - compare rounds, sessions or cohorts side by side with the changes between them
+  - trend charts across sessions, with an accessible data table
+  - export the comparison as CSV or Excel, and a trend section in the Markdown report
+  - breakdowns of groups smaller than `privacy.min_group_size` (default 5) are hidden on the server
 - **AI assistant (optional, off by default):**
   - backends for local Ollama, any OpenAI-compatible endpoint (llama.cpp, vLLM, Mistral and other EU-hosted APIs) and the Anthropic API, tried in order
   - uses: question drafts from slides or documents, themes and quotes from open answers and Q&A, and follow-up question suggestions

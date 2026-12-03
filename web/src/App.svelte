@@ -15,6 +15,7 @@
     present: () => import('./views/Present.svelte'),
     screen: () => import('./views/Screen.svelte'),
     results: () => import('./views/Results.svelte'),
+    analytics: () => import('./views/Analytics.svelte'),
     admin: () => import('./views/Admin.svelte'),
     account: () => import('./views/Account.svelte'),
     reset: () => import('./views/ResetPassword.svelte'),

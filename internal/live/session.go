@@ -39,6 +39,14 @@ type State struct {
 	// RemoteKey is the secret generation of phone remote links; rotating
 	// it revokes every link issued before. Never sent to clients.
 	RemoteKey string `json:"remote_key,omitempty"`
+	// Video playback on the big screen (see media.go): the slide, whether
+	// it plays, the position in seconds at VideoAt (Unix ms) and a counter
+	// bumped on every jump.
+	VideoSlide   string  `json:"video_slide,omitempty"`
+	VideoPlaying bool    `json:"video_playing,omitempty"`
+	VideoPos     float64 `json:"video_pos,omitempty"`
+	VideoAt      int64   `json:"video_at,omitempty"`
+	VideoSeq     int     `json:"video_seq,omitempty"`
 }
 
 func (st *State) normalize(slides int) {
@@ -409,7 +417,7 @@ func (s *Session) results(sl *model.Slide, audience bool) *Results {
 	if !sl.Type.Interactive() {
 		return nil
 	}
-	reveal := (sl.Type != model.Quiz && sl.Type != model.Number) || s.revealedFor(sl)
+	reveal := (sl.Type != model.Quiz && sl.Type != model.Number && sl.Type != model.Slider) || s.revealedFor(sl)
 	r := tally(sl, s.data(sl.ID), hiddenSet(s.state.HiddenWords[sl.ID]), reveal, audience)
 	s.moderateForm(r, audience)
 	s.groupWords(sl, r, audience)

@@ -205,6 +205,8 @@ Strict-Transport-Security: max-age=63072000; includeSubDomains   (when server.hs
 X-Request-Id: <random>
 ```
 
+* **Video embeds:** the policy has no `frame-src` until an operator enables a video provider in `media.video.embeds`; then it gets `frame-src 'self'` plus exactly the enabled origins (`https://www.youtube-nocookie.com`, `https://player.vimeo.com`, `https://<peertube host>`). PeerTube hosts are validated as plain DNS names at start-up, so configuration cannot inject CSP directives. Embeds are sandboxed iframes (`allow-scripts allow-same-origin allow-presentation`), never autoplay, and on phones load only after the participant taps; saving a slide with an embed from a provider that is not enabled is refused.
+
 `script-src 'self'` forbids inline and injected scripts. `'unsafe-inline'` is allowed for styles only, because the UI sets dynamic CSS custom properties for themes and branding.
 
 ## Participants: anonymity and abuse resistance
@@ -241,7 +243,8 @@ Participants never log in. This is a product decision: every extra step loses a 
 ## Uploads and exports
 
 * **Uploads:** images are validated by decoding their headers with Go's image decoders. PNG, JPEG and GIF are accepted, plus WebP (its VP8/VP8L/VP8X header is parsed for the canvas size), all with dimensions ≤ 12000 px and ≤ 60 megapixels. **SVG is refused**, because it can carry scripts.
-* **Serving media:** images are served with `Content-Security-Policy: default-src 'none'; sandbox` and `nosniff`.
+* **Videos and captions:** video uploads are sniffed from their container header (MP4 `ftyp` major brand from an allow-list, WebM EBML `DocType`); anything else is refused with `415` and audited. Caption tracks must be UTF-8 WebVTT without NUL bytes, ≤ 512 KiB. Videos are bounded by `media.video.max_bytes` (default 50 MiB, 0 disables uploads), never transcoded or parsed further, and stored like images. They are served from a memory cache bounded by `media.video.cache_bytes`, with range support from the standard library (`http.ServeContent`).
+* **Serving media:** images, videos and captions are served with `Content-Security-Policy: default-src 'none'; sandbox` and `nosniff`, with the content type stored at upload (never taken from the request).
 * **QR codes:** generated SVGs are served with a sandboxed CSP.
 * **CSV and XLSX exports:** cells starting with `=`, `+`, `-`, `@`, `|`, `%`, TAB or CR are prefixed with `'` to prevent formula injection (CSV injection). Numeric values are kept.
   * XLSX is written by a minimal writer that uses inline strings only: no macros, no external links.
@@ -260,6 +263,7 @@ Audit events are written to `audit_log` (append-only for the application) and mi
 | Sharing | `share.grant`, `share.update` (user, e-mail, new role, role before), `share.revoke` (user, role, `self` when someone left on their own) |
 | Presentations | `presentation.create`, `.update`, `.delete`, `.duplicate`, `.import` |
 | Results | `results.export` (format), `results.erase` |
+| Analytics | `analytics.export` (format), `analytics.session_start` (explicit new session), `analytics.session_update` (label or cohort changed) |
 | Live | `live.start`, `live.stop`, `live.reset`, `live.reset_all`, `live.entry_status`, `live.question_status`, `live.question_delete`, `live.hide_word`, `live.show_word` |
 | Media | `media.upload`, `media.delete` |
 | System | `retention.purge` |
@@ -283,7 +287,8 @@ Plenum is designed for **data minimisation**:
 * **Operators:** for operator accounts Plenum stores e-mail, name, role and security metadata, plus audit entries with IP addresses. Audit entries serve a legitimate security interest and are subject to audit retention.
 * **Retention:** participant data older than `retention_days` (default 180) is purged automatically; presentations that are not currently running are then dropped from memory so purged answers cannot linger in cached results. **Erase results** deletes a presentation's participant data immediately, and deleting a presentation deletes everything belonging to it.
 * **Exports** are pseudonymous.
-* **Data residency:** self-host on infrastructure in Sweden or the EU (or on premises) to meet requirements common in Swedish public sector and school procurement. Plenum makes no outbound connections except to your configured database, OIDC provider, SMTP server and, only when `ai.enabled` is true, the AI providers you configured. Fonts and all assets are self-hosted: no CDN, no Google Fonts, no analytics.
+* **Analytics over time** are aggregates only: no participant ids, pseudonyms, nicknames or free text. Breakdowns of sessions, rounds, cohorts and questions with fewer than `privacy.min_group_size` participants (default 5) are suppressed on the server, in the API, the exports and the Markdown report, so small groups cannot be singled out. The session history (times, labels, cohorts) is deleted by **Erase results**, by deleting the presentation, and by the retention purge (sessions that ended before the cutoff). Analytics routes use the same presentation check (`auth.Allowed`, `404` for others' presentations); reading needs the `results` action, labels need `write` and starting a session needs `present`.
+* **Data residency:** self-host on infrastructure in Sweden or the EU (or on premises) to meet requirements common in Swedish public sector and school procurement. Plenum makes no outbound connections except to your configured database and OIDC provider. Fonts and all assets are self-hosted: no CDN, no Google Fonts, no analytics.
 * **Processor agreement:** when you run Plenum for others (for example a municipality's IT department serving schools), you are the processor (*personuppgiftsbiträde*). Document the categories above in your processor agreement (*PUB-avtal*) and your record of processing activities. Set `privacy.data_region` so users can see where their data is stored.
 * **Transparency:** link your privacy notice via `branding.privacy_url`. It is shown on the join page.
 

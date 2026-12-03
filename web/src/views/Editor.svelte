@@ -23,6 +23,9 @@
   import BranchingEditor from '../components/BranchingEditor.svelte';
   import FlowOverview from '../components/FlowOverview.svelte';
   import TeamsEditor from '../components/TeamsEditor.svelte';
+  import ImageOptionsEditor from '../components/ImageOptionsEditor.svelte';
+  import SliderEditor from '../components/SliderEditor.svelte';
+  import VideoEditor from '../components/VideoEditor.svelte';
   import { isSelfPaced, pruneBranches } from '../lib/branching';
   import { aiStatus } from '../lib/ai';
   import Icon from '../components/Icon.svelte';
@@ -546,6 +549,21 @@
                 </fieldset>
               {/if}
 
+              {#if slide.type === 'image_choice'}
+                {#key slide.id + ':' + restored}<ImageOptionsEditor {slide} {changed} />{/key}
+                <label class="check"><input type="checkbox" bind:checked={slide.multi_select} onchange={changed} />{t('editor.multi')}</label>
+                {#if slide.multi_select}
+                  <label class="field small"><span>{t('editor.maxChoices')}</span><input type="number" min="1" max={slide.options?.length ?? 1} value={slide.max_choices ?? slide.options?.length} oninput={(e) => { slide.max_choices = numberInput(e); changed(); }} /></label>
+                {/if}
+                <div class="field"><span class="label">{t('editor.chart')}</span>
+                  <div class="seg-wrap">
+                    {#each ['bars', 'columns'] as c (c)}<button class="btn sm" class:on={(slide.chart || 'bars') === c} aria-pressed={(slide.chart || 'bars') === c} onclick={() => { slide.chart = c; changed(); }}>{t('editor.chart.' + c)}</button>{/each}
+                  </div>
+                </div>
+              {/if}
+              {#if slide.type === 'slider'}
+                {#key slide.id + ':' + restored}<SliderEditor {slide} {changed} />{/key}
+              {/if}
               {#if slide.type === 'multiple_choice'}
                 <label class="check"><input type="checkbox" bind:checked={slide.multi_select} onchange={changed} />{t('editor.multi')}</label>
                 {#if slide.multi_select}
@@ -645,6 +663,9 @@
                 </fieldset>
               {/if}
 
+              {#if slide.type !== 'leaderboard'}
+                {#key slide.id + ':' + restored}<VideoEditor {slide} {changed} info={app.info?.video} />{/key}
+              {/if}
               <div class="field"><span class="label">{t('editor.image')}</span>
                 {#if slide.image}
                   <div class="imgrow"><img src={slide.image} alt={t('editor.imageAlt')} /><button class="btn sm danger" onclick={() => { slide.image = ''; changed(); }}><Icon name="trash" size={16} />{t('editor.remove')}</button></div>

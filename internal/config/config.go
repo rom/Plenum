@@ -181,11 +181,16 @@ type Privacy struct {
 	AuditRetentionDays int           `yaml:"audit_retention_days"`
 	PurgeInterval      time.Duration `yaml:"purge_interval"`
 	DataRegion         string        `yaml:"data_region"`
+	// MinGroupSize hides analytics breakdowns of sessions, rounds and
+	// cohorts with fewer participants (small-group suppression).
+	MinGroupSize int `yaml:"min_group_size"`
 }
 
 // Media configures uploads of images used in slides and branding.
 type Media struct {
 	MaxBytes int64 `yaml:"max_bytes"`
+	// Video configures video uploads and embeds (see video.go).
+	Video Video `yaml:"video"`
 }
 
 // Branding configures organisation wide look and feel.
@@ -323,8 +328,9 @@ func Default() *Config {
 			AuditRetentionDays: 365,
 			PurgeInterval:      time.Hour,
 			DataRegion:         "EU",
+			MinGroupSize:       5,
 		},
-		Media: Media{MaxBytes: 5 << 20},
+		Media: Media{MaxBytes: 5 << 20, Video: defaultVideo()},
 		Branding: Branding{
 			ProductName:  "Plenum",
 			PrimaryColor: "#5B5BF7",
@@ -582,6 +588,9 @@ func (c *Config) finalize() error {
 	if c.Privacy.RetentionDays < 0 || c.Privacy.AuditRetentionDays < 0 {
 		add("privacy: retention days cannot be negative")
 	}
+	if c.Privacy.MinGroupSize < 1 || c.Privacy.MinGroupSize > 1000 {
+		add("privacy.min_group_size: must be between 1 and 1000")
+	}
 	if c.Media.MaxBytes < 1024 || c.Media.MaxBytes > 64<<20 {
 		add("media.max_bytes: must be between 1KiB and 64MiB")
 	}
@@ -615,6 +624,7 @@ func (c *Config) finalize() error {
 	}
 	c.finalizeMail(add)
 	c.finalizeAI(add)
+	c.finalizeVideo(add)
 	return errors.Join(errs...)
 }
 

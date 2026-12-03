@@ -42,6 +42,7 @@ var remoteActions = map[string]bool{
 	"start": true, "stop": true, "next": true, "prev": true, "goto": true,
 	"show_results": true, "hide_results": true, "lock": true, "unlock": true,
 	"reveal": true, "restart_timer": true, "question_status": true,
+	"video_play": true, "video_pause": true, "video_restart": true,
 }
 
 type remoteCtx struct {
@@ -204,6 +205,7 @@ func (s *Server) handleRemoteControl(w http.ResponseWriter, r *http.Request, rc 
 		s.fail(w, r, err)
 		return
 	}
+	s.trackRun(r.Context(), rc.pres, rc.sess, c.Action)
 	s.audit(r.Context(), r, "", "live."+c.Action, "presentation", rc.pres.ID, "success",
 		map[string]any{"via": "remote", "target": textutil.Line(c.Target, 64), "status": textutil.Line(c.Status, 16)})
 	writeJSON(w, http.StatusOK, rc.sess.Snapshot())

@@ -41,6 +41,8 @@ func (s *Server) writeReport(w http.ResponseWriter, r *http.Request, p *model.Pr
 		Participants: snap.Participants, Now: s.now()})
 	if format != "md" {
 		rep.Logo = s.reportLogo(r, p)
+	} else {
+		rep.Trend = s.reportTrend(r.Context(), p)
 	}
 	var buf bytes.Buffer
 	var err error

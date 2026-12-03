@@ -29,10 +29,14 @@ Plenum is a single Go binary with an embedded Svelte app. It runs on your own se
   * number guess with a revealed correct answer
   * 2×2 matrix (for example effort/impact)
   * pin on image, with a heat map
+  * image choice (pictures with alt text)
+  * slider with a hidden target
   * forms (text, number, e-mail, choices, checkbox, date, rating)
   * quiz with timer, points and leaderboard
   * Q&A
   * content slides, optionally with your own **data charts**: columns, bars, grouped and stacked, line, area, pie, donut, scatter, radar, funnel, KPI gauge, waterfall and table – paste the numbers straight from Excel or Google Sheets
+* **Video** on slides: your own MP4/WebM files with captions, or opt-in YouTube, Vimeo and PeerTube embeds, with playback controlled from the presenter console.
+* **Analytics over time:** compare rounds, sessions and cohorts (for example course runs), with trend charts and small-group suppression.
 * **Live Q&A** with upvotes, anonymous by default, and pre-moderation.
 * **Presenter control:** next/previous, hide results until you reveal them, lock voting, reset rounds, keyboard shortcuts, speaker notes, next-slide preview.
 * **Editing:** undo and redo, voting timers on every question, hidden slides that next/previous skips, personal folders and tags.

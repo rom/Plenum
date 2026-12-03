@@ -51,6 +51,7 @@ flowchart LR
 | `internal/moderation` | Multilingual profanity filter |
 | `internal/textutil` | Sanitising untrusted text (invisible and bidi characters, whitespace, length) |
 | `internal/ratelimit` | Sharded token buckets with bounded memory |
+| `internal/analytics` | Analytics over time: assigns stored answers to sessions, aggregates sessions, rounds and cohorts, comparisons with deltas, trends, small-group suppression, comparison sheets and the report trend section |
 | `internal/export` | CSV and a dependency-free XLSX writer, result sheets; results reports (one layout engine drawing PDF and PowerPoint pages, plus Markdown) |
 | `internal/pdf` | Small PDF 1.4 writer: vector shapes, standard Helvetica text (WinAnsi), PNG/JPEG images |
 | `internal/wordgroup` | Deterministic merging of similar words (folding, plural stemming, typo distance) and keyword themes for open text |
@@ -182,6 +183,12 @@ For environments that need it there is an optional **WebSocket transport** (`int
 
 A presenter's phone drives a presentation through a signed link instead of a login (`internal/server/remote.go`). The token binds presentation, user, expiry and a random **remote generation** kept in the persisted live state (`State.RemoteKey`, stripped from frames); revoking rotates it. Each request re-verifies the user and their right to present, then calls the same `Session.Control` as the console, restricted to a non-destructive allow-list, and is audited.
 
+## Images, sliders and video
+
+Image choice reuses the multiple-choice tally (`internal/live/results.go`); options carry `alt` text, which is also the result label when a picture has no caption. A slider is tallied like a number guess, but `internal/live/media.go` bins it over the slider's whole range and, once revealed, adds the target, tolerance, mean absolute error and share within tolerance; the reveal and the participant-frame filtering are the number guess's.
+
+Slide videos (`model.Video`) are uploaded files in the `media` table or allow-listed embeds. `internal/server/video.go` sniffs uploads, serves them with `http.ServeContent` (ranges, `HEAD`, `If-Range`) from a size-bounded LRU cache shared by all viewers, and enforces the embed policy on save; `frame-src` is only added to the CSP for enabled providers. Playback on the big screen is part of the live `State`: `video_play`/`video_pause`/`video_restart`/`video_seek` store a position anchored to the server clock (`VideoPos` at `VideoAt`, plus elapsed time while playing) and bump `VideoSeq` on jumps. Presenter frames carry it as `video`; each screen computes the expected position from `server_time` and seeks only on a jump or when it drifts more than two seconds (`web/src/lib/media.ts`). Embeds are driven with the providers' postMessage APIs. Entering a slide resets playback to paused at 0.
+
 ## Projector mode
 
 `internal/theme` derives a boosted variant of every theme (`theme.Boost`: solid background, black/white text, other colours pushed until they meet 7:1 for text and 4.5:1 for graphics) and appends it to `/theme.css` under `[data-projector]`. Tests check every theme against those targets. The big screen sets `data-projector` from `settings.projector_mode` and a text-scale variable from `settings.projector_scale`; `web/src/projector.css` removes decorations and thickens chart strokes.
@@ -225,17 +232,24 @@ Every timestamp is a `BIGINT` of Unix milliseconds. Documents are stored as JSON
 | `folders` | `id`; unique (`owner_id`, `name_key`) | A user's dashboard folders (flat). `name_key` is a SHA-256 of the case-folded name, so the unique index has a fixed width on every database. |
 | `presentation_folders` | (`user_id`, `presentation_id`) | Which of the user's folders a presentation is filed in. Per user, so it stays correct once presentations can be shared. |
 | `presentation_tags` | (`presentation_id`, `tag`) | Normalised tags of a presentation |
-| `live_state` | `presentation_id` | Serialised presenter `State` |
+| `live_state` | `presentation_id` | Serialised presenter `State` (including the big screen video playback) |
 | `responses` | (`presentation_id`, `slide_id`, `round`, `participant_id`) | Answer JSON, quiz score |
 | `text_entries` | `id` | Word-cloud and open-text entries with moderation `status` |
 | `participants` | (`presentation_id`, `id`) | Optional nickname. No IP address, user agent or other identifier. |
 | `qa_questions`, `qa_votes` | `id`; (`question_id`, `participant_id`) | Q&A |
-| `media` | `id` | Uploaded image bytes and MIME type |
+| `media` | `id` | Uploaded image, video (MP4/WebM) and WebVTT caption bytes and MIME type |
 | `audit_log` | `id`, indexed by `ts` | Append-only security events |
 | `presentation_access` | (`presentation_id`, `user_id`), indexed by `user_id` | Share grants: role (viewer, editor, co-owner), granted by, created |
+| `presentation_sessions` | `id`; unique (`presentation_id`, `seq`) | Sessions (runs) of a presentation: sequence number, label, cohort, started/ended time, closed flag |
 | `user_tokens` | `id` (the selector), indexed by `user_id` | Password-reset and invitation links: purpose, SHA-256 of the verifier, expiry, used time |
 
 Reset creates a new **round** instead of deleting data, so results history is preserved and exports stay consistent.
+
+### Sessions, rounds and analytics
+
+A **session** (`presentation_sessions`) is one run of a presentation; **rounds** stay per question within a session. Answers carry no session id: `internal/analytics` assigns each response and text entry to the latest session that started at or before its timestamp (the first session also takes older ones). This is sound because a new session always follows a reset of all results, so answers of different sessions never share a round, and answers are only accepted while presenting. The server keeps the table in step with presenter commands (`trackRun`, under one mutex): `start` opens a session when there is none or the latest was closed, otherwise resumes it; `stop` records the end; `reset_all` closes the session and, while presenting, opens the next. **Start new session** does a `reset_all` and opens a session explicitly. Bookkeeping failures are logged and never block presenting. The migration creates session 1 for every presentation that already has answers; a presentation with answers but no session (for example after its results were erased while presenting) gets one lazily on the first analytics request.
+
+Aggregates are computed on request from `LoadResults` (nothing is cached): a session's result per question is its latest round in that session, a round group takes the k-th round of every question, a cohort is the union of its sessions. Figures are flattened into named values (`share:<option>`, `mean:<statement>`, …) so comparisons, trends, CSV/XLSX and the Markdown trend section share one representation. Small-group suppression happens in the aggregation, before any output is built.
 
 ### Multi-database dialects
 

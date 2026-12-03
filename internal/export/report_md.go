@@ -192,6 +192,9 @@ func WriteMarkdown(out io.Writer, rep *Report) error {
 			mdBlock(&w, rep, &b)
 		}
 	}
+	if rep.Trend != nil {
+		mdTrend(&w, rep)
+	}
 	fmt.Fprintf(&w, "---\n\n_%s_\n", mdText(l.Generated))
 	_, err := io.WriteString(out, w.String())
 	return err

@@ -18,6 +18,7 @@
   import { decorationOf, loadThemes } from '../state/themes.svelte';
   import AnswerForm from '../components/AnswerForm.svelte';
   import ResultsView from '../components/ResultsView.svelte';
+  import VideoPlayer from '../components/VideoPlayer.svelte';
   import DataChartView from '../components/DataChartView.svelte';
   import QAList from '../components/QAList.svelte';
   import Countdown from '../components/Countdown.svelte';
@@ -466,7 +467,7 @@
     <div class="confirm"><div class="tick lock" aria-hidden="true"><Icon name="timer" size={40} /></div><h2>{t('part.timeUp')}</h2><p class="waiting">{t('part.waitingNext')}</p></div>
   {:else}
     {#key s.id + ':' + (s.round ?? 0)}
-      <AnswerForm slide={s} previous={previousAnswer(s)} remaining={multiEntry ? remainingFor(s) : undefined} onsubmit={(a) => respond(s, a)} />
+      <AnswerForm slide={s} lang={lang()} previous={previousAnswer(s)} remaining={multiEntry ? remainingFor(s) : undefined} onsubmit={(a) => respond(s, a)} />
     {/key}
   {/if}
 {/snippet}
@@ -587,6 +588,7 @@
           </div>
           {#if slide.body && slide.type !== 'content'}<p class="qbody">{slide.body}</p>{/if}
           {#if slide.image && slide.type !== 'pin'}<img class="qimg" src={slide.image} alt="" />{/if}
+          {#if slide.video}<div class="qvideo"><VideoPlayer video={slide.video} mode="phone" info={app.info?.video} /></div>{/if}
 
           {#if isInteractive(slide.type)}
             {@render answering(slide)}
@@ -682,6 +684,7 @@
   .phone-chart { height: min(62dvh, 420px); display: flex; margin: 0.4rem 0 0.6rem; }
   .pre { white-space: pre-line; }
   .qimg { border-radius: var(--radius); max-height: 34vh; object-fit: cover; width: 100%; }
+  .qvideo { margin: 0.2rem 0 0.6rem; }
   .state { min-height: 55dvh; display: grid; place-content: center; justify-items: center; text-align: center; gap: 0.8rem; }
   .state h1 { font-size: clamp(1.4rem, 6vw, 2rem); }
   .big-spin { width: 3rem; height: 3rem; border-width: 4px; }
