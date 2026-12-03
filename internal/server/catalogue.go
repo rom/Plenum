@@ -748,7 +748,10 @@ type insertRef struct {
 // the latest for people who see all versions while insertion is not
 // restricted to approved items (0: none).
 func (c *catalogueCtx) usableVersion(it *store.CatalogueItem, approvedOnly bool) int {
-	if it.ApprovedVersion > 0 && it.Status != model.StatusRetired {
+	if it.Status == model.StatusRetired {
+		return 0
+	}
+	if it.ApprovedVersion > 0 {
 		return it.ApprovedVersion
 	}
 	if approvedOnly || !auth.CatalogueSeesAll(c.actor, c.ref(it)) {
@@ -869,6 +872,10 @@ func (s *Server) handleCatalogueUpdates(w http.ResponseWriter, r *http.Request) 
 		it, seen := items[src.Item]
 		if !seen {
 			it, err = s.store.GetCatalogueItem(ctx, src.Item)
+			if err != nil && !errors.Is(err, store.ErrNotFound) {
+				s.fail(w, r, err)
+				return
+			}
 			if err != nil || !auth.CanSeeCatalogue(c.actor, c.ref(it)) {
 				it = nil
 			}
@@ -1048,7 +1055,7 @@ func (s *Server) handleExportCatalogue(w http.ResponseWriter, r *http.Request) {
 }
 
 type importReport struct {
-	Created  []catalogueSummary   `json:"created"`
+	Created  []catalogueSummary    `json:"created"`
 	Errors   []convert.ImportIssue `json:"errors"`
 	Warnings []convert.ImportIssue `json:"warnings"`
 }

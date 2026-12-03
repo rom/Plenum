@@ -279,6 +279,17 @@ func splitList(s string) []string {
 	return out
 }
 
+// splitTags splits a tags cell on |, ; or , (tags never contain them).
+func splitTags(s string) []string {
+	var out []string
+	for _, t := range strings.FieldsFunc(s, func(r rune) bool { return r == '|' || r == ';' || r == ',' }) {
+		if t = strings.TrimSpace(t); t != "" {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
 func parseBool(s string) bool {
 	switch strings.ToLower(strings.TrimSpace(s)) {
 	case "1", "true", "yes", "y", "x", "ja", "kyllä", "sant", "sand":
@@ -486,7 +497,10 @@ func importCSVRows(p *model.Presentation, rows []TableRow, sheet string, res *Im
 				s.Correct = ids
 			}
 		}
-		meta := RowMeta{Tags: splitList(get(r, "tags")), Topic: textutil.Line(get(r, "topic"), model.MaxCatalogueTopic),
+		if s.Type == model.Quiz && s.Explanation == "" {
+			s.Explanation = get(r, "explanation")
+		}
+		meta := RowMeta{Tags: splitTags(get(r, "tags")), Topic: textutil.Line(get(r, "topic"), model.MaxCatalogueTopic),
 			Objective: textutil.Line(get(r, "objective"), model.MaxObjectiveRunes)}
 		if v := get(r, "difficulty"); v != "" {
 			d, good := parseDifficulty(v)

@@ -4,7 +4,10 @@ package model
 // random draw. The catalogue itself (items, versions, review) lives in the
 // store and server; the model only knows what a presentation carries.
 
-import "fmt"
+import (
+	"errors"
+	"fmt"
+)
 
 // Catalogue item kinds.
 const (
@@ -109,7 +112,11 @@ func normalizeDraw(s *Settings) error {
 	}
 	tags, err := NormalizeTags(d.Tags)
 	if err != nil {
-		return verr("settings.draw.tags", "%s", err.(*ValidationError).Message)
+		msg := err.Error()
+		if ve := (*ValidationError)(nil); errors.As(err, &ve) {
+			msg = ve.Message
+		}
+		return verr("settings.draw.tags", "%s", msg)
 	}
 	if len(tags) > MaxDrawTags {
 		return verr("settings.draw.tags", "at most %d tags", MaxDrawTags)
