@@ -14,6 +14,7 @@ type OptionResult struct {
 	ID      string  `json:"id"`
 	Label   string  `json:"label"`
 	Image   string  `json:"image,omitempty"`
+	Alt     string  `json:"alt,omitempty"`
 	Count   int     `json:"count"`
 	Percent float64 `json:"percent"`
 	Correct bool    `json:"correct,omitempty"`
@@ -130,7 +131,7 @@ func (d *slideData) respondents() int {
 func tally(s *model.Slide, d *slideData, hidden map[string]bool, revealCorrect, audienceView bool) *Results {
 	r := &Results{SlideID: s.ID, Type: s.Type, Round: d.round, Respondents: d.respondents()}
 	switch s.Type {
-	case model.MultipleChoice, model.Quiz:
+	case model.MultipleChoice, model.Quiz, model.ImageChoice:
 		counts := map[string]int{}
 		for _, resp := range d.responses {
 			for _, c := range resp.Answer.Choices {
@@ -144,7 +145,7 @@ func tally(s *model.Slide, d *slideData, hidden map[string]bool, revealCorrect, 
 			}
 		}
 		for _, o := range s.Options {
-			or := OptionResult{ID: o.ID, Label: o.Label, Image: o.Image, Count: counts[o.ID], Correct: correct[o.ID]}
+			or := OptionResult{ID: o.ID, Label: optionLabel(o), Image: o.Image, Alt: o.Alt, Count: counts[o.ID], Correct: correct[o.ID]}
 			if r.Respondents > 0 {
 				or.Percent = round1(100 * float64(or.Count) / float64(r.Respondents))
 			}
@@ -224,7 +225,7 @@ func tally(s *model.Slide, d *slideData, hidden map[string]bool, revealCorrect, 
 			r.Ranking = append(r.Ranking, rr)
 		}
 		sort.SliceStable(r.Ranking, func(i, j int) bool { return r.Ranking[i].Score > r.Ranking[j].Score })
-	case model.Points, model.Number, model.Matrix, model.Pin, model.Form:
+	case model.Points, model.Number, model.Matrix, model.Pin, model.Form, model.Slider:
 		tallyInteractive(r, s, d, revealCorrect || !audienceView)
 	}
 	return r

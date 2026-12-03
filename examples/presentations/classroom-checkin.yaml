@@ -34,5 +34,16 @@ slides:
     options:
       - label: Bråkräkning
       - label: Procent
+  - type: slider
+    title: Hur stor andel av jordens yta täcks av hav?
+    min_value: 0
+    max_value: 100
+    step: 1
+    unit: "%"
+    min_label: Ingen
+    max_label: Allt
+    correct_value: 71
+    tolerance: 5
+    notes: Svaret (71 %) är dolt tills du trycker på Visa svaret.
   - type: open_text
     title: Vilken fråga vill du att vi tar upp idag?

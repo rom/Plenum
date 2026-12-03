@@ -255,8 +255,8 @@ Which `answer` field to send depends on the slide type (see [Answer](#answer)). 
 
 Semantics:
 
-* Multiple choice, scale, ranking, points, number, matrix, pin and form answers **replace** the participant's earlier answer, so people can change their mind (a form can be edited and resubmitted).
-* Number guesses are closed (`locked`) once the presenter reveals the correct value.
+* Multiple choice, image choice, scale, ranking, points, number, slider, matrix, pin and form answers **replace** the participant's earlier answer, so people can change their mind (a form can be edited and resubmitted).
+* Number guesses and sliders with a target are closed (`locked`) once the presenter reveals the correct value.
 * Form text answers go through the profanity filter (`rejected` in block mode, masked in mask mode).
 * Quiz answers are accepted **once** and scored at answer time.
 * Word-cloud and open-text submissions **append** until `max_entries` is reached.
@@ -413,6 +413,7 @@ Sent on the presenter stream (presenter console and big screen):
 * `reactions` count the reactions received since the previous frame, for the floating animation.
 * `online` is the number of connected participant streams. `participants` is everyone who has joined.
 * `team_sizes` (team play only) counts the members of each team. Participant ids and team assignments are never sent.
+* `video` (`{playing, position, seq}`) is present when the current slide has a video: whether the big screen should be playing, the position in seconds as of `server_time` (add the time since `server_time` while playing), and a counter that changes on every restart or seek. Screens follow it; it starts paused on every slide. `state` carries the same as `video_slide`, `video_playing`, `video_pos`, `video_at`, `video_seq`.
 
 ---
 
@@ -647,7 +648,10 @@ curl -b cj -H "X-CSRF-Token: $CSRF" --data-binary @deck.pptx \
 | `goto` | `index` | Jump to slide `index` (0-based) |
 | `show_results` / `hide_results` | – | Toggle result visibility on the big screen (and on phones when `results_on_phones`) |
 | `lock` / `unlock` | – | Stop or allow voting on the current slide |
-| `reveal` | – | Quiz, or a number slide with a `correct_value`: show the correct answer and results (number guesses then close) |
+| `reveal` | – | Quiz, or a number or slider slide with a `correct_value`: show the correct answer and results (guesses then close) |
+| `video_play` / `video_pause` | – | Play or pause the current slide's video on the big screens (`400 bad_action` without a video or when not started) |
+| `video_restart` | – | Jump back to the start of the video |
+| `video_seek` | `position` (seconds, 0–86400) | Jump to a position |
 | `restart_timer` | – | Quiz: restart the countdown |
 | `timer_start` | – | Start (or resume) the [voting timer](#voting-timers) of the current slide. After it ran out, restarts the full duration and reopens voting. |
 | `timer_pause` | – | Pause a running timer (`400 bad_action` when it is not running) |
@@ -701,7 +705,7 @@ Send the token in the `X-Remote-Token` header. It carries no ambient credentials
 | `GET /api/v1/remote` | Current `PresenterFrame` (`Cache-Control: no-store`) |
 | `GET /api/v1/remote/stream?t=` | SSE stream of `PresenterFrame` |
 | `GET /api/v1/remote/ws?t=` | The same over WebSocket |
-| `POST /api/v1/remote/control` | A `Control`, limited to `start`, `stop`, `next`, `prev`, `goto`, `show_results`, `hide_results`, `lock`, `unlock`, `reveal`, `restart_timer` and `question_status` with `visible`, `hidden` or `answered`. Other actions: `403 forbidden` (audited as `remote.denied`). Every action is audited as `live.<action>` with `"via": "remote"`. |
+| `POST /api/v1/remote/control` | A `Control`, limited to `start`, `stop`, `next`, `prev`, `goto`, `show_results`, `hide_results`, `lock`, `unlock`, `reveal`, `restart_timer`, `video_play`, `video_pause`, `video_restart` and `question_status` with `visible`, `hidden` or `answered`. Other actions: `403 forbidden` (audited as `remote.denied`). Every action is audited as `live.<action>` with `"via": "remote"`. |
 
 ---
 
@@ -767,7 +771,12 @@ References (`ref`): `session:<id>`, `round:<id>:<k>` (1 ≤ k ≤ 1000) or `coho
 | `DELETE /api/v1/media/{id}` | `media.upload` + owner or admin | `204` |
 | `GET /media/{id}` | none | Serves the image with `Content-Security-Policy: default-src 'none'; sandbox` and immutable caching |
 
-Use the returned `url` (`/media/<id>`) in `slide.image`, `option.image`, `settings.background` or `settings.logo`.
+| `POST /api/v1/media/video` | `media.upload` | Raw MP4 or WebM bytes (≤ `media.video.max_bytes`, default 50 MiB; `403 disabled` when 0). The container is sniffed: MP4 by its `ftyp` major brand (QuickTime, audio-only M4A and HEIF/AVIF images are refused), WebM by its EBML `DocType`. Nothing is transcoded. → `201 {id, url, mime, size}`; anything else is `415 unsupported` (audited as a rejected `media.upload`). |
+| `POST /api/v1/media/captions` | `media.upload` | A WebVTT caption track (UTF-8 text starting with `WEBVTT`, ≤ 512 KiB). Stored as `text/vtt; charset=utf-8`. → `201 {id, url, mime, size}` |
+
+Use the returned `url` (`/media/<id>`) in `slide.image`, `option.image`, `settings.background` or `settings.logo`; video and caption URLs go into `slide.video`.
+
+Videos are served from a shared in-memory cache bounded by `media.video.cache_bytes` (least recently used first out) with `Accept-Ranges`, `Range`/`If-Range`, `HEAD`, an `ETag` and the same sandboxing headers as images, so players can seek and many viewers share one copy. All uploads are CSRF-protected and audited (`media.upload` with `kind`).
 
 ---
 
@@ -873,19 +882,21 @@ Teams lock when the quiz starts: a quiz slide is open in a running session, or a
 | Field | Applies to | Rules |
 |---|---|---|
 | `id` | all | `[A-Za-z0-9_-]{1,32}`, generated if empty, unique |
-| `type` | all | `multiple_choice`, `word_cloud`, `open_text`, `scale`, `ranking`, `points`, `number`, `matrix`, `pin`, `form`, `quiz`, `leaderboard`, `qa`, `content` |
+| `type` | all | `multiple_choice`, `image_choice`, `word_cloud`, `open_text`, `scale`, `ranking`, `points`, `number`, `slider`, `matrix`, `pin`, `form`, `quiz`, `leaderboard`, `qa`, `content` |
 | `title` | all | required for interactive types, ≤ 300 characters |
 | `body` | all | ≤ 4000 characters, multi-line |
 | `image` | all | media ref |
 | `notes` | all | speaker notes (presenter only), ≤ 8000 characters |
-| `options` | multiple choice (1–30), quiz (2–8), ranking (2–20), scale statements (1–20), points (2–20), matrix items (1–20) | `[{id, label, image?}]` |
-| `multi_select`, `max_choices` | multiple choice | `max_choices` defaults to the option count |
+| `options` | multiple choice (1–30), image choice (2–12), quiz (2–8), ranking (2–20), scale statements (1–20), points (2–20), matrix items (1–20) | `[{id, label, image?, alt?}]`; image choice needs `image` and `alt` (≤ 300 characters) on every option, `label` is optional |
+| `multi_select`, `max_choices` | multiple choice, image choice | `max_choices` defaults to the option count |
 | `correct`, `time_limit`, `points` | quiz | ≥ 1 correct option ID; 5–300 s (default 20); 10–10000 points (default 1000) |
 | `scale_min`, `scale_max`, `min_label`, `max_label` | scale | min 0 or 1, max 2–10 (default 1–5) |
 | `max_entries`, `max_length` | word cloud (1–10 / 1–50, defaults 3 / 25), open text (1–10 / 1–1000, defaults 3 / 280) | |
-| `chart` | multiple choice | `bars` (default), `columns`, `donut`, `pie`, `dots` |
+| `chart` | multiple choice, image choice | `bars` (default), `columns`, `donut`, `pie`, `dots`; image choice only `bars` or `columns` |
 | `budget` | points | 10–1000 (default 100), clamped |
 | `min_value`, `max_value`, `step`, `unit`, `correct_value` | number | finite, \|v\| ≤ 10¹²; `min_value` < `max_value` (default 0–100); `step` > 0 and ≤ the range (default 1), at most 10⁷ steps; `unit` ≤ 32 characters; optional `correct_value` within the range |
+| `min_value`, `max_value`, `step`, `unit`, `min_label`, `max_label`, `correct_value`, `tolerance` | slider | as for number; `correct_value` is the hidden target; `tolerance` 0..range (default 5 % of the range, only kept with a slider) |
+| `video` | any | `{kind, src, host?, title?, captions?, captions_lang?, on_phones?}`, see below |
 | `x_label`, `y_label`, `quadrants` | matrix | axis labels; `quadrants` is empty or exactly 4 labels: top left, top right, bottom left, bottom right |
 | `max_pins` | pin | 1–10 (default 1); the pin image is `image` (optional: without one, participants pin on a blank grid) |
 | `merge_words` | bool | word cloud: merge similar words by default (the presenter can toggle it live) |
@@ -895,7 +906,18 @@ Teams lock when the quiz starts: a quiz slide is open in a running session, or a
 | `hidden` | any | `true` skips the slide when presenting (see [Hidden slides](#hidden-slides)) |
 | `timer` | interactive types except quiz | voting timer in seconds, 10–1800, or 0/absent for none; out of range → `400`; dropped on other types (see [Voting timers](#voting-timers)) |
 
-`PublicSlide` omits `notes` and `hidden`, and includes `correct` only after a quiz is revealed and `correct_value` only after a number slide is revealed. It adds `round`.
+`PublicSlide` omits `notes` and `hidden`, and includes `correct` only after a quiz is revealed and `correct_value` (and a slider's `tolerance`) only after a number or slider slide is revealed. It includes `video` only when `video.on_phones` is true. It adds `round`.
+
+`video`:
+
+| `kind` | `src` | Other fields |
+|---|---|---|
+| `file` | `/media/<id>` of an uploaded video | `captions`: `/media/<id>` of an uploaded WebVTT file; `captions_lang`: a language code such as `en` or `sv-SE` |
+| `youtube` | the 11-character video id | played with `www.youtube-nocookie.com` |
+| `vimeo` | the numeric video id | played with `player.vimeo.com` (`dnt=1`) |
+| `peertube` | the video id or UUID (8–64 of `[A-Za-z0-9-]`) | `host`: the instance host name |
+
+`title` (≤ 300 characters) names the player for screen readers; `on_phones` offers the video on participants' phones. Saving a presentation with an embed from a provider that is not enabled in [`media.video.embeds`](CONFIG.md#video) is refused with `400 invalid` (`slides[i].video`); embeds already stored in the presentation stay valid when an operator later disables a provider, but are not shown while it is off.
 
 `FormField`: `{id, label, kind, required?, help?, options?, max_length?, min?, max?}`.
 
@@ -930,9 +952,9 @@ Used only when `settings.pace` is `audience`; ignored otherwise.
 
 | Slide type | Condition fields | Matches when |
 |---|---|---|
-| `multiple_choice` | `option` | the option is among the chosen ones |
+| `multiple_choice`, `image_choice` | `option` | the option is among the chosen ones |
 | `scale` | `option` (statement; optional with one statement), `min` and/or `max` (whole numbers within the scale) | the statement's rating is within the bounds |
-| `number` | `min` and/or `max` (`min` ≤ `max`) | the answer is within the bounds |
+| `number`, `slider` | `min` and/or `max` (`min` ≤ `max`) | the answer is within the bounds |
 | `form` | `field` plus: `option` (choice fields), `min`/`max` (number, rating), `value` `"true"`/`"false"` (checkbox; an unsent box is unchecked), `value` (text, e-mail, date: equal ignoring case) | the field's value matches |
 
 Unknown options, statements or fields are rejected, so deleting them requires removing their rules (the editor does this automatically). Fields that do not apply to the slide type are cleared.
@@ -941,13 +963,13 @@ Unknown options, statements or fields are rejected, so deleting them requires re
 
 | Slide type | Field | Example |
 |---|---|---|
-| `multiple_choice`, `quiz` | `choices` | `{"choices":["a"]}` (1..`max_choices` unique option IDs) |
+| `multiple_choice`, `image_choice`, `quiz` | `choices` | `{"choices":["a"]}` (1..`max_choices` unique option IDs) |
 | `ranking` | `order` | `{"order":["c","a","b"]}` (1..n unique IDs, best first) |
 | `scale` | `scores` | `{"scores":{"s1":4,"s2":2}}` (at least one statement, values within the scale range) |
 | `word_cloud` | `words` | `{"words":["fika","focus"]}` (≤ `max_entries`, each ≤ `max_length`; normalised to lower case; duplicates dropped) |
 | `open_text` | `text` | `{"text":"More breaks please"}` (≤ `max_length`) |
 | `points` | `points` | `{"points":{"a":60,"b":40}}` (whole points ≥ 0 per option; total between 1 and `budget`: spending less than the budget is allowed; zeros are dropped) |
-| `number` | `number` | `{"number":1840}` (within `min_value`..`max_value`, on the `step` grid counted from `min_value`; NaN/Inf rejected) |
+| `number`, `slider` | `number` | `{"number":1840}` (within `min_value`..`max_value`, on the `step` grid counted from `min_value`; NaN/Inf rejected) |
 | `matrix` | `positions` | `{"positions":{"a":{"x":2.5,"y":9}}}` (at least one item; `x` and `y` 0–10, rounded to 0.1; y grows upwards) |
 | `pin` | `pins` | `{"pins":[{"x":0.25,"y":0.4}]}` (1..`max_pins` points, 0–1 relative to the image, origin top left, rounded to 4 decimals) |
 | `form` | `fields` | `{"fields":{"name":"Åsa","team":"r","langs":["go"],"ok":true,"age":42}}` (values by field id, see `FormField`; required fields must be filled; unknown ids and wrong value types are rejected) |
@@ -957,7 +979,7 @@ Unknown options, statements or fields are rejected, so deleting them requires re
 ```json
 {
   "slide_id": "…", "type": "multiple_choice", "round": 0, "respondents": 37,
-  "options":    [ { "id": "a", "label": "Yes", "image": "", "count": 20, "percent": 54.1, "correct": false } ],
+  "options":    [ { "id": "a", "label": "Yes", "image": "", "alt": "", "count": 20, "percent": 54.1, "correct": false } ],
   "words":      [ { "text": "fika", "count": 12, "variants": [ { "text": "fika", "count": 10 }, { "text": "fikat", "count": 2 } ] } ],
   "entries":    [ { "id": "…", "body": "…", "status": "visible", "created_at": 0 } ],
   "statements": [ { "id": "s1", "label": "Content", "count": 30, "average": 4.2, "histogram": [0, 1, 3, 10, 16] } ],
@@ -965,7 +987,8 @@ Unknown options, statements or fields are rejected, so deleting them requires re
   "leaderboard": [ { "rank": 1, "nickname": "Swift Fox", "score": 2875 } ],
   "points":     [ { "id": "a", "label": "Mobile app", "average": 46.7, "total": 1400, "count": 25 } ],
   "number":     { "count": 26, "mean": 2706.9, "median": 2625, "min": 1100, "max": 4000,
-                  "bins": [ { "from": 1000, "to": 1500, "count": 2 } ], "correct": 1840 },
+                  "bins": [ { "from": 1000, "to": 1500, "count": 2 } ], "correct": 1840,
+                  "tolerance": 50, "mae": 412.5, "within": 15.4 },
   "matrix":     [ { "id": "a", "label": "Dark mode", "x": 3.4, "y": 7.1, "count": 24 } ],
   "pins":       [ { "x": 0.25, "y": 0.4 } ],
   "heat":       [ 0, 0, 3, "… 400 cells, 20 × 20, row by row from the top" ],
@@ -984,6 +1007,8 @@ Unknown options, statements or fields are rejected, so deleting them requires re
 * Ranking `score` is the average Borda points per response (n points for first place).
 * Points: `average` is total points / respondents (people who gave an option nothing count as 0), sorted by total.
 * Number: `bins` cover the observed answers. When they span ≤ 20 step values every value gets a bar (`from` = `to`); otherwise the range is cut into about √n "nice" bins (`[from, to)`, the last one including `to`). `correct` is present for presenters, and for participants only after the presenter's **reveal** (the screen shows it once `state.revealed` is true, as for quizzes). Leaving the slide hides it again.
+* Image choice: like multiple choice; `label` falls back to the option's `alt` text when it has no caption.
+* Slider: `number` as for a number guess, but `bins` cover the slider's whole range (one bar per step for up to 21 positions, otherwise 20 equal bins) so they line up with the slider. After the reveal, `correct` is the target, `tolerance` the allowed distance, `mae` the mean absolute error and `within` the percentage of answers within the tolerance.
 * Matrix: average position per item, in option order; items nobody placed have `count` 0.
 * Pin: the most recent 1000 pins and a 20 × 20 density grid over all pins.
 * Form: per field, `options` for choice, checkbox (`true`/`false`) and rating fields, `stats` for number and rating fields, `texts` (newest first, at most 50 per field and 300 per form) for text and date fields. E-mail fields only report `count` (`hidden: true`). With text moderation on, `moderated` is true: participants never receive free-text answers and the big screen hides them; presenters see them in the results page and export.

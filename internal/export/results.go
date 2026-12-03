@@ -29,6 +29,9 @@ func labels(opts []model.Option) map[string]string {
 	m := make(map[string]string, len(opts))
 	for _, o := range opts {
 		m[o.ID] = o.Label
+		if o.Label == "" {
+			m[o.ID] = o.Alt // image choice options may have only alt text
+		}
 	}
 	return m
 }
@@ -36,7 +39,7 @@ func labels(opts []model.Option) map[string]string {
 func describe(sl *model.Slide, a model.Answer) string {
 	lb := labels(sl.Options)
 	switch sl.Type {
-	case model.MultipleChoice, model.Quiz:
+	case model.MultipleChoice, model.Quiz, model.ImageChoice:
 		out := make([]string, len(a.Choices))
 		for i, c := range a.Choices {
 			out[i] = lb[c]
@@ -56,7 +59,7 @@ func describe(sl *model.Slide, a model.Answer) string {
 			}
 		}
 		return strings.Join(out, "; ")
-	case model.Points, model.Number, model.Matrix, model.Pin, model.Form:
+	case model.Points, model.Number, model.Matrix, model.Pin, model.Form, model.Slider:
 		return describeInteractive(sl, a)
 	}
 	return ""

@@ -132,6 +132,10 @@ func (s *Server) createPresentation(w http.ResponseWriter, r *http.Request, p *m
 		s.fail(w, r, err)
 		return
 	}
+	if err := s.checkVideoPolicy(p, nil); err != nil {
+		s.fail(w, r, err)
+		return
+	}
 	if err := s.store.CreatePresentation(r.Context(), p, s.cfg.Live.CodeLength); err != nil {
 		s.fail(w, r, err)
 		return
@@ -229,11 +233,16 @@ func (s *Server) handleUpdatePresentation(w http.ResponseWriter, r *http.Request
 		s.fail(w, r, err)
 		return
 	}
+	old := &model.Presentation{Slides: p.Slides}
 	p.Title, p.Settings, p.Slides, p.Archived = in.Title, in.Settings, in.Slides, in.Archived
 	if p.Slides == nil {
 		p.Slides = []model.Slide{}
 	}
 	if err := model.Normalize(p); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if err := s.checkVideoPolicy(p, old); err != nil {
 		s.fail(w, r, err)
 		return
 	}

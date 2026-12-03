@@ -97,6 +97,9 @@ flowchart LR
 | T: SMTP downgrade or credential sniffing | STARTTLS mandatory in `starttls` mode, certificate verification, implicit TLS available, no AUTH without TLS except on loopback; header fields checked for CR/LF | `security: none` to a remote relay without credentials sends mail in clear text; use it only for a local relay |
 | I: reading another presenter's analytics, or relabelling their sessions | Analytics and session routes go through the same `loadPres` / `auth.Allowed` check (`results` to read, `write` to label, `present` to start a session); session ids are looked up within the presentation, so a foreign id is `404`; CSRF on `POST`/`PUT` | – |
 | D: expensive endpoints (PPTX conversion, exports) | Require login plus `presentation.create`; size and decompression limits; per-IP API limit | A valid presenter can still create load |
+| D: large video uploads filling the database or memory | `media.video.max_bytes` (default 50 MiB, 0 disables), `media.upload` permission, CSRF, audit of every upload and rejection; serving through a size-bounded LRU cache, so memory stays at `cache_bytes` however many viewers watch | A presenter can still upload many videos; watch database size and the `media.upload` audit entries |
+| I: tracking participants through third-party video embeds | Embeds are off by default and allow-listed per provider; only enabled origins get into `frame-src`; YouTube uses the nocookie player and Vimeo `dnt=1`; phones receive a video only when the presenter offers it and load an embed only after the participant taps (with a notice naming the provider) | Once enabled and loaded, the provider sees the viewer's IP address and browser, as with any embed |
+| T: hidden slider target leaked before the reveal | `correct_value` and `tolerance` are stripped from participant frames, and MAE/within statistics are computed only after the reveal; answers close at the reveal | The presenter console and big screen frames carry the target, like quiz answers |
 | E: presenter → admin | RBAC matrix; role changes only via `users.manage`; last-admin and self-demotion guards | – |
 
 ### OIDC (B3)
@@ -141,7 +144,7 @@ flowchart LR
 | Threat | Mitigation |
 |---|---|
 | RCE → spawn a shell, read secrets, pivot | seccomp blocks `execve`, `ptrace` and namespace/mount syscalls; Landlock limits the filesystem to the data directory and a small read-only set; no capabilities; systemd `ProtectSystem=strict`; AppArmor or SELinux confinement |
-| Malicious upload → parser exploit | Only header decoding of PNG, JPEG and GIF by the Go standard library; WebP header parsed for dimensions; no SVG; served sandboxed |
+| Malicious upload → parser exploit | Only header decoding of PNG, JPEG and GIF by the Go standard library; WebP header parsed for dimensions; no SVG; served sandboxed. Videos are never decoded server-side: only the MP4 `ftyp` box or the WebM EBML header is read with bounds-checked code (fuzz-style malformed-input tests), and WebVTT captions are checked as UTF-8 text; browsers decode them inside a sandboxed response |
 | Archive bombs in PPTX | Bounded decompression per entry and in total |
 
 ## Abuse cases

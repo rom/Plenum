@@ -9,11 +9,14 @@
   import MatrixInput from './MatrixInput.svelte';
   import PinInput from './PinInput.svelte';
   import FormInput from './FormInput.svelte';
+  import ImageChoiceInput from './ImageChoiceInput.svelte';
+  import SliderInput from './SliderInput.svelte';
 
   let {
     slide,
     previous,
     remaining,
+    lang = 'en',
     busy = false,
     disabled = false,
     onsubmit,
@@ -21,6 +24,7 @@
     slide: Slide;
     previous?: Answer;
     remaining?: number;
+    lang?: string;
     busy?: boolean;
     disabled?: boolean;
     onsubmit: (a: Answer) => void;
@@ -172,6 +176,10 @@
   <PointsInput {slide} {previous} {busy} {disabled} {onsubmit} />
 {:else if slide.type === 'number'}
   <NumberInput {slide} {previous} {busy} {disabled} {onsubmit} />
+{:else if slide.type === 'image_choice'}
+  <ImageChoiceInput {slide} {previous} {busy} {disabled} {onsubmit} />
+{:else if slide.type === 'slider'}
+  <SliderInput {slide} {previous} {busy} {disabled} {lang} {onsubmit} />
 {:else if slide.type === 'matrix'}
   <MatrixInput {slide} {previous} {busy} {disabled} {onsubmit} />
 {:else if slide.type === 'pin'}

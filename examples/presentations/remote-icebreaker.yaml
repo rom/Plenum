@@ -16,6 +16,14 @@ slides:
       - label: The office
       - label: Café or co-working
       - label: Somewhere surprising
+  - type: image_choice
+    title: Which season matches your mood today?
+    chart: columns
+    options:
+      - {image: /static/examples/spring.svg, alt: A pink flower opening in green grass, label: Spring}
+      - {image: /static/examples/summer.svg, alt: A bright sun over a sandy beach, label: Summer}
+      - {image: /static/examples/autumn.svg, alt: An orange autumn leaf, label: Autumn}
+      - {image: /static/examples/winter.svg, alt: A blue snowflake above snow, label: Winter}
   - type: word_cloud
     title: What is on your desk right now?
   - type: multiple_choice

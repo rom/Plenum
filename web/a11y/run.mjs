@@ -120,6 +120,10 @@ const PNG = Buffer.from(
   'base64',
 );
 
+// The smallest MP4 header the server accepts (an ftyp box); it renders a
+// player without playable frames, which is all the check needs.
+const MP4 = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypisom'), Buffer.from([0, 0, 2, 0]), Buffer.from('isommp41')]);
+
 const results = [];
 
 async function check(page, name, opts = {}) {
@@ -145,22 +149,32 @@ async function check(page, name, opts = {}) {
   }
 }
 
-async function api(ctx, url, method, path, body, raw) {
+async function api(ctx, url, method, path, body, raw, type = 'image/png') {
   const me = await ctx.request.get(url + '/api/v1/auth/me');
   const csrf = (await me.json()).csrf;
   const headers = { 'X-CSRF-Token': csrf, Origin: url };
-  const res = await ctx.request.fetch(url + path, raw ? { method, headers: { ...headers, 'Content-Type': 'image/png' }, data: raw } : { method, headers, data: body });
+  const res = await ctx.request.fetch(url + path, raw ? { method, headers: { ...headers, 'Content-Type': type }, data: raw } : { method, headers, data: body });
   if (!res.ok()) throw new Error(`${method} ${path}: ${res.status()} ${await res.text()}`);
   return res.status() === 204 ? null : res.json();
 }
 
-function deck(image) {
+function deck(image, video) {
   const opt = (...l) => l.map((label, i) => ({ id: 'o' + i, label }));
   return {
     title: 'Accessibility check',
     settings: { qa_enabled: true, reactions: true, results_on_phones: true, nicknames: true },
     slides: [
       { type: 'content', title: 'Welcome', body: 'A content slide with **body** text.' },
+      { type: 'content', title: 'Watch this', video: { kind: 'file', src: video, title: 'Intro clip', on_phones: true } },
+      {
+        type: 'image_choice',
+        title: 'Which picture do you like?',
+        options: [
+          { id: 'p0', label: 'Square', image, alt: 'A small grey square' },
+          { id: 'p1', label: '', image, alt: 'The same square again' },
+        ],
+      },
+      { type: 'slider', title: 'How warm is it?', min_value: 0, max_value: 40, unit: '°C', min_label: 'Cold', max_label: 'Hot', correct_value: 21 },
       { type: 'multiple_choice', title: 'Which day suits you?', options: opt('Monday', 'Wednesday', 'Friday') },
       { type: 'multiple_choice', title: 'Pick up to two', options: opt('Coffee', 'Tea', 'Water'), multi_select: true, max_choices: 2 },
       { type: 'word_cloud', title: 'One word about autumn' },
@@ -222,7 +236,8 @@ async function main() {
       await page.waitForURL(/dashboard/);
 
       const media = await api(op, srv.url, 'POST', '/api/v1/media', null, PNG);
-      const pres = await api(op, srv.url, 'POST', '/api/v1/presentations/import', deck(media.url));
+      const clip = await api(op, srv.url, 'POST', '/api/v1/media/video', null, MP4, 'video/mp4');
+      const pres = await api(op, srv.url, 'POST', '/api/v1/presentations/import', deck(media.url, clip.url));
 
       await page.goto(srv.url + '/dashboard');
       await page.waitForSelector('.pcard');
@@ -242,7 +257,7 @@ async function main() {
       await page.goto(srv.url + '/edit/' + pres.id);
       await page.waitForSelector('main');
       await check(page, 'editor', { settle: 800 });
-      for (const label of ['Which day suits you?', 'Sign up', 'What is 2 + 2?']) {
+      for (const label of ['Which day suits you?', 'Sign up', 'What is 2 + 2?', 'Which picture do you like?', 'How warm is it?', 'Watch this']) {
         const item = page.getByText(label, { exact: true }).first();
         if (await item.count()) {
           await item.click().catch(() => {});
@@ -279,6 +294,12 @@ async function main() {
         // Answer a few types to also check the "answered" and results states.
         const answer = {
           multiple_choice: async () => phone.locator('main button.choice').first().click(),
+          image_choice: async () => phone.locator('main button.pic').first().click(),
+          slider: async () => {
+            await phone.locator('main input[type=range]').first().focus();
+            await phone.keyboard.press('ArrowRight');
+            await phone.locator('main button[type=submit]').first().click();
+          },
           quiz: async () => phone.locator('main button.choice').nth(1).click(),
           word_cloud: async () => {
             await phone.locator('main input[type=text], main input:not([type])').first().fill('crisp');
@@ -301,7 +322,7 @@ async function main() {
             console.log(`   could not answer ${s.type}: ${e.message.split('\n')[0]}`);
           }
         }
-        if (['multiple_choice', 'word_cloud', 'scale', 'quiz', 'qa'].includes(s.type)) {
+        if (['multiple_choice', 'image_choice', 'slider', 'word_cloud', 'scale', 'quiz', 'qa'].includes(s.type) || s.video) {
           await check(screen, `screen: ${s.type}`);
         }
       }

@@ -2,6 +2,7 @@
 // look like before anyone has answered.
 import type { Results, Slide } from './types';
 import { hash } from './wordcloud';
+import { sliderTolerance } from './media';
 
 const sampleWords = ['inspiring', 'teamwork', 'growth', 'clarity', 'fun', 'focus', 'energy', 'trust', 'speed', 'quality', 'learning', 'balance'];
 
@@ -12,13 +13,14 @@ export function sampleResults(s: Slide): Results {
   const opts = s.options ?? [];
   switch (s.type) {
     case 'multiple_choice':
+    case 'image_choice':
     case 'quiz': {
       const counts = opts.map((_, i) => n(i));
       const total = counts.reduce((a, b) => a + b, 0) || 1;
       return {
         ...base,
         respondents: total,
-        options: opts.map((o, i) => ({ id: o.id, label: o.label || '…', count: counts[i], percent: Math.round((counts[i] / total) * 1000) / 10, correct: s.correct?.includes(o.id) })),
+        options: opts.map((o, i) => ({ id: o.id, label: o.label || o.alt || '…', image: o.image, alt: o.alt, count: counts[i], percent: Math.round((counts[i] / total) * 1000) / 10, correct: s.correct?.includes(o.id) })),
       };
     }
     case 'word_cloud':
@@ -67,6 +69,21 @@ export function sampleResults(s: Slide): Results {
       const step = (hi - lo) / 8;
       const bins = Array.from({ length: 8 }, (_, i) => ({ from: lo + i * step, to: lo + (i + 1) * step, count: [1, 2, 4, 6, 5, 3, 2, 1][i] }));
       return { ...base, number: { count: 24, mean: lo + (hi - lo) * 0.48, median: lo + (hi - lo) / 2, min: lo + step / 2, max: hi - step / 2, bins, correct: s.correct_value } };
+    }
+    case 'slider': {
+      const lo = s.min_value ?? 0;
+      const hi = s.max_value ?? 100;
+      const shape = [0, 1, 1, 2, 3, 5, 6, 4, 3, 2, 1, 0];
+      const w = (hi - lo) / shape.length;
+      const bins = shape.map((count, i) => ({ from: lo + i * w, to: lo + (i + 1) * w, count }));
+      const target = s.correct_value;
+      return {
+        ...base,
+        number: {
+          count: 28, mean: lo + (hi - lo) * 0.52, median: lo + (hi - lo) * 0.5, min: lo + w, max: hi - w, bins,
+          ...(target !== undefined ? { correct: target, tolerance: sliderTolerance(s), mae: Math.round((hi - lo) * 0.12 * 10) / 10, within: 32.1 } : {}),
+        },
+      };
     }
     case 'matrix':
       return { ...base, matrix: opts.map((o, i) => ({ id: o.id, label: o.label || '…', x: n(i, 9) + 0.5, y: n(i + 5, 9) + 0.5, count: 24 })) };

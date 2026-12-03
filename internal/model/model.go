@@ -23,6 +23,7 @@ type SlideType string
 // Slide types.
 const (
 	MultipleChoice SlideType = "multiple_choice"
+	ImageChoice    SlideType = "image_choice"
 	WordCloud      SlideType = "word_cloud"
 	OpenText       SlideType = "open_text"
 	Scale          SlideType = "scale"
@@ -33,18 +34,19 @@ const (
 	Content        SlideType = "content"
 	Points         SlideType = "points"
 	Number         SlideType = "number"
+	Slider         SlideType = "slider"
 	Matrix         SlideType = "matrix"
 	Pin            SlideType = "pin"
 	Form           SlideType = "form"
 )
 
 // SlideTypes lists all slide types in display order.
-var SlideTypes = []SlideType{MultipleChoice, WordCloud, OpenText, Scale, Ranking, Points, Number, Matrix, Pin, Form, Quiz, Leaderboard, QA, Content}
+var SlideTypes = []SlideType{MultipleChoice, ImageChoice, WordCloud, OpenText, Scale, Ranking, Points, Number, Slider, Matrix, Pin, Form, Quiz, Leaderboard, QA, Content}
 
 // Interactive reports whether participants can answer the slide.
 func (t SlideType) Interactive() bool {
 	switch t {
-	case MultipleChoice, WordCloud, OpenText, Scale, Ranking, Quiz, Points, Number, Matrix, Pin, Form:
+	case MultipleChoice, WordCloud, OpenText, Scale, Ranking, Quiz, Points, Number, Matrix, Pin, Form, ImageChoice, Slider:
 		return true
 	}
 	return false
@@ -80,6 +82,9 @@ type Option struct {
 	ID    string `json:"id" yaml:"id,omitempty"`
 	Label string `json:"label" yaml:"label"`
 	Image string `json:"image,omitempty" yaml:"image,omitempty"`
+	// Alt describes the image for screen readers (required on image
+	// choice options).
+	Alt string `json:"alt,omitempty" yaml:"alt,omitempty"`
 }
 
 // Slide is one step of a presentation.
@@ -138,6 +143,11 @@ type Slide struct {
 	// Timer is an optional countdown in seconds (MinTimer–MaxTimer) for
 	// non-quiz interactive slides; voting locks when it runs out.
 	Timer int `json:"timer,omitempty" yaml:"timer,omitempty"`
+	// Tolerance (sliders): how far from the target still counts as close;
+	// nil means 5 % of the range (see media.go).
+	Tolerance *float64 `json:"tolerance,omitempty" yaml:"tolerance,omitempty"`
+	// Video is an optional uploaded or embedded video (see media.go).
+	Video *Video `json:"video,omitempty" yaml:"video,omitempty"`
 }
 
 // Settings controls presentation behaviour and look.
@@ -368,6 +378,7 @@ func normalizeOptions(field string, opts []Option, min, max int) ([]Option, erro
 	out := make([]Option, 0, len(opts))
 	for i, o := range opts {
 		o.Label = textutil.Line(o.Label, MaxLabelRunes)
+		o.Alt = textutil.Line(o.Alt, MaxAltRunes)
 		if o.ID == "" {
 			o.ID = NewID()
 		}
@@ -477,10 +488,23 @@ func NormalizeSlide(s *Slide, index int) error {
 		if err := normalizeInteractive(s, f); err != nil {
 			return err
 		}
+	case ImageChoice:
+		if err := normalizeImageChoice(s, f); err != nil {
+			return err
+		}
+	case Slider:
+		if err := normalizeSlider(s, f); err != nil {
+			return err
+		}
 	default:
 		s.Options = nil
 	}
 	clearInteractive(s)
+	if s.Video != nil {
+		if err := NormalizeVideo(s.Video, f("video")); err != nil {
+			return err
+		}
+	}
 	if err := normalizeTimer(s, f); err != nil {
 		return err
 	}
@@ -499,7 +523,7 @@ func NormalizeSlide(s *Slide, index int) error {
 			return err
 		}
 	}
-	if s.Type != MultipleChoice && s.Type != Quiz {
+	if s.Type != MultipleChoice && s.Type != Quiz && s.Type != ImageChoice {
 		s.MultiSelect = false
 		s.MaxChoices = 0
 	}
@@ -584,7 +608,7 @@ func NormalizeAnswer(s *Slide, a Answer) (Answer, error) {
 	var out Answer
 	var err error
 	switch s.Type {
-	case MultipleChoice, Quiz:
+	case MultipleChoice, Quiz, ImageChoice:
 		out.Choices, err = uniqueValid("choices", a.Choices, optionSet(s.Options), 1, max(1, s.MaxChoices))
 	case Ranking:
 		out.Order, err = uniqueValid("order", a.Order, optionSet(s.Options), 1, len(s.Options))
@@ -633,7 +657,7 @@ func NormalizeAnswer(s *Slide, a Answer) (Answer, error) {
 		if out.Text == "" {
 			return out, verr("text", "enter an answer")
 		}
-	case Points, Number, Matrix, Pin, Form:
+	case Points, Number, Matrix, Pin, Form, Slider:
 		return normalizeInteractiveAnswer(s, a)
 	default:
 		return out, verr("slide", "this slide does not accept answers")

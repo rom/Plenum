@@ -90,6 +90,7 @@
       revealed={f.state.revealed}
       quiz={f.quiz}
       timer={f.timer}
+      video={f.video}
       serverTime={f.server_time}
       code={f.code}
       publicURL={app.info?.public_url ?? location.origin}

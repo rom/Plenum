@@ -225,7 +225,7 @@ func BuildReport(in ReportInput) *Report {
 			if r != nil {
 				rs.Respondents = r.Respondents
 				if r.Respondents > 0 {
-					rs.Blocks = resultBlocks(sl, r, l)
+					rs.Blocks = append(resultBlocks(sl, r, l), sliderBlocks(sl, r, lang)...)
 				}
 			}
 		default:
@@ -357,7 +357,7 @@ func numberBlocks(sl *model.Slide, nr *live.NumberResult, l Labels) []Block {
 		return numText(v) + " " + unit
 	}
 	stats := Block{Kind: KindStats, Rows: [][]string{{l.Mean, u(nr.Mean)}, {l.Median, u(nr.Median)}, {l.Min, u(nr.Min)}, {l.Max, u(nr.Max)}}}
-	if nr.Correct != nil {
+	if nr.Correct != nil && sl.Type != model.Slider {
 		stats.Rows = append(stats.Rows, []string{l.Correct, u(*nr.Correct)})
 	}
 	cols := Block{Kind: KindColumns, Head: []string{l.Value, l.Count}}

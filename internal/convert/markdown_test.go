@@ -28,6 +28,11 @@ func everyType(t *testing.T) *model.Presentation {
 		{Type: model.Number, Title: "Gissa", MinValue: -5, MaxValue: 500, Step: 0.5, CorrectValue: fptr(42.5), Unit: "kg"},
 		{Type: model.Matrix, Title: "Matris", Options: []model.Option{{Label: "Idé 1"}}, XLabel: "Effekt", YLabel: "Kostnad", Quadrants: []string{"a", "b", "c", "d"}},
 		{Type: model.Pin, Title: "Var?", Image: "/media/map1", MaxPins: 3},
+		{Type: model.ImageChoice, Title: "Vilken logga?", MultiSelect: true, Chart: "columns", Options: []model.Option{
+			{Label: "Röd", Image: "/media/red1", Alt: "En röd [cirkel] --> x"}, {Image: "/media/blue1", Alt: "Blå \"fyrkant\""}}},
+		{Type: model.Slider, Title: "Hur varmt?", MinValue: -10, MaxValue: 40, Step: 0.5, Unit: "°C", MinLabel: "Kallt", MaxLabel: "Varmt",
+			CorrectValue: fptr(21.5), Tolerance: fptr(2), Video: &model.Video{Kind: "file", Src: "/media/vid1", Captions: "/media/vtt1", CaptionsLang: "sv", Title: "Klipp", OnPhones: true}},
+		{Type: model.Content, Title: "Film", Video: &model.Video{Kind: "peertube", Host: "tube.example.org", Src: "kkGMgK9ZtnKfYAgnEtQxbv"}},
 		{Type: model.Form, Title: "Anmälan", Fields: []model.FormField{
 			{Label: "Namn", Kind: model.ShortText, Required: true, Help: "För- och efternamn"},
 			{Label: "Val", Kind: model.SingleChoice, Options: []model.Option{{Label: "Ja"}, {Label: "Nej"}}},
@@ -173,7 +178,7 @@ func TestMarkdown_Malformed(t *testing.T) {
 
 func TestImportQuestions_Markdown(t *testing.T) {
 	res, err := ImportQuestions(FormatMarkdown, append([]byte("\xef\xbb\xbf"), MarshalMarkdown(everyType(t))...), "x", "en")
-	if err != nil || len(res.Presentation.Slides) != 14 {
+	if err != nil || len(res.Presentation.Slides) != 17 {
 		t.Fatal(err)
 	}
 	if _, err := ImportQuestions(FormatMarkdown, []byte("## Q\n<!-- type: quiz -->\n- a\n- b\n"), "", "en"); !model.IsValidation(err) {

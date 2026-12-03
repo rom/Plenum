@@ -189,6 +189,8 @@ type Privacy struct {
 // Media configures uploads of images used in slides and branding.
 type Media struct {
 	MaxBytes int64 `yaml:"max_bytes"`
+	// Video configures video uploads and embeds (see video.go).
+	Video Video `yaml:"video"`
 }
 
 // Branding configures organisation wide look and feel.
@@ -328,7 +330,7 @@ func Default() *Config {
 			DataRegion:         "EU",
 			MinGroupSize:       5,
 		},
-		Media: Media{MaxBytes: 5 << 20},
+		Media: Media{MaxBytes: 5 << 20, Video: defaultVideo()},
 		Branding: Branding{
 			ProductName:  "Plenum",
 			PrimaryColor: "#5B5BF7",
@@ -622,6 +624,7 @@ func (c *Config) finalize() error {
 	}
 	c.finalizeMail(add)
 	c.finalizeAI(add)
+	c.finalizeVideo(add)
 	return errors.Join(errs...)
 }
 

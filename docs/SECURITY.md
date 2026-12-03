@@ -205,6 +205,8 @@ Strict-Transport-Security: max-age=63072000; includeSubDomains   (when server.hs
 X-Request-Id: <random>
 ```
 
+* **Video embeds:** the policy has no `frame-src` until an operator enables a video provider in `media.video.embeds`; then it gets `frame-src 'self'` plus exactly the enabled origins (`https://www.youtube-nocookie.com`, `https://player.vimeo.com`, `https://<peertube host>`). PeerTube hosts are validated as plain DNS names at start-up, so configuration cannot inject CSP directives. Embeds are sandboxed iframes (`allow-scripts allow-same-origin allow-presentation`), never autoplay, and on phones load only after the participant taps; saving a slide with an embed from a provider that is not enabled is refused.
+
 `script-src 'self'` forbids inline and injected scripts. `'unsafe-inline'` is allowed for styles only, because the UI sets dynamic CSS custom properties for themes and branding.
 
 ## Participants: anonymity and abuse resistance
@@ -241,7 +243,8 @@ Participants never log in. This is a product decision: every extra step loses a 
 ## Uploads and exports
 
 * **Uploads:** images are validated by decoding their headers with Go's image decoders. PNG, JPEG and GIF are accepted, plus WebP (its VP8/VP8L/VP8X header is parsed for the canvas size), all with dimensions ≤ 12000 px and ≤ 60 megapixels. **SVG is refused**, because it can carry scripts.
-* **Serving media:** images are served with `Content-Security-Policy: default-src 'none'; sandbox` and `nosniff`.
+* **Videos and captions:** video uploads are sniffed from their container header (MP4 `ftyp` major brand from an allow-list, WebM EBML `DocType`); anything else is refused with `415` and audited. Caption tracks must be UTF-8 WebVTT without NUL bytes, ≤ 512 KiB. Videos are bounded by `media.video.max_bytes` (default 50 MiB, 0 disables uploads), never transcoded or parsed further, and stored like images. They are served from a memory cache bounded by `media.video.cache_bytes`, with range support from the standard library (`http.ServeContent`).
+* **Serving media:** images, videos and captions are served with `Content-Security-Policy: default-src 'none'; sandbox` and `nosniff`, with the content type stored at upload (never taken from the request).
 * **QR codes:** generated SVGs are served with a sandboxed CSP.
 * **CSV and XLSX exports:** cells starting with `=`, `+`, `-`, `@`, `|`, `%`, TAB or CR are prefixed with `'` to prevent formula injection (CSV injection). Numeric values are kept.
   * XLSX is written by a minimal writer that uses inline strings only: no macros, no external links.

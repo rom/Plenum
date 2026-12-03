@@ -39,6 +39,11 @@ type NumberResult struct {
 	Max     float64  `json:"max"`
 	Bins    []Bin    `json:"bins"`
 	Correct *float64 `json:"correct,omitempty"`
+	// Sliders, with the target shown: the tolerance, the mean absolute
+	// error and the percentage of answers within the tolerance.
+	Tolerance *float64 `json:"tolerance,omitempty"`
+	MAE       *float64 `json:"mae,omitempty"`
+	Within    *float64 `json:"within,omitempty"`
 }
 
 // MatrixResult is the average position of one item on the 2×2 matrix.
@@ -107,6 +112,8 @@ func tallyInteractive(r *Results, s *model.Slide, d *slideData, showCorrect bool
 			c := *s.CorrectValue
 			r.Number.Correct = &c
 		}
+	case model.Slider:
+		r.Number = tallySlider(s, resp, showCorrect)
 	case model.Matrix:
 		r.Matrix = tallyMatrix(s, resp)
 	case model.Pin:
@@ -403,7 +410,7 @@ func (s *Session) revealedFor(sl *model.Slide) bool {
 	switch sl.Type {
 	case model.Quiz:
 		return s.state.QuizSlide == sl.ID
-	case model.Number:
+	case model.Number, model.Slider:
 		cur := s.current()
 		return cur != nil && cur.ID == sl.ID
 	}
