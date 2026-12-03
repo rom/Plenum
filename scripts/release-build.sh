@@ -45,8 +45,9 @@ done
 
 (
 	cd "$out"
-	# Sorted names and a fixed locale keep SHA256SUMS itself reproducible.
-	LC_ALL=C ls plenum_* | LC_ALL=C sort | while read -r f; do
+	# The C locale sorts the glob bytewise, so SHA256SUMS is reproducible too.
+	export LC_ALL=C
+	for f in plenum_*; do
 		if command -v sha256sum >/dev/null 2>&1; then sha256sum "$f"; else shasum -a 256 "$f"; fi
 	done >SHA256SUMS
 )

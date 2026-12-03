@@ -28,6 +28,7 @@ build() { # n umask
 	(
 		cd "$dir"
 		umask "$2"
+		# shellcheck disable=SC2086 # $targets is a word list
 		GOCACHE="$work/cache-$1" \
 			scripts/release-build.sh "$work/out-$1" $targets >/dev/null
 	)
