@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ask } from '../state/ask.svelte';
   import { untrack } from 'svelte';
   import { api } from '../lib/api';
   import { errorText, toast } from '../state/app.svelte';
@@ -121,7 +122,7 @@
   }
 
   async function newSession() {
-    if (!confirm(t('analytics.newSessionConfirm'))) return;
+    if (!(await ask(t('analytics.newSessionConfirm'), { confirm: t('analytics.newSession') }))) return;
     busy = true;
     try {
       await api.post(`/api/v1/presentations/${id}/sessions`, {});

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ask } from '../state/ask.svelte';
   import { api } from '../lib/api';
   import type { UnitAdmin, UnitsView } from '../lib/types';
   import { subtreeIds, unitOptions, unitPath } from '../lib/org';
@@ -80,9 +81,10 @@
     e.preventDefault();
     run(() => api.put('/api/v1/admin/units/' + selected, { name: rename.trim(), parent_id: parent }), t('org.saved'));
   }
-  function remove() {
-    if (!unit || !confirm(t('org.confirmDeleteUnit', { name: unit.name }))) return;
-    run(() => api.del('/api/v1/admin/units/' + selected), t('org.unitDeleted', { name: unit.name })).then(() => (selected = ''));
+  async function remove() {
+    const u = unit;
+    if (!u || !(await ask(t('org.confirmDeleteUnit', { name: u.name }), { danger: true }))) return;
+    run(() => api.del('/api/v1/admin/units/' + u.id), t('org.unitDeleted', { name: u.name })).then(() => (selected = ''));
   }
   function addAdmin(e: SubmitEvent) {
     e.preventDefault();

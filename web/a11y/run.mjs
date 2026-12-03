@@ -284,6 +284,20 @@ async function main() {
         await page.keyboard.press('Escape');
         await page.waitForSelector('dialog[open]', { state: 'detached' }).catch(() => {});
       }
+      // Questions such as "Delete presentation?" use the app's own dialog,
+      // never the browser's unthemed confirm(); focus starts on Cancel for
+      // destructive actions and Escape keeps the presentation.
+      const native = [];
+      page.on('dialog', (d) => { native.push(d.message()); d.dismiss().catch(() => {}); });
+      await page.locator('.pcard button[aria-label^="Delete:"]').first().click();
+      await page.waitForSelector('dialog[open] #ask-title');
+      if (native.length) throw new Error('browser dialog shown: ' + native.join(' | '));
+      const focused = await page.evaluate(() => document.activeElement?.textContent?.trim());
+      if (focused !== 'Cancel') throw new Error('confirm dialog: focus is on ' + JSON.stringify(focused) + ', not Cancel');
+      await check(page, 'dashboard: delete confirmation dialog');
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('dialog[open]', { state: 'detached' });
+      await page.waitForSelector('.pcard');
 
       await page.goto(srv.url + '/edit/' + pres.id);
       await page.waitForSelector('main');

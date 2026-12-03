@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ask } from '../state/ask.svelte';
   // The template picker's sources: the built-in templates (rendered by the
   // caller as `children`) and the organisation's gallery, with search and
   // filters by category and language. Administrators can feature and
@@ -71,7 +72,7 @@
   }
 
   async function unpublish(tp: GalleryTemplate) {
-    if (!confirm(t('gallery.unpublishConfirm', { title: tp.title }))) return;
+    if (!(await ask(t('gallery.unpublishConfirm', { title: tp.title }), { danger: true, confirm: t('gallery.unpublish') }))) return;
     try {
       await api.del('/api/v1/gallery/' + tp.id);
       toast(t('gallery.unpublished'));
