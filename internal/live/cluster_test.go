@@ -18,7 +18,10 @@ import (
 	"github.com/rom/plenum/internal/store"
 )
 
-const testTTL = 300 * time.Millisecond
+// testTTL is short to keep the tests fast, but renewals run every testTTL/3
+// with that as their timeout: under -race on a slow single-CPU runner a
+// SQLite write can take over 100 ms, so 300 ms let healthy leases expire.
+const testTTL = time.Second
 
 var clusterKey = bus.DeriveKey([]byte("0123456789abcdef0123456789abcdef"))
 
@@ -131,12 +134,15 @@ func TestClusterOwnerAndRelay(t *testing.T) {
 	if !ok || rl.Owner() != "a" {
 		t.Fatalf("edge source: %T", src)
 	}
-	if again, _ := b.Source(ctx, e.id); again != src {
-		t.Fatal("relay not reused")
-	}
 	pres := sess.Subscribe(AudiencePresenter)
 	part := src.Subscribe(AudienceParticipant)
 	screen := src.Subscribe(AudienceScreen)
+	// Subscribe first: a relay without subscribers is shut after one
+	// maintenance interval (100 ms with the test TTL), which a slow -race
+	// run can exceed between two Source calls.
+	if again, _ := b.Source(ctx, e.id); again != src {
+		t.Fatal("relay not reused")
+	}
 	// The edge's participant counts as online on the owner.
 	eventually(t, "remote online", func() bool {
 		f, _ := next(t, pres)
