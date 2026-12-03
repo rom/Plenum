@@ -7,17 +7,20 @@ Plenum is built to be self-hosted by schools, public sector bodies and companies
 - [systemd, AppArmor and SELinux](#systemd-apparmor-and-selinux)
 - [Operator authentication](#operator-authentication)
 - [RBAC](#rbac)
+- [Sharing presentations](#sharing-presentations)
 - [Sessions, CSRF and headers](#sessions-csrf-and-headers)
 - [Participants: anonymity and abuse resistance](#participants-anonymity-and-abuse-resistance)
 - [Input handling](#input-handling)
 - [Uploads and exports](#uploads-and-exports)
 - [Audit trail](#audit-trail)
 - [Secrets](#secrets)
+- [Inter-node trust](#inter-node-trust)
 - [Privacy and GDPR](#privacy-and-gdpr)
 - [AI features and DPIA notes](#ai-features-and-dpia-notes)
 - [Compliance: GDPR, legal hold and audit integrity](#compliance-gdpr-legal-hold-and-audit-integrity)
 - [Defensive programming practices](#defensive-programming-practices)
 - [Dependencies](#dependencies)
+- [Supply chain](#supply-chain)
 - [Reporting vulnerabilities](#reporting-vulnerabilities)
 
 ## Defence in depth overview
@@ -369,7 +372,7 @@ With `lti.enabled`, learning platforms an administrator registered can launch Pl
 
 ## Participants: anonymity and abuse resistance
 
-Participants never log in. This is a product decision: every extra step loses a large share of the audience. Abuse resistance without accounts is a trade-off, made with these controls:
+By default participants do not log in (the two opt-in exceptions, exam mode and LMS launches, are described below and under [Learning platforms](#learning-platforms-lti-13)). This is a product decision: every extra step loses a large share of the audience. Abuse resistance without accounts is a trade-off, made with these controls:
 
 | Control | Effect |
 |---|---|
@@ -385,7 +388,7 @@ Participants never log in. This is a product decision: every extra step loses a 
 
 ### Exam mode: participant sign-in
 
-The one exception to "participants never log in" is opt-in **per presentation**: `settings.participant_access: sso` (default `open`, which changes nothing: no redirect, no cookie, the same join page and QR flow). It is meant for exams and votes where each person may answer only once, and it needs `auth.oidc` to be configured.
+The first exception to "participants do not log in" is opt-in **per presentation**: `settings.participant_access: sso` (default `open`, which changes nothing: no redirect, no cookie, the same join page and QR flow). It is meant for exams and votes where each person may answer only once, and it needs `auth.oidc` to be configured.
 
 * **Separate flow.** `GET /api/v1/participant/sso/start?code=` redirects to the identity provider with its own signed state cookie (state, nonce, PKCE verifier, presentation; 10 minutes). The provider returns to the normal OIDC callback, which routes the request by that cookie. No operator account, operator session or audit entry is created; the operator role mapping and `allowed_domains` do not apply.
 * **Pseudonym only.** The IdP subject becomes `HMAC(key, presentation ID ‖ subject)` (a key derived from `auth.secret_key` for this purpose only, truncated to 80 bits). It is stable for one person within one presentation and unrelated across presentations. The participant ID *is* that pseudonym, so signing in again on another device continues the same answers. The e-mail address, name, groups and subject are discarded with the request; the table `participant_sso` holds only presentation ID, pseudonym, whether the policy admitted the person, and a timestamp. A test asserts that no column of any table contains the e-mail, name or subject.

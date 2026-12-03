@@ -26,7 +26,7 @@ Where Mentimeter will remain stronger: polish across many question types, integr
 | **The presenter feels in control** | A separate presenter console shows exactly what participants see, the next slide, notes, response counts and who is online. Keyboard shortcuts work. Results stay hidden until you choose to show them, and you can lock voting and reset. |
 | **Fast editing** | A new presentation opens with a starter question. Pressing Enter adds an option. The preview updates live and saves automatically. There are templates and an importer from slides. Good defaults matter more than many settings. |
 | **Confirmation instead of uncertainty** | "Your answer is saved", "Waiting for connection", "Waiting for the next question", "Waiting for the presenter", "Reconnecting…" (with the vote kept), and "Sent — waiting for approval" when moderation is on. Never an empty screen. |
-| **Never a login for participants** | This is a hard rule enforced by the API design: participant endpoints have no authentication beyond the anonymous signed token. |
+| **No login for participants by default** | Enforced by the API design: in the default `open` mode participant endpoints have no authentication beyond the anonymous signed token. The only exceptions are opt-in per presentation: exam mode (`participant_access: sso`) and learners launched from an LMS (`participant_access: lti`), both pseudonymous. |
 
 ## Visual language
 
