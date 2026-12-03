@@ -25,6 +25,7 @@ func (c Config) IdempotencyKeys() int {
 type idemResult struct {
 	receipt  *Receipt
 	question *QuestionView
+	slide    string // a follow-up slide inserted from the console
 }
 
 // idemCache is a bounded FIFO memory of recently accepted action keys.

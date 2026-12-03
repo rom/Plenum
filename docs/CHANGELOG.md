@@ -10,6 +10,12 @@ All notable changes to Plenum are listed here. The format follows
 Work towards v0.2. Items are added here as each pull request is merged.
 
 ### Added
+- **Ask a follow-up from the presenter console (v0.7):** a small dialog creates an open-text or multiple choice question (2–8 options, several choices allowed or not, answers per participant), inserts it after the current slide and can show it at once with voting open, all without the editor:
+  - an atomic server-side "insert slide after X" (`POST /api/v1/presentations/{id}/live/followup`) that merges with concurrent editor changes instead of saving the whole deck; co-editors see the slide appear live and keep their unsaved edits; a moved current slide is followed, a deleted one puts the question last with a message
+  - idempotent per client request id (double clicks and retries insert once, also after a restart), routed to the owner node in cluster mode, and the running session takes the slide without restarting
+  - needs edit *and* present rights; moderators and viewers cannot insert (negative tests); the phone remote has the same action (`/api/v1/remote/followup`) when its presenter may edit
+  - **Suggest** proposes follow-ups from the current question's results (and Q&A if ticked) through the existing AI privacy rules (`ai/followups?slide=…&qa=1`); suggestions only prefill the form, and AI-assisted inserts are audited as such
+  - the user's own insert is an undo step in their editor; keyboard and screen-reader support with announcements; all five languages
 - **Q&A moderation (v0.7):** a complete moderator tool, during the event and after it:
   - written replies under questions: public answers participants see, or private notes for moderators
   - labels per presentation (fixed palette, each colour ≥ 4.5:1 contrast), assigning questions to a speaker or panelist, filters by label, assignee, status and follow-up, and a speaker view of "my questions" (`/speaker/{id}`)

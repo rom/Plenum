@@ -96,13 +96,16 @@ See [MVP.md](MVP.md).
 * ~~Report builder~~ **Done:** sections, sessions and format (PDF, PowerPoint, Excel, CSV, Markdown) with data tables, theme branding and saved report definitions.
 * Still open: tagged (PDF/UA) PDF reports; scheduled reports; breakdowns by a multi-select question or across several sessions (needs a differencing-safe design); time to answer measured from when a slide was shown, and the time to answer Q&A questions (needs new timestamps).
 
+### Presenting
+
+* ~~Ask a follow-up from the presenter console: insert an open-text or multiple choice question after the current slide and show it at once, with optional AI suggestions, safe with concurrent editors.~~ **Done:** an idempotent server-side insert that merges with co-editors' changes, live in the running session and on the phone remote, with reviewed AI suggestions (see [USAGE.md](USAGE.md#ask-a-follow-up) and [ARCHITECTURE.md](ARCHITECTURE.md#follow-up-inserts-from-the-console)).
+
 ### Releases and operations
 
 * ~~Signed releases, SBOMs, verifiable binaries, and upgrade and rollback procedures.~~ **Done:** reproducible static binaries for five platforms, cosign-signed checksums and image, SLSA provenance and SBOM attestations, SPDX and CycloneDX SBOMs ([RELEASES.md](RELEASES.md)); an upgrade and rollback guide for systemd, Docker, Helm and cluster mode, with migrations serialised across nodes ([UPGRADING.md](UPGRADING.md)).
 
 ### In progress
 
-* "Ask follow-up" from the presenter console, with reviewed AI suggestions.
 * LMS integration with LTI 1.3.
 * Integrations finished from the user's side: PowerPoint, Google Slides, signed-in Google import, Teams and Zoom set-up checks.
 * Rehearsal and demo mode with synthetic participants, kept out of real results.

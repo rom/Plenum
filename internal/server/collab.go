@@ -45,6 +45,12 @@ func displayName(u *store.User) string {
 // other editors. When nothing changed it writes nothing and next becomes a
 // copy of cur.
 func (s *Server) commitPres(ctx context.Context, cur, next *model.Presentation, by *store.User) (collab.Changes, error) {
+	return s.commitPresNote(ctx, cur, next, by, "")
+}
+
+// commitPresNote is commitPres for a follow-up insert: the announcement to
+// editors names the inserted slide.
+func (s *Server) commitPresNote(ctx context.Context, cur, next *model.Presentation, by *store.User, followUp string) (collab.Changes, error) {
 	ch := collab.Stamp(cur, next, cur.Revision+1, by.ID)
 	if !ch.Any() {
 		*next = *collab.Clone(cur)
@@ -58,7 +64,7 @@ func (s *Server) commitPres(ctx context.Context, cur, next *model.Presentation, 
 		sess.UpdatePresentation(&cp)
 	}
 	s.collab.Publish(next.ID, collab.Update{Revision: next.Revision, By: by.ID, ByName: displayName(by), Slides: ch.Slides,
-		Deleted: ch.Deleted, Settings: ch.Settings, Order: ch.Order})
+		Deleted: ch.Deleted, Settings: ch.Settings, Order: ch.Order, FollowUp: followUp})
 	return ch, nil
 }
 
