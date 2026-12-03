@@ -146,7 +146,12 @@ were fixed in the code, with regression tests.
    `lease_ttl − lease_ttl/5`, so two slow database moments in a row would
    have dropped every session of the node (streams closed, answers refused
    until another node takes over). Failed renewals are now retried after
-   `interval/5`. Test: `TestClusterRenewRetriesSoonAfterFailure`.
+   `interval/5`. Test: `TestClusterRenewRetriesSoonAfterFailure`. This
+   complements a separate change merged from the main line (a746725): a
+   lease that expired in the database but still names the node and was
+   never taken over is renewed instead of treated as lost, so a renewal
+   outage longer than the TTL no longer drops sessions either; local
+   fencing still refuses service while the lease is unconfirmed.
 3. **Measurement artefacts in the tool (fixed in the tool).** A presenter
    advancing on an exact 8 s period kept a fixed phase against the 250 ms
    broadcast ticker, so propagation came out as either ~12 ms or ~195 ms
