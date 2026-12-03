@@ -24,6 +24,10 @@ export const routes: Route[] = [
   { name: 'account', pattern: '/account' },
   { name: 'reset', pattern: '/reset-password' },
   { name: 'remote', pattern: '/remote' },
+  // Frameable views for integrations (CSP frame-ancestors from config).
+  { name: 'embed', pattern: '/embed' },
+  { name: 'join', pattern: '/embed/j/:code' },
+  { name: 'presentfrom', pattern: '/present-from' },
 ];
 
 export function match(path: string, table: Route[] = routes): Match {
@@ -58,5 +62,5 @@ export function match(path: string, table: Route[] = routes): Match {
 
 /** Operator views require a signed-in user. */
 export function needsAuth(name: string): boolean {
-  return ['dashboard', 'edit', 'present', 'screen', 'results', 'admin', 'account'].includes(name);
+  return ['dashboard', 'edit', 'present', 'screen', 'results', 'admin', 'account', 'presentfrom'].includes(name);
 }

@@ -19,6 +19,8 @@
     account: () => import('./views/Account.svelte'),
     reset: () => import('./views/ResetPassword.svelte'),
     remote: () => import('./views/Remote.svelte'),
+    embed: () => import('./views/Embed.svelte'),
+    presentfrom: () => import('./views/PresentFrom.svelte'),
   };
 
   let authChecked = $state(false);

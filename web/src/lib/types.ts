@@ -498,6 +498,40 @@ export interface Info {
   /** "Forgot password?" is available on the login page. */
   password_reset?: boolean;
   realtime?: { websocket: boolean; prefer: 'sse' | 'websocket' };
+  /** Embed links are enabled (integrations.embed). */
+  embed?: boolean;
+}
+
+/** POST /api/v1/presentations/{id}/embed */
+export interface EmbedLink {
+  url: string;
+  token: string;
+  expires_at: number;
+  code: string;
+  participant_url: string;
+}
+
+/** GET /api/v1/admin/integrations */
+export interface IntegrationInfo {
+  id: string;
+  enabled: boolean;
+  valid: boolean;
+  error?: string;
+  app_id?: string;
+  files: { name: string; url: string }[];
+}
+
+export interface IntegrationsOverview {
+  public_url: string;
+  host: string;
+  https: boolean;
+  hsts: boolean;
+  embed: boolean;
+  embed_ttl_hours: number;
+  frame_ancestors: string[];
+  present_from: boolean;
+  allowed_hosts: string[];
+  integrations: IntegrationInfo[];
 }
 
 export interface Template {
