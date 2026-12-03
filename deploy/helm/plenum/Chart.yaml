@@ -1,0 +1,26 @@
+apiVersion: v2
+name: plenum
+description: >-
+  Plenum: privacy-first live polls, quizzes, word clouds and Q&A. A hardened
+  single binary; one replica with SQLite, or several replicas with PostgreSQL
+  or MariaDB and Redis or NATS.
+type: application
+# Chart version (SemVer). Bump on every chart change.
+version: 0.1.0
+# Plenum version the default image tag points at.
+appVersion: "0.1.0"
+kubeVersion: ">=1.27.0-0"
+home: https://github.com/rom/plenum
+sources:
+  - https://github.com/rom/plenum
+keywords:
+  - polling
+  - quiz
+  - audience-response
+  - presentations
+  - privacy
+maintainers:
+  - name: Plenum maintainers
+    url: https://github.com/rom/plenum
+annotations:
+  artifacthub.io/license: See LICENSE in the source repository

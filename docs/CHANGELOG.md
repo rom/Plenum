@@ -122,6 +122,12 @@ Work towards v0.2. Items are added here as each pull request is merged.
 - **Themes** (#8): 17 new style themes, 39 in total, all WCAG 2.1 AA checked: professional, executive, corporate, minimal, academic, technical, artisan, studio, gallery, playful, bold, elegant, classic, retro, futuristic, cinematic and organic. A theme can suggest a font, frame and layout, without overriding your own choices.
 - **Templates** (#8): 19 new templates, 27 in total, including one per style theme, a charts showcase and a planning workshop. The template picker has search.
 - **Translations** (#8): all new text is in English, Swedish, Norwegian, Danish and Finnish.
+- **Helm chart** (v0.6) in `deploy/helm/plenum`:
+  - one pod with SQLite, or cluster mode with PostgreSQL/MariaDB and Redis/NATS when `replicaCount > 1` or autoscaling is on; rendering fails with a clear message when the database or bus is missing
+  - configuration in a ConfigMap, secrets only in a Secret mounted as files for the `*_file` keys (or `existingSecret`)
+  - Ingress with SSE/WebSocket-friendly ingress-nginx settings, NetworkPolicy, PodDisruptionBudget, HorizontalPodAutoscaler, ServiceMonitor, `helm test`
+  - non-root, read-only root filesystem, no capabilities, `Localhost` seccomp and AppArmor profiles (or `RuntimeDefault`)
+- **Kubernetes manifests** (v0.6) in `deploy/kubernetes`: a kustomize base and a three-replica PostgreSQL + Redis overlay, a seccomp allow-list generated from the systemd unit's `SystemCallFilter` and the sandbox deny-list, a container AppArmor profile, and a DaemonSet or security-profiles-operator objects to install them on nodes. CI lints and renders them and validates them with `kubeconform -strict`. See [KUBERNETES.md](KUBERNETES.md).
 
 ### Changed
 - **Framing** (v0.3): `server.frame_ancestors` now defaults to `'none'`. Only embed and integration pages can be framed, by `'self'` and the hosts in `integrations.frame_ancestors`. If you frame the whole app elsewhere, set `server.frame_ancestors` explicitly.

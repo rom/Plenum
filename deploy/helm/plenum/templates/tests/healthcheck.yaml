@@ -1,0 +1,43 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ include "plenum.fullname" . }}-test
+  namespace: {{ .Release.Namespace }}
+  labels:
+    # Not the Deployment's selector labels, so the Service never routes to it.
+    helm.sh/chart: {{ include "plenum.chart" . }}
+    app.kubernetes.io/name: {{ include "plenum.name" . }}-test
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    app.kubernetes.io/component: test
+    # Allowed through the NetworkPolicy.
+    {{ include "plenum.clientLabel" . }}: "true"
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65532
+    runAsGroup: 65532
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: healthcheck
+      image: {{ include "plenum.image" . }}
+      imagePullPolicy: {{ .Values.image.pullPolicy }}
+      # The Plenum binary has a built-in HTTP health check; the image has no shell.
+      args: ["healthcheck", "-url", "http://{{ include "plenum.fullname" . }}:{{ .Values.service.port }}/readyz"]
+      securityContext:
+        readOnlyRootFilesystem: true
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
+      resources:
+        requests:
+          cpu: 10m
+          memory: 16Mi
+        limits:
+          memory: 64Mi

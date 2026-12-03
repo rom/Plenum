@@ -1,0 +1,385 @@
+# Default values for the Plenum chart.
+#
+# Plenum runs as one Deployment. With replicaCount: 1 (the default) it is a
+# single node with SQLite on a PersistentVolumeClaim. With replicaCount > 1
+# (or autoscaling.enabled) the chart renders cluster.enabled: true, which
+# needs an external PostgreSQL or MariaDB database (database.driver and
+# secrets.databaseDsn) and a Redis or NATS bus (cluster.bus); rendering
+# fails with a clear message when one is missing.
+#
+# Secrets never go into the ConfigMap: they live in a Secret mounted at
+# /etc/plenum/secrets and are referenced through Plenum's *_file keys.
+
+# -- Number of Plenum pods. More than 1 turns on cluster mode.
+replicaCount: 1
+
+image:
+  # -- Image repository. Build it with `make docker` (deploy/docker/Dockerfile)
+  # and push it to your registry.
+  repository: ghcr.io/rom/plenum
+  # -- Image tag. Defaults to the chart's appVersion.
+  tag: ""
+  # -- Image digest (sha256:...). When set it is used instead of the tag.
+  digest: ""
+  pullPolicy: IfNotPresent
+
+# -- Pull secrets for a private registry, e.g. [{name: regcred}].
+imagePullSecrets: []
+# -- Override the chart name used in resource names.
+nameOverride: ""
+# -- Override the full resource name prefix.
+fullnameOverride: ""
+
+# -- Public URL participants and presenters use (server.public_url). Join
+# links and QR codes point here. Use https in production.
+publicURL: https://plenum.example.org
+
+# -- CIDRs of the reverse proxies / ingress controller pods whose
+# X-Forwarded-For header Plenum trusts (server.trusted_proxies). Set this
+# to your pod network CIDR (or the ingress controller's pod CIDR):
+# per-IP rate limits otherwise see the ingress controller's address for
+# every participant.
+trustedProxies: []
+
+# -- server.shutdown_timeout in seconds. The pod's
+# terminationGracePeriodSeconds is this + preStopSleepSeconds + 10.
+shutdownTimeoutSeconds: 15
+
+# -- Seconds the pod keeps serving after it is removed from the Service
+# endpoints, before Plenum receives SIGTERM (lifecycle.preStop.sleep;
+# Kubernetes >= 1.30, ignored on older clusters). 0 disables it.
+preStopSleepSeconds: 5
+
+database:
+  # -- sqlite (single replica only, data on the PVC), postgres or mysql
+  # (MariaDB). The DSN comes from secrets.databaseDsn (or the existing
+  # Secret's database-dsn key) and is never written to the ConfigMap.
+  driver: sqlite
+  # -- SQLite DSN, used only when driver is sqlite. The file lives on the
+  # persistent volume.
+  sqliteDSN: "file:/var/lib/plenum/plenum.db"
+  maxOpenConns: 25
+  maxIdleConns: 10
+
+cluster:
+  # -- Force cluster mode even with one replica (e.g. while scaling up).
+  # Cluster mode is on automatically when replicaCount > 1 or autoscaling
+  # is enabled.
+  enabled: false
+  # -- cluster.advertise_url. ${POD_IP} is expanded by Plenum from the
+  # downward-API environment variable. On IPv6-only clusters use
+  # "http://[${POD_IP}]:8080".
+  advertiseURL: "http://${POD_IP}:8080"
+  # -- cluster.lease_ttl: session ownership lease, renewed every lease_ttl/3.
+  leaseTTL: 15s
+  # -- CA bundle (path inside the pod) for https advertise URLs; mount it
+  # with extraVolumes/extraVolumeMounts.
+  caFile: ""
+  bus:
+    # -- redis or nats.
+    kind: redis
+    # -- redis://host:6379/0, rediss://..., nats://host:4222, tls://host:4222
+    url: ""
+    username: ""
+    # -- CA bundle path for rediss:// or tls:// (mount it with extraVolumes).
+    caFile: ""
+    # The bus password is secrets.busPassword (key bus-password).
+
+rateLimit:
+  # -- Keep rate-limit token buckets in Redis so all nodes share them
+  # (rate_limit.shared). Recommended in cluster mode.
+  shared: false
+  # -- Separate Redis for rate limits. Empty means: use cluster.bus when it
+  # is Redis. The password is secrets.redisPassword (key redis-password).
+  redis:
+    url: ""
+    username: ""
+    caFile: ""
+
+hardening:
+  # -- In-process Landlock: off, best_effort or required. required refuses
+  # to start on kernels without Landlock (< 5.13).
+  landlock: best_effort
+  # -- In-process seccomp deny-list: off, best_effort or required.
+  seccomp: best_effort
+
+metrics:
+  # -- Serve Prometheus metrics on /metrics. Protect them with
+  # secrets.metricsToken.
+  enabled: true
+
+# -- Free-form Plenum configuration (docs/CONFIG.md), merged over what the
+# chart generates. Do NOT put secrets here: it is rendered into a
+# ConfigMap. Rendering fails if a known secret key (database.dsn,
+# auth.secret_key, mail.password, ...) is set here; use secrets.* or
+# existingSecret instead. Example:
+#   config:
+#     auth:
+#       require_mfa_roles: [admin]
+#       oidc:
+#         enabled: true
+#         issuer: https://login.example.org/realms/plenum
+#         client_id: plenum
+#         redirect_url: https://plenum.example.org/api/v1/auth/oidc/callback
+#     mail:
+#       host: smtp.example.org
+#       username: plenum
+#       from: plenum@example.org
+#     privacy:
+#       retention_days: 90
+config: {}
+
+secrets:
+  # -- Use an existing Secret instead of creating one. Its keys are the
+  # file names below (secret-key, database-dsn, ...); list the keys it
+  # holds in existingSecretKeys.
+  existingSecret: ""
+  # -- Keys present in existingSecret. Each one is mounted and wired to
+  # its *_file configuration key: secret-key (auth.secret_key_file),
+  # database-dsn (database.dsn_file), bus-password
+  # (cluster.bus.password_file), redis-password
+  # (rate_limit.redis.password_file), oidc-client-secret
+  # (auth.oidc.client_secret_file), smtp-password (mail.password_file),
+  # metrics-token (metrics.token_file), bootstrap-admin-password
+  # (auth.bootstrap_admin.password_file).
+  existingSecretKeys:
+    - secret-key
+  # -- auth.secret_key (>= 32 characters): signs cookies and tokens. Empty
+  # means the chart generates one and keeps it across upgrades (it reads
+  # the existing Secret with `lookup`; `helm template` cannot, so set it
+  # explicitly with GitOps tools).
+  secretKey: ""
+  # -- database.dsn, e.g. postgres://plenum:...@db:5432/plenum?sslmode=verify-full
+  databaseDsn: ""
+  # -- cluster.bus.password
+  busPassword: ""
+  # -- rate_limit.redis.password
+  redisPassword: ""
+  # -- auth.oidc.client_secret
+  oidcClientSecret: ""
+  # -- mail.password (SMTP)
+  smtpPassword: ""
+  # -- metrics.token: Prometheus must send "Authorization: Bearer <token>".
+  metricsToken: ""
+  # -- auth.bootstrap_admin.password (with config.auth.bootstrap_admin.email)
+  bootstrapAdminPassword: ""
+
+persistence:
+  # -- PersistentVolumeClaim for /var/lib/plenum (SQLite database,
+  # generated keys). Used in single-node mode only; in cluster mode the
+  # data directory is an emptyDir and state lives in the database.
+  enabled: true
+  # -- Use an existing claim.
+  existingClaim: ""
+  storageClass: ""
+  accessModes:
+    - ReadWriteOnce
+  size: 2Gi
+  annotations: {}
+
+serviceAccount:
+  # -- Create a ServiceAccount. Plenum never talks to the Kubernetes API,
+  # so its token is not mounted.
+  create: true
+  name: ""
+  annotations: {}
+
+# -- Extra pod annotations.
+podAnnotations: {}
+# -- Extra pod labels.
+podLabels: {}
+
+# -- Seccomp profile, matching the in-process sandbox and the systemd
+# unit's SystemCallFilter (deploy/kubernetes/seccomp/plenum.json).
+seccomp:
+  # -- Localhost (the Plenum profile, installed on every node under
+  # <kubelet root>/seccomp/<localhostProfile>) or RuntimeDefault.
+  type: Localhost
+  # -- Path relative to the kubelet's seccomp directory
+  # (/var/lib/kubelet/seccomp). With the security-profiles-operator use
+  # operator/<namespace>/<name>.json.
+  localhostProfile: profiles/plenum.json
+
+# -- AppArmor profile (deploy/kubernetes/apparmor/plenum).
+apparmor:
+  # -- Apply an AppArmor profile at all. Turn off on nodes without
+  # AppArmor (e.g. SELinux distributions).
+  enabled: true
+  # -- Localhost (the Plenum profile, loaded on every node),
+  # RuntimeDefault or Unconfined.
+  type: Localhost
+  # -- Name of the loaded profile (the `profile plenum` line).
+  localhostProfile: plenum
+  # -- How to request it: auto (the securityContext.appArmorProfile field on
+  # Kubernetes >= 1.30, else the beta annotation), field, annotation or both.
+  mode: auto
+
+# -- Create SeccompProfile and AppArmorProfile objects for the
+# security-profiles-operator (https://github.com/kubernetes-sigs/security-profiles-operator)
+# from the profiles shipped in this chart. Set seccomp.localhostProfile to
+# operator/<release namespace>/<fullname>.json when you use it.
+securityProfilesOperator:
+  enabled: false
+
+podSecurityContext:
+  runAsNonRoot: true
+  # -- UID/GID of the distroless "nonroot" user in deploy/docker/Dockerfile.
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+  fsGroupChangePolicy: OnRootMismatch
+
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  readOnlyRootFilesystem: true
+  allowPrivilegeEscalation: false
+  privileged: false
+  capabilities:
+    drop:
+      - ALL
+
+service:
+  type: ClusterIP
+  port: 8080
+  annotations: {}
+
+ingress:
+  enabled: false
+  className: nginx
+  # -- Add the ingress-nginx annotations Server-Sent Events and WebSocket
+  # streams need: buffering off and 1 h read/send timeouts.
+  nginxStreaming: true
+  annotations: {}
+  hosts:
+    - host: plenum.example.org
+      paths:
+        - path: /
+          pathType: Prefix
+  # -- e.g. [{secretName: plenum-tls, hosts: [plenum.example.org]}]
+  tls: []
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 256Mi
+  limits:
+    memory: 1Gi
+
+probes:
+  startup:
+    periodSeconds: 2
+    failureThreshold: 60
+    timeoutSeconds: 3
+  liveness:
+    periodSeconds: 15
+    failureThreshold: 3
+    timeoutSeconds: 4
+  readiness:
+    periodSeconds: 5
+    failureThreshold: 2
+    timeoutSeconds: 3
+
+podDisruptionBudget:
+  # -- Render a PodDisruptionBudget when more than one pod can run.
+  enabled: true
+  maxUnavailable: 1
+
+autoscaling:
+  # -- HorizontalPodAutoscaler. Turns on cluster mode.
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: 0
+
+# -- Spread pods over nodes and zones (preferred, not required).
+topologySpread:
+  enabled: true
+  maxSkew: 1
+
+# -- Prefer placing pods on different nodes.
+podAntiAffinity: soft
+
+nodeSelector: {}
+tolerations: []
+# -- Replaces the chart's default anti-affinity when set.
+affinity: {}
+priorityClassName: ""
+
+# -- emptyDir for /tmp (conversions, SQLite spills).
+tmp:
+  medium: ""
+  sizeLimit: 512Mi
+
+networkPolicy:
+  # -- Restrict pod traffic. Needs a CNI that enforces NetworkPolicy.
+  enabled: true
+  ingress:
+    # -- Namespaces of the ingress controller allowed to reach port 8080.
+    controllerNamespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: ingress-nginx
+    # -- Narrow to the controller pods (empty: all pods in those namespaces).
+    controllerPodSelector: {}
+    # -- Namespaces allowed to scrape /metrics (when serviceMonitor or
+    # metrics are used).
+    metricsNamespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: monitoring
+    # -- Extra NetworkPolicyIngressRule objects.
+    extra: []
+  egress:
+    # -- Allow DNS to kube-dns / CoreDNS.
+    dns:
+      namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+      podSelector:
+        matchLabels:
+          k8s-app: kube-dns
+    # Each target below is rendered when it has cidrs or to (raw
+    # NetworkPolicyPeer objects, e.g. a podSelector for an in-cluster
+    # database).
+    database:
+      cidrs: []
+      to: []
+      ports: [5432, 3306]
+    bus:
+      cidrs: []
+      to: []
+      ports: [6379, 4222]
+    smtp:
+      cidrs: []
+      to: []
+      ports: [587, 465, 25]
+    # -- OIDC / SAML identity provider (and https metadata URLs).
+    idp:
+      cidrs: []
+      to: []
+      ports: [443]
+    # -- AI providers (ai.providers[].base_url).
+    ai:
+      cidrs: []
+      to: []
+      ports: [443, 11434]
+    # -- Extra NetworkPolicyEgressRule objects.
+    extra: []
+
+serviceMonitor:
+  # -- Create a Prometheus Operator ServiceMonitor.
+  enabled: false
+  interval: 30s
+  scrapeTimeout: 10s
+  labels: {}
+
+# -- Extra environment variables for the container.
+extraEnv: []
+# -- Extra volumes, e.g. a Secret with SAML SP keys or AI API keys.
+extraVolumes: []
+# -- Extra volume mounts; reference the files from config (e.g.
+# config.auth.saml.sp_key_file: /etc/plenum/saml/sp.key). Landlock grants
+# read access only to paths below hardening.read_only_paths, so add the
+# directory there too when the file is re-read after startup.
+extraVolumeMounts: []

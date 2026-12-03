@@ -1,0 +1,102 @@
+# AppArmor profile for the Plenum container (enforce mode).
+#
+# Container variant of deploy/apparmor/usr.local.bin.plenum. Kubernetes
+# refers to it by name: securityContext.appArmorProfile
+# {type: Localhost, localhostProfile: plenum} (Kubernetes >= 1.30) or the
+# annotation container.apparmor.security.beta.kubernetes.io/plenum:
+# localhost/plenum on older clusters. The profile must be loaded on every
+# node that may run Plenum, before the pod starts:
+#
+#   sudo install -m 0644 plenum /etc/apparmor.d/plenum
+#   sudo apparmor_parser -r -W /etc/apparmor.d/plenum
+#
+# (or use the DaemonSet / security-profiles-operator examples, see
+# deploy/kubernetes/README.md). Differences from the host profile: no
+# systemd notify socket, no local database sockets, Kubernetes secret and
+# ConfigMap volumes under /etc/plenum, and signals from the container
+# runtime.
+abi <abi/3.0>,
+
+include <tunables/global>
+
+profile plenum flags=(attach_disconnected,mediate_deleted) {
+  include <abstractions/base>
+  include <abstractions/nameservice>
+  include <abstractions/ssl_certs>
+
+  # Network: HTTP listener, database, Redis/NATS, SMTP, IdP. TCP and DNS
+  # only; no raw, packet or netlink sockets, no UNIX sockets.
+  network inet stream,
+  network inet6 stream,
+  network inet dgram,          # DNS
+  network inet6 dgram,         # DNS
+  deny network raw,
+  deny network packet,
+
+  # Signals: SIGTERM/SIGKILL from the container runtime, and the Go
+  # runtime's own preemption signals (SIGURG) between its threads.
+  signal (receive) peer=unconfined,
+  signal (receive) peer=cri-containerd.apparmor.d,
+  signal (receive) peer=crio-default,
+  signal (send, receive) peer=plenum,
+
+  # The binary itself (read + map, never write).
+  /usr/local/bin/plenum mr,
+
+  # Configuration (ConfigMap) and secrets (Secret volume), read only. The
+  # kubelet publishes them through ..data symlinks into timestamped
+  # directories, all below these paths.
+  /etc/plenum/ r,
+  /etc/plenum/** r,
+
+  # State: SQLite database and WAL (single-node), generated keys.
+  /var/lib/plenum/ rw,
+  /var/lib/plenum/** rwk,
+
+  # Temporary files (emptyDir): conversions, SQLite spills.
+  /tmp/ r,
+  owner /tmp/** rwk,
+
+  # Time zones, resolver files written by the kubelet, MIME types.
+  /usr/share/zoneinfo/** r,
+  /etc/localtime r,
+  /etc/mime.types r,
+  /etc/gai.conf r,
+  /etc/hosts r,
+  /etc/hostname r,
+  /etc/resolv.conf r,
+
+  # Runtime introspection used by the Go runtime (GOMAXPROCS from the
+  # cgroup CPU limit, transparent huge pages) and the hardening checks.
+  @{PROC}/sys/kernel/hostname r,
+  @{PROC}/sys/net/core/somaxconn r,
+  @{PROC}/sys/kernel/mm/transparent_hugepage/** r,
+  /sys/kernel/mm/transparent_hugepage/** r,
+  /sys/fs/cgroup/ r,
+  /sys/fs/cgroup/** r,
+  owner @{PROC}/@{pid}/status r,
+  owner @{PROC}/@{pid}/cgroup r,
+  owner @{PROC}/@{pid}/mountinfo r,
+  owner @{PROC}/@{pid}/maps r,
+  owner @{PROC}/@{pid}/fd/ r,
+  /dev/urandom r,
+  /dev/null rw,
+
+  # Never: run other programs, debug or reconfigure the system.
+  deny /bin/** x,
+  deny /usr/bin/** x,
+  deny /usr/sbin/** x,
+  deny /sbin/** x,
+  deny ptrace,
+  deny mount,
+  deny umount,
+  deny pivot_root,
+  deny capability,
+  deny /etc/shadow r,
+  deny /etc/gshadow r,
+  deny /root/** rwx,
+  deny @{PROC}/sys/kernel/** w,
+  deny @{PROC}/sysrq-trigger rwklx,
+  deny @{PROC}/kcore rwklx,
+  deny /sys/** w,
+}

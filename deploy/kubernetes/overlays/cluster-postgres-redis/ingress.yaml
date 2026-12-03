@@ -1,0 +1,31 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: plenum
+  labels:
+    app.kubernetes.io/name: plenum
+  annotations:
+    # Server-Sent Events and WebSocket streams are long-lived: no
+    # buffering, and read/send timeouts of an hour. No sticky sessions.
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-request-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-http-version: "1.1"
+    nginx.ingress.kubernetes.io/proxy-body-size: "70m"
+spec:
+  ingressClassName: nginx
+  tls:
+    - secretName: plenum-tls
+      hosts: [plenum.example.org]
+  rules:
+    - host: plenum.example.org
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: plenum
+                port:
+                  number: 8080

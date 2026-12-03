@@ -1,0 +1,31 @@
+# Plenum, single node (SQLite on a PersistentVolumeClaim).
+#
+#   kubectl create secret generic plenum \
+#     --from-literal=secret-key="$(head -c 48 /dev/urandom | base64 | tr -d '\n')"
+#   kubectl apply -k deploy/kubernetes/base
+#
+# The seccomp and AppArmor profiles must be installed on the nodes first
+# (see ../README.md).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: plenum
+
+resources:
+  - serviceaccount.yaml
+  - pvc.yaml
+  - deployment.yaml
+  - service.yaml
+  - networkpolicy.yaml
+
+configMapGenerator:
+  - name: plenum-config
+    files:
+      - plenum.yaml
+
+images:
+  - name: plenum
+    newName: ghcr.io/rom/plenum
+    newTag: "0.1.0"

@@ -68,6 +68,8 @@ Run behind a TLS-terminating reverse proxy (nginx, Caddy, HAProxy) with the hard
 * `auth.cookie_secure: true`
 * `server.trusted_proxies`
 
+On Kubernetes, use the Helm chart or the kustomize manifests instead; see [KUBERNETES.md](KUBERNETES.md).
+
 If your reverse proxy buffers responses, disable buffering for `/api/v1/live/` and `/api/v1/presentations/*/live/stream` (`proxy_buffering off;` in nginx). Plenum already sends `X-Accel-Buffering: no`.
 
 ---
