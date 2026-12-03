@@ -146,7 +146,7 @@ func TestEmbed_SecurityTokenValidation(t *testing.T) {
 		"missing":         "",
 		"garbage":         "abc",
 		"truncated":       tok[:len(tok)-3],
-		"flipped":         tok[:len(tok)-1] + "A",
+		"flipped":         flipLast(tok),
 		"remote token":    rl.Token,
 		"remote signer":   ee.srv.remote.Sign("e1:" + ee.pres.ID + ":" + uid + ":9999999999:" + key),
 		"participant":     ee.join(ee.pres.Code).token,

@@ -338,3 +338,14 @@ func (f *fakeIdP) login(t *testing.T, c *client, code string) resp {
 	f.mu.Unlock()
 	return c.raw("GET", "/api/v1/auth/oidc/callback?state="+url.QueryEscape(q.Get("state"))+"&code="+code, nil, nil)
 }
+
+// flipLast changes the last character of a token to a different one. A fixed
+// replacement such as "A" would leave the token unchanged whenever it already
+// ended in that character.
+func flipLast(tok string) string {
+	c := byte('A')
+	if tok[len(tok)-1] == c {
+		c = 'B'
+	}
+	return tok[:len(tok)-1] + string(c)
+}
