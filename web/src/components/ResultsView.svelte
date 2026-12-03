@@ -13,6 +13,8 @@
   import FormResults from './FormResults.svelte';
   import ImageChoiceResults from './ImageChoiceResults.svelte';
   import SliderResults from './SliderResults.svelte';
+  import QuestionResults from './QuestionResults.svelte';
+  import { t } from '../state/i18n.svelte';
 
   let {
     slide,
@@ -40,14 +42,16 @@
 </script>
 
 {#if results}
-  {#if (slide.type === 'multiple_choice' || slide.type === 'quiz') && results.options}
-    <ChoiceChart options={results.options} chart={slide.type === 'quiz' ? 'bars' : slide.chart || 'bars'} {size} {lang} showCorrect={slide.type === 'quiz' && revealed} />
+  {#if (slide.type === 'multiple_choice' || slide.type === 'quiz' || slide.type === 'yes_no') && results.options}
+    <ChoiceChart options={results.options} chart={slide.type === 'quiz' ? 'bars' : slide.chart || (slide.type === 'yes_no' ? 'columns' : 'bars')} {size} {lang} showCorrect={slide.type === 'quiz' && revealed} />
+  {:else if slide.type === 'nps' || slide.type === 'fill_blanks' || slide.type === 'categorize' || slide.type === 'quiz'}
+    <QuestionResults {slide} {results} {size} {lang} {revealed} />
   {:else if slide.type === 'image_choice' && results.options}
     <ImageChoiceResults options={results.options} chart={slide.chart === 'columns' ? 'columns' : 'bars'} {size} {lang} />
   {:else if slide.type === 'slider' && results.number}
     <SliderResults result={results.number} min={slide.min_value} max={slide.max_value} unit={slide.unit} step={slide.step} minLabel={slide.min_label} maxLabel={slide.max_label} {lang} {size} showCorrect={revealed} />
   {:else if slide.type === 'word_cloud'}
-    <WordCloud words={results.words ?? []} {onword} maxFont={size === 'sm' ? 40 : undefined} />
+    <WordCloud words={results.words ?? []} {onword} maxFont={size === 'sm' ? 40 : undefined} layout={slide.cloud_layout ?? ''} seed={slide.id} />
   {:else if slide.type === 'scale' && results.statements}
     <ScaleResults statements={results.statements} min={slide.scale_min} max={slide.scale_max} minLabel={slide.min_label} maxLabel={slide.max_label} {lang} {size} />
   {:else if slide.type === 'ranking' && results.ranking}
@@ -67,4 +71,12 @@
   {:else if slide.type === 'form' && results.fields}
     <FormResults fields={results.fields} respondents={results.respondents} moderated={results.moderated} {audience} {lang} {size} />
   {/if}
+  {#if slide.type === 'quiz' && revealed && slide.explanation}
+    <aside class="explanation" class:lg={size === 'lg'}><strong>{t('quiz.explanation')}</strong> {slide.explanation}</aside>
+  {/if}
 {/if}
+
+<style>
+  .explanation { margin-top: 0.8em; padding: 0.6em 0.9em; border-inline-start: 4px solid var(--primary); background: var(--primary-soft); border-radius: var(--radius-sm); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .explanation.lg { font-size: var(--stage-fs, clamp(1rem, 1.6vw, 1.6rem)); }
+</style>

@@ -325,6 +325,20 @@ type Quiz struct {
 	Correct      int     `json:"correct"`
 	CorrectShare float64 `json:"correct_share"`
 	MeanScore    float64 `json:"mean_score"`
+	// Kind is the quiz variant ("" for choice); Partial counts answers
+	// with some but not full credit.
+	Kind    string `json:"kind,omitempty"`
+	Partial int    `json:"partial,omitempty"`
+}
+
+// NPSStat summarises a Net Promoter Score question (shares in percent).
+type NPSStat struct {
+	Count      int     `json:"count"`
+	Score      float64 `json:"score"`
+	Mean       float64 `json:"mean"`
+	Promoters  float64 `json:"promoters"`
+	Passives   float64 `json:"passives"`
+	Detractors float64 `json:"detractors"`
 }
 
 // NumberStat summarises a number question.
@@ -350,6 +364,12 @@ type Question struct {
 	Words         []Item          `json:"words,omitempty"`
 	Quiz          *Quiz           `json:"quiz,omitempty"`
 	Num           *NumberStat     `json:"number_stat,omitempty"`
+	// NPS (net promoter score questions), Sorted (categorise: how often an
+	// item went into a category, "item:category") and Blanks (fill in the
+	// blanks: the top answers per blank, "blank:word").
+	NPS    *NPSStat `json:"nps,omitempty"`
+	Sorted []Item   `json:"sorted,omitempty"`
+	Blanks []Item   `json:"blanks,omitempty"`
 
 	words map[string]int // all visible word counts (for comparisons)
 }
@@ -394,7 +414,11 @@ func aggregate(sl *model.Slide, number int, resp []store.Response, ent []store.E
 		return q
 	}
 	switch sl.Type {
-	case model.MultipleChoice, model.Quiz:
+	case model.MultipleChoice, model.Quiz, model.YesNo, model.ImageChoice:
+		if sl.Type == model.Quiz && sl.QuizKind != model.QuizChoice && sl.QuizKind != model.QuizTrueFalse {
+			aggregateQuiz(&q, sl, resp)
+			break
+		}
 		counts := map[string]int{}
 		for _, r := range resp {
 			for _, c := range r.Answer.Choices {
@@ -409,19 +433,7 @@ func aggregate(sl *model.Slide, number int, resp []store.Response, ent []store.E
 			q.Options = append(q.Options, Item{ID: o.ID, Label: o.Label, Count: counts[o.ID], Value: pct(counts[o.ID], len(resp)), Correct: sl.Type == model.Quiz && correct[o.ID]})
 		}
 		if sl.Type == model.Quiz {
-			qz := &Quiz{}
-			score := 0
-			for _, r := range resp {
-				if len(r.Answer.Choices) == 1 && correct[r.Answer.Choices[0]] {
-					qz.Correct++
-				}
-				score += r.Score
-			}
-			qz.CorrectShare = pct(qz.Correct, len(resp))
-			if len(resp) > 0 {
-				qz.MeanScore = round1(float64(score) / float64(len(resp)))
-			}
-			q.Quiz = qz
+			aggregateQuiz(&q, sl, resp)
 		}
 	case model.Scale:
 		span := sl.ScaleMax - sl.ScaleMin + 1
@@ -474,7 +486,9 @@ func aggregate(sl *model.Slide, number int, resp []store.Response, ent []store.E
 			}
 			q.Points = append(q.Points, it)
 		}
-	case model.Number:
+	case model.NPS, model.Categorize, model.FillBlanks:
+		aggregateQuestion(&q, sl, resp)
+	case model.Number, model.Slider:
 		ns := &NumberStat{}
 		sum := 0.0
 		for _, r := range resp {

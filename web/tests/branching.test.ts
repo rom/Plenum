@@ -248,3 +248,36 @@ describe('editor helpers', () => {
     expect(reachable([]).size).toBe(0);
   });
 });
+
+describe('yes/no and NPS conditions', () => {
+  const slides: Slide[] = [
+    { id: 'yn', type: 'yes_no', title: 'Coffee?', options: [{ id: 'yes', label: 'Yes' }, { id: 'no', label: 'No' }], branching: { rules: [{ option: 'no', goto: 'end' }] } },
+    { id: 'np', type: 'nps', title: 'Recommend?', branching: { rules: [{ max: 6, goto: 'end' }] } },
+    { id: 'fb', type: 'fill_blanks', title: 'Fill', cloze: 'I like ___' },
+    { id: 'end', type: 'categorize', title: 'Sort' },
+  ];
+  it('match, describe and validate like the server', () => {
+    for (const ty of ['yes_no', 'nps'] as const) expect(isBranchable(ty)).toBe(true);
+    for (const ty of ['fill_blanks', 'categorize'] as const) {
+      expect(isBranchable(ty)).toBe(false);
+      expect(isSelfPaced(ty)).toBe(true);
+    }
+    expect(ruleMatches(slides[0], slides[0].branching!.rules![0], { choices: ['no'] })).toBe(true);
+    expect(ruleMatches(slides[0], slides[0].branching!.rules![0], { choices: ['yes'] })).toBe(false);
+    expect(ruleMatches(slides[1], slides[1].branching!.rules![0], { number: 3 })).toBe(true);
+    expect(ruleMatches(slides[1], slides[1].branching!.rules![0], { number: 9 })).toBe(false);
+    expect(surveyPath(slides, (id) => (id === 'yn' ? { choices: ['no'] } : undefined))).toEqual(['yn', 'end']);
+    expect(surveyPath(slides, (id) => (id === 'yn' ? { choices: ['yes'] } : { number: 10 }))).toEqual(['yn', 'np', 'fb', 'end']);
+    expect(conditionText(slides[0], { option: 'no', goto: 'end' }, t)).toBe('branch.cond.choice(No)');
+    expect(conditionText(slides[1], { max: 6, goto: 'end' }, t)).toContain('branch.cond.number');
+    expect(newRule(slides, 1)).toMatchObject({ max: 6 });
+    expect(ruleProblem(slides[1], { goto: 'end' })).toBe('branch.problem.range');
+    expect(ruleProblem(slides[1], { min: 8, max: 2, goto: 'end' })).toBe('branch.problem.order');
+    expect(ruleProblem(slides[1], { min: 11, goto: 'end' })).toBe('branch.problem.scale');
+    expect(ruleProblem(slides[1], { min: 2.5, goto: 'end' })).toBe('branch.problem.scale');
+    expect(ruleProblem(slides[1], { min: 9, goto: 'end' })).toBe('');
+    // A deleted yes/no option drops its rule.
+    const pruned = pruneBranches([{ ...slides[0], options: [{ id: 'yes', label: 'Yes' }] }, ...slides.slice(1)]);
+    expect(pruned.removed).toBe(1);
+  });
+});

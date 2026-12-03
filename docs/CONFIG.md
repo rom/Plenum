@@ -71,7 +71,7 @@ This works well with systemd `LoadCredential=`, Docker/Kubernetes secrets and Va
 | `write_timeout` | duration | `30s` | > 0. Realtime streams lift the deadline per connection, so this does not cut off SSE. |
 | `idle_timeout` | duration | `120s` | > 0 |
 | `shutdown_timeout` | duration | `15s` | > 0. How long a graceful shutdown waits. |
-| `max_body_bytes` | int | `65536` | 1 KiB – 16 MiB. The limit for participant answers. Other endpoints have their own fixed limits (see [API.md](API.md#limits)). |
+| `max_body_bytes` | int | `65536` | 1 KiB – 16 MiB. The limit for participant answers. Other endpoints have their own fixed limits (see [API.md](API.md#limits)). The v0.7 question and quiz types add no settings; their per-slide limits (blanks, pairs, groups, accepted answers, explanation and grade comment lengths) are fixed and listed in [API.md](API.md#slide). |
 | `trusted_proxies` | []CIDR | `[]` | Each entry must parse as a CIDR. `X-Forwarded-For` is honoured only when the connection comes from one of these, and the right-most untrusted hop becomes the client IP. |
 | `frame_ancestors` | []string | `["'none'"]` | CSP `frame-ancestors` sources for every route except the embed and integration pages (those use `integrations.frame_ancestors`). Entries must be non-empty and contain no `;`, `,` or newlines. Before v0.3 the default was `'self'`; to put the whole app in a frame of your own, add `'self'` or your intranet's origin. |
 | `tls.cert_file` / `tls.key_file` | string | empty | Optional built-in TLS (minimum TLS 1.2, h2). Both or neither. Usually TLS is terminated at a reverse proxy instead. |
@@ -257,7 +257,7 @@ Token buckets, keyed by client IP (`*_per_ip`) or by participant ID (the others)
 |---|---|---|---|
 | `enabled` | bool | `true` | |
 | `join_per_minute_per_ip` | float | `1200` | Deliberately high: a whole school or conference can sit behind one NAT address. |
-| `respond_per_minute` | float | `60` | Per participant. |
+| `respond_per_minute` | float | `60` | Per participant. Covers every answer type, including the v0.7 question and quiz types (a fill-in-the-blanks or matching answer is one request). Grading is a presenter control and is not limited by it. |
 | `qa_per_minute` | float | `6` | Per participant (also limits nickname changes). |
 | `upvote_per_minute` | float | `60` | Per participant. |
 | `login_per_minute_per_ip` | float | `10` | Also used for MFA attempts, keyed per user. |

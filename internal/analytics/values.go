@@ -50,9 +50,11 @@ func Values(sl *model.Slide, q *Question) []Value {
 		return nil
 	}
 	switch sl.Type {
-	case model.MultipleChoice, model.Quiz:
-		for _, o := range sl.Options {
-			out = append(out, Value{Key: "share:" + o.ID, Item: o.Label, Metric: MetricShare, Value: get(q.Options, o.ID)})
+	case model.MultipleChoice, model.Quiz, model.YesNo, model.ImageChoice:
+		if sl.Type != model.Quiz || sl.QuizKind == model.QuizChoice || sl.QuizKind == model.QuizTrueFalse {
+			for _, o := range sl.Options {
+				out = append(out, Value{Key: "share:" + o.ID, Item: o.Label, Metric: MetricShare, Value: get(q.Options, o.ID)})
+			}
 		}
 		if sl.Type == model.Quiz {
 			c, s := Value{Key: MetricCorrect, Metric: MetricCorrect}, Value{Key: MetricScore, Metric: MetricScore}
@@ -90,7 +92,7 @@ func Values(sl *model.Slide, q *Question) []Value {
 		for _, o := range sl.Options {
 			out = append(out, Value{Key: "points:" + o.ID, Item: o.Label, Metric: MetricMean, Value: get(q.Points, o.ID)})
 		}
-	case model.Number:
+	case model.Number, model.Slider:
 		v := Value{Key: "number", Metric: MetricMean}
 		if open && q.Num != nil && q.Num.Count > 0 {
 			v.Value = fp(q.Num.Mean)
@@ -103,7 +105,7 @@ func Values(sl *model.Slide, q *Question) []Value {
 			}
 		}
 	}
-	return out
+	return append(out, questionValues(sl, q, open)...)
 }
 
 // Row is one line of a comparison: the figure in A and B and B − A.

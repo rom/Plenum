@@ -130,6 +130,21 @@ func (c *pptxCanvas) textLines(x, y, w, size float64, bold bool, color string, l
 	sb.WriteString(`</p:txBody></p:sp>`)
 }
 
+func (c *pptxCanvas) textUp(x, y, w, h, size float64, color, text string) {
+	if text == "" {
+		return
+	}
+	// PowerPoint rotates a shape around its centre: describe the
+	// unrotated (horizontal) box with the same centre and turn it by -90°.
+	cx, cy := x+w/2, y+h/2
+	id := c.id()
+	sz := max(100, int(math.Round(size*100)))
+	fmt.Fprintf(&c.cur.shapes, `<p:sp><p:nvSpPr><p:cNvPr id="%d" name="Text %d"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>%s<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>`+
+		`<p:txBody><a:bodyPr wrap="none" lIns="0" tIns="0" rIns="0" bIns="0" anchor="ctr"><a:noAutofit/></a:bodyPr><a:lstStyle/>`+
+		`<a:p><a:pPr algn="ctr"/><a:r><a:rPr lang="en-US" sz="%d" b="1" dirty="0"><a:solidFill><a:srgbClr val="%s"/></a:solidFill><a:latin typeface="Arial"/><a:cs typeface="Arial"/></a:rPr><a:t>%s</a:t></a:r></a:p></p:txBody></p:sp>`,
+		id, id, xfrm(cx-h/2-2, cy-w/2, h+4, w, ` rot="-5400000"`), sz, rgb(color), xmlEscape(text))
+}
+
 func (c *pptxCanvas) image(_ *Logo, x, y, w, h float64) {
 	id := c.id()
 	c.cur.logo = true

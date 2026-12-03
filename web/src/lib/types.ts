@@ -13,6 +13,10 @@ export type SlideType =
   | 'matrix'
   | 'pin'
   | 'form'
+  | 'yes_no'
+  | 'nps'
+  | 'fill_blanks'
+  | 'categorize'
   | 'quiz'
   | 'leaderboard'
   | 'qa'
@@ -24,6 +28,22 @@ export interface Option {
   image?: string;
   /** Describes the image for screen readers (required on image choice). */
   alt?: string;
+  /** Matching quiz: the right-hand text; categorisation quiz: the correct category id. */
+  match?: string;
+}
+
+/** Quiz variants (internal/model/quizkinds.go); "" is the classic choice quiz. */
+export type QuizKind = '' | 'true_false' | 'type_answer' | 'order' | 'number' | 'match' | 'categorize' | 'graded';
+
+/** Orientation of words in a word cloud; "" means mixed. */
+export type CloudLayout = '' | 'horizontal' | 'mixed' | 'vertical';
+
+/** The presenter's verdict on a graded free-text answer. */
+export interface Grade {
+  status: 'correct' | 'incorrect' | 'partial';
+  points: number;
+  comment?: string;
+  auto?: boolean;
 }
 
 /** A video on a slide (internal/model/media.go). */
@@ -113,6 +133,23 @@ export interface Slide {
   /** Slider: distance from the target that counts as close (default 5 % of the range). */
   tolerance?: number;
   video?: Video;
+  quiz_kind?: QuizKind;
+  /** Type-answer and graded quizzes: accepted answers (sent to phones after the reveal). */
+  accepted?: string[];
+  /** Accept small typos in typed answers. */
+  fuzzy?: boolean;
+  partial_credit?: boolean;
+  /** Quizzes: shown after the reveal. */
+  explanation?: string;
+  /** Choice slides: each participant sees the options in their own order. */
+  shuffle?: boolean;
+  dont_know?: boolean;
+  /** Fill in the blanks: text with ___ for each blank. */
+  cloze?: string;
+  categories?: Option[];
+  /** Matching quizzes on phones: the right-hand items with opaque ids. */
+  right?: Option[];
+  cloud_layout?: CloudLayout;
 }
 
 /** Target that ends a self-paced survey (internal/model/branching.go). */
@@ -354,6 +391,55 @@ export interface TeamEntry {
   total: number;
   members: number;
 }
+export interface NPSResult {
+  count: number;
+  score: number;
+  promoters: number;
+  passives: number;
+  detractors: number;
+  average: number;
+  histogram: number[];
+}
+export interface BlankResult {
+  index: number;
+  count: number;
+  words?: WordCount[];
+}
+export interface SortResult {
+  id: string;
+  label: string;
+  count: number;
+  counts: number[];
+  match?: string;
+  right?: number;
+}
+export interface AnswerGroup {
+  text: string;
+  count: number;
+  correct?: boolean;
+}
+export interface ItemResult {
+  id: string;
+  label: string;
+  match?: string;
+  right: number;
+  avg_position?: number;
+}
+export interface GradeItem {
+  key: string;
+  text: string;
+  grade?: Grade;
+  at: number;
+}
+export interface QuizResult {
+  kind: QuizKind;
+  correct?: number;
+  partial?: number;
+  answers?: AnswerGroup[];
+  items?: ItemResult[];
+  pending?: number;
+  grading?: GradeItem[];
+}
 export interface Results {
   slide_id: string;
   type: SlideType;
@@ -375,6 +461,10 @@ export interface Results {
   merged?: boolean;
   themes?: TextTheme[];
   teams?: TeamEntry[];
+  nps?: NPSResult;
+  blanks?: BlankResult[];
+  sorted?: SortResult[];
+  quiz?: QuizResult;
 }
 
 export interface QuestionView {
@@ -466,6 +556,12 @@ export interface Answer {
   positions?: Record<string, Point>;
   pins?: Point[];
   fields?: Record<string, FieldValue>;
+  /** Fill in the blanks: one answer per blank. */
+  blanks?: string[];
+  /** Categorise: item id → category id; matching: left id → right id. */
+  buckets?: Record<string, string>;
+  /** Set by the server on graded answers. */
+  grade?: Grade;
 }
 
 export interface MyAnswers {
@@ -480,6 +576,14 @@ export interface MyAnswers {
   /** Receipt mode of the session; unsaved lists slides whose answer is not stored yet. */
   durability?: Durability;
   unsaved?: string[];
+  /** How the participant did on each quiz question, once revealed. */
+  quiz?: Record<string, QuizOutcome>;
+}
+
+export interface QuizOutcome {
+  score: number;
+  correct?: boolean;
+  partial?: boolean;
 }
 
 export interface JoinResponse {

@@ -83,6 +83,9 @@ type Block struct {
 	Head           []string
 	Rows           [][]string
 	More           int // items left out
+	// Layout is the orientation of a word cloud ("horizontal", "" for
+	// mixed, "vertical") and Seed varies it per slide (see cloud.go).
+	Layout, Seed string
 }
 
 // ReportSlide is one slide of a report.
@@ -225,7 +228,12 @@ func BuildReport(in ReportInput) *Report {
 			if r != nil {
 				rs.Respondents = r.Respondents
 				if r.Respondents > 0 {
-					rs.Blocks = append(resultBlocks(sl, r, l), sliderBlocks(sl, r, lang)...)
+					if qb, ok := newTypeBlocks(sl, r, l, lang); ok {
+						rs.Blocks = qb
+					} else {
+						rs.Blocks = append(resultBlocks(sl, r, l), sliderBlocks(sl, r, lang)...)
+					}
+					rs.Blocks = append(rs.Blocks, explanationBlock(sl, lang)...)
 				}
 			}
 		default:
@@ -306,7 +314,7 @@ func resultBlocks(sl *model.Slide, r *live.Results, l Labels) []Block {
 	case len(r.Fields) > 0:
 		return fieldBlocks(r, l)
 	case sl.Type == model.WordCloud:
-		b := Block{Kind: KindWords, Words: r.Words}
+		b := Block{Kind: KindWords, Words: r.Words, Layout: sl.CloudLayout, Seed: sl.ID}
 		if len(b.Words) > MaxReportWords {
 			b.More = len(b.Words) - MaxReportWords
 			b.Words = b.Words[:MaxReportWords]

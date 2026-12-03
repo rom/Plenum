@@ -478,7 +478,12 @@
   ];
   const remainingFor = (s: Slide) => Math.max(0, (s.max_entries ?? 1) - (mine.entries[s.id] ?? 0) - queuedFor(s).length);
   const quizResult = $derived.by(() => {
-    if (!slide || slide.type !== 'quiz' || !frame?.quiz?.revealed || !slide.correct) return null;
+    if (!slide || slide.type !== 'quiz' || !frame?.quiz?.revealed) return null;
+    // The server's verdict covers every quiz kind (and manual grades).
+    const o = mine.quiz?.[slide.id];
+    if (o) return o.correct ? 'right' : o.partial ? 'partial' : 'wrong';
+    if (slide.quiz_kind === 'graded' && mine.answers[slide.id]) return 'grading';
+    if (!slide.correct) return null;
     const my = mine.answers[slide.id]?.choices?.[0];
     if (!my) return 'none';
     return slide.correct.includes(my) ? 'right' : 'wrong';
@@ -509,7 +514,9 @@
       {#if waiting}
         <!-- the outcome is shown once the server acknowledges -->
       {:else if s.type === 'quiz'}
-        {#if quizResult === 'right'}<p class="verdict right">{t('part.correct')} 🎉</p>{:else if quizResult === 'wrong'}<p class="verdict wrong">{t('part.wrong')}</p>{/if}
+        {@const grade = mine.answers[s.id]?.grade}
+        {#if quizResult === 'right'}<p class="verdict right">{t('part.correct')} 🎉</p>{:else if quizResult === 'partial'}<p class="verdict partial">{t('part.partlyCorrect', { score: mine.quiz?.[s.id]?.score ?? 0 })}</p>{:else if quizResult === 'wrong'}<p class="verdict wrong">{t('part.wrong')}</p>{:else if quizResult === 'grading' && !grade}<p class="muted">{t('part.awaitingGrade')}</p>{/if}
+        {#if grade?.comment}<p class="grade-comment"><strong>{t('part.gradeComment')}</strong> {grade.comment}</p>{/if}
         {#if quizResult && mine.score}<p class="score">{t('part.yourScore', { score: mine.score })}</p>{/if}
       {:else if frame?.settings.pace !== 'audience'}
         <p class="muted">{frame?.locked ? t('part.locked') : multiEntry ? '' : t('part.registeredSub')}</p>
@@ -531,7 +538,7 @@
     <div class="confirm"><div class="tick lock" aria-hidden="true"><Icon name="timer" size={40} /></div><h2>{t('part.timeUp')}</h2><p class="waiting">{t('part.waitingNext')}</p></div>
   {:else}
     {#key s.id + ':' + (s.round ?? 0)}
-      <AnswerForm slide={s} lang={lang()} previous={previousAnswer(s)} remaining={multiEntry ? remainingFor(s) : undefined} onsubmit={(a) => respond(s, a)} />
+      <AnswerForm slide={s} lang={lang()} participant={store.get('pid:' + code) ?? ''} previous={previousAnswer(s)} remaining={multiEntry ? remainingFor(s) : undefined} onsubmit={(a) => respond(s, a)} />
     {/key}
   {/if}
 {/snippet}
@@ -793,6 +800,8 @@
   .verdict { font-size: 1.4rem; font-weight: 800; }
   .verdict.right { color: var(--success); }
   .verdict.wrong { color: var(--danger); }
+  .verdict.partial { color: var(--text); }
+  .grade-comment { max-width: 32rem; margin: 0.3rem auto; padding: 0.6rem 0.8rem; border-radius: var(--radius); background: var(--surface-2, var(--surface)); border: 1px solid var(--border); text-align: start; overflow-wrap: anywhere; }
   .score { font-weight: 800; font-size: 1.2rem; }
   .center-text { text-align: center; }
   .center-row { justify-content: center; }

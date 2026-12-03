@@ -42,6 +42,13 @@ func (c *pdfCanvas) textLines(x, y, w, size float64, bold bool, color string, li
 	}
 }
 
+func (c *pdfCanvas) textUp(x, y, w, h, size float64, color, text string) {
+	// The glyphs extend left of the baseline; centre them in the box like
+	// textLines does vertically.
+	base := x + (w-size)/2 + size*0.8
+	c.p.TextUp(base, y+h, pdf.Bold, size, pdf.Hex(color), text)
+}
+
 func (c *pdfCanvas) image(l *Logo, x, y, w, h float64) {
 	img, ok := c.images[l]
 	if !ok {

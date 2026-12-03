@@ -11,6 +11,11 @@
   import FormInput from './FormInput.svelte';
   import ImageChoiceInput from './ImageChoiceInput.svelte';
   import SliderInput from './SliderInput.svelte';
+  import NPSInput from './NPSInput.svelte';
+  import FillBlanksInput from './FillBlanksInput.svelte';
+  import CategorizeInput from './CategorizeInput.svelte';
+  import OrderInput from './OrderInput.svelte';
+  import { optionsFor } from '../lib/slides';
 
   let {
     slide,
@@ -19,6 +24,7 @@
     lang = 'en',
     busy = false,
     disabled = false,
+    participant = '',
     onsubmit,
   }: {
     slide: Slide;
@@ -27,10 +33,17 @@
     lang?: string;
     busy?: boolean;
     disabled?: boolean;
+    /** Seeds per-participant option shuffling. */
+    participant?: string;
     onsubmit: (a: Answer) => void;
   } = $props();
 
-  const opts = $derived(slide.options ?? []);
+  const kind = $derived(slide.type === 'quiz' ? (slide.quiz_kind ?? '') : '');
+  const choiceLike = $derived(slide.type === 'multiple_choice' || slide.type === 'yes_no' || (slide.type === 'quiz' && (kind === '' || kind === 'true_false')));
+  const typed = $derived(slide.type === 'quiz' && (kind === 'type_answer' || kind === 'graded'));
+  // Canonical positions keep a quiz option's colour and shape when shuffled.
+  const canon = $derived(new Map((slide.options ?? []).map((o, i) => [o.id, i])));
+  const opts = $derived(optionsFor(slide, slide.options ?? [], participant));
   const multi = $derived(slide.type === 'multiple_choice' && !!slide.multi_select && (slide.max_choices ?? 2) > 1);
   // Local selections start from the previous answer so changing is easy.
   let chosen = $state<string[]>([]);
@@ -51,7 +64,7 @@
     text = '';
   }
 
-  const maxLen = $derived(slide.max_length ?? (slide.type === 'word_cloud' ? 25 : 280));
+  const maxLen = $derived(slide.max_length ?? (slide.type === 'word_cloud' ? 25 : typed ? (kind === 'graded' ? 500 : 100) : 280));
   const left = $derived(maxLen - charCount(text));
   const quizColors = ['#E03131', '#1971C2', '#E8A500', '#2F9E44', '#7048E8', '#0C8599', '#D6336C', '#495057'];
   const shapes = ['▲', '◆', '●', '■', '★', '⬟', '⬢', '✚'];
@@ -88,10 +101,11 @@
   const range = $derived(Array.from({ length: (slide.scale_max ?? 5) - (slide.scale_min ?? 1) + 1 }, (_, i) => (slide.scale_min ?? 1) + i));
 </script>
 
-{#if slide.type === 'multiple_choice' || slide.type === 'quiz'}
-  <div class="choices" class:quiz={slide.type === 'quiz'} role="group" aria-label={slide.title}>
+{#if choiceLike}
+  <div class="choices" class:quiz={slide.type === 'quiz'} class:yesno={slide.type === 'yes_no'} role="group" aria-label={slide.title}>
     {#if multi}<p class="hint">{t('part.chooseUpTo', { count: slide.max_choices ?? opts.length })}</p>{/if}
-    {#each opts as o, i (o.id)}
+    {#each opts as o (o.id)}
+      {@const i = canon.get(o.id) ?? 0}
       <button
         type="button"
         class="choice"
@@ -113,6 +127,32 @@
       </button>
     {/if}
   </div>
+{:else if typed}
+  <form class="textform" onsubmit={submitText}>
+    <label class="hint" for="ans">{t(kind === 'graded' ? 'part.gradedHint' : 'part.typeAnswerHint')}</label>
+    {#if kind === 'graded'}
+      <textarea id="ans" class="big-input" bind:value={text} rows="4" disabled={disabled}></textarea>
+    {:else}
+      <input id="ans" class="big-input" bind:value={text} maxlength={maxLen + 5} autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" disabled={disabled} />
+    {/if}
+    <div class="meta">
+      <span class:over={left < 0} aria-live="polite">{t('part.charsLeft', { count: left })}</span>
+      {#if previous?.text}<span>{t('part.yourAnswer', { answer: previous.text })}</span>{/if}
+    </div>
+    <button class="btn primary xl" type="submit" disabled={!text.trim() || left < 0 || busy || disabled}><Icon name="send" />{busy ? t('part.sending') : t('part.submit')}</button>
+  </form>
+{:else if slide.type === 'quiz' && kind === 'number'}
+  <NumberInput {slide} {previous} {busy} {disabled} {onsubmit} />
+{:else if slide.type === 'quiz' && kind === 'order'}
+  <OrderInput {slide} {previous} {busy} {disabled} {onsubmit} />
+{:else if slide.type === 'quiz' && kind === 'match'}
+  <CategorizeInput {slide} {previous} {busy} {disabled} {onsubmit} targets={slide.right ?? (slide.options ?? []).map((o) => ({ id: o.id, label: o.match ?? '' }))} matching />
+{:else if slide.type === 'categorize' || (slide.type === 'quiz' && kind === 'categorize')}
+  <CategorizeInput {slide} {previous} {busy} {disabled} {onsubmit} targets={slide.categories ?? []} />
+{:else if slide.type === 'nps'}
+  <NPSInput {slide} {previous} {busy} {disabled} {onsubmit} />
+{:else if slide.type === 'fill_blanks'}
+  <FillBlanksInput {slide} {previous} {busy} {disabled} {onsubmit} />
 {:else if slide.type === 'word_cloud' || slide.type === 'open_text'}
   <form class="textform" onsubmit={submitText}>
     {#if slide.type === 'word_cloud'}
@@ -177,7 +217,7 @@
 {:else if slide.type === 'number'}
   <NumberInput {slide} {previous} {busy} {disabled} {onsubmit} />
 {:else if slide.type === 'image_choice'}
-  <ImageChoiceInput {slide} {previous} {busy} {disabled} {onsubmit} />
+  <ImageChoiceInput {slide} {previous} {busy} {disabled} {participant} {onsubmit} />
 {:else if slide.type === 'slider'}
   <SliderInput {slide} {previous} {busy} {disabled} {lang} {onsubmit} />
 {:else if slide.type === 'matrix'}
@@ -207,6 +247,7 @@
   .box { width: 1.6rem; height: 1.6rem; border-radius: 6px; border: 2px solid var(--border); display: grid; place-items: center; background: var(--surface); color: var(--primary); }
   .choice.sel .box { border-color: var(--primary); background: var(--primary); color: var(--on-primary); }
   .quiz { grid-template-columns: 1fr 1fr; }
+  .yesno .choice { min-height: 80px; justify-content: center; text-align: center; font-size: 1.3rem; }
   .quiz .choice { background: var(--qc); color: #fff; border-color: transparent; box-shadow: 0 4px 0 color-mix(in srgb, var(--qc) 70%, #000); min-height: 96px; flex-direction: column; justify-content: center; text-align: center; gap: 0.3rem; }
   .quiz .choice.sel { outline: 4px solid var(--text); outline-offset: 2px; }
   .shape { font-size: 1.6rem; line-height: 1; }
