@@ -36,6 +36,9 @@ type Options struct {
 	// loss, not only a crash of the process. Durable answer receipts need
 	// it. PostgreSQL and MySQL are durable at commit by default.
 	SyncFull bool
+	// Clock replaces the wall clock of stored timestamps (tests that move
+	// time; nil: time.Now).
+	Clock func() time.Time
 }
 
 // Store is a handle to the database. It is safe for concurrent use.
@@ -104,6 +107,9 @@ func Open(ctx context.Context, driver, dsn string, opts Options) (*Store, error)
 		db.SetConnMaxLifetime(opts.ConnMaxLifetime)
 	}
 	s := &Store{db: db, d: dialect{name: driver}, now: time.Now}
+	if opts.Clock != nil {
+		s.now = opts.Clock
+	}
 	pctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 	if err := db.PingContext(pctx); err != nil {

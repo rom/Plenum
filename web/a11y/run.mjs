@@ -894,6 +894,49 @@ async function main() {
       await page.goto(srv.url + '/analytics/' + pres.id);
       await page.waitForSelector('#h-trend');
       await check(page, 'analytics (two sessions, compare and trend)', { settle: 1200 });
+
+      // Scheduled sessions: a weekly schedule with invited recipients, the
+      // schedule dialog, upcoming starts on the dashboard, the participant
+      // countdown and the unsubscribe page.
+      const sched = await api(op, srv.url, 'POST', '/api/v1/presentations/import', {
+        title: 'Weekly check-in',
+        slides: [{ type: 'multiple_choice', title: 'How was the week?', options: [{ id: 'o0', label: 'Good' }, { id: 'o1', label: 'Busy' }] }],
+      });
+      const day = new Date(Date.now() + 2 * 86400e3).toISOString().slice(0, 10);
+      await api(op, srv.url, 'PUT', `/api/v1/presentations/${sched.id}/schedule`, {
+        timezone: 'Europe/Stockholm',
+        start: { kind: 'absolute', at: day + 'T09:00' },
+        recurrence: { freq: 'weekly', weekdays: ['MO', 'WE', 'FR'], count: 6 },
+        duration_minutes: 60,
+        reminder_minutes: 30,
+        label: 'Check-in',
+      });
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${sched.id}/schedule/recipients`, { emails: ['ada@example.com', 'bo@example.com'], lang: 'en' });
+      await page.goto(srv.url + '/edit/' + sched.id);
+      await page.waitForSelector('main');
+      await page.getByRole('button', { name: 'Schedule', exact: true }).click();
+      await page.waitForSelector('dialog[open] table');
+      await page.waitForSelector('dialog[open] .rlist');
+      await check(page, 'editor: schedule dialog (weekly, starts and recipients)', { settle: 600 });
+      await page.locator('dialog[open] input[type=radio][value=occurrence]').check();
+      await check(page, 'editor: schedule dialog (relative start)');
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('dialog[open]', { state: 'detached' }).catch(() => {});
+      await page.goto(srv.url + '/dashboard');
+      await page.waitForSelector('.upcoming');
+      await check(page, 'dashboard: upcoming starts', { settle: 600 });
+      const schedCtx = await browser.newContext({ ...ctxOpts, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+      const schedPhone = await schedCtx.newPage();
+      await schedPhone.goto(srv.url + '/j/' + sched.code);
+      await schedPhone.waitForSelector('.sched .clock');
+      await check(schedPhone, 'participant: waiting for a scheduled start (countdown)', { settle: 800 });
+      await schedPhone.goto(srv.url + '/unsubscribe#t=abc123.' + 'x'.repeat(43));
+      await schedPhone.waitForSelector('main form');
+      await check(schedPhone, 'unsubscribe page');
+      await schedPhone.locator('main form button').click();
+      await schedPhone.waitForSelector('main [role=alert]');
+      await check(schedPhone, 'unsubscribe page (link not valid)');
+      await schedCtx.close();
       await page.goto(srv.url + '/account');
       await page.waitForSelector('main');
       await check(page, 'account');
