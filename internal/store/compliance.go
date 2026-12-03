@@ -290,6 +290,7 @@ func (s *Store) purgeWhere(ctx context.Context, cutoff int64, cond func(col stri
 	stmts = append(stmts,
 		`DELETE FROM qa_questions WHERE created_at<? AND `+c,
 		`DELETE FROM participants WHERE created_at<? AND `+c,
+		`DELETE FROM lti_learners WHERE created_at<? AND `+c,
 	)
 	var total int64
 	for _, q := range stmts {

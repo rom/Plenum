@@ -32,6 +32,8 @@ export const routes: Route[] = [
   // Frameable views for integrations (CSP frame-ancestors from config).
   { name: 'embed', pattern: '/embed' },
   { name: 'join', pattern: '/embed/j/:code' },
+  // LMS launches (LTI 1.3): learner, instructor and deep linking views.
+  { name: 'lti', pattern: '/embed/lti' },
   { name: 'presentfrom', pattern: '/present-from' },
 ];
 

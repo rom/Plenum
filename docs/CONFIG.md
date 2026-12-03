@@ -493,6 +493,26 @@ integrations:
     allowed_hosts: [docs.google.com, "*.googleusercontent.com", contoso.sharepoint.com]
 ```
 
+## `lti`
+
+Plenum as an LTI 1.3 tool for learning platforms (Moodle, Canvas, Brightspace, Blackboard). The platforms themselves are registered by an administrator in **Admin → LMS (LTI)** or with the admin API, not in the configuration file. See [INTEGRATIONS.md](INTEGRATIONS.md#lms-lti-13).
+
+| Key | Type | Default | Validation / notes |
+|---|---|---|---|
+| `enabled` | bool | `false` | Serves `/lti/login`, `/lti/launch`, `/lti/jwks`, `/.well-known/jwks.json`, `/lti/register` and the LTI API. When off they answer `404`, and presentations with `participant_access: lti` cannot be joined. |
+| `key_overlap` | duration | `168h` | 1h–2160h. How long a rotated-out tool signing key stays in the JWKS so that platforms that cache keys can still verify messages signed before the rotation. |
+| `grade_max_attempts` | int | `8` | 1–30. Attempts per score before it is marked *not delivered* (exponential backoff from 15 s up to 1 h between attempts). |
+| `launches_per_minute_per_ip` | float | `120` | 1–100000. Login initiations, launches and LTI API calls per client address (when `rate_limit.enabled`). |
+| `allow_insecure_urls` | bool | `false` | Accepts `http://` platform URLs. **For local testing only.** |
+
+The tool's signing key is generated on first use and stored in the database sealed with a key derived from the master secret (`hardening` secret file); it needs no configuration. Changing the master secret makes the stored keys unreadable: rotate the key in the admin view afterwards and let the platforms refetch the JWKS.
+
+```yaml
+lti:
+  enabled: true
+  key_overlap: 336h
+```
+
 ## `rbac`
 
 | Key | Type | Default | Validation / notes |

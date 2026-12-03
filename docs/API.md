@@ -223,8 +223,12 @@ Archived presentations and unknown codes return `404`.
 
 For presentations with `settings.participant_access: "sso"`, `POST /join` and every `/live/{code}/…` route answer `403 sso_required` (or `403 sso_unavailable` when OIDC is not configured) unless the request carries the signed participant cookie `plenum_psso_<presentation id>` and, after joining, the participant token belongs to the same pseudonym. Open presentations are unaffected.
 
-* `GET /api/v1/access/{code}` → `{participant_access, title?, provider?, available, domains, groups_required, signed_in, privacy_url?}`: what the join page shows before sign-in (`participant_access` is `open` or `sso`; title, provider and domains only for `sso`).
+* `GET /api/v1/access/{code}` → `{participant_access, title?, provider?, available, domains, groups_required, signed_in, privacy_url?}`: what the join page shows before sign-in (`participant_access` is `open`, `sso` or `lti`; title, provider and domains only for `sso`; for `lti`, `available` says whether the LMS integration is enabled).
 * `GET /api/v1/participant/sso/start?code=` → `302` to the identity provider (or back to `/j/<code>` for open presentations, and to `/j/<code>?sso=failed` when sign-in is unavailable). The IdP returns to `/api/v1/auth/oidc/callback`, which sets the participant cookie and redirects to `/j/<code>?sso=ok`, `?sso=denied` (domain or group not allowed) or `?sso=failed`. Uses the join rate limit and the code-miss budget.
+
+### LMS-only presentations (`participant_access: lti`)
+
+For presentations with `settings.participant_access: "lti"`, `POST /join` and every `/live/{code}/…` route answer `403 lti_required` unless the participant token was issued by an LMS launch (see [LMS (LTI 1.3)](#lms-lti-13)): `POST /join` takes it in `token` and answers with a participant token that keeps the LTI binding; later requests send it in `X-Participant` as usual (or `?t=` for the stream). The participant id is a pseudonym of the platform's user id. Ordinary participant tokens for the same id are refused.
 
 ### `GET /api/v1/live/{code}/stream`
 
@@ -297,7 +301,7 @@ Semantics:
 
 #### Answer receipts
 
-The server's receipt mode is `live.durability` ([CONFIG.md](CONFIG.md#live)). Presentations in exam mode (`participant_access: sso`) or with `settings.durable_answers: true` always use `durable`.
+The server's receipt mode is `live.durability` ([CONFIG.md](CONFIG.md#live)). Presentations in exam mode (`participant_access: sso`), LMS-only presentations (`participant_access: lti`) or with `settings.durable_answers: true` always use `durable`.
 
 | Status | Body | Meaning | What a client should do |
 |---|---|---|---|
@@ -943,6 +947,57 @@ The screen frame is a `PresenterFrame` redacted for the big screen: speaker note
 
 ---
 
+## LMS (LTI 1.3)
+
+Plenum as an LTI 1.3 tool: setup and flows are in [INTEGRATIONS.md](INTEGRATIONS.md#lms-lti-13). Every endpoint below answers `404 disabled` (JSON) or a plain `404` (platform-facing) when `lti.enabled` is false, except `GET /api/v1/admin/lti` (`{enabled: false}`) and `GET /api/v1/presentations/{id}/lti` (empty status). Platform-facing endpoints and the launch API share the rate limit `lti.launches_per_minute_per_ip` (`429 rate_limited`).
+
+### Platform-facing endpoints
+
+| Method & path | Description |
+|---|---|
+| `GET` or `POST /lti/login` | OIDC third-party login initiation: `iss`, `login_hint`, `target_link_uri` (must be on this server), optional `client_id`, `lti_message_hint`, `lti_deployment_id`. `302` to the platform's authorization URL with `state` and `nonce`; sets the state cookie `plenum_lti_state` (`SameSite=None; Secure; HttpOnly; Partitioned`, path `/lti/`, 10 minutes). Errors redirect to `/embed/lti#error=<code>` (`platform`, `deployment`, `login`). |
+| `POST /lti/launch` | Form post of `id_token` and `state` from the platform. On success `303` to `/embed/lti#t=<ticket>`; when the state cookie did not come back (third-party cookies blocked) `303` to `/embed/lti#relogin=<ticket>`; on failure `303` to `/embed/lti#error=<code>`: `state` (unknown, expired, used or another browser's state), `token` (signature, algorithm, `iss`, `aud`, `azp`, `exp`, `iat`, nonce, deployment, version, message type or required claims), `replay` (nonce used before), `platform`, `denied` (the platform sent `error`), `launch` (malformed), `role`, `unsupported`, `return_origin`, `not_ready`, `account_exists`, `account_disabled`. Failed validations are audited as `lti.launch` with outcome `failure`. |
+| `GET /lti/relogin?t=` | Restarts the login of a launch whose cookie was blocked, in a top-level window. The ticket is single-use. |
+| `GET /lti/jwks`, `GET /.well-known/jwks.json` | The tool's public keys (active key and keys retired within `lti.key_overlap`), `Access-Control-Allow-Origin: *`. |
+| `GET /lti/register?rt=&openid_configuration=&registration_token=` | LTI Dynamic Registration: reads the platform's OpenID configuration (it must be on the issuer's origin), registers the tool at its `registration_endpoint` and stores the platform. Answers an HTML page that may be framed by the platform and closes the dialog (`/lti/register.js` posts `org.imsglobal.lti.close`). The `rt` link is single-use and valid for 24 hours. |
+
+### Launch API (used by `/embed/lti`)
+
+The launch ticket is single-use and valid for 5 minutes. A teacher's context token (2 hours) goes in the `X-LTI-Context` header; it carries the account, platform, course link and (for deep linking) the return URL. No cookie or CSRF token is involved; the calls are made from the course iframe.
+
+| Method & path | Description |
+|---|---|
+| `POST /api/v1/lti/session` | `{ticket}` → `{role, platform, presentation, participant_token?, participant?, context?, user?, accept_lineitem?}`. `role` is `learner`, `instructor` or `deeplink`; `presentation` is `{id, title, code, quiz, max_points}` or `null` for an unlinked activity. Learners get a participant token for the presentation; teachers a context token. `401 lti_expired`. |
+| `GET /api/v1/lti/presentations` | Context. The teacher's presentations (own, shared with them and with their groups) as `[{id, title, code, quiz, max_points}]`. |
+| `POST /api/v1/lti/bind` | Context (resource link). `{presentation_id, gradable}` links the course activity to a presentation the teacher may present → `{context, presentation}`. Audited as `lti.link`. |
+| `POST /api/v1/lti/deeplink` | Context (deep linking). `{presentation_id, gradable, title?}` → `{return_url, jwt}`: the signed `LtiDeepLinkingResponse` with one `ltiResourceLink` (with a line item when `gradable` and the platform accepts one), to be form-posted as `JWT` to `return_url`. Audited as `lti.deeplink`. |
+| `POST /api/v1/lti/handoff` | Context. `{url}`: `/embed/lti#h=<ticket>` (single-use, 2 minutes) for a new window. |
+| `POST /api/v1/lti/signin` | `{ticket}` from a hand-off; same-origin check. Starts a normal session (cookie) and answers `{redirect}` (`/present/<id>` or `/dashboard`). `401 lti_expired`, `403 account_disabled`. Audited as `auth.login` with method `lti`. |
+
+Context errors: `401 lti_expired` (missing, forged or expired token), `403 account_disabled`, `403 platform_disabled`, `403 forbidden` (wrong role or message type).
+
+### Grades and roster (presenters)
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /api/v1/presentations/{id}/lti` | present | `{enabled, links: [{id, platform, title, context_title, gradable, can_grade, line_item, roster}], learners: [{link_id, participant, nickname, name?, email?, status, grade, answered, pending_manual, score, last_launch, next_at?}], max, questions, counts}`. `status` is `not_sent`, `no_answers`, `pending`, `sent` or `failed`; `grade` is `{score_given, score_maximum, activity_progress, grading_progress, attempts, last_error?, sent_at?, queued_at?}`. |
+| `POST /api/v1/presentations/{id}/lti/grades` | present, CSRF | "Send grades to LMS". `{link_id?, gradable?}`: all gradable links, or one link (`gradable: true` marks it gradable first). `202` with the status above. `409 no_quiz` when the presentation has no quiz points. Audited as `lti.grades_queue`; every delivery as `lti.grades_send`. |
+| `GET /api/v1/presentations/{id}/lti/roster?link=` | present | Course roster from the platform (NRPS), not stored: `[{name?, email?, learner, status?, participated}]`. `403 roster_disabled` unless the platform registration has `nrps`, `502 lms_unavailable`. Audited as `lti.roster`. |
+
+### Administration (`users.manage`)
+
+| Method & path | Description |
+|---|---|
+| `GET /api/v1/admin/lti` | Tool configuration: `{enabled, public_url, https, domain, login_url, launch_url, redirect_uris, deep_link_url, jwks_url, jwks_well_known, register_url, keys: [{kid, status, created_at, retired_at?}], tool_configuration, canvas_configuration}`. |
+| `GET /api/v1/admin/lti/platforms` | Registered platforms. |
+| `POST /api/v1/admin/lti/platforms` | `{name, issuer, client_id, deployments, auth_url, jwks_url, token_url?, token_audience?, unit_id?, frame_origins?, store_pii?, link_by_email?, nrps?, instructor_access?, enabled?}` → `201` platform with `effective_origins`. URLs must be https (unless `lti.allow_insecure_urls`), without credentials or fragments; `frame_origins` are origins; at most 50 deployment ids of up to 255 characters; `instructor_access` is `editor` (default), `viewer` or `none`. `400 invalid` with `field`, `409 conflict` for a second registration of the same issuer and client id. Audited as `lti.platform_create`. |
+| `PUT /api/v1/admin/lti/platforms/{pid}` | The same body; replaces the registration. Audited as `lti.platform_update`. |
+| `DELETE /api/v1/admin/lti/platforms/{pid}` | `204`; removes its course links, learner records and account links. Audited as `lti.platform_delete`. |
+| `POST /api/v1/admin/lti/keys/rotate` | New active signing key; the previous one is published for `lti.key_overlap`. Answers the tool configuration. Audited as `lti.key_rotate`. |
+| `POST /api/v1/admin/lti/registrations` | `{unit_id?}` → `201 {url, expires_at}`: a dynamic registration link. Audited as `lti.registration_link`. |
+
+---
+
 ## Q&A moderation
 
 Moderation endpoints for the presentation owner, co-owners, editors and the **moderator** share role (permission `moderate`: `presentation.present.own` on your own presentations, `presentation.present.any` on others'). They never control the session. All need a signed-in operator, and the `POST` needs the CSRF header. A presentation that is not running still has a session object, so moderation works before and after the event.
@@ -1340,7 +1395,7 @@ Also `revision` (bumped by every save) and `collab` (per-part change stamps); se
 | `projector_scale` | int | big screen text size in percent, 80–160, default 100 |
 | `ai_opt_out` | bool | never send this presentation's answers to the AI assistant (the AI endpoints return the built-in result with reason `opted_out`) |
 | `durable_answers` | bool | Binding vote: receipts say *saved* only after the database commit, even when the server runs `live.durability: fast`. Always on in exam mode |
-| `participant_access` | string | `open` (default, stored as empty) or `sso` (exam mode: participants sign in, see [USAGE.md](USAGE.md#exam-mode-participant-sign-in)) |
+| `participant_access` | string | `open` (default, stored as empty), `sso` (exam mode: participants sign in, see [USAGE.md](USAGE.md#exam-mode-participant-sign-in)) or `lti` (only learners launched from a course in a learning platform, see [INTEGRATIONS.md](INTEGRATIONS.md#lms-lti-13)); `lti` drops `access_domains` and `access_groups` |
 | `access_domains` | []string | `sso` only: allowed e-mail domains, ≤ 20, lower-cased; cleared for `open` |
 | `access_groups` | []string | `sso` only: allowed IdP group claim values, ≤ 20 of ≤ 200 characters; cleared for `open` |
 | `draw` | `Draw` | optional random questions from the [catalogue](#content-catalogue) for every session: `{enabled, source?, tags?, difficulty?, quiz_only?, count}`. `source` is a quiz set item id (draw from its questions); without it, question items matching all `tags` (≤ 5) and `difficulty` (0 = any). `count` 1–50, default 5. Drawn slides get the ids `dr_<item>_<index>` |

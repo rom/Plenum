@@ -9,6 +9,7 @@
   import Modal from '../components/Modal.svelte';
   import Icon from '../components/Icon.svelte';
   import AdminIntegrations from '../components/AdminIntegrations.svelte';
+  import AdminLti from '../components/AdminLti.svelte';
   import AdminUnits from '../components/AdminUnits.svelte';
   import AdminGroups from '../components/AdminGroups.svelte';
   import HoldsPanel from '../components/admin/HoldsPanel.svelte';
@@ -21,7 +22,7 @@
   // Global admins have users.manage; unit admins users.manage.unit (their
   // units only, enforced by the server).
   const manages = can('users.manage') || can('users.manage.unit');
-  let tab = $state<'users' | 'units' | 'groups' | 'audit' | 'overview' | 'integrations' | 'holds' | 'trash' | 'approvals' | 'integrity' | 'usage'>(manages ? 'users' : 'audit');
+  let tab = $state<'users' | 'units' | 'groups' | 'audit' | 'overview' | 'integrations' | 'lms' | 'holds' | 'trash' | 'approvals' | 'integrity' | 'usage'>(manages ? 'users' : 'audit');
   let unitsView = $state<UnitsView | null>(null);
   const unitOpts = $derived(unitOptions(unitsView?.units ?? []));
   let users = $state<User[]>([]);
@@ -139,6 +140,7 @@
     {#if can('audit.read')}<button role="tab" aria-selected={tab === 'audit'} onclick={() => (tab = 'audit')}><Icon name="log" size={18} />{t('admin.audit')}</button>{/if}
     {#if can('system.overview')}<button role="tab" aria-selected={tab === 'overview'} onclick={() => (tab = 'overview')}><Icon name="activity" size={18} />{t('admin.overview')}</button>{/if}
     {#if can('system.overview')}<button role="tab" aria-selected={tab === 'integrations'} onclick={() => (tab = 'integrations')}><Icon name="link" size={18} />{t('integrations.title')}</button>{/if}
+    {#if can('users.manage')}<button role="tab" aria-selected={tab === 'lms'} onclick={() => (tab = 'lms')}><Icon name="link" size={18} />{t('lti.admin.tab')}</button>{/if}
     {#if can('legal.hold')}<button role="tab" aria-selected={tab === 'holds'} onclick={() => (tab = 'holds')}><Icon name="lock" size={18} />{t('admin.holds')}</button>{/if}
     {#if can('users.manage')}<button role="tab" aria-selected={tab === 'trash'} onclick={() => (tab = 'trash')}><Icon name="trash" size={18} />{t('admin.trash')}</button>{/if}
     {#if can('users.manage')}<button role="tab" aria-selected={tab === 'approvals'} onclick={() => (tab = 'approvals')}><Icon name="check" size={18} />{t('admin.approvals')}</button>{/if}
@@ -217,6 +219,8 @@
       {#if audit.length >= 100}<button class="btn" onclick={() => loadAudit(true)}>{t('admin.loadMore')}</button>{/if}
     {:else if tab === 'integrations'}
       <AdminIntegrations />
+    {:else if tab === 'lms'}
+      <AdminLti />
     {:else if tab === 'holds'}
       <HoldsPanel />
     {:else if tab === 'trash'}

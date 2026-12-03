@@ -25,6 +25,7 @@ flowchart LR
   PROV[SCIM client<br/>IdP provisioning]
   PEER[Other Plenum nodes<br/>cluster mode only]
   BUS[(Redis / NATS bus)]
+  LMS[Learning platform<br/>LTI 1.3, optional]
   PT --> RP
   ATT --> RP
   PR --> RP
@@ -37,6 +38,8 @@ flowchart LR
   PROV -->|B5| RP
   APP <-.->|B6| PEER
   APP <-.->|B6| BUS
+  LMS -.->|B7| RP
+  APP -.->|B7| LMS
 ```
 
 | Boundary | Crossing |
@@ -47,6 +50,7 @@ flowchart LR
 | **B3** | Plenum ↔ IdP: OIDC over HTTPS; SAML metadata fetched over HTTPS; SAML responses arrive through the user's browser (B0/B1) |
 | **B4** | Plenum ↔ AI provider (only with `ai.enabled`): HTTPS, or HTTP to local/private addresses; API key in a header |
 | **B5** | Provisioning client → Plenum: SCIM over HTTPS with a static bearer token |
+| **B7** | Learning platform ↔ Plenum (only with `lti.enabled`): launches arrive through the user's browser as platform-signed id tokens (B0/B1); Plenum calls the platform's JWKS, token, grade and roster endpoints over HTTPS with its own signed assertion |
 | **B6** | Plenum node ↔ other nodes and the bus (only with `cluster.enabled`): proxied HTTP with a signed forwarding header; Redis/NATS messages signed with a key derived from the shared secret, TLS optional |
 
 ## Assets
@@ -151,6 +155,22 @@ flowchart LR
 | Participant sign-in (exam mode) turned into operator access | Separate state cookie and flow; the callback is routed by that cookie and never creates an account or operator session; the participant cookie is a different signed purpose and only accepted on participant routes of one presentation | – |
 | Participant de-anonymisation in exam mode | Only an HMAC pseudonym per presentation and the admission result are stored; identity claims are dropped after the check; exports are pseudonymous | With the secret key and the IdP's subject list, pseudonyms can be recomputed; see [SECURITY.md](SECURITY.md#exam-mode-participant-sign-in) |
 | Exam-mode bypass (joining without signing in, reusing another presentation's cookie) | The join and every participant route check a signed cookie bound to the presentation and to the participant ID; missing or foreign cookies give `403 sso_required` | Someone can let another person sign in for them; exam mode proves the account, not the person at the keyboard |
+
+### Learning platforms, LTI 1.3 (B7)
+
+| Threat | Mitigation | Residual risk |
+|---|---|---|
+| S: forged launch (attacker signs an id_token) | Signature checked against the registered platform's JWKS only; asymmetric algorithms only, so `alg: none` and HS256 with the public key as secret fail; `iss`/`aud`/`azp`/`deployment_id` must match the registration; negative tests for each | A platform whose signing key leaks can launch as any of its users: revoke the registration |
+| S: login CSRF (attacker's launch completed in the victim's browser, logging the victim into the attacker's account) | State stored server-side and bound to the browser with the partitioned state cookie; launches without the cookie only offer a relogin in a new window; tickets are single-use | – |
+| S/R: replay of a captured form post or id_token | State single-use, nonce single-use per issuer, `iat` at most 10 minutes old, `exp` checked | – |
+| E: account takeover by e-mail (a platform user with a colleague's e-mail address) | Linking by e-mail needs the registration opt-in and `auth.oidc.link_by_email`, never for admins or disabled accounts; otherwise accounts are keyed by the platform's subject | A platform that lets users set unverified e-mail addresses must not get `link_by_email` |
+| E: learner gains instructor rights by role claims | Only context membership roles count; institution roles are ignored; grants are limited to presentations linked to that course and to `instructor_access`; deep linking and binding need the instructor role | A platform administrator controls course roles: the platform is part of the trust base for its own courses |
+| T: teacher redirects a course activity to another person's presentation | The deep linking custom parameter is HMAC-signed and bound to the platform; binding requires the teacher to be allowed to present that presentation | – |
+| T: grade tampering | Scores are computed on the server from stored answers; the AGS call goes server-to-server with the tool's signed assertion | A teacher with edit rights can change quiz points before sending grades |
+| I: personal data from the platform | Only `iss` and `sub` requested; names and e-mail addresses stored only with the per-platform opt-in; learner rows erased with the results; roster not stored; audit without learner identities | The platform user id (`sub`) is stored for grade passback; it is pseudonymous but linkable by the platform |
+| I: clickjacking of LTI views | `frame-ancestors` widened only on the two LTI views and only for enabled platforms; every other route `'none'` | A registered platform origin that is compromised can frame those views |
+| D: launch flooding, JWKS fetch amplification | Per-IP rate limit; JWKS cached with a minimum refetch interval, size limits on every platform response, timeouts | – |
+| SSRF through platform URLs | Only administrators register URLs (https only unless `lti.allow_insecure_urls`); dynamic registration requires the configuration to be on the issuer's origin and a single-use admin link | An administrator can point Plenum at an internal https endpoint; it receives only Plenum's signed requests |
 
 ### AI providers (B4)
 
@@ -291,7 +311,11 @@ flowchart LR
 | AB32 | A unit admin uses the usage dashboard or its export to see another school's activity | The scope comes from the unit tree on the server (out-of-scope units are `404`); only totals are returned; every export is audited with its scope |
 | AB33 | A presenter double-clicks "Insert and show" on a flaky network, or the phone retries | The client reuses one request id per dialog submission; the server answers repeats with `replayed: true` and inserts once; a replay never re-activates the slide |
 | AB34 | A co-editor deletes the slide the presenter is on just before a follow-up is inserted | The follow-up is appended at the end and the console says so; nothing the co-editor did is undone |
+| AB45 | A student shares the join code of an LMS-only quiz so a friend can answer for them without the LMS | Join codes are refused for `participant_access: lti` (`403 lti_required`); only tokens from a validated launch work, one pseudonym per platform account |
+| AB46 | A student copies the launch URL with its ticket to a classmate | The ticket is in the fragment, single-use and valid for 5 minutes; the participant token it yields is bound to the launching account's pseudonym |
+| AB47 | A student edits the deep linking choice in the browser to point the activity at another quiz | Deep linking needs a teacher role; the link parameter is HMAC-signed |
+| AB48 | Grades fail silently because the LMS is down at the end of the lesson | Retries with backoff for up to `lti.grade_max_attempts`; the results show *Not delivered* with the error and "Send grades to LMS" retries |
 
 ## Review cadence
 
-Review this model when any of the following is added: IdP-initiated SAML or single logout, SCIM bulk operations, an integration (PowerPoint or Teams add-ins), a new AI provider kind or AI feature, multi-tenancy, or horizontal scaling.
+Review this model when any of the following is added: IdP-initiated SAML or single logout, SCIM bulk operations, an integration (PowerPoint or Teams add-ins, LTI services such as submission review or proctoring), a new AI provider kind or AI feature, multi-tenancy, or horizontal scaling.

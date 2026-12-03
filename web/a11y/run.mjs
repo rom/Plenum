@@ -84,6 +84,10 @@ async function startServer() {
       '  level: warn',
       // AI on, with a local provider that is never reachable: the AI
       // buttons render and their fallback results are checked too.
+      // LMS integration on (plain HTTP is allowed only for this check).
+      'lti:',
+      '  enabled: true',
+      '  allow_insecure_urls: true',
       'ai:',
       '  enabled: true',
       '  timeout: 2s',
@@ -339,10 +343,10 @@ async function main() {
       await page.goto(srv.url + '/catalogue');
       await page.waitForSelector('.results .item');
       await check(page, 'catalogue', { settle: 600 });
-      await page.locator('.results .item .open', { hasText: 'The sun is a star.' }).click();
+      await page.locator('.results .item .open', { hasText: 'The sun is a star.' }).first().click();
       await page.waitForSelector('.review textarea');
       await check(page, 'catalogue: item in review');
-      await page.locator('.results .item .open', { hasText: 'What is 2 + 2?' }).click();
+      await page.locator('.results .item .open', { hasText: 'What is 2 + 2?' }).first().click();
       await page.getByRole('button', { name: 'Show statistics' }).click();
       await page.waitForSelector('.stats dl');
       await check(page, 'catalogue: details and statistics');
@@ -718,6 +722,71 @@ async function main() {
       await page.click('role=tab[name="Groups"]');
       await page.waitForSelector('table');
       await check(page, 'admin: groups', { settle: 500 });
+      // LMS integration (LTI 1.3): the admin tab with a registered platform
+      // and its form, the launch view in its states (the server's answers
+      // are mocked: a real launch needs a learning platform), the grades
+      // panel of the results and the participant page of an LMS-only
+      // presentation.
+      await api(op, srv.url, 'POST', '/api/v1/admin/lti/platforms', {
+        name: 'Moodle', issuer: 'https://moodle.school.example', client_id: 'plenum', deployments: ['1'],
+        auth_url: 'https://moodle.school.example/mod/lti/auth.php', jwks_url: 'https://moodle.school.example/mod/lti/certs.php',
+        token_url: 'https://moodle.school.example/mod/lti/token.php', nrps: true,
+        // The setup runs once per theme against the same server: the
+        // second pass finds the platform already registered.
+      }).catch((e) => { if (!String(e).includes(': 409 ')) throw e; });
+      await page.goto(srv.url + '/admin');
+      await page.click('role=tab[name="LMS (LTI)"]');
+      await page.waitForSelector('#lti-plat-h');
+      await check(page, 'admin: LMS (LTI)', { settle: 500 });
+      await page.getByRole('button', { name: 'Create registration link' }).click();
+      await page.waitForSelector('#lti-reg-h ~ p[role=status]');
+      await page.getByRole('button', { name: 'Register a platform' }).click();
+      await page.waitForSelector('dialog[open] #lti-platform');
+      await check(page, 'admin: LMS platform form', { settle: 400 });
+      await page.keyboard.press('Escape');
+      const lms = await op.newPage();
+      const ref = { id: pres.id, title: pres.title, code: pres.code, quiz: 3, max_points: 3000 };
+      const json = (body) => (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+      await lms.route('**/api/v1/lti/presentations', json([ref, { ...ref, id: 'other', title: 'Second lesson', quiz: 0, max_points: 0 }]));
+      for (const [name, hash, session] of [
+        ['LMS launch: error', '#error=not_ready', null],
+        ['LMS launch: cookie blocked, continue in a new window', '#relogin=x', null],
+        ['LMS launch: deep linking picker', '#t=x', { role: 'deeplink', platform: 'Moodle', presentation: null, context: 'c', accept_lineitem: true }],
+        ['LMS launch: instructor, link not set up', '#t=x', { role: 'instructor', platform: 'Moodle', presentation: null, context: 'c' }],
+        ['LMS launch: instructor', '#t=x', { role: 'instructor', platform: 'Moodle', presentation: ref, context: 'c' }],
+      ]) {
+        await lms.unroute('**/api/v1/lti/session');
+        if (session) await lms.route('**/api/v1/lti/session', json(session));
+        await lms.goto(srv.url + '/embed/lti' + hash);
+        await lms.waitForSelector('main#main section');
+        await check(lms, name, { settle: 400 });
+      }
+      await lms.route(`**/api/v1/presentations/${pres.id}/lti`, json({
+        enabled: true, max: 3000, questions: 3, counts: { sent: 1, pending: 1, failed: 1 },
+        links: [{ id: 'l1', platform: 'Moodle', title: 'Week 1 quiz', context_title: 'Biology 1', gradable: true, can_grade: true, line_item: true, roster: true }],
+        learners: [
+          { link_id: 'l1', participant: 'p1', nickname: 'Brave Otter', status: 'sent', grade: { score_given: 2000, score_maximum: 3000, attempts: 1, sent_at: Date.now() }, answered: 3, pending_manual: 1, score: 2000, last_launch: Date.now() },
+          { link_id: 'l1', participant: 'p2', nickname: 'Quiet Lynx', status: 'pending', grade: { attempts: 1, last_error: 'HTTP 503' }, answered: 2, pending_manual: 0, score: 1000, last_launch: Date.now() },
+          { link_id: 'l1', participant: 'p3', nickname: 'Swift Heron', status: 'failed', grade: { attempts: 8, last_error: 'HTTP 404' }, answered: 1, pending_manual: 0, score: 0, last_launch: Date.now() },
+        ],
+      }));
+      await lms.route(`**/api/v1/presentations/${pres.id}/lti/roster*`, json([
+        { name: 'Ada Lovelace', learner: true, participated: true }, { learner: true, participated: false }, { name: 'Teacher', learner: false, participated: false },
+      ]));
+      await lms.goto(srv.url + '/results/' + pres.id);
+      await lms.waitForSelector('#lti-grades-h');
+      await lms.getByRole('button', { name: 'Course roster' }).click();
+      await lms.waitForSelector('caption:not(.sr-only)');
+      await check(lms, 'results: grades in the LMS', { settle: 600 });
+      await lms.close();
+      const ltiPres = await api(op, srv.url, 'POST', '/api/v1/presentations/import', { ...deck(media.url, clip.url), settings: { participant_access: 'lti' } });
+      const ltiCtx = await browser.newContext({ ...ctxOpts, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+      const ltiPhone = await ltiCtx.newPage();
+      await ltiPhone.goto(srv.url + '/j/' + ltiPres.code);
+      await ltiPhone.waitForSelector('.signin');
+      await check(ltiPhone, 'participant: open from the course (LMS only)');
+      await ltiCtx.close();
+      await api(op, srv.url, 'DELETE', `/api/v1/presentations/${ltiPres.id}`);
       const exam = await api(op, srv.url, 'POST', '/api/v1/presentations/import', { ...deck(media.url, clip.url), settings: { participant_access: 'sso' } });
       const examCtx = await browser.newContext({ ...ctxOpts, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
       const examPhone = await examCtx.newPage();
