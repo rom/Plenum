@@ -228,6 +228,31 @@ All values must be > 0. Reactions have a fixed limit of 120 per minute per parti
 |---|---|---|---|
 | `max_bytes` | int | `5242880` (5 MiB) | 1 KiB – 64 MiB per upload. Only PNG, JPEG, GIF and WebP are accepted. |
 
+### Video
+
+Videos on slides (see [USAGE](USAGE.md#video-on-slides)). Uploads are on, embeds are **off** by default.
+
+```yaml
+media:
+  video:
+    max_bytes: 52428800     # 50 MiB per video; 0 turns video uploads off
+    cache_bytes: 268435456  # memory shared by all viewers for range requests
+    embeds:
+      youtube: false        # youtube-nocookie.com player
+      vimeo: false          # player.vimeo.com (do not track)
+      peertube: []          # instance host names, e.g. [video.example.org]
+```
+
+| Key | Type | Default | Notes |
+|---|---|---|---|
+| `video.max_bytes` | int | `52428800` (50 MiB) | 0 (uploads off) or 1 MiB – 1 GiB. MP4 and WebM only, sniffed from the file; never transcoded. Videos are stored in the database like images, so size the database accordingly. Uploads may take up to 15 minutes. |
+| `video.cache_bytes` | int | `268435456` (256 MiB) | 0 – 8 GiB. Videos being watched are kept in memory (least recently used out) so that range requests and many viewers do not reload them from the database. A video larger than the cache is read from the database per request. |
+| `video.embeds.youtube` | bool | `false` | Allow YouTube videos (played with `https://www.youtube-nocookie.com`) |
+| `video.embeds.vimeo` | bool | `false` | Allow Vimeo videos (`https://player.vimeo.com`) |
+| `video.embeds.peertube` | list | `[]` | PeerTube instances allowed, as plain host names (no scheme, port, path, IP address or wildcard), at most 50 |
+
+Only the enabled providers are added to the `frame-src` directive of the Content-Security-Policy; with none enabled the policy has no `frame-src` (frames fall back to `default-src 'self'`). Turning a provider off later keeps stored slides editable, but their embeds are not shown.
+
 ## `branding`
 
 | Key | Type | Default | Notes |

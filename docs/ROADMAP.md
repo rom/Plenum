@@ -41,8 +41,8 @@ See [MVP.md](MVP.md).
 
   The AI is used for question generation from slides and documents, summarising open answers and Q&A into themes, and suggesting follow-up questions. AI is off by default; each provider is listed in the overview and the DPIA notes; prompts never include participant identifiers.
 * **Analytics over time:** compare rounds and sessions of the same presentation, trend charts, and cohort comparison (for example course runs).
-* **Video in questions:** self-hosted MP4/WebM plus allow-listed embeds (PeerTube, Vimeo, YouTube via `frame-src`, opt-in).
-* New question types: **image choice** and a **slider with target**. (*Pin on image*, *2×2 matrix*, *100 points*, *number guess* and *forms* are done; see [USAGE](USAGE.md#question-types).)
+* ~~Video in questions~~ **Done:** MP4/WebM uploads with WebVTT captions served with range requests, presenter-controlled playback on the big screen, opt-in on phones, and allow-listed PeerTube/Vimeo/YouTube (nocookie) embeds that are off by default and only then added to `frame-src`.
+* ~~New question types: image choice and a slider with target~~ **Done:** image choice (pictures with required alt text) and a slider with a hidden target, tolerance, mean absolute error and share within tolerance. (*Pin on image*, *2×2 matrix*, *100 points*, *number guess* and *forms* are done too; see [USAGE](USAGE.md#question-types).)
 
 ## v0.5 — Enterprise and public sector
 
