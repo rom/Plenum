@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { iframeSnippet, INTEGRATION_IDS, isEmbedToken, linkHost, presentFromLink, registerWhere, takeEmbedToken } from '../src/lib/embed';
+import { iframeSnippet, INTEGRATION_IDS, isEmbedToken, linkHost, presentFromLink, registerWhere, takeEmbedToken, withSound } from '../src/lib/embed';
 
 const tok = 'e1:abcdefgh23456789:userid1234567890:1767225600:AbC-dEf_GhIjKlMn.' + 'x'.repeat(32);
 
@@ -27,6 +27,13 @@ describe('iframe snippet', () => {
     expect(s).toContain('src="https://p.example/embed#e1:x&amp;y"');
     expect(s).toContain('title="Quiz &quot;1&quot; &lt;b&gt;"');
     expect(s.startsWith('<iframe ')).toBe(true);
+    expect(s).toContain('allow="fullscreen"');
+    expect(iframeSnippet('https://p.example/embed?sound=1#t', 'Q', true)).toContain('allow="autoplay; fullscreen"');
+  });
+  it('adds the sound option before the token', () => {
+    expect(withSound('https://p.example/embed#e1:x', false)).toBe('https://p.example/embed#e1:x');
+    expect(withSound('https://p.example/embed#e1:x', true)).toBe('https://p.example/embed?sound=1#e1:x');
+    expect(withSound('https://p.example/embed?a=b', true)).toBe('https://p.example/embed?a=b&sound=1');
   });
 });
 

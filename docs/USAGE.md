@@ -653,6 +653,31 @@ On the big screen the video sits next to the question (or fills a content slide)
 
 Phones do **not** get the video unless you tick **Also offer the video on phones**. Even then a phone downloads nothing until the participant presses play (`preload="none"`), and an embed is loaded only after the participant taps *Load video from …*, which says it connects to that provider.
 
+### Sound
+
+A presentation can play sound on the big screen, on participants' phones, or both. Sound always goes with something people can see (a new slide, the countdown, the reveal); it never carries information on its own.
+
+**What can play**
+
+* **Built-in effects:** chime, success, fail, countdown tick, drumroll, applause, whoosh, gong and pop. The browser makes them at runtime (Web Audio), so there are no audio files to license or download.
+* **Your own audio:** **Upload audio** accepts MP3, M4A/AAC, Ogg (Opus or Vorbis) and WAV files up to `media.audio.max_bytes` (20 MB) and `media.audio.max_seconds` (30 minutes) by default (see [CONFIG](CONFIG.md#audio)). Plenum checks the file's content, not its name, and stores it as is. **My audio files** offers your earlier uploads. Audio from other websites cannot be used.
+
+**Where sounds are set**
+
+* **Slide editor → Sound:** a **Sound when the slide opens** (once) and a **Soundtrack for this slide**, which replaces the background track while the slide is shown. Each has **Plays on** (*Big screen*, *Phones*, *Big screen and phones*) and a **Volume**; soundtracks can **repeat** and **fade in/out** (0–10 seconds). With a background track, **No background track on this slide** makes the slide silent.
+* **Settings → Sound:** a **Background track** that continues across slide changes (unless a slide has its own soundtrack or silence), and **Sounds for live events**, each off or on per target: countdown ticks in the last five seconds of a quiz or voting timer, time up, the correct answer revealed (phones play a different sound for a right and a wrong answer), the leaderboard, a new Q&A question (presenter console only), the phone's own answer received (a subtle pop, phones only) and reactions (big screen only, at most one sound every 1.5 seconds).
+* Give uploaded sounds a **title**, and a **transcript** when they contain speech: it is shown next to the sound controls on phones, the big screen and the presenter console.
+
+Nothing plays in the editor unless you press **Preview**.
+
+**While presenting**
+
+* **Big screen:** sound plays unless the browser blocks audio until someone clicks the page; then a **This presentation has sound** overlay asks for one click (**Enable sound**, or **Continue without sound**). The sound controls (mute, volume, transcript) appear with the mouse, next to the full-screen button. Volume is independent of the computer's volume.
+* **Presenter console → Sound:** **Mute the big screen** silences every open big screen; **Mute phones** tells phones to stop playing. Neither changes what is shown. The console itself only plays the new-question sound, with its own mute and volume.
+* **Phones** stay silent until the participant taps **Turn on sound** (the tap also satisfies the phone's autoplay rules); they can mute, change the volume or **Turn sound off** at any time, and see when the presenter muted phones. The choice is remembered on the device.
+* Muting stops soundtracks (WCAG 1.4.2): every sound longer than three seconds can be stopped and its volume set on the device that plays it.
+* Rehearsal runs play the same sounds. Embed links are silent unless **Play sound in the embed** is ticked in the embed dialog, which adds `?sound=1` to the link and `allow="autoplay"` to the HTML snippet.
+
 ---
 
 ## Charts on content slides
