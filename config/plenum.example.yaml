@@ -146,6 +146,9 @@ privacy:
   purge_interval: 1h
   # Informational; shown to admins and on the info endpoint.
   data_region: EU
+  # Analytics hide breakdowns of sessions, rounds and cohorts with fewer
+  # participants than this (small-group suppression).
+  min_group_size: 5
 
 media:
   # Maximum uploaded image size (PNG, JPEG, GIF, WebP; never SVG).
