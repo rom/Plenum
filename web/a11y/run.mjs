@@ -707,7 +707,7 @@ async function main() {
       await check(runPhone, 'rehearsal: participant banner', { settle: 800 });
       await runCtx.close();
       await page.getByRole('button', { name: 'Pause audience' }).click();
-      await page.waitForSelector('button[aria-pressed=true]:has-text("Resume audience")');
+      await page.waitForSelector('button:has-text("Resume audience")');
       await check(page, 'rehearsal: audience paused', { settle: 400 });
       page.once('dialog', (d) => d.accept());
       await page.getByRole('button', { name: 'End rehearsal' }).click();

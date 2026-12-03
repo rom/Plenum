@@ -67,7 +67,7 @@
   {#if view.allow_join}<span class="stat"><Icon name="phone" size={16} />{t('rehearsal.realPhones', { count: real })}</span>{/if}
   <span class="stat muted">{t('rehearsal.skillShort', { skill: t('rehearsal.skill.' + skillKey(view.skill)) })}</span>
   <span class="spacer"></span>
-  <button class="btn sm" aria-pressed={paused} onclick={() => sim({ paused: !paused })}>
+  <button class="btn sm" onclick={() => sim({ paused: !paused })}>
     <Icon name={paused ? 'play' : 'pause'} size={16} />{paused ? t('rehearsal.resume') : t('rehearsal.pause')}
   </button>
   <label class="speed" for="{uid}-speed">{t('rehearsal.speed')}</label>
