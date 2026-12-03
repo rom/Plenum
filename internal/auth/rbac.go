@@ -70,6 +70,9 @@ const (
 	ActResults
 	ActDelete // delete the presentation or erase its results
 	ActShare  // manage who it is shared with
+	// ActModerate: moderate the Q&A (approve, hide, reply, label, assign,
+	// merge, mark answered, follow-up list) without editing or presenting.
+	ActModerate
 )
 
 // CanOnPresentation decides access for a user with role and id to a

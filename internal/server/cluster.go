@@ -164,6 +164,8 @@ var streamPatterns = map[string]bool{
 	"GET /api/v1/live/{code}/ws":                 true,
 	"GET /api/v1/presentations/{id}/live/stream": true,
 	"GET /api/v1/presentations/{id}/live/ws":     true,
+	"GET /api/v1/presentations/{id}/qa/stream":   true,
+	"GET /api/v1/presentations/{id}/qa/ws":       true,
 	"GET /api/v1/remote/stream":                  true,
 	"GET /api/v1/remote/ws":                      true,
 	"GET /api/v1/embed/stream":                   true,

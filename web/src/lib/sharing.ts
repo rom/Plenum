@@ -1,17 +1,23 @@
 // Pure helpers for sharing presentations and the e-mail account flows.
 // The server is the authority on access; these only shape the UI.
 
-export type ShareRole = 'viewer' | 'editor' | 'co-owner';
+export type ShareRole = 'viewer' | 'moderator' | 'editor' | 'co-owner';
 export type Access = 'owner' | 'role' | ShareRole;
-export type PresAction = 'read' | 'write' | 'present' | 'results' | 'delete' | 'share';
+export type PresAction = 'read' | 'write' | 'present' | 'results' | 'delete' | 'share' | 'moderate';
 
-export const shareRoles: ShareRole[] = ['viewer', 'editor', 'co-owner'];
+export const shareRoles: ShareRole[] = ['viewer', 'moderator', 'editor', 'co-owner'];
 
 const shareActions: Record<ShareRole, PresAction[]> = {
   viewer: ['read', 'results'],
-  editor: ['read', 'results', 'write', 'present'],
-  'co-owner': ['read', 'results', 'write', 'present', 'delete', 'share'],
+  moderator: ['read', 'results', 'moderate'],
+  editor: ['read', 'results', 'moderate', 'write', 'present'],
+  'co-owner': ['read', 'results', 'moderate', 'write', 'present', 'delete', 'share'],
 };
+
+/** The moderator view of a presentation (link for the moderator role). */
+export function moderatorLink(origin: string, id: string): string {
+  return `${origin.replace(/\/$/, '')}/moderate/${encodeURIComponent(id)}`;
+}
 
 export function isShareRole(r: unknown): r is ShareRole {
   return typeof r === 'string' && (shareRoles as string[]).includes(r);

@@ -126,8 +126,24 @@ func Open(ctx context.Context, driver, dsn string, opts Options) (*Store, error)
 	return s, nil
 }
 
-// Close releases the connection pool.
-func (s *Store) Close() error { return s.db.Close() }
+// closeWait bounds how long Close waits for connections that were in use
+// when it was called.
+var closeWait = 5 * time.Second
+
+// Close releases the connection pool. sql.DB.Close closes idle connections
+// at once but a connection still in use is only closed when its query or
+// transaction finishes, after Close has returned. Close therefore waits
+// (up to closeWait) until every connection is really closed: for SQLite
+// the last close checkpoints the WAL and removes the -wal and -shm files,
+// and the caller may delete or copy the database file next.
+func (s *Store) Close() error {
+	err := s.db.Close()
+	deadline := time.Now().Add(closeWait)
+	for s.db.Stats().OpenConnections > 0 && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	return err
+}
 
 // Driver returns the configured driver name.
 func (s *Store) Driver() string { return s.d.name }

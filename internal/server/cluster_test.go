@@ -185,7 +185,15 @@ func (c *cluster) client(n *node) *client {
 func (c *cluster) join(n *node, code string) *participant {
 	c.t.Helper()
 	cl := &client{e: n.env, hc: &http.Client{}, headers: map[string]string{}}
+	// A 503 "busy" is the documented answer while the owner's lease renewal
+	// is late (the 600 ms test lease lapses on an overloaded CI runner);
+	// clients retry it, and so does this helper, for a bounded time.
 	r := cl.do("POST", "/api/v1/join", map[string]string{"code": code})
+	for deadline := time.Now().Add(5 * time.Second); r.code == http.StatusServiceUnavailable &&
+		strings.Contains(string(r.body), `"busy"`) && time.Now().Before(deadline); {
+		time.Sleep(50 * time.Millisecond)
+		r = cl.do("POST", "/api/v1/join", map[string]string{"code": code})
+	}
 	if r.code != 200 {
 		c.t.Fatalf("join via %s: %d %s", n.name, r.code, r.body)
 	}

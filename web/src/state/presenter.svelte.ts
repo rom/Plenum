@@ -11,11 +11,21 @@ export interface PresenterLive {
   control(action: string, extra?: Record<string, unknown>): Promise<void>;
   /** Switches projector mode and/or the big-screen text scale (persisted). */
   projector(change: { enabled?: boolean; scale?: number }): Promise<void>;
+  /** Sends a Q&A moderation command; resolves to the id of a created reply or label. */
+  qa(action: string, extra?: Record<string, unknown>): Promise<string | undefined>;
   stop(): void;
 }
 
-/** Subscribes to a presentation's presenter stream (used by console and screen). */
-export function presenterLive(id: string): PresenterLive {
+/**
+ * Subscribes to a presentation's presenter stream (used by console and screen).
+ * With moderator: true it uses the Q&A moderation endpoints, which the
+ * moderator role may use (same frames, no session control).
+ */
+export function presenterLive(id: string, opts: { moderator?: boolean } = {}): PresenterLive {
+  const base = `/api/v1/presentations/${id}`;
+  const snapURL = opts.moderator ? `${base}/qa` : `${base}/live`;
+  const streamURL = opts.moderator ? `${base}/qa/stream` : `${base}/live/stream`;
+  const wsURL = opts.moderator ? `${base}/qa/ws` : `${base}/live/ws`;
   const s = $state({ frame: null as PresenterFrame | null, conn: 'connecting' as ConnState, error: '' });
   const accept = (f: PresenterFrame) => {
     if (f.type !== 'presenter') return;
@@ -24,16 +34,16 @@ export function presenterLive(id: string): PresenterLive {
     s.frame = f;
   };
   const stream = new LiveStream<PresenterFrame>({
-    url: `/api/v1/presentations/${id}/live/stream`,
-    ...realtimeOptions(app.info?.realtime, `/api/v1/presentations/${id}/live/ws`, location, typeof WebSocket !== 'undefined'),
+    url: streamURL,
+    ...realtimeOptions(app.info?.realtime, wsURL, location, typeof WebSocket !== 'undefined'),
     onFrame: accept,
     onState: (c) => (s.conn = c),
-    poll: () => api.get<PresenterFrame>(`/api/v1/presentations/${id}/live`),
+    poll: () => api.get<PresenterFrame>(snapURL),
     staleMs: 45000,
   }).start();
   // First paint without waiting for the stream.
   api
-    .get<PresenterFrame>(`/api/v1/presentations/${id}/live`)
+    .get<PresenterFrame>(snapURL)
     .then(accept)
     .catch((e) => (s.error = e instanceof ApiError && e.status === 404 ? t('common.forbidden') : errorText(e, t('common.error'))));
 
@@ -60,6 +70,16 @@ export function presenterLive(id: string): PresenterLive {
         accept(await api.post<PresenterFrame>(`/api/v1/presentations/${id}/projector`, change));
       } catch (e) {
         toast(errorText(e, t('common.error')), 'error');
+      }
+    },
+    async qa(action, extra = {}) {
+      try {
+        const r = await api.post<{ id: string; frame: PresenterFrame }>(`${base}/qa`, { action, ...extra });
+        accept(r.frame);
+        return r.id || undefined;
+      } catch (e) {
+        toast(errorText(e, t('common.error')), 'error');
+        return undefined;
       }
     },
     stop() {

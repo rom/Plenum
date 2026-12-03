@@ -59,7 +59,7 @@ func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
 		writeErr(w, http.StatusUnauthorized, "rejoin", err.Error())
 	case errors.Is(err, live.ErrClosed), errors.Is(err, live.ErrNotCurrent), errors.Is(err, live.ErrLocked),
 		errors.Is(err, live.ErrTimeUp), errors.Is(err, live.ErrAlreadyAnswered), errors.Is(err, live.ErrLimit),
-		errors.Is(err, live.ErrQADisabled):
+		errors.Is(err, live.ErrQADisabled), errors.Is(err, live.ErrQANotOpen), errors.Is(err, live.ErrQAClosed):
 		writeErr(w, http.StatusConflict, errCode(err), err.Error())
 	case errors.Is(err, live.ErrSuperseded):
 		writeErr(w, http.StatusConflict, "superseded", err.Error())
@@ -94,6 +94,10 @@ func errCode(err error) string {
 		return "already_answered"
 	case errors.Is(err, live.ErrLimit):
 		return "limit"
+	case errors.Is(err, live.ErrQANotOpen):
+		return "qa_not_open"
+	case errors.Is(err, live.ErrQAClosed):
+		return "qa_closed"
 	}
 	return "qa_disabled"
 }
