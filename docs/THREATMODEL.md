@@ -436,4 +436,4 @@ Audio adds a file type to the media upload path (B0, operators only), files serv
 
 ## Review cadence
 
-Review this model when any of the following is added: IdP-initiated SAML or single logout, SCIM bulk operations, an integration (PowerPoint or Teams add-ins, LTI services such as submission review or proctoring), a new AI provider kind or AI feature, multi-tenancy, or horizontal scaling.
+Review this model when any of the following is added: IdP-initiated SAML or single logout, SCIM bulk operations, a new integration or vendor store listing, new LTI services (such as submission review or proctoring), a new AI provider kind or AI feature, multi-tenancy, the public API with access tokens and webhooks, or plugins. Changes to the cluster protocol (bus, leases, forwarding) also need a review.
