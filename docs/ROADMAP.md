@@ -99,6 +99,7 @@ See [MVP.md](MVP.md).
 ### Presenting
 
 * ~~Ask a follow-up from the presenter console: insert an open-text or multiple choice question after the current slide and show it at once, with optional AI suggestions, safe with concurrent editors.~~ **Done:** an idempotent server-side insert that merges with co-editors' changes, live in the running session and on the phone remote, with reviewed AI suggestions (see [USAGE.md](USAGE.md#ask-a-follow-up) and [ARCHITECTURE.md](ARCHITECTURE.md#follow-up-inserts-from-the-console)).
+* ~~Rehearsal and demo mode with synthetic participants, kept out of real results.~~ **Done:** a simulated audience (5–500, seeded, with audience skill, pause and speed) that answers every question type, asks and upvotes Q&A and reacts in the presentation's language; a real phone can join with a separate code. Runs live in a separate in-memory engine that never writes to the database, are audited, capped per server and rate-limited, and show a Rehearsal or Demo banner everywhere; administrators can turn demos off (see [USAGE.md](USAGE.md#rehearsal-and-demo-mode) and [ARCHITECTURE.md](ARCHITECTURE.md#rehearsal-and-demo-runs-sandbox)).
 
 ### Releases and operations
 
@@ -108,7 +109,6 @@ See [MVP.md](MVP.md).
 
 * LMS integration with LTI 1.3.
 * Integrations finished from the user's side: PowerPoint, Google Slides, signed-in Google import, Teams and Zoom set-up checks.
-* Rehearsal and demo mode with synthetic participants, kept out of real results.
 * Scheduled and recurring sessions.
 * Result sharing links with expiry, revocation and frozen snapshots.
 * Precise documentation of default behaviour and optional modes (no absolute claims).
