@@ -134,6 +134,20 @@ Work towards v0.2. Items are added here as each pull request is merged.
   - configuration in a ConfigMap, secrets only in a Secret mounted as files for the `*_file` keys (or `existingSecret`)
   - Ingress with SSE/WebSocket-friendly ingress-nginx settings, NetworkPolicy, PodDisruptionBudget, HorizontalPodAutoscaler, ServiceMonitor, `helm test`
   - non-root, read-only root filesystem, no capabilities, `Localhost` seccomp and AppArmor profiles (or `RuntimeDefault`)
+- **New poll types** (v0.7), see [USAGE](USAGE.md#question-types):
+  - **Yes/No**, with an optional *Don't know* and labels in the presentation's language; skip logic on the answer
+  - **Net Promoter Score** (0–10) with the score, the promoter/passive/detractor split and a histogram; skip logic on a range
+  - **Fill in the blanks**: a sentence with 1–10 blanks, one word cloud per blank
+  - **Categorise**: participants put items into 2–6 groups; results as a table
+- **New quiz types** (v0.7), all with the same timer, reveal, speed bonus, teams and leaderboard, and in the exports, reports and analytics, see [USAGE](USAGE.md#quiz-types):
+  - **True or false**, **type the answer** (accepted answers matched without regard to case, accents and punctuation, optionally with small typos) and **closest number** (tolerance, then fewer points further away)
+  - **Correct order** and **matching pairs** (keyboard accessible), with optional partial credit; **sort into groups**, scored per item
+  - **Graded free text**: answers on an accepted list are graded automatically; the presenter grades the rest as correct, partly correct (with points) or incorrect, with an optional comment the participant sees after the reveal. Grades update the leaderboard and exports and are audited.
+  - an optional **explanation** on every quiz question, shown after the reveal and included in exports
+  - per-participant **option shuffling** on multiple choice, image choice and choice quizzes (deterministic per participant; results keep the original options)
+  - answers stay secret until the reveal: correct orders, pairs, groups, accepted answers and explanations are held back by the server, and matching partners get per-session random ids
+- **Vertical words in clouds** (v0.7): word clouds and fill-in-the-blanks clouds have a *Word direction* setting (horizontal, mixed — the default, about 30 % vertical — or mostly vertical). Vertical words read bottom to top; collision detection uses rotated boxes; the screen, PDF and PowerPoint place the same words vertically; the accessible table stays horizontal and reduced motion is respected.
+- **CSV import** of the new types and settings (`categories`, `explanation`, `partial_credit`, `fuzzy`, `dont_know`), and Markdown round trips of all of them.
 - **Kubernetes manifests** (v0.6) in `deploy/kubernetes`: a kustomize base and a three-replica PostgreSQL + Redis overlay, a seccomp allow-list generated from the systemd unit's `SystemCallFilter` and the sandbox deny-list, a container AppArmor profile, and a DaemonSet or security-profiles-operator objects to install them on nodes. CI lints and renders them and validates them with `kubeconform -strict`. See [KUBERNETES.md](KUBERNETES.md).
 
 ### Changed

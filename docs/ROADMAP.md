@@ -60,6 +60,15 @@ See [MVP.md](MVP.md).
 * ~~Helm chart. Kubernetes manifests with seccomp and AppArmor annotations matching the in-process sandbox.~~ **Done:** `deploy/helm/plenum` and `deploy/kubernetes` (kustomize base and 3-replica overlay), with a seccomp allow-list generated from the systemd unit and a container AppArmor profile; see [KUBERNETES.md](KUBERNETES.md).
 * Published load test baselines: 50 000 concurrent participants across nodes.
 
+## v0.7 — More question and quiz types
+
+* ~~New poll types~~ **Done:** yes/no (with an optional "don't know"), Net Promoter Score, fill in the blanks (a cloud per blank) and categorise (see [USAGE](USAGE.md#question-types)). A 2×2 poll already exists as the matrix.
+* ~~New quiz types~~ **Done:** true or false, type the answer (accent- and case-insensitive, optional typo tolerance), correct order and matching pairs (keyboard accessible, optional partial credit), closest number, sort into groups (scored per item) and graded free text with automatic acceptance and a presenter grading queue (see [USAGE](USAGE.md#quiz-types)). All work with the reveal, speed bonus, teams, leaderboard, exports and analytics.
+* ~~An explanation on every quiz question~~ **Done:** shown after the reveal and included in every export.
+* ~~Per-participant option shuffling~~ **Done:** on multiple choice, image choice and choice quizzes; results keep the canonical options.
+* ~~Vertical words in word and tag clouds~~ **Done:** a per-slide word direction (horizontal, mixed, vertical) on the screen and in PDF and PowerPoint reports, with rotated-box collision detection and the same words vertical everywhere.
+* Still open: a pin-on-image quiz (a correct area on the image).
+
 ## v1.0 — Platform
 
 * **Multi-tenancy:** tenant isolation, a **custom domain per tenant** with automatic TLS, and branding per tenant.
