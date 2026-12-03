@@ -40,6 +40,8 @@ type Config struct {
 	Metrics    Metrics    `yaml:"metrics"`
 	Mail       Mail       `yaml:"mail"`
 	Sharing    Sharing    `yaml:"sharing"`
+	// Integrations: embed links, add-ins and meeting apps.
+	Integrations Integrations `yaml:"integrations"`
 }
 
 // Server holds HTTP listener settings.
@@ -268,7 +270,7 @@ func Default() *Config {
 			IdleTimeout:     120 * time.Second,
 			ShutdownTimeout: 15 * time.Second,
 			MaxBodyBytes:    64 << 10,
-			FrameAncestors:  []string{"'self'"},
+			FrameAncestors:  []string{"'none'"},
 			MaxStreams:      20000,
 			WebSocket:       WebSocket{Enabled: true, MaxPerIP: 2000, PingInterval: 25 * time.Second},
 		},
@@ -331,6 +333,7 @@ func Default() *Config {
 			DefaultTheme: "light",
 			DefaultFont:  "inter",
 		},
+		Integrations: defaultIntegrations(),
 		Hardening: Hardening{
 			Landlock:         "best_effort",
 			Seccomp:          "best_effort",
@@ -612,6 +615,7 @@ func (c *Config) finalize() error {
 		add("logging.format: must be json or text")
 	}
 	c.finalizeMail(add)
+	c.finalizeIntegrations(add)
 	return errors.Join(errs...)
 }
 

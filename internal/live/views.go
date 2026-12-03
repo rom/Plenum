@@ -191,9 +191,12 @@ func (s *Session) quizView(cur *model.Slide) *QuizView {
 // frame serializes the view for an audience. Caller holds s.mu.
 func (s *Session) frame(a Audience) []byte {
 	var v any
-	if a == AudiencePresenter {
+	switch a {
+	case AudiencePresenter:
 		v = s.presenterFrame()
-	} else {
+	case AudienceScreen:
+		v = s.screenFrame()
+	default:
 		v = s.participantFrame()
 	}
 	b, err := json.Marshal(v)
@@ -257,7 +260,7 @@ func (s *Session) presenterFrame() *PresenterFrame {
 	}
 	f.State.Rounds, f.State.HiddenWords, f.State.Teams = nil, nil, nil
 	f.State.MergeWords, f.State.Unmerged = nil, nil
-	f.State.RemoteKey = ""
+	f.State.RemoteKey, f.State.EmbedKey = "", ""
 	f.TeamSizes = s.teamSizes()
 	for i := range s.pres.Slides {
 		sl := &s.pres.Slides[i]

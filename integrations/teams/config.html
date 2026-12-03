@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Plenum</title>
+  <link rel="stylesheet" href="../shared/integrations.css">
+  <!-- Microsoft Teams JavaScript library from Microsoft's documented CDN,
+       pinned and checked with Subresource Integrity. -->
+  <script src="https://res.cdn.office.net/teams-js/2.60.0/js/MicrosoftTeams.min.js"
+          integrity="sha384-oM1pbPWSxyAWgEVI9GzHDR2xzdMMehbAdsl9cH5emcTxX9Qr/kE4IS/Ld5IdcLmy"
+          crossorigin="anonymous"></script>
+  <script src="../shared/common.js"></script>
+  <script src="config.js" defer></script>
+</head>
+<body>
+  <main>
+    <h1><img src="../powerpoint/icon-32.png" alt="" width="24" height="24">Plenum</h1>
+    <form id="form" novalidate>
+      <label for="embed" data-t="embedLabel">Embed link</label>
+      <input id="embed" type="url" autocomplete="off" spellcheck="false" aria-describedby="embed-help embed-error" required>
+      <p class="help" id="embed-help" data-t="embedHelp"></p>
+      <p class="error" id="embed-error" role="alert"></p>
+      <p class="help" id="status" role="status" aria-live="polite"></p>
+    </form>
+  </main>
+</body>
+</html>

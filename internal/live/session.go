@@ -39,6 +39,8 @@ type State struct {
 	// RemoteKey is the secret generation of phone remote links; rotating
 	// it revokes every link issued before. Never sent to clients.
 	RemoteKey string `json:"remote_key,omitempty"`
+	// EmbedKey is the secret generation of embed links (see embed.go).
+	EmbedKey string `json:"embed_key,omitempty"`
 }
 
 func (st *State) normalize(slides int) {
@@ -298,19 +300,12 @@ func (s *Session) tick() {
 		return
 	}
 	s.sentVersion = s.version
-	var pf, prf []byte
+	var frames [3][]byte // one serialization per audience
 	for sub := range s.subs {
-		if sub.audience == AudiencePresenter {
-			if prf == nil {
-				prf = s.frame(AudiencePresenter)
-			}
-			s.deliver(sub, prf)
-		} else {
-			if pf == nil {
-				pf = s.frame(AudienceParticipant)
-			}
-			s.deliver(sub, pf)
+		if frames[sub.audience] == nil {
+			frames[sub.audience] = s.frame(sub.audience)
 		}
+		s.deliver(sub, frames[sub.audience])
 	}
 	for k := range s.reactions {
 		delete(s.reactions, k)

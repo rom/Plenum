@@ -48,6 +48,8 @@ type Deps struct {
 	// Mailer overrides the e-mail sender (tests); nil means SMTP from the
 	// configuration, or a logging no-op when mail is not configured.
 	Mailer mail.Sender
+	// Integrations are the add-in and meeting app sources (may be nil).
+	Integrations fs.FS
 }
 
 type limiters struct {
@@ -82,6 +84,8 @@ type Server struct {
 	mailer     mailState
 	wsConns    connCounter
 	remote     *auth.Signer
+	embed      *auth.Signer
+	integ      integState
 }
 
 // New builds a server.
@@ -92,6 +96,7 @@ func New(d Deps) *Server {
 		partSigner: auth.NewSigner(d.Secret, "participant"),
 		oidcSigner: auth.NewSigner(d.Secret, "oidc-state"),
 		remote:     auth.NewSigner(d.Secret, "remote"),
+		embed:      auth.NewSigner(d.Secret, "embed"),
 		metrics:    metrics.New(), web: d.Web, templates: d.Templates, version: d.Version,
 		started: time.Now(), now: time.Now,
 	}
@@ -124,6 +129,7 @@ func New(d Deps) *Server {
 	}
 	s.initMail(d)
 	s.csp = buildCSP(cfg)
+	s.initIntegrations(d.Integrations)
 	s.registerCollectors()
 	s.handler = s.routes()
 	return s
