@@ -421,11 +421,19 @@ func cmdServe(args []string, version string, stdout, stderr io.Writer) error {
 	if err := bootstrap(ctx, cfg, rt.Store, *dev, rt.Log, stdout); err != nil {
 		return err
 	}
-	if err := rt.Server.SeedStarterCatalogue(ctx); err != nil {
-		// Not fatal: the catalogue works without it, and administrators
-		// can add the starter content from the catalogue page.
-		rt.Log.Warn("adding starter content to the catalogue failed", "err", err)
-	}
+	// Starter content is added in the background so a slow database does
+	// not delay serving; it finishes (or is cancelled) before the store
+	// closes, as this deferred wait runs before rt.Close.
+	seeded := make(chan struct{})
+	go func() {
+		defer close(seeded)
+		if err := rt.Server.SeedStarterCatalogue(ctx); err != nil && ctx.Err() == nil {
+			// Not fatal: the catalogue works without it, and administrators
+			// can add the starter content from the catalogue page.
+			rt.Log.Warn("adding starter content to the catalogue failed", "err", err)
+		}
+	}()
+	defer func() { <-seeded }()
 	ln, err := net.Listen("tcp", cfg.Server.Listen)
 	if err != nil {
 		return err
