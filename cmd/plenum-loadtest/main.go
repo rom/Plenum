@@ -539,31 +539,40 @@ func (pr *presenter) run(ctx context.Context) {
 		pr.errs.add("presenter_start")
 		fmt.Fprintln(os.Stderr, "presenter start:", err)
 	}
-	t := time.NewTicker(pr.c.advance)
-	defer t.Stop()
+	rng := mrand.New(mrand.NewPCG(uint64(time.Now().UnixNano()), 7))
 	for {
-		select {
-		case <-ctx.Done():
+		// A fixed period would keep the same phase against the server's
+		// broadcast ticker and bias the propagation figures (always early
+		// or always late in the tick); real presenters are not periodic.
+		if !sleepCtx(ctx, advanceJitter(pr.c.advance, rng)) {
 			return
-		case <-t.C:
-			id, err := pr.control(ctx, map[string]string{"action": "next"})
-			if err != nil && ctx.Err() == nil {
-				// Last slide: wrap around to keep the load going.
-				id, err = pr.control(ctx, map[string]any{"action": "goto", "index": 0})
+		}
+		id, err := pr.control(ctx, map[string]string{"action": "next"})
+		if err != nil && ctx.Err() == nil {
+			// Last slide: wrap around to keep the load going.
+			id, err = pr.control(ctx, map[string]any{"action": "goto", "index": 0})
+		}
+		if err != nil {
+			if ctx.Err() == nil {
+				pr.errs.add("presenter_control")
 			}
-			if err != nil {
-				if ctx.Err() == nil {
-					pr.errs.add("presenter_control")
-				}
-				continue
-			}
-			// Measured from the completed control request: the change is
-			// applied then, and only the generator's clock is used.
-			if id != "" {
-				pr.marks.set(id, time.Now())
-			}
+			continue
+		}
+		// Measured from the completed control request: the change is
+		// applied then, and only the generator's clock is used.
+		if id != "" {
+			pr.marks.set(id, time.Now())
 		}
 	}
+}
+
+// advanceJitter is d ± 10 %, uniformly distributed.
+func advanceJitter(d time.Duration, r *mrand.Rand) time.Duration {
+	span := int64(d) / 5
+	if span <= 0 {
+		return d
+	}
+	return d - time.Duration(span/2) + time.Duration(r.Int64N(span+1))
 }
 
 // tally reads respondents per slide and round from the results API.

@@ -291,6 +291,31 @@ func TestDerivedID_Determinism(t *testing.T) {
 	}
 }
 
+func TestManager_LoadedByCode(t *testing.T) {
+	m, s, _, _ := started(t, deck())
+	if m.LoadedByCode("123456") != s || m.LoadedByCode("654321") != nil || s.Archived() {
+		t.Fatal("lookup")
+	}
+	m.Unload(s.ID())
+	if m.LoadedByCode("123456") != nil {
+		t.Fatal("unloaded session still found")
+	}
+	m.mu.Lock()
+	_, stale := m.codes["123456"]
+	m.mu.Unlock()
+	if stale {
+		t.Fatal("stale entry not pruned")
+	}
+	s2, err := m.Get(context.Background(), "pres")
+	if err != nil || m.LoadedByCode("123456") != s2 {
+		t.Fatal(err)
+	}
+	m.Discard("pres")
+	if m.LoadedByCode("123456") != nil {
+		t.Fatal("discarded session still found")
+	}
+}
+
 func TestRespond_ReceiptVersionMatchesFrames(t *testing.T) {
 	_, s, _, _ := started(t, deck())
 	goTo(t, s, "mc")

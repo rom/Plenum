@@ -576,7 +576,15 @@ func TestAnswer_AllTypes(t *testing.T) {
 	if retryAfter(resp) != 3*time.Second || retryAfter(&http.Response{Header: http.Header{}}) != time.Second {
 		t.Fatal("Retry-After")
 	}
-	if k := newKey(); len(k) < 16 || len(k) > 64 || k == newKey() {
+	for i := 0; i < 100; i++ {
+		if d := advanceJitter(time.Second, r); d < 900*time.Millisecond || d > 1100*time.Millisecond {
+			t.Fatal(d)
+		}
+	}
+	if advanceJitter(2, r) != 2 {
+		t.Fatal("tiny durations are kept")
+	}
+	if k := newKey();len(k) < 16 || len(k) > 64 || k == newKey() {
 		t.Fatal(k)
 	}
 	ctx, cancel := context.WithCancel(context.Background())

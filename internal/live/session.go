@@ -141,6 +141,8 @@ type FrameSource interface {
 // Session is the live state of one presentation.
 type Session struct {
 	m *Manager
+	// code is the join code, fixed for the life of a presentation.
+	code string
 
 	// saveMu orders state saves, so an older snapshot never overwrites a
 	// newer one (other nodes read the saved state, e.g. link keys).
@@ -175,7 +177,7 @@ type Session struct {
 
 func newSession(m *Manager, p *model.Presentation) *Session {
 	return &Session{
-		m: m, pres: p,
+		m: m, pres: p, code: p.Code,
 		slides: map[string]*slideData{}, participants: map[string]*participant{},
 		questions: map[string]*question{}, subs: map[*Subscriber]struct{}{},
 		reactions: map[string]int{}, lastActivity: m.now(), version: 1,
@@ -250,6 +252,14 @@ func (s *Session) Presentation() model.Presentation {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return *s.pres
+}
+
+// Archived reports whether the presentation is archived (closed to the
+// audience).
+func (s *Session) Archived() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.pres.Archived
 }
 
 // State returns a copy of the presenter state.

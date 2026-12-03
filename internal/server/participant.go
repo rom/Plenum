@@ -72,7 +72,18 @@ func (s *Server) presByCode(ctx context.Context, code string) (*model.Presentati
 }
 
 // sessionByCode finds the live session for a join code.
+//
+// A session that is already loaded is found in memory: this runs on every
+// participant request (answers, Q&A, reactions), and a database query
+// there made the connection pool the bottleneck under load (see
+// docs/LOADTEST.md).
 func (s *Server) sessionByCode(ctx context.Context, code string) (*live.Session, error) {
+	if sess := s.live.LoadedByCode(normalizeCode(code)); sess != nil {
+		if sess.Archived() {
+			return nil, store.ErrNotFound
+		}
+		return s.live.Get(ctx, sess.ID())
+	}
 	p, err := s.presByCode(ctx, code)
 	if err != nil {
 		return nil, err
