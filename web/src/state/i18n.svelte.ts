@@ -40,6 +40,12 @@ export function t(key: string, params?: Record<string, string | number>): string
   return translate(dicts, lang(), key, params);
 }
 
+/** Translates in a given language (an audience's language on the big screen), loading it if needed. */
+export function tIn(l: string, key: string, params?: Record<string, string | number>): string {
+  if (isLang(l)) ensure(l);
+  return translate(dicts, isLang(l) ? l : lang(), key, params);
+}
+
 $effect.root(() => {
   $effect(() => {
     document.documentElement.lang = lang();

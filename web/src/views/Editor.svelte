@@ -47,6 +47,7 @@
   import CataloguePanel from '../components/CataloguePanel.svelte';
   import SaveToCatalogueDialog from '../components/SaveToCatalogueDialog.svelte';
   import DrawSettingsEditor from '../components/DrawSettingsEditor.svelte';
+  import ProgressSettingsEditor from '../components/ProgressSettingsEditor.svelte';
   import { canShuffleQuestions, insertAfter, replaceSlide } from '../lib/catalogue';
   import type { CatalogueUpdate } from '../lib/types';
 
@@ -1052,6 +1053,7 @@
               <label class="check"><input type="checkbox" checked={!!pres.settings.shuffle_questions} disabled={!canShuffleQuestions(pres.slides)} onchange={(e) => setSetting('shuffle_questions', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.shuffleQuestions')}</label>
               <p class="hint">{t(canShuffleQuestions(pres.slides) ? 'editor.shuffleQuestionsHint' : 'editor.shuffleQuestionsBranching')}</p>
             {/if}
+            <ProgressSettingsEditor settings={pres.settings} changed={() => changed('settings')} />
             <DrawSettingsEditor settings={pres.settings} presentationId={pres.id} changed={() => changed('settings')} />
             <label class="check"><input type="checkbox" checked={pres.settings.results_on_phones} onchange={(e) => setSetting('results_on_phones', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.resultsOnPhones')}</label>
             <label class="check"><input type="checkbox" checked={!!pres.settings.hide_results} onchange={(e) => setSetting('hide_results', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.hideResults')}</label>

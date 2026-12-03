@@ -937,6 +937,63 @@ async function main() {
       await schedPhone.waitForSelector('main [role=alert]');
       await check(schedPhone, 'unsubscribe page (link not valid)');
       await schedCtx.close();
+
+      // Progress meter: every design in the editor's settings (with its
+      // previews) and on a phone following the presenter, the big screen,
+      // and a self-paced survey with skip logic.
+      const prog = await api(op, srv.url, 'POST', '/api/v1/presentations/import', {
+        title: 'Progress check',
+        settings: { language: 'sv', progress: { enabled: true, design: 'bar', on_screen: true } },
+        slides: [
+          { type: 'content', title: 'Välkommen' },
+          { type: 'multiple_choice', title: 'Vilken dag?', options: [{ id: 'o0', label: 'Måndag' }, { id: 'o1', label: 'Fredag' }] },
+          { type: 'open_text', title: 'Dold fråga', hidden: true },
+          { type: 'scale', title: 'Hur nöjd?', options: [{ id: 's0', label: 'Mat' }] },
+          { type: 'open_text', title: 'Något mer?' },
+        ],
+      });
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${prog.id}/live`, { action: 'start' });
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${prog.id}/live`, { action: 'goto', index: 3 });
+      await page.goto(srv.url + '/edit/' + prog.id);
+      await page.waitForSelector('main');
+      await page.getByRole('tab', { name: 'Settings' }).click();
+      await page.waitForSelector('fieldset.progress-set .designs');
+      const progCtx = await browser.newContext({ ...ctxOpts, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+      const progPhone = await progCtx.newPage();
+      await progPhone.goto(srv.url + '/j/' + prog.code);
+      await progPhone.waitForSelector('.pmeter [role=progressbar]');
+      for (const d of ['bar', 'steps', 'numbers', 'percent', 'dots', 'ring', 'road', 'gauge']) {
+        if (d === 'ring') await page.locator('input[name=progress-position][value=bottom]').check();
+        // Click the visible card (the radio inside is transparent), so the
+        // click waits until nothing covers it.
+        await page.locator('label.dcard').filter({ has: page.locator(`input[value=${d}]`) }).click();
+        await page.waitForSelector(`input[name=progress-design][value=${d}]:checked`);
+        await check(page, `editor: progress settings (${d})`, { settle: 300 });
+        await progPhone.waitForSelector(`.pmeter [role=progressbar][data-design=${d}]`, { timeout: 15000 });
+        await check(progPhone, `participant: progress meter (${d})`, { settle: 300 });
+      }
+      const progScreen = await op.newPage();
+      await progScreen.goto(srv.url + '/screen/' + prog.id);
+      await progScreen.waitForSelector('.smeter [role=progressbar]');
+      await check(progScreen, 'screen: progress meter', { settle: 400 });
+      await progScreen.close();
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${prog.id}/live`, { action: 'stop' });
+      const survey = await api(op, srv.url, 'POST', '/api/v1/presentations/import', {
+        title: 'Progress survey',
+        settings: { pace: 'audience', progress: { enabled: true, design: 'steps', position: 'bottom' } },
+        slides: [
+          { id: 'q1', type: 'yes_no', title: 'Do you drive?', branching: { rules: [{ option: 'no', goto: 'q3' }] } },
+          { id: 'q2', type: 'number', title: 'How many km a week?', min_value: 0, max_value: 2000 },
+          { id: 'q3', type: 'open_text', title: 'Anything else?' },
+        ],
+      });
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${survey.id}/live`, { action: 'start' });
+      await progPhone.goto(srv.url + '/j/' + survey.code);
+      await progPhone.waitForSelector('.pmeter.bottom [role=progressbar]');
+      await check(progPhone, 'participant: progress meter (self-paced, skip logic)', { settle: 400 });
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${survey.id}/live`, { action: 'stop' });
+      await progCtx.close();
+
       await page.goto(srv.url + '/account');
       await page.waitForSelector('main');
       await check(page, 'account');

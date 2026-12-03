@@ -250,6 +250,8 @@ export interface Settings {
   draw?: DrawSettings;
   /** Self-paced: each participant gets the questions in their own order. */
   shuffle_questions?: boolean;
+  /** Progress meter on participant screens. */
+  progress?: import('./progress').ProgressSettings;
 }
 
 export interface Presentation {
@@ -562,6 +564,8 @@ export interface ParticipantFrame {
   timer?: TimerView;
   /** Set in a rehearsal or demo run: answers are not kept. */
   rehearsal?: RehearsalMode;
+  /** Presenter-paced position for the progress meter (when it is on). */
+  progress?: import('./progress').ProgressView;
 }
 
 export interface LiveState {
@@ -631,6 +635,8 @@ export interface PresenterFrame {
   join?: JoinView;
   /** Set in a rehearsal or demo run (simulated audience, nothing kept). */
   rehearsal?: RehearsalView;
+  /** Position for the progress meter (when it is on). */
+  progress?: import('./progress').ProgressView;
 }
 
 export type RehearsalMode = 'rehearsal' | 'demo';

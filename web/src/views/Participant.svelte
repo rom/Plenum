@@ -31,6 +31,8 @@
   import SlideTimer from '../components/SlideTimer.svelte';
   import Icon from '../components/Icon.svelte';
   import ScheduleCountdown from '../components/ScheduleCountdown.svelte';
+  import ProgressMeter from '../components/ProgressMeter.svelte';
+  import { fromView, hiddenNow, progressSettings, selfPaced } from '../lib/progress';
   import type { ParticipantSchedule } from '../lib/schedule';
 
   let props: { code: string } = $props();
@@ -511,6 +513,18 @@
   const myTeam = $derived(teamById(teamSet, mine.team));
   const askTeam = $derived(!!teamSet?.enabled && teamSet.assign !== 'auto' && !frame?.teams_locked && (teamOpen || (!mine.team && !teamLater)) && !showNick && phase === 'ready');
   const doneCount = $derived(audienceSlides.filter((s) => answeredNow(s)).length);
+  // Progress meter (when the presenter switched it on): the server's
+  // position in presenter pace; in a self-paced survey the participant's own
+  // path and answers, an estimate when skip logic can still change the path.
+  const progSet = $derived(progressSettings(settings?.progress));
+  const hasSkipLogic = $derived(allAudience.some((s) => !!s.branching && (!!s.branching.rules?.length || !!s.branching.otherwise)));
+  const meter = $derived.by(() => {
+    if (!progSet || !frame?.active || phase !== 'ready' || tab === 'qa') return null;
+    if (settings?.pace === 'audience') return selfPaced(audienceIndex, audienceSlides.length, doneCount, hasSkipLogic);
+    if (hiddenNow(progSet, slide?.type, frame.quiz)) return null;
+    return fromView(frame.progress, progSet.count);
+  });
+  const meterKey = $derived(settings?.pace === 'audience' ? (curAudience?.id ?? '') : (slide?.id ?? ''));
   const reactions = [
     ['like', '👍'],
     ['love', '❤️'],
@@ -619,6 +633,10 @@
     </div>
   {/if}
 
+  {#if meter && progSet?.position !== 'bottom'}
+    <div class="pmeter top"><ProgressMeter progress={meter} design={progSet!.design} lang={lang()} announceKey={meterKey} /></div>
+  {/if}
+
   {#if frame && settings?.qa_enabled && phase === 'ready' && (frame.active || qaOffline)}
     <div class="tabs" role="tablist" inert={showNick} aria-label={frame.title}>
       <button role="tab" type="button" aria-selected={tab === 'vote'} onclick={() => (tab = 'vote')}><Icon name="bars" size={18} />{t('part.vote')}</button>
@@ -713,8 +731,10 @@
         {#if audienceSlides.length === 0 || doneCount === audienceSlides.length && audienceIndex >= audienceSlides.length}
           <div class="state"><div class="tick" aria-hidden="true"><Icon name="check" size={46} /></div><h1>{t('part.allDone')}</h1></div>
         {:else if curAudience}
-          <div class="progress" aria-hidden="true"><span style:width="{(doneCount / audienceSlides.length) * 100}%"></span></div>
-          <p class="qof">{t('part.questionOf', { n: audienceIndex + 1, total: audienceSlides.length })}</p>
+          {#if !progSet}
+            <div class="progress" aria-hidden="true"><span style:width="{(doneCount / audienceSlides.length) * 100}%"></span></div>
+            <p class="qof">{t('part.questionOf', { n: audienceIndex + 1, total: audienceSlides.length })}</p>
+          {/if}
           {#key curAudience.id}
             <h1 class="qtitle" in:fly={{ x: 30, duration: 300 }}>{curAudience.title}</h1>
             {#if curAudience.body}<p class="qbody">{curAudience.body}</p>{/if}
@@ -770,6 +790,10 @@
       <div class="state"><p class="waiting">{t('part.waitingNext')}</p></div>
     {/if}
   </main>
+
+  {#if meter && progSet?.position === 'bottom'}
+    <div class="pmeter bottom"><ProgressMeter progress={meter} design={progSet.design} lang={lang()} announceKey={meterKey} /></div>
+  {/if}
 
   {#if phase === 'ready' && frame && !frame.active}
     <p class="mydata"><button class="linkish" type="button" onclick={downloadMine}><Icon name="download" size={16} />{t('part.downloadMine')}</button></p>
@@ -878,6 +902,8 @@
   .phone-results { background: var(--surface); border-radius: var(--radius); padding: 1rem; border: 1px solid var(--border); }
   .h-small { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
   .ask { display: grid; gap: 0.5rem; }
+  .pmeter { padding: 0.35rem 1rem 0.5rem; }
+  .pmeter.bottom { padding-bottom: max(0.6rem, env(safe-area-inset-bottom)); }
   .progress { height: 6px; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
   .progress span { display: block; height: 100%; background: var(--primary); transition: width 0.5s var(--ease); }
   .qof { margin: 0; font-weight: 700; color: var(--muted); font-size: 0.9rem; }
