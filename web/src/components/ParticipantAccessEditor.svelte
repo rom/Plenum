@@ -7,19 +7,23 @@
 
   // Participant access (exam mode). Open is the default and needs no login;
   // "sso" makes participants sign in with the organisation's identity
-  // provider first. Only a pseudonym per presentation is stored.
+  // provider first; "lti" admits only learners who open it from a course in
+  // the learning platform (LTI 1.3). Only a pseudonym per presentation is
+  // stored.
   let { settings, changed }: { settings: Settings; changed: () => void } = $props();
 
   const sso = $derived(settings.participant_access === 'sso');
+  const lti = $derived(settings.participant_access === 'lti');
+  const signedIn = $derived(sso || lti);
   const provider = $derived(app.info?.oidc ?? '');
   // Editing copies (the textareas keep what the user typed).
   let domainsText = $state(untrack(() => (settings.access_domains ?? []).join(', ')));
   let groupsText = $state(untrack(() => (settings.access_groups ?? []).join('\n')));
   const bad = $derived(invalidDomains(splitList(domainsText, true)));
 
-  function setMode(v: 'open' | 'sso') {
-    settings.participant_access = v === 'sso' ? 'sso' : '';
-    if (v === 'open') {
+  function setMode(v: 'open' | 'sso' | 'lti') {
+    settings.participant_access = v === 'open' ? '' : v;
+    if (v !== 'sso') {
       settings.access_domains = [];
       settings.access_groups = [];
     } else {
@@ -44,9 +48,12 @@
 
 <fieldset class="group">
   <legend>{t('editor.access')}</legend>
-  <label class="check"><input type="radio" name="participant-access" checked={!sso} onchange={() => setMode('open')} />{t('editor.access.open')}</label>
+  <label class="check"><input type="radio" name="participant-access" checked={!signedIn} onchange={() => setMode('open')} />{t('editor.access.open')}</label>
   <label class="check"><input type="radio" name="participant-access" checked={sso} disabled={!provider && !sso} onchange={() => setMode('sso')} />{t('editor.access.sso')}</label>
   {#if !provider}<p class="muted small">{t('editor.access.noProvider')}</p>{/if}
+  <label class="check"><input type="radio" name="participant-access" checked={lti} disabled={!app.info?.lti && !lti} onchange={() => setMode('lti')} />{t('editor.access.lti')}</label>
+  {#if !app.info?.lti}<p class="muted small">{t('editor.access.noLTI')}</p>{/if}
+  {#if lti}<p class="note small">{t('editor.access.ltiNote')}</p>{/if}
   {#if sso}
     <p class="note small" id="access-note">{t('editor.access.note')}</p>
     <label class="field"><span>{t('editor.access.domains')}</span>
@@ -61,10 +68,10 @@
   {/if}
   <!-- Durable answer receipts (binding votes); exam mode always has them. -->
   <label class="check">
-    <input type="checkbox" checked={sso || !!settings.durable_answers} disabled={sso} aria-describedby="durable-hint" onchange={(e) => setDurable(e.currentTarget.checked)} />
+    <input type="checkbox" checked={signedIn || !!settings.durable_answers} disabled={signedIn} aria-describedby="durable-hint" onchange={(e) => setDurable(e.currentTarget.checked)} />
     {t('editor.durable')}
   </label>
-  <p class="muted small" id="durable-hint">{sso ? t('editor.durableExam') : t('editor.durableHint')}</p>
+  <p class="muted small" id="durable-hint">{signedIn ? t('editor.durableExam') : t('editor.durableHint')}</p>
 </fieldset>
 
 <style>

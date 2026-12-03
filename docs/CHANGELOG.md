@@ -16,6 +16,14 @@ Work towards v0.2. Items are added here as each pull request is merged.
   - needs edit *and* present rights; moderators and viewers cannot insert (negative tests); the phone remote has the same action (`/api/v1/remote/followup`) when its presenter may edit
   - **Suggest** proposes follow-ups from the current question's results (and Q&A if ticked) through the existing AI privacy rules (`ai/followups?slide=…&qa=1`); suggestions only prefill the form, and AI-assisted inserts are audited as such
   - the user's own insert is an undo step in their editor; keyboard and screen-reader support with announcements; all five languages
+- **Learning platforms (LTI 1.3, v0.7):** Plenum is an LTI 1.3 tool for Moodle, Canvas, Brightspace, Blackboard and other platforms (not 1EdTech-certified):
+  - **Admin → LMS (LTI)** and `/api/v1/admin/lti/*`: the tool's URLs and JSON configuration (also as a Canvas developer key), platform registration with presets, dynamic registration links, signing keys with rotation (`/lti/jwks`, `/.well-known/jwks.json`)
+  - OIDC login and launch (`/lti/login`, `/lti/launch`) with signature, issuer, audience, `azp`, expiry, nonce, deployment, version and message-type checks, single-use state and nonce, a partitioned state cookie and a new-window relogin when it is blocked
+  - teachers open Plenum from the course with a just-in-time presenter account in the platform's unit (linking by e-mail only when allowed), bind a presentation and open the presenter in a new window; learners join inside the course under a stable pseudonym; new `participant_access: lti`
+  - deep linking returns a signed `ltiResourceLink` with a gradebook column
+  - grade passback (AGS) at the end of a session or with **Send grades to LMS**: correctness scores without the speed bonus, `PendingManual` for ungraded free text, retries with backoff, a per-learner status in the results; optional course roster (NRPS)
+  - minimal claims, names and e-mail addresses only with a per-platform opt-in, learner data erased with the results, audit of registrations, launches and grade delivery, rate limits; new `lti:` configuration keys
+  - migration 14 adds `lti_platforms`, `lti_keys`, `lti_once`, `lti_states`, `lti_accounts`, `lti_links` and `lti_learners`
 - **Q&A moderation (v0.7):** a complete moderator tool, during the event and after it:
   - written replies under questions: public answers participants see, or private notes for moderators
   - labels per presentation (fixed palette, each colour ≥ 4.5:1 contrast), assigning questions to a speaker or panelist, filters by label, assignee, status and follow-up, and a speaker view of "my questions" (`/speaker/{id}`)

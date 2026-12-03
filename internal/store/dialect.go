@@ -260,4 +260,6 @@ var migrations = [][]string{
 	catalogueMigration,
 	// Saved report definitions and usage indexes (migration 13).
 	reportsMigration,
+	// LMS integration with LTI 1.3 (migration 14, see lti.go).
+	ltiMigration,
 }

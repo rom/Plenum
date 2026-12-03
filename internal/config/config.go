@@ -49,6 +49,8 @@ type Config struct {
 	Compliance   Compliance   `yaml:"compliance"`
 	// Cluster: several nodes sharing one database (scale-out).
 	Cluster Cluster `yaml:"cluster"`
+	// LTI: Plenum as an LTI 1.3 tool in learning management systems.
+	LTI LTI `yaml:"lti"`
 }
 
 // Server holds HTTP listener settings.
@@ -389,6 +391,7 @@ func Default() *Config {
 			DefaultFont:  "inter",
 		},
 		Integrations: defaultIntegrations(),
+		LTI:          defaultLTI(),
 		Hardening: Hardening{
 			Landlock:         "best_effort",
 			Seccomp:          "best_effort",
@@ -704,6 +707,7 @@ func (c *Config) finalize() error {
 	c.finalizeCompliance(add)
 	c.finalizeCluster(add)
 	c.finalizeRateLimit(add)
+	c.finalizeLTI(add)
 	return errors.Join(errs...)
 }
 

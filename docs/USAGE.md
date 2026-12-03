@@ -185,6 +185,17 @@ Several people can have the same presentation open in the editor at once: the ow
 * **Remote (Teams, Zoom, Meet):** share only the big-screen *window*. Participants answer on their phones or in another browser tab. The join code and QR code are always visible on the shared screen.
 * **Embedding:** **Embed link** in the presenter console gives a read-only big screen for iframes, and Plenum has a PowerPoint add-in, a Google Slides add-on and Teams and Zoom meeting apps; see [INTEGRATIONS.md](INTEGRATIONS.md).
 
+### From a course in Moodle, Canvas or another LMS
+
+If your administrator has connected your learning platform (LTI 1.3, see [INTEGRATIONS.md](INTEGRATIONS.md#lms-lti-13)), you can put a presentation into a course:
+
+1. In the course, add an activity (Moodle: **Add an activity or resource → External tool → Plenum**; Canvas: a module item or an assignment with **External Tool → Plenum**). Plenum opens inside the course and lists your presentations.
+2. Choose one and keep **Send quiz scores to the course gradebook** on if the quiz should count. The activity is added to the course with a gradebook column worth the presentation's quiz points.
+3. When you open the activity yourself, **Open the presenter** starts Plenum in a new window, signed in. Students who open the activity join directly, without a code, under a pseudonym that stays the same for them; if you set **Who can take part** to *Only learners who open it from a course*, the join code does not work at all.
+4. When you stop the session, the scores are sent to the gradebook. **Results → Grades in the learning platform** shows every learner's status; **Send grades to LMS** sends them again, for example after you have graded free-text answers (until then those learners show as *needs grading* in the gradebook).
+
+Scores count correct answers and partial credit, without the speed bonus of the live leaderboard. Your first launch from a course creates a Plenum account for you (or uses your existing one if your administrator allowed linking); colleagues teaching the same course get the access the administrator chose.
+
 ---
 
 ## Presenting
@@ -1327,6 +1338,10 @@ sequenceDiagram
 </p>
 
 *What participants see before they sign in to an exam-mode presentation.*
+
+### Learning platforms (LTI 1.3)
+
+With `lti.enabled: true`, **Admin → LMS (LTI)** connects Moodle, Canvas, Brightspace, Blackboard and other LTI 1.3 platforms: it shows the URLs and JSON to paste into the platform, creates one-time dynamic registration links, rotates the signing key and lists the registered platforms. For each platform you choose the unit for new teacher accounts, what the course's teachers may do with linked presentations, whether names and e-mail addresses are stored, whether teachers may be linked to existing accounts by e-mail and whether teachers may see the course roster. Step-by-step instructions for Moodle and Canvas are in [INTEGRATIONS.md](INTEGRATIONS.md#lms-lti-13). Plenum is not 1EdTech-certified.
 
 ### Compliance
 

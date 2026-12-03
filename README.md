@@ -42,7 +42,7 @@ Plenum is a single Go binary with an embedded Svelte app. It runs on your own se
 * **Editing:** undo and redo, voting timers on every question, hidden slides that next/previous skips, personal folders and tags.
 * **Sharing:** give colleagues viewer, Q&A moderator, editor or co-owner access. Optional e-mail for forgotten passwords, invitations and share notifications.
 * **Projector mode** (high contrast, larger text), a **phone remote** for the presenter, an installable participant app (PWA), and an optional WebSocket transport.
-* **Integrations:** embed links, a PowerPoint add-in, a Google Slides add-on, Microsoft Teams and Zoom meeting apps.
+* **Integrations:** embed links, a PowerPoint add-in, a Google Slides add-on, Microsoft Teams and Zoom meeting apps, and learning platforms (Moodle, Canvas and others) over LTI 1.3 with deep linking and grade passback.
 * **Co-editing** with presence and conflict-free merging of edits to different slides, and an **organisation template gallery**.
 * **Three views:** an editor with live phone and big-screen preview, the presenter console, and the participant view.
 * **Real-time engine:** votes are aggregated on the server and broadcast as snapshots every 250 ms over Server-Sent Events. It handles thousands of people voting at once and reconnects automatically on bad Wi-Fi; answers are kept on the phone until the server confirms that they are stored in the database, so a dropped connection or a server crash does not lose them. Only then does the phone say "saved" (an optional fast mode confirms sooner and says "sent"; see [CONFIG.md](docs/CONFIG.md#live)).
@@ -119,7 +119,7 @@ Create a presentation (it starts with a question ready to edit) and click **Pres
 | [LOADTEST.md](docs/LOADTEST.md) | Cluster load testing: method, measured baselines, the 50 000-participant procedure |
 | [MVP.md](docs/MVP.md) | MVP scope and acceptance criteria |
 | [ROADMAP.md](docs/ROADMAP.md) | What comes next |
-| [INTEGRATIONS.md](docs/INTEGRATIONS.md) | PowerPoint, Google Slides, Teams and Zoom setup |
+| [INTEGRATIONS.md](docs/INTEGRATIONS.md) | PowerPoint, Google Slides, Teams, Zoom and LMS (LTI 1.3) setup |
 | [CHANGELOG.md](docs/CHANGELOG.md) | What changed in each release |
 
 Examples of use (all-hands, classroom, workshop, remote meeting, quiz, survey, town hall and 17 style templates) are in [`examples/`](examples). Deployment files (systemd, AppArmor, SELinux, Docker, Helm chart and Kubernetes manifests) are in [`deploy/`](deploy).
