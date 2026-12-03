@@ -3,7 +3,7 @@
   import Icon from './Icon.svelte';
   import { t } from '../state/i18n.svelte';
 
-  let { open = $bindable(false), title, wide = false, children, footer }: { open?: boolean; title: string; wide?: boolean; children: Snippet; footer?: Snippet } = $props();
+  let { open = $bindable(false), title, wide = false, id = 'dlg-title', children, footer }: { open?: boolean; title: string; wide?: boolean; id?: string; children: Snippet; footer?: Snippet } = $props();
   let dlg: HTMLDialogElement | undefined = $state();
 
   $effect(() => {
@@ -13,11 +13,11 @@
   });
 </script>
 
-<dialog bind:this={dlg} class:wide onclose={() => (open = false)} aria-labelledby="dlg-title" onclick={(e) => e.target === dlg && (open = false)}>
+<dialog bind:this={dlg} class:wide onclose={() => (open = false)} aria-labelledby={id} onclick={(e) => e.target === dlg && (open = false)}>
   {#if open}
     <div class="inner">
       <header>
-        <h2 id="dlg-title">{title}</h2>
+        <h2 {id}>{title}</h2>
         <button class="btn ghost icon" type="button" aria-label={t('common.close')} onclick={() => (open = false)}><Icon name="x" /></button>
       </header>
       <div class="content">{@render children()}</div>

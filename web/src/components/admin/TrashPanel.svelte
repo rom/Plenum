@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ask } from '../../state/ask.svelte';
   import { api } from '../../lib/api';
   import { daysUntil, type TrashItem } from '../../lib/compliance';
   import { errorText, toast } from '../../state/app.svelte';
@@ -28,7 +29,7 @@
     }
   }
   async function purge(it: TrashItem) {
-    if (!confirm(t('trash.confirmPurge', { name: it.label }))) return;
+    if (!(await ask(t('trash.confirmPurge', { name: it.label }), { danger: true }))) return;
     try {
       await api.del(`/api/v1/admin/trash/${it.target_id}`);
       load();

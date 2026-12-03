@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ask } from '../state/ask.svelte';
   // The report builder: pick sections, sessions, breakdowns and a format,
   // download the report, and save the choice as a named report definition
   // on the presentation. Every figure in a report comes from the same
@@ -133,7 +134,7 @@
   }
 
   async function remove(r: SavedReport) {
-    if (!confirm(t('report.deleteConfirm', { name: r.name }))) return;
+    if (!(await ask(t('report.deleteConfirm', { name: r.name }), { danger: true }))) return;
     try {
       await api.del(`${base()}/reports/${r.id}`);
       if (editing === r.id) startNew();

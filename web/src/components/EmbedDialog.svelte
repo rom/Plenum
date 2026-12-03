@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ask } from '../state/ask.svelte';
   import { api } from '../lib/api';
   import { iframeSnippet } from '../lib/embed';
   import type { EmbedLink } from '../lib/types';
@@ -31,7 +32,7 @@
   }
 
   async function revoke() {
-    if (!confirm(t('embed.revokeConfirm'))) return;
+    if (!(await ask(t('embed.revokeConfirm'), { danger: true, confirm: t('embed.revoke') }))) return;
     try {
       await api.del('/api/v1/presentations/' + id + '/embed');
       link = null;

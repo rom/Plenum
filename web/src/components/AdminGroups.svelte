@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ask } from '../state/ask.svelte';
   import { api } from '../lib/api';
   import type { Group, GroupMember, UnitsView } from '../lib/types';
   import { unitOptions, unitPath } from '../lib/org';
@@ -53,8 +54,8 @@
     run(() => api.post('/api/v1/admin/groups', { name: n, unit_id: unitId }), t('org.groupCreated', { name: n }));
     name = '';
   }
-  function remove(g: Group) {
-    if (!confirm(t('org.confirmDeleteGroup', { name: g.name }))) return;
+  async function remove(g: Group) {
+    if (!(await ask(t('org.confirmDeleteGroup', { name: g.name }), { danger: true }))) return;
     if (open === g.id) open = '';
     run(() => api.del('/api/v1/admin/groups/' + g.id), t('org.groupDeleted', { name: g.name }));
   }

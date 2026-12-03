@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ask } from '../state/ask.svelte';
   import { api } from '../lib/api';
   import type { Folder, Presentation, PresentationSummary, Template } from '../lib/types';
   import { app, can, errorText, navigate, toast } from '../state/app.svelte';
@@ -122,7 +123,7 @@
     }
   }
   async function deleteFolder(f: Folder) {
-    if (!confirm(t('folders.confirmDelete', { name: f.name }))) return;
+    if (!(await ask(t('folders.confirmDelete', { name: f.name }), { danger: true }))) return;
     try {
       await api.del('/api/v1/folders/' + f.id);
       if (folderFilter === f.id) folderFilter = '';
@@ -299,7 +300,7 @@
   }
 
   async function remove(p: PresentationSummary) {
-    if (!confirm(t('dash.confirmDelete', { title: p.title }))) return;
+    if (!(await ask(t('dash.confirmDelete', { title: p.title }), { danger: true }))) return;
     try {
       await api.del('/api/v1/presentations/' + p.id);
       list = (list ?? []).filter((x) => x.id !== p.id);
@@ -328,7 +329,7 @@
   }
 
   async function leave(p: PresentationSummary) {
-    if (!confirm(t('dash.confirmLeave', { title: p.title }))) return;
+    if (!(await ask(t('dash.confirmLeave', { title: p.title }), { danger: true, confirm: t('dash.leave') }))) return;
     try {
       await api.del('/api/v1/presentations/' + p.id + '/access/' + app.me?.user.id);
       list = (list ?? []).filter((x) => x.id !== p.id);
