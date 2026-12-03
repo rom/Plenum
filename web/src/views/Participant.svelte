@@ -9,6 +9,8 @@
   import { openQueueStore, Outbox, type QueuedAction } from '../lib/outbox';
   import { store } from '../lib/storage';
   import { isInteractive } from '../lib/slides';
+  import { END_SURVEY, surveyPath } from '../lib/branching';
+  import { teamById } from '../lib/teams';
   import type { Answer, JoinResponse, MyAnswers, ParticipantFrame, QuestionView, Receipt, Slide } from '../lib/types';
   import { overrideLang, t, lang } from '../state/i18n.svelte';
   import { app } from '../state/app.svelte';
@@ -38,6 +40,9 @@
   let editing = $state<string | null>(null);
   let online = $state(typeof navigator === 'undefined' ? true : navigator.onLine);
   let showNick = $state(false);
+  let teamLater = $state(store.get('team-asked:' + code) === '1');
+  let teamBusy = $state(false);
+  let teamOpen = $state(false);
   let nick = $state('');
   let audienceIndex = $state(0);
   let qaText = $state('');
@@ -201,6 +206,9 @@
       const m = a.meta as RespondMeta;
       const rc = result as Receipt;
       confirmed = { ...confirmed, [m.slideId]: rc.round };
+      // The server decides the path; if it disagrees with the phone (the deck
+      // was edited, or answers changed elsewhere), fetch its view.
+      if (rc.next && rc.next !== localNext(m.slideId)) refreshMine();
       store.markAnswered(code, m.slideId, rc.round);
       if (m.multi) {
         mine.entries = { ...mine.entries, [m.slideId]: m.max - rc.remaining };
@@ -228,6 +236,7 @@
     limit: 'queue.reasonLimit',
     rejected: 'queue.reasonRejected',
     expired: 'queue.reasonExpired',
+    not_on_path: 'queue.reasonPath',
   };
 
   function dropped(a: QueuedAction, reason: string) {
@@ -295,6 +304,31 @@
     }
   }
 
+  async function pickTeam(id: string) {
+    teamBusy = true;
+    try {
+      const r = await api.post<{ team: string }>(`/api/v1/live/${code}/team`, { team: id }, headers());
+      mine.team = r.team;
+      teamLater = true;
+      teamOpen = false;
+      app.announce = t('teams.joined', { team: teamById(settings?.teams, r.team)?.name ?? '' });
+    } catch (e) {
+      message = e instanceof ApiError && e.code === 'teams_locked' ? t('teams.locked') : t('part.error');
+      app.announce = message;
+      teamLater = true;
+      teamOpen = false;
+      refreshMine();
+    } finally {
+      teamBusy = false;
+    }
+  }
+
+  function laterTeam() {
+    store.set('team-asked:' + code, '1');
+    teamLater = true;
+    teamOpen = false;
+  }
+
   function saveNick(e?: SubmitEvent) {
     e?.preventDefault();
     store.set('nick-asked:' + code, '1');
@@ -342,8 +376,21 @@
   };
   const sendingNow = $derived(online && conn === 'open');
   const queuedAnswers = $derived(queued.filter((a) => a.kind === 'respond').length);
-  const audienceSlides = $derived(frame?.slides ?? []);
+  const allAudience = $derived(frame?.slides ?? []);
+  /** The participant's way through a self-paced survey (skip logic), from their own answers. */
+  const audiencePath = $derived(surveyPath(allAudience, (id) => {
+    const s = allAudience.find((x) => x.id === id);
+    return s ? previousAnswer(s) : undefined;
+  }));
+  const audienceSlides = $derived(audiencePath.map((id) => allAudience.find((s) => s.id === id)!).filter(Boolean));
   const curAudience = $derived(audienceSlides[Math.min(audienceIndex, Math.max(0, audienceSlides.length - 1))]);
+  function localNext(slideId: string): string {
+    const i = audiencePath.indexOf(slideId);
+    return i >= 0 && i + 1 < audiencePath.length ? audiencePath[i + 1] : END_SURVEY;
+  }
+  const teamSet = $derived(settings?.teams);
+  const myTeam = $derived(teamById(teamSet, mine.team));
+  const askTeam = $derived(!!teamSet?.enabled && teamSet.assign !== 'auto' && (teamOpen || (!mine.team && !teamLater)) && !showNick && phase === 'ready');
   const doneCount = $derived(audienceSlides.filter((s) => answeredNow(s)).length);
   const reactions = [
     ['like', '👍'],
@@ -420,6 +467,11 @@
       <div class="ptitle">
         <strong>{frame?.title ?? ''}</strong>
         <span class="muted">{formatCode(code)}</span>
+        {#if myTeam}
+          <button class="teambadge" type="button" onclick={() => (teamOpen = true)} disabled={teamSet?.assign === 'auto'} aria-label={t('teams.yourTeam', { team: myTeam.name })}>
+            <i style:background={myTeam.color} aria-hidden="true"></i>{myTeam.name}
+          </button>
+        {/if}
       </div>
     </div>
     <div class="conn {conn}" role="status" aria-label={(conn === 'open' ? t('conn.live') : conn === 'polling' ? t('conn.polling') : t('conn.reconnecting')) + (queued.length ? ' — ' + t('queue.waiting', { count: queued.length }) : '')}>
@@ -478,6 +530,9 @@
         <h1>{frame.title}</h1>
         <p class="waiting">{t('part.waitingStart')}</p>
         {#if mine.nickname && settings?.nicknames}<p class="muted">{t('part.youAre', { name: mine.nickname })}</p>{/if}
+        {#if teamSet?.enabled && teamSet.assign !== 'auto' && !mine.team}
+          <button class="btn primary big" type="button" onclick={() => (teamOpen = true)}>{t('teams.pick')}</button>
+        {/if}
       </div>
     {:else if settings?.pace === 'audience'}
       <section class="audience">
@@ -527,7 +582,7 @@
             {#if slide.data_chart}<div class="phone-chart"><DataChartView chart={slide.data_chart} size="sm" lang={lang()} /></div>{/if}
             <p class="waiting"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>{t('part.waitingNext')}</p>
           {:else if slide.type === 'leaderboard'}
-            <ResultsView {slide} results={frame.results} size="sm" lang={lang()} />
+            <ResultsView {slide} results={frame.results} size="sm" lang={lang()} myTeam={mine.team} />
             {#if mine.score}<p class="score center-text">{t('part.yourScore', { score: mine.score })}</p>{/if}
           {:else if slide.type === 'qa'}
             <button class="btn primary xl" type="button" onclick={() => (tab = 'qa')}>{t('part.ask')}</button>
@@ -545,6 +600,23 @@
         <button type="button" aria-label={t('reaction.' + k)} onclick={(ev) => { react(k); (ev.currentTarget as HTMLElement).animate([{ transform: 'scale(1)' }, { transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: 300 }); }}>{e}</button>
       {/each}
     </footer>
+  {/if}
+
+  {#if askTeam && teamSet}
+    <div class="nick-overlay" role="dialog" aria-modal="true" aria-labelledby="team-h" transition:fade>
+      <div class="card nick">
+        <h2 id="team-h">{t('teams.pick')}</h2>
+        <p class="muted">{t('teams.pickHint')}</p>
+        <div class="team-grid">
+          {#each teamSet.teams ?? [] as tm (tm.id)}
+            <button class="team-btn" type="button" disabled={teamBusy} onclick={() => pickTeam(tm.id)} style:--team={tm.color}>
+              <i aria-hidden="true"></i>{tm.name}
+            </button>
+          {/each}
+        </div>
+        <div class="row"><span class="spacer"></span><button class="btn" type="button" onclick={laterTeam}>{t('teams.later')}</button></div>
+      </div>
+    </div>
   {/if}
 
   {#if showNick}
@@ -628,4 +700,11 @@
   .nick { width: min(420px, 100%); display: grid; gap: 0.6rem; }
   .nick h2 { margin: 0; }
   .nick input { font-size: 1.2rem; min-height: 56px; }
+  .team-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0.5rem; }
+  .team-btn { display: flex; align-items: center; gap: 0.5rem; min-height: 56px; padding: 0.5rem 0.8rem; border-radius: var(--radius); border: 2px solid var(--team); background: var(--surface); color: var(--text); font: inherit; font-weight: 750; cursor: pointer; text-align: start; overflow-wrap: anywhere; }
+  .team-btn:hover, .team-btn:focus-visible { background: color-mix(in srgb, var(--team) 14%, var(--surface)); }
+  .team-btn i { width: 1rem; height: 1rem; border-radius: 50%; background: var(--team); flex: none; }
+  .teambadge { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.78rem; font-weight: 750; color: var(--text); background: none; border: 0; padding: 0; min-height: 44px; cursor: pointer; justify-self: start; }
+  .teambadge:disabled { cursor: default; }
+  .teambadge i { width: 0.7rem; height: 0.7rem; border-radius: 50%; flex: none; }
 </style>

@@ -79,6 +79,39 @@ export interface Slide {
   quadrants?: string[];
   max_pins?: number;
   data_chart?: DataChart;
+  branching?: Branching;
+}
+
+/** Target that ends a self-paced survey (internal/model/branching.go). */
+export const END_SURVEY = '@end';
+
+/** One "if … go to …" rule of a slide's skip logic. */
+export interface BranchRule {
+  field?: string;
+  option?: string;
+  min?: number;
+  max?: number;
+  value?: string;
+  goto: string;
+}
+
+export interface Branching {
+  rules?: BranchRule[];
+  /** Where to go when no rule matches; empty = the next slide. */
+  otherwise?: string;
+}
+
+export interface Team {
+  id: string;
+  name: string;
+  color: string;
+}
+
+export interface TeamSettings {
+  enabled: boolean;
+  assign: 'choose' | 'auto';
+  scoring: 'average' | 'sum';
+  teams?: Team[];
 }
 
 /** A presenter-authored chart on a content slide (see internal/model/datachart.go). */
@@ -119,6 +152,7 @@ export interface Settings {
   language: string;
   nicknames: boolean;
   reactions: boolean;
+  teams?: TeamSettings;
 }
 
 export interface Presentation {
@@ -222,6 +256,15 @@ export interface LeaderEntry {
   nickname: string;
   score: number;
 }
+export interface TeamEntry {
+  rank: number;
+  id: string;
+  name: string;
+  color: string;
+  score: number;
+  total: number;
+  members: number;
+}
 export interface Results {
   slide_id: string;
   type: SlideType;
@@ -240,6 +283,7 @@ export interface Results {
   heat?: number[];
   fields?: FieldResult[];
   moderated?: boolean;
+  teams?: TeamEntry[];
 }
 
 export interface QuestionView {
@@ -307,6 +351,7 @@ export interface PresenterFrame {
   quiz?: QuizView;
   reactions?: Record<string, number>;
   hidden_words?: string[];
+  team_sizes?: Record<string, number>;
 }
 
 export type Frame = ParticipantFrame | PresenterFrame | { type: 'ping' } | { type: 'error' };
@@ -330,6 +375,9 @@ export interface MyAnswers {
   entries: Record<string, number>;
   votes: string[];
   score: number;
+  /** Self-paced surveys: the participant's path, decided by the server. */
+  path?: string[];
+  team?: string;
 }
 
 export interface JoinResponse {
@@ -346,6 +394,7 @@ export interface Receipt {
   round: number;
   remaining: number;
   pending?: boolean;
+  next?: string;
 }
 
 export interface User {

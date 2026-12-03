@@ -59,7 +59,9 @@ func (t *TeamSettings) TeamByID(id string) *Team {
 }
 
 // TeamsOn reports whether team play is enabled for the settings.
-func (s *Settings) TeamsOn() bool { return s.Teams != nil && s.Teams.Enabled && len(s.Teams.Teams) >= MinTeams }
+func (s *Settings) TeamsOn() bool {
+	return s.Teams != nil && s.Teams.Enabled && len(s.Teams.Teams) >= MinTeams
+}
 
 // normalizeTeams validates team settings. A disabled configuration is kept
 // (so it can be switched back on) but may have fewer than two teams.

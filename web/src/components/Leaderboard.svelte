@@ -1,16 +1,48 @@
 <script lang="ts">
   import { flip } from 'svelte/animate';
-  import type { LeaderEntry } from '../lib/types';
+  import type { LeaderEntry, TeamEntry } from '../lib/types';
+  import { teamBars } from '../lib/teams';
   import { podiumOrder } from '../lib/chart';
   import { formatNumber } from '../lib/format';
   import { t } from '../state/i18n.svelte';
   import Confetti from './Confetti.svelte';
 
-  let { entries, lang = 'en', size = 'md', celebrate = false }: { entries: LeaderEntry[]; lang?: string; size?: string; celebrate?: boolean } = $props();
+  let {
+    entries,
+    teams = [],
+    myTeam = '',
+    lang = 'en',
+    size = 'md',
+    celebrate = false,
+  }: { entries: LeaderEntry[]; teams?: TeamEntry[]; myTeam?: string; lang?: string; size?: string; celebrate?: boolean } = $props();
   const top = $derived(podiumOrder(entries.slice(0, 3)));
-  const rest = $derived(entries.slice(3, size === 'lg' ? 8 : 10));
+  const rest = $derived(entries.slice(3, size === 'lg' ? (teams.length ? 6 : 8) : 10));
+  const bars = $derived(teamBars(teams));
+  const uid = $props.id();
+  // Bars grow from zero once shown, then follow score changes.
+  let grown = $state(false);
+  $effect(() => {
+    const id = requestAnimationFrame(() => (grown = true));
+    return () => cancelAnimationFrame(id);
+  });
 </script>
 
+<div class="lbwrap {size}" class:with-teams={teams.length > 0}>
+{#if teams.length}
+  <section class="teams" aria-labelledby="{uid}-teams">
+    <h3 id="{uid}-teams">{t('teams.board')}</h3>
+    <ol>
+      {#each teams as tm, i (tm.id)}
+        <li animate:flip={{ duration: 600 }} class:mine={tm.id === myTeam}>
+          <span class="r">{tm.rank}</span>
+          <span class="tname"><i class="sw" style:background={tm.color} aria-hidden="true"></i>{tm.name}{#if tm.id === myTeam}<small class="you">{t('teams.yours')}</small>{/if}</span>
+          <span class="track" aria-hidden="true"><span class="bar" style:width="{grown ? bars[i] : 0}%" style:background={tm.color}></span></span>
+          <span class="s">{formatNumber(tm.score, lang)}<small class="m">{t('teams.members', { count: tm.members })}</small></span>
+        </li>
+      {/each}
+    </ol>
+  </section>
+{/if}
 <div class="lb {size}">
   {#if celebrate && entries.length > 0}<Confetti />{/if}
   <div class="podium">
@@ -30,8 +62,26 @@
     </ol>
   {/if}
 </div>
+</div>
 
 <style>
+  .lbwrap { width: 100%; }
+  .lbwrap.with-teams:not(.sm) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2em; align-items: center; }
+  .lbwrap.with-teams.sm { display: grid; gap: 1.2em; }
+  .lbwrap.lg { font-size: var(--stage-fs, clamp(1rem, 1.8vw, 2rem)); }
+  .teams h3 { margin: 0 0 0.5em; font-size: 1em; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .teams ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.45em; }
+  .teams li { display: grid; grid-template-columns: 1.6em minmax(5em, 11em) 1fr auto; align-items: center; gap: 0.6em; padding: 0.35em 0.6em; border-radius: var(--radius-sm); background: var(--surface-2); font-weight: 700; }
+  .teams li.mine { outline: 2px solid var(--primary); }
+  .teams .r { font-weight: 900; text-align: center; }
+  .tname { display: flex; align-items: center; gap: 0.4em; overflow-wrap: anywhere; }
+  .sw { width: 0.8em; height: 0.8em; border-radius: 50%; flex: none; }
+  .you { font-size: 0.7em; font-weight: 700; color: var(--muted); }
+  .track { height: 0.9em; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
+  .bar { display: block; height: 100%; border-radius: 999px; transition: width 1.1s var(--ease); }
+  .teams .s { display: grid; justify-items: end; font-variant-numeric: tabular-nums; }
+  .m { font-size: 0.65em; color: var(--muted); font-weight: 600; }
+  @media (prefers-reduced-motion: reduce) { .bar { transition: none; } }
   .lb { --fs: 1rem; font-size: var(--fs); width: 100%; position: relative; }
   .lb.lg { --fs: var(--stage-fs, clamp(1rem, 1.8vw, 2rem)); }
   .podium { display: flex; justify-content: center; align-items: flex-end; gap: 1em; }

@@ -9,7 +9,6 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-
 // survey is a self-paced deck with skip logic on every branchable type.
 func survey() *Presentation {
 	return &Presentation{Title: "Survey", Settings: Settings{Pace: "audience"}, Slides: []Slide{
