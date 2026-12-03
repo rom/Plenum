@@ -69,6 +69,14 @@ make build
 ./bin/plenum serve -dev      # prints an admin login, then open http://localhost:8080
 ```
 
+Choose the address and port on the command line (they override the config file):
+
+```bash
+./bin/plenum serve -dev -port 9000                       # http://localhost:9000
+./bin/plenum serve -config plenum.yaml -address 0.0.0.0  # all interfaces, configured port
+./bin/plenum serve -config plenum.yaml -listen [::]:8443 -public-url https://live.example.org
+```
+
 Or with Docker:
 
 ```bash
@@ -93,14 +101,19 @@ Create a presentation (it starts with a question ready to edit) and click **Pres
 | [TESTS.md](docs/TESTS.md) | Test strategy, categories, coverage, load testing |
 | [MVP.md](docs/MVP.md) | MVP scope and acceptance criteria |
 | [ROADMAP.md](docs/ROADMAP.md) | What comes next |
+| [CHANGELOG.md](docs/CHANGELOG.md) | What changed in each release |
 
 Examples of use (all-hands, classroom, workshop, remote meeting, quiz, survey, town hall and 17 style templates) are in [`examples/`](examples). Deployment files (systemd, AppArmor, SELinux, Docker) are in [`deploy/`](deploy).
+
+## Status
+
+Version 0.1.0 (the MVP) is complete. Work on v0.2 is in progress. See [CHANGELOG.md](docs/CHANGELOG.md) for what has changed since, and [ROADMAP.md](docs/ROADMAP.md) for what comes next.
 
 ## Tech stack
 
 * **Backend:** Go (standard library `net/http`, `log/slog`), with SQLite (`modernc.org/sqlite`, pure Go), PostgreSQL (`pgx`) or MariaDB/MySQL. Static binary, `CGO_ENABLED=0`.
 * **Frontend:** Svelte 5, TypeScript and Vite. Custom SVG charts and word-cloud layout, self-hosted fonts, no third-party requests.
-* **Realtime:** Server-Sent Events with server-side aggregation; answers are idempotent `POST`s.
+* **Realtime:** Server-Sent Events with server-side aggregation; answers are idempotent `POST`s with an `Idempotency-Key`, queued on the phone while offline.
 * **Platforms:** runs on Linux (amd64 and arm64); develop on Linux or macOS.
 
 ## License
