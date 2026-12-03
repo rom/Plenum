@@ -44,14 +44,15 @@
   <p class="hint">{t(matching ? 'part.matchHint' : 'part.sortHint')}</p>
   {#each items as o (o.id)}
     <fieldset>
-      <legend>{o.label}</legend>
+      <legend>{#if o.image}<img src={o.image} alt={o.label ? '' : o.alt} />{/if}{o.label}</legend>
       <div class="targets">
         {#each targets as c (c.id)}
           {@const other = matching ? usedBy(c.id, o.id) : undefined}
           <label class="target" class:sel={buckets[o.id] === c.id} class:taken={!!other}>
             <input type="radio" name="sort-{slide.id}-{o.id}" value={c.id} checked={buckets[o.id] === c.id} onchange={() => set(o.id, c.id)} {disabled} />
-            <span>{c.label}</span>
-            {#if other}<span class="sr-only">({t('part.matchTaken', { item: other.label })})</span>{/if}
+            {#if c.image}<img src={c.image} alt={c.label ? '' : c.alt} />{/if}
+            {#if c.label}<span>{c.label}</span>{/if}
+            {#if other}<span class="sr-only">({t('part.matchTaken', { item: other.label || other.alt || '' })})</span>{/if}
           </label>
         {/each}
       </div>
@@ -72,4 +73,5 @@
   .target:focus-within { box-shadow: var(--focus); }
   .target.taken { border-style: dashed; color: var(--muted); }
   .target.sel { background: var(--primary); color: var(--on-primary); border-color: var(--primary); border-style: solid; }
+  legend img, .target img { width: 48px; height: 48px; object-fit: cover; border-radius: 6px; vertical-align: middle; margin-inline-end: 0.4rem; }
 </style>

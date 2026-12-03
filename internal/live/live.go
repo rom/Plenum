@@ -62,6 +62,10 @@ type Config struct {
 	// Clock replaces the wall clock of answers and timers (tests that
 	// move time, such as scheduled sessions; nil: time.Now).
 	Clock func() time.Time
+	// MinGroup is the organisation's small-group threshold for
+	// per-participant comparisons in live results (before/after shifts;
+	// default DefaultMinGroup). A presentation can raise it.
+	MinGroup int
 }
 
 // Errors returned to participants. Their messages are safe to show.

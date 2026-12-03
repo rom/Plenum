@@ -105,7 +105,8 @@ func Values(sl *model.Slide, q *Question) []Value {
 			}
 		}
 	}
-	return append(out, questionValues(sl, q, open)...)
+	out = append(out, questionValues(sl, q, open)...)
+	return append(out, exerciseValues(sl, q, open)...)
 }
 
 // Row is one line of a comparison: the figure in A and B and B − A.

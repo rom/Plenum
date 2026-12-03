@@ -236,6 +236,10 @@ var csvColumns = map[string]string{
 	"fuzzy": "fuzzy", "typo_tolerance": "fuzzy", "dont_know": "dont_know", "don't_know": "dont_know",
 	"tags": "tags", "tag": "tags", "difficulty": "difficulty", "level": "difficulty", "topic": "topic", "subject": "topic",
 	"objective": "objective", "learning_objective": "objective", "goal": "objective",
+	"preset": "preset", "template": "preset", "format": "format", "answer_format": "format",
+	"rounds": "rounds", "set_size": "set_size", "items_per_round": "set_size", "steps": "steps",
+	"x_label": "x_label", "x_axis": "x_label", "horizontal_axis": "x_label", "y_label": "y_label", "y_axis": "y_label", "vertical_axis": "y_label",
+	"confidence": "confidence", "ask_confidence": "confidence",
 }
 
 var typeAliases = map[string]model.SlideType{
@@ -401,6 +405,8 @@ func importCSVRows(p *model.Presentation, rows []TableRow, sheet string, res *Im
 			st, kind = model.Quiz, k
 		} else if t, isNew := newTypeAliases[typ]; isNew {
 			st = t
+		} else if t, isEx := exerciseAliases[typ]; isEx {
+			st = t
 		} else if typ == "" {
 			switch {
 			case len(opts) > 0 && len(correct) > 0:
@@ -452,7 +458,16 @@ func importCSVRows(p *model.Presentation, rows []TableRow, sheet string, res *Im
 				continue
 			}
 		}
-		if st == model.Number || st == model.Slider || kind == model.QuizNumber {
+		if isExercise(st) {
+			newType = true
+			getr := func(name string) string { return get(r, name) }
+			issue := func(col, format string, a ...any) { res.issue(&res.Errors, r, sheet, col, format, a...) }
+			if !csvExercise(&s, correct, splitList(get(r, "categories")), getr, issue) {
+				continue
+			}
+		}
+		csvConfidence(&s, func(name string) string { return get(r, name) })
+		if st == model.Number || st == model.Slider || kind == model.QuizNumber || (st == model.Prediction && s.Format == model.FormatNumber) {
 			s.Unit = get(r, "unit")
 			for name, dst := range map[string]*float64{"min": &s.MinValue, "max": &s.MaxValue} {
 				if v := get(r, name); v != "" {

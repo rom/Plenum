@@ -32,20 +32,26 @@ describe('remoteControls', () => {
   const st = (over: Partial<LiveState> = {}): LiveState => ({ active: true, slide_index: 0, results_visible: true, locked: false, revealed: false, ...over });
   const slide = (type: string, over: Partial<Slide> = {}) => ({ id: 's', type, title: 'T', ...over }) as Slide;
   it('shows nothing for content slides or without state', () => {
-    expect(remoteControls(slide('content'), st())).toEqual({ results: false, lock: false, reveal: false, timer: false });
+    expect(remoteControls(slide('content'), st())).toEqual({ results: false, lock: false, reveal: false, timer: false, phase: '' });
     expect(remoteControls(undefined, st()).results).toBe(false);
     expect(remoteControls(slide('multiple_choice'), undefined).results).toBe(false);
   });
   it('offers results and lock for polls', () => {
-    expect(remoteControls(slide('multiple_choice'), st())).toEqual({ results: true, lock: true, reveal: false, timer: false });
+    expect(remoteControls(slide('multiple_choice'), st())).toEqual({ results: true, lock: true, reveal: false, timer: false, phase: '' });
   });
   it('offers reveal and timer for quizzes until revealed', () => {
-    expect(remoteControls(slide('quiz'), st())).toEqual({ results: true, lock: false, reveal: true, timer: true });
+    expect(remoteControls(slide('quiz'), st())).toEqual({ results: true, lock: false, reveal: true, timer: true, phase: '' });
     expect(remoteControls(slide('quiz'), st({ revealed: true })).reveal).toBe(false);
   });
   it('offers reveal for number guesses with a correct value', () => {
     expect(remoteControls(slide('number', { correct_value: 0 }), st()).reveal).toBe(true);
     expect(remoteControls(slide('number'), st()).reveal).toBe(false);
+  });
+  it('moves prediction and before/after phases', () => {
+    expect(remoteControls(slide('prediction'), st(), 'predict')).toMatchObject({ reveal: true, phase: '' });
+    expect(remoteControls(slide('prediction'), st(), 'reflect')).toMatchObject({ reveal: false, phase: 'predict' });
+    expect(remoteControls(slide('before_after'), st()).phase).toBe('after');
+    expect(remoteControls(slide('before_after'), st(), 'after').phase).toBe('before');
   });
 });
 

@@ -130,7 +130,7 @@ func shuffled(seed, slideID string, opts []model.Option) []model.Option {
 func matchRight(seed string, s *model.Slide) []model.Option {
 	out := make([]model.Option, 0, len(s.Options))
 	for _, o := range s.Options {
-		out = append(out, model.Option{ID: token(seed, s.ID, "match/"+o.ID), Label: o.Match})
+		out = append(out, model.Option{ID: token(seed, s.ID, "match/"+o.ID), Label: o.Match, Image: o.MatchImage, Alt: o.MatchAlt})
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	return out

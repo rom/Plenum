@@ -88,6 +88,8 @@ func choiceSlide(s *model.Slide) bool {
 		return true
 	case model.Quiz:
 		return s.QuizKind == model.QuizChoice || s.QuizKind == model.QuizTrueFalse
+	case model.Prediction:
+		return s.Format == model.FormatChoice
 	}
 	return false
 }
