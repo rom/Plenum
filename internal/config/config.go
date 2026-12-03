@@ -46,6 +46,8 @@ type Config struct {
 	RBAC         RBAC         `yaml:"rbac"`
 	SCIM         SCIM         `yaml:"scim"`
 	Compliance   Compliance   `yaml:"compliance"`
+	// Cluster: several nodes sharing one database (scale-out).
+	Cluster Cluster `yaml:"cluster"`
 }
 
 // Server holds HTTP listener settings.
@@ -368,6 +370,7 @@ func Default() *Config {
 		SCIM:    defaultSCIM(),
 
 		Compliance: defaultCompliance(),
+		Cluster:    defaultCluster(),
 	}
 }
 
@@ -650,6 +653,7 @@ func (c *Config) finalize() error {
 	c.validateRBAC(add)
 	c.finalizeSSO(add)
 	c.finalizeCompliance(add)
+	c.finalizeCluster(add)
 	return errors.Join(errs...)
 }
 
@@ -688,6 +692,8 @@ func (c *Config) Redacted() Config {
 	r.Auth.OIDC.ClientSecret = redact(r.Auth.OIDC.ClientSecret)
 	r.Metrics.Token = redact(r.Metrics.Token)
 	r.Mail.Password = redact(r.Mail.Password)
+	r.Cluster.Bus.Password = redact(r.Cluster.Bus.Password)
+	r.Cluster.Bus.URL = redactURL(r.Cluster.Bus.URL)
 	r.AI = redactAI(r.AI)
 	redactSSO(&r)
 	return r
@@ -698,4 +704,16 @@ func redact(s string) string {
 		return ""
 	}
 	return "REDACTED"
+}
+
+// redactURL removes a password embedded in a URL.
+func redactURL(s string) string {
+	u, err := url.Parse(s)
+	if err != nil || u.User == nil {
+		return s
+	}
+	if _, ok := u.User.Password(); ok {
+		u.User = url.UserPassword(u.User.Username(), "REDACTED")
+	}
+	return u.String()
 }
