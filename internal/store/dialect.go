@@ -262,4 +262,6 @@ var migrations = [][]string{
 	reportsMigration,
 	// LMS integration with LTI 1.3 (migration 14, see lti.go).
 	ltiMigration,
+	// Result sharing links (migration 15, see resultshares.go).
+	resultSharesMigration,
 }

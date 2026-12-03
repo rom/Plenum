@@ -38,6 +38,8 @@ export const routes: Route[] = [
   // LMS launches (LTI 1.3): learner, instructor and deep linking views.
   { name: 'lti', pattern: '/embed/lti' },
   { name: 'presentfrom', pattern: '/present-from' },
+  // Result sharing links: read-only aggregate results, no account.
+  { name: 'sharedresults', pattern: '/s/:token' },
 ];
 
 export function match(path: string, table: Route[] = routes): Match {
