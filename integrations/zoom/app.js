@@ -34,8 +34,9 @@
     P.embedInfo(token).then(function (f) {
       info = f;
       show();
-    }, function () {
-      settings(P.t('invalidLink'));
+    }, function (err) {
+      var kind = P.problem(err);
+      settings(P.t(kind === 'expired' ? 'invalidLink' : kind));
     });
   }
 

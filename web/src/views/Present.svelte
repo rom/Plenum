@@ -24,6 +24,7 @@
   import Breakdown from '../components/Breakdown.svelte';
   import Modal from '../components/Modal.svelte';
   import EmbedDialog from '../components/EmbedDialog.svelte';
+  import UseInDialog from '../components/UseInDialog.svelte';
   import Icon from '../components/Icon.svelte';
   import VideoControls from '../components/VideoControls.svelte';
   import GradingQueue from '../components/GradingQueue.svelte';
@@ -189,6 +190,9 @@
 
   // Embed link: the big screen for PowerPoint, Teams, Zoom and iframes.
   let embedOpen = $state(false);
+  // "Use in…": steps, links and packages for PowerPoint, Google Slides,
+  // Teams and Zoom.
+  let useInOpen = $state(false);
 
   // Phone remote: a signed, expiring link shown as a QR code.
   let remoteOpen = $state(false);
@@ -285,6 +289,7 @@
     {#if !rehearsing}
       <button class="btn sm ghost" onclick={openRemote}><Icon name="phone" size={16} />{t('remote.open')}</button>
       {#if app.info?.embed !== false}<button class="btn sm ghost" onclick={() => (embedOpen = true)}><Icon name="link" size={16} />{t('embed.open')}</button>{/if}
+      <button class="btn sm ghost" aria-haspopup="dialog" onclick={() => (useInOpen = true)}><Icon name="share" size={16} />{t('usein.open')}</button>
     {/if}
     <button class="btn sm ghost icon" aria-label={t('present.shortcuts')} title={t('present.shortcuts')} onclick={() => (help = true)}><Icon name="keyboard" size={18} /></button>
     {#if st}
@@ -558,6 +563,7 @@
 
 {#if !rehearsing}<JoinCodeDialog bind:open={codeOpen} presId={id} />{/if}
 {#if !rehearsing}<EmbedDialog bind:open={embedOpen} {id} title={f?.title ?? pres?.title ?? ''} />{/if}
+{#if !rehearsing && useInOpen}<UseInDialog bind:open={useInOpen} {id} code={f?.code ?? pres?.code ?? ''} />{/if}
 
 <Modal bind:open={help} title={t('present.shortcuts')}>
   <dl class="keys">

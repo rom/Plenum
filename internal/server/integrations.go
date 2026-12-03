@@ -95,6 +95,13 @@ func integrationEnabled(c config.Integrations, vendor string) bool {
 func (s *Server) handleIntegrationFile(w http.ResponseWriter, r *http.Request) {
 	name := path.Clean("/" + r.PathValue("path"))[1:]
 	vendor, file, ok := strings.Cut(name, "/")
+	if ok && s.integ.fs != nil && vendor != integrations.DirShared && !integrationEnabled(s.cfg.Integrations, vendor) &&
+		path.Ext(file) == ".html" && isVendor(vendor) {
+		// An add-in or app page the administrator turned off: say so
+		// inside PowerPoint, Teams or Zoom instead of a bare error.
+		s.integrationOffPage(w, r)
+		return
+	}
 	if !ok || s.integ.fs == nil || !integrationEnabled(s.cfg.Integrations, vendor) || strings.HasPrefix(path.Base(file), ".") {
 		http.NotFound(w, r)
 		return
@@ -278,14 +285,19 @@ func (s *Server) handlePresentFrom(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.audit(r.Context(), r, "", "present_from.fetch", "url", "", "success", map[string]any{"host": link.Hostname(), "bytes": len(data)})
-	lang := in.Language
+	s.createFromDeck(w, r, src, link.Hostname(), in.Language, "presentation.present_from")
+}
+
+// createFromDeck creates the caller's presentation from the slides of a
+// downloaded deck, with polls suggested like the slide import.
+func (s *Server) createFromDeck(w http.ResponseWriter, r *http.Request, src []convert.SourceSlide, fallbackTitle, lang, action string) {
 	if !validLang(lang) {
 		lang = "en"
 	}
 	s.storeSlideImages(r, src, true)
 	p := convert.Suggest(textutil.Line(src[0].Title, 120), src, convert.SuggestOptions{Language: lang, IncludeContent: true, AddQA: true, AddRating: true})
 	if p.Title == "" {
-		p.Title = link.Hostname()
+		p.Title = textutil.Line(fallbackTitle, 120)
 	}
 	if p.Settings.Language == "" {
 		p.Settings.Language = lang
@@ -294,7 +306,7 @@ func (s *Server) handlePresentFrom(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	s.createPresentation(w, r, p, "presentation.present_from")
+	s.createPresentation(w, r, p, action)
 }
 
 var errNotPPTX = errors.New("not a PowerPoint file")

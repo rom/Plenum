@@ -271,4 +271,7 @@ var migrations = [][]string{
 	schedulesMigration,
 	// Areas of quadrant brainstorming notes (migration 18, see results.go).
 	entryTagMigration,
+	// Short-lived OAuth states of the signed-in Google Slides import
+	// (migration 19, see oauthstates.go).
+	oauthStatesMigration,
 }

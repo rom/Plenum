@@ -558,6 +558,7 @@ func (c *Config) finalize() error {
 	secret(&c.Auth.OIDC.ClientSecret, c.Auth.OIDC.ClientSecretFile, "auth.oidc.client_secret_file")
 	secret(&c.Metrics.Token, c.Metrics.TokenFile, "metrics.token_file")
 	secret(&c.Mail.Password, c.Mail.PasswordFile, "mail.password_file")
+	secret(&c.Integrations.Google.ClientSecret, c.Integrations.Google.ClientSecretFile, "integrations.google.client_secret_file")
 
 	if _, _, err := net.SplitHostPort(c.Server.Listen); err != nil {
 		add("server.listen: %v", err)
@@ -806,6 +807,7 @@ func (c *Config) Redacted() Config {
 	r.Auth.OIDC.ClientSecret = redact(r.Auth.OIDC.ClientSecret)
 	r.Metrics.Token = redact(r.Metrics.Token)
 	r.Mail.Password = redact(r.Mail.Password)
+	r.Integrations.Google.ClientSecret = redact(r.Integrations.Google.ClientSecret)
 	r.Cluster.Bus.Password = redact(r.Cluster.Bus.Password)
 	r.Cluster.Bus.URL = redactURL(r.Cluster.Bus.URL)
 	r.RateLimit.Redis.Password = redact(r.RateLimit.Redis.Password)
