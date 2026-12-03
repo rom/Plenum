@@ -42,6 +42,8 @@ type PublicSlide struct {
 	YLabel       string            `json:"y_label,omitempty"`
 	Quadrants    []string          `json:"quadrants,omitempty"`
 	MaxPins      int               `json:"max_pins,omitempty"`
+	// Timer is the voting countdown in seconds (presenter pace).
+	Timer int `json:"timer,omitempty"`
 }
 
 func publicSlide(s *model.Slide, round int, revealed bool) PublicSlide {
@@ -53,6 +55,7 @@ func publicSlide(s *model.Slide, round int, revealed bool) PublicSlide {
 		DataChart: s.DataChart,
 		Fields:    s.Fields, Budget: s.Budget, MinValue: s.MinValue, MaxValue: s.MaxValue, Step: s.Step,
 		Unit: s.Unit, XLabel: s.XLabel, YLabel: s.YLabel, Quadrants: s.Quadrants, MaxPins: s.MaxPins,
+		Timer: s.Timer,
 	}
 	if revealed {
 		p.Correct = s.Correct
@@ -124,6 +127,8 @@ type ParticipantFrame struct {
 	Results        *Results       `json:"results,omitempty"`
 	Quiz           *QuizView      `json:"quiz,omitempty"`
 	Questions      []QuestionView `json:"questions,omitempty"`
+	// Timer is the voting countdown of the current slide.
+	Timer *TimerView `json:"timer,omitempty"`
 }
 
 // PresenterFrame is broadcast to presenter consoles and big screens.
@@ -147,6 +152,10 @@ type PresenterFrame struct {
 	Quiz         *QuizView      `json:"quiz,omitempty"`
 	Reactions    map[string]int `json:"reactions,omitempty"`
 	HiddenWords  []string       `json:"hidden_words,omitempty"`
+	// Timer is the voting countdown of the current slide.
+	Timer *TimerView `json:"timer,omitempty"`
+	// HiddenSlides are the indexes of slides skipped by next/previous.
+	HiddenSlides []int `json:"hidden_slides,omitempty"`
 }
 
 // MaxQuestionsInFeed bounds Q&A items sent to participants.
@@ -189,7 +198,7 @@ func (s *Session) participantFrame() *ParticipantFrame {
 	if set.Pace == "audience" {
 		for i := range s.pres.Slides {
 			sl := &s.pres.Slides[i]
-			if sl.Type.Interactive() && sl.Type != model.Quiz {
+			if sl.Type.Interactive() && sl.Type != model.Quiz && !sl.Hidden {
 				f.Slides = append(f.Slides, publicSlide(sl, s.state.Rounds[sl.ID], false))
 			}
 		}
@@ -198,6 +207,7 @@ func (s *Session) participantFrame() *ParticipantFrame {
 		ps := publicSlide(cur, s.state.Rounds[cur.ID], revealed)
 		f.Slide = &ps
 		f.Quiz = s.quizView(cur)
+		f.Timer = s.timerView()
 		showResults := s.state.ResultsVisible && (set.ResultsOnPhones || revealed)
 		if cur.Type == model.Leaderboard || showResults {
 			f.Results = s.results(cur, true)
@@ -232,12 +242,14 @@ func (s *Session) presenterFrame() *PresenterFrame {
 		f.Slide = &c
 		f.Results = s.results(cur, false)
 		f.Quiz = s.quizView(cur)
+		f.Timer = s.timerView()
 		f.HiddenWords = s.state.HiddenWords[cur.ID]
-		if s.state.SlideIndex+1 < len(s.pres.Slides) {
-			n := s.pres.Slides[s.state.SlideIndex+1]
+		if j := s.visibleStep(s.state.SlideIndex, 1); j >= 0 {
+			n := s.pres.Slides[j]
 			f.Next = &n
 		}
 	}
+	f.HiddenSlides = s.hiddenIndexes()
 	if len(s.reactions) > 0 {
 		f.Reactions = make(map[string]int, len(s.reactions))
 		for k, v := range s.reactions {

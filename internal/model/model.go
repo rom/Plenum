@@ -125,6 +125,13 @@ type Slide struct {
 	Quadrants []string `json:"quadrants,omitempty" yaml:"quadrants,omitempty"`
 	// Pin: how many pins each participant may place on the image.
 	MaxPins int `json:"max_pins,omitempty" yaml:"max_pins,omitempty"`
+
+	// Hidden slides are skipped by next/previous and never offered to
+	// participants in audience pace; the presenter can still jump to them.
+	Hidden bool `json:"hidden,omitempty" yaml:"hidden,omitempty"`
+	// Timer is an optional countdown in seconds (MinTimer–MaxTimer) for
+	// non-quiz interactive slides; voting locks when it runs out.
+	Timer int `json:"timer,omitempty" yaml:"timer,omitempty"`
 }
 
 // Settings controls presentation behaviour and look.
@@ -441,6 +448,9 @@ func NormalizeSlide(s *Slide, index int) error {
 		s.Options = nil
 	}
 	clearInteractive(s)
+	if err := normalizeTimer(s, f); err != nil {
+		return err
+	}
 	if s.Type != Quiz {
 		s.Correct = nil
 		s.TimeLimit = 0
