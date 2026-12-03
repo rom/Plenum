@@ -45,6 +45,31 @@ type layout struct {
 	page   int
 	logoW  int
 	logoH  int
+	// skipTitle leaves out the title page (image exports, one picture per
+	// slide).
+	skipTitle bool
+	// limit stops drawing after this many pages (0: no limit); truncated
+	// is then set.
+	limit     int
+	truncated bool
+	// pages describes every page drawn after the title page: the slide
+	// number and title it belongs to (image exports name files by them).
+	pages []pageInfo
+}
+
+// pageInfo names a page of a rendered report.
+type pageInfo struct {
+	Number int
+	Title  string
+}
+
+// full reports whether the page limit is reached.
+func (lo *layout) full() bool {
+	if lo.limit > 0 && lo.page >= lo.limit {
+		lo.truncated = true
+		return true
+	}
+	return false
 }
 
 const headerH = 72.0
@@ -67,15 +92,14 @@ func (lo *layout) chartColor(i int) string {
 
 // render draws the whole report.
 func (lo *layout) render() {
-	lo.titlePage()
-	for i := range lo.rep.Slides {
-		lo.slide(&lo.rep.Slides[i])
+	if !lo.skipTitle {
+		lo.titlePage()
 	}
-	if len(lo.rep.Questions) > 0 {
-		lo.slide(&ReportSlide{Title: lo.rep.L.QA, Blocks: lo.rep.Questions})
-	}
-	if len(lo.rep.Followup) > 0 {
-		lo.slide(&ReportSlide{Title: lo.rep.L.Followup, Blocks: lo.rep.Followup})
+	for _, rs := range lo.rep.sections() {
+		if lo.full() {
+			return
+		}
+		lo.slide(rs)
 	}
 }
 
@@ -97,9 +121,11 @@ func (lo *layout) titlePage() {
 	lo.c.rect(m, y-18, 64, 6, col.Accent)
 	lo.c.textLines(m, y, lo.W-2*m, 36, true, col.Text, lines, 44, left)
 	y += 44*float64(len(lines)) + 18
-	lo.text(m, y, lo.W-2*m, 18, false, col.Muted, r.L.Results+" · "+r.Date, left)
+	lo.text(m, y, lo.W-2*m, 18, false, col.Muted, r.subtitle()+" · "+r.Date, left)
 	y += 30
-	lo.text(m, y, lo.W-2*m, 18, false, col.Muted, r.L.Participants+": "+strconv.Itoa(r.Participants), left)
+	if !r.HideParticipants {
+		lo.text(m, y, lo.W-2*m, 18, false, col.Muted, r.L.Participants+": "+strconv.Itoa(r.Participants), left)
+	}
 	lo.text(m, lo.H-m-6, lo.W-2*m, 10, false, col.Muted, r.L.Generated, left)
 }
 
@@ -108,6 +134,7 @@ func (lo *layout) header(rs *ReportSlide) {
 	m := lo.margin
 	lo.c.newPage(col.Surface)
 	lo.page++
+	lo.pages = append(lo.pages, pageInfo{Number: rs.Number, Title: rs.Title})
 	lo.c.rect(0, 0, lo.W, headerH, col.Primary)
 	title := rs.Title
 	if rs.Number > 0 {
@@ -138,18 +165,62 @@ func (lo *layout) slide(rs *ReportSlide) {
 	fill := len(rs.Blocks) == 1
 	for i := range rs.Blocks {
 		b := &rs.Blocks[i]
-		nat := lo.measure(b, w)
-		if nat > bottom-y && y > top {
-			lo.header(rs)
-			y = top
+		for {
+			nat := lo.measure(b, w)
+			if nat > bottom-y && y > top {
+				if lo.full() {
+					return
+				}
+				lo.header(rs)
+				y = top
+			}
+			// A table taller than a page continues on the next pages,
+			// with its header row repeated.
+			if b.Kind == KindTable && nat > bottom-y {
+				if n := lo.rowsFit(b, w, bottom-y); n > 0 && n < len(b.Rows) {
+					part := *b
+					part.Rows, part.More = b.Rows[:n], 0
+					lo.block(&part, x, y, w, bottom-y, false)
+					rest := *b
+					rest.Rows, rest.Title = b.Rows[n:], ""
+					b = &rest
+					if lo.full() {
+						return
+					}
+					lo.header(rs)
+					y = top
+					continue
+				}
+			}
+			h := math.Min(nat, bottom-y)
+			if fill {
+				h = bottom - y
+			}
+			lo.block(b, x, y, w, h, fill)
+			y += h + 14
+			break
 		}
-		h := math.Min(nat, bottom-y)
-		if fill {
-			h = bottom - y
-		}
-		lo.block(b, x, y, w, h, fill)
-		y += h + 14
 	}
+}
+
+// rowsFit counts the rows of a table block that fit in height h (title
+// and header row included).
+func (lo *layout) rowsFit(b *Block, w, h float64) int {
+	if b.Title != "" {
+		h -= titleH
+	}
+	h -= 22
+	ws := lo.tableCols(b, w)
+	n := 0
+	for _, r := range b.Rows {
+		_, l := lo.rowLines(b, r, ws)
+		h -= float64(l)*13 + 8
+		if h < 0 {
+			break
+		}
+		n++
+	}
+	return n
 }
 
 const (

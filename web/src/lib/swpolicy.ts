@@ -1,7 +1,7 @@
 // Service worker policy (pure, shared by the worker and the build).
 //
 // The worker keeps an offline app shell for participants only:
-//  - participant pages (/j/<code>, /join/<code>, /<code>) are network-first;
+//  - participant pages (/j/<code>, /join/<code>, /<code>, /q) are network-first;
 //    without network the cached shell is served, then an offline page,
 //  - hashed build assets (/assets/*) are cache-first (they never change),
 //  - a few static files (theme, manifest, icons) are network-first,
@@ -18,7 +18,9 @@ export const STATIC_FILES = [SHELL_URL, OFFLINE_URL, '/theme.css', '/manifest.we
 
 export type Strategy = 'bypass' | 'participant' | 'asset' | 'static';
 
-const PARTICIPANT_RE = /^\/(?:(?:j|join)\/[^/]+|[0-9]{4,12})\/?$/;
+// Bare codes with letters need a digit or all capitals (like the router),
+// so page names such as /admin are never mistaken for codes.
+const PARTICIPANT_RE = /^\/(?:(?:j|join)\/[^/]+|(?=[0-9A-Za-z]*[0-9])[0-9A-Za-z]{4,12}|[A-Z]{4,12}|q)\/?$/;
 const BYPASS_PREFIXES = ['/api/', '/media/', '/metrics', '/healthz', '/readyz'];
 
 /** Decides how the worker handles a request. */

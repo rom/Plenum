@@ -49,9 +49,15 @@ type State struct {
 	VideoSeq     int     `json:"video_seq,omitempty"`
 	// EmbedKey is the secret generation of embed links (see embed.go).
 	EmbedKey string `json:"embed_key,omitempty"`
+	// JoinQR shows the join QR code full screen on the big screen.
+	JoinQR bool `json:"join_qr,omitempty"`
 	// QuizSeed keys the opaque ids and shuffled order of quiz items
 	// (order and matching quizzes). Never sent to clients.
 	QuizSeed string `json:"quiz_seed,omitempty"`
+	// Phases holds the phase of prediction ("reflect" once revealed) and
+	// before/after ("after") slides by slide id; absent is the first
+	// phase.
+	Phases map[string]string `json:"phases,omitempty"`
 }
 
 func (st *State) normalize(slides int) {
@@ -75,6 +81,9 @@ func (st *State) normalize(slides int) {
 	}
 	if st.Teams == nil {
 		st.Teams = map[string]string{}
+	}
+	if st.Phases == nil {
+		st.Phases = map[string]string{}
 	}
 	if st.QuizSeed == "" {
 		st.QuizSeed = newRemoteKey()
@@ -149,8 +158,11 @@ type FrameSource interface {
 // Session is the live state of one presentation.
 type Session struct {
 	m *Manager
-	// code is the join code, fixed for the life of a presentation.
+	// code is the join code the manager indexes the session by. It
+	// changes only through SetCode (guarded by m.mu).
 	code string
+	// joinURL is what the big screen's QR code encodes (see joincode.go).
+	joinURL string
 
 	// saveMu orders state saves, so an older snapshot never overwrites a
 	// newer one (other nodes read the saved state, e.g. link keys).
@@ -329,6 +341,9 @@ func (s *Session) UpdatePresentation(p *model.Presentation) {
 	if c := s.current(); c != nil {
 		curID = c.ID
 	}
+	// The join code changes only through SetCode: an edit saved from an
+	// older copy must not bring back the previous code.
+	p.Code = s.pres.Code
 	s.pres = p
 	if _, idx := p.SlideByID(curID); idx >= 0 {
 		s.state.SlideIndex = idx
@@ -542,8 +557,10 @@ func (s *Session) results(sl *model.Slide, audience bool) *Results {
 	if !sl.Type.Interactive() {
 		return nil
 	}
-	reveal := (sl.Type != model.Quiz && sl.Type != model.Number && sl.Type != model.Slider) || s.revealedFor(sl)
-	r := tally(sl, s.data(sl.ID), hiddenSet(s.state.HiddenWords[sl.ID]), reveal, audience)
+	reveal := (sl.Type != model.Quiz && sl.Type != model.Number && sl.Type != model.Slider && sl.Type != model.Prediction) || s.revealedState(sl)
+	d := s.data(sl.ID)
+	r := tally(sl, d, hiddenSet(s.state.HiddenWords[sl.ID]), reveal, audience)
+	s.exerciseResults(sl, d, r, reveal || (!audience && sl.Type == model.Quiz), audience)
 	s.moderateForm(r, audience)
 	s.moderateQuestion(r, audience)
 	s.groupWords(sl, r, audience)

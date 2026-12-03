@@ -38,6 +38,16 @@ func everyType(t *testing.T) *model.Presentation {
 			{Label: "Val", Kind: model.SingleChoice, Options: []model.Option{{Label: "Ja"}, {Label: "Nej"}}},
 			{Label: "Ålder", Kind: model.NumberField, Min: fptr(0), Max: fptr(120)},
 		}},
+		{Type: model.Matrix, Title: "Prioritera", Preset: "effort_impact", Steps: 5, Options: []model.Option{{Label: "Idé"}, {Image: "/media/idea1", Alt: "Glödlampa"}}},
+		{Type: model.QuadrantNotes, Title: "SWOT", Preset: "swot", MaxEntries: 3},
+		{Type: model.Prediction, Title: "Vem vinner?", Options: []model.Option{{ID: "pa", Label: "A"}, {ID: "pb", Label: "B"}}, Correct: []string{"pb"}, Explanation: "B vann."},
+		{Type: model.Prediction, Title: "Hur många?", Format: model.FormatNumber, MaxValue: 1000, CorrectValue: fptr(420), Unit: "st"},
+		{Type: model.BeforeAfter, Title: "Säkerhet", Format: model.FormatConfidence},
+		{Type: model.BeforeAfter, Title: "Rätt svar?", Options: []model.Option{{ID: "x1", Label: "Ja"}, {ID: "x2", Label: "Nej"}}, Correct: []string{"x2"}},
+		{Type: model.BestWorst, Title: "Viktigast", Options: []model.Option{{Label: "Pris"}, {Label: "Kvalitet"}, {Label: "Service"}, {Label: "Läge"}}, SetSize: 3},
+		{Type: model.Pairwise, Title: "Föredrar du", Options: []model.Option{{Label: "Te"}, {Label: "Kaffe"}, {Label: "Saft"}}, Rounds: 2},
+		{Type: model.Quiz, QuizKind: model.QuizMatch, Title: "Para ihop", Options: []model.Option{{Label: "Sverige", Match: "Stockholm", MatchImage: "/media/sthlm1", MatchAlt: "Stadshuset"}, {Label: "Norge", Match: "Oslo"}}},
+		{Type: model.MultipleChoice, Title: "Säker?", Options: []model.Option{{Label: "Ja"}, {Label: "Nej"}}, Confidence: true},
 		{Type: model.Leaderboard, Title: ""},
 		{Type: model.QA, Title: "Frågor"},
 		{Type: model.Content, Title: "", Body: "# not a heading\n- not an item\n\n  indented\n> not notes\n| not table |\n![not](image)\n<!-- not a comment -->\n\\backslash\n1. not a list\n```\ncode\n```\nplain • text --> x", DataChart: &model.DataChart{
@@ -178,7 +188,7 @@ func TestMarkdown_Malformed(t *testing.T) {
 
 func TestImportQuestions_Markdown(t *testing.T) {
 	res, err := ImportQuestions(FormatMarkdown, append([]byte("\xef\xbb\xbf"), MarshalMarkdown(everyType(t))...), "x", "en")
-	if err != nil || len(res.Presentation.Slides) != 17 {
+	if err != nil || len(res.Presentation.Slides) != 27 {
 		t.Fatal(err)
 	}
 	if _, err := ImportQuestions(FormatMarkdown, []byte("## Q\n<!-- type: quiz -->\n- a\n- b\n"), "", "en"); !model.IsValidation(err) {

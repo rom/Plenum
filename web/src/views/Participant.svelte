@@ -11,6 +11,7 @@
   import { pickStorage, store } from '../lib/storage';
   import { loadFrame, saveFrame } from '../lib/framecache';
   import { isInteractive } from '../lib/slides';
+  import { phaseOf } from '../lib/exercises';
   import { END_SURVEY, surveyPath } from '../lib/branching';
   import { canShuffleQuestions, questionOrder } from '../lib/catalogue';
   import { teamById } from '../lib/teams';
@@ -30,6 +31,14 @@
   import Countdown from '../components/Countdown.svelte';
   import SlideTimer from '../components/SlideTimer.svelte';
   import Icon from '../components/Icon.svelte';
+  import ScheduleCountdown from '../components/ScheduleCountdown.svelte';
+  import ProgressMeter from '../components/ProgressMeter.svelte';
+  import { fromView, hiddenNow, progressSettings, selfPaced } from '../lib/progress';
+  import type { ParticipantSchedule } from '../lib/schedule';
+  import MoreFormats from '../components/MoreFormats.svelte';
+  import { extraFormats } from '../lib/exportformats';
+  import { PHONE_STEPS, readPhoneZoom, stepZoom, writePhoneZoom, ZOOM_DEFAULT } from '../lib/zoom';
+  import ZoomControls from '../components/ZoomControls.svelte';
 
   let props: { code: string } = $props();
   // The view is keyed by code in App.svelte, so reading it once is correct.
@@ -44,6 +53,16 @@
   let frame = $state<ParticipantFrame | null>(null);
   // Rehearsal or demo run: the phone says answers are not kept.
   let joinedRehearsal = $state<RehearsalMode | ''>('');
+  // A scheduled start of this presentation (countdown on the waiting page).
+  let schedule = $state<ParticipantSchedule | null>(null);
+  // When a session stops (an occurrence closed), look for the next start.
+  const waiting = $derived(phase === 'ready' && !!frame && !frame.active);
+  $effect(() => {
+    if (!waiting || !token) return;
+    api
+      .get<{ schedule: ParticipantSchedule | null }>(`/api/v1/live/${encodeURIComponent(code)}/schedule`, headers())
+      .then((r) => (schedule = r.schedule), () => {});
+  });
   const rehearsal = $derived(frame?.rehearsal ?? joinedRehearsal);
   let mine = $state<MyAnswers>({ nickname: '', answers: {}, entries: {}, votes: [], score: 0 });
   let conn = $state<ConnState>('connecting');
@@ -78,10 +97,11 @@
   loadThemes();
   const headers = () => ({ 'X-Participant': token });
   let exportError = $state('');
-  async function downloadMine() {
+  async function downloadMine(format = 'json') {
     exportError = '';
     try {
-      await download(`/api/v1/live/${code}/export`, 'plenum-my-answers.json', headers());
+      const q = format === 'json' ? '' : '?format=' + encodeURIComponent(format);
+      await download(`/api/v1/live/${code}/export${q}`, 'plenum-my-answers.' + format, headers());
     } catch (e) {
       exportError = errorText(e, t('common.error'));
     }
@@ -105,6 +125,7 @@
       store.setToken(code, r.token);
       mine = r.mine;
       joinedRehearsal = r.rehearsal ?? '';
+      schedule = r.schedule ?? null;
       await queueReady;
       if (store.get('pid:' + code) !== r.participant) {
         store.set('pid:' + code, r.participant);
@@ -345,11 +366,16 @@
 
   function respond(slide: Slide, answer: Answer) {
     message = '';
-    const multi = slide.type === 'word_cloud' || slide.type === 'open_text';
+    // Word-cloud, open-text, quadrant notes and prediction reflections
+    // add up, so each is its own action.
+    const multi = slide.type === 'word_cloud' || slide.type === 'open_text' || slide.type === 'quadrant_notes' || (slide.type === 'prediction' && !!answer.text);
     const meta: RespondMeta = { slideId: slide.id, round: slide.round ?? 0, multi, max: slide.max_entries ?? 1 };
-    // A changed answer replaces an unsent one; word-cloud and open-text
-    // entries add up, so each is its own action.
-    if (!queue('respond', '/respond', { slide_id: slide.id, answer }, { slot: multi ? undefined : 'respond:' + slide.id, meta })) return;
+    // A changed answer replaces an unsent one; a before/after answer only
+    // replaces one of the same phase.
+    const ph = phaseOf(slide);
+    const slot = multi ? undefined : 'respond:' + slide.id + (slide.type === 'before_after' ? ':' + ph : '');
+    if (slide.type === 'before_after') phaseSent = { ...phaseSent, [slide.id + ':' + ph]: slide.round ?? 0 };
+    if (!queue('respond', '/respond', { slide_id: slide.id, answer }, { slot, meta })) return;
     editing = null;
     app.announce = sendingNow ? t('part.sending') : t('receipt.waiting') + '. ' + t('receipt.waitingSub');
   }
@@ -435,6 +461,24 @@
     overrideLang(null);
   });
 
+  // Text size of this device (independent of browser zoom): scales the
+  // root font size while this view is open; the layout reflows (rem units).
+  let textSize = $state(readPhoneZoom(store));
+  let textOpen = $state(false);
+  function setTextSize(z: number) {
+    textSize = z;
+    writePhoneZoom(store, z);
+  }
+  $effect(() => {
+    const root = document.documentElement;
+    root.classList.add('pview');
+    root.style.setProperty('--pz', String(textSize / 100));
+    return () => {
+      root.classList.remove('pview');
+      root.style.removeProperty('--pz');
+    };
+  });
+
   const settings = $derived(frame?.settings);
   const slide = $derived(frame?.slide);
   // Q&A opening hours, on the server's clock; re-checked when they begin or end.
@@ -498,6 +542,18 @@
   const myTeam = $derived(teamById(teamSet, mine.team));
   const askTeam = $derived(!!teamSet?.enabled && teamSet.assign !== 'auto' && !frame?.teams_locked && (teamOpen || (!mine.team && !teamLater)) && !showNick && phase === 'ready');
   const doneCount = $derived(audienceSlides.filter((s) => answeredNow(s)).length);
+  // Progress meter (when the presenter switched it on): the server's
+  // position in presenter pace; in a self-paced survey the participant's own
+  // path and answers, an estimate when skip logic can still change the path.
+  const progSet = $derived(progressSettings(settings?.progress));
+  const hasSkipLogic = $derived(allAudience.some((s) => !!s.branching && (!!s.branching.rules?.length || !!s.branching.otherwise)));
+  const meter = $derived.by(() => {
+    if (!progSet || !frame?.active || phase !== 'ready' || tab === 'qa') return null;
+    if (settings?.pace === 'audience') return selfPaced(audienceIndex, audienceSlides.length, doneCount, hasSkipLogic);
+    if (hiddenNow(progSet, slide?.type, frame.quiz)) return null;
+    return fromView(frame.progress, progSet.count);
+  });
+  const meterKey = $derived(settings?.pace === 'audience' ? (curAudience?.id ?? '') : (slide?.id ?? ''));
   const reactions = [
     ['like', '👍'],
     ['love', '❤️'],
@@ -505,7 +561,21 @@
     ['wow', '😮'],
     ['clap', '👏'],
   ];
-  const remainingFor = (s: Slide) => Math.max(0, (s.max_entries ?? 1) - (mine.entries[s.id] ?? 0) - queuedFor(s).length);
+  const remainingFor = (s: Slide) =>
+    Math.max(0, (s.max_entries ?? 1) - (mine.entries[s.id] ?? 0) - queuedFor(s).filter((a) => (a.meta as RespondMeta | undefined)?.multi).length);
+  /** Before/after phases answered in this round (sent from this phone). */
+  let phaseSent = $state<Record<string, number>>({});
+  /** Whether the participant is done with the slide in its current phase. */
+  function doneNow(s: Slide): boolean {
+    if (s.type === 'prediction' && s.phase === 'reflect') return remainingFor(s) < (s.max_entries ?? 1);
+    if (s.type === 'before_after') {
+      const ph = phaseOf(s);
+      const a = mine.answers[s.id];
+      return phaseSent[s.id + ':' + ph] === (s.round ?? 0) || !!(ph === 'after' ? a?.after : a?.before);
+    }
+    return answeredNow(s);
+  }
+  const entryKind = (s: Slide) => s.type === 'word_cloud' || s.type === 'open_text' || s.type === 'quadrant_notes' || (s.type === 'prediction' && s.phase === 'reflect');
   const quizResult = $derived.by(() => {
     if (!slide || slide.type !== 'quiz' || !frame?.quiz?.revealed) return null;
     // The server's verdict covers every quiz kind (and manual grades).
@@ -520,8 +590,8 @@
 </script>
 
 {#snippet answering(s: Slide)}
-  {@const done = answeredNow(s)}
-  {@const multiEntry = s.type === 'word_cloud' || s.type === 'open_text'}
+  {@const done = doneNow(s)}
+  {@const multiEntry = entryKind(s)}
   {#if done && editing !== s.id && !(multiEntry && remainingFor(s) > 0 && editing === s.id)}
     {@const st = stateOf(s) ?? 'sent'}
     {@const waiting = st === 'waiting'}
@@ -566,7 +636,7 @@
   {:else if s.type === 'quiz' && frame?.quiz?.revealed}
     <div class="confirm"><div class="tick lock" aria-hidden="true"><Icon name="timer" size={40} /></div><h2>{t('part.timeUp')}</h2><p class="waiting">{t('part.waitingNext')}</p></div>
   {:else}
-    {#key s.id + ':' + (s.round ?? 0)}
+    {#key s.id + ':' + (s.round ?? 0) + ':' + phaseOf(s)}
       <AnswerForm slide={s} lang={lang()} participant={store.get('pid:' + code) ?? ''} previous={previousAnswer(s)} remaining={multiEntry ? remainingFor(s) : undefined} onsubmit={(a) => respond(s, a)} />
     {/key}
   {/if}
@@ -597,13 +667,34 @@
       <span>{conn === 'open' ? t('conn.live') : conn === 'polling' ? t('conn.polling') : conn === 'connecting' ? t('conn.connecting') : t('conn.reconnecting')}</span>
       {#if queued.length}<span class="qcount" title={t('queue.waiting', { count: queued.length })}><Icon name="upload" size={14} />{queued.length}</span>{/if}
     </div>
+    <button class="tsize" type="button" aria-expanded={textOpen} aria-controls="tsize-panel" aria-label={t('part.textSize')} title={t('part.textSize')} onclick={() => (textOpen = !textOpen)}><Icon name="text" size={20} /></button>
   </header>
+  <div id="tsize-panel" class="tsize-panel" hidden={!textOpen} inert={showNick} onkeydown={(e) => e.key === 'Escape' && (textOpen = false)} role="presentation">
+    <ZoomControls
+      id="ptext"
+      zoom={textSize}
+      min={PHONE_STEPS[0]}
+      max={PHONE_STEPS[PHONE_STEPS.length - 1]}
+      label={t('part.textSize')}
+      inLabel={t('part.textLarger')}
+      outLabel={t('part.textSmaller')}
+      resetLabel={t('part.textReset')}
+      nowLabel={t('part.textSizeNow', { zoom: textSize })}
+      canReset={textSize !== ZOOM_DEFAULT}
+      onstep={(d) => setTextSize(stepZoom(PHONE_STEPS, textSize, d))}
+      onreset={() => setTextSize(ZOOM_DEFAULT)}
+    />
+  </div>
 
   {#if rehearsal}<RehearsalBanner mode={rehearsal} variant="phone" />{/if}
   {#if !online || retrying || (queueWaiting && queued.length)}
     <div class="banner" role="status" transition:fade>
       {!online ? t('part.offline') : queueWaiting && queued.length ? t('queue.waiting', { count: queued.length }) : t('part.retrying')}
     </div>
+  {/if}
+
+  {#if meter && progSet?.position !== 'bottom'}
+    <div class="pmeter top"><ProgressMeter progress={meter} design={progSet!.design} lang={lang()} announceKey={meterKey} /></div>
   {/if}
 
   {#if frame && settings?.qa_enabled && phase === 'ready' && (frame.active || qaOffline)}
@@ -680,7 +771,11 @@
       <div class="state">
         <div class="pulse-ring" aria-hidden="true"></div>
         <h1>{frame.title}</h1>
-        <p class="waiting">{t('part.waitingStart')}</p>
+        {#if schedule?.status === 'upcoming'}
+          <ScheduleCountdown {code} {headers} initial={schedule} />
+        {:else}
+          <p class="waiting">{t('part.waitingStart')}</p>
+        {/if}
         {#if mine.nickname && settings?.nicknames}<p class="muted">{t('part.youAre', { name: mine.nickname })}</p>{/if}
         {#if qaOffline}
           {#if qaLine}<p class="qaline">{t(qaLine.key, qaLine.params)}</p>{/if}
@@ -696,8 +791,10 @@
         {#if audienceSlides.length === 0 || doneCount === audienceSlides.length && audienceIndex >= audienceSlides.length}
           <div class="state"><div class="tick" aria-hidden="true"><Icon name="check" size={46} /></div><h1>{t('part.allDone')}</h1></div>
         {:else if curAudience}
-          <div class="progress" aria-hidden="true"><span style:width="{(doneCount / audienceSlides.length) * 100}%"></span></div>
-          <p class="qof">{t('part.questionOf', { n: audienceIndex + 1, total: audienceSlides.length })}</p>
+          {#if !progSet}
+            <div class="progress" aria-hidden="true"><span style:width="{(doneCount / audienceSlides.length) * 100}%"></span></div>
+            <p class="qof">{t('part.questionOf', { n: audienceIndex + 1, total: audienceSlides.length })}</p>
+          {/if}
           {#key curAudience.id}
             <h1 class="qtitle" in:fly={{ x: 30, duration: 300 }}>{curAudience.title}</h1>
             {#if curAudience.body}<p class="qbody">{curAudience.body}</p>{/if}
@@ -754,8 +851,12 @@
     {/if}
   </main>
 
+  {#if meter && progSet?.position === 'bottom'}
+    <div class="pmeter bottom"><ProgressMeter progress={meter} design={progSet.design} lang={lang()} announceKey={meterKey} /></div>
+  {/if}
+
   {#if phase === 'ready' && frame && !frame.active}
-    <p class="mydata"><button class="linkish" type="button" onclick={downloadMine}><Icon name="download" size={16} />{t('part.downloadMine')}</button></p>
+    <div class="mydata"><button class="linkish" type="button" onclick={() => downloadMine()}><Icon name="download" size={16} />{t('part.downloadMine')}</button> <MoreFormats small formats={extraFormats} onpick={(f) => downloadMine(f)} /></div>
     {#if exportError}<p class="mydata" role="alert">{exportError}</p>{/if}
   {/if}
 
@@ -803,7 +904,22 @@
 </div>
 
 <style>
-  .part { min-height: 100dvh; display: flex; flex-direction: column; background: var(--bg-gradient, var(--bg)); }
+  /* Text size and large screens: the root font size carries the device's
+     text size (--pz) and grows on wide viewports, so everything in rem
+     scales with it; zoomed-in browsers have a narrower CSS viewport and get
+     the phone layout back. Content width follows the viewport (clamped). */
+  :global(html.pview) { font-size: calc(100% * var(--pz, 1)); }
+  @media (min-width: 64em) { :global(html.pview) { font-size: calc(112.5% * var(--pz, 1)); } }
+  @media (min-width: 100em) { :global(html.pview) { font-size: calc(125% * var(--pz, 1)); } }
+  .part { min-height: 100dvh; display: flex; flex-direction: column; background: var(--bg-gradient, var(--bg)); --tap: 3.25rem; --pw: min(100%, 40rem); }
+  @media (min-width: 48em) { .part { --pw: min(100%, max(40rem, 70vw), 90rem); } }
+  .phead { flex-wrap: wrap; }
+  .phead .pinfo { flex: 1 1 9rem; }
+  .phead .conn { margin-inline-start: auto; }
+  .tsize { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; }
+  .tsize[aria-expanded='true'] { background: var(--primary-soft); border-color: var(--primary); }
+  .tsize-panel { width: var(--pw); margin: 0 auto 0.4rem; padding: 0.4rem 1rem; }
+  .tsize-panel[hidden] { display: none; }
   .pbody { flex: 1; }
   .phead { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; padding: max(0.7rem, env(safe-area-inset-top)) 1rem 0.6rem; }
   .pinfo { display: flex; align-items: center; gap: 0.6rem; min-width: 0; }
@@ -815,15 +931,24 @@
   .conn.open { color: var(--success); }
   .conn.reconnecting, .conn.polling { color: var(--danger); }
   .banner { margin: 0 1rem; padding: 0.6rem 0.9rem; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--danger) 14%, var(--surface)); color: var(--text); font-weight: 650; font-size: 0.9rem; }
-  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 0.3rem; margin: 0.4rem 1rem 0; padding: 0.3rem; background: var(--surface-2); border-radius: 999px; }
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 0.3rem; margin: 0.4rem auto 0; width: calc(var(--pw) - 2rem); padding: 0.3rem; background: var(--surface-2); border-radius: 999px; }
   .tabs button { display: flex; align-items: center; justify-content: center; gap: 0.4rem; min-height: 44px; border-radius: 999px; border: 0; background: none; color: var(--muted); font: inherit; font-weight: 700; cursor: pointer; }
   .tabs button[aria-selected='true'] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
   .badge { background: var(--primary); color: var(--on-primary); border-radius: 999px; padding: 0 0.45rem; font-size: 0.75rem; }
-  .pbody { width: min(620px, 100%); margin: 0 auto; padding: 1rem 1rem 2rem; }
+  .pbody { width: var(--pw); margin: 0 auto; padding: 1rem 1rem 2rem; container: pbody / inline-size; }
+  /* Wide: question and results side by side when results are on phones. */
+  @container pbody (min-width: 50rem) {
+    /* Rows: one per item on the left, the last (flexible) one takes the rest of the results' height. */
+    .slide:has(> .phone-results) { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); grid-template-rows: repeat(12, auto) 1fr; align-items: start; gap: 0 2rem; }
+    .slide:has(> .phone-results) > :not(.phone-results) { grid-column: 1; margin-block-end: 1rem; }
+    .slide > .phone-results { grid-column: 2; grid-row: 1 / -1; position: sticky; top: 1rem; }
+    .phone-chart { height: min(62dvh, 36rem); }
+  }
   .slide, .audience, .qa-section { display: grid; gap: 1rem; }
   .qaline { display: flex; align-items: center; gap: 0.4rem; margin: 0; font-weight: 650; color: var(--muted); }
   .qhead { display: flex; justify-content: space-between; gap: 0.8rem; align-items: flex-start; }
   .qtitle { font-size: clamp(1.45rem, 6vw, 2rem); margin: 0; overflow-wrap: anywhere; }
+  @container pbody (min-width: 50rem) { .qtitle { font-size: clamp(2rem, 3.2cqi, 2.6rem); } .qimg { max-height: 46vh; } }
   .qbody { margin: 0; color: var(--muted); font-size: 1.05rem; }
   .phone-chart { height: min(62dvh, 420px); display: flex; margin: 0.4rem 0 0.6rem; }
   .pre { white-space: pre-line; }
@@ -861,6 +986,8 @@
   .phone-results { background: var(--surface); border-radius: var(--radius); padding: 1rem; border: 1px solid var(--border); }
   .h-small { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
   .ask { display: grid; gap: 0.5rem; }
+  .pmeter { padding: 0.35rem 1rem 0.5rem; }
+  .pmeter.bottom { padding-bottom: max(0.6rem, env(safe-area-inset-bottom)); }
   .progress { height: 6px; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
   .progress span { display: block; height: 100%; background: var(--primary); transition: width 0.5s var(--ease); }
   .qof { margin: 0; font-weight: 700; color: var(--muted); font-size: 0.9rem; }

@@ -61,7 +61,7 @@ func (c *pdfCanvas) image(l *Logo, x, y, w, h float64) {
 // WritePDF renders the report as an A4 landscape PDF.
 func WritePDF(w io.Writer, rep *Report) error {
 	d := pdf.New(pdf.A4LandscapeW, pdf.A4LandscapeH)
-	d.Title = rep.Title + " – " + rep.L.Results
+	d.Title = rep.Title + " – " + rep.subtitle()
 	d.Author = "Plenum"
 	d.Lang = rep.Lang
 	d.Created = rep.Created

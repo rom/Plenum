@@ -262,4 +262,13 @@ var migrations = [][]string{
 	reportsMigration,
 	// LMS integration with LTI 1.3 (migration 14, see lti.go).
 	ltiMigration,
+	// Result sharing links (migration 15, see resultshares.go).
+	resultSharesMigration,
+	// Presenter-chosen join codes (quarantine holds) and QR join links
+	// (migration 16, see joincodes.go).
+	joinCodesMigration,
+	// Scheduled and recurring sessions (migration 17, see schedules.go).
+	schedulesMigration,
+	// Areas of quadrant brainstorming notes (migration 18, see results.go).
+	entryTagMigration,
 }

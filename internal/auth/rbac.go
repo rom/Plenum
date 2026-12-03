@@ -76,6 +76,12 @@ const (
 	// ActModerate: moderate the Q&A (approve, hide, reply, label, assign,
 	// merge, mark answered, follow-up list) without editing or presenting.
 	ActModerate
+	// ActShareResults: create and revoke result sharing links (aggregate
+	// results for people without an account). It needs the results
+	// permission of the caller's role and, on someone else's presentation,
+	// an editor or co-owner grant: viewers and moderators may look at
+	// results but not hand them to outsiders.
+	ActShareResults
 )
 
 // CanOnPresentation decides access for a user with role and id to a

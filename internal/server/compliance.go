@@ -565,6 +565,7 @@ func (s *Server) executeApproved(ctx context.Context, r *http.Request, req *stor
 		if err := s.store.DeleteResults(ctx, req.TargetID); err != nil {
 			return err
 		}
+		s.shares.drop(req.TargetID)
 		s.audit(ctx, r, "", "results.erase", "presentation", req.TargetID, "success", map[string]any{"request": req.ID})
 		return nil
 	}
@@ -596,6 +597,7 @@ func (s *Server) purgeRetention(ctx context.Context, now int64) {
 		return
 	}
 	s.log.Info("retention purge", "rows", n)
+	s.shares.drop("")
 	s.audit(ctx, nil, "", "retention.purge", "system", "", "ok", map[string]any{"rows": n})
 	// Drop cached sessions that are not running so purged answers do not
 	// linger in memory; they reload from the database.

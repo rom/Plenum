@@ -211,7 +211,7 @@ func TestTallyMatrixAndPins_Logic(t *testing.T) {
 	respondOK(t, s, pids[0], "mx", model.Answer{Positions: map[string]model.Point{"x": {X: 2, Y: 8}, "y": {X: 10, Y: 0}}})
 	respondOK(t, s, pids[1], "mx", model.Answer{Positions: map[string]model.Point{"x": {X: 3, Y: 9}}})
 	r := s.Snapshot().Results.Matrix
-	if !reflect.DeepEqual(r, []MatrixResult{{ID: "x", Label: "X", X: 2.5, Y: 8.5, Count: 2}, {ID: "y", Label: "Y", X: 10, Y: 0, Count: 1}}) {
+	if !reflect.DeepEqual(r, []MatrixResult{{ID: "x", Label: "X", X: 2.5, Y: 8.5, Count: 2, XQ1: 2.3, XQ3: 2.8, YQ1: 8.3, YQ3: 8.8}, {ID: "y", Label: "Y", X: 10, Y: 0, Count: 1, XQ1: 10, XQ3: 10}}) {
 		t.Fatalf("%+v", r)
 	}
 	goTo(t, s, "pn")

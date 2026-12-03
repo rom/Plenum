@@ -66,6 +66,11 @@ func (s *Store) CreatePresentation(ctx context.Context, p *model.Presentation, c
 	var err error
 	for attempt := 0; attempt < 20; attempt++ {
 		p.Code = NewCode(codeLen)
+		if s.codeHeld(ctx, p.Code) {
+			// Recently given up by another presentation (quarantine).
+			err = ErrCodeTaken
+			continue
+		}
 		_, err = s.exec(ctx, `INSERT INTO presentations (`+presCols+`) VALUES (?,?,?,?,?,?,?,?,?)`,
 			p.ID, p.OwnerID, p.Title, p.Code, doc, p.CreatedAt, p.UpdatedAt, b2i(p.Archived), p.Revision)
 		if err == nil {
@@ -183,12 +188,22 @@ func (s *Store) DeletePresentation(ctx context.Context, id string) error {
 	if err := s.deleteReportDefinitions(ctx, id); err != nil {
 		return err
 	}
+	if err := s.deleteResultShares(ctx, id); err != nil {
+		return err
+	}
+	if err := s.deleteJoinLink(ctx, id); err != nil {
+		return err
+	}
+	if err := s.deleteSchedule(ctx, id); err != nil {
+		return err
+	}
 	return affected(s.exec(ctx, `DELETE FROM presentations WHERE id=?`, id))
 }
 
 // DeleteResults removes all participant data of a presentation (responses,
 // text entries, Q&A, participants) and its session history — used for
-// "erase results" and GDPR.
+// "erase results" and GDPR. Frozen result sharing snapshots are copies of
+// that data and are erased in the same transaction.
 func (s *Store) DeleteResults(ctx context.Context, id string) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -199,6 +214,10 @@ func (s *Store) DeleteResults(ctx context.Context, id string) error {
 			tx.Rollback()
 			return err
 		}
+	}
+	if _, err := tx.ExecContext(ctx, s.d.rebind(eraseSnapshotsSQL+` AND presentation_id=?`), "", s.ms(), id); err != nil {
+		tx.Rollback()
+		return err
 	}
 	return tx.Commit()
 }

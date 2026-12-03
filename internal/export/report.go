@@ -116,11 +116,15 @@ type Report struct {
 	Date         string
 	Created      time.Time
 	Participants int
-	Lang         string
-	Colors       Colors
-	Logo         *Logo
-	Slides       []ReportSlide
-	Questions    []Block
+	// Subtitle replaces "Results" under the title (table and content
+	// exports); HideParticipants leaves out the participant count.
+	Subtitle         string
+	HideParticipants bool
+	Lang             string
+	Colors           Colors
+	Logo             *Logo
+	Slides           []ReportSlide
+	Questions        []Block
 	// Followup is the post-event follow-up list (owner, status, answer).
 	Followup []Block
 	L        Labels
@@ -239,10 +243,19 @@ func BuildReport(in ReportInput) *Report {
 			if r != nil {
 				rs.Respondents = r.Respondents
 				if r.Respondents > 0 {
-					if qb, ok := newTypeBlocks(sl, r, l, lang); ok {
+					if f, ok := registeredBlocks(sl.Type); ok {
+						rs.Blocks = f(sl, r, l, lang)
+					} else if eb, ok := exerciseBlocks(sl, r, l, lang); ok {
+						rs.Blocks = eb
+					} else if qb, ok := newTypeBlocks(sl, r, l, lang); ok {
 						rs.Blocks = qb
 					} else {
 						rs.Blocks = append(resultBlocks(sl, r, l), sliderBlocks(sl, r, lang)...)
+					}
+					rs.Blocks = append(rs.Blocks, positioningBlocks(sl, r, l, lang)...)
+					rs.Blocks = append(rs.Blocks, confidenceBlocks(r, lang)...)
+					if len(rs.Blocks) == 0 {
+						rs.Blocks = genericBlocks(r)
 					}
 					rs.Blocks = append(rs.Blocks, explanationBlock(sl, lang)...)
 				}

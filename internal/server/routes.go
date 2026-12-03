@@ -29,6 +29,8 @@ func (s *Server) routes() http.Handler {
 
 	// Participants: no login, ever.
 	mux.HandleFunc("POST /api/v1/join", s.handleJoin)
+	mux.HandleFunc("POST /api/v1/join/qr", s.handleJoinQR)
+	mux.HandleFunc("POST /api/v1/qr", s.handleQRImage)
 	mux.HandleFunc("GET /api/v1/live/{code}/stream", s.withParticipantSource(s.handleParticipantStream))
 	mux.HandleFunc("GET /api/v1/live/{code}/state", s.withParticipant(s.handleState))
 	mux.HandleFunc("GET /api/v1/live/{code}/me", s.withParticipant(s.handleMine))
@@ -43,12 +45,17 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/v1/access/{code}", s.handleParticipantAccess)
 	mux.HandleFunc("GET /api/v1/participant/sso/start", s.handleParticipantSSOStart)
 	mux.HandleFunc("GET /api/v1/live/{code}/export", s.withParticipant(s.handleParticipantExport))
+	mux.HandleFunc("GET /api/v1/live/{code}/schedule", s.withParticipant(s.handleParticipantSchedule))
+	// Reminder recipients' links (signed token, no cookie).
+	mux.HandleFunc("GET /api/v1/schedule/calendar.ics", s.handleRecipientCalendar)
+	mux.HandleFunc("POST /api/v1/schedule/unsubscribe", s.handleUnsubscribe)
 
 	// Phone remote control (signed remote link, no cookie).
 	mux.HandleFunc("GET /api/v1/remote", s.withRemote(s.handleRemoteState))
 	mux.HandleFunc("GET /api/v1/remote/stream", s.withRemoteStream(s.handleRemoteStream))
 	mux.HandleFunc("GET /api/v1/remote/ws", s.withRemoteStream(s.handleRemoteWS))
 	mux.HandleFunc("POST /api/v1/remote/control", s.withRemote(s.handleRemoteControl))
+	mux.HandleFunc("POST /api/v1/remote/projector", s.withRemote(s.handleRemoteProjector))
 	mux.HandleFunc("GET /api/v1/remote/slides", s.withRemote(s.handleRemoteSlides))
 	mux.HandleFunc("GET /api/v1/remote/followup", s.withRemote(s.handleRemoteFollowUpInfo))
 	mux.HandleFunc("POST /api/v1/remote/followup", s.withRemote(s.handleRemoteFollowUp))
@@ -78,6 +85,10 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/v1/lti/bind", s.withLTIContext(s.handleLTIBind))
 	mux.HandleFunc("POST /api/v1/lti/deeplink", s.withLTIContext(s.handleLTIDeepLink))
 	mux.HandleFunc("POST /api/v1/lti/handoff", s.withLTIContext(s.handleLTIHandoff))
+	// Result sharing links (token in the X-Share-Token header, no cookie).
+	mux.HandleFunc("GET /api/v1/shared/results", s.handleSharedResults)
+	mux.HandleFunc("GET /api/v1/shared/results/pdf", s.handleSharedResultsPDF)
+	mux.HandleFunc("GET /s/{token}", s.handleSharePage)
 
 	// Operator authentication.
 	mux.HandleFunc("POST /api/v1/auth/login", s.handleLogin)
@@ -132,7 +143,14 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/v1/presentations/{id}/remote", full(s.handleRemoteCreate))
 	mux.HandleFunc("DELETE /api/v1/presentations/{id}/remote", full(s.handleRemoteRevoke))
 	mux.HandleFunc("POST /api/v1/presentations/{id}/embed", full(s.handleEmbedCreate))
+	// Join code and QR join link (present access, see joincode.go).
+	mux.HandleFunc("GET /api/v1/presentations/{id}/join", full(s.handleJoinInfo))
+	mux.HandleFunc("PUT /api/v1/presentations/{id}/join/code", full(s.handleSetCode))
+	mux.HandleFunc("POST /api/v1/presentations/{id}/join/qr", full(s.handleRotateQR))
 	mux.HandleFunc("DELETE /api/v1/presentations/{id}/embed", full(s.handleEmbedRevoke))
+	mux.HandleFunc("GET /api/v1/presentations/{id}/result-links", full(s.handleListResultShares))
+	mux.HandleFunc("POST /api/v1/presentations/{id}/result-links", full(s.handleCreateResultShare))
+	mux.HandleFunc("DELETE /api/v1/presentations/{id}/result-links/{sid}", full(s.handleRevokeResultShare))
 	// Q&A moderation (moderate access: owner, editor, co-owner, moderator).
 	mux.HandleFunc("GET /api/v1/presentations/{id}/qa", full(s.handleQASnapshot))
 	mux.HandleFunc("POST /api/v1/presentations/{id}/qa", full(s.handleQAAction))
@@ -168,6 +186,18 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("DELETE /api/v1/presentations/{id}/reports/{rid}", full(s.handleDeleteReport))
 	mux.HandleFunc("POST /api/v1/presentations/{id}/reports/build", full(s.handleBuildReport))
 	mux.HandleFunc("GET /api/v1/presentations/{id}/reports/{rid}/download", full(s.handleDownloadReport))
+	// Scheduled and recurring sessions (schedule.go, scheduler.go).
+	mux.HandleFunc("GET /api/v1/presentations/{id}/schedule", full(s.handleGetSchedule))
+	mux.HandleFunc("PUT /api/v1/presentations/{id}/schedule", full(s.handlePutSchedule))
+	mux.HandleFunc("DELETE /api/v1/presentations/{id}/schedule", full(s.handleDeleteSchedule))
+	mux.HandleFunc("POST /api/v1/presentations/{id}/schedule/pause", full(s.handlePauseSchedule))
+	mux.HandleFunc("POST /api/v1/presentations/{id}/schedule/resume", full(s.handlePauseSchedule))
+	mux.HandleFunc("POST /api/v1/presentations/{id}/schedule/occurrences/{key}/skip", full(s.handleSkipOccurrence))
+	mux.HandleFunc("POST /api/v1/presentations/{id}/schedule/occurrences/{key}/restore", full(s.handleSkipOccurrence))
+	mux.HandleFunc("GET /api/v1/presentations/{id}/schedule/calendar.ics", full(s.handleScheduleICS))
+	mux.HandleFunc("GET /api/v1/presentations/{id}/schedule/recipients", full(s.handleListRecipients))
+	mux.HandleFunc("POST /api/v1/presentations/{id}/schedule/recipients", full(s.handleAddRecipients))
+	mux.HandleFunc("DELETE /api/v1/presentations/{id}/schedule/recipients/{rid}", full(s.handleDeleteRecipient))
 	mux.HandleFunc("POST /api/v1/presentations/{id}/sessions", full(s.handleNewRun))
 	mux.HandleFunc("PUT /api/v1/presentations/{id}/sessions/{sid}", full(s.handleUpdateRun))
 	mux.HandleFunc("PUT /api/v1/presentations/{id}/folder", full(s.handleMovePresentation))
@@ -311,12 +341,17 @@ func (s *Server) routes() http.Handler {
 // cached forever; every other path falls back to index.html so client side
 // routes (/j/123456, /present/...) work on reload.
 func (s *Server) handleStatic(w http.ResponseWriter, r *http.Request) {
+	name := strings.TrimPrefix(path.Clean("/"+r.URL.Path), "/")
+	if name == "q" {
+		// The QR join page carries its token in the fragment; never let
+		// the page's own requests or links tell anyone where it was.
+		w.Header().Set("Referrer-Policy", "no-referrer")
+	}
 	if s.web == nil {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		_, _ = w.Write([]byte("Plenum API is running. The web app was not built into this binary (run `make web`)."))
 		return
 	}
-	name := strings.TrimPrefix(path.Clean("/"+r.URL.Path), "/")
 	if name == "" {
 		name = "index.html"
 	}

@@ -234,7 +234,10 @@ auth:
 |---|---|---|---|
 | `broadcast_interval` | duration | `250ms` | 50 ms – 5 s. How often changed sessions push a new snapshot. |
 | `max_participants` | int | `10000` | ≥ 1, per presentation. Above the limit, joins get `503 full`. |
-| `code_length` | int | `6` | 4–12 digits. The first digit is never 0. |
+| `code_length` | int | `6` | 4–12 digits. The first digit is never 0. Length of *random* codes; presenters may choose [their own](USAGE.md#session-code-and-qr-only-joining) of 4–12 letters or digits. |
+| `custom_codes` | bool | `true` | Let people who may present a presentation choose its join code. `false`: only **Generate random code** (the API answers `403 custom_codes_disabled`). |
+| `reserved_codes` | []string | `[]` | ≤ 1000. Extra codes nobody may choose (for example your organisation's name or `HELPDESK`), on top of the built-in list (`ADMIN`, `LOGIN`, `JOIN`, `PLENUM`, `SUPPORT`, …). Compared case-insensitively, separators ignored. Does not affect existing codes. |
+| `code_quarantine` | duration | `24h` | 1 min – 30 days. After a presentation changes its code, the old code stays reserved for it this long: nobody else can take it (so latecomers cannot be caught by an impostor), and participants who joined with it can still reconnect. |
 | `heartbeat_interval` | duration | `20s` | > 0. A `ping` frame keeps proxies from closing idle streams. |
 | `persist_interval` | duration | `2s` | > 0. How often presenter state is saved. The answer write queue flushes every `min(persist_interval, 500ms)`. |
 | `durability` | string | `durable` | `durable` or `fast`. The answer receipt mode, see below. |
@@ -275,6 +278,33 @@ rehearsal:
   real_joiners: 50
   starts_per_hour: 30
 ```
+
+## `scheduler`
+
+[Scheduled and recurring sessions](USAGE.md#scheduled-and-recurring-sessions). Every node runs the scheduler, with no leader: starts are created with a unique key and opened and closed with conditional updates in the database, so any number of nodes and restarts open each start exactly once ([how](ARCHITECTURE.md#scheduled-sessions)).
+
+| Key | Type | Default | Validation / notes |
+|---|---|---|---|
+| `enabled` | bool | `true` | `false` stops this node's scheduler. Schedules can still be edited; with every node off, nothing opens or closes by itself and the schedule dialog says so. |
+| `interval` | duration | `15s` | 1s – 5m. How often the scheduler looks for starts, ends and reminders; a start opens up to this late (a save runs it at once). In a cluster, every node polls, so the load on the database is one small indexed query per node and interval. |
+| `catch_up` | string | `skip` | `skip` or `late`. What happens to a start that passed by more than `grace` while no node was running (or the schedule was paused): `skip` records it as *missed*; `late` opens the latest such start of each schedule if its answering window has not ended (older ones are missed). A schedule can override it. |
+| `grace` | duration | `5m` | 0 – 1h. How late a start may still open as normal. |
+| `catch_up_window` | duration | `24h` | 1m – 720h. How far back missed starts are looked for after downtime; starts further back are not created at all. |
+| `lookahead` | duration | `192h` (8 days) | 1h – 2160h. How far ahead starts are created in the database (so they can be listed, skipped and reminded of). Reminders set further ahead than this are sent when the start is created. |
+| `mails_per_minute` | int | `120` | 1 – 10000. Invitation, reminder and presenter e-mails per node and minute, queued (at most 5000 waiting) and handed to the normal mail outbox. Nothing is sent unless [`mail`](#mail) is configured. |
+
+```yaml
+scheduler:
+  enabled: true
+  interval: 15s
+  catch_up: skip
+  grace: 5m
+  catch_up_window: 24h
+  lookahead: 192h
+  mails_per_minute: 120
+```
+
+Time zones come from the operating system's database, with a copy built into the binary as a fallback, so schedules work on minimal container images without `/usr/share/zoneinfo`.
 
 ## `rate_limit`
 
@@ -344,7 +374,7 @@ counts per node: it bounds the sockets one client holds on that node.
 | `purge_interval` | duration | `1h` | > 0. How often the retention job and expired-session cleanup run. |
 | `data_region` | string | `EU` | Informational. Shown in `/api/v1/info` and the admin overview so users can see where data is stored. |
 | `min_group_size` | int | `5` | 1–1000. Analytics over time hide the breakdowns (shares, means, distributions, words, quiz figures) of sessions, rounds, cohorts and questions with fewer participants than this, to protect anonymity; only participation counts are shown. `1` switches the suppression off. |
-| `breakdown_min_group_size` | int | `5` | 2–1000. The organisation minimum group size of **Break down by…** tables (results page, presenter console, big screen, CSV/XLSX, reports and the API). Groups with fewer participants are merged into *Other (small groups)*, and that merged row is grown until it has at least this many participants, so it cannot be recovered as the total minus the visible groups (the rule is in [THREATMODEL](THREATMODEL.md#breakdowns-and-differencing-attacks)). A presentation may raise it with `settings.breakdown_min_group` but never lower it. It cannot be switched off. |
+| `breakdown_min_group_size` | int | `5` | 2–1000. The organisation minimum group size of **Break down by…** tables (results page, presenter console, big screen, CSV/XLSX, reports and the API). Groups with fewer participants are merged into *Other (small groups)*, and that merged row is grown until it has at least this many participants, so it cannot be recovered as the total minus the visible groups (the rule is in [THREATMODEL](THREATMODEL.md#breakdowns-and-differencing-attacks)). A presentation may raise it with `settings.breakdown_min_group` but never lower it. It cannot be switched off. The same minimum protects the per-person shifts of [before/after](USAGE.md#beforeafter-assessment) slides. |
 
 ## `media`
 
@@ -421,7 +451,7 @@ Linux only. On macOS everything is skipped, and `required` fails (see [SECURITY.
 
 ## `mail`
 
-Outgoing e-mail is optional. Without `host`, nothing is sent and the features that need e-mail are switched off: "Forgot password?" on the login page, invitations from the admin page, and notifications when a presentation is shared with you. Everything else works the same.
+Outgoing e-mail is optional. Without `host`, nothing is sent and the features that need e-mail are switched off: "Forgot password?" on the login page, invitations from the admin page, notifications when a presentation is shared with you, and invitations and reminders of [scheduled sessions](USAGE.md#scheduled-and-recurring-sessions) (schedules still open and close). Everything else works the same.
 
 | Key | Type | Default | Validation / notes |
 |---|---|---|---|
@@ -433,7 +463,7 @@ Outgoing e-mail is optional. Without `host`, nothing is sent and the features th
 | `security` | string | `starttls` | `starttls`: plain connection upgraded with STARTTLS, which is **required** (a server that does not offer it is refused, never silently downgraded). `tls`: implicit TLS from the first byte. `none`: unencrypted, only for a relay on the same host; with a `username` it is only accepted for `localhost`/`127.0.0.1`/`::1`. TLS certificates are always verified against the system trust store, with TLS 1.2 or newer. |
 | `timeout` | duration | `15s` | 1s–2m. Covers connecting and the whole SMTP conversation. Sending never blocks a request: e-mails are delivered in the background with up to 3 attempts. |
 
-E-mails are plain text with a simple HTML alternative, in the user's language (English, Swedish, Norwegian, Danish or Finnish). They contain no images, tracking pixels or remote resources; the only link points to `server.public_url`, so set that to the address people use. Delivery failures are logged with the recipient's domain only, never the address or the link.
+E-mails are plain text with a simple HTML alternative, in the user's language (English, Swedish, Norwegian, Danish or Finnish). They contain no images, tracking pixels or remote resources; links point only to `server.public_url`, so set that to the address people use. Delivery failures are logged with the recipient's domain only, never the address or the link.
 
 ## `sharing`
 

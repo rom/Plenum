@@ -40,21 +40,10 @@ func idempotencyKey(r *http.Request) (string, error) {
 	return vals[0], nil
 }
 
-var codeRe = regexp.MustCompile(`^[0-9]{4,12}$`)
-
-// normalizeCode accepts "123 456" or "123-456" as typed on a phone.
-func normalizeCode(c string) string {
-	c = strings.Map(func(r rune) rune {
-		if r == ' ' || r == '-' || r == ' ' {
-			return -1
-		}
-		return r
-	}, c)
-	if !codeRe.MatchString(c) {
-		return ""
-	}
-	return c
-}
+// normalizeCode accepts "123 456", "123-456" or "math 101" as typed on a
+// phone and returns the canonical code ("" when malformed); see
+// model.NormalizeJoinCode.
+func normalizeCode(c string) string { return model.NormalizeJoinCode(c) }
 
 // presByCode finds the (not archived) presentation of a join code.
 func (s *Server) presByCode(ctx context.Context, code string) (*model.Presentation, error) {
@@ -123,6 +112,13 @@ func (s *Server) withParticipantSource(h func(http.ResponseWriter, *http.Request
 			return
 		}
 		p, err := s.presByCode(r.Context(), r.PathValue("code"))
+		if errors.Is(err, store.ErrNotFound) {
+			tok := r.Header.Get(participantHeader)
+			if tok == "" {
+				tok = r.URL.Query().Get("t")
+			}
+			p, err = s.heldPres(r.Context(), r.PathValue("code"), tok)
+		}
 		if err != nil {
 			miss(err)
 			return
@@ -154,6 +150,13 @@ func (s *Server) withParticipantSource(h func(http.ResponseWriter, *http.Request
 // refills, so the code space cannot be swept and 404-vs-401 answers stop
 // being an oracle. Well-behaved participants never notice.
 func (s *Server) audienceSession(w http.ResponseWriter, r *http.Request, code string) (*live.Session, bool) {
+	return s.audienceSessionTok(w, r, code, "")
+}
+
+// audienceSessionTok is audienceSession for callers holding a participant
+// token: a code the presentation gave up recently (see joincode.go) still
+// finds its session when the token belongs to it.
+func (s *Server) audienceSessionTok(w http.ResponseWriter, r *http.Request, code, tok string) (*live.Session, bool) {
 	ip := s.clientIP(r)
 	if s.lim.codeMiss.Exhausted(ip) {
 		w.Header().Set("Retry-After", "30")
@@ -161,6 +164,11 @@ func (s *Server) audienceSession(w http.ResponseWriter, r *http.Request, code st
 		return nil, false
 	}
 	sess, err := s.sessionByCode(r.Context(), code)
+	if (errors.Is(err, store.ErrNotFound) || errors.Is(err, live.ErrNotFound)) && tok != "" {
+		if held, herr := s.heldSession(r.Context(), code, tok); !errors.Is(herr, live.ErrNotFound) {
+			sess, err = held, herr
+		}
+	}
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) || errors.Is(err, live.ErrNotFound) {
 			s.lim.codeMiss.Allow(ip)
@@ -208,6 +216,9 @@ type joinResponse struct {
 	// Rehearsal is set when the code belongs to a rehearsal or demo run:
 	// the phone says that answers are not kept.
 	Rehearsal live.Mode `json:"rehearsal,omitempty"`
+	// Schedule is the current or next scheduled start: before it the
+	// phone shows a countdown (answers open only when it starts).
+	Schedule *participantSchedule `json:"schedule,omitempty"`
 }
 
 func (s *Server) handleJoin(w http.ResponseWriter, r *http.Request) {
@@ -224,13 +235,18 @@ func (s *Server) handleJoin(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	sess, ok := s.audienceSession(w, r, in.Code)
+	sess, ok := s.audienceSessionTok(w, r, in.Code, in.Token)
 	if !ok {
 		return
 	}
 	pid := ""
 	if in.Token != "" {
 		pid, _ = s.verifyParticipant(in.Token, sess.ID())
+	}
+	// QR-only presentations: typing the code is not enough.
+	if !s.codeAdmits(r, sess.Presentation(), pid) {
+		s.codeRefused(w, r)
+		return
 	}
 	// LTI learners keep their LMS-derived token (and must have one when
 	// the presentation says participant_access "lti").
@@ -264,14 +280,18 @@ func (s *Server) handleJoin(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, joinResponse{
 		Token: signer.Sign(p.ID + ":" + pid), Participant: pid, Code: p.Code, Title: p.Title,
-		Settings: live.PublicSettingsOf(p.Settings), Mine: mine, Rehearsal: sess.Rehearsal(),
+		Settings: live.PublicSettingsOf(p.Settings), Mine: mine, Rehearsal: sess.Rehearsal(), Schedule: s.scheduleInfo(r, sess),
 	})
 }
 
 // withParticipant resolves code + token for participant actions.
 func (s *Server) withParticipant(h func(http.ResponseWriter, *http.Request, *live.Session, string)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		sess, ok := s.audienceSession(w, r, r.PathValue("code"))
+		tok := r.Header.Get(participantHeader)
+		if tok == "" && r.Method == http.MethodGet {
+			tok = r.URL.Query().Get("t")
+		}
+		sess, ok := s.audienceSessionTok(w, r, r.PathValue("code"), tok)
 		if !ok {
 			return
 		}

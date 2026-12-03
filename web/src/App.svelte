@@ -29,6 +29,9 @@
     embed: () => import('./views/Embed.svelte'),
     lti: () => import('./views/LtiLaunch.svelte'),
     presentfrom: () => import('./views/PresentFrom.svelte'),
+    sharedresults: () => import('./views/SharedResults.svelte'),
+    qrjoin: () => import('./views/QRJoin.svelte'),
+    unsubscribe: () => import('./views/Unsubscribe.svelte'),
   };
 
   let authChecked = $state(false);

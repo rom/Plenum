@@ -7,7 +7,10 @@
   import { formatDateTime } from '../lib/format';
   import Shell from '../components/Shell.svelte';
   import Icon from '../components/Icon.svelte';
+  import MoreFormats from '../components/MoreFormats.svelte';
+  import { extraFormats, type TableFormat } from '../lib/exportformats';
   import SessionInsights from '../components/SessionInsights.svelte';
+  import { occurrencePair } from '../lib/schedule';
   import {
     analyticsExportURL,
     arrows,
@@ -52,7 +55,10 @@
       const d = await api.get<AnalyticsOverview>(`/api/v1/presentations/${id}/analytics`);
       edits = Object.fromEntries(d.sessions.map((s) => [s.id, { label: s.label, cohort: s.cohort }]));
       const refs = new Set(refOptions(d.sessions, d.cohorts, () => '').map((o) => o.value));
-      if (!refs.has(a) || !refs.has(b)) {
+      // ?session=<id> (a scheduled occurrence): compare it with the one before.
+      const focus = !data ? occurrencePair(d.sessions, new URLSearchParams(location.search).get('session') ?? '') : null;
+      if (focus) [a, b] = focus;
+      else if (!refs.has(a) || !refs.has(b)) {
         const pair = defaultPair(d.sessions);
         [a, b] = pair ?? ['', ''];
       }
@@ -95,6 +101,14 @@
     score: t('analytics.metric.score'),
     correct: t('analytics.metric.correct'),
     count: t('analytics.metric.count'),
+    before_mean: t('analytics.metric.before_mean'),
+    after_mean: t('analytics.metric.after_mean'),
+    before_share: t('analytics.metric.before_share'),
+    after_share: t('analytics.metric.after_share'),
+    win_rate: t('analytics.metric.win_rate'),
+    x_mean: t('analytics.metric.x_mean'),
+    y_mean: t('analytics.metric.y_mean'),
+    confident: t('analytics.metric.confident'),
   });
   function figureName(v: Pick<Value, 'item' | 'metric'>): string {
     const m = metricNames()[v.metric] ?? v.metric;
@@ -237,6 +251,7 @@
           <div class="downloads" role="group" aria-label={t('results.downloads')}>
             <a class="btn" href={analyticsExportURL(id, 'csv', a, b)} download><Icon name="download" size={18} />{t('results.exportCSV')}</a>
             <a class="btn" href={analyticsExportURL(id, 'xlsx', a, b)} download><Icon name="download" size={18} />{t('results.exportXLSX')}</a>
+            <MoreFormats formats={extraFormats} href={(f) => analyticsExportURL(id, f as TableFormat, a, b)} />
           </div>
         </div>
         {#if cmpError}

@@ -217,7 +217,20 @@ Response `200`:
 }
 ```
 
-Archived presentations and unknown codes return `404`. For the 12-digit code of a [rehearsal or demo run](#rehearsal-and-demo-runs) the response also has `"rehearsal": "rehearsal"` (or `"demo"`); phones then show that answers are not kept.
+Archived presentations and unknown codes return `404`. `code` is normalised before the lookup: case-insensitive, spaces, dashes and dots ignored, full-width digits accepted (`biology-7` is `BIOLOGY7`). A code a presentation gave up less than `live.code_quarantine` ago still resumes a participant whose `token` belongs to that presentation (nobody new is admitted with it). For the 12-digit code of a [rehearsal or demo run](#rehearsal-and-demo-runs) the response also has `"rehearsal": "rehearsal"` (or `"demo"`); phones then show that answers are not kept.
+
+### QR-only join (`settings.join_qr_only`)
+
+QR-only presentations do not admit anyone by code alone: `POST /join`, `GET /access/{code}` and `GET /participant/sso/start` answer exactly like an unknown code (`404`, counted against the code-miss budget) unless the request carries a join pass cookie, a valid participant `token` for the presentation, or the exam-mode participant cookie.
+
+* The big screen's QR code encodes `<public_url>/q#<token>`: 16 characters of the pseudonym alphabet (80 bits), only its HMAC is stored. The token is in the fragment, so it is never sent in a request line, a log or a `Referer`; `/q` is served with `Referrer-Policy: no-referrer`.
+* `POST /api/v1/join/qr` `{"token": "…"}` → `200 {"code"}` and sets the join pass cookie `plenum_jqr_<presentation id>` (signed, HttpOnly, `SameSite=Lax`, `Path=/api/v1`, 12 hours). The page then joins with the code as usual. Unknown, rotated or malformed tokens → `404 not_found`, under the join rate limit and the code-miss budget.
+
+### `POST /api/v1/qr`
+
+`{"url": "…"}` → `{"qr": "data:image/svg+xml;base64,…"}`: the QR code of a join link of this server, `<public_url>/q#<token>` or `<public_url>/j/<CODE>` (anything else → `400 invalid`). The link travels in the body so it never lands in an access log. Used by the big screen, the presenter console and the phone remote for QR-only links.
+
+When the presentation has a [schedule](#scheduled-sessions) with a current or next start, the response also has `"schedule": {"status": "upcoming"|"open", "starts_at", "ends_at"?, "server_time"}` (Unix milliseconds); phones show a countdown before the start. `GET /api/v1/live/{code}/schedule` (participant token) returns `{"schedule": … | null}` to refresh it. Never set for rehearsal runs.
 
 ### Exam mode (`participant_access: sso`)
 
@@ -365,7 +378,7 @@ Response: `{ "votes": 12, "on": true }`. Idempotent. Only `visible` or `answered
 
 ### `GET /api/v1/qr/{code}` (also `/api/v1/qr/{code}.svg`)
 
-An SVG QR code for `<public_url>/j/<code>`: black on white with a quiet zone, which scans best on projectors. Cached for one day.
+An SVG QR code for `<public_url>/j/<code>`: black on white with a quiet zone, which scans best on projectors. Cached for one day. QR-only links are rendered with [`POST /api/v1/qr`](#post-apiv1qr) instead, so their token never appears in a URL.
 
 `GET /api/v1/qr/{code}.png` returns the same code as a PNG, for tools that cannot insert SVG (the Google Slides add-on).
 
@@ -430,6 +443,7 @@ For networks whose proxies buffer or cut SSE, every stream also exists as a WebS
 * When `active` is false but Q&A is offered outside the session (within the opening hours, or a published follow-up list), `questions` is sent too.
 * Use `server_time` together with `quiz.deadline` (or `timer.deadline`) to show a countdown that does not depend on the phone's clock.
 * `rehearsal` (`"rehearsal"` or `"demo"`) is set in a [rehearsal or demo run](#rehearsal-and-demo-runs).
+* `progress` (`{current, total, counted}`) is sent in presenter pace while the session runs and the [progress meter](#settings) (`settings.progress.enabled`) is on. `total` counts the visible (not hidden) slides that the meter counts: questions only (every interactive type, quizzes included) or all slides (`settings.progress.count`). `current` is the 1-based number of the current slide among them; when the current slide is not counted (a content slide between questions, or a hidden slide reached with `goto`), it is the number of counted slides before it and `counted` is false. Only these numbers are sent, nothing about hidden slides. Self-paced phones compute their progress from `slides` and their own answers, so `progress` is not sent in audience pace. Rehearsal runs, team quizzes, drawn catalogue questions and follow-ups inserted during the session are counted like any other slide.
 
 ### `PresenterFrame` (`type: "presenter"`)
 
@@ -453,7 +467,8 @@ Sent on the presenter stream (presenter console and big screen):
   "merge_words": true, "unmerged_words": ["…"],
   "team_sizes": { "<team id>": 12 }
   "timer": { "...TimerView": "" },
-  "hidden_slides": [2, 5]
+  "hidden_slides": [2, 5],
+  "progress": { "current": 3, "total": 8, "counted": true }
 }
 ```
 
@@ -461,6 +476,7 @@ Sent on the presenter stream (presenter console and big screen):
 * `hidden_slides` lists the indexes of hidden slides, so consoles can dim them and disable *previous*/*next* when only hidden slides remain.
 * `state` also carries the timer fields `timer_slide`, `timer_running`, `timer_deadline`, `timer_remaining` and `timer_expired`; `timer` is the ready-to-display view.
 * `results` are always included. The big screen decides whether to show them using `state.results_visible`.
+* `join` (`{qr_only?, url?}`) says how people join: for QR-only presentations `qr_only: true` and `url` is the QR join link to show instead of the code. `state.join_qr` is true while the full-screen join QR is shown on the big screen.
 * `questions` include `pending` and `hidden` items for moderation, with all replies (with `visibility`, `author_id`, `author_name`), `labels` (label ids), `assignee` (user id), `followup` and `merged` (the merged originals: `{id, body, nickname?, status, votes, created_at, merged_at, replies?}`). `labels` lists the presentation's labels as `LabelView` `{id, name, color, bg, fg}`. The big screen receives the participant projection instead.
 * `reactions` count the reactions received since the previous frame, for the floating animation.
 * `online` is the number of connected participant streams. `participants` is everyone who has joined.
@@ -532,7 +548,7 @@ The *Permission* column refers to [RBAC](SECURITY.md#rbac). For per-presentation
 
 | Method & path | Permission | Description |
 |---|---|---|
-| `GET /api/v1/presentations[?scope=all\|shared][&folder=][&tag=][&q=]` | `presentation.read.own` | Summaries of your presentations. `scope=all` needs `presentation.read.any`. `scope=shared` lists presentations other people shared with you; those items also carry `access` (`viewer`, `moderator`, `editor`, `co-owner`), `owner_email` and `owner_name`. Optional filters: `folder` (one of your folder IDs, or `none` for unfiled), `tag` (normalised like stored tags; invalid → `400`), `q` (title, join code or tag substring). |
+| `GET /api/v1/presentations[?scope=all\|shared][&folder=][&tag=][&q=]` | `presentation.read.own` | Summaries of your presentations. `scope=all` needs `presentation.read.any`. `scope=shared` lists presentations other people shared with you; those items also carry `access` (`viewer`, `moderator`, `editor`, `co-owner`), `owner_email` and `owner_name`. Scheduled presentations carry `next: {starts_at, ends_at?, status: "upcoming"|"open"}` with the current or next start. Optional filters: `folder` (one of your folder IDs, or `none` for unfiled), `tag` (normalised like stored tags; invalid → `400`), `q` (title, join code or tag substring). |
 | `POST /api/v1/presentations` | `presentation.create` | `{title?, language?, template?}` → `201 Presentation`. Without a template, creates one starter multiple-choice question. |
 | `POST /api/v1/presentations/import[?format=md]` | `presentation.create` | Body: a presentation document as JSON, YAML or [Plenum Markdown](USAGE.md#markdown) (≤ 2 MiB). Markdown is selected by `Content-Type: text/markdown` (or `text/x-markdown`) or `?format=md`; it must be UTF-8 (a BOM is fine). → `201` |
 | `GET /api/v1/presentations/{id}` | read | `Presentation` |
@@ -540,7 +556,7 @@ The *Permission* column refers to [RBAC](SECURITY.md#rbac). For per-presentation
 | `PATCH /api/v1/presentations/{id}` | write | A slide-level patch against a base revision; merges with other people's edits. → `200 {presentation, conflicts:[]}` or `409 conflict`. See [collaborative editing](#collaborative-editing). |
 | `DELETE /api/v1/presentations/{id}` | delete | Deletes the presentation, all its results and its access list. `204`; with soft delete `200 {status:"trashed", purge_at}`; `409 legal_hold` (see [Compliance](#compliance)) |
 | `POST /api/v1/presentations/{id}/duplicate` | `presentation.create` + read | `201` with a "Copy of …" title and a new code |
-| `GET /api/v1/presentations/{id}/document[?format=json\|md]` | read | Download as YAML (default), JSON or Markdown (`format=md` or `markdown`, `text/markdown; charset=utf-8`). All three round-trip through import. |
+| `GET /api/v1/presentations/{id}/document[?format=json\|md\|pdf\|pptx\|docx\|rtf\|svg\|jpg]` | read | Download as YAML (default), JSON or Markdown (`format=md` or `markdown`, `text/markdown; charset=utf-8`). All three round-trip through import. The other formats are the slides' content (titles, text, options with correct answers, data charts, speaker notes) as a [document or pictures](#document-and-picture-formats); they cannot be imported. |
 | `GET /api/v1/templates` | logged in | `[{id, presentation}]`: the built-in templates from `examples/presentations` |
 | `GET /api/v1/gallery`, `POST /api/v1/presentations/{id}/publish`, … | | Organisation templates: see [template gallery](#organisation-template-gallery) |
 | `GET /api/v1/catalogue`, `POST /api/v1/presentations/{id}/catalogue`, … | | Reusable questions, slides, quiz sets and templates: see [content catalogue](#content-catalogue) |
@@ -705,7 +721,7 @@ Reusable questions, slides, quiz sets and templates with scopes, versions and re
 | `POST /api/v1/catalogue/{cid}/status` | `{action, version?, note?}`. `action`: `submit` (draft → review) and `withdraw` (review → draft) need manage rights; `approve` (review → approved) and `reject` (review → draft, `note` required, ≤ 500 characters) need review rights; `retire` (any → retired) needs either. Only the latest version moves (`version` defaults to it; another value answers `409 status`, as does a status that changed meanwhile). Every change is audited as `catalogue.<action>`; approvals and rejections record whether the reviewer is the owner or author (`own`). → `CatalogueItem` |
 | `GET /api/v1/catalogue/{cid}/stats[?index=]` | Aggregated statistics of slide `index` (default 0) over the presentations that used the item (newest 200): `{stats:{uses, responses, correct_share?, avg_time_ms?, discrimination?, upper_share?, lower_share?, options:[{id, label, count, share, correct?, upper}], flags, suppressed?, min_responses}, index, slides:[title]}`. `flags`: `small_sample` (< 30 answers), `too_easy` (> 90 % correct), `too_hard` (< 30 %), `ambiguous` (the top 27 % prefer a wrong option), `low_discrimination` (< 0.2). With fewer answers than `privacy.min_group_size` only counts are returned (`suppressed`). No individual answers or names. |
 | `POST /api/v1/catalogue/{cid}/use` | Template items: `201 Presentation`, a new presentation of yours from the usable version, with provenance on every slide. `409 not_template` for other kinds. |
-| `GET /api/v1/catalogue/export?ids=a,b[&format=json]` | 1–500 items you can see, as a `plenum-catalogue` file (YAML by default) with the version you read. Audited. |
+| `GET /api/v1/catalogue/export?ids=a,b[&format=json\|pdf\|docx\|rtf\|svg\|jpg]` | 1–500 items you can see, as a `plenum-catalogue` file (YAML by default) with the version you read, or their slides as a [document or pictures](#document-and-picture-formats). Audited (with `format` for documents). |
 | `POST /api/v1/catalogue/starter` | Adds the starter content (the questions and quiz sets of the built-in examples) as approved organisation items tagged `starter`, skipping items already there (same kind, language and title). Needs organisation publish and review rights (`403` otherwise). → `{added}`. Audited as `catalogue.starter`. |
 | `POST /api/v1/catalogue/import[?format=csv][&scope=][&unit=][&language=]` | Body (≤ 2 MiB): a catalogue file, a presentation document (one item per slide) or, with `format=csv`, a question CSV with the extra columns `tags`, `difficulty` (1–5 or easy/medium/hard in the five languages), `topic` and `objective`. Items are created as drafts in `scope` (default `personal`; publish rights needed, else `403`). ≤ 500 items. → `{created:[CatalogueItem], errors:[{row, message}], warnings}`. Audited. |
 | `POST /api/v1/presentations/{id}/catalogue` | Read access to the presentation for a personal item, share access for the unit and organisation scopes (as for publishing to the gallery). Save to the catalogue: `{kind, slide_ids, title?, description?, language?, category?, topic?, objective?, difficulty?, tags?, scope?, unit_id?, submit?}` → `201 CatalogueItem`; or `{item_id, slide_ids, submit?}` → `200`: new content for an item you manage. `question` takes one interactive slide, `slide` one slide, `quiz` 1–50 quiz slides, `template` the whole presentation. Skip logic, hidden flags and provenance are dropped. |
@@ -809,10 +825,22 @@ curl -b cj -H "X-CSRF-Token: $CSRF" --data-binary @deck.pptx \
 | `GET /api/v1/presentations/{id}/live/stream` | present | SSE stream of `PresenterFrame` |
 | `POST /api/v1/presentations/{id}/live` | present | Send a `Control`. Returns the new `PresenterFrame`. |
 | `GET /api/v1/presentations/{id}/live/ws` | present | WebSocket stream of `PresenterFrame` |
-| `POST /api/v1/presentations/{id}/projector` | present | Big screen display: `{"enabled": bool?, "scale": 80–160?}` (omitted fields keep their value; at least one is required). Saved in `settings.projector_mode` / `settings.projector_scale`, audited as `live.projector`. Returns the new `PresenterFrame`. |
+| `POST /api/v1/presentations/{id}/projector` | present | Big screen display: `{"enabled": bool?, "scale": 50–300?}` (projector mode and zoom in percent; omitted fields keep their value; at least one is required). Saved in `settings.projector_mode` / `settings.projector_scale`, audited as `live.projector`. Returns the new `PresenterFrame`. |
 | `POST /api/v1/presentations/{id}/remote` | present | Create a phone remote link. `201` with `{"url", "token", "expires_at" (ms), "qr" (data: URI of an SVG QR code)}`, `Cache-Control: no-store`. Audited. |
 | `DELETE /api/v1/presentations/{id}/remote` | present | Revoke every remote link of the presentation. `204`. Audited. |
 | `POST /api/v1/presentations/{id}/live/followup` | write **and** present | [Ask a follow-up](#ask-a-follow-up): insert a question after a slide and optionally show it. |
+| `GET /api/v1/presentations/{id}/join` | present | How people join: `{code, code_url, qr_only, qr_rotate, qr_url?, custom_codes, code_length}` (`qr_url` only for QR-only presentations; `Cache-Control: no-store`) |
+| `PUT /api/v1/presentations/{id}/join/code` | present | [Change the session code](#session-codes): `{"code": "BIOLOGY7"}` or `{"random": true}`. Returns the join info. |
+| `POST /api/v1/presentations/{id}/join/qr` | present | Rotate the QR join link: the old link stops admitting new people at once. Returns the join info. Audited as `presentation.join_link_rotate`. |
+
+### Session codes
+
+`PUT /api/v1/presentations/{id}/join/code` sets the presentation's join code (people who may present: owner, co-owner, editor, presenter roles).
+
+* A chosen code is 4–12 characters A–Z and 0–9 after normalisation (case-insensitive; spaces, dashes and dots are dropped; any other character → `400 invalid`). Reserved words (built in, plus `live.reserved_codes`) and offensive words → `400 invalid` with `field: "code"`. With `live.custom_codes: false` only `{"random": true}` is accepted (`403 custom_codes_disabled`).
+* Codes are unique across the server, including codes given up less than `live.code_quarantine` ago (default 24 h): `409 code_taken` with `"suggestions": ["BIOLOGY72", …]` (up to five free codes). Two presentations racing for the same code cannot both get it.
+* The old code stops admitting new participants at once; connected participants are unaffected, and people who joined before can still resume with it until the quarantine ends. Across a cluster every node finds the presentation by its new code at once and by the old one through the quarantine table.
+* Rate limit: 10 changes a minute per user (`429 rate_limited`). Every change and every refused attempt is audited as `presentation.code_change` (`old`, `new`, `random`, or `reason: invalid|taken`).
 
 ### Ask a follow-up
 
@@ -863,7 +891,8 @@ Editors with the presentation open receive the change as a normal saved revision
 | `goto` | `index` | Jump to slide `index` (0-based) |
 | `show_results` / `hide_results` | – | Toggle result visibility on the big screen (and on phones when `results_on_phones`) |
 | `lock` / `unlock` | – | Stop or allow voting on the current slide |
-| `reveal` | – | Quiz, or a number or slider slide with a `correct_value`: show the correct answer and results (guesses then close) |
+| `reveal` | – | Quiz, or a number or slider slide with a `correct_value`: show the correct answer and results (guesses then close). On a prediction slide: the same as `phase` with `reflect` |
+| `phase` | `status` | Prediction: `predict` or `reflect` (reveal the actual answer, close predictions, open reflections); before/after: `before` or `after`. Other values or slides: `400`. Allowed for phone remotes |
 | `video_play` / `video_pause` | – | Play or pause the current slide's video on the big screens (`400 bad_action` without a video or when not started) |
 | `video_restart` | – | Jump back to the start of the video |
 | `video_seek` | `position` (seconds, 0–86400) | Jump to a position |
@@ -872,6 +901,7 @@ Editors with the presentation open receive the change as a normal saved revision
 | `timer_pause` | – | Pause a running timer (`400 bad_action` when it is not running) |
 | `timer_add` | – | Add 30 s (capped at 30 min). After it ran out, reopens voting for 30 s. |
 | `timer_stop` | – | Cancel the countdown and reset it to the full duration. Voting stays as it is. |
+| `show_join_qr` / `hide_join_qr` | – | Show or hide the full-screen join QR code on the big screens (also from the phone remote) |
 | `reset` | `target?` (slide ID) | Start a new round for the slide (current slide by default). Old answers are kept in the database but excluded from results and export. |
 | `reset_all` | – | New round for every slide |
 | `entry_status` | `target` (entry ID), `status` (`visible`/`hidden`/`pending`) | Moderate an open-text or word-cloud entry |
@@ -924,7 +954,7 @@ Send the token in the `X-Remote-Token` header. It carries no ambient credentials
 | `GET /api/v1/remote/slides` | The slides in order without content, `[{index, id, type, title, hidden?}]`, for mapping PowerPoint slides to Plenum slides (`Cache-Control: no-store`) |
 | `GET /api/v1/remote/followup` | `{"allowed": bool}`: whether the link may [ask a follow-up](#ask-a-follow-up) (the presenter behind it may edit the presentation as well as present it; re-checked on every request). |
 | `POST /api/v1/remote/followup` | The same body and answer as `POST /presentations/{id}/live/followup`. `403 forbidden` (audited as `remote.denied`) when the presenter may not edit the presentation. Audited with `"via": "remote"`. |
-| `POST /api/v1/remote/control` | A `Control`, limited to `start`, `stop`, `next`, `prev`, `goto`, `show_results`, `hide_results`, `lock`, `unlock`, `reveal`, `restart_timer` and `question_status` with `visible`, `hidden` or `answered`. Other actions: `403 forbidden` (audited as `remote.denied`). Every action is audited as `live.<action>` with `"via": "remote"`. |
+| `POST /api/v1/remote/control` | A `Control`, limited to `start`, `stop`, `next`, `prev`, `goto`, `show_results`, `hide_results`, `lock`, `unlock`, `reveal`, `phase`, `restart_timer` and `question_status` with `visible`, `hidden` or `answered`. Other actions: `403 forbidden` (audited as `remote.denied`). Every action is audited as `live.<action>` with `"via": "remote"`. |
 
 ### Embed links
 
@@ -960,7 +990,7 @@ A run is a private, unsaved copy of a presentation with a simulated audience (se
 | `GET /api/v1/rehearsals/{rid}/live` | The run's `PresenterFrame` (with `rehearsal`). |
 | `GET /api/v1/rehearsals/{rid}/live/stream`, `…/live/ws` | The same as SSE or WebSocket. |
 | `POST /api/v1/rehearsals/{rid}/live` | A `Control`, as for `/presentations/{id}/live`; applied to the copy. Not audited per command. |
-| `POST /api/v1/rehearsals/{rid}/projector` | `{enabled?, scale?}`: projector mode and text size of the copy (the real presentation is not changed). |
+| `POST /api/v1/rehearsals/{rid}/projector` | `{enabled?, scale?}`: projector mode and zoom (50–300) of the copy (the real presentation is not changed). |
 | `POST /api/v1/rehearsals/{rid}/qa` | Q&A moderation as for `/presentations/{id}/qa`, except `assign` (`400 bad_action`). |
 | `POST /api/v1/rehearsals/{rid}/sim` | `{paused?: bool, speed?: 0.5…8}`: pause, resume or speed up the simulated audience. Returns the frame. |
 | `DELETE /api/v1/rehearsals/{rid}` | Ends the run and discards everything. `200 {mode, seconds, synthetic, real_participants, stats: {joined, answers, changed, questions, upvotes, reactions, refused}, slides: [{index, id, title, type, seconds, responses, interactions}], busiest: [slide id…]}`; the summary is not stored. Audited as `rehearsal.end` (duration and counts only). A run that reaches `rehearsal.max_duration` ends by itself, audited as `rehearsal.end` with `"reason": "expired"` by `system`. |
@@ -968,6 +998,70 @@ A run is a private, unsaved copy of a presentation with a simulated audience (se
 | `PUT /api/v1/admin/rehearsal/settings` | `users.manage`, CSRF. `{demo_enabled: bool}`. Audited as `rehearsal.settings`. |
 
 Phones join a run with its code through the normal [participant API](#participant-api) when `allow_join` was set; their answers go to the run only. Participant data exports (`/api/v1/live/{code}/export`) answer `404 rehearsal` for a run. In a cluster, requests for `/api/v1/rehearsals/{rid}` and for a run's join code are forwarded to the node that holds the run (the owner of the presentation's lease).
+
+### Scheduled sessions
+
+Timed and recurring starts (see [USAGE.md](USAGE.md#scheduled-and-recurring-sessions) and [ARCHITECTURE.md](ARCHITECTURE.md#scheduled-sessions)). A presentation has at most one schedule. Reading needs *read*; every change needs *present* (others get `404`, viewers get `can_edit: false`). Writes need CSRF. Times in responses are Unix milliseconds; local times in the definition are `YYYY-MM-DDTHH:MM` in `timezone`.
+
+**Definition** (`PUT` body, ≤ 8 KiB):
+
+```json
+{
+  "timezone": "Europe/Stockholm",
+  "start": { "kind": "absolute", "at": "2027-01-11T09:00" },
+  "recurrence": { "freq": "weekly", "interval": 1, "weekdays": ["MO", "WE"], "count": 20 },
+  "duration_minutes": 60,
+  "auto_start": false,
+  "reminder_minutes": 30,
+  "catch_up": "late",
+  "label": "Check-in"
+}
+```
+
+| Field | Rules |
+|---|---|
+| `timezone` | Required IANA name (`UTC`, `Europe/Oslo`…); `Local` and unknown names are refused. |
+| `start.kind` | `absolute` with `at`, or `relative` with `anchor`, `offset_minutes` and (for the last two anchors) `presentation`. |
+| `start.anchor` | `saved`: `offset_minutes` (0–527 040) after saving, rounded up to the minute and stored as an absolute start. `occurrence`: `offset_minutes` (±10 080) after every start of `presentation`'s schedule, which must be absolute. `session_end`: `offset_minutes` (0–10 080) after the next session of `presentation` ends, once per saved version. The caller must be allowed to present `presentation`, which must be another presentation. Relative anchors other than `saved` cannot repeat or have `end_at`. |
+| `recurrence` | `freq` `daily`, `weekly` or `monthly`; `interval` 1–99; `weekdays` (`MO`…`SU`, weekly only; default the start's weekday); `count` 1–1000 **or** `until` (`YYYY-MM-DD`, inclusive). Monthly starts on a day a month lacks are skipped. Times in a daylight-saving gap move forward by the gap; ambiguous times use the first one (RFC 5545). |
+| `duration_minutes` / `end_at` | At most one. Answering closes this long (1–10 080 min) after each start, or at `end_at` (a single absolute start only; after the start). Without either, a start stays open until the presenter ends the session. |
+| `auto_start` | Presenter-paced presentations start their first slide at the start (self-paced ones always open). |
+| `reminder_minutes` | 0–10 080: e-mail recipients this long before each start. |
+| `catch_up` | `skip` or `late`; empty uses `scheduler.catch_up`. |
+| `label` | ≤ 80 characters, put before the date in each start's session label. |
+
+A single absolute start more than a minute in the past and a recurrence with no future start are refused (`400 validation` with `field`).
+
+**Response** (`GET`, `PUT`, `DELETE`, pause, resume, skip, restore):
+
+```json
+{
+  "schedule": { "id": "…", "version": 3, "paused": false, "updated_at": 1767900000000, "spec": { … } },
+  "occurrences": [ { "key": 1768118400000, "starts_at": 1768118400000, "ends_at": 1768122000000,
+                     "status": "closed", "session_id": "…", "opened_at": …, "closed_at": … },
+                   { "key": 1768291200000, "starts_at": 1768291200000, "status": "scheduled", "planned": true } ],
+  "recipients": 12, "mail": true, "can_edit": true,
+  "catch_up_default": "skip", "scheduler_enabled": true, "server_time": 1767900000000
+}
+```
+
+`schedule` is `null` without a schedule. `occurrences` holds the latest past starts and the next ones; `planned` ones are expanded from the rule and not stored yet. Statuses: `scheduled`, `opening`, `open`, `closed`, `skipped`, `missed`. `session_id` is the start's [session](#analytics-over-time) (equal to the occurrence id). `key` identifies a start within the schedule: the nominal start time for absolute schedules, the parent's key for `occurrence` anchors.
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /api/v1/presentations/{id}/schedule` | read | The response above. |
+| `PUT /api/v1/presentations/{id}/schedule` | present | Creates or replaces the definition. Each save is a new `version`: planned starts of earlier versions are deleted, starts that opened are kept. Audited as `schedule.save` (version, kind, anchor, repeats, time zone). |
+| `DELETE /api/v1/presentations/{id}/schedule` | present | Removes the schedule, its planned starts and its recipients; sessions that ran stay. Audited as `schedule.delete`. |
+| `POST /api/v1/presentations/{id}/schedule/pause`, `…/resume` | present | Nothing opens while paused. Audited as `schedule.pause` / `schedule.resume`. |
+| `POST /api/v1/presentations/{id}/schedule/occurrences/{key}/skip`, `…/restore` | present | Skips a planned start (stored or not yet stored) or restores a skipped future one. `404` for an unknown key, `409 status` for a start that already opened or passed. Audited as `schedule.skip` / `schedule.restore`. |
+| `GET /api/v1/presentations/{id}/schedule/calendar.ics[?occurrence={key}]` | read | `text/calendar` for the series (the stored and planned starts) or one start; skipped and missed starts are `STATUS:CANCELLED`. |
+| `GET /api/v1/presentations/{id}/schedule/recipients` | present | `{recipients: [{id, email, lang, created_at, invited_at?}], mail, max}`. |
+| `POST /api/v1/presentations/{id}/schedule/recipients` | present | `{emails: [1–100 addresses], lang?}`. Addresses are checked and lower-cased; duplicates are ignored. New ones get an invitation when e-mail is configured (invitations are rate-limited per user; addresses over the limit are added without one). `409 limit` above 500 per schedule. Returns the list. Audited as `schedule.recipients_add` with the count only. |
+| `DELETE /api/v1/presentations/{id}/schedule/recipients/{rid}` | present | Removes one address. Audited as `schedule.recipient_remove` without the address. |
+| `GET /api/v1/schedule/calendar.ics?t=…` | none | The calendar link in recipients' e-mails (an HMAC-signed recipient id). `404` for removed recipients or a bad token; rate-limited per address; `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex`. |
+| `POST /api/v1/schedule/unsubscribe` | none (same origin) | `{token}` from the `/unsubscribe#t=…` link: deletes the recipient. `200 {unsubscribed: true}`, `404` for an unknown or used link, `403 csrf` from another origin, `429` when rate-limited. Audited as `schedule.unsubscribe` without the address. |
+
+The scheduler itself records `schedule.open`, `schedule.close` (reason `window_end`, `session_end` or `next_occurrence`) and `schedule.missed` in the audit log, with the actor `scheduler`.
 
 ---
 
@@ -1033,7 +1127,7 @@ Moderation endpoints for the presentation owner, co-owners, editors and the **mo
 | `POST /api/v1/presentations/{id}/qa` | A moderation command (below) → `{id, frame}`: `id` is the new reply or label, `frame` the updated `PresenterFrame`. Body ≤ 32 KiB. Audited as `qa.<action>`. |
 | `GET /api/v1/presentations/{id}/qa/assignees` | People questions can be assigned to: the owner and everyone with a direct grant that allows moderation, plus current assignees and yourself: `[{id, name, email}]`. |
 | `GET /api/v1/presentations/{id}/qa/followup` | The follow-up list: `{items: [FollowupItem], statuses: ["open","in_progress","answered","wont_answer"]}`. Hidden and merged questions are left out. |
-| `GET /api/v1/presentations/{id}/qa/followup/export/{csv,xlsx}` | The follow-up list as a file (columns: question, votes, labels, owner, status, moderation, answer, merged, asked). Audited as `qa.followup.export`. |
+| `GET /api/v1/presentations/{id}/qa/followup/export/{csv,xlsx,pdf,docx,rtf,svg,jpg}` | The follow-up list as a file (columns: question, votes, labels, owner, status, moderation, answer, merged, asked). Audited as `qa.followup.export`. |
 
 Commands (`action` plus the fields shown):
 
@@ -1085,6 +1179,7 @@ curl -b cj -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' \
 | `GET /api/v1/presentations/{id}/results/export/pdf` | results | Results report as PDF (A4 landscape) |
 | `GET /api/v1/presentations/{id}/results/export/pptx` | results | Results report as PowerPoint (16:9) |
 | `GET /api/v1/presentations/{id}/results/export/md` | results | Results report as Markdown (`text/markdown`) |
+| `GET /api/v1/presentations/{id}/results/export/{docx\|rtf\|svg\|jpg}` | results | Results report as Word, RTF, SVG or JPEG (see [Document and picture formats](#document-and-picture-formats)) |
 
 Additional sheets appear when they apply: *Paths* (audience pace with skip logic: the slide numbers each participant visited, slides on the path, how many were answered, whether the last one was answered) and *Teams* plus *Team members* (team play: rank, members, total, average and score per team; team and quiz points per participant).
 | `GET /api/v1/presentations/{id}/results` | results | `{presentation, slides:[{slide, results}], questions, participants}`. Content slides are included with their `data_chart` (and `results: null`). |
@@ -1103,6 +1198,38 @@ Exports have these properties:
 
 The PDF, PowerPoint and Markdown **reports** contain a title page (title, date, participant count, theme colours and the logo when it is an uploaded PNG or JPEG; remote logos are never fetched) and a page per slide with results: bars for choice, quiz, points, ranking and scale slides, a histogram and statistics for number slides, the word cloud, themes and the newest visible answers for open text, matrix and pin plots, form field summaries, data charts of content slides, the leaderboard, and the top Q&A questions by votes. They are pseudonymous: no participant IDs, tokens, e-mail answers or Q&A author names, and hidden or pending answers are left out. Sizes are bounded: at most 200 slides, 30 bars, 60 words, 15 answers (280 characters each), 20 questions and 500 pins are drawn ("+ n more" marks the rest). PDF text uses the standard Helvetica fonts (Windows-1252: English and the Nordic languages); characters outside that set, such as emoji, print as `?`. PowerPoint and Markdown keep all characters. In Markdown, user text is escaped so it cannot create links, images, HTML or table cells, and URLs and e-mail addresses are defanged (`https[:]//`, `www[.]`, `[at]`). Labels follow the presentation language.
 
+### Document and picture formats
+
+Every export can also be downloaded as a document or as pictures, rendered on the server from the same report pages as the PDF.
+
+| `format` | Content type | File |
+|---|---|---|
+| `pdf` | `application/pdf` | A4 landscape; tables longer than a page continue on the next pages |
+| `pptx` | `application/vnd.openxmlformats-officedocument.presentationml.presentation` | 16:9 slides (results, report builder, presentation content) |
+| `md` | `text/markdown; charset=utf-8` | Results and report builder |
+| `docx` | `application/vnd.openxmlformats-officedocument.wordprocessingml.document` | A4 portrait Word document: headings, tables, bullet lists, charts as PNG pictures each followed by a table of their figures |
+| `rtf` | `application/rtf` | The same content as `docx` in Rich Text Format (7-bit, `\uN?` escapes, `\pngblip` pictures) |
+| `svg` | `image/svg+xml` | One 960 × 540 picture per page; sent with `Content-Security-Policy: default-src 'none'; img-src data:; style-src 'unsafe-inline'; sandbox` |
+| `jpg` | `image/jpeg` | One 1920 × 1080 picture per page |
+
+* **Pictures:** one per page (a slide, a Q&A or follow-up list, a table page); the title page is left out. One page is sent as the picture itself (`name.svg`); several are sent as `application/zip` named `name-svg.zip` with entries `01-slide-title.svg`, `02-…` (ASCII, at most 40 characters of the title). At most 60 pages; the rest is left out.
+* **Tables** (CSV/XLSX exports in another format): each sheet becomes a page titled by the sheet name with its first row as the header; at most 2000 rows and 12 columns per sheet ("+ n more" marks the rest).
+* **Endpoints and formats:**
+
+| Endpoint | Formats |
+|---|---|
+| `results/export/{format}` | `csv`, `xlsx`, `pdf`, `pptx`, `md`, `docx`, `rtf`, `svg`, `jpg` |
+| `reports/build`, `reports/{rid}/download` (`spec.format`) | `pdf`, `pptx`, `md`, `xlsx`, `csv`, `docx`, `rtf`, `svg`, `jpg` |
+| `analytics/export/{format}`, `breakdown/export/{format}`, `insights/export/{format}`, `qa/followup/export/{format}`, `admin/usage/export/{format}` | `csv`, `xlsx`, `pdf`, `docx`, `rtf`, `svg`, `jpg` |
+| `GET /api/v1/presentations/{id}/document?format=` | `yaml` (default), `json`, `md`, and the slides' content as `pdf`, `pptx`, `docx`, `rtf`, `svg`, `jpg` |
+| `GET /api/v1/catalogue/export?ids=&format=` | `yaml` (default), `json`, and the items' slides as `pdf`, `docx`, `rtf`, `svg`, `jpg` |
+| `GET /api/v1/live/{code}/export?format=` (participant) | `json` (default), and the same answers as `pdf`, `docx`, `rtf`, `svg`, `jpg` |
+
+* Not available in other formats: `account/export` and `admin/users/{id}/export` (machine-readable ZIP), `admin/audit/export` (signed archive), integration packages.
+* Authorisation, rate limits and audit entries are those of the endpoint's original formats, with `format` in the audit details. Unknown formats are `404` (`400` in a report spec).
+* At most `max(1, CPUs / 2)` documents are rendered at once; a request waits up to 10 s for a slot, then gets `503 busy` with `Retry-After: 5`.
+* All user text is escaped for the target format (XML escaping for DOCX and SVG, `\` `{` `}` escapes and Unicode escapes for RTF); control characters are dropped. Documents contain no fields, macros, links, scripts or external references; the logo is embedded only when it is an uploaded PNG or JPEG.
+
 ### Analytics over time
 
 A **session** is one run of a presentation (see [USAGE](USAGE.md#analytics-over-time)). Answers are not tagged with a session: an answer belongs to the latest session that started at or before it (the first session also takes anything older). A session's result for a question is its **latest round** in that session; `round:<id>:<k>` selects the k-th round (1-based) of every question that was reset within the session. A **cohort** is the union of the sessions carrying the same cohort label.
@@ -1112,7 +1239,7 @@ A **session** is one run of a presentation (see [USAGE](USAGE.md#analytics-over-
 | `GET /api/v1/presentations/{id}/analytics` | results | `{presentation, min_group, sessions:[SessionSummary], cohorts:[{label, sessions, participants, suppressed}], questions:[{slide_id, number, title, type}], can_edit, can_present}` |
 | `GET /api/v1/presentations/{id}/analytics/compare?a=<ref>&b=<ref>` | results | Side by side: `{a: Group, b: Group, questions:[{slide_id, number, title, type, a: Question, b: Question, rows:[Row]}]}` |
 | `GET /api/v1/presentations/{id}/analytics/trend?slide=<id>&by=session\|cohort` | results | One question across all sessions (default) or cohorts, oldest first: `{slide_id, by, min_group, points:[{group: Group, values:[Value]}]}` |
-| `GET /api/v1/presentations/{id}/analytics/export/{csv\|xlsx}?a=<ref>&b=<ref>` | results | The comparison as CSV or Excel with the sheets *Groups*, *Comparison* (#, question, type, item, metric, A, B, delta B − A), *Sessions* and *Trend* (every figure of every question, one column per session, at most the 200 latest). Formula-safe like all exports; audited (`analytics.export`). |
+| `GET /api/v1/presentations/{id}/analytics/export/{csv\|xlsx\|pdf\|docx\|rtf\|svg\|jpg}?a=<ref>&b=<ref>` | results | The comparison as CSV or Excel (or a [document or pictures](#document-and-picture-formats)) with the sheets *Groups*, *Comparison* (#, question, type, item, metric, A, B, delta B − A), *Sessions* and *Trend* (every figure of every question, one column per session, at most the 200 latest). Formula-safe like all exports; audited (`analytics.export`). |
 | `POST /api/v1/presentations/{id}/sessions` | present | **Start new session:** `{label?, cohort?}`. Resets all results (they stay in the history, as with *reset all*), closes the current session and opens a new one. `201` with the session; `409 limit` beyond 1000 sessions. Audited (`analytics.session_start`). |
 | `PUT /api/v1/presentations/{id}/sessions/{sid}` | write | `{label?, cohort?}` (each ≤ 80 characters, cleaned like other text). `200` with the session; an id of another presentation is `404`. Audited (`analytics.session_update`). |
 
@@ -1134,7 +1261,7 @@ References (`ref`): `session:<id>`, `round:<id>:<k>` (1 ≤ k ≤ 1000) or `coho
 |---|---|---|
 | `GET /api/v1/presentations/{id}/breakdown/options` | results | `{sources:[Q], targets:[Q + {kind, statements?}], sessions:[{id, seq, label, started_at}], min_group, org_min_group, can_edit, can_present}`. Sources are multiple choice without multi-select, and yes/no. Targets are choice questions (multiple and image choice, yes/no, choice and true/false quizzes; `kind: "choice"`) and scale, slider, number and NPS (`kind: "scale"`, with `statements` for multi-statement scales). |
 | `GET /api/v1/presentations/{id}/breakdown?source=&target=[&statement=][&session=]` | results | A **Breakdown** of the latest session (or `session`). `400` for malformed ids, `404 no_session` before any answers, `404` for an unknown session, `422 unsupported` for a source or target of the wrong type or the same question twice. |
-| `GET /api/v1/presentations/{id}/breakdown/export/{csv\|xlsx}?…` | results | The same table as CSV or Excel (one sheet), formula-safe. Audited (`results.export`, `kind: breakdown`). |
+| `GET /api/v1/presentations/{id}/breakdown/export/{csv\|xlsx\|pdf\|docx\|rtf\|svg\|jpg}?…` | results | The same table as CSV or Excel (one sheet), formula-safe, or as a [document or picture](#document-and-picture-formats). Audited (`results.export`, `kind: breakdown`). |
 | `POST /api/v1/presentations/{id}/live/breakdown` | present | `{source, target, statement?}` (≤ 1 KiB): shows a snapshot of the latest session's breakdown on the big screen (and embeds) over the current slide, as `overlay` in the presenter frame, until it is hidden or the slide changes. `413 too_large` above 256 KiB. Not persisted. Audited (`live.breakdown_show`). |
 | `DELETE /api/v1/presentations/{id}/live/breakdown` | present | Hides it. Audited (`live.breakdown_hide`). |
 
@@ -1147,7 +1274,7 @@ References (`ref`): `session:<id>`, `round:<id>:<k>` (1 ≤ k ≤ 1000) or `coho
 | Method & path | Permission | Description |
 |---|---|---|
 | `GET /api/v1/presentations/{id}/insights[?session=]` | results | `{session_id, session_label, min_group, participants, joined, questions:[QuestionQuality], bucket_ms, timeline:[{at, joins, answers}], qa: QAStats}` for the latest session or `session`. |
-| `GET /api/v1/presentations/{id}/insights/export/{csv\|xlsx}[?session=]` | results | The sheets *Question quality*, *Timeline* and *Q&A*. Audited (`analytics.export`, `kind: insights`). |
+| `GET /api/v1/presentations/{id}/insights/export/{csv\|xlsx\|pdf\|docx\|rtf\|svg\|jpg}[?session=]` | results | The sheets *Question quality*, *Timeline* and *Q&A*. Audited (`analytics.export`, `kind: insights`). |
 
 * **QuestionQuality:** `{slide_id, number, title, type, respondents, response_rate, retention, drop_off, median_seconds?, difficulty?, discrimination?}`. Rates are percentages of the session's answering participants (`participants`); `retention` is relative to the first question; `drop_off` is in percentage points against the previous question. `median_seconds` runs from the first answer to the question in a round to each participant's final answer. `difficulty` is the share of fully correct quiz answers; `discrimination` the corrected point-biserial correlation with the score on the other quiz questions (needs two quiz questions). The optional figures are omitted for fewer than `privacy.min_group_size` respondents.
 * **Timeline:** joins (participants created) and answers per bucket of `bucket_ms` (1 minute to 1 week, at most 120 buckets).
@@ -1164,9 +1291,29 @@ References (`ref`): `session:<id>`, `round:<id>:<k>` (1 ≤ k ≤ 1000) or `coho
 | `DELETE /api/v1/presentations/{id}/reports/{rid}` | write | `204`. Audited (`report.delete`). |
 | `GET /api/v1/presentations/{id}/reports/{rid}/download` | results | Builds the saved report from the current data. |
 
-* **ReportSpec:** `{format: pdf|pptx|xlsx|csv|md, sections:[summary|questions|breakdowns|quiz|qa|themes|insights|ai], sessions:["current" or session ids] (≤ 10, default current), breakdowns:[{source, target, statement?}] (≤ 10), data_tables}`. Unknown sections, formats or sessions and unsupported breakdowns are `400`. `ai` is skipped when AI is disabled or the presentation opted out; it falls back to the built-in summary like the AI panel.
+* **ReportSpec:** `{format: pdf|pptx|docx|rtf|xlsx|csv|md|svg|jpg, sections:[summary|questions|breakdowns|quiz|qa|themes|insights|ai], sessions:["current" or session ids] (≤ 10, default current), breakdowns:[{source, target, statement?}] (≤ 10), data_tables}`. Unknown sections, formats or sessions and unsupported breakdowns are `400`. `ai` is skipped when AI is disabled or the presentation opted out; it falls back to the built-in summary like the AI panel.
 * **SavedReport:** `{id, name, created_by, created_at, updated_at, spec}`. Names are cleaned single lines of at most 120 characters.
 * PDF, PowerPoint and Markdown are built from the presentation's theme colours and logo; with `data_tables` every chart is followed by a table of its figures. The PDF sets `/Lang` and shows its title, but it is not a tagged PDF. XLSX and CSV contain the aggregate sheets only (no Responses or Text answers sheets with pseudonyms).
+
+### Result sharing links
+
+Read-only links to approved aggregate results for people without an account (see [USAGE.md](USAGE.md#sharing-results)). They are separate from embed links (the live big screen) and from sharing with colleagues. The permission `share_results` (in `GET …/permissions` → `actions`) is held by the owner, co-owners, editors, and accounts with `results.read.any` (analysts, admins); viewers and moderators do not have it and get `404` like any presentation they cannot reach.
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /api/v1/presentations/{id}/result-links` | share_results | `{links:[ResultLink], embed_enabled, max_expiry_days, max_leaderboard, min_group}`, newest first, including revoked and expired links for 90 days. |
+| `POST /api/v1/presentations/{id}/result-links` | share_results, CSRF | Body: **ShareInput** (≤ 8 KiB). → `201 {link: ResultLink, url, token}` with `Cache-Control: no-store`. The token is returned **only here**; the server keeps its SHA-256. At most 50 active links per presentation (`409 limit`); a frozen snapshot over 4 MiB is `413 too_large`; an unknown session is `404`. Audited (`result_share.create`, with mode, sessions and sections). |
+| `DELETE /api/v1/presentations/{id}/result-links/{sid}` | share_results, CSRF | Revokes at once and drops the snapshot. `204`; audited (`result_share.revoke`). |
+| `GET /api/v1/shared/results` | token | The recipients' document. Token in the `X-Share-Token` header (never in the query string). → **SharedResults**. The first view is audited (`result_share.first_view`, actor `result-link`); every view updates `last_viewed_at` and `view_count`. |
+| `GET /api/v1/shared/results/pdf` | token | The same document as a PDF (the report builder's PDF writer with data tables), `Content-Disposition: attachment`. |
+| `GET /s/{token}` | token | The recipients' page (the web app). Sent with `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex`, `Cache-Control: no-store`; the path is written as `/s/[redacted]` in the access log. |
+
+* **ShareInput:** `{label (1–120 chars), mode: live|frozen, expires_in_days (0 = never, ≤ 365), sessions: ["latest" and/or session ids] (1–10), questions, open_text, qa, leaderboard: hidden|top|anonymous, leaderboard_size (1–10, required unless hidden), breakdowns: [{source, target}] (≤ 10, same rules as the report builder), show_code, embed}`. At least one of `questions`, `open_text`, `qa`, a leaderboard or a breakdown is required (`400`). The leaderboard is shown only for `latest`. `embed` is ignored unless `integrations.embed.enabled`.
+* **ResultLink:** `{id, presentation_id, label, mode, spec, state: active|revoked|expired|erased, created_by, created_by_name, created_at, expires_at?, revoked_at?, revoked_by?, erased_at?, first_viewed_at?, last_viewed_at?, view_count}`.
+* **SharedResults:** `{mode, created_at, expires_at?, embed, code?, join_url?, theme, font?, primary_color?, accent_color?, doc}` where `doc` is `{title, lang?, generated_at, min_group, sections:[{session, participants, slides:[{number?, type?, kind: question|leaderboard|chart|breakdown, title, respondents?, show_count?, suppressed?, blocks:[Block]}], qa?:[{body, votes, answered?, replies?}]}]}` and a Block is a report block (`bars`, `columns`, `words`, `list`, `plot`, `table`, `stats`). The label, presentation id, creator and session ids are not included. `code` and `join_url` only with `show_code`.
+* **Errors of the token endpoints:** `404 share_invalid` (malformed or unknown token, or a token of a deleted presentation), `410 share_revoked`, `410 share_expired`, `410 share_erased` (a frozen snapshot whose results were erased), `410 share_unavailable` (the presentation is archived, or its creator is disabled, deleted or no longer has `share_results`), `429 rate_limited` (60 views a minute per address, burst 20, when rate limiting is on).
+* **Framing:** the page's `frame-ancestors` is the embed policy (`integrations.frame_ancestors`) only for links created with `embed` while embedding is enabled; otherwise the server's normal `frame-ancestors` (default `'none'`), and the page refuses to render inside a frame.
+* **Live links** are rebuilt at most every 5 seconds per link (an in-memory cache, dropped on revoke and erasure). In a cluster the token endpoints of a live link are served by the node that holds the presentation's live lease.
 
 ---
 
@@ -1291,7 +1438,7 @@ curl -H "Authorization: Bearer $T" -H 'Content-Type: application/scim+json' -X P
 | Method & path | Permission | Description |
 |---|---|---|
 | `GET /api/v1/admin/usage?from=YYYY-MM-DD&to=YYYY-MM-DD&interval=day\|week\|month[&unit=]` | `users.manage` or `users.manage.unit` | `{from, to, interval, periods, units:[{id, name}], rows:[{unit_id, unit, period, sessions, participants, presenters}], totals:[…per period]}`. Defaults: the last year by month; at most 731 days (`400` otherwise). Sessions are runs started in the range, attributed to the owner's unit; participants are joins per presentation by UTC day; presenters are distinct session owners. Unit admins see only their units (an out-of-scope `unit` is `404`); global admins also see owners without a unit (`unit_id: ""`). Periods are UTC dates, ISO weeks (`2026-W07`) or months. |
-| `GET /api/v1/admin/usage/export/{csv\|xlsx}?…` | same | The same figures as CSV or Excel. Audited (`admin.usage_export` with the range and scope). |
+| `GET /api/v1/admin/usage/export/{csv\|xlsx\|pdf\|docx\|rtf\|svg\|jpg}?…` | same | The same figures as CSV or Excel, or as a [document or pictures](#document-and-picture-formats). Audited (`admin.usage_export` with the range and scope). |
 
 ### Units, groups and unit admins
 
@@ -1327,7 +1474,7 @@ Data exports, retention overrides, legal holds, the trash, four-eyes approvals a
 |---|---|---|
 | `GET /api/v1/account/export` | logged in | ZIP with your own data: `manifest.json`, `profile.json`, `sessions.json`, `presentations/<id>.json`, `grants.json`, `folders.json`, `media.json` (+ `media/…`), `audit.json`, `summary.md`, `summary.html`. Other people appear only as IDs and roles. `413 too_large` above `dsar.max_bytes`; `429` above `dsar.per_user_per_hour` (per requesting account). Audited as `dsar.export`. |
 | `GET /api/v1/admin/users/{id}/export` | `users.manage` | The same ZIP for any account (also a trashed or disabled one). Audited as `dsar.export` on the subject with `self: false`. |
-| `GET /api/v1/live/{code}/export` | participant token | JSON (`plenum-participant-export-v1`) with the caller's nickname, answers, text entries, Q&A questions and upvoted question IDs in this presentation. 6 per minute per IP. Works while the join code opens the presentation. |
+| `GET /api/v1/live/{code}/export` | participant token | JSON (`plenum-participant-export-v1`) with the caller's nickname, answers, text entries, Q&A questions and upvoted question IDs in this presentation. 6 per minute per IP. Works while the join code opens the presentation. `?format=pdf|docx|rtf|svg|jpg` returns the same answers, responses and questions as tables in a [document or pictures](#document-and-picture-formats) (same limit; `404` for other formats). |
 
 ### Retention
 
@@ -1416,16 +1563,30 @@ Also `revision` (bumped by every save) and `collab` (per-part change stamps); se
 | `language` | string | `en` (default), `sv`, `nb`, `da`, `fi` |
 | `teams` | `TeamSettings` | optional quiz team play (below) |
 | `projector_mode` | bool | big screen uses the high-contrast projector variant of the theme |
-| `projector_scale` | int | big screen text size in percent, 80–160, default 100 |
+| `projector_scale` | int | big screen zoom in percent, 50–300, default 100 (the console offers 50, 67, 80, 90, 100, 110, 125, 150, 175, 200, 250 and 300) |
 | `ai_opt_out` | bool | never send this presentation's answers to the AI assistant (the AI endpoints return the built-in result with reason `opted_out`) |
 | `durable_answers` | bool | Binding vote: receipts say *saved* only after the database commit, even when the server runs `live.durability: fast`. Always on in exam mode |
 | `participant_access` | string | `open` (default, stored as empty), `sso` (exam mode: participants sign in, see [USAGE.md](USAGE.md#exam-mode-participant-sign-in)) or `lti` (only learners launched from a course in a learning platform, see [INTEGRATIONS.md](INTEGRATIONS.md#lms-lti-13)); `lti` drops `access_domains` and `access_groups` |
 | `access_domains` | []string | `sso` only: allowed e-mail domains, ≤ 20, lower-cased; cleared for `open` |
 | `access_groups` | []string | `sso` only: allowed IdP group claim values, ≤ 20 of ≤ 200 characters; cleared for `open` |
+| `join_qr_only` | bool | [QR-only joining](#qr-only-join-settingsjoin_qr_only): the screen shows a QR join link instead of the code, and the code alone admits nobody |
+| `join_qr_rotate` | bool | QR-only: a new QR join link for every new session (`POST /presentations/{id}/sessions`) |
 | `draw` | `Draw` | optional random questions from the [catalogue](#content-catalogue) for every session: `{enabled, source?, tags?, difficulty?, quiz_only?, count}`. `source` is a quiz set item id (draw from its questions); without it, question items matching all `tags` (≤ 5) and `difficulty` (0 = any). `count` 1–50, default 5. Drawn slides get the ids `dr_<item>_<index>` |
 | `shuffle_questions` | bool | self-paced: each participant sees the questions in their own order (content slides stay in place). The web app ignores it when any slide has skip logic |
+| `progress` | `ProgressSettings` | optional progress meter on participant screens (below) |
 
-`PublicSettings` (sent to participants) is the subset `theme, font, background, frame, layout, logo, primary_color, accent_color, pace, results_on_phones, qa_enabled, qa_opens_at, qa_closes_at, qa_publish_followup, language, nicknames, reactions`, plus `teams` when team play is enabled.
+`PublicSettings` (sent to participants) is the subset `theme, font, background, frame, layout, logo, primary_color, accent_color, pace, results_on_phones, qa_enabled, qa_opens_at, qa_closes_at, qa_publish_followup, language, nicknames, reactions`, plus `teams` when team play is enabled and `progress` when the progress meter is on.
+
+`ProgressSettings`: `{enabled, design, count, position, on_screen?, hide_countdown?}`. Unknown values are refused with `400 validation` (field `settings.progress.*`), also while the meter is off.
+
+| Field | Rules |
+|---|---|
+| `enabled` | the meter is shown on phones (default off). A switched-off configuration is kept |
+| `design` | `bar` (default, thin bar), `steps` (one segment per question), `numbers` ("Question 3 of 8"), `percent`, `dots`, `ring`, `road` (milestones along a road), `gauge` (fuel-style gauge). Steps and dots draw a bar above 20 items, milestones a road with one marker above 12 |
+| `count` | `interactive` (default: questions only) or `all` (every visible slide). Self-paced surveys always count questions |
+| `position` | `top` (default) or `bottom` on phones |
+| `on_screen` | also show the meter on the big screen (bottom centre, presenter pace) |
+| `hide_countdown` | hide the meter while a quiz countdown runs |
 
 `TeamSettings`: `{enabled, assign, scoring, teams: [{id, name, color}]}`.
 
@@ -1445,7 +1606,7 @@ Teams lock when the quiz starts: a quiz slide is open in a running session, or a
 | Field | Applies to | Rules |
 |---|---|---|
 | `id` | all | `[A-Za-z0-9_-]{1,32}`, generated if empty, unique |
-| `type` | all | `multiple_choice`, `image_choice`, `yes_no`, `word_cloud`, `open_text`, `fill_blanks`, `scale`, `nps`, `ranking`, `points`, `number`, `slider`, `matrix`, `categorize`, `pin`, `form`, `quiz`, `leaderboard`, `qa`, `content` |
+| `type` | all | `multiple_choice`, `image_choice`, `yes_no`, `word_cloud`, `open_text`, `fill_blanks`, `scale`, `nps`, `ranking`, `points`, `number`, `slider`, `matrix`, `categorize`, `pin`, `form`, `quadrant_notes`, `prediction`, `before_after`, `best_worst`, `pairwise`, `quiz`, `leaderboard`, `qa`, `content` |
 | `title` | all | required for interactive types, ≤ 300 characters |
 | `body` | all | ≤ 4000 characters, multi-line |
 | `image` | all | media ref |
@@ -1473,6 +1634,14 @@ Teams lock when the quiz starts: a quiz slide is open in a running session, or a
 | `min_value`, `max_value`, `step`, `unit`, `min_label`, `max_label`, `correct_value`, `tolerance` | slider | as for number; `correct_value` is the hidden target; `tolerance` 0..range (default 5 % of the range, only kept with a slider) |
 | `video` | any | `{kind, src, host?, title?, captions?, captions_lang?, on_phones?}`, see below |
 | `x_label`, `y_label`, `quadrants` | matrix | axis labels; `quadrants` is empty or exactly 4 labels: top left, top right, bottom left, bottom right |
+| `preset`, `x_min_label`, `x_max_label`, `y_min_label`, `y_max_label`, `steps` | matrix (two-axis positioning) | `preset`: empty (custom) or one of `effort_impact`, `likelihood_consequence`, `urgency_importance`, `interest_influence`, `confidence_impact`, `readiness_criticality`, `feasibility_desirability`, `knowledge_confidence`, `value_risk`, `detection_impact`; empty axis names and end labels are filled from the preset in the presentation's language. End labels ≤ 300 characters. `steps` 0 (continuous) or 2–11. Items with an `image` need `alt` |
+| `preset`, `categories`, `max_entries`, `max_length` | quadrant_notes | `preset` empty, `swot`, `start_stop` or `four_ls`; exactly 4 `categories` (`{id, label}`; filled from the preset when empty, ids `a1`–`a4`); notes per person 1–20 (default 5), note length 1–280 (default 140) |
+| `format`, `options`, `correct`, `min_value`, `max_value`, `step`, `unit`, `correct_value`, `tolerance`, `explanation`, `max_entries`, `max_length` | prediction | `format` `choice` (2–30 options, exactly one `correct`) or `number` (as for a slider, `correct_value` required); `explanation` ≤ 1000; reflections per person 1–3 (default 1), length 1–1000 (default 280) |
+| `format`, `scale_min`, `scale_max`, `min_label`, `max_label`, `options`, `correct` | before_after | `format` `scale` (as for scale, default 1–5), `confidence` (1–5 with confidence end labels) or `choice` (2–30 options, at most one `correct`) |
+| `options`, `set_size`, `rounds`, `min_label`, `max_label` | best_worst | 3–20 items; `set_size` 3–min(items, 8) (default: all items up to 6, else 4); `rounds` 1–15 (default ⌈2 × items / set_size⌉, 1 when every round shows all items); `max_label` / `min_label` name *best* and *worst* (defaults in the presentation's language). Items with an `image` need `alt` |
+| `options`, `rounds` | pairwise | 3–20 items; `rounds` 1–min(pairs, 40) (default min(pairs, 10)). Items with an `image` need `alt` |
+| `confidence` | quiz (choice, `true_false`), multiple choice, image choice, yes/no | ask for an optional 1–4 confidence rating with the answer |
+| `options[].match_image`, `options[].match_alt` | quiz `match` | a picture as the right-hand side of a pair (`match_alt` ≤ 300 characters required with it); `match` may then be empty |
 | `max_pins` | pin | 1–10 (default 1); the pin image is `image` (optional: without one, participants pin on a blank grid) |
 | `merge_words` | bool | word cloud: merge similar words by default (the presenter can toggle it live) |
 | `fields` | form | 1–30 `FormField`s (below) |
@@ -1481,6 +1650,8 @@ Teams lock when the quiz starts: a quiz slide is open in a running session, or a
 | `hidden` | any | `true` skips the slide when presenting (see [Hidden slides](#hidden-slides)) |
 | `timer` | interactive types except quiz | voting timer in seconds, 10–1800, or 0/absent for none; out of range → `400`; dropped on other types (see [Voting timers](#voting-timers)) |
 | `source` | any | catalogue provenance `{item, version, index?, draw?}`: set by the server when slides are inserted or drawn from the [content catalogue](#content-catalogue), kept on save; `item` a valid id, `version` 1–10000, `index` 0–199 |
+
+Prediction slides send `correct`, `correct_value`, `tolerance` and `explanation` only in the `reflect` phase. `PublicSlide.phase` (and `PresenterFrame.phase`) is the live phase of the current prediction (`predict`, `reflect`) or before/after (`before`, `after`) slide.
 
 `PublicSlide` omits `notes` and `hidden`, and includes `correct` only after a quiz is revealed and `correct_value` (and a slider's `tolerance`) only after a number or slider slide is revealed. It includes `video` only when `video.on_phones` is true. It adds `round`.
 
@@ -1557,7 +1728,24 @@ Unknown options, statements or fields are rejected, so deleting them requires re
 | `open_text` | `text` | `{"text":"More breaks please"}` (≤ `max_length`) |
 | `points` | `points` | `{"points":{"a":60,"b":40}}` (whole points ≥ 0 per option; total between 1 and `budget`: spending less than the budget is allowed; zeros are dropped) |
 | `number`, `slider` | `number` | `{"number":1840}` (within `min_value`..`max_value`, on the `step` grid counted from `min_value`; NaN/Inf rejected) |
-| `matrix` | `positions` | `{"positions":{"a":{"x":2.5,"y":9}}}` (at least one item; `x` and `y` 0–10, rounded to 0.1; y grows upwards) |
+| `matrix` | `positions` | `{"positions":{"a":{"x":2.5,"y":9}}}` (at least one item; `x` and `y` 0–10, rounded to 0.1 or, with `steps`, snapped to the nearest of the `steps` evenly spaced values; y grows upwards; the UI shows 0–100) |
+| `quadrant_notes` | `area`, `text` | `{"area":"a1","text":"Strong team"}` (one note per request, up to `max_entries` per person; `area` one of the slide's `categories`; text cut to `max_length`, more than 4 × `max_length` + 64 characters refused; profanity filter and moderation as for open text) |
+| `prediction` | `choices` or `number`, then `text` | Predict phase: `{"choices":["b"]}` (one option) or `{"number":42}` (as for a slider). After the reveal predictions get `409 locked`; reflections `{"text":"I guessed low"}` are accepted only in the `reflect` phase (as for open text, up to `max_entries`). Never both in one request |
+| `before_after` | `number` or `choices` | `{"number":4}` (a whole number on the scale) or `{"choices":["b"]}`. The server stores it as `before` or `after` according to the live phase and merges it with the other phase; `GET …/me` returns `{"before":{"number":2},"after":{"number":4}}` (`choice` instead of `number` for the choice format). Clients must not send `before`/`after` themselves (`400`) |
+| `best_worst` | `picks` | `{"picks":[{"best":"o2","worst":"o5"},…]}`: exactly `rounds` picks in schedule order; `best` ≠ `worst`, both from that round's set (see [Schedules](#bestworst-and-pairwise-schedules)) |
+| `pairwise` | `pairs` | `{"pairs":[{"a":"o4","b":"o2","winner":"o4"},…]}`: exactly the participant's scheduled pairs (`rounds`, or all pairs if fewer), each once; `winner` is `a` or `b` |
+| any slide with `confidence` | `confidence` | added to the answer: `{"choices":["y"],"confidence":3}`, 1–4 (3 and 4 count as confident); omitted or 0 means not rated |
+
+#### Best–worst and pairwise schedules
+
+Every participant gets their own best–worst sets and pairwise pairs, computed the same way by the server (`internal/model/exercises.go`) and the web app (`web/src/lib/exercises.ts`), so a client (or the rehearsal simulator) can reproduce them from the participant id (`participant` in the join response) and the public slide:
+
+1. **Seed.** `key = participant + "\0" + slide.id + "\0" + ("bw" | "pairs")`. FNV-1a over the Unicode code points: `h = 0x811c9dc5; for each code point c: h = (h ^ c) × 0x01000193 (mod 2³²)`.
+2. **Generator** (mulberry32, 32-bit unsigned): `h += 0x6d2b79f5; t = h; t = (t ^ (t >> 15)) × (t | 1); t ^= t + (t ^ (t >> 7)) × (t | 61); return t ^ (t >> 14)`.
+3. **Best–worst** (`k = min(set_size, items)`): for each of `rounds` rounds draw one number per option (in option order), stable-sort the option indexes by (times shown so far, drawn number) ascending with an insertion sort, and take the first `k`; the set lists them in that order.
+4. **Pairwise**: list all pairs `(i, j)`, `i < j`, in index order and draw one number per pair. For each of `min(rounds, pairs)` rounds pick the unused pair with the lowest (times its two items were shown, 1 if it shares an item with the previous pair else 0, drawn number); then draw one more number and swap the sides when it is odd.
+
+A test pins the result: with six items `o1`…`o6`, `set_size` 3, 4 rounds, slide id `slide1` and participant `abc` the sets are `[o2 o3 o5] [o1 o6 o4] [o4 o6 o1] [o5 o3 o2]`; with four items, 4 rounds and slide id `slide2` the pairs are `[o4 o2] [o3 o1] [o2 o1] [o3 o4]`. Answers that do not follow the participant's schedule are refused with `400 invalid`.
 | `pin` | `pins` | `{"pins":[{"x":0.25,"y":0.4}]}` (1..`max_pins` points, 0–1 relative to the image, origin top left, rounded to 4 decimals) |
 | `form` | `fields` | `{"fields":{"name":"Åsa","team":"r","langs":["go"],"ok":true,"age":42}}` (values by field id, see `FormField`; required fields must be filled; unknown ids and wrong value types are rejected) |
 
@@ -1605,7 +1793,13 @@ Unknown options, statements or fields are rejected, so deleting them requires re
 * Number: `bins` cover the observed answers. When they span ≤ 20 step values every value gets a bar (`from` = `to`); otherwise the range is cut into about √n "nice" bins (`[from, to)`, the last one including `to`). `correct` is present for presenters, and for participants only after the presenter's **reveal** (the screen shows it once `state.revealed` is true, as for quizzes). Leaving the slide hides it again.
 * Image choice: like multiple choice; `label` falls back to the option's `alt` text when it has no caption.
 * Slider: `number` as for a number guess, but `bins` cover the slider's whole range (one bar per step for up to 21 positions, otherwise 20 equal bins) so they line up with the slider. After the reveal, `correct` is the target, `tolerance` the allowed distance, `mae` the mean absolute error and `within` the percentage of answers within the tolerance.
-* Matrix: average position per item, in option order; items nobody placed have `count` 0.
+* Matrix: average position per item, in option order, with the quartiles of each axis (`x_q1`, `x_q3`, `y_q1`, `y_q3`), `image` and `alt`; items nobody placed have `count` 0. `plane` holds the individual placements (`dots: [{item, x, y}]`, the newest 2000; `more` counts the rest) and `quadrants`: placements per quadrant (top left, top right, bottom left, bottom right; the middle line counts to the right and the top).
+* Quadrant notes: `areas: [{id, label, count}]` in area order, and the notes in `entries` with their `area`.
+* Prediction: `prediction: {format, phase, count, options?, number?, right?, reflections}`: the distribution of predictions as `options` (as for multiple choice) or `number` (as for a slider); `right` (correct, or within the tolerance) and the options' `correct` only in the `reflect` phase. Reflections are in `entries`.
+* Before/after: `shift: {format, phase, before, after, paired, min_group, suppressed?, changed?, up?, same?, down?, mean_shift?, transitions?}`. `before`/`after` are `{count, counts, mean?, correct?}` (counts per scale value from `scale_min`, or per option). `paired` counts participants with both answers; with fewer than `min_group` the per-person fields are left out and `suppressed` is true. `transitions[i][j]` counts before value *i* → after value *j*; cells below `min_group` are `-1`.
+* Best–worst: `best_worst: [{id, label, image?, alt?, shown, best, worst, score}]`, `score = (best − worst) / shown` from −1 to 1, sorted by score.
+* Pairwise: `pairwise: [{id, label, image?, alt?, wins, comparisons, win_rate, strength}]`, sorted by `strength`: the Bradley–Terry strength (Hunter's MM algorithm over all comparisons, with one virtual win and loss per item against a strength-1 item) as a percentage of the sum over all items. `win_rate` is wins / comparisons in percent.
+* Confidence (slides with `confidence`): `confidence: {rated, levels, options?, grid?}`: `levels` counts ratings 1–4, `options` the mean rating of those who chose each option, `grid` (`confident_right`, `confident_wrong`, `unsure_right`, `unsure_wrong`) on quizzes, sent with the correct answer (presenters always, the audience after the reveal).
 * Pin: the most recent 1000 pins and a 20 × 20 density grid over all pins.
 * Form: per field, `options` for choice, checkbox (`true`/`false`) and rating fields, `stats` for number and rating fields, `texts` (newest first, at most 50 per field and 300 per form) for text and date fields. E-mail fields only report `count` (`hidden: true`). With text moderation on, `moderated` is true: participants never receive free-text answers and the big screen hides them; presenters see them in the results page and export.
 * Quiz scoring: `points × credit × (1 − 0.5 × elapsed / time_limit)`, where `credit` is 1 for a correct answer and 0 for a wrong one; order and matching quizzes with `partial_credit` give the share of right positions or pairs, sort-into-groups quizzes the share of items in the right group, and closest-number quizzes 1 within the `tolerance`, then linearly down to 0 at a quarter of the range beyond it. Graded free text: an answer matching `accepted` is scored like a correct answer; a manual grade sets the score to the grade's points. The leaderboard shows the top 10, and ties share a rank.

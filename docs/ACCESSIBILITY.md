@@ -26,6 +26,8 @@ The rules Plenum follows are described in [DESIGN.md](DESIGN.md#accessibility-wc
 * full keyboard operation with a visible focus ring, including drag-free alternatives: arrow keys move pins and matrix items, rankings have up and down buttons;
 * `aria-live` announcements for confirmations, new slides and result updates (throttled), and results as tables for screen readers;
 * touch targets of at least 44 × 44 px and layouts from 320 px phones to 4K projectors, usable at 200 % zoom and 400 % reflow;
+* **resize text (1.4.4) and reflow (1.4.10) on the phone:** a text size control in the participant view (80–200 %, labelled − / + / reset buttons, the new size announced in a live region, remembered on the device) on top of browser and pinch zoom; the layout uses `rem` units and container queries, so at 200 % text on a 320 px wide screen nothing scrolls sideways (checked on every slide type by the automated run); on wide screens the participant page widens and enlarges text and touch targets instead of staying a narrow column;
+* **big screen zoom** in steps from 50 to 300 % for the back row (console buttons, `+` / `-` / `0`, the phone remote, and controls on the screen itself that appear on mouse movement or keyboard focus), announced to screen readers;
 * every theme checked for 4.5:1 text contrast and 3:1 non-text contrast (`web/tests/color.test.ts`), plus a high-contrast theme and the Atkinson Hyperlegible font;
 * `prefers-reduced-motion` honoured, `lang` set for the UI and for presentation content, specific error messages linked to their fields;
 * the UI in English, Swedish, Norwegian, Danish and Finnish.
@@ -42,6 +44,8 @@ The rules Plenum follows are described in [DESIGN.md](DESIGN.md#accessibility-wc
 | Operator | dashboard and its *Templates*, *Slides → questions* and *Import file* dialogs; editor (poll, form and quiz slides selected); presenter console (first and last slide); results; account; administration |
 | Big screen | multiple choice, word cloud, scale, quiz and Q&A slides |
 | LMS (LTI 1.3) | *Admin → LMS (LTI)* and its platform form; the launch view's error, blocked-cookie, deep linking picker, unlinked and linked teacher states (server answers mocked); the results' grades panel with the course roster; the participant page of an LMS-only presentation |
+| Zoom | the console's big screen zoom; the big screen at 200 % from the console and at 250 % with its own zoom controls; the participant with the text size panel open at 200 % on a 320 px phone and every main slide type at that size (plus a check that no slide scrolls sideways); every main slide type and the side-by-side results on a 1440 px wide participant screen |
+| Progress meter | the editor's progress settings with every design selected (radio cards with previews and the themed phone preview); the meter on a phone in every design, at the top and the bottom; the big-screen meter; a self-paced survey with skip logic (estimated total) |
 | Participant (phone viewport, touch) | the nickname dialog, then every slide type: content, multiple choice (single and multi-select), word cloud, open text, scale, ranking, 100 points, number, 2 × 2 matrix, pin on image, form (all nine field kinds), quiz, leaderboard and Q&A — plus the *answered* state for multiple choice, quiz, word cloud, open text and Q&A |
 
 Every view is checked in the light and (with `A11Y_THEME=dark`) the dark UI theme. Violations with impact **serious** or **critical** fail the run; *moderate* and *minor* ones are printed as warnings (`A11Y_FAIL_ON=moderate` makes those fail too).

@@ -370,6 +370,9 @@ type Question struct {
 	NPS    *NPSStat `json:"nps,omitempty"`
 	Sorted []Item   `json:"sorted,omitempty"`
 	Blanks []Item   `json:"blanks,omitempty"`
+	// Exercise holds the figures of the exercise types, positioning and
+	// the confidence rating, keyed as in Values (see exercises.go).
+	Exercise []Item `json:"exercise,omitempty"`
 
 	words map[string]int // all visible word counts (for comparisons)
 }
@@ -524,5 +527,6 @@ func aggregate(sl *model.Slide, number int, resp []store.Response, ent []store.E
 			q.Words = q.Words[:TopWords]
 		}
 	}
+	aggregateExercise(&q, sl, resp, ent)
 	return q
 }

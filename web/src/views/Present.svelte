@@ -4,10 +4,10 @@
   import { api } from '../lib/api';
   import { formatCode, joinURL } from '../lib/code';
   import { shortcutFor, shortcutHelp } from '../lib/keys';
-  import { clampScale, stepScale, SCALE_MAX, SCALE_MIN } from '../lib/projector';
+  import { clampScale, stepScale, SCALE_DEFAULT, SCALE_MAX, SCALE_MIN } from '../lib/projector';
   import { isInteractive, typeIcon } from '../lib/slides';
   import { visibleStep } from '../lib/timer';
-  import type { PresPermissions, Presentation } from '../lib/types';
+  import type { PresPermissions, Presentation, Slide } from '../lib/types';
   import { aiStatus } from '../lib/ai';
   import { consolePath, resultMessage, sendFollowUp, type FollowUpResult } from '../lib/followup';
   import FollowUpDialog from '../components/FollowUpDialog.svelte';
@@ -29,6 +29,8 @@
   import GradingQueue from '../components/GradingQueue.svelte';
   import RehearsalBar from '../components/RehearsalBar.svelte';
   import { screenURL, type RehearsalSummary } from '../lib/rehearsal';
+  import JoinCodeDialog from '../components/JoinCodeDialog.svelte';
+  import ZoomControls from '../components/ZoomControls.svelte';
 
   // With rid set this is the console of a rehearsal or demo run: the same
   // controls drive a private, unsaved copy with a simulated audience.
@@ -67,8 +69,10 @@
   const canNext = $derived(!!f && !!st && visibleStep(st.slide_index, 1, f.slide_count, f.hidden_slides) >= 0);
   const tm = $derived(f?.timer);
 
+  /** Slides whose text entries the presenter moderates. */
+  const moderatesEntries = (s: Slide | undefined) => s?.type === 'open_text' || s?.type === 'quadrant_notes' || s?.type === 'prediction';
   $effect(() => {
-    if (slide?.type === 'open_text') tab = 'entries';
+    if (moderatesEntries(slide)) tab = 'entries';
     else if (slide?.type === 'word_cloud') tab = 'words';
     else if (slide?.type === 'qa') tab = 'qa';
     else if (isGraded) tab = 'grading';
@@ -87,7 +91,7 @@
   async function copyLink() {
     if (!f) return;
     try {
-      await navigator.clipboard.writeText(joinURL(publicURL, f.code));
+      await navigator.clipboard.writeText(f.join?.qr_only && f.join.url ? f.join.url : joinURL(publicURL, f.code));
       copied = true;
       setTimeout(() => (copied = false), 1800);
     } catch {
@@ -129,6 +133,9 @@
       case 'toggle_qa':
         showQA = !showQA;
         break;
+      case 'toggle_join_qr':
+        act(st.join_qr ? 'hide_join_qr' : 'show_join_qr');
+        break;
       case 'toggle_projector':
         live.projector({ enabled: !f?.settings.projector_mode });
         break;
@@ -137,6 +144,9 @@
         break;
       case 'text_smaller':
         bump(-1);
+        break;
+      case 'zoom_reset':
+        if (f && scale !== SCALE_DEFAULT) live.projector({ scale: SCALE_DEFAULT });
         break;
       case 'help':
         help = !help;
@@ -149,11 +159,15 @@
     }
   }
 
-  // Big screen: projector mode and text size, switched live (persisted).
+  // Big screen: projector mode and zoom, switched live (persisted).
   const scale = $derived(clampScale(f?.settings.projector_scale));
   function bump(dir: 1 | -1) {
     if (f) live.projector({ scale: stepScale(f.settings.projector_scale, dir) });
   }
+
+  // Session code and QR join link.
+  let codeOpen = $state(false);
+  const qrOnly = $derived(!!f?.join?.qr_only);
 
   // Embed link: the big screen for PowerPoint, Teams, Zoom and iframes.
   let embedOpen = $state(false);
@@ -228,7 +242,10 @@
     <div class="ttl">
       <h1>{f?.title ?? pres?.title ?? ''}</h1>
       {#if f && (!f.rehearsal || f.rehearsal.allow_join)}
-        <button class="code" onclick={copyLink} title={t('present.copyLink')}>{formatCode(f.code)} <Icon name={copied ? 'check' : 'link'} size={16} /><span class="sr-only">{copied ? t('present.copied') : t('present.copyLink')}</span></button>
+        <button class="code" onclick={copyLink} title={qrOnly ? t('joincode.copyLink') : t('present.copyLink')}>{qrOnly ? t('joincode.qrPill') : formatCode(f.code)} <Icon name={copied ? 'check' : 'link'} size={16} /><span class="sr-only">{copied ? t('present.copied') : qrOnly ? t('joincode.copyLink') : t('present.copyLink')}</span></button>
+        {#if perms?.actions.present && !rehearsing}
+          <button class="btn sm ghost" onclick={() => (codeOpen = true)}>{t('joincode.change')}</button>
+        {/if}
       {/if}
     </div>
     <span class="spacer"></span>
@@ -243,6 +260,9 @@
       <span class="conn {live.conn}" title={live.conn}><span class="dot"></span>{live.conn === 'open' ? t('conn.live') : t('conn.reconnecting')}</span>
     {/if}
     {#if !rehearsing}<a class="btn sm ghost" href="/edit/{id}"><Icon name="edit" size={16} />{t('present.edit')}</a>{/if}
+    {#if st && !rehearsing}
+      <button class="btn sm ghost" class:on={!!st.join_qr} aria-pressed={!!st.join_qr} aria-keyshortcuts="J" onclick={() => act(st.join_qr ? 'hide_join_qr' : 'show_join_qr')}><Icon name="qr" size={16} />{t('joincode.showQR')}</button>
+    {/if}
     <button class="btn sm" onclick={openScreen}><Icon name="screen" size={16} />{t('present.openScreen')}</button>
     {#if !rehearsing}
       <button class="btn sm ghost" onclick={openRemote}><Icon name="phone" size={16} />{t('remote.open')}</button>
@@ -297,6 +317,8 @@
             active={st.active}
             {respondents}
             title={f.title}
+            join={f.join}
+            showQR={!!st.join_qr}
             preview
             onword={slide?.type === 'word_cloud' ? (w) => act('hide_word', { word: w }) : undefined}
           />
@@ -318,6 +340,20 @@
             {/if}
             {#if (slide.type === 'number' || slide.type === 'slider') && slide.correct_value !== undefined && !st.revealed}
               <button class="btn" onclick={() => act('reveal')}><Icon name="sparkles" />{t('present.reveal')}</button>
+            {/if}
+            {#if slide.type === 'prediction'}
+              {#if f.phase === 'reflect'}
+                <button class="btn" onclick={() => act('phase', { status: 'predict' })}><Icon name="undo" />{t('present.backToPredict')}</button>
+              {:else}
+                <button class="btn primary" onclick={() => act('reveal')}><Icon name="sparkles" />{t('present.revealAnswer')}</button>
+              {/if}
+            {/if}
+            {#if slide.type === 'before_after'}
+              {#if f.phase === 'after'}
+                <button class="btn" onclick={() => act('phase', { status: 'before' })}><Icon name="undo" />{t('present.backToBefore')}</button>
+              {:else}
+                <button class="btn primary" onclick={() => act('phase', { status: 'after' })}><Icon name="shift" />{t('present.startAfter')}</button>
+              {/if}
             {/if}
             <button class="btn danger" onclick={async () => (await ask(t('present.resetConfirm'), { danger: true, confirm: t('present.reset') })) && act('reset')}><Icon name="reset" />{t('present.reset')}</button>
           {/if}
@@ -358,12 +394,20 @@
             <Icon name="sun" size={16} />{t('projector.mode')}
           </button>
           <p class="hint">{t('projector.hint')}</p>
-          <div class="scale" role="group" aria-labelledby="scale-l">
-            <span id="scale-l">{t('projector.textSize')}</span>
-            <button class="btn sm icon" aria-label={t('projector.smaller')} disabled={scale <= SCALE_MIN} onclick={() => bump(-1)}><Icon name="minus" size={16} /></button>
-            <output aria-live="polite">{scale} %</output>
-            <button class="btn sm icon" aria-label={t('projector.bigger')} disabled={scale >= SCALE_MAX} onclick={() => bump(1)}><Icon name="plus" size={16} /></button>
-          </div>
+          <ZoomControls
+            id="scale"
+            zoom={scale}
+            min={SCALE_MIN}
+            max={SCALE_MAX}
+            label={t('projector.textSize')}
+            inLabel={t('projector.bigger')}
+            outLabel={t('projector.smaller')}
+            resetLabel={t('projector.reset')}
+            nowLabel={t('projector.zoomNow', { zoom: scale })}
+            canReset={scale !== SCALE_DEFAULT}
+            onstep={bump}
+            onreset={() => live.projector({ scale: SCALE_DEFAULT })}
+          />
         </section>
         <section class="card next">
           <h2>{t('present.upNext')}</h2>
@@ -403,7 +447,7 @@
           <h2 id="mod-h" class="sr-only">{t('present.moderation')}</h2>
           <div class="mtabs" role="tablist">
             <button role="tab" aria-selected={tab === 'qa'} onclick={() => (tab = 'qa')}><Icon name="question" size={16} />{t('present.qaPanel')}{#if pendingQs}<span class="badge">{pendingQs}</span>{/if}</button>
-            {#if slide?.type === 'open_text'}<button role="tab" aria-selected={tab === 'entries'} onclick={() => (tab = 'entries')}><Icon name="chat" size={16} />{t('type.open_text')}</button>{/if}
+            {#if moderatesEntries(slide)}<button role="tab" aria-selected={tab === 'entries'} onclick={() => (tab = 'entries')}><Icon name="chat" size={16} />{t(slide?.type === 'open_text' ? 'type.open_text' : slide?.type === 'prediction' ? 'present.reflections' : 'present.notesTab')}</button>{/if}
             {#if isGraded}<button role="tab" aria-selected={tab === 'grading'} onclick={() => (tab = 'grading')}><Icon name="check" size={16} />{t('grading.title')}{#if f.results?.quiz?.pending}<span class="badge">{f.results.quiz.pending}</span>{/if}</button>{/if}
             {#if slide?.type === 'word_cloud'}<button role="tab" aria-selected={tab === 'words'} onclick={() => (tab = 'words')}><Icon name="cloud" size={16} />{t('type.word_cloud')}</button>{/if}
           </div>
@@ -412,7 +456,7 @@
               {#if !f.settings.qa_enabled}<p class="muted">{t('editor.qaEnabled')}: {t('account.mfaOff')}</p>{/if}
               {#if !rehearsing}<p class="small"><a href="/moderate/{id}" target="_blank" rel="noopener"><Icon name="users" size={14} /> {t('qa.openModeratorView')}</a></p>{/if}
               <QAModerator compact questions={f.questions} labels={f.labels ?? []} {people} me={app.me?.user.id ?? ''} send={live.qa} />
-            {:else if tab === 'entries' && slide?.type === 'open_text'}
+            {:else if tab === 'entries' && moderatesEntries(slide)}
               {#if (f.results?.entries ?? []).length === 0}<p class="muted">{t('present.noEntries')}</p>{/if}
               <TextThemes themes={f.results?.themes} entries={f.results?.entries} samples={1} />
               <OpenTextWall entries={f.results?.entries ?? []} layout="list" moderate={(eid, status) => act('entry_status', { target: eid, status })} />
@@ -468,6 +512,7 @@
   />
 {/if}
 
+{#if !rehearsing}<JoinCodeDialog bind:open={codeOpen} presId={id} />{/if}
 {#if !rehearsing}<EmbedDialog bind:open={embedOpen} {id} title={f?.title ?? pres?.title ?? ''} />{/if}
 
 <Modal bind:open={help} title={t('present.shortcuts')}>
@@ -527,10 +572,6 @@
   kbd { font-family: var(--font-mono); background: var(--surface-2); border: 1px solid var(--border); border-bottom-width: 3px; border-radius: 6px; padding: 0.1rem 0.45rem; font-size: 0.85rem; white-space: nowrap; }
   .bigscreen { display: grid; gap: 0.5rem; }
   .bigscreen .toggle { justify-self: start; }
-  .scale { display: flex; align-items: center; gap: 0.4rem; font-weight: 650; font-size: 0.9rem; }
-  .scale span { flex: 1; }
-  .scale output { min-width: 3.5em; text-align: center; font-variant-numeric: tabular-nums; font-weight: 800; }
-  .scale .btn { min-width: 44px; min-height: 44px; }
   .remote-box { display: grid; justify-items: center; gap: 0.6rem; text-align: center; }
   .remote-box p { margin: 0; }
   .qr { background: #fff; padding: 10px; border-radius: var(--radius-sm); width: min(240px, 70vw); height: auto; }

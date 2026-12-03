@@ -20,7 +20,8 @@ type Response struct {
 	CreatedAt      int64        `json:"created_at"`
 }
 
-// Entry is a single word-cloud word or open-text answer.
+// Entry is a single word-cloud word or open-text answer, a quadrant
+// brainstorming note or a prediction reflection.
 type Entry struct {
 	ID             string `json:"id"`
 	PresentationID string `json:"-"`
@@ -30,6 +31,15 @@ type Entry struct {
 	Body           string `json:"body"`
 	Status         string `json:"status"`
 	CreatedAt      int64  `json:"created_at"`
+	// Tag is the area id of a quadrant brainstorming note ("" otherwise).
+	Tag string `json:"tag,omitempty"`
+}
+
+// entryTagMigration (schema version 19; 14-18 belong to parallel v0.7
+// work and are ordered before it when merged) adds the area of quadrant
+// brainstorming notes to text entries.
+var entryTagMigration = []string{
+	`ALTER TABLE text_entries ADD COLUMN tag {KEY} NOT NULL DEFAULT ''`,
 }
 
 // Entry and question statuses.
@@ -100,9 +110,9 @@ type PutEntry struct{ E Entry }
 func (o PutEntry) apply(ctx context.Context, tx *sql.Tx, d dialect) error {
 	e := o.E
 	_, err := tx.ExecContext(ctx, d.rebind(d.upsert("text_entries",
-		[]string{"id", "presentation_id", "slide_id", "round", "participant_id", "body", "status", "created_at"},
+		[]string{"id", "presentation_id", "slide_id", "round", "participant_id", "body", "status", "created_at", "tag"},
 		[]string{"id"}, []string{"status"})),
-		e.ID, e.PresentationID, e.SlideID, e.Round, e.ParticipantID, e.Body, e.Status, e.CreatedAt)
+		e.ID, e.PresentationID, e.SlideID, e.Round, e.ParticipantID, e.Body, e.Status, e.CreatedAt, e.Tag)
 	return err
 }
 
@@ -242,13 +252,13 @@ func (s *Store) LoadResults(ctx context.Context, pid string) (*Results, error) {
 		return nil, err
 	}
 	r := &Results{Responses: resp}
-	rows, err := s.query(ctx, `SELECT id,slide_id,round,participant_id,body,status,created_at FROM text_entries WHERE presentation_id=? ORDER BY created_at, id`, pid)
+	rows, err := s.query(ctx, `SELECT id,slide_id,round,participant_id,body,status,created_at,tag FROM text_entries WHERE presentation_id=? ORDER BY created_at, id`, pid)
 	if err != nil {
 		return nil, err
 	}
 	for rows.Next() {
 		e := Entry{PresentationID: pid}
-		if err := rows.Scan(&e.ID, &e.SlideID, &e.Round, &e.ParticipantID, &e.Body, &e.Status, &e.CreatedAt); err != nil {
+		if err := rows.Scan(&e.ID, &e.SlideID, &e.Round, &e.ParticipantID, &e.Body, &e.Status, &e.CreatedAt, &e.Tag); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -337,6 +347,12 @@ func (s *Store) PurgeBefore(ctx context.Context, cutoff int64) (int64, error) {
 		`DELETE FROM participant_sso WHERE created_at<?`,
 		`DELETE FROM lti_learners WHERE created_at<?`,
 	)
+	// Frozen result snapshots built from answers older than the cutoff.
+	res, err := s.exec(ctx, eraseSnapshotsSQL+` AND data_since>0 AND data_since<?`, "", s.ms(), cutoff)
+	if err != nil {
+		return 0, err
+	}
+	total, _ = res.RowsAffected()
 	for _, q := range stmts {
 		res, err := s.exec(ctx, q, cutoff)
 		if err != nil {

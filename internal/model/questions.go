@@ -116,7 +116,7 @@ func clearQuestion(s *Slide) {
 	if s.Type != FillBlanks {
 		s.Cloze = ""
 	}
-	if s.Type != Categorize && !s.IsQuiz(QuizCategorize) {
+	if s.Type != Categorize && !s.IsQuiz(QuizCategorize) && s.Type != QuadrantNotes {
 		s.Categories = nil
 	}
 	if s.Type != WordCloud && s.Type != FillBlanks {

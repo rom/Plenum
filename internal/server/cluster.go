@@ -23,6 +23,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/rom/plenum/internal/auth"
 	"github.com/rom/plenum/internal/config"
 	"github.com/rom/plenum/internal/model"
 	"github.com/rom/plenum/internal/store"
@@ -213,6 +214,13 @@ func (s *Server) target(r *http.Request, pattern string) (id string, stream, ok 
 		if c, ok := s.parseEmbed(tokenOf(r, embedHeader)); ok {
 			id = c.presID
 		}
+	case strings.HasPrefix(path, "/api/v1/shared/results"):
+		// Live result links read the running session's results.
+		if tok := r.Header.Get(shareHeader); shareTokenRE.MatchString(tok) {
+			if x, err := s.store.ResultShareByToken(ctx, auth.HashToken(tok)); err == nil && x.Mode == store.ShareModeLive {
+				id = x.PresentationID
+			}
+		}
 	}
 	return id, streamPatterns[pattern], id != ""
 }
@@ -266,11 +274,23 @@ func (c *clusterState) presForCode(ctx context.Context, s *Server, code string) 
 		return "", false // a run on this node: handled here
 	}
 	p, err := s.presByCode(ctx, code)
-	if err != nil && len(code) == 12 && s.cfg.Live.CodeLength <= 10 {
+	if err != nil {
+		// A code the presentation gave up (quarantine): route its
+		// participants to the owner, which checks their tokens. Not
+		// cached.
+		if id, herr := s.store.HeldCodeOwner(ctx, code, s.cfg.Live.CodeQuarantine); herr == nil {
+			return id, false
+		}
+	}
+	if err != nil && len(code) == 12 {
 		// A rehearsal code starts with the real presentation's code: route
-		// it to that presentation's owner, which runs the rehearsal.
-		p, err = s.presByCode(ctx, code[:s.cfg.Live.CodeLength])
-		run = true
+		// it to that presentation's owner, which runs the rehearsal. Codes
+		// chosen by presenters have 4-12 characters, so try each prefix
+		// that leaves room for random digits, longest first.
+		for n := 10; n >= 4 && err != nil; n-- {
+			p, err = s.presByCode(ctx, code[:n])
+		}
+		run = err == nil
 	}
 	if err != nil {
 		return "", false

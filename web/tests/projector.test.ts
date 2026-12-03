@@ -7,14 +7,14 @@ describe('clampScale', () => {
     expect(clampScale(120)).toBe(120);
     expect(clampScale(119.6)).toBe(120);
     expect(clampScale('140')).toBe(140);
-    expect(clampScale(SCALE_MIN)).toBe(80);
-    expect(clampScale(SCALE_MAX)).toBe(160);
+    expect(clampScale(SCALE_MIN)).toBe(50);
+    expect(clampScale(SCALE_MAX)).toBe(300);
   });
   it('clamps out of range values', () => {
-    expect(clampScale(79)).toBe(80);
-    expect(clampScale(-5)).toBe(80);
-    expect(clampScale(161)).toBe(160);
-    expect(clampScale(1e9)).toBe(160);
+    expect(clampScale(49)).toBe(50);
+    expect(clampScale(-5)).toBe(50);
+    expect(clampScale(301)).toBe(300);
+    expect(clampScale(1e9)).toBe(300);
   });
   it('falls back to the default for junk', () => {
     for (const v of [undefined, null, NaN, Infinity, '', ' ', 'big', {}, []]) expect(clampScale(v)).toBe(SCALE_DEFAULT);
@@ -22,26 +22,34 @@ describe('clampScale', () => {
 });
 
 describe('stepScale', () => {
-  it('steps by 10 and snaps to the grid', () => {
+  it('walks the zoom steps', () => {
     expect(stepScale(100, 1)).toBe(110);
     expect(stepScale(100, -1)).toBe(90);
-    expect(stepScale(105, 1)).toBe(110);
-    expect(stepScale(105, -1)).toBe(100);
+    expect(stepScale(110, 1)).toBe(125);
+    expect(stepScale(200, 1)).toBe(250);
+    expect(stepScale(67, -1)).toBe(50);
     expect(stepScale(undefined, 1)).toBe(110);
   });
+  it('snaps values between steps (older settings) to the neighbour', () => {
+    expect(stepScale(130, 1)).toBe(150);
+    expect(stepScale(130, -1)).toBe(125);
+    expect(stepScale(105, -1)).toBe(100);
+  });
   it('stops at the bounds', () => {
-    expect(stepScale(160, 1)).toBe(160);
-    expect(stepScale(80, -1)).toBe(80);
-    expect(stepScale(155, 1)).toBe(160);
-    expect(stepScale(85, -1)).toBe(80);
+    expect(stepScale(300, 1)).toBe(300);
+    expect(stepScale(50, -1)).toBe(50);
+    expect(stepScale(290, 1)).toBe(300);
+    expect(stepScale(55, -1)).toBe(50);
   });
 });
 
 describe('scaleStyle', () => {
-  it('renders the factor', () => {
-    expect(scaleStyle(100)).toBe('--ps: 1');
-    expect(scaleStyle(150)).toBe('--ps: 1.5');
-    expect(scaleStyle('junk')).toBe('--ps: 1');
+  it('renders the content and chrome factors', () => {
+    expect(scaleStyle(100)).toBe('--ps: 1; --pc: 1');
+    expect(scaleStyle(150)).toBe('--ps: 1.5; --pc: 1.225');
+    expect(scaleStyle(300)).toBe('--ps: 3; --pc: 1.5');
+    expect(scaleStyle(50)).toBe('--ps: 0.5; --pc: 0.8');
+    expect(scaleStyle('junk')).toBe('--ps: 1; --pc: 1');
   });
 });
 

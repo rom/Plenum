@@ -4,7 +4,6 @@ package server
 // rounds, sessions and cohorts, trends and their export.
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"net/http"
@@ -255,32 +254,16 @@ func cmpOr(v, def string) string {
 }
 
 func (s *Server) handleAnalyticsExport(w http.ResponseWriter, r *http.Request) {
-	format := r.PathValue("format")
-	if format != "csv" && format != "xlsx" {
-		writeErr(w, http.StatusNotFound, "not_found", "unknown format")
+	format, ok := tableFormat(w, r)
+	if !ok {
 		return
 	}
 	ix, c, p, ok := s.comparison(w, r)
 	if !ok {
 		return
 	}
-	var buf bytes.Buffer
-	var err error
-	if format == "csv" {
-		err = export.WriteCSV(&buf, ix.Sheets(c))
-		w.Header().Set("Content-Type", "text/csv; charset=utf-8")
-	} else {
-		err = export.WriteXLSX(&buf, ix.Sheets(c))
-		w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-	}
-	if err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	name := safeFilename(p.Title) + "-comparison-" + s.now().UTC().Format("20060102") + "." + format
-	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
-	s.audit(r.Context(), r, "", "analytics.export", "presentation", p.ID, "success", map[string]any{"format": format})
-	_, _ = w.Write(buf.Bytes())
+	name := safeFilename(p.Title) + "-comparison-" + s.now().UTC().Format("20060102")
+	s.writeTables(w, r, format, name, "analytics.export", "presentation", p.ID, s.tableMeta(p, "comparison"), ix.Sheets(c), nil)
 }
 
 type runInput struct {
@@ -350,6 +333,16 @@ func (s *Server) handleNewRun(w http.ResponseWriter, r *http.Request) {
 	s.audit(ctx, r, "", "analytics.session_start", "presentation", p.ID, "success", map[string]any{"session": rs.ID, "seq": rs.Seq})
 	if p.Settings.Draw != nil && p.Settings.Draw.Enabled {
 		s.drawForRun(ctx, r, p, rs.ID)
+	}
+	if p.Settings.JoinQROnly && p.Settings.JoinQRRotate {
+		// A new QR join link for every session: last session's photo of
+		// the screen does not let anyone in.
+		if _, err := s.rotateQR(ctx, p.ID); err != nil {
+			s.log.Error("join link rotation failed", "presentation", p.ID, "err", err)
+		} else {
+			s.refreshJoin(ctx, p.ID)
+			s.audit(ctx, r, "", "presentation.join_link_rotate", "presentation", p.ID, "success", map[string]any{"session": rs.ID})
+		}
 	}
 	writeJSON(w, http.StatusCreated, rs)
 }

@@ -84,7 +84,7 @@ func (s *Session) screenFrame() *PresenterFrame {
 		f.Rehearsal.PresentationID = ""
 	}
 	if cur := s.current(); cur != nil && f.Slide != nil {
-		if !s.revealedFor(cur) {
+		if !s.revealedState(cur) {
 			h := hideAnswers(cur, s.state.QuizSeed)
 			f.Slide = &h
 		}
