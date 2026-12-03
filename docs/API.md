@@ -178,6 +178,7 @@ Metrics exported:
 | `plenum_db_open_connections`, `plenum_db_in_use_connections` | gauge |
 | `plenum_db_wait_count_total` | counter |
 | `plenum_uptime_seconds` | gauge |
+| `plenum_streams_open` (SSE and WebSocket connections on this node, relayed ones included), `plenum_goroutines` | gauge |
 
 ---
 
@@ -260,11 +261,12 @@ Two optional fields:
 Which `answer` field to send depends on the slide type (see [Answer](#answer)). Response `200` (`Receipt`):
 
 ```json
-{ "slide_id": "dgawh7mft647vr5i", "round": 0, "remaining": 2, "pending": false }
+{ "slide_id": "dgawh7mft647vr5i", "round": 0, "remaining": 2, "pending": false, "version": 412 }
 ```
 
 * `remaining`: how many more word-cloud or open-text entries this participant may submit.
 * `pending: true`: text moderation is on, so the entry waits for approval before it appears.
+* `version`: the session version once the answer is applied; the first realtime frame with a `version` at least this high includes it (used by `plenum-loadtest` to measure the vote round trip).
 * `next` (audience pace only): the slide the server sends this participant to after this answer, or `"@end"` when the survey is over.
 
 Semantics:
