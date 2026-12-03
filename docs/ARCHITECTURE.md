@@ -64,6 +64,9 @@ flowchart LR
 | `internal/integrations` | SSRF-safe downloader for "Present in Plenum"; manifest templating, packaging (Teams and Google Slides zips) and validation |
 | `integrations` | Embedded sources of the PowerPoint add-in, Teams and Zoom apps and Google Slides add-on (`integrations/embed.go`); `cmd/plenum-integrations` builds the packages offline |
 | `internal/metrics` | Minimal Prometheus registry |
+| `internal/cluster/bus` | Scale-out bus: `Bus` interface over Redis, NATS and an in-memory hub (tests); signed message envelopes |
+| `internal/redis` | Small stdlib Redis client (RESP2, pooling, TLS, AUTH/ACL, pub/sub with reconnect, scripts), reusable for shared rate limits; `redistest` is a fake server |
+| `internal/nats` | Small stdlib NATS core client (publish/subscribe, reconnect, TLS, user/password or token); `natstest` is a fake server |
 | `internal/auditchain` | Audit hash chain (canonical encoding, verification), signed export ZIP (JSONL, manifest, Ed25519 signature), key files |
 | `internal/harden` | Linux sandbox (no_new_privs, capabilities, Landlock, seccomp); no-op elsewhere |
 | `examples` | Embedded example presentations, which double as templates |
@@ -353,20 +356,44 @@ The participant routes use `withParticipant`: join code → presentation → ses
 4. Bind the listener and load TLS.
 5. **Apply the sandbox:** no_new_privs → drop capabilities → Landlock → seccomp. Nothing after this point needs new files outside the allowed paths, new privileges, or `execve`.
 6. Serve. Notify systemd (`READY=1`). The maintenance job (retention, trash purge, approval expiry, audit anchor) runs every `purge_interval`.
-7. On SIGTERM: `STOPPING=1`, cancel the base context (this ends SSE streams), `http.Server.Shutdown`, close the live manager (flush), close the database.
+7. On SIGTERM: `STOPPING=1`; in cluster mode drain the live manager (see [Scale-out](#scale-out)); cancel the base context (this ends SSE streams), `http.Server.Shutdown`, close the live manager (flush), close the bus and the database.
 
 ## Scaling
 
 A single node handles thousands of concurrent participants per presentation. The costs per tick are O(subscribers) channel sends of a shared byte slice, plus one tally per changed session. `cmd/plenum-loadtest` exercises this (see [TESTS.md](TESTS.md#load-testing)).
 
-Current limits:
+Beyond one node, see [Scale-out](#scale-out). Other limits:
 
-* **The live state lives in one process.** Run one instance, or pin each presentation to one instance with sticky routing by join code.
-* **Editor presence and soft locks live in one process too.** With several instances, editors of one presentation on different instances do not see each other, but saves still merge correctly through the revision check in the database.
-* **SQLite** serialises writes. The batched writer makes this fine for a single node, but use PostgreSQL or MariaDB for larger installations.
+* **SQLite** serialises writes. The batched writer makes this fine for a single node, but use PostgreSQL or MariaDB for larger installations (and for scale-out).
+* **Rate limits are per node.** Shared limits in Redis are planned ([ROADMAP](ROADMAP.md)).
 
-Horizontal scaling plan ([ROADMAP](ROADMAP.md)):
+## Scale-out
 
-1. **Session ownership:** each presentation is owned by one node (a consistent hash on the presentation ID, or a lease row in the database). Other nodes proxy or redirect participant traffic for that code.
-2. **Fan-out:** the owner publishes snapshot bytes to NATS or Redis pub/sub. Edge nodes hold the SSE connections and forward the latest frame (the same one-slot semantics).
-3. **Shared limits:** rate limit buckets move to Redis, or stay node-local with sticky routing.
+With `cluster.enabled` ([CONFIG.md](CONFIG.md#cluster)), several nodes run behind any load balancer, with no sticky sessions. They share the database (PostgreSQL or MySQL/MariaDB), the master secret and a pub/sub bus (Redis or NATS). Each node serves everything on its one port; `advertise_url` tells the others how to reach it. With `cluster.enabled: false` none of this code runs: no lease queries, no bus, no proxying, no extra headers.
+
+**Ownership.** Each loaded presentation is owned by exactly one node, which holds a lease row in `live_leases` (`presentation_id`, `node_id`, `addr`, `expires_at`, `epoch`). The first node that needs a session takes the lease with a conditional `UPDATE` (free or expired rows only) or an `INSERT`; it reads the row back instead of trusting "rows affected", so it behaves the same on all three dialects. Every take-over increments `epoch`. The owner renews all its leases in one statement every `lease_ttl/3`. Everything else is the single-node engine unchanged: the owner holds the session in memory, tallies, persists and serialises frames.
+
+**Fencing.** A node only acts on a session while its local copy of the lease is valid: the time before the acquire or renew plus `lease_ttl` minus a margin of `lease_ttl/5`. A node that cannot renew (database down, long pause) stops using the session before any other node can take it: it drops the session without saving, closes its streams for a reconnect, and further requests get `503`. State saves check the lease too.
+
+**Routing.** The middleware maps a request to its presentation (path id, join code, `POST /api/v1/join` body, remote or embed token) and looks up the lease (cached for at most a second):
+
+* **No owner, or this node:** handled locally; the handler takes the lease if needed.
+* **Owned elsewhere, not a stream:** proxied to the owner's `advertise_url` with a signed `X-Plenum-Forwarded` header (node, time, method, path and client IP under an HMAC key derived from the secret) and `X-Plenum-Client-Ip`. Every node strips both headers from incoming requests and trusts them only when the signature is valid and less than 30 s old. A forwarded request is never forwarded again; if its target is not the owner (any more), it gets `503` with `Retry-After: 1`. The per-IP API limit is applied by the first node only; other limits use the forwarded client IP. Editor presence streams are proxied too, so all editors of a presentation meet on one node.
+* **Owned elsewhere, a stream** (participant, presenter, remote and embed SSE/WebSocket): authorised **locally** (participant tokens, operator sessions, remote/embed link keys from the persisted state), then served from a **relay**.
+
+**Fan-out.** The owner publishes each serialised frame once per audience to `plenum.f.<presentation>` — only for audiences that some node has asked for, so a presentation with all clients on the owner costs nothing extra. A node's relay subscribes, caches the latest frame per audience and hands it to its local subscribers with the usual one-slot semantics. Relays report their subscriber counts (`interest`) to the owner on `plenum.n.<owner>` on every change and every `lease_ttl/3`; the owner adds them to the online count and drops counts that are not refreshed within `lease_ttl`. The owner sends a heartbeat (`alive`) to relays; a relay that hears nothing for `lease_ttl` re-reads the lease and follows the new owner or closes its streams.
+
+**Bus messages** are `PB1 | kind | time | node | payload | HMAC-SHA256`, keyed by a key derived from the master secret, and the MAC covers the subject. Receivers drop messages with a bad MAC, older than 60 s, from the future, or from themselves. The bus is never trusted with authority: a forged message cannot change state, only nodes holding the secret can publish valid frames.
+
+**Moves.** On SIGTERM a node drains before shutting down: `/readyz` returns `503`, new loads are refused, every session is saved and the write queue flushed, leases are released, relays are told `gone`, and all streams close **without `bye`** (SSE just ends, WebSocket closes with 1012 "service restart"). Clients reconnect through the load balancer and another node takes the session over at once from the database. After a crash, the lease expires after `lease_ttl`; relays notice the missing heartbeat, close their streams, and the next request takes over. Answers and state changes since the last save (`persist_interval`, the write queue's 500 ms flush) can be lost in a crash, as on a single node.
+
+**Operations.** `/healthz` is liveness; `/readyz` in cluster mode needs the database and the bus and reports the node id. Metrics: `plenum_cluster_leases`, `_relays`, `_relayed_subscribers`, `_frames_published_total`, `_frames_relayed_total`, `_proxied_requests_total{outcome}`, `_forward_rejected_total`, `_bus_up`, `_bus_publish_errors_total`, `_bus_receive_errors_total`, `_bus_bad_mac_total`, `_lease_renew_errors_total`, `_leases_lost_total`. The admin overview lists the leases of all nodes.
+
+**Limits** (see also [SECURITY.md](SECURITY.md#inter-node-trust)):
+
+* The admin "live sessions" list and the dashboard's live badges show this node's sessions; the cluster lease list in the overview shows all.
+* Node clocks must be in sync (NTP); leases and message ages are wall-clock times.
+* A frame must fit the bus (NATS `max_payload`, 1 MiB by default). Bus traffic is signed, not encrypted: use `rediss://`/`tls://` on untrusted networks.
+* Editor presence follows the lease owner, so it is reset when a session moves.
+* After a lease loss, a few queued answer writes of the old owner may still reach the database.
+* Rate limits stay per node (`rate_limit` buckets are local).

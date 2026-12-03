@@ -23,6 +23,8 @@ flowchart LR
   IDP[OIDC / SAML IdP]
   LLM[AI provider<br/>optional, off by default]
   PROV[SCIM client<br/>IdP provisioning]
+  PEER[Other Plenum nodes<br/>cluster mode only]
+  BUS[(Redis / NATS bus)]
   PT --> RP
   ATT --> RP
   PR --> RP
@@ -33,6 +35,8 @@ flowchart LR
   APP -->|B3| IDP
   APP -.->|B4| LLM
   PROV -->|B5| RP
+  APP <-.->|B6| PEER
+  APP <-.->|B6| BUS
 ```
 
 | Boundary | Crossing |
@@ -43,6 +47,7 @@ flowchart LR
 | **B3** | Plenum ↔ IdP: OIDC over HTTPS; SAML metadata fetched over HTTPS; SAML responses arrive through the user's browser (B0/B1) |
 | **B4** | Plenum ↔ AI provider (only with `ai.enabled`): HTTPS, or HTTP to local/private addresses; API key in a header |
 | **B5** | Provisioning client → Plenum: SCIM over HTTPS with a static bearer token |
+| **B6** | Plenum node ↔ other nodes and the bus (only with `cluster.enabled`): proxied HTTP with a signed forwarding header; Redis/NATS messages signed with a key derived from the shared secret, TLS optional |
 
 ## Assets
 
@@ -198,6 +203,17 @@ flowchart LR
 | Spoofed `X-Forwarded-For` to dodge rate limits or forge audit IPs | XFF honoured only from `trusted_proxies`; the right-most untrusted hop is used | A misconfigured (too broad) `trusted_proxies` re-enables spoofing |
 | Buffering breaks SSE | `X-Accel-Buffering: no`; documented proxy settings | – |
 
+### Cluster nodes and bus (B6)
+
+| Threat | Mitigation | Residual risk |
+|---|---|---|
+| S: a client sends `X-Plenum-Forwarded` / `X-Plenum-Client-Ip` to spoof its IP or bypass rate limits | Both headers are stripped from every request and only restored when the HMAC (node, time, method, path, IP) is valid and fresh (30 s) | A captured header can be replayed for the same method, path and IP within 30 s; it grants nothing beyond what the request itself carries |
+| S/T: forged frames or control messages on the bus | Every message is HMAC-signed with a key derived from the secret, covering the subject; stale (60 s), foreign-key and self-sent messages are dropped and counted | Replay of a captured message within 60 s on the same subject (an old frame shown for a moment) |
+| I: eavesdropping on the bus or node-to-node HTTP | TLS (`rediss://`, `tls://`, https advertise URLs with `ca_file`); private network recommended | Without TLS, frames (what participants see) and proxied requests are readable on the network |
+| T: two nodes writing one session (split brain) | Database lease with epoch; fencing margin of `lease_ttl/5`; saves check the lease | Answers queued just before a lease loss may still be written; clocks must be in sync |
+| D: bus outage or flood | `/readyz` fails so the load balancer drains the node; publish queue is bounded (drops are counted); relays close streams so clients reconnect | Sessions owned elsewhere cannot be streamed from a node without the bus |
+| E: forwarding loops or a node relaying without checks | A forwarded request is never forwarded again (`503`, `Retry-After: 1`); edges run the full stream authorisation themselves | – |
+
 ### Host (T6)
 
 | Threat | Mitigation |
@@ -233,6 +249,9 @@ flowchart LR
 | AB21 | A school's unit admin promotes a friend to admin or edits another school's users | Refused by the role ceiling (`403`, audited) and the scope check (`404`) |
 | AB22 | An admin deletes a colleague's account or results to hide something | Optional four-eyes approval and soft delete with a restorable trash; legal hold blocks it entirely; every step is in the hash-chained audit log |
 | AB23 | Someone floods a person with data exports, or uses them to scrape | Exports are rate-limited per account and capped in size, and each one is audited |
+| AB24 | A participant adds `X-Plenum-Client-Ip` to every request to get a fresh rate-limit bucket each time | The header is stripped unless it comes with a valid node signature (cluster mode), and ignored entirely on a single node |
+| AB25 | Someone with access to the shared Redis publishes a fake "results" frame or a "session ended" message | Dropped for a bad signature (`plenum_cluster_bus_bad_mac_total`); without the master secret they can at most disrupt delivery |
+| AB26 | A presenter's node is restarted mid-quiz during a rolling deploy | The node drains: state is saved, the lease released and streams close without "bye", so phones reconnect to another node within seconds and keep their answers |
 
 ## Review cadence
 

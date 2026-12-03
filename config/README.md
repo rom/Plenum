@@ -6,6 +6,7 @@
 | `dev.yaml` | Local development on Linux/macOS (SQLite, text logs, relaxed limits) |
 | `production-postgres.yaml` | Production with PostgreSQL behind a TLS reverse proxy |
 | `production-mariadb.yaml` | Same with MariaDB / MySQL 8 |
+| `cluster-postgres.yaml` | Several nodes behind a load balancer: PostgreSQL, Redis bus, shared secret ([Scale-out](../docs/ARCHITECTURE.md#scale-out)) |
 | `oidc-entra.yaml` | SSO with Microsoft Entra ID, group → role mapping, MFA via `amr` |
 | `oidc-keycloak.yaml` | SSO with Keycloak, local login disabled |
 | `hardened.yaml` | Landlock + seccomp required, MFA for admins and presenters, metrics token |
