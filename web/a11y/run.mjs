@@ -310,6 +310,12 @@ async function main() {
       await page.goto(srv.url + '/admin');
       await page.waitForSelector('main');
       await check(page, 'admin', { settle: 800 });
+      // Compliance tabs (legal holds, trash, approvals, audit integrity).
+      const tabs = page.locator('[role=tab]');
+      for (let i = 3; i < (await tabs.count()); i++) {
+        await tabs.nth(i).click();
+        await check(page, `admin tab ${i}`, { settle: 500 });
+      }
       await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'stop' });
       await api(op, srv.url, 'DELETE', `/api/v1/presentations/${pres.id}`);
       await op.close();

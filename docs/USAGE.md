@@ -361,6 +361,7 @@ In YAML, give slides an `id` and refer to it:
 * **Erase results** permanently deletes all participant data of a presentation.
 * The presentation itself (not its results) can be downloaded from the editor's settings as YAML, JSON or [Markdown](#markdown), and imported again with **Import file**.
 * Participant data is also deleted automatically after `privacy.retention_days` (default 180).
+* **Data retention** on the results page sets how long this presentation's results are kept: the organisation default, a number of days, or until the presentation is deleted. Your administrator decides whether you may change it and within which range (`compliance.retention`). A presentation under legal hold shows that nothing is deleted.
 
 ---
 
@@ -644,7 +645,7 @@ Administrators manage users in **Admin → Users**.
 
 | Role | Can |
 |---|---|
-| `admin` | Everything: all presentations, users, audit log, system overview |
+| `admin` | Everything: all presentations, users, audit log, system overview, legal holds |
 | `presenter` | Create, edit and present their own presentations; upload images; see and export their own results |
 | `analyst` | Read and export results of all presentations; cannot edit or present |
 
@@ -656,6 +657,16 @@ Administrators manage users in **Admin → Users**.
 * **MFA:** each user can enable TOTP (any authenticator app) under **Account → Security**. Roles listed in `auth.require_mfa_roles` must enrol at their next login.
 * **Single sign-on (OIDC):** for Entra ID, Google Workspace, Keycloak, Okta and others. Roles are mapped from a group claim. See [CONFIG.md](CONFIG.md#authoidc).
 * **Audit log:** **Admin → Audit** lists logins, MFA events, user changes, presentation changes, exports, erasures, live control and moderation actions.
+
+### Compliance
+
+Configured under `compliance` ([CONFIG.md](CONFIG.md#compliance)); see [SECURITY.md](SECURITY.md#compliance-gdpr-legal-hold-and-audit-integrity) for the guarantees.
+
+* **Your data:** **Account → Your data** downloads a ZIP with everything Plenum stores about your account: profile, sessions, presentations, sharing, folders, images and the audit entries about you, as JSON plus a readable summary. Administrators export any account with **Export data** in **Admin → Users**; that export is audited. Participants can tap **Download my answers** on the participant page to get what they answered, as long as the join code still works.
+* **Legal holds (Admin → Legal holds):** place a hold on a presentation (by its ID, the last part of the editor address) or on an account, with a reason and a case reference. While the hold is active, nothing it covers can be deleted, erased or purged by retention, and attempts are refused. A hold on an account also covers that person's presentations. Release it with a reason; released holds stay listed.
+* **Trash (Admin → Trash):** with `deletion.soft_delete`, deleted presentations and accounts wait here for `trash_days` before they are removed for good. **Restore** brings them back; **Delete now** removes them at once. Presenters see their own deleted presentations on their **Account** page and can restore them.
+* **Approvals (Admin → Approvals):** with `deletion.four_eyes`, deleting an account or erasing results is sent for approval instead of happening at once. Another administrator approves or rejects it; you can withdraw your own request. Unanswered requests expire.
+* **Audit integrity (Admin → Audit integrity):** checks that the hash chain of the audit log is intact, and shows the first broken link if not. **Export signed audit log** downloads the log with a signed manifest; check it offline with `plenum audit verify`.
 
 ### Monitoring
 
@@ -672,6 +683,8 @@ plenum [serve] [-config FILE] [-dev] [LISTEN FLAGS]
 plenum user add -email E -role R [-name N] [-password-file F]
 plenum user list
 plenum migrate                         apply database migrations and exit
+plenum audit verify FILE [-pubkey KEY] verify a signed audit export (hash chain + Ed25519 signature)
+plenum audit keygen -out FILE          create an Ed25519 audit signing key (FILE.pub holds the public key)
 plenum config check [LISTEN FLAGS]     validate the configuration and exit
 plenum config print [LISTEN FLAGS]     print the effective configuration (secrets redacted)
 plenum healthcheck [-url URL] [-address HOST] [-port N]
@@ -680,7 +693,8 @@ plenum version
 ```
 
 * **`user add`:** reads the password from `-password-file`, or from the `PLENUM_PASSWORD` environment variable. If neither is given, it generates a password and prints it once.
-* **`-config`:** every command except `healthcheck` and `version` accepts `-config`, and otherwise uses `$PLENUM_CONFIG` or `./plenum.yaml`.
+* **`-config`:** every command except `audit`, `healthcheck` and `version` accepts `-config`, and otherwise uses `$PLENUM_CONFIG` or `./plenum.yaml`.
+* **`audit verify`:** prints the number of entries, the sequence range and whether the signature is valid, or the first broken link (exit status 1). Without `-pubkey`, the key in the manifest is used and the output says the key is not pinned. It also accepts a bare `audit.jsonl` (chain only). `audit keygen` refuses to overwrite an existing file.
 * **`healthcheck`:** the `-url` default is `http://127.0.0.1:8080/healthz`. `-address` and `-port` replace the host and port in that URL, e.g. `plenum healthcheck -port 9000`.
 
 ### Listen address and port

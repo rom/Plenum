@@ -213,3 +213,30 @@ sharing:
   user_search: prefix
   # Offer to e-mail people when something is shared with them.
   notify: true
+
+compliance:
+  retention:
+    # Owners may set a retention per presentation, within these bounds
+    # (0 = no bound).
+    allow_override: true
+    min_days: 0
+    max_days: 0
+    allow_keep_forever: true
+  deletion:
+    # Move deleted presentations and users to a restorable trash.
+    soft_delete: false
+    trash_days: 30
+    # Require a second administrator to approve.
+    four_eyes:
+      user_delete: false
+      results_erase: false
+      expiry: 72h
+  audit:
+    # Ed25519 key that signs audit exports. Without it exports are unsigned.
+    # signing_key_file: /var/lib/plenum/audit-signing.key
+    generate_signing_key: false
+    # Log the audit chain head at INFO this often (0 = off).
+    anchor_interval: 24h
+  dsar:
+    max_bytes: 52428800
+    per_user_per_hour: 5

@@ -5,6 +5,7 @@ package server
 
 import (
 	"context"
+	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/hex"
 	"io/fs"
@@ -48,6 +49,8 @@ type Deps struct {
 	// Mailer overrides the e-mail sender (tests); nil means SMTP from the
 	// configuration, or a logging no-op when mail is not configured.
 	Mailer mail.Sender
+	// AuditKey signs audit exports (nil: exports are unsigned).
+	AuditKey ed25519.PrivateKey
 }
 
 type limiters struct {
@@ -82,6 +85,7 @@ type Server struct {
 	mailer     mailState
 	wsConns    connCounter
 	remote     *auth.Signer
+	comp       *complianceState
 }
 
 // New builds a server.
@@ -123,6 +127,7 @@ func New(d Deps) *Server {
 		s.lim.search = ratelimit.New(60, 30, keys)
 	}
 	s.initMail(d)
+	s.initCompliance(d)
 	s.csp = buildCSP(cfg)
 	s.registerCollectors()
 	s.handler = s.routes()
@@ -359,21 +364,9 @@ func (s *Server) purge(ctx context.Context) {
 	}
 	day := int64(24 * time.Hour / time.Millisecond)
 	now := s.now().UnixMilli()
-	if d := s.cfg.Privacy.RetentionDays; d > 0 {
-		if n, err := s.store.PurgeBefore(ctx, now-int64(d)*day); err != nil {
-			s.log.Error("retention purge failed", "err", err)
-		} else if n > 0 {
-			s.log.Info("retention purge", "rows", n)
-			s.audit(ctx, nil, "", "retention.purge", "system", "", "ok", map[string]any{"rows": n})
-			// Drop cached sessions that are not running so purged answers
-			// do not linger in memory; they reload from the database.
-			for _, a := range s.live.Sessions() {
-				if !a.Active {
-					s.live.Unload(a.PresentationID)
-				}
-			}
-		}
-	}
+	// Global and per-presentation retention; legal holds are honoured.
+	s.purgeRetention(ctx, now)
+	s.complianceMaintenance(ctx, s.now())
 	s.purgeTokens(ctx)
 	if d := s.cfg.Privacy.AuditRetentionDays; d > 0 {
 		if _, err := s.store.PurgeAuditBefore(ctx, now-int64(d)*day); err != nil {

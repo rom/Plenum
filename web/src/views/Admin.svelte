@@ -7,8 +7,13 @@
   import Shell from '../components/Shell.svelte';
   import Modal from '../components/Modal.svelte';
   import Icon from '../components/Icon.svelte';
+  import HoldsPanel from '../components/admin/HoldsPanel.svelte';
+  import TrashPanel from '../components/admin/TrashPanel.svelte';
+  import ApprovalsPanel from '../components/admin/ApprovalsPanel.svelte';
+  import IntegrityPanel from '../components/admin/IntegrityPanel.svelte';
+  import { deleteOutcome, download } from '../lib/compliance';
 
-  let tab = $state<'users' | 'audit' | 'overview'>(can('users.manage') ? 'users' : 'audit');
+  let tab = $state<'users' | 'audit' | 'overview' | 'holds' | 'trash' | 'approvals' | 'integrity'>(can('users.manage') ? 'users' : 'audit');
   let users = $state<User[]>([]);
   let audit = $state<AuditEvent[]>([]);
   let actionFilter = $state('');
@@ -36,7 +41,7 @@
   $effect(() => {
     if (tab === 'users') loadUsers();
     else if (tab === 'audit') loadAudit();
-    else loadOverview();
+    else if (tab === 'overview') loadOverview();
   });
 
   async function addUser(e: SubmitEvent) {
@@ -78,8 +83,17 @@
   async function remove(u: User) {
     if (!confirm(t('admin.confirmDeleteUser', { email: u.email }))) return;
     try {
-      await api.del('/api/v1/admin/users/' + u.id);
+      const out = deleteOutcome(await api.del('/api/v1/admin/users/' + u.id));
+      if (out.kind === 'pending') toast(t('approvals.requested'));
+      else if (out.kind === 'trashed') toast(t('trash.moved', { name: u.email }));
       loadUsers();
+    } catch (err) {
+      toast(errorText(err, t('common.error')), 'error');
+    }
+  }
+  async function exportUser(u: User) {
+    try {
+      await download('/api/v1/admin/users/' + u.id + '/export', 'plenum-user-data.zip');
     } catch (err) {
       toast(errorText(err, t('common.error')), 'error');
     }
@@ -97,6 +111,10 @@
     {#if can('users.manage')}<button role="tab" aria-selected={tab === 'users'} onclick={() => (tab = 'users')}><Icon name="users" size={18} />{t('admin.users')}</button>{/if}
     {#if can('audit.read')}<button role="tab" aria-selected={tab === 'audit'} onclick={() => (tab = 'audit')}><Icon name="log" size={18} />{t('admin.audit')}</button>{/if}
     {#if can('system.overview')}<button role="tab" aria-selected={tab === 'overview'} onclick={() => (tab = 'overview')}><Icon name="activity" size={18} />{t('admin.overview')}</button>{/if}
+    {#if can('legal.hold')}<button role="tab" aria-selected={tab === 'holds'} onclick={() => (tab = 'holds')}><Icon name="lock" size={18} />{t('admin.holds')}</button>{/if}
+    {#if can('users.manage')}<button role="tab" aria-selected={tab === 'trash'} onclick={() => (tab = 'trash')}><Icon name="trash" size={18} />{t('admin.trash')}</button>{/if}
+    {#if can('users.manage')}<button role="tab" aria-selected={tab === 'approvals'} onclick={() => (tab = 'approvals')}><Icon name="check" size={18} />{t('admin.approvals')}</button>{/if}
+    {#if can('audit.read')}<button role="tab" aria-selected={tab === 'integrity'} onclick={() => (tab = 'integrity')}><Icon name="shield" size={18} />{t('admin.integrity')}</button>{/if}
   </div>
 
   <div role="tabpanel" class="panel">
@@ -123,6 +141,7 @@
                   {#if u.id !== app.me?.user.id}
                     <button class="btn sm" onclick={() => update(u, { disabled: !u.disabled })}>{u.disabled ? t('admin.enable') : t('admin.disable')}</button>
                     {#if u.mfa_enabled}<button class="btn sm" onclick={() => resetMFA(u)}>{t('admin.resetMfa')}</button>{/if}
+                    <button class="btn sm" onclick={() => exportUser(u)}><Icon name="download" size={16} />{t('dsar.exportUser')}<span class="sr-only"> {u.email}</span></button>
                     {#if canInvite && !u.disabled && !u.oidc_subject}<button class="btn sm" onclick={() => invite(u)}><Icon name="mail" size={16} />{t('admin.resendInvite')}</button>{/if}
                     <button class="btn sm ghost icon" aria-label="{t('common.delete')} {u.email}" onclick={() => remove(u)}><Icon name="trash" size={16} /></button>
                   {/if}
@@ -157,6 +176,14 @@
         </table>
       </div>
       {#if audit.length >= 100}<button class="btn" onclick={() => loadAudit(true)}>{t('admin.loadMore')}</button>{/if}
+    {:else if tab === 'holds'}
+      <HoldsPanel />
+    {:else if tab === 'trash'}
+      <TrashPanel scope="all" />
+    {:else if tab === 'approvals'}
+      <ApprovalsPanel />
+    {:else if tab === 'integrity'}
+      <IntegrityPanel />
     {:else if overview}
       {@const o = overview}
       <div class="tiles">

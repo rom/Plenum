@@ -81,21 +81,21 @@ func (s *Store) CreatePresentation(ctx context.Context, p *model.Presentation, c
 
 // GetPresentation loads a presentation by id.
 func (s *Store) GetPresentation(ctx context.Context, id string) (*model.Presentation, error) {
-	return scanPres(s.queryRow(ctx, `SELECT `+presCols+` FROM presentations WHERE id=?`, id))
+	return scanPres(s.queryRow(ctx, `SELECT `+presCols+` FROM presentations WHERE id=?`+notTrashed, id))
 }
 
 // GetPresentationByCode loads a presentation by join code.
 func (s *Store) GetPresentationByCode(ctx context.Context, code string) (*model.Presentation, error) {
-	return scanPres(s.queryRow(ctx, `SELECT `+presCols+` FROM presentations WHERE code=?`, code))
+	return scanPres(s.queryRow(ctx, `SELECT `+presCols+` FROM presentations WHERE code=?`+notTrashed, code))
 }
 
 // ListPresentations lists presentations, newest first. An empty owner lists
 // all presentations.
 func (s *Store) ListPresentations(ctx context.Context, owner string) ([]*model.Presentation, error) {
-	q := `SELECT ` + presCols + ` FROM presentations`
+	q := `SELECT ` + presCols + ` FROM presentations WHERE 1=1` + notTrashed
 	var args []any
 	if owner != "" {
-		q += ` WHERE owner_id=?`
+		q += ` AND owner_id=?`
 		args = append(args, owner)
 	}
 	rows, err := s.query(ctx, q+` ORDER BY updated_at DESC, id`, args...)
@@ -157,6 +157,9 @@ func (s *Store) DeletePresentation(ctx context.Context, id string) error {
 		return err
 	}
 	if err := s.DeleteGrants(ctx, id); err != nil {
+		return err
+	}
+	if err := s.forgetCompliance(ctx, id); err != nil {
 		return err
 	}
 	return affected(s.exec(ctx, `DELETE FROM presentations WHERE id=?`, id))

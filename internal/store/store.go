@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	// SQL drivers.
@@ -38,6 +39,8 @@ type Store struct {
 	d  dialect
 	// now is replaceable in tests.
 	now func() time.Time
+	// auditMu serialises audit chain writers (see appendChained).
+	auditMu sync.Mutex
 }
 
 func driverName(driver string) (string, error) {
@@ -101,6 +104,10 @@ func Open(ctx context.Context, driver, dsn string, opts Options) (*Store, error)
 	if err := s.migrate(ctx); err != nil {
 		db.Close()
 		return nil, err
+	}
+	if err := s.initAuditChain(ctx); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("store: audit chain: %w", err)
 	}
 	return s, nil
 }

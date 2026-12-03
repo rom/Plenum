@@ -235,4 +235,7 @@ var migrations = [][]string{
 		){TABLEOPTS}`,
 		`CREATE INDEX user_tokens_user ON user_tokens (user_id)`,
 	},
+	// Compliance: audit hash chain, legal holds, per-presentation
+	// retention, trash (soft delete) and four-eyes deletion requests.
+	complianceMigration,
 }

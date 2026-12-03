@@ -49,9 +49,9 @@ See [MVP.md](MVP.md).
 * **SAML 2.0** SSO, and SCIM user provisioning.
 * Fine-grained permissions with groups. Delegated administration per school or department.
 * Per-presentation access policies: restricted to an organisation's domain via optional SSO for *participants* (opt-in, for exams); this never becomes the default.
-* Data export for data subject access requests.
-* Legal hold, configurable deletion workflows, and retention per presentation.
-* Signed audit log export (hash chain) for tamper evidence.
+* ~~Data export for data subject access requests.~~ **Done:** "my data" ZIP for operators (JSON plus a readable summary), admin export of any account (audited), and a participant self-export keyed by the participant token (see [SECURITY.md](SECURITY.md#data-subject-access-dsar)).
+* ~~Legal hold, configurable deletion workflows, and retention per presentation.~~ **Done:** legal holds on presentations and accounts (`legal.hold`), soft delete with a restorable trash, optional four-eyes approval for deleting accounts and erasing results, and per-presentation retention within admin bounds (see [SECURITY.md](SECURITY.md#compliance-gdpr-legal-hold-and-audit-integrity)).
+* ~~Signed audit log export (hash chain) for tamper evidence.~~ **Done:** every audit entry is SHA-256 hash-chained, exports are signed with Ed25519, `plenum audit verify` checks them offline, and the chain head is anchored in the logs daily (see [SECURITY.md](SECURITY.md#audit-integrity)).
 
 ## v0.6 — Scale out
 

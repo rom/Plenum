@@ -87,6 +87,29 @@ The invariants checked include: output is valid UTF-8, contains no invisible cha
 
 E-mail is tested without a network: `internal/mail/smtp_test.go` runs a fake SMTP server (with a self-signed certificate for STARTTLS and implicit TLS, authentication and failure cases), and the server tests inject the in-memory `mail.Memory` sender to read the links that were sent. `internal/server/accountmail_test.go` covers token reuse, expiry, replacement by a newer link, parallel use of one link, enumeration (identical answers for known and unknown addresses), rate limits and disabled states.
 
+### Compliance
+
+* **Hash chain** (`internal/auditchain`): verification of a valid chain. Every kind of tampering is detected and reported at the first broken link: an edited field, a deleted, inserted or reordered entry, a forged hash. The canonical encoding is unambiguous (`TestCanonical_EncodingUnambiguous`). A signed export round-trips; a changed byte in the JSONL, the manifest or the signature, or a wrong pinned key, fails.
+* **Store** (`internal/store/compliance_test.go`, on every database in the matrix):
+  * 16 goroutines writing 400 audit entries in parallel still form one linear chain (`TestAuditChain_Concurrency`).
+  * Rows written before the upgrade are chained at startup.
+  * The audit purge removes only a prefix and stops at entries about held objects.
+  * Retention overrides and holds in `PurgeResults`.
+  * Trash restore and purge.
+  * A four-eyes request is decided exactly once, and never by its requester.
+* **HTTP** (`internal/server/compliance_test.go`):
+  * Defaults keep the old behaviour.
+  * A legal hold makes delete, erase, trash purge and approval answer 409.
+  * RBAC and CSRF on every compliance route; IDOR on someone else's trash and requests answers 404.
+  * Retention bounds ± 1; soft delete and restore, including trashed presentations being invisible by ID, code and list.
+  * Four-eyes approval: self-approval is 403, expiry is 410, and the last-admin and self rules are checked again.
+  * DSAR exports never contain another user's e-mail or Q&A (`TestDSAR_SecurityExcludesOthersData`). DSAR and audit exports have size and rate limits.
+  * A participant export holds only that participant's data.
+  * A signed audit export verifies and ends with its own `audit.export` entry; anchors are logged once per interval.
+  * Database faults give clean 5xx.
+* **CLI** (`internal/app/audit_test.go`): `plenum audit verify` on valid, tampered and malformed exports, with and without `-pubkey`, and `audit keygen`.
+* **Frontend** (`web/tests/compliance.test.ts`): retention validation and texts, delete outcomes (trashed, pending, held), approval permissions and download helpers. The a11y run also checks the four compliance tabs of the admin page.
+
 ### Fault injection
 
 `internal/server/faults_test.go` makes specific database operations fail mid-flight (SQLite triggers that `RAISE(FAIL)` on chosen tables, or dropped tables) and checks that every affected endpoint answers with a clean `5xx` envelope, never leaks SQL details, and that audit-log failures never block the user's action.

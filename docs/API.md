@@ -14,7 +14,8 @@ Contents
 8. [Results & export](#results--export)
 9. [Media](#media)
 10. [Administration](#administration) — users, audit, overview
-11. [Data model reference](#data-model-reference)
+11. [Compliance](#compliance) — data exports, retention, trash, approvals, legal holds, audit integrity
+12. [Data model reference](#data-model-reference)
 
 ---
 
@@ -44,6 +45,7 @@ Every error has the same shape:
 | 403 | `mfa_required` | Logged in but MFA is not completed. |
 | 403 | `mfa_policy` | Cannot disable MFA because your role requires it. |
 | 403 | `forbidden` | Role lacks the permission (this is also audited). |
+| 403 | `four_eyes` | You cannot approve or reject your own deletion request. |
 | 404 | `not_found`, `disabled` | Unknown resource or route, or someone else's presentation; a disabled feature (OIDC, password login, metrics). |
 | 405 | `method_not_allowed` | Non-GET request to a non-API path. |
 | 409 | `closed` | The presentation is not running. |
@@ -59,6 +61,10 @@ Every error has the same shape:
 | 409 | `stale` | Optimistic locking failed (`expect_updated_at` mismatch). |
 | 409 | `conflict` | Unique constraint violated, for example a duplicate e-mail address. |
 | 409 | `self`, `last_admin` | Cannot demote, disable or delete yourself or the last administrator. |
+| 409 | `legal_hold` | The target is under legal hold and cannot be deleted, erased or purged. |
+| 409 | `retention_locked` | Per-presentation retention is switched off. |
+| 409 | `decided`, `released` | The deletion request was already decided, or the legal hold already released. |
+| 410 | `expired` | The deletion request expired. |
 | 413 | `too_large` | The body exceeds the endpoint limit. |
 | 415 | `unsupported` | The upload is not PNG, JPEG, GIF or WebP, or its dimensions are too large. |
 | 422 | `rejected` | Text blocked by the profanity filter (block mode) or an offensive nickname. |
@@ -477,7 +483,7 @@ The *Permission* column refers to [RBAC](SECURITY.md#rbac). For per-presentation
 | `POST /api/v1/presentations/import[?format=md]` | `presentation.create` | Body: a presentation document as JSON, YAML or [Plenum Markdown](USAGE.md#markdown) (≤ 2 MiB). Markdown is selected by `Content-Type: text/markdown` (or `text/x-markdown`) or `?format=md`; it must be UTF-8 (a BOM is fine). → `201` |
 | `GET /api/v1/presentations/{id}` | read | `Presentation` |
 | `PUT /api/v1/presentations/{id}` | write | `Presentation` fields plus optional `expect_updated_at` (optimistic lock → `409 stale`). Fully normalised and validated. Live sessions pick up changes immediately. |
-| `DELETE /api/v1/presentations/{id}` | delete | Deletes the presentation, all its results and its access list. `204` |
+| `DELETE /api/v1/presentations/{id}` | delete | Deletes the presentation, all its results and its access list. `204`; with soft delete `200 {status:"trashed", purge_at}`; `409 legal_hold` (see [Compliance](#compliance)) |
 | `POST /api/v1/presentations/{id}/duplicate` | `presentation.create` + read | `201` with a "Copy of …" title and a new code |
 | `GET /api/v1/presentations/{id}/document[?format=json\|md]` | read | Download as YAML (default), JSON or Markdown (`format=md` or `markdown`, `text/markdown; charset=utf-8`). All three round-trip through import. |
 | `GET /api/v1/templates` | logged in | `[{id, presentation}]`: the built-in templates from `examples/presentations` |
@@ -721,7 +727,7 @@ Additional sheets appear when they apply: *Paths* (audience pace with skip logic
 | `GET /api/v1/presentations/{id}/results/export/xlsx` | results | Excel workbook with the same sheets |
 
 A `Chart n` section/sheet (n is the slide number) starts with a description row (`#, Slide, Chart, Type, Unit`), an empty row, then the data table: `Label` plus one column per series, one row per label.
-| `DELETE /api/v1/presentations/{id}/results` | delete | Erases all participant data of the presentation (GDPR). `204` |
+| `DELETE /api/v1/presentations/{id}/results[?reason=]` | delete | Erases all participant data of the presentation (GDPR). `204`; with four-eyes approval `202 {status:"pending_approval", request}`; `409 legal_hold` |
 
 Exports have these properties:
 
@@ -755,7 +761,7 @@ Use the returned `url` (`/media/<id>`) in `slide.image`, `option.image`, `settin
 | `POST /api/v1/admin/users` | `users.manage` | `{email, name, role, password?, disabled?, invite?, language?}` → `201 User`. Without a password, the user can only sign in with SSO, unless `invite: true`: then (password empty, account enabled) the user is e-mailed a one-time link to choose their own password, valid for `auth.invite_ttl`, in `language` (`en`, `sv`, `nb`, `da`, `fi`). `409 mail_disabled` when e-mail is not configured. |
 | `POST /api/v1/admin/users/{id}/invite` | `users.manage` | `{language?}` → `202`. (Re)sends a set-password link; earlier invitation links stop working. `409 mail_disabled`, `409 disabled` for a disabled account, `503 busy` when the outbox is full. |
 | `PUT /api/v1/admin/users/{id}` | `users.manage` | `{name?, role?, password?, disabled}`. Disabling the user or resetting the password revokes their sessions. You cannot demote, disable or delete yourself or the last admin. |
-| `DELETE /api/v1/admin/users/{id}` | `users.manage` | `204` |
+| `DELETE /api/v1/admin/users/{id}[?reason=]` | `users.manage` | `204`; with soft delete `200 {status:"trashed", purge_at}`; with four-eyes approval `202 {status:"pending_approval", request}`; `409 legal_hold` |
 | `POST /api/v1/admin/users/{id}/reset-mfa` | `users.manage` | Clears the TOTP secret and revokes sessions |
 | `GET /api/v1/admin/audit?actor=&action=&target=&before=&limit=` | `audit.read` | Newest first. `limit` defaults to 200 (max 1000). Paginate with `before=<ts>`. |
 | `GET /api/v1/admin/overview` | `system.overview` | Version, Go version, uptime, goroutines, memory, streams, DB driver/schema/pool, table counts, operator sessions, live engine stats, loaded sessions, hardening report, selected configuration |
@@ -769,6 +775,71 @@ Audit event:
 ```
 
 The audit actions are listed in [SECURITY.md](SECURITY.md#audit-trail).
+
+---
+
+## Compliance
+
+Data exports, retention overrides, legal holds, the trash, four-eyes approvals and the signed audit export. Behaviour depends on `compliance` in the configuration ([CONFIG.md](CONFIG.md#compliance)); guarantees are in [SECURITY.md](SECURITY.md#compliance-gdpr-legal-hold-and-audit-integrity).
+
+### Data subject access
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /api/v1/account/export` | logged in | ZIP with your own data: `manifest.json`, `profile.json`, `sessions.json`, `presentations/<id>.json`, `grants.json`, `folders.json`, `media.json` (+ `media/…`), `audit.json`, `summary.md`, `summary.html`. Other people appear only as IDs and roles. `413 too_large` above `dsar.max_bytes`; `429` above `dsar.per_user_per_hour` (per requesting account). Audited as `dsar.export`. |
+| `GET /api/v1/admin/users/{id}/export` | `users.manage` | The same ZIP for any account (also a trashed or disabled one). Audited as `dsar.export` on the subject with `self: false`. |
+| `GET /api/v1/live/{code}/export` | participant token | JSON (`plenum-participant-export-v1`) with the caller's nickname, answers, text entries, Q&A questions and upvoted question IDs in this presentation. 6 per minute per IP. Works while the join code opens the presentation. |
+
+### Retention
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /api/v1/presentations/{id}/retention` | results | `{days, effective_days, global_days, min_days, max_days, allow_override, allow_forever, held}`. `days`: `0` organisation default, `-1` until deleted, otherwise days. `effective_days` `0` means never purged. |
+| `PUT /api/v1/presentations/{id}/retention` | delete | `{days}` with the same meaning. Outside `min_days..max_days`, or `-1` when not allowed → `400 invalid` (`field: days`); overrides disabled → `409 retention_locked`. Audited as `retention.set`. Returns the new view. |
+
+### Deleting with the trash and approvals
+
+These change existing endpoints when enabled:
+
+* **`DELETE /api/v1/presentations/{id}`** and **`DELETE /api/v1/admin/users/{id}`** with `deletion.soft_delete` → `200 {"status":"trashed","purge_at":<ms>}` instead of `204`.
+* **`DELETE /api/v1/admin/users/{id}[?reason=]`** and **`DELETE /api/v1/presentations/{id}/results[?reason=]`** with the matching `deletion.four_eyes` switch → `202 {"status":"pending_approval","request":DeletionRequest}`. Repeating the call while a request is pending returns the same request.
+* **Legal hold:** any delete, erase or purge of a held target (or a presentation of a held user) → `409 legal_hold`.
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /api/v1/trash[?scope=all]` | logged in | Your trashed presentations; `scope=all` (with `users.manage`) lists everything. `[{target_id, target_type, owner_id, label, deleted_by, deleted_at, purge_at}]` |
+| `POST /api/v1/trash/{target_id}/restore` | owner of the presentation or `users.manage` | `204`. A restored user gets back their previous enabled/disabled state (sessions stay revoked). Others' items → `404`. |
+| `DELETE /api/v1/admin/trash/{target_id}` | `users.manage` | Delete for good now. `204`, or `409 legal_hold`. |
+| `GET /api/v1/admin/approvals[?all=1]` | `users.manage` | Pending requests (`all=1`: also decided and expired). `DeletionRequest`: `{id, action ("user.delete"\|"results.erase"), target_type, target_id, label, reason, requested_by, requested_at, expires_at, status ("pending"\|"approved"\|"rejected"\|"cancelled"\|"expired"), decided_by?, decided_at?}` |
+| `POST /api/v1/admin/approvals/{rid}/approve` | `users.manage`, not the requester | Approves and carries out the deletion → `DeletionRequest`. `403 four_eyes` for your own request, `409 decided`, `410 expired`, `409 legal_hold`, `409 self` / `last_admin`. |
+| `POST /api/v1/admin/approvals/{rid}/reject` | `users.manage`, not the requester | → `DeletionRequest` |
+| `POST /api/v1/approvals/{rid}/cancel` | the requester | Withdraws your own pending request → `DeletionRequest`; anyone else's → `404`. |
+
+### Legal holds
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /api/v1/admin/holds[?all=1]` | `legal.hold` | Active holds (`all=1`: also released). `[{id, target_type, target_id, label, reason, case_ref, created_by, created_at, released_by?, released_at?, release_reason?}]` |
+| `POST /api/v1/admin/holds` | `legal.hold` | `{target_type: "presentation"\|"user", target_id, reason, case_ref?}` → `201 LegalHold`. Reason ≤ 500, case reference ≤ 120 characters. Unknown target → `404`. |
+| `POST /api/v1/admin/holds/{hid}/release` | `legal.hold` | `{reason}` → `LegalHold`. `409 released` when already released. |
+
+### Audit integrity
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /api/v1/admin/audit/verify` | `audit.read` | Re-computes the hash chain: `{chain: {ok, entries, first_seq, head_seq, head_hash, purged, break?: {index, seq, reason}}, signing: {configured, key_id?, public_key?}}`. Audited as `audit.verify`. |
+| `GET /api/v1/admin/audit/export[?from=&to=]` | `audit.read` | ZIP with `audit.jsonl` (one entry per line, oldest first, with `seq`, `prev_hash`, `hash`), `manifest.json` and, when a key is configured, `manifest.sig`. `from`/`to` are sequence numbers. 1 per minute (burst 5) per user; `413` above 512 MiB. Audited first, so the export ends with its own `audit.export` entry. |
+| `GET /api/v1/admin/audit/pubkey` | `audit.read` | The Ed25519 public key (PEM) that verifies exports; `404 not_configured` without a key. |
+
+`manifest.json`:
+
+```json
+{ "format": "plenum-audit-export-v1", "generated_at": 1796227116577, "generated_by": "…", "instance": "https://plenum.example.se",
+  "count": 1250, "first_seq": 1, "last_seq": 1250, "anchor_hash": "000…000", "head_hash": "9f2c…",
+  "entries_sha256": "…", "signed": true, "key_id": "…", "public_key": "-----BEGIN PUBLIC KEY-----…" }
+```
+
+`anchor_hash` is the `prev_hash` of the first exported entry. `manifest.sig` is the base64 Ed25519 signature over the exact bytes of `manifest.json`. The entry hash is SHA-256 over `plenum-audit-v1\n` followed by `len:value\n` for `seq, id, ts, actor_id, actor, action, target_type, target_id, ip, outcome, detail, prev_hash`.
 
 ---
 

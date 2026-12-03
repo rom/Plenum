@@ -40,6 +40,7 @@ type Config struct {
 	Metrics    Metrics    `yaml:"metrics"`
 	Mail       Mail       `yaml:"mail"`
 	Sharing    Sharing    `yaml:"sharing"`
+	Compliance Compliance `yaml:"compliance"`
 }
 
 // Server holds HTTP listener settings.
@@ -342,6 +343,8 @@ func Default() *Config {
 		Metrics: Metrics{Enabled: true},
 		Mail:    Mail{Port: 587, Security: "starttls", Timeout: 15 * time.Second},
 		Sharing: Sharing{UserSearch: "prefix", Notify: true},
+
+		Compliance: defaultCompliance(),
 	}
 }
 
@@ -612,6 +615,7 @@ func (c *Config) finalize() error {
 		add("logging.format: must be json or text")
 	}
 	c.finalizeMail(add)
+	c.finalizeCompliance(add)
 	return errors.Join(errs...)
 }
 

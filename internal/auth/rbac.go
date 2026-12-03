@@ -26,12 +26,14 @@ const (
 	PermUsersManage          Permission = "users.manage"
 	PermAuditRead            Permission = "audit.read"
 	PermSystemOverview       Permission = "system.overview"
+	// PermLegalHold places and releases legal holds.
+	PermLegalHold Permission = "legal.hold"
 )
 
 var rolePerms = map[string]map[Permission]bool{
 	RoleAdmin: set(PermPresentationCreate, PermPresentationReadOwn, PermPresentationReadAny,
 		PermPresentationWriteOwn, PermPresentationWriteAny, PermPresentOwn, PermPresentAny,
-		PermResultsOwn, PermResultsAny, PermMediaUpload, PermUsersManage, PermAuditRead, PermSystemOverview),
+		PermResultsOwn, PermResultsAny, PermMediaUpload, PermUsersManage, PermAuditRead, PermSystemOverview, PermLegalHold),
 	RolePresenter: set(PermPresentationCreate, PermPresentationReadOwn, PermPresentationWriteOwn,
 		PermPresentOwn, PermResultsOwn, PermMediaUpload),
 	RoleAnalyst: set(PermPresentationReadOwn, PermPresentationReadAny, PermResultsOwn, PermResultsAny),
@@ -75,7 +77,7 @@ func Permissions(role string) []Permission {
 	var out []Permission
 	for _, p := range []Permission{PermPresentationCreate, PermPresentationReadOwn, PermPresentationReadAny,
 		PermPresentationWriteOwn, PermPresentationWriteAny, PermPresentOwn, PermPresentAny,
-		PermResultsOwn, PermResultsAny, PermMediaUpload, PermUsersManage, PermAuditRead, PermSystemOverview} {
+		PermResultsOwn, PermResultsAny, PermMediaUpload, PermUsersManage, PermAuditRead, PermSystemOverview, PermLegalHold} {
 		if Can(role, p) {
 			out = append(out, p)
 		}
