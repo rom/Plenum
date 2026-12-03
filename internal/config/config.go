@@ -40,6 +40,7 @@ type Config struct {
 	Metrics    Metrics    `yaml:"metrics"`
 	Mail       Mail       `yaml:"mail"`
 	Sharing    Sharing    `yaml:"sharing"`
+	AI         AI         `yaml:"ai"`
 }
 
 // Server holds HTTP listener settings.
@@ -342,6 +343,7 @@ func Default() *Config {
 		Metrics: Metrics{Enabled: true},
 		Mail:    Mail{Port: 587, Security: "starttls", Timeout: 15 * time.Second},
 		Sharing: Sharing{UserSearch: "prefix", Notify: true},
+		AI:      defaultAI(),
 	}
 }
 
@@ -612,6 +614,7 @@ func (c *Config) finalize() error {
 		add("logging.format: must be json or text")
 	}
 	c.finalizeMail(add)
+	c.finalizeAI(add)
 	return errors.Join(errs...)
 }
 
@@ -650,6 +653,7 @@ func (c *Config) Redacted() Config {
 	r.Auth.OIDC.ClientSecret = redact(r.Auth.OIDC.ClientSecret)
 	r.Metrics.Token = redact(r.Metrics.Token)
 	r.Mail.Password = redact(r.Mail.Password)
+	r.AI = redactAI(r.AI)
 	return r
 }
 

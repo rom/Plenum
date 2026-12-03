@@ -77,6 +77,10 @@ go test ./internal/auth -fuzz=FuzzVerify -fuzztime=30s
 go test ./internal/export -fuzz=FuzzSafeCell -fuzztime=30s
 go test ./internal/export -fuzz=FuzzMDText -fuzztime=30s
 go test ./internal/wordgroup -fuzz=FuzzKey -fuzztime=30s
+go test ./internal/ai -fuzz=FuzzParseQuestions -fuzztime=30s
+go test ./internal/ai -fuzz=FuzzParseSummary -fuzztime=30s
+go test ./internal/ai -fuzz=FuzzParseFollowUps -fuzztime=30s
+go test ./internal/ai -fuzz=FuzzRedact -fuzztime=30s
 ```
 
 The invariants checked include: output is valid UTF-8, contains no invisible characters and respects the length limit; parsing never panics; normalisation is idempotent. Crashers are committed under `testdata/fuzz/` and become regression tests.
@@ -86,6 +90,10 @@ The invariants checked include: output is valid UTF-8, contains no invisible cha
 `TestAuthz_PresentationRoutesMatrix` (`internal/server/sharing_test.go`) calls every presentation route as the owner, an admin, an analyst, an unrelated presenter, a viewer, an editor, a co-owner and an analyst with an over-sized grant, and compares the status with the decision of `auth.Allowed`; denials must be `404`. `internal/auth/share_test.go` pins the decision table itself.
 
 E-mail is tested without a network: `internal/mail/smtp_test.go` runs a fake SMTP server (with a self-signed certificate for STARTTLS and implicit TLS, authentication and failure cases), and the server tests inject the in-memory `mail.Memory` sender to read the links that were sent. `internal/server/accountmail_test.go` covers token reuse, expiry, replacement by a newer link, parallel use of one link, enumeration (identical answers for known and unknown addresses), rate limits and disabled states.
+
+### AI providers
+
+The AI tests never touch the network. Every backend (Ollama, OpenAI-compatible, Anthropic) is exercised against an in-process `httptest` server (`internal/ai/backends_test.go`): request shape and headers, success, status codes (401/403 → auth, 429 → rate limit, 408/504 → timeout, 5xx), malformed and truncated envelopes, oversized responses, timeouts, refused connections, redirects (never followed) and keys that must only appear in headers. `client_test.go` covers failover, per-provider timeouts, input and output limits and the concurrency bound; `features_test.go` covers prompt redaction and wrapping, injection attempts that try to close the data marker, sanitising of generated text, quote verification and slide validation. The server tests (`internal/server/ai_test.go`) run the endpoints against a fake OpenAI-compatible server and check that prompts never contain nicknames, participant ids, e-mail answers or hidden entries, the per-presentation opt-out, the per-user rate limit, every fallback reason, CSRF, roles and IDOR (the routes are also in the authorization matrix), audit entries without content, and that nothing reaches the logs. The fuzz targets check that any model output either fails cleanly or yields bounded, valid, sanitised slides and themes. The accessibility run enables AI with an unreachable local provider so the AI buttons and their fallback results are checked too.
 
 ### Fault injection
 

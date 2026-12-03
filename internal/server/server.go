@@ -18,6 +18,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/rom/plenum/internal/ai"
 	"github.com/rom/plenum/internal/auth"
 	"github.com/rom/plenum/internal/config"
 	"github.com/rom/plenum/internal/harden"
@@ -82,6 +83,8 @@ type Server struct {
 	mailer     mailState
 	wsConns    connCounter
 	remote     *auth.Signer
+	ai         *ai.Client
+	aiLim      *ratelimit.Limiter
 }
 
 // New builds a server.
@@ -123,6 +126,7 @@ func New(d Deps) *Server {
 		s.lim.search = ratelimit.New(60, 30, keys)
 	}
 	s.initMail(d)
+	s.initAI()
 	s.csp = buildCSP(cfg)
 	s.registerCollectors()
 	s.handler = s.routes()

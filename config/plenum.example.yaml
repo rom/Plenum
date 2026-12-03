@@ -213,3 +213,35 @@ sharing:
   user_search: prefix
   # Offer to e-mail people when something is shared with them.
   notify: true
+
+ai:
+  # Optional AI assistant: question drafts from slides, themes of open
+  # answers and Q&A, follow-up suggestions. OFF by default. When it is off
+  # or a call fails, the built-in deterministic features answer instead.
+  # Read docs/SECURITY.md (DPIA notes) before you turn it on.
+  enabled: false
+  timeout: 60s              # per provider call
+  max_input_chars: 24000    # prompt budget (participant text is cut to fit)
+  max_output_chars: 16000   # longer answers are rejected
+  max_output_tokens: 2048
+  rate_limit_per_hour: 30   # AI calls per operator account
+  max_concurrent: 4         # simultaneous AI calls on this server
+  # Tried in order; the next one is used when one fails. Plain http is only
+  # accepted for local or private addresses.
+  providers: []
+  #  - name: local
+  #    kind: ollama          # ollama | openai (any OpenAI-compatible API) | anthropic
+  #    base_url: http://localhost:11434
+  #    model: llama3.1:8b
+  #    residency: local      # shown to users: local, EU, US, ...
+  #  - name: eu
+  #    kind: openai
+  #    base_url: https://api.mistral.ai/v1
+  #    model: mistral-small-latest
+  #    api_key_file: /run/credentials/plenum.service/mistral_key
+  #    residency: EU
+  #  - name: claude
+  #    kind: anthropic       # base_url defaults to https://api.anthropic.com
+  #    model: claude-sonnet-5-5
+  #    api_key_file: /run/credentials/plenum.service/anthropic_key
+  #    residency: US

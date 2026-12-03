@@ -82,6 +82,13 @@ async function startServer() {
       '  seccomp: "off"',
       'logging:',
       '  level: warn',
+      // AI on, with a local provider that is never reachable: the AI
+      // buttons render and their fallback results are checked too.
+      'ai:',
+      '  enabled: true',
+      '  timeout: 2s',
+      '  providers:',
+      '    - {name: local, kind: ollama, base_url: "http://127.0.0.1:9", model: a11y, residency: local}',
       '',
     ].join('\n'),
   );
@@ -304,6 +311,10 @@ async function main() {
       await page.goto(srv.url + '/results/' + pres.id);
       await page.waitForSelector('main');
       await check(page, 'results', { settle: 1000 });
+      await page.getByRole('button', { name: /Summarise answers/ }).click();
+      await page.getByRole('button', { name: /Suggest follow-up questions/ }).click();
+      await page.waitForSelector('.ai .result');
+      await check(page, 'results (AI panel, fallback)', { settle: 1500 });
       await page.goto(srv.url + '/account');
       await page.waitForSelector('main');
       await check(page, 'account');
