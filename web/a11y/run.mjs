@@ -338,11 +338,13 @@ async function main() {
       // the import dialog.
       await page.goto(srv.url + '/catalogue');
       await page.waitForSelector('.results .item');
+      // CI runs this setup once per theme on the same server, so the dark
+      // pass sees each catalogue item twice; either copy will do.
       await check(page, 'catalogue', { settle: 600 });
-      await page.locator('.results .item .open', { hasText: 'The sun is a star.' }).click();
+      await page.locator('.results .item .open', { hasText: 'The sun is a star.' }).first().click();
       await page.waitForSelector('.review textarea');
       await check(page, 'catalogue: item in review');
-      await page.locator('.results .item .open', { hasText: 'What is 2 + 2?' }).click();
+      await page.locator('.results .item .open', { hasText: 'What is 2 + 2?' }).first().click();
       await page.getByRole('button', { name: 'Show statistics' }).click();
       await page.waitForSelector('.stats dl');
       await check(page, 'catalogue: details and statistics');
