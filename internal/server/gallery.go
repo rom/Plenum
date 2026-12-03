@@ -120,6 +120,7 @@ func (s *Server) checkMedia(ctx context.Context, p *model.Presentation) error {
 			refs = append(refs, o.Image)
 		}
 	}
+	refs = append(refs, p.SoundRefs()...)
 	for _, ref := range refs {
 		id, ok := strings.CutPrefix(ref, "/media/")
 		if !ok {

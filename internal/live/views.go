@@ -51,6 +51,8 @@ type PublicSlide struct {
 	Tolerance *float64 `json:"tolerance,omitempty"`
 	// Video is only sent when the presenter offers it on phones.
 	Video *model.Video `json:"video,omitempty"`
+	// Sound is the part of the slide's sound that plays on phones.
+	Sound *model.SlideSound `json:"sound,omitempty"`
 
 	// New question and quiz types. Accepted answers, the explanation and
 	// correct pairs or categories are only sent once revealed; the items
@@ -118,6 +120,7 @@ func publicSlide(s *model.Slide, round int, revealed bool, seed string) PublicSl
 	if s.Video != nil && s.Video.OnPhones {
 		p.Video = s.Video
 	}
+	p.Sound = s.Sound.ForPhones()
 	return p
 }
 
@@ -144,6 +147,8 @@ type PublicSettings struct {
 	QAOpensAt         string `json:"qa_opens_at,omitempty"`
 	QAClosesAt        string `json:"qa_closes_at,omitempty"`
 	QAPublishFollowup bool   `json:"qa_publish_followup,omitempty"`
+	// Sound is the background track and event sounds that play on phones.
+	Sound *model.SoundSettings `json:"sound,omitempty"`
 }
 
 // PublicSettingsOf projects settings for participants.
@@ -154,7 +159,8 @@ func publicSettings(s model.Settings) PublicSettings {
 		Logo: s.Logo, PrimaryColor: s.PrimaryColor, AccentColor: s.AccentColor, Pace: s.Pace,
 		ResultsOnPhones: s.ResultsOnPhones, QAEnabled: s.QAEnabled, Language: s.Language,
 		Nicknames: s.Nicknames, Reactions: s.Reactions, Teams: publicTeams(s),
-		QAOpensAt: s.QAOpensAt, QAClosesAt: s.QAClosesAt, QAPublishFollowup: s.QAPublishFollowup}
+		QAOpensAt: s.QAOpensAt, QAClosesAt: s.QAClosesAt, QAPublishFollowup: s.QAPublishFollowup,
+		Sound: s.Sound.ForPhones()}
 }
 
 func publicTeams(s model.Settings) *model.TeamSettings {
@@ -215,6 +221,8 @@ type ParticipantFrame struct {
 	// Rehearsal is "rehearsal" or "demo" in a sandbox run: phones show
 	// that answers are not kept.
 	Rehearsal Mode `json:"rehearsal,omitempty"`
+	// SoundMuted tells phones that the presenter muted sound on phones.
+	SoundMuted bool `json:"sound_muted,omitempty"`
 }
 
 // PresenterFrame is broadcast to presenter consoles and big screens.
@@ -297,7 +305,7 @@ func (s *Session) participantFrame() *ParticipantFrame {
 		Type: "state", Version: s.version, ServerTime: s.m.now().UnixMilli(),
 		Title: s.pres.Title, Code: s.pres.Code, Settings: publicSettings(set),
 		Active: s.state.Active, SlideIndex: s.state.SlideIndex, SlideCount: len(s.pres.Slides),
-		Locked: s.state.Locked, ResultsVisible: s.state.ResultsVisible,
+		Locked: s.state.Locked, ResultsVisible: s.state.ResultsVisible, SoundMuted: s.state.PhonesMuted,
 	}
 	if s.rehearsal != nil {
 		f.Rehearsal = s.rehearsal.Mode

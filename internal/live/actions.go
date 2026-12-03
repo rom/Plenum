@@ -533,6 +533,10 @@ func (s *Session) Control(c Control) error {
 		s.state.JoinQR = true
 	case "hide_join_qr":
 		s.state.JoinQR = false
+	case "sound_mute", "sound_unmute":
+		s.state.SoundMuted = c.Action == "sound_mute"
+	case "phones_mute", "phones_unmute":
+		s.state.PhonesMuted = c.Action == "phones_mute"
 	case "reveal":
 		cur := s.current()
 		if cur == nil || (cur.Type != model.Quiz && !cur.HasTarget()) {
