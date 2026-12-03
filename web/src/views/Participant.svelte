@@ -32,6 +32,8 @@
   import Icon from '../components/Icon.svelte';
   import ScheduleCountdown from '../components/ScheduleCountdown.svelte';
   import type { ParticipantSchedule } from '../lib/schedule';
+  import { PHONE_STEPS, readPhoneZoom, stepZoom, writePhoneZoom, ZOOM_DEFAULT } from '../lib/zoom';
+  import ZoomControls from '../components/ZoomControls.svelte';
 
   let props: { code: string } = $props();
   // The view is keyed by code in App.svelte, so reading it once is correct.
@@ -448,6 +450,24 @@
     overrideLang(null);
   });
 
+  // Text size of this device (independent of browser zoom): scales the
+  // root font size while this view is open; the layout reflows (rem units).
+  let textSize = $state(readPhoneZoom(store));
+  let textOpen = $state(false);
+  function setTextSize(z: number) {
+    textSize = z;
+    writePhoneZoom(store, z);
+  }
+  $effect(() => {
+    const root = document.documentElement;
+    root.classList.add('pview');
+    root.style.setProperty('--pz', String(textSize / 100));
+    return () => {
+      root.classList.remove('pview');
+      root.style.removeProperty('--pz');
+    };
+  });
+
   const settings = $derived(frame?.settings);
   const slide = $derived(frame?.slide);
   // Q&A opening hours, on the server's clock; re-checked when they begin or end.
@@ -610,7 +630,24 @@
       <span>{conn === 'open' ? t('conn.live') : conn === 'polling' ? t('conn.polling') : conn === 'connecting' ? t('conn.connecting') : t('conn.reconnecting')}</span>
       {#if queued.length}<span class="qcount" title={t('queue.waiting', { count: queued.length })}><Icon name="upload" size={14} />{queued.length}</span>{/if}
     </div>
+    <button class="tsize" type="button" aria-expanded={textOpen} aria-controls="tsize-panel" aria-label={t('part.textSize')} title={t('part.textSize')} onclick={() => (textOpen = !textOpen)}><Icon name="text" size={20} /></button>
   </header>
+  <div id="tsize-panel" class="tsize-panel" hidden={!textOpen} inert={showNick} onkeydown={(e) => e.key === 'Escape' && (textOpen = false)} role="presentation">
+    <ZoomControls
+      id="ptext"
+      zoom={textSize}
+      min={PHONE_STEPS[0]}
+      max={PHONE_STEPS[PHONE_STEPS.length - 1]}
+      label={t('part.textSize')}
+      inLabel={t('part.textLarger')}
+      outLabel={t('part.textSmaller')}
+      resetLabel={t('part.textReset')}
+      nowLabel={t('part.textSizeNow', { zoom: textSize })}
+      canReset={textSize !== ZOOM_DEFAULT}
+      onstep={(d) => setTextSize(stepZoom(PHONE_STEPS, textSize, d))}
+      onreset={() => setTextSize(ZOOM_DEFAULT)}
+    />
+  </div>
 
   {#if rehearsal}<RehearsalBanner mode={rehearsal} variant="phone" />{/if}
   {#if !online || retrying || (queueWaiting && queued.length)}
@@ -820,7 +857,22 @@
 </div>
 
 <style>
-  .part { min-height: 100dvh; display: flex; flex-direction: column; background: var(--bg-gradient, var(--bg)); }
+  /* Text size and large screens: the root font size carries the device's
+     text size (--pz) and grows on wide viewports, so everything in rem
+     scales with it; zoomed-in browsers have a narrower CSS viewport and get
+     the phone layout back. Content width follows the viewport (clamped). */
+  :global(html.pview) { font-size: calc(100% * var(--pz, 1)); }
+  @media (min-width: 64em) { :global(html.pview) { font-size: calc(112.5% * var(--pz, 1)); } }
+  @media (min-width: 100em) { :global(html.pview) { font-size: calc(125% * var(--pz, 1)); } }
+  .part { min-height: 100dvh; display: flex; flex-direction: column; background: var(--bg-gradient, var(--bg)); --tap: 3.25rem; --pw: min(100%, 40rem); }
+  @media (min-width: 48em) { .part { --pw: min(100%, max(40rem, 70vw), 90rem); } }
+  .phead { flex-wrap: wrap; }
+  .phead .pinfo { flex: 1 1 9rem; }
+  .phead .conn { margin-inline-start: auto; }
+  .tsize { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; }
+  .tsize[aria-expanded='true'] { background: var(--primary-soft); border-color: var(--primary); }
+  .tsize-panel { width: var(--pw); margin: 0 auto 0.4rem; padding: 0.4rem 1rem; }
+  .tsize-panel[hidden] { display: none; }
   .pbody { flex: 1; }
   .phead { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; padding: max(0.7rem, env(safe-area-inset-top)) 1rem 0.6rem; }
   .pinfo { display: flex; align-items: center; gap: 0.6rem; min-width: 0; }
@@ -832,15 +884,24 @@
   .conn.open { color: var(--success); }
   .conn.reconnecting, .conn.polling { color: var(--danger); }
   .banner { margin: 0 1rem; padding: 0.6rem 0.9rem; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--danger) 14%, var(--surface)); color: var(--text); font-weight: 650; font-size: 0.9rem; }
-  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 0.3rem; margin: 0.4rem 1rem 0; padding: 0.3rem; background: var(--surface-2); border-radius: 999px; }
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 0.3rem; margin: 0.4rem auto 0; width: calc(var(--pw) - 2rem); padding: 0.3rem; background: var(--surface-2); border-radius: 999px; }
   .tabs button { display: flex; align-items: center; justify-content: center; gap: 0.4rem; min-height: 44px; border-radius: 999px; border: 0; background: none; color: var(--muted); font: inherit; font-weight: 700; cursor: pointer; }
   .tabs button[aria-selected='true'] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
   .badge { background: var(--primary); color: var(--on-primary); border-radius: 999px; padding: 0 0.45rem; font-size: 0.75rem; }
-  .pbody { width: min(620px, 100%); margin: 0 auto; padding: 1rem 1rem 2rem; }
+  .pbody { width: var(--pw); margin: 0 auto; padding: 1rem 1rem 2rem; container: pbody / inline-size; }
+  /* Wide: question and results side by side when results are on phones. */
+  @container pbody (min-width: 50rem) {
+    /* Rows: one per item on the left, the last (flexible) one takes the rest of the results' height. */
+    .slide:has(> .phone-results) { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); grid-template-rows: repeat(12, auto) 1fr; align-items: start; gap: 0 2rem; }
+    .slide:has(> .phone-results) > :not(.phone-results) { grid-column: 1; margin-block-end: 1rem; }
+    .slide > .phone-results { grid-column: 2; grid-row: 1 / -1; position: sticky; top: 1rem; }
+    .phone-chart { height: min(62dvh, 36rem); }
+  }
   .slide, .audience, .qa-section { display: grid; gap: 1rem; }
   .qaline { display: flex; align-items: center; gap: 0.4rem; margin: 0; font-weight: 650; color: var(--muted); }
   .qhead { display: flex; justify-content: space-between; gap: 0.8rem; align-items: flex-start; }
   .qtitle { font-size: clamp(1.45rem, 6vw, 2rem); margin: 0; overflow-wrap: anywhere; }
+  @container pbody (min-width: 50rem) { .qtitle { font-size: clamp(2rem, 3.2cqi, 2.6rem); } .qimg { max-height: 46vh; } }
   .qbody { margin: 0; color: var(--muted); font-size: 1.05rem; }
   .phone-chart { height: min(62dvh, 420px); display: flex; margin: 0.4rem 0 0.6rem; }
   .pre { white-space: pre-line; }

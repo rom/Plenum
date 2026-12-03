@@ -1,9 +1,12 @@
-/* Big screen: text scale and projector mode.
+/* Big screen: zoom and projector mode.
 
-   The screen root sets --ps (text scale factor, 0.8–1.6) and data-ps; the
-   rules below mirror the stage's own font sizes multiplied by it, with a
-   higher specificity than the component styles so they win. At --ps: 1
-   they are identical to the defaults.
+   The screen root sets --ps (zoom factor of the slide content, 0.5–3),
+   --pc (zoom factor of the chrome: join bar, logo, footer; it grows less,
+   0.8–1.5) and data-ps; the rules below mirror the stage's own sizes
+   multiplied by them, with a higher specificity than the component styles
+   so they win. At --ps: 1 and --pc: 1 they are identical to the defaults.
+   Charts, lists and the word cloud size their text from --stage-fs (the
+   word cloud also reads the zoom itself), so they follow the zoom too.
 
    data-projector switches to the boosted theme variant: its colours come
    from /theme.css ([data-projector] [data-theme=…], generated and WCAG
@@ -14,7 +17,10 @@
 [data-ps] .stage.screen .title { font-size: clamp(14px, calc(4.4cqw * var(--ps, 1)), calc(96px * var(--ps, 1))); }
 [data-ps] .stage.screen .text { font-size: clamp(11px, calc(2.5cqw * var(--ps, 1)), calc(48px * var(--ps, 1))); }
 [data-ps] .stage.screen .text.small { font-size: clamp(10px, calc(1.8cqw * var(--ps, 1)), calc(34px * var(--ps, 1))); }
-[data-ps] .stage.screen .foot { font-size: clamp(10px, calc(1.6cqw * var(--ps, 1)), calc(30px * var(--ps, 1))); }
+[data-ps] .stage.screen .foot { font-size: clamp(10px, calc(1.6cqw * var(--pc, 1)), calc(30px * var(--pc, 1))); }
+[data-ps] .stage.screen .joinbar { font-size: clamp(calc(0.9rem * var(--pc, 1)), calc(1.6vw * var(--pc, 1)), calc(2rem * var(--pc, 1))); }
+[data-ps] .stage.screen .joinbar .qr { width: clamp(calc(64px * var(--pc, 1)), calc(8vw * var(--pc, 1)), calc(150px * var(--pc, 1))); }
+[data-ps] .stage.screen .logo { max-height: calc(7cqh * var(--pc, 1)); max-width: calc(16cqw * var(--pc, 1)); }
 [data-ps] .stage.screen .hero .title { font-size: clamp(16px, calc(6cqw * var(--ps, 1)), calc(130px * var(--ps, 1))); }
 [data-ps] .stage.screen .sub { font-size: clamp(12px, calc(2.6cqw * var(--ps, 1)), calc(52px * var(--ps, 1))); }
 [data-ps] .stage.screen .content .title { font-size: clamp(16px, calc(5.4cqw * var(--ps, 1)), calc(116px * var(--ps, 1))); }

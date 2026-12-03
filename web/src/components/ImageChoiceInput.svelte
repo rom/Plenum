@@ -55,6 +55,8 @@
   .hint { color: var(--muted); margin: 0; font-size: 0.95rem; }
   .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
   @media (min-width: 640px) { .grid:not(.few) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  /* Wide participant screens: as many columns as fit (the participant view's container). */
+  @container pbody (min-width: 50rem) { .grid:not(.few) { grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); } }
   .pic {
     display: grid; gap: 0.35rem; padding: 0.35rem; min-height: 44px; font: inherit; color: var(--text); text-align: center;
     background: var(--surface); border: 3px solid var(--border); border-radius: var(--radius); cursor: pointer;

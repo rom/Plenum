@@ -246,7 +246,13 @@
   .lbl { flex: 1; overflow-wrap: anywhere; }
   .box { width: 1.6rem; height: 1.6rem; border-radius: 6px; border: 2px solid var(--border); display: grid; place-items: center; background: var(--surface); color: var(--primary); }
   .choice.sel .box { border-color: var(--primary); background: var(--primary); color: var(--on-primary); }
-  .quiz { grid-template-columns: 1fr 1fr; }
+  .quiz { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
+  /* Wide participant screens (the participant view's container): options in columns. */
+  @container pbody (min-width: 44rem) {
+    .choices:not(.quiz) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); }
+    .quiz { grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); }
+    .quiz .choice { min-height: 7.5rem; }
+  }
   .yesno .choice { min-height: 80px; justify-content: center; text-align: center; font-size: 1.3rem; }
   .quiz .choice { background: var(--qc); color: #fff; border-color: transparent; box-shadow: 0 4px 0 color-mix(in srgb, var(--qc) 70%, #000); min-height: 96px; flex-direction: column; justify-content: center; text-align: center; gap: 0.3rem; }
   .quiz .choice.sel { outline: 4px solid var(--text); outline-offset: 2px; }

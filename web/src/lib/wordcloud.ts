@@ -36,6 +36,8 @@ export interface LayoutOptions {
   maxWords?: number;
   measure?: (text: string, size: number) => number;
   previous?: Map<string, PlacedWord> | PlacedWord[];
+  /** Zoom factor of the big screen (1 = 100 %): word sizes follow it. */
+  scale?: number;
 }
 
 export interface Layout {
@@ -133,9 +135,12 @@ export function layoutCloud(input: WordInput[], o: LayoutOptions): Layout {
   const minC = words[words.length - 1].count;
   // Scale fonts to the area and number of words so few words look big and
   // many words still fit.
+  // A zoomed screen scales the sizes too; zooming in fills more of the
+  // canvas, so fewer of the rarest words may fit (they stay in the table).
+  const zs = o.scale !== undefined && Number.isFinite(o.scale) && o.scale > 0 ? Math.min(3, Math.max(0.5, o.scale)) : 1;
   const areaFont = Math.sqrt((W * H) / Math.max(1, words.length)) * 0.55;
-  const maxFont = Math.max(12, Math.min(o.maxFont ?? H / 4, areaFont * 1.6, H / 3));
-  const minFont = Math.max(10, Math.min(o.minFont ?? Math.max(14, H / 24), maxFont / 2.2));
+  const maxFont = Math.max(12, Math.min(Math.min(o.maxFont ?? H / 4, areaFont * 1.6, H / 3) * zs, H / 1.6));
+  const minFont = Math.max(10, Math.min((o.minFont ?? Math.max(14, H / 24)) * zs, maxFont / 2.2));
   const prev = new Map<string, PlacedWord>();
   if (o.previous) for (const p of o.previous instanceof Map ? o.previous.values() : o.previous) prev.set(p.text, p);
 
@@ -146,7 +151,7 @@ export function layoutCloud(input: WordInput[], o: LayoutOptions): Layout {
     const sz = fontSize(w.count, minC, maxC, minFont, maxFont);
     area += (Math.min(measure(w.text, sz), W) + 2 * pad) * (sz * 1.1 + 2 * pad);
   }
-  const fit = Math.min(1, Math.sqrt((0.45 * W * H) / Math.max(1, area)));
+  const fit = Math.min(1, Math.sqrt((0.45 * Math.min(1.5, zs) * W * H) / Math.max(1, area)));
   const placed: Rect[] = [];
   const fits = (r: Rect) => r.x0 >= 0 && r.y0 >= 0 && r.x1 <= W && r.y1 <= H && !placed.some((p) => overlaps(p, r));
   const aspect = W / H;

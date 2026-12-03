@@ -823,7 +823,7 @@ curl -b cj -H "X-CSRF-Token: $CSRF" --data-binary @deck.pptx \
 | `GET /api/v1/presentations/{id}/live/stream` | present | SSE stream of `PresenterFrame` |
 | `POST /api/v1/presentations/{id}/live` | present | Send a `Control`. Returns the new `PresenterFrame`. |
 | `GET /api/v1/presentations/{id}/live/ws` | present | WebSocket stream of `PresenterFrame` |
-| `POST /api/v1/presentations/{id}/projector` | present | Big screen display: `{"enabled": bool?, "scale": 80–160?}` (omitted fields keep their value; at least one is required). Saved in `settings.projector_mode` / `settings.projector_scale`, audited as `live.projector`. Returns the new `PresenterFrame`. |
+| `POST /api/v1/presentations/{id}/projector` | present | Big screen display: `{"enabled": bool?, "scale": 50–300?}` (projector mode and zoom in percent; omitted fields keep their value; at least one is required). Saved in `settings.projector_mode` / `settings.projector_scale`, audited as `live.projector`. Returns the new `PresenterFrame`. |
 | `POST /api/v1/presentations/{id}/remote` | present | Create a phone remote link. `201` with `{"url", "token", "expires_at" (ms), "qr" (data: URI of an SVG QR code)}`, `Cache-Control: no-store`. Audited. |
 | `DELETE /api/v1/presentations/{id}/remote` | present | Revoke every remote link of the presentation. `204`. Audited. |
 | `POST /api/v1/presentations/{id}/live/followup` | write **and** present | [Ask a follow-up](#ask-a-follow-up): insert a question after a slide and optionally show it. |
@@ -987,7 +987,7 @@ A run is a private, unsaved copy of a presentation with a simulated audience (se
 | `GET /api/v1/rehearsals/{rid}/live` | The run's `PresenterFrame` (with `rehearsal`). |
 | `GET /api/v1/rehearsals/{rid}/live/stream`, `…/live/ws` | The same as SSE or WebSocket. |
 | `POST /api/v1/rehearsals/{rid}/live` | A `Control`, as for `/presentations/{id}/live`; applied to the copy. Not audited per command. |
-| `POST /api/v1/rehearsals/{rid}/projector` | `{enabled?, scale?}`: projector mode and text size of the copy (the real presentation is not changed). |
+| `POST /api/v1/rehearsals/{rid}/projector` | `{enabled?, scale?}`: projector mode and zoom (50–300) of the copy (the real presentation is not changed). |
 | `POST /api/v1/rehearsals/{rid}/qa` | Q&A moderation as for `/presentations/{id}/qa`, except `assign` (`400 bad_action`). |
 | `POST /api/v1/rehearsals/{rid}/sim` | `{paused?: bool, speed?: 0.5…8}`: pause, resume or speed up the simulated audience. Returns the frame. |
 | `DELETE /api/v1/rehearsals/{rid}` | Ends the run and discards everything. `200 {mode, seconds, synthetic, real_participants, stats: {joined, answers, changed, questions, upvotes, reactions, refused}, slides: [{index, id, title, type, seconds, responses, interactions}], busiest: [slide id…]}`; the summary is not stored. Audited as `rehearsal.end` (duration and counts only). A run that reaches `rehearsal.max_duration` ends by itself, audited as `rehearsal.end` with `"reason": "expired"` by `system`. |
@@ -1527,7 +1527,7 @@ Also `revision` (bumped by every save) and `collab` (per-part change stamps); se
 | `language` | string | `en` (default), `sv`, `nb`, `da`, `fi` |
 | `teams` | `TeamSettings` | optional quiz team play (below) |
 | `projector_mode` | bool | big screen uses the high-contrast projector variant of the theme |
-| `projector_scale` | int | big screen text size in percent, 80–160, default 100 |
+| `projector_scale` | int | big screen zoom in percent, 50–300, default 100 (the console offers 50, 67, 80, 90, 100, 110, 125, 150, 175, 200, 250 and 300) |
 | `ai_opt_out` | bool | never send this presentation's answers to the AI assistant (the AI endpoints return the built-in result with reason `opted_out`) |
 | `durable_answers` | bool | Binding vote: receipts say *saved* only after the database commit, even when the server runs `live.durability: fast`. Always on in exam mode |
 | `participant_access` | string | `open` (default, stored as empty), `sso` (exam mode: participants sign in, see [USAGE.md](USAGE.md#exam-mode-participant-sign-in)) or `lti` (only learners launched from a course in a learning platform, see [INTEGRATIONS.md](INTEGRATIONS.md#lms-lti-13)); `lti` drops `access_domains` and `access_groups` |

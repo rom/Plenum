@@ -15,6 +15,7 @@ export type ShortcutAction =
   | 'toggle_projector'
   | 'text_bigger'
   | 'text_smaller'
+  | 'zoom_reset'
   | 'toggle_join_qr'
   | `goto:${number}`;
 
@@ -92,6 +93,8 @@ export function shortcutFor(e: KeyLike): ShortcutAction | null {
     case '-':
     case '_':
       return 'text_smaller';
+    case '0':
+      return 'zoom_reset';
   }
   if (/^[1-9]$/.test(k)) return `goto:${parseInt(k, 10) - 1}`;
   return null;
@@ -110,7 +113,7 @@ export const shortcutHelp: Array<[string, string]> = [
   ['Q', 'shortcut.qa'],
   ['C', 'shortcut.projector'],
   ['J', 'shortcut.joinQR'],
-  ['+ / −', 'shortcut.textSize'],
+  ['+ / − / 0', 'shortcut.textSize'],
   ['1–9', 'shortcut.goto'],
   ['?', 'shortcut.help'],
 ];
