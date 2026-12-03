@@ -37,6 +37,8 @@
   const fmt = (v: number, extra = 0) => formatValue(v, lang, unit, dec + extra);
   const pct = (v: number) => sliderPercent(v, min, max);
   const every = $derived(result.bins.length > 11 ? Math.ceil(result.bins.length / 6) : 1);
+  // When the mean and the target are close, their tags would overlap: lift the mean's tag one line.
+  const stacked = $derived(target !== undefined && result.count > 0 && Math.abs(pct(target) - pct(result.mean)) < 14);
 </script>
 
 <div class="sr {size}">
@@ -54,7 +56,7 @@
     <p class="correct"><Icon name="check" size={20} />{t('results.targetWas', { value: fmt(target) })}</p>
   {/if}
   <div class="plot" aria-hidden="true">
-    <div class="hist">
+    <div class="hist" class:stacked>
       {#each result.bins as b, i (i)}
         <div class="col"><span class="bar" style:height="{Math.max(b.count ? 3 : 0, shares[i] * 100)}%"></span></div>
       {/each}
@@ -63,7 +65,7 @@
         <span class="mark target" style:left="{pct(target)}%"><span class="tag">{t('results.target')}</span></span>
       {/if}
       {#if result.count}
-        <span class="mark mean" style:left="{pct(result.mean)}%"><span class="tag">{t('results.mean')}</span></span>
+        <span class="mark mean" style:left="{pct(result.mean)}%"><span class="tag" class:lift={stacked}>{t('results.mean')}</span></span>
         <span class="mark median" style:left="{pct(result.median)}%"></span>
       {/if}
     </div>
@@ -81,7 +83,7 @@
 
 <style>
   .sr { --fs: 1rem; font-size: var(--fs); width: 100%; display: grid; gap: 0.9em; }
-  .sr.lg { --fs: var(--stage-fs, clamp(1rem, 1.9vw, 2rem)); display: flex; flex-direction: column; height: 100%; min-height: 0; }
+  .sr.lg { --fs: var(--stage-fs, clamp(1rem, 1.9vw, 2rem)); display: flex; flex-direction: column; height: 100%; min-height: 0; gap: 0.6em; }
   .sr.sm { --fs: 0.85rem; }
   .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5em, 1fr)); gap: 0.6em; margin: 0; }
   .sr.lg .stats { font-size: 0.75em; }
@@ -94,7 +96,9 @@
   .plot { display: flex; flex-direction: column; min-height: 0; }
   .sr.lg .plot { flex: 1; }
   .hist { position: relative; display: flex; align-items: flex-end; gap: 2px; height: 8em; border-bottom: 2px solid var(--border); margin-top: 1.4em; }
-  .sr.lg .hist { flex: 1; height: auto; min-height: 5em; }
+  .hist.stacked { margin-top: 2.6em; }
+  /* A small minimum so the plot shrinks instead of running into the vote count below it on the big screen. */
+  .sr.lg .hist { flex: 1; height: auto; min-height: 3em; }
   .col { flex: 1; height: 100%; display: flex; align-items: flex-end; }
   .bar { width: 100%; background: var(--chart-1); border-radius: 3px 3px 0 0; transition: height 0.8s var(--ease); }
   .band { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--success) 22%, transparent); border-inline: 1px dashed var(--success); }
@@ -103,6 +107,7 @@
   .mark.median { border-left-style: dotted; opacity: 0.7; }
   .tag { position: absolute; bottom: 100%; transform: translateX(-50%); font-size: 0.65em; font-weight: 800; white-space: nowrap; background: var(--surface); padding: 0 0.3em; border-radius: 4px; }
   .mark.target .tag { color: var(--text); box-shadow: 0 0 0 2px var(--success); }
+  .tag.lift { bottom: calc(100% + 1.4em); }
   .axis { display: flex; gap: 2px; }
   .tick { flex: 1; font-size: 0.62em; color: var(--muted); white-space: nowrap; overflow: visible; text-align: center; min-height: 1.3em; padding-top: 0.2em; }
   .ends { display: flex; justify-content: space-between; color: var(--muted); font-size: 0.75em; font-weight: 650; }
