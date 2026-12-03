@@ -381,11 +381,20 @@ type saveInput struct {
 
 // handleSaveToCatalogue stores slides of a presentation (or the whole
 // presentation as a template) as a new item, or as a new version of an
-// item the caller manages.
+// item the caller manages. Saving a personal copy needs read access (like
+// duplicating); sharing content with a unit or the organisation needs
+// share access to the source, as publishing to the gallery does.
 func (s *Server) handleSaveToCatalogue(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.loadPres(w, r, auth.ActRead)
+	p, sub, ok := s.loadPresAccess(w, r, auth.ActRead)
 	if !ok {
 		return
+	}
+	shareable := func(scope string) bool {
+		if scope == "" || scope == model.ScopePersonal || auth.Allowed(sub, auth.ActShare) {
+			return true
+		}
+		s.failCatalogue(w, r, errForbidden)
+		return false
 	}
 	var in saveInput
 	if err := decode(w, r, maxCatalogueMeta, &in); err != nil {
@@ -411,6 +420,9 @@ func (s *Server) handleSaveToCatalogue(w http.ResponseWriter, r *http.Request) {
 			s.failCatalogue(w, r, errForbidden)
 			return
 		}
+		if !shareable(it.Scope) {
+			return
+		}
 		d, err := docFromPresentation(p, it.Kind, in.SlideIDs)
 		if err == nil {
 			err = s.cleanDoc(ctx, it.Kind, it.Language, d)
@@ -424,6 +436,9 @@ func (s *Server) handleSaveToCatalogue(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.Kind == "" {
 		in.Kind = model.KindQuestion
+	}
+	if !shareable(in.Scope) {
+		return
 	}
 	if in.Language == "" {
 		in.Language = p.Settings.Language

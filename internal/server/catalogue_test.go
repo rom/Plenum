@@ -194,6 +194,15 @@ func TestCatalogue_SecurityScopes(t *testing.T) {
 	mustCode(t, r, 400, "bad scope")
 	_, r = o.pA.saveItem(p.ID, body("unit", "nope"))
 	mustCode(t, r, 400, "unknown unit")
+	// Publishing someone else's slides to a unit needs share access to
+	// them, even for a unit admin; a personal copy needs read access.
+	if r := o.pA.do("POST", "/api/v1/presentations/"+p.ID+"/access", map[string]any{"email": "sa@example.com", "role": "viewer"}); r.code != 200 && r.code != 201 {
+		t.Fatalf("share: %d %s", r.code, r.body)
+	}
+	_, r = o.sa.saveItem(p.ID, body("unit", o.units["schoolA"]))
+	mustCode(t, r, 403, "unit admin publishes a deck shared read-only")
+	_, r = o.sa.saveItem(p.ID, body("personal", ""))
+	mustCode(t, r, 201, "personal copy of a shared deck")
 	if e.auditCount("access.denied") < 2 {
 		t.Fatal("denials not audited")
 	}
