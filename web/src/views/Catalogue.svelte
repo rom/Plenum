@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ask } from '../state/ask.svelte';
   // The content catalogue: reusable questions, slides, quiz sets and
   // templates. Search and filter, preview, review (draft → review →
   // approved → retired), per-question statistics, import and export.
@@ -80,7 +81,7 @@
       document.getElementById('cat-note')?.focus();
       return;
     }
-    if (action === 'retire' && !confirm(t('catalogue.retireConfirm', { title: detail.item.title }))) return;
+    if (action === 'retire' && !(await ask(t('catalogue.retireConfirm', { title: detail.item.title }), { danger: true, confirm: t('catalogue.action.retire') }))) return;
     busy = true;
     try {
       await api.post('/api/v1/catalogue/' + detail.item.id + '/status', { action, version: detail.item.version, note });
@@ -95,7 +96,7 @@
   }
 
   async function remove() {
-    if (!detail || !confirm(t('catalogue.deleteConfirm', { title: detail.item.title }))) return;
+    if (!detail || !(await ask(t('catalogue.deleteConfirm', { title: detail.item.title }), { danger: true }))) return;
     try {
       await api.del('/api/v1/catalogue/' + detail.item.id);
       toast(t('catalogue.deleted'));

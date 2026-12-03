@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ask } from '../../state/ask.svelte';
   import { api } from '../../lib/api';
   import { canDecide, type DeletionRequest } from '../../lib/compliance';
   import { app, errorText, toast } from '../../state/app.svelte';
@@ -19,7 +20,7 @@
   });
 
   async function decide(r: DeletionRequest, verb: 'approve' | 'reject' | 'cancel') {
-    if (verb === 'approve' && !confirm(t('approvals.confirmApprove', { name: r.label }))) return;
+    if (verb === 'approve' && !(await ask(t('approvals.confirmApprove', { name: r.label }), { confirm: t('approvals.approve') }))) return;
     try {
       const path = verb === 'cancel' ? `/api/v1/approvals/${r.id}/cancel` : `/api/v1/admin/approvals/${r.id}/${verb}`;
       await api.post(path);
