@@ -10,6 +10,24 @@ All notable changes to Plenum are listed here. The format follows
 Work towards v0.2. Items are added here as each pull request is merged.
 
 ### Added
+- **Results reports** in PDF, PowerPoint and Markdown on the results page and `/results/export/{pdf,pptx,md}`:
+  - a title page, then one page per slide with a visual of its results
+  - pseudonymous: no participant IDs, e-mail answers or hidden answers
+  - Markdown escapes participant text and defuses links
+  - the PDF uses a built-in font: Nordic letters print, emoji print as "?"
+- **Smarter word clouds:** similar entries are merged, ignoring case and accents, stripping plurals in en/sv/nb/da/fi and fixing small typos, with no AI. The presenter can see and undo each merge, and open-text answers are grouped into themes on the results page and in the presenter console.
+- **Skip logic (branching)** in self-paced surveys:
+  - rules like "if the answer is X, go to slide S or end"
+  - forward jumps only, so no loops
+  - the server enforces each participant's path
+  - a sentence-style rule builder and a flow overview in the editor
+  - a *Paths* sheet in the export
+- **Team quizzes:**
+  - 2–12 teams, chosen by participants or auto-balanced
+  - team score is the average or the sum of member points
+  - teams lock once the quiz starts
+  - a team leaderboard on the big screen and a team badge on phones
+  - *Teams* and *Team members* sheets in the export
 - **Command-line listen options** (#5): `serve`, `config check` and `config print` accept `-listen HOST:PORT`, `-address HOST`, `-port N` and `-public-url URL`, which override `server.listen` and `server.public_url`. When only the port changes, a `localhost` public URL follows the new port. `healthcheck` accepts `-address` and `-port`.
 - **Forms** (#8): a slide type with short and long text, number, e-mail, single and multiple choice, checkbox, date and 1–5 rating fields, with required fields, help text, per-field summaries and one export column per field. E-mail addresses never appear in live views.
 - **New question types** (#8):
