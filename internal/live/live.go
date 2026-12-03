@@ -47,6 +47,16 @@ type Config struct {
 	// MaxIdempotencyKeys bounds the client action keys remembered per
 	// session (default DefaultIdempotencyKeys).
 	MaxIdempotencyKeys int
+	// Durability is the receipt mode of answers (default durable; see
+	// durable.go). Presentations in exam mode are always durable.
+	Durability Durability
+	// CommitDelay is how long the writer waits for more answers before it
+	// commits one that a receipt waits for (group commit; default
+	// DefaultCommitDelay, negative: commit at once).
+	CommitDelay time.Duration
+	// CommitTimeout bounds how long an answer request waits for its commit
+	// (default DefaultCommitTimeout); after it the receipt says "sent".
+	CommitTimeout time.Duration
 	// Cluster enables scale-out (nil: single node, see cluster.go).
 	Cluster *ClusterConfig
 }
@@ -81,6 +91,10 @@ type Manager struct {
 	sessions map[string]*Session
 	loading  map[string]*loadCall
 	relays   map[string]*Relay // cluster mode: sessions owned elsewhere
+	// codes maps join codes to the ids of sessions loaded with them, so the
+	// hot participant endpoints find a loaded session without a database
+	// query. Entries of unloaded sessions are pruned lazily.
+	codes map[string]string
 
 	cl *cluster // nil on a single node
 
@@ -111,10 +125,10 @@ func NewManager(cfg Config, st Store, filter *moderation.Filter, log *slog.Logge
 	}
 	m := &Manager{
 		cfg: cfg, store: st, filter: filter, log: log, now: time.Now,
-		sessions: map[string]*Session{}, loading: map[string]*loadCall{}, relays: map[string]*Relay{},
+		sessions: map[string]*Session{}, loading: map[string]*loadCall{}, relays: map[string]*Relay{}, codes: map[string]string{},
 		stop: make(chan struct{}), done: make(chan struct{}),
 	}
-	m.w = newWriter(st.Apply, cfg.QueueCapacity, minDur(cfg.PersistInterval, 500*time.Millisecond), 1000, log)
+	m.w = newWriter(st.Apply, cfg.QueueCapacity, minDur(cfg.PersistInterval, 500*time.Millisecond), cfg.commitDelay(), 1000, log)
 	if cfg.Cluster != nil {
 		m.cl = newCluster(m, *cfg.Cluster)
 	}
@@ -212,6 +226,9 @@ func (m *Manager) Get(ctx context.Context, presentationID string) (*Session, err
 	delete(m.loading, presentationID)
 	if c.err == nil {
 		m.sessions[presentationID] = c.s
+		if c.s.code != "" {
+			m.codes[c.s.code] = presentationID
+		}
 	}
 	m.mu.Unlock()
 	close(c.done)
@@ -226,6 +243,26 @@ func (m *Manager) Loaded(presentationID string) *Session {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.sessions[presentationID]
+}
+
+// LoadedByCode returns the session loaded with join code code, without
+// touching the database, or nil. Join codes never change, and deleted
+// (trashed) presentations are discarded from memory, so a hit is as good as
+// a lookup by code; callers still check the presentation (archived) and,
+// in cluster mode, the lease (through Get).
+func (m *Manager) LoadedByCode(code string) *Session {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	id, ok := m.codes[code]
+	if !ok {
+		return nil
+	}
+	s := m.sessions[id]
+	if s == nil || s.code != code {
+		delete(m.codes, code)
+		return nil
+	}
+	return s
 }
 
 // Unload drops a session from memory (e.g. after a retention purge).
@@ -432,6 +469,12 @@ type Stats struct {
 	QueueDepth     int   `json:"write_queue_depth"`
 	WritesOK       int64 `json:"writes_total"`
 	WritesFailed   int64 `json:"writes_failed_total"`
+	Commits        int64 `json:"write_transactions_total"`
+	// Durability is the server-wide receipt mode; DurableSessions counts
+	// loaded sessions whose receipts wait for the commit (all of them in
+	// durable mode, exam mode and opted-in presentations in fast mode).
+	Durability      Durability `json:"durability"`
+	DurableSessions int        `json:"durable_sessions"`
 }
 
 // Stats returns current engine statistics.
@@ -439,6 +482,7 @@ func (m *Manager) Stats() Stats {
 	st := Stats{
 		Subscribers: m.subscribers.Load(), Responses: m.responses.Load(), Broadcasts: m.broadcasts.Load(),
 		Dropped: m.dropped.Load(), QueueDepth: m.w.queued(), WritesOK: m.w.written.Load(), WritesFailed: m.w.failed.Load(),
+		Commits: m.w.commits.Load(), Durability: m.cfg.DurabilityMode(),
 	}
 	for _, s := range m.snapshot() {
 		s.mu.Lock()
@@ -447,6 +491,9 @@ func (m *Manager) Stats() Stats {
 			st.ActiveSessions++
 		}
 		st.Participants += len(s.participants)
+		if s.durability() == DurabilityDurable {
+			st.DurableSessions++
+		}
 		s.mu.Unlock()
 	}
 	return st
@@ -460,6 +507,8 @@ type ActiveSummary struct {
 	Active         bool   `json:"active"`
 	Online         int    `json:"online"`
 	Participants   int    `json:"participants"`
+	// Durability is the session's receipt mode.
+	Durability Durability `json:"durability"`
 }
 
 // Sessions lists loaded sessions.
@@ -468,7 +517,7 @@ func (m *Manager) Sessions() []ActiveSummary {
 	for _, s := range m.snapshot() {
 		s.mu.Lock()
 		out = append(out, ActiveSummary{PresentationID: s.pres.ID, Title: s.pres.Title, Code: s.pres.Code,
-			Active: s.state.Active, Online: s.online + s.remoteOn, Participants: len(s.participants)})
+			Active: s.state.Active, Online: s.online + s.remoteOn, Participants: len(s.participants), Durability: s.durability()})
 		s.mu.Unlock()
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].PresentationID < out[j].PresentationID })

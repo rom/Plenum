@@ -9,6 +9,13 @@
 //
 // The queue is payload-agnostic: it stores a path and a JSON body and never
 // looks inside, so new answer types need no changes here.
+//
+// Durable receipts: an action leaves the queue only once the server has
+// settled it. When the server accepted an answer but could not yet confirm
+// that it is stored in its database (settled() says false), the action
+// stays at the head of the queue marked `accepted` and is sent again with
+// the same key after a short backoff; the server then answers with the
+// outcome of the original write instead of applying it twice.
 
 import { ApiError } from './api';
 import { backoffDelay, type BackoffOptions } from './backoff';
@@ -30,6 +37,8 @@ export interface QueuedAction {
   meta?: Record<string, unknown>;
   createdAt: number;
   attempts: number;
+  /** The server applied it but has not confirmed it is stored yet. */
+  accepted?: boolean;
 }
 
 /** Server-side format: 16–64 characters of A–Z, a–z, 0–9, - and _. */
@@ -184,6 +193,7 @@ export function sanitize(v: unknown): QueuedAction[] {
       meta: a.meta && typeof a.meta === 'object' ? a.meta : undefined,
       createdAt: a.createdAt,
       attempts: typeof a.attempts === 'number' ? a.attempts : 0,
+      accepted: a.accepted === true ? true : undefined,
     });
   }
   return out;
@@ -227,6 +237,15 @@ export interface OutboxOptions {
   /** Called on 401; resolve true once the participant has joined again. */
   reauth?: () => Promise<boolean>;
   onAck?: (a: QueuedAction, result: unknown) => void;
+  /**
+   * Whether a successful result settles the action. False keeps it queued
+   * as accepted (see onAccept) and asks again later. Default: always.
+   */
+  settled?: (a: QueuedAction, result: unknown) => boolean;
+  /** Called when the server accepted an action it has not settled yet. */
+  onAccept?: (a: QueuedAction, result: unknown) => void;
+  /** Delays between asks for an accepted action (default 1 s → 15 s). */
+  confirmBackoff?: BackoffOptions;
   /** reason is the server error code, or "expired" / "full". */
   onDrop?: (a: QueuedAction, reason: string, err?: unknown) => void;
   onChange?: () => void;
@@ -242,6 +261,7 @@ export interface OutboxOptions {
 }
 
 export const queueBackoff: BackoffOptions = { base: 1000, max: 30000 };
+export const confirmBackoff: BackoffOptions = { base: 1000, max: 15000 };
 
 export class Outbox {
   items: QueuedAction[] = [];
@@ -254,6 +274,7 @@ export class Outbox {
   private inflight: string | null = null;
   private retryTimer: unknown = null;
   private failures = 0;
+  private confirms = 0;
   private stopped = false;
   private saving: Promise<void> = Promise.resolve();
 
@@ -270,6 +291,10 @@ export class Outbox {
   }
   get sending(): string | null {
     return this.inflight;
+  }
+  /** Actions the server accepted but has not confirmed as stored. */
+  get accepted(): QueuedAction[] {
+    return this.items.filter((a) => a.accepted);
   }
 
   private get now() {
@@ -317,7 +342,9 @@ export class Outbox {
    * full. The body is copied, so later changes by the caller do not leak in.
    */
   enqueue(kind: ActionKind, path: string, body: unknown, opts: { slot?: string; meta?: Record<string, unknown> } = {}): QueuedAction | null {
-    if (opts.slot) this.items = this.items.filter((a) => a.slot !== opts.slot || a.id === this.inflight);
+    // An accepted action was applied by the server already: keep it until
+    // it is confirmed, the newer one follows it.
+    if (opts.slot) this.items = this.items.filter((a) => a.slot !== opts.slot || a.id === this.inflight || a.accepted);
     if (this.items.length >= (this.o.maxItems ?? 200)) return null;
     const a: QueuedAction = {
       id: (this.o.newId ?? newActionId)(),
@@ -397,6 +424,19 @@ export class Outbox {
       }
       this.inflight = null;
       this.failures = 0;
+      if (this.o.settled && !this.o.settled(a, result)) {
+        // Accepted, not stored yet: keep it first in line and ask again.
+        const first = !a.accepted;
+        a.accepted = true;
+        this.persist();
+        if (first) this.o.onAccept?.(a, result);
+        this.changed();
+        this.again = false;
+        this.schedule(backoffDelay(this.confirms, this.o.confirmBackoff ?? confirmBackoff, this.o.rand));
+        this.confirms++;
+        return;
+      }
+      this.confirms = 0;
       this.remove(a.id);
       this.o.onAck?.(a, result);
     }

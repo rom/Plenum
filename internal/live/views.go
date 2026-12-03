@@ -51,9 +51,53 @@ type PublicSlide struct {
 	Tolerance *float64 `json:"tolerance,omitempty"`
 	// Video is only sent when the presenter offers it on phones.
 	Video *model.Video `json:"video,omitempty"`
+
+	// New question and quiz types. Accepted answers, the explanation and
+	// correct pairs or categories are only sent once revealed; the items
+	// of an order quiz are shuffled until then and the right-hand items of
+	// a matching quiz carry opaque ids (Right).
+	QuizKind      string         `json:"quiz_kind,omitempty"`
+	Accepted      []string       `json:"accepted,omitempty"`
+	PartialCredit bool           `json:"partial_credit,omitempty"`
+	Explanation   string         `json:"explanation,omitempty"`
+	Shuffle       bool           `json:"shuffle,omitempty"`
+	Cloze         string         `json:"cloze,omitempty"`
+	Categories    []model.Option `json:"categories,omitempty"`
+	Right         []model.Option `json:"right,omitempty"`
+	CloudLayout   string         `json:"cloud_layout,omitempty"`
 }
 
-func publicSlide(s *model.Slide, round int, revealed bool) PublicSlide {
+// hideAnswers returns a copy of a slide without anything that gives the
+// answer away before the reveal: correct options, values and accepted
+// answers, explanations, correct pairs and categories, and the stored
+// (correct) order of an order quiz. seed keys the shuffled order and the
+// opaque ids of matching items.
+func hideAnswers(s *model.Slide, seed string) model.Slide {
+	c := *s
+	c.Correct, c.CorrectValue, c.Accepted, c.Explanation, c.Fuzzy = nil, nil, nil, "", false
+	c.Tolerance = nil
+	if s.IsQuiz(model.QuizOrder) {
+		c.Options = shuffled(seed, s.ID, s.Options)
+	}
+	if s.IsQuiz(model.QuizMatch) || s.IsQuiz(model.QuizCategorize) {
+		c.Options = make([]model.Option, len(s.Options))
+		for i, o := range s.Options {
+			o.Match = ""
+			c.Options[i] = o
+		}
+	}
+	return c
+}
+
+func publicSlide(s *model.Slide, round int, revealed bool, seed string) PublicSlide {
+	var right []model.Option
+	if s.IsQuiz(model.QuizMatch) {
+		right = matchRight(seed, s)
+	}
+	if !revealed {
+		h := hideAnswers(s, seed)
+		s = &h
+	}
 	p := PublicSlide{
 		ID: s.ID, Type: s.Type, Title: s.Title, Body: s.Body, Image: s.Image, Options: s.Options,
 		MultiSelect: s.MultiSelect, MaxChoices: s.MaxChoices, TimeLimit: s.TimeLimit,
@@ -62,7 +106,9 @@ func publicSlide(s *model.Slide, round int, revealed bool) PublicSlide {
 		DataChart: s.DataChart,
 		Fields:    s.Fields, Budget: s.Budget, MinValue: s.MinValue, MaxValue: s.MaxValue, Step: s.Step,
 		Unit: s.Unit, XLabel: s.XLabel, YLabel: s.YLabel, Quadrants: s.Quadrants, MaxPins: s.MaxPins,
-		Timer: s.Timer,
+		Timer:    s.Timer,
+		QuizKind: s.QuizKind, Accepted: s.Accepted, PartialCredit: s.PartialCredit, Explanation: s.Explanation,
+		Shuffle: s.Shuffle, Cloze: s.Cloze, Categories: s.Categories, Right: right, CloudLayout: s.CloudLayout,
 	}
 	if revealed {
 		p.Correct = s.Correct
@@ -257,14 +303,14 @@ func (s *Session) participantFrame() *ParticipantFrame {
 		for i := range s.pres.Slides {
 			sl := &s.pres.Slides[i]
 			if sl.Type.Interactive() && sl.Type != model.Quiz && !sl.Hidden {
-				ps := publicSlide(sl, s.state.Rounds[sl.ID], false)
+				ps := publicSlide(sl, s.state.Rounds[sl.ID], false, s.state.QuizSeed)
 				ps.Branching = sl.Branching
 				f.Slides = append(f.Slides, ps)
 			}
 		}
 	} else if cur := s.current(); cur != nil {
 		revealed := s.revealedFor(cur)
-		ps := publicSlide(cur, s.state.Rounds[cur.ID], revealed)
+		ps := publicSlide(cur, s.state.Rounds[cur.ID], revealed, s.state.QuizSeed)
 		f.Slide = &ps
 		f.Quiz = s.quizView(cur)
 		f.Timer = s.timerView()
@@ -298,7 +344,7 @@ func (s *Session) presenterFrame() *PresenterFrame {
 	}
 	f.State.Rounds, f.State.HiddenWords, f.State.Teams = nil, nil, nil
 	f.State.MergeWords, f.State.Unmerged = nil, nil
-	f.State.RemoteKey, f.State.EmbedKey = "", ""
+	f.State.RemoteKey, f.State.EmbedKey, f.State.QuizSeed = "", "", ""
 	f.TeamSizes = s.teamSizes()
 	for i := range s.pres.Slides {
 		sl := &s.pres.Slides[i]

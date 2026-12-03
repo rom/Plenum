@@ -234,6 +234,7 @@
         <div class="tile card"><span>{t('admin.database')}</span><strong>{o.database.driver}</strong><small>schema v{o.database.schema_version}</small></div>
         <div class="tile card"><span>{t('admin.region')}</span><strong>{o.config.data_region}</strong><small>{t('admin.retention')}: {t('admin.days', { count: o.config.retention_days })}</small></div>
         <div class="tile card"><span>{t('admin.responses')}</span><strong>{formatNumber(o.live.responses_total, lang())}</strong><small>{o.live.write_queue_depth} queued</small></div>
+        <div class="tile card" data-testid="durability"><span>{t('admin.durability')}</span><strong>{o.live.durability === 'fast' ? 'fast' : 'durable'}</strong><small>{o.live.durability === 'fast' ? t('admin.durability.fast') : t('admin.durability.durable')}</small>{#if o.live.durability === 'fast' && o.live.durable_sessions}<small>{t('admin.durableSessions', { count: o.live.durable_sessions })}</small>{/if}</div>
       </div>
       <div class="grid2">
         <section class="card">
@@ -291,7 +292,7 @@
       {#if o.sessions?.length}
         <section class="card">
           <h2>{t('admin.sessions')}</h2>
-          <table class="data"><tbody>{#each o.sessions as s (s.presentation_id)}<tr><td>{s.title}</td><td>{s.code}</td><td>{s.active ? '●' : '○'}</td><td>{s.online} online</td><td>{s.participants}</td></tr>{/each}</tbody></table>
+          <table class="data"><tbody>{#each o.sessions as s (s.presentation_id)}<tr><td>{s.title}</td><td>{s.code}</td><td>{s.active ? '●' : '○'}</td><td>{s.online} online</td><td>{s.participants}</td><td>{s.durability ?? ''}</td></tr>{/each}</tbody></table>
         </section>
       {/if}
     {:else}
@@ -320,8 +321,9 @@
 </Modal>
 
 <style>
-  .tabs { display: flex; gap: 0.3rem; border-bottom: 1px solid var(--border); margin-bottom: 1rem; }
-  .tabs button { display: flex; gap: 0.4rem; align-items: center; min-height: 46px; padding: 0 1rem; border: 0; background: none; font: inherit; font-weight: 650; color: var(--muted); cursor: pointer; border-bottom: 3px solid transparent; }
+  /* Labels never break inside; when the tabs do not fit on one line they wrap as whole tabs. */
+  .tabs { display: flex; flex-wrap: wrap; gap: 0 0.2rem; border-bottom: 1px solid var(--border); margin-bottom: 1rem; }
+  .tabs button { display: flex; gap: 0.4rem; align-items: center; min-height: 46px; padding: 0 0.8rem; white-space: nowrap; border: 0; background: none; font: inherit; font-weight: 650; color: var(--muted); cursor: pointer; border-bottom: 3px solid transparent; }
   .tabs button[aria-selected='true'] { color: var(--text); border-bottom-color: var(--primary); }
   .panel { display: grid; gap: 1rem; }
   .table-wrap { padding: 0; overflow: auto; }

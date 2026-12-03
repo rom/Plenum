@@ -30,6 +30,10 @@ type canvas interface {
 	circle(cx, cy, r float64, color string)
 	// textLines draws pre-wrapped lines; y is the top of the first line.
 	textLines(x, y, w, size float64, bold bool, color string, lines []string, lineH float64, al align)
+	// textUp draws one bold line rotated 90° counter-clockwise (read bottom
+	// to top) inside the box x, y, w, h (w is the line height, h the
+	// text length).
+	textUp(x, y, w, h, size float64, color, text string)
 	image(l *Logo, x, y, w, h float64)
 }
 
@@ -291,64 +295,22 @@ func (lo *layout) columns(b *Block, x, y, w, h float64) {
 }
 
 func (lo *layout) words(b *Block, x, y, w, h float64) {
-	ws := b.Words
-	if len(ws) == 0 {
+	if len(b.Words) == 0 {
 		return
 	}
-	maxC, minC := ws[0].Count, ws[len(ws)-1].Count
-	maxF := math.Max(14, math.Min(46, h/4))
-	minF := 11.0
-	size := func(c int) float64 {
-		if maxC <= minC {
-			return (maxF + minF) / 2
+	const moreLine = 16.0
+	measure := func(t string, s float64) float64 { return pdf.TextWidth(pdf.Bold, s, t) }
+	placed, dropped := layoutCloud(b.Words, w, h-moreLine, b.Layout, b.Seed, measure)
+	for _, p := range placed {
+		color := lo.chartColor(p.Color)
+		if p.Vertical {
+			lo.c.textUp(x+p.X-p.W/2, y+p.Y-p.H/2, p.W, p.H, p.Size, color, p.Text)
+			continue
 		}
-		return minF + (maxF-minF)*math.Sqrt(float64(c-minC)/float64(maxC-minC))
+		lh := p.Size * 1.15
+		lo.c.textLines(x+p.X-p.W/2, y+p.Y-lh/2, p.W+2, p.Size, true, color, []string{p.Text}, lh, left)
 	}
-	type item struct {
-		text    string
-		size, w float64
-		color   int
-	}
-	var rows [][]item
-	var rowW []float64
-	var cur []item
-	curW := 0.0
-	for i, wd := range ws {
-		s := size(wd.Count)
-		it := item{text: wd.Text, size: s, w: math.Min(pdf.TextWidth(pdf.Bold, s, wd.Text), w), color: i}
-		gap := 0.0
-		if len(cur) > 0 {
-			gap = s * 0.6
-		}
-		if curW+gap+it.w > w && len(cur) > 0 {
-			rows, rowW = append(rows, cur), append(rowW, curW)
-			cur, curW, gap = nil, 0, 0
-		}
-		cur = append(cur, it)
-		curW += gap + it.w
-	}
-	if len(cur) > 0 {
-		rows, rowW = append(rows, cur), append(rowW, curW)
-	}
-	cy := y
-	drawn := 0
-	for r, row := range rows {
-		lh := 0.0
-		for _, it := range row {
-			lh = math.Max(lh, it.size*1.2)
-		}
-		if cy+lh > y+h {
-			break
-		}
-		cx := x + (w-rowW[r])/2
-		for _, it := range row {
-			lo.c.textLines(cx, cy+(lh-it.size*1.2), it.w+2, it.size, true, lo.chartColor(it.color), []string{pdf.Fit(pdf.Bold, it.size, it.text, it.w+1)}, it.size*1.2, left)
-			cx += it.w + it.size*0.6
-			drawn++
-		}
-		cy += lh
-	}
-	lo.more(b, x, cy+4, w, b.More+len(ws)-drawn)
+	lo.more(b, x, y+h-moreLine+2, w, b.More+len(dropped))
 }
 
 func (lo *layout) list(b *Block, x, y, w, h float64) {

@@ -250,6 +250,8 @@ var migrations = [][]string{
 	complianceMigration,
 	// Cluster mode: one lease per running presentation (see leases.go).
 	leasesMigration,
+	// Durable answer receipts: idempotency keys of stored answers.
+	answerKeysMigration,
 	// Q&A moderation: replies, labels, assignment, follow-up status and
 	// merged duplicates (see qa.go).
 	qaModerationMigration,

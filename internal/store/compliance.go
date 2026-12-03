@@ -282,6 +282,7 @@ func (s *Store) purgeWhere(ctx context.Context, cutoff int64, cond func(col stri
 	c := cond("presentation_id")
 	stmts := []string{
 		`DELETE FROM responses WHERE created_at<? AND ` + c,
+		`DELETE FROM answer_keys WHERE created_at<? AND ` + c,
 		`DELETE FROM text_entries WHERE created_at<? AND ` + c,
 	}
 	// Votes, replies and labels of the questions that go (see qa.go).

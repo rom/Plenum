@@ -13,6 +13,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"runtime"
 	"runtime/debug"
 	"strconv"
 	"strings"
@@ -394,11 +395,22 @@ func (s *Server) registerCollectors() {
 		emit("plenum_live_write_queue_depth", "Pending database writes.", "gauge", float64(st.QueueDepth))
 		emit("plenum_live_writes_total", "Persisted writes.", "counter", float64(st.WritesOK))
 		emit("plenum_live_writes_failed_total", "Failed writes.", "counter", float64(st.WritesFailed))
+		emit("plenum_live_write_transactions_total", "Write batches (transactions) attempted.", "counter", float64(st.Commits))
+		for _, m := range []live.Durability{live.DurabilityDurable, live.DurabilityFast} {
+			v := 0.0
+			if st.Durability == m {
+				v = 1
+			}
+			emit("plenum_answer_durability_mode", "Server-wide answer receipt mode (1 for the active one; see live.durability).", "gauge", v, "mode", string(m))
+		}
+		emit("plenum_live_durable_sessions", "Loaded sessions whose answer receipts wait for the database commit.", "gauge", float64(st.DurableSessions))
 		db := s.store.Stats()
 		emit("plenum_db_open_connections", "Open DB connections.", "gauge", float64(db.OpenConnections))
 		emit("plenum_db_in_use_connections", "DB connections in use.", "gauge", float64(db.InUse))
 		emit("plenum_db_wait_count_total", "Waits for a DB connection.", "counter", float64(db.WaitCount))
 		emit("plenum_uptime_seconds", "Process uptime.", "gauge", time.Since(s.started).Seconds())
+		emit("plenum_streams_open", "Open SSE and WebSocket connections on this node (all kinds, relayed ones included).", "gauge", float64(s.streams.Load()))
+		emit("plenum_goroutines", "Goroutines.", "gauge", float64(runtime.NumGoroutine()))
 		if s.live.Clustered() {
 			cs := s.live.ClusterStats()
 			emit("plenum_cluster_leases", "Session leases held by this node.", "gauge", float64(cs.Leases))

@@ -1,0 +1,46 @@
+# Helm values for the 50 000-participant load test (see README.md):
+#   helm install plenum deploy/helm/plenum -n plenum -f my-values.yaml \
+#     -f deploy/kubernetes/loadtest/values-50k.yaml
+# my-values.yaml holds your image, publicURL, ingress host, database DSN
+# and bus/Redis settings as for any cluster install.
+replicaCount: 5
+
+cluster:
+  enabled: true
+  leaseTTL: 15s
+
+rateLimit:
+  shared: true
+
+# The ingress controller's pod CIDR (or your whole pod network), so the
+# per-IP limits see the generator pods' addresses, not the controller's.
+trustedProxies: ["10.0.0.0/8"]
+
+resources:
+  requests:
+    cpu: "3"
+    memory: 3Gi
+  limits:
+    memory: 6Gi
+
+config:
+  server:
+    # ~10 000 streams per pod plus headroom for an uneven spread and
+    # reconnect waves.
+    max_streams: 30000
+    websocket:
+      # One generator pod opens up to 5 000 sockets from one address.
+      max_per_ip: 10000
+  database:
+    max_open_conns: 40
+    max_idle_conns: 20
+  live:
+    # The default (10 000) caps one presentation's audience.
+    max_participants: 60000
+  rate_limit:
+    # 5 000 participants join from each generator pod within the ramp
+    # (2 minutes): 2 500/min per address. Answers are limited per
+    # participant, not per address.
+    join_per_minute_per_ip: 6000
+  logging:
+    level: warn

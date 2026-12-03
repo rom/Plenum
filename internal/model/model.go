@@ -38,15 +38,20 @@ const (
 	Matrix         SlideType = "matrix"
 	Pin            SlideType = "pin"
 	Form           SlideType = "form"
+	YesNo          SlideType = "yes_no"
+	NPS            SlideType = "nps"
+	FillBlanks     SlideType = "fill_blanks"
+	Categorize     SlideType = "categorize"
 )
 
 // SlideTypes lists all slide types in display order.
-var SlideTypes = []SlideType{MultipleChoice, ImageChoice, WordCloud, OpenText, Scale, Ranking, Points, Number, Slider, Matrix, Pin, Form, Quiz, Leaderboard, QA, Content}
+var SlideTypes = []SlideType{MultipleChoice, ImageChoice, YesNo, WordCloud, OpenText, FillBlanks, Scale, NPS, Ranking, Points, Number, Slider, Matrix, Categorize, Pin, Form, Quiz, Leaderboard, QA, Content}
 
 // Interactive reports whether participants can answer the slide.
 func (t SlideType) Interactive() bool {
 	switch t {
-	case MultipleChoice, WordCloud, OpenText, Scale, Ranking, Quiz, Points, Number, Matrix, Pin, Form, ImageChoice, Slider:
+	case MultipleChoice, WordCloud, OpenText, Scale, Ranking, Quiz, Points, Number, Matrix, Pin, Form, ImageChoice, Slider,
+		YesNo, NPS, FillBlanks, Categorize:
 		return true
 	}
 	return false
@@ -85,6 +90,10 @@ type Option struct {
 	// Alt describes the image for screen readers (required on image
 	// choice options).
 	Alt string `json:"alt,omitempty" yaml:"alt,omitempty"`
+	// Match is the right-hand text of a matching-pairs quiz item, or the
+	// id of the correct category of a categorisation quiz item. Never
+	// sent to participants before the reveal.
+	Match string `json:"match,omitempty" yaml:"match,omitempty"`
 }
 
 // Slide is one step of a presentation.
@@ -148,6 +157,32 @@ type Slide struct {
 	Tolerance *float64 `json:"tolerance,omitempty" yaml:"tolerance,omitempty"`
 	// Video is an optional uploaded or embedded video (see media.go).
 	Video *Video `json:"video,omitempty" yaml:"video,omitempty"`
+
+	// QuizKind selects the quiz variant (see quizkinds.go); empty means
+	// the classic multiple choice quiz.
+	QuizKind string `json:"quiz_kind,omitempty" yaml:"quiz_kind,omitempty"`
+	// Accepted lists the answers a type-answer quiz accepts; Fuzzy also
+	// accepts small typos.
+	Accepted []string `json:"accepted,omitempty" yaml:"accepted,omitempty"`
+	Fuzzy    bool     `json:"fuzzy,omitempty" yaml:"fuzzy,omitempty"`
+	// PartialCredit (put-in-order quiz) gives points for every item in
+	// its correct place instead of all or nothing.
+	PartialCredit bool `json:"partial_credit,omitempty" yaml:"partial_credit,omitempty"`
+	// Explanation (quizzes) is shown to participants after the reveal.
+	Explanation string `json:"explanation,omitempty" yaml:"explanation,omitempty"`
+	// Shuffle shows choice options to each participant in their own
+	// order (answers still use the option ids).
+	Shuffle bool `json:"shuffle,omitempty" yaml:"shuffle,omitempty"`
+	// DontKnow adds a "don't know" answer to a yes/no question.
+	DontKnow bool `json:"dont_know,omitempty" yaml:"dont_know,omitempty"`
+	// Cloze is the text of a fill-in-the-blanks question; every run of
+	// three or more underscores is a blank.
+	Cloze string `json:"cloze,omitempty" yaml:"cloze,omitempty"`
+	// Categories are the buckets of a categorise question.
+	Categories []Option `json:"categories,omitempty" yaml:"categories,omitempty"`
+	// CloudLayout (word clouds and fill in the blanks) is "horizontal",
+	// "mixed" (default, stored as "") or "vertical".
+	CloudLayout string `json:"cloud_layout,omitempty" yaml:"cloud_layout,omitempty"`
 }
 
 // Settings controls presentation behaviour and look.
@@ -187,6 +222,10 @@ type Settings struct {
 	// AIOptOut keeps this presentation's answers away from AI features
 	// even when the server has AI enabled.
 	AIOptOut bool `json:"ai_opt_out,omitempty" yaml:"ai_opt_out,omitempty"`
+	// DurableAnswers makes every answer receipt wait until the answer is
+	// stored in the database, whatever live.durability says (binding
+	// votes). Exam mode (ParticipantAccess "sso") implies it.
+	DurableAnswers bool `json:"durable_answers,omitempty" yaml:"durable_answers,omitempty"`
 	// ParticipantAccess is "open" (default, stored as "") or "sso" (exam
 	// mode, see access.go) with optional allowed domains and IdP groups.
 	ParticipantAccess string   `json:"participant_access,omitempty" yaml:"participant_access,omitempty"`
@@ -398,6 +437,7 @@ func normalizeOptions(field string, opts []Option, min, max int) ([]Option, erro
 	for i, o := range opts {
 		o.Label = textutil.Line(o.Label, MaxLabelRunes)
 		o.Alt = textutil.Line(o.Alt, MaxAltRunes)
+		o.Match = textutil.Line(o.Match, MaxLabelRunes)
 		if o.ID == "" {
 			o.ID = NewID()
 		}
@@ -423,7 +463,14 @@ func normalizeOptions(field string, opts []Option, min, max int) ([]Option, erro
 }
 
 // NormalizeSlide validates a slide in place. Index is used for error paths.
-func NormalizeSlide(s *Slide, index int) error {
+// Default labels (yes/no, true/false) are English; Normalize uses the
+// presentation's language.
+func NormalizeSlide(s *Slide, index int) error { return normalizeSlide(s, index, "en") }
+
+// NormalizeSlideIn is NormalizeSlide with default labels in lang.
+func NormalizeSlideIn(s *Slide, index int, lang string) error { return normalizeSlide(s, index, lang) }
+
+func normalizeSlide(s *Slide, index int, lang string) error {
 	f := func(name string) string { return fmt.Sprintf("slides[%d].%s", index, name) }
 	if !s.Type.Valid() {
 		return verr(f("type"), "unknown slide type %q", s.Type)
@@ -461,26 +508,9 @@ func NormalizeSlide(s *Slide, index int) error {
 			s.MaxChoices = 1
 		}
 	case Quiz:
-		if s.Options, err = normalizeOptions(f("options"), s.Options, 2, 8); err != nil {
+		if err := normalizeQuiz(s, f, lang); err != nil {
 			return err
 		}
-		if len(s.Correct) == 0 {
-			return verr(f("correct"), "mark at least one correct answer")
-		}
-		ids := map[string]bool{}
-		for _, o := range s.Options {
-			ids[o.ID] = true
-		}
-		seen := map[string]bool{}
-		for _, c := range s.Correct {
-			if !ids[c] || seen[c] {
-				return verr(f("correct"), "unknown or duplicate option %q", c)
-			}
-			seen[c] = true
-		}
-		s.TimeLimit = clampDefault(s.TimeLimit, 5, 300, 20)
-		s.Points = clampDefault(s.Points, 10, 10000, 1000)
-		s.MaxChoices = 1
 	case Ranking:
 		if s.Options, err = normalizeOptions(f("options"), s.Options, 2, 20); err != nil {
 			return err
@@ -499,6 +529,9 @@ func NormalizeSlide(s *Slide, index int) error {
 		s.MaxEntries = clampDefault(s.MaxEntries, 1, 10, 3)
 		s.MaxLength = clampDefault(s.MaxLength, 1, 50, 25)
 		s.Options = nil
+		if err := normalizeCloudLayout(s, f); err != nil {
+			return err
+		}
 	case OpenText:
 		s.MaxEntries = clampDefault(s.MaxEntries, 1, 10, 3)
 		s.MaxLength = clampDefault(s.MaxLength, 1, 1000, 280)
@@ -515,10 +548,15 @@ func NormalizeSlide(s *Slide, index int) error {
 		if err := normalizeSlider(s, f); err != nil {
 			return err
 		}
+	case YesNo, NPS, FillBlanks, Categorize:
+		if err := normalizeQuestion(s, f, lang); err != nil {
+			return err
+		}
 	default:
 		s.Options = nil
 	}
 	clearInteractive(s)
+	clearQuestion(s)
 	if s.Video != nil {
 		if err := NormalizeVideo(s.Video, f("video")); err != nil {
 			return err
@@ -532,6 +570,7 @@ func NormalizeSlide(s *Slide, index int) error {
 		s.TimeLimit = 0
 		s.Points = 0
 	}
+	clearQuiz(s)
 	if s.Type != Scale {
 		s.ScaleMin, s.ScaleMax = 0, 0
 	}
@@ -542,12 +581,37 @@ func NormalizeSlide(s *Slide, index int) error {
 			return err
 		}
 	}
-	if s.Type != MultipleChoice && s.Type != Quiz && s.Type != ImageChoice {
+	if s.Type != MultipleChoice && s.Type != Quiz && s.Type != ImageChoice && s.Type != YesNo {
 		s.MultiSelect = false
 		s.MaxChoices = 0
 	}
 	if s.Title == "" && s.Type != Content && s.Type != Leaderboard && s.Type != QA {
 		return verr(f("title"), "a question is required")
+	}
+	return nil
+}
+
+// normalizeChoiceQuiz validates the classic multiple choice quiz.
+func normalizeChoiceQuiz(s *Slide, f func(string) string) error {
+	var err error
+	if s.Options, err = normalizeOptions(f("options"), s.Options, 2, 8); err != nil {
+		return err
+	}
+	return checkCorrect(s, f)
+}
+
+// checkCorrect requires at least one known, distinct correct option.
+func checkCorrect(s *Slide, f func(string) string) error {
+	if len(s.Correct) == 0 {
+		return verr(f("correct"), "mark at least one correct answer")
+	}
+	ids := optionSet(s.Options)
+	seen := map[string]bool{}
+	for _, c := range s.Correct {
+		if !ids[c] || seen[c] {
+			return verr(f("correct"), "unknown or duplicate option %q", c)
+		}
+		seen[c] = true
 	}
 	return nil
 }
@@ -566,7 +630,7 @@ func Normalize(p *Presentation) error {
 	}
 	seen := map[string]bool{}
 	for i := range p.Slides {
-		if err := NormalizeSlide(&p.Slides[i], i); err != nil {
+		if err := normalizeSlide(&p.Slides[i], i, p.Settings.Language); err != nil {
 			return err
 		}
 		if seen[p.Slides[i].ID] {
@@ -590,6 +654,16 @@ type Answer struct {
 	Positions map[string]Point      `json:"positions,omitempty"`
 	Pins      []Point               `json:"pins,omitempty"`
 	Fields    map[string]FieldValue `json:"fields,omitempty"`
+	// Blanks are the answers to a fill-in-the-blanks question, one per
+	// blank in order ("" for a blank left empty).
+	Blanks []string `json:"blanks,omitempty"`
+	// Buckets maps item ids to category ids (categorise questions and
+	// quizzes) or left item ids to the ids of the items whose right-hand
+	// text was matched to them (matching pairs).
+	Buckets map[string]string `json:"buckets,omitempty"`
+	// Grade is set by the server on graded free-text quiz answers (auto
+	// accepted or graded by the presenter); clients cannot send it.
+	Grade *Grade `json:"grade,omitempty"`
 }
 
 func optionSet(opts []Option) map[string]bool {
@@ -627,8 +701,12 @@ func NormalizeAnswer(s *Slide, a Answer) (Answer, error) {
 	var out Answer
 	var err error
 	switch s.Type {
-	case MultipleChoice, Quiz, ImageChoice:
+	case MultipleChoice, ImageChoice, YesNo:
 		out.Choices, err = uniqueValid("choices", a.Choices, optionSet(s.Options), 1, max(1, s.MaxChoices))
+	case Quiz:
+		return normalizeQuizAnswer(s, a)
+	case NPS, FillBlanks, Categorize:
+		return normalizeQuestionAnswer(s, a)
 	case Ranking:
 		out.Order, err = uniqueValid("order", a.Order, optionSet(s.Options), 1, len(s.Options))
 	case Scale:

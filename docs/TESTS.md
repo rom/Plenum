@@ -147,6 +147,15 @@ The AI tests never touch the network. Every backend (Ollama, OpenAI-compatible, 
 
 `internal/server/faults_test.go` makes specific database operations fail mid-flight (SQLite triggers that `RAISE(FAIL)` on chosen tables, or dropped tables) and checks that every affected endpoint answers with a clean `5xx` envelope, never leaks SQL details, and that audit-log failures never block the user's action.
 
+### Crash tests
+
+`internal/app/crash_test.go` checks that "your answer is saved" is true. The test binary starts itself as a real server process (SQLite, and PostgreSQL when `PLENUM_TEST_POSTGRES_DSN` is set, in a private schema), holds it at a failpoint (`internal/failpoint`, armed through a route that exists only in the test child) and kills it with `SIGKILL`:
+
+* before the batch commit, after the commit but before the waiting requests are released, after the commit but before the receipt is written, and at random moments under load (6 participants answering multiple-choice, word-cloud and open-text slides);
+* after each kill a new process starts on the same database, and every answer is resent with its key until it is saved.
+
+It asserts that (a) every answer whose receipt said saved is in the database, (b) resends create no duplicates (word-cloud and open-text entries exactly once per key, one choice answer per participant), and (c) in fast mode a crash loses at most the answers from the last write interval and no receipt ever said saved. `TestCrash_*` takes about 20 s.
+
 ### Sandbox tests
 
 `internal/harden` tests apply real restrictions in a **subprocess** (the test binary re-executes itself), because Landlock and seccomp cannot be undone. The subprocess verifies that `execve` fails with `EPERM` and that files outside the allow-list are unreadable. If the kernel lacks support, the tests are skipped and `best_effort` degradation is verified instead. In-process tests cover filter construction, ABI masks and `/proc/self/status` parsing.
@@ -209,6 +218,8 @@ Run it while presenting from the console to watch the big screen under load, and
 In addition, `internal/live` and `internal/server` include in-process concurrency tests with thousands of simulated participants, so the burst behaviour is covered on every CI run.
 
 Raise the open-file limit before large runs: `ulimit -n 65536`.
+
+For several nodes, WebSocket, sharded generators, the Kubernetes Job and the published cluster baselines see [LOADTEST.md](LOADTEST.md).
 
 ## Continuous integration
 

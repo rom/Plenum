@@ -1,0 +1,41 @@
+server:
+  listen: 127.0.0.1:${PLENUM_PORT}
+  public_url: http://127.0.0.1:${PLENUM_PORT}
+  max_streams: 100000
+  websocket:
+    enabled: true
+    max_per_ip: 100000
+database:
+  driver: postgres
+  dsn: "postgres://plenum:plenum@localhost:5432/plenum?sslmode=disable&search_path=plenum_lt_<pid>"
+  max_open_conns: 20
+  max_idle_conns: 10
+auth:
+  secret_key: <redacted>
+cluster:
+  enabled: true
+  node_id: ${PLENUM_NODE_ID}
+  advertise_url: http://127.0.0.1:${PLENUM_PORT}
+  lease_ttl: 15s
+  bus:
+    kind: redis
+    url: "redis://localhost:6379/0"
+rate_limit:
+  enabled: true
+  shared: true
+  redis:
+    url: "redis://localhost:6379/0"
+  join_per_minute_per_ip: 10000000
+  api_per_minute_per_ip: 100000000
+  respond_per_minute: 600
+  code_misses_per_minute_per_ip: 1000
+live:
+  max_participants: 100000
+  max_open_text_per_slide: 200000
+logging:
+  level: warn
+  format: text
+metrics:
+  enabled: true
+hardening:
+  data_dir: ${PLENUM_DATA_DIR}

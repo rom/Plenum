@@ -7,6 +7,7 @@
   import { brandingVars, styleString } from '../lib/color';
   import { LiveStream, realtimeOptions, type ConnState } from '../lib/sse';
   import { openQueueStore, Outbox, type QueuedAction } from '../lib/outbox';
+  import { isSaved, receiptState, settles } from '../lib/receipt';
   import { pickStorage, store } from '../lib/storage';
   import { loadFrame, saveFrame } from '../lib/framecache';
   import { isInteractive } from '../lib/slides';
@@ -45,6 +46,8 @@
   let retrying = $state(false);
   let message = $state('');
   let confirmed = $state<Record<string, number>>(store.answered(code)); // slideID -> round
+  // slideID -> round of the last answer the server confirmed as stored.
+  let savedRounds = $state<Record<string, number>>(store.savedAnswers(code));
   let pending = $state<Record<string, boolean>>({});
   let editing = $state<string | null>(null);
   let online = $state(typeof navigator === 'undefined' ? true : navigator.onLine);
@@ -218,6 +221,10 @@
         return phase === 'ready' && !!token;
       },
       onAck: acknowledged,
+      // Durable mode: an answer stays queued (as "sent") until the server
+      // confirms it is stored in its database.
+      settled: (a, r) => settles(a.kind, r),
+      onAccept: accepted,
       onDrop: dropped,
       onChange: syncQueue,
     });
@@ -237,24 +244,41 @@
 
   type RespondMeta = { slideId: string; round: number; multi: boolean; max: number };
 
+  /** The server applied an answer but has not confirmed it is stored yet. */
+  function accepted(a: QueuedAction, result: unknown) {
+    if (a.kind !== 'respond') return;
+    applyReceipt(a, result as Receipt);
+    app.announce = t('receipt.sent') + ' ' + t('receipt.sentPending');
+  }
+
+  /** Shows the server's view of an applied answer (accepted or settled). */
+  function applyReceipt(a: QueuedAction, rc: Receipt) {
+    const m = a.meta as RespondMeta;
+    if (m.multi) {
+      mine.entries = { ...mine.entries, [m.slideId]: m.max - rc.remaining };
+      pending = { ...pending, [m.slideId]: !!rc.pending };
+    } else {
+      mine.answers = { ...mine.answers, [m.slideId]: (a.body as { answer: Answer }).answer };
+    }
+  }
+
   function acknowledged(a: QueuedAction, result: unknown) {
     if (a.kind === 'respond') {
       const m = a.meta as RespondMeta;
       const rc = result as Receipt;
       confirmed = { ...confirmed, [m.slideId]: rc.round };
+      if (isSaved(rc)) {
+        savedRounds = { ...savedRounds, [m.slideId]: rc.round };
+        store.markSaved(code, m.slideId, rc.round);
+      }
       // The server decides the path; if it disagrees with the phone (the deck
       // was edited, or answers changed elsewhere), fetch its view.
       if (rc.next && rc.next !== localNext(m.slideId)) refreshMine();
       store.markAnswered(code, m.slideId, rc.round);
-      if (m.multi) {
-        mine.entries = { ...mine.entries, [m.slideId]: m.max - rc.remaining };
-        pending = { ...pending, [m.slideId]: !!rc.pending };
-      } else {
-        mine.answers = { ...mine.answers, [m.slideId]: (a.body as { answer: Answer }).answer };
-      }
+      applyReceipt(a, rc);
       // A quiz answer puts a player without a team into one: show it.
       if (frame?.settings.teams?.enabled && !mine.team) refreshMine(1000);
-      app.announce = t('part.registered');
+      app.announce = isSaved(rc) ? t('receipt.saved') : t('receipt.sent') + ' ' + t('receipt.sentFast');
       if (navigator.vibrate) navigator.vibrate(30);
     } else if (a.kind === 'ask') {
       message = (result as QuestionView).status === 'pending' ? t('part.askPending') : t('part.askSent');
@@ -283,8 +307,10 @@
     const why = t(dropReasons[reason] ?? 'queue.reasonInvalid');
     if (a.kind === 'respond') {
       const m = a.meta as RespondMeta;
-      if (reason === 'already_answered') {
+      if (reason === 'already_answered' || reason === 'superseded') {
+        // The server has an answer (this one, or a newer one that replaced it).
         confirmed = { ...confirmed, [m.slideId]: m.round };
+        if (reason === 'already_answered') refreshMine();
         return;
       }
       message = t('queue.notSent', { reason: why });
@@ -319,7 +345,7 @@
     // entries add up, so each is its own action.
     if (!queue('respond', '/respond', { slide_id: slide.id, answer }, { slot: multi ? undefined : 'respond:' + slide.id, meta })) return;
     editing = null;
-    app.announce = t('queue.saved');
+    app.announce = sendingNow ? t('part.sending') : t('receipt.waiting') + '. ' + t('receipt.waitingSub');
   }
 
   function ask(e: SubmitEvent) {
@@ -421,16 +447,30 @@
   const qaOffline = $derived(!!settings?.qa_enabled && !frame?.active && (qaAsk || !!frame?.questions?.length));
   const followupShown = $derived(!!settings?.qa_publish_followup && !frame?.active);
   const vars = $derived(settings ? styleString(brandingVars(settings.primary_color, settings.accent_color)) : '');
-  /** Answers saved on the phone but not yet acknowledged, per slide. */
-  const queuedFor = (s: Slide) => queued.filter((a) => a.kind === 'respond' && (a.meta as RespondMeta | undefined)?.slideId === s.id && (a.meta as RespondMeta).round === (s.round ?? 0));
-  const isQueued = (s: Slide | undefined) => !!s && queuedFor(s).length > 0;
+  /** Answers for a slide still in the phone's queue (accepted ones included). */
+  const inQueueFor = (s: Slide) => queued.filter((a) => a.kind === 'respond' && (a.meta as RespondMeta | undefined)?.slideId === s.id && (a.meta as RespondMeta).round === (s.round ?? 0));
+  /** Answers saved on the phone that the server has not accepted yet, per slide. */
+  const queuedFor = (s: Slide) => inQueueFor(s).filter((a) => !a.accepted);
+  const isQueued = (s: Slide | undefined) => !!s && inQueueFor(s).length > 0;
   const answeredNow = (s: Slide | undefined) => !!s && (confirmed[s.id] === (s.round ?? 0) || isQueued(s));
+  /** waiting (on the phone), sent (accepted) or saved (stored by the server). */
+  const stateOf = (s: Slide) =>
+    receiptState({
+      slideId: s.id,
+      round: s.round ?? 0,
+      queued: queuedFor(s).length,
+      accepted: inQueueFor(s).length - queuedFor(s).length,
+      confirmedRound: confirmed[s.id],
+      savedRound: savedRounds[s.id],
+      mine,
+    });
+  const fastMode = $derived(mine.durability === 'fast');
   const previousAnswer = (s: Slide): Answer | undefined => {
-    const q = queuedFor(s).at(-1);
+    const q = inQueueFor(s).at(-1);
     return q && !(q.meta as RespondMeta).multi ? (q.body as { answer: Answer }).answer : mine.answers[s.id];
   };
   const sendingNow = $derived(online && conn === 'open');
-  const queuedAnswers = $derived(queued.filter((a) => a.kind === 'respond').length);
+  const queuedAnswers = $derived(queued.filter((a) => a.kind === 'respond' && !a.accepted).length);
   const allAudience = $derived(frame?.slides ?? []);
   /** The participant's way through a self-paced survey (skip logic), from their own answers. */
   const audiencePath = $derived(surveyPath(allAudience, (id) => {
@@ -456,7 +496,12 @@
   ];
   const remainingFor = (s: Slide) => Math.max(0, (s.max_entries ?? 1) - (mine.entries[s.id] ?? 0) - queuedFor(s).length);
   const quizResult = $derived.by(() => {
-    if (!slide || slide.type !== 'quiz' || !frame?.quiz?.revealed || !slide.correct) return null;
+    if (!slide || slide.type !== 'quiz' || !frame?.quiz?.revealed) return null;
+    // The server's verdict covers every quiz kind (and manual grades).
+    const o = mine.quiz?.[slide.id];
+    if (o) return o.correct ? 'right' : o.partial ? 'partial' : 'wrong';
+    if (slide.quiz_kind === 'graded' && mine.answers[slide.id]) return 'grading';
+    if (!slide.correct) return null;
     const my = mine.answers[slide.id]?.choices?.[0];
     if (!my) return 'none';
     return slide.correct.includes(my) ? 'right' : 'wrong';
@@ -467,22 +512,29 @@
   {@const done = answeredNow(s)}
   {@const multiEntry = s.type === 'word_cloud' || s.type === 'open_text'}
   {#if done && editing !== s.id && !(multiEntry && remainingFor(s) > 0 && editing === s.id)}
-    {@const saved = isQueued(s)}
-    <div class="confirm" in:fly={{ y: 20, duration: 350 }}>
-      {#if saved}
-        <div class="tick saved" aria-hidden="true"><Icon name="upload" size={40} /></div>
-        <h2>{t('queue.saved')}</h2>
-        <p class="muted">{sendingNow ? t('part.sending') : t('queue.willSend')}</p>
+    {@const st = stateOf(s) ?? 'sent'}
+    {@const waiting = st === 'waiting'}
+    <div class="confirm" in:fly={{ y: 20, duration: 350 }} data-receipt={st}>
+      {#if waiting}
+        <div class="tick waiting" aria-hidden="true"><Icon name="upload" size={40} /></div>
+        <h2>{sendingNow ? t('part.sending') : t('receipt.waiting')}</h2>
+        <p class="muted">{t('receipt.waitingSub')}</p>
         {#if !queueDurable}<p class="muted">{t('queue.keepOpen')}</p>{/if}
+      {:else if st === 'sent'}
+        <div class="tick sent" aria-hidden="true"><Icon name="send" size={40} /></div>
+        <h2>{t('receipt.sent')}</h2>
+        <p class="muted">{fastMode ? t('receipt.sentFast') : t('receipt.sentPending')}</p>
       {:else}
         <div class="tick" aria-hidden="true"><Icon name="check" size={46} /></div>
-        <h2>{t('part.registered')}</h2>
+        <h2>{t('receipt.saved')}</h2>
       {/if}
-      {#if pending[s.id] && !saved}<p class="muted">{t('part.pending')}</p>{/if}
-      {#if saved}
+      {#if pending[s.id] && !waiting}<p class="muted">{t('part.pending')}</p>{/if}
+      {#if waiting}
         <!-- the outcome is shown once the server acknowledges -->
       {:else if s.type === 'quiz'}
-        {#if quizResult === 'right'}<p class="verdict right">{t('part.correct')} 🎉</p>{:else if quizResult === 'wrong'}<p class="verdict wrong">{t('part.wrong')}</p>{/if}
+        {@const grade = mine.answers[s.id]?.grade}
+        {#if quizResult === 'right'}<p class="verdict right">{t('part.correct')} 🎉</p>{:else if quizResult === 'partial'}<p class="verdict partial">{t('part.partlyCorrect', { score: mine.quiz?.[s.id]?.score ?? 0 })}</p>{:else if quizResult === 'wrong'}<p class="verdict wrong">{t('part.wrong')}</p>{:else if quizResult === 'grading' && !grade}<p class="muted">{t('part.awaitingGrade')}</p>{/if}
+        {#if grade?.comment}<p class="grade-comment"><strong>{t('part.gradeComment')}</strong> {grade.comment}</p>{/if}
         {#if quizResult && mine.score}<p class="score">{t('part.yourScore', { score: mine.score })}</p>{/if}
       {:else if frame?.settings.pace !== 'audience'}
         <p class="muted">{frame?.locked ? t('part.locked') : multiEntry ? '' : t('part.registeredSub')}</p>
@@ -504,7 +556,7 @@
     <div class="confirm"><div class="tick lock" aria-hidden="true"><Icon name="timer" size={40} /></div><h2>{t('part.timeUp')}</h2><p class="waiting">{t('part.waitingNext')}</p></div>
   {:else}
     {#key s.id + ':' + (s.round ?? 0)}
-      <AnswerForm slide={s} lang={lang()} previous={previousAnswer(s)} remaining={multiEntry ? remainingFor(s) : undefined} onsubmit={(a) => respond(s, a)} />
+      <AnswerForm slide={s} lang={lang()} participant={store.get('pid:' + code) ?? ''} previous={previousAnswer(s)} remaining={multiEntry ? remainingFor(s) : undefined} onsubmit={(a) => respond(s, a)} />
     {/key}
   {/if}
 {/snippet}
@@ -767,12 +819,15 @@
   .confirm h2 { margin: 0.3rem 0 0; font-size: 1.5rem; }
   .confirm p { margin: 0; }
   .tick { width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; background: var(--success); color: var(--surface); animation: pop 0.55s var(--ease) both; box-shadow: 0 10px 30px color-mix(in srgb, var(--success) 40%, transparent); }
-  .tick.saved { background: var(--surface-3); color: var(--text); box-shadow: none; animation: none; }
+  .tick.waiting,
+  .tick.sent { background: var(--surface-3); color: var(--text); box-shadow: none; animation: none; }
   .qcount { display: inline-flex; align-items: center; gap: 0.15rem; margin-inline-start: 0.2rem; padding-inline-start: 0.4rem; border-inline-start: 1px solid currentColor; color: var(--text); }
   .tick.lock { background: var(--surface-3); color: var(--text); box-shadow: none; }
   .verdict { font-size: 1.4rem; font-weight: 800; }
   .verdict.right { color: var(--success); }
   .verdict.wrong { color: var(--danger); }
+  .verdict.partial { color: var(--text); }
+  .grade-comment { max-width: 32rem; margin: 0.3rem auto; padding: 0.6rem 0.8rem; border-radius: var(--radius); background: var(--surface-2, var(--surface)); border: 1px solid var(--border); text-align: start; overflow-wrap: anywhere; }
   .score { font-weight: 800; font-size: 1.2rem; }
   .center-text { text-align: center; }
   .center-row { justify-content: center; }

@@ -45,7 +45,7 @@ Plenum is a single Go binary with an embedded Svelte app. It runs on your own se
 * **Integrations:** embed links, a PowerPoint add-in, a Google Slides add-on, Microsoft Teams and Zoom meeting apps.
 * **Co-editing** with presence and conflict-free merging of edits to different slides, and an **organisation template gallery**.
 * **Three views:** an editor with live phone and big-screen preview, the presenter console, and the participant view.
-* **Real-time engine:** votes are aggregated on the server and broadcast as snapshots every 250 ms over Server-Sent Events. It handles thousands of people voting at once and reconnects automatically on bad Wi-Fi; answers are saved on the phone until the server confirms them, so none are lost when the connection drops.
+* **Real-time engine:** votes are aggregated on the server and broadcast as snapshots every 250 ms over Server-Sent Events. It handles thousands of people voting at once and reconnects automatically on bad Wi-Fi; answers are kept on the phone until the server confirms that they are stored in the database, so a dropped connection or a server crash does not lose them. Only then does the phone say "saved" (an optional fast mode confirms sooner and says "sent"; see [CONFIG.md](docs/CONFIG.md#live)).
 * **Anonymous, with double-vote protection:** a signed participant token, one answer per person, and rate limits.
 * **Moderation:** profanity filter for English, Swedish, Norwegian, Danish and Finnish (handles leetspeak and look-alike characters), hide words, pre-moderate text.
 * **Export** to CSV or Excel with chart data, and results reports as PDF, PowerPoint or Markdown (all pseudonymous, safe against formula injection).
@@ -114,6 +114,7 @@ Create a presentation (it starts with a question ready to edit) and click **Pres
 | [SECURITY.md](docs/SECURITY.md) | Hardening, authentication, RBAC, privacy and GDPR |
 | [THREATMODEL.md](docs/THREATMODEL.md) | STRIDE threat model and abuse cases |
 | [TESTS.md](docs/TESTS.md) | Test strategy, categories, coverage, load testing |
+| [LOADTEST.md](docs/LOADTEST.md) | Cluster load testing: method, measured baselines, the 50 000-participant procedure |
 | [MVP.md](docs/MVP.md) | MVP scope and acceptance criteria |
 | [ROADMAP.md](docs/ROADMAP.md) | What comes next |
 | [INTEGRATIONS.md](docs/INTEGRATIONS.md) | PowerPoint, Google Slides, Teams and Zoom setup |

@@ -81,10 +81,11 @@ func (s *Session) screenFrame() *PresenterFrame {
 	f.Next, f.HiddenWords, f.UnmergedWords, f.HiddenSlides, f.TeamSizes, f.Labels = nil, nil, nil, nil, nil, nil
 	f.Questions = s.feedQuestions()
 	if cur := s.current(); cur != nil && f.Slide != nil {
-		f.Slide.Notes = ""
 		if !s.revealedFor(cur) {
-			f.Slide.Correct, f.Slide.CorrectValue = nil, nil
+			h := hideAnswers(cur, s.state.QuizSeed)
+			f.Slide = &h
 		}
+		f.Slide.Notes = ""
 		f.Results = nil
 		if s.state.ResultsVisible || cur.Type == model.Leaderboard {
 			f.Results = s.results(cur, true)

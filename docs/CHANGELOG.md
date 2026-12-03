@@ -17,13 +17,15 @@ Work towards v0.2. Items are added here as each pull request is merged.
   - a **moderator** share role that may only moderate Q&A and see results (no editing, slide changes or session control), enforced on every route with negative tests, and a moderator view at `/moderate/{id}`
   - Q&A opening hours (`qa_opens_at`, `qa_closes_at`) independent of the live session, with a status line in the participant's language and time zone
   - a follow-up list (owner, status open / in progress / answered / won't answer, published answer), exported as CSV and Excel, included in the PDF report and optionally shown to participants after the event (`qa_publish_followup`)
-  - new endpoints under `/api/v1/presentations/{id}/qa`; migration 10 adds `qa_replies`, `qa_labels`, `qa_question_labels` and moderation columns on `qa_questions`
+  - new endpoints under `/api/v1/presentations/{id}/qa`; migration 11 adds `qa_replies`, `qa_labels`, `qa_question_labels` and moderation columns on `qa_questions`
 - **Scale-out (v0.6, cluster core):** several nodes behind any load balancer, sharing PostgreSQL or MySQL/MariaDB and a Redis or NATS bus (`cluster:` in the configuration, sample `config/cluster-postgres.yaml`):
   - one owner per live session through a database lease (`live_leases`) with fencing and take-over after a crash or a drain
   - the owner publishes each frame once to the bus; other nodes relay it to the SSE and WebSocket clients they hold and report online counts back
   - other requests are proxied to the owner with a signed forwarding header; streams are authorised locally
   - graceful hand-over on SIGTERM (streams close without "bye", WebSocket 1012), `/readyz` includes the bus, `plenum_cluster_*` metrics
   - stdlib Redis and NATS clients; no new dependencies. Nothing changes with `cluster.enabled: false`
+  - cluster load testing (`docs/LOADTEST.md`): `plenum-loadtest` spreads participants over several nodes (`-urls`, `dns+` for headless Services), speaks SSE, WebSocket or both, runs as sharded processes or an Indexed Kubernetes Job (`-shard i/n`, `-start-at`, `merge`), measures vote round trips and per-node slide propagation, reads every node's `/metrics`, checks the results tally against accepted answers and evaluates pass/fail criteria; `scripts/loadtest-cluster.sh` runs a local N-node cluster test; the answer receipt carries the session `version`; new metrics `plenum_streams_open` and `plenum_goroutines`
+  - faster participant requests under load: a loaded session is found by join code in memory instead of a database query per answer (the query made the connection pool the bottleneck in the cluster load test)
   - shared rate limits (`rate_limit.shared`, `rate_limit.redis`): token buckets in Redis shared by all nodes (also without cluster mode), keys stored as keyed hashes, Redis server time, and a fall-back to node-local buckets while Redis is unavailable (`plenum_ratelimit_shared_*` metrics)
 - **SAML 2.0 single sign-on:**
   - a service provider with signed and optionally encrypted assertions
@@ -142,15 +144,37 @@ Work towards v0.2. Items are added here as each pull request is merged.
   - configuration in a ConfigMap, secrets only in a Secret mounted as files for the `*_file` keys (or `existingSecret`)
   - Ingress with SSE/WebSocket-friendly ingress-nginx settings, NetworkPolicy, PodDisruptionBudget, HorizontalPodAutoscaler, ServiceMonitor, `helm test`
   - non-root, read-only root filesystem, no capabilities, `Localhost` seccomp and AppArmor profiles (or `RuntimeDefault`)
+- **New poll types** (v0.7), see [USAGE](USAGE.md#question-types):
+  - **Yes/No**, with an optional *Don't know* and labels in the presentation's language; skip logic on the answer
+  - **Net Promoter Score** (0–10) with the score, the promoter/passive/detractor split and a histogram; skip logic on a range
+  - **Fill in the blanks**: a sentence with 1–10 blanks, one word cloud per blank
+  - **Categorise**: participants put items into 2–6 groups; results as a table
+- **New quiz types** (v0.7), all with the same timer, reveal, speed bonus, teams and leaderboard, and in the exports, reports and analytics, see [USAGE](USAGE.md#quiz-types):
+  - **True or false**, **type the answer** (accepted answers matched without regard to case, accents and punctuation, optionally with small typos) and **closest number** (tolerance, then fewer points further away)
+  - **Correct order** and **matching pairs** (keyboard accessible), with optional partial credit; **sort into groups**, scored per item
+  - **Graded free text**: answers on an accepted list are graded automatically; the presenter grades the rest as correct, partly correct (with points) or incorrect, with an optional comment the participant sees after the reveal. Grades update the leaderboard and exports and are audited.
+  - an optional **explanation** on every quiz question, shown after the reveal and included in exports
+  - per-participant **option shuffling** on multiple choice, image choice and choice quizzes (deterministic per participant; results keep the original options)
+  - answers stay secret until the reveal: correct orders, pairs, groups, accepted answers and explanations are held back by the server, and matching partners get per-session random ids
+- **Vertical words in clouds** (v0.7): word clouds and fill-in-the-blanks clouds have a *Word direction* setting (horizontal, mixed — the default, about 30 % vertical — or mostly vertical). Vertical words read bottom to top; collision detection uses rotated boxes; the screen, PDF and PowerPoint place the same words vertically; the accessible table stays horizontal and reduced motion is respected.
+- **CSV import** of the new types and settings (`categories`, `explanation`, `partial_credit`, `fuzzy`, `dont_know`), and Markdown round trips of all of them.
 - **Kubernetes manifests** (v0.6) in `deploy/kubernetes`: a kustomize base and a three-replica PostgreSQL + Redis overlay, a seccomp allow-list generated from the systemd unit's `SystemCallFilter` and the sandbox deny-list, a container AppArmor profile, and a DaemonSet or security-profiles-operator objects to install them on nodes. CI lints and renders them and validates them with `kubeconform -strict`. See [KUBERNETES.md](KUBERNETES.md).
+- **Durable answer receipts** (v0.7): "your answer is saved" now means the answer is in the database.
+  - the phone keeps an answer until the server confirms the commit; it shows *waiting for connection*, *sent* and *saved*, announced to screen readers in all five languages; only *saved* has the green tick
+  - each answer is stored with its idempotency key in one transaction (new table `answer_keys`, migration for SQLite, PostgreSQL and MySQL/MariaDB), so resends after a crash are counted once
+  - group commit with a bounded wait (`live.commit_delay`, default 10 ms; `live.commit_timeout`, default 5 s, then `202` and the phone asks again); a failed write answers `503 not_saved`
+  - `live.durability: durable|fast` (default `durable`); exam mode and the new per-presentation setting `durable_answers` (binding votes) always use `durable`. The mode is shown in the admin overview, `/api/v1/info` and `/metrics` (`plenum_answer_durability_mode`, `plenum_answer_commit_wait_seconds`, `plenum_answer_receipts_total`)
+  - crash tests kill a real server process with SIGKILL around the commit, on SQLite and PostgreSQL
 
 ### Changed
 - **Framing** (v0.3): `server.frame_ancestors` now defaults to `'none'`. Only embed and integration pages can be framed, by `'self'` and the hosts in `integrations.frame_ancestors`. If you frame the whole app elsewhere, set `server.frame_ancestors` explicitly.
 - **Go version** (#4): Go 1.26.11 is now required. It fixes standard-library vulnerabilities in `net/http` and `crypto/x509` that the code reaches (GO-2026-6859, GO-2026-6809, GO-2026-6617 and others).
 - **Dependencies** (#7): `github.com/go-jose/go-jose/v4` updated (Dependabot).
+- **Answer latency** (v0.7): with the default `live.durability: durable`, answer requests wait for the database commit, about 10–15 ms more per answer in the load test. Set `live.durability: fast` for the old behaviour, which now says *sent*, not *saved*. SQLite runs with `synchronous=FULL` in durable mode.
 
 ### Fixed
 - **CI checkout** (#3, #6): repository checkout works with SHA-256 object IDs, and jobs that start after a PR is merged no longer fail at checkout.
+- **Lost answers after a crash** (v0.7): before, a crash could lose up to about 0.5 s of answers that phones had already shown as registered. After a restart, a session whose saved state is older than its stored answers now adopts the newer round instead of hiding them.
 
 ### Security
 - **Join-code enumeration** (#3): unknown join codes on any audience endpoint now spend a per-IP miss budget (`rate_limit.code_misses_per_minute_per_ip`, default 30). Before this, all codes could be swept without throttling.

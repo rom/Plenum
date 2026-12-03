@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"fmt"
 
 	"github.com/rom/plenum/internal/model"
 )
@@ -170,16 +169,16 @@ func (s *Store) Apply(ctx context.Context, ops []Op) error {
 	if err := s.applyTx(ctx, ops); err == nil {
 		return nil
 	}
-	failed := 0
+	var failed []int
 	var last error
-	for _, op := range ops {
+	for i, op := range ops {
 		if err := s.applyTx(ctx, []Op{op}); err != nil {
-			failed++
+			failed = append(failed, i)
 			last = err
 		}
 	}
-	if failed > 0 {
-		return fmt.Errorf("store: %d of %d writes failed: %w", failed, len(ops), last)
+	if len(failed) > 0 {
+		return &ApplyError{Failed: failed, Total: len(ops), Err: last}
 	}
 	return nil
 }
@@ -209,6 +208,8 @@ type Results struct {
 	Replies    []QAReply
 	Labels     []QALabel
 	LabelLinks []QALabelLink
+	// Keys are the idempotency keys of stored answers (answer_keys).
+	Keys []AnswerKey
 }
 
 // LoadResults loads all participant data of a presentation.
@@ -302,6 +303,9 @@ func (s *Store) LoadResults(ctx context.Context, pid string) (*Results, error) {
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	if r.Keys, err = s.loadAnswerKeys(ctx, pid); err != nil {
+		return nil, err
+	}
 	if err := s.loadQA(ctx, pid, r); err != nil {
 		return nil, err
 	}
@@ -314,6 +318,7 @@ func (s *Store) PurgeBefore(ctx context.Context, cutoff int64) (int64, error) {
 	var total int64
 	stmts := []string{
 		`DELETE FROM responses WHERE created_at<?`,
+		`DELETE FROM answer_keys WHERE created_at<?`,
 		`DELETE FROM text_entries WHERE created_at<?`,
 	}
 	// Votes, replies and labels of the questions that go (see qa.go).

@@ -104,7 +104,8 @@ Every response carries an `X-Request-Id` header. Use it to find the request in t
 * Keys are scoped to the participant: the same key from another participant is a different action.
 * A malformed key, or more than one `Idempotency-Key` header, is refused with `400 invalid` (`field: "Idempotency-Key"`). It is never silently ignored.
 * Failed requests are not remembered, so a retry after `busy`, `locked` and so on is evaluated again.
-* Each session remembers its most recent keys (4096 by default, oldest forgotten first), so memory stays bounded. Word-cloud and open-text entries and Q&A questions created with a key also get an id **derived from the key** (SHA-256 of presentation, participant and key). The server therefore still recognises their retries after the key has left memory, or after a restart.
+* Answer keys are stored in the database together with the answer, in the same transaction. The server keeps each participant's 16 most recent answer keys in memory and reads them back after a restart, so a resent answer is recognised even after a crash. A resent answer whose write failed (`503 not_saved`) is written again; see [Answer receipts](#answer-receipts).
+* For questions, each session remembers its most recent keys (4096 by default, oldest forgotten first), so memory stays bounded. Word-cloud and open-text entries and Q&A questions created with a key also get an id **derived from the key** (SHA-256 of presentation, participant and key). The server therefore still recognises their retries after the key has left memory, or after a restart.
 * Without the header the endpoints behave as before. A reused key with a different body returns the original result.
 * `nickname` and question votes set a value, so they are idempotent without a key.
 
@@ -160,9 +161,12 @@ The defaults are listed in [CONFIG.md](CONFIG.md#rate_limit).
   "frames": ["none", "rounded", "card", "polaroid", "neon", "glass"], "layouts": ["classic", "split", "focus", "minimal"],
   "languages": ["en", "sv", "nb", "da", "fi"],
   "slide_types": ["multiple_choice", "word_cloud", "open_text", "scale", "ranking", "points", "number", "matrix", "pin", "form", "quiz", "leaderboard", "qa", "content"],
-  "data_region": "EU", "mail": true, "password_reset": true
+  "data_region": "EU", "mail": true, "password_reset": true,
+  "answer_durability": "durable"
 }
 ```
+
+`answer_durability` is the server's default receipt mode (`durable` or `fast`).
 
 `oidc` is the SSO button label, or `""` when OIDC is disabled. `mail` tells whether e-mail is configured (invitations, share notifications); `password_reset` whether "Forgot password?" is available (mail configured and password login on).
 
@@ -179,6 +183,7 @@ Metrics exported:
 | `plenum_db_open_connections`, `plenum_db_in_use_connections` | gauge |
 | `plenum_db_wait_count_total` | counter |
 | `plenum_uptime_seconds` | gauge |
+| `plenum_streams_open` (SSE and WebSocket connections on this node, relayed ones included), `plenum_goroutines` | gauge |
 
 ---
 
@@ -235,7 +240,7 @@ The current `ParticipantFrame`, as a REST fallback for clients that cannot keep 
 
 ### `GET /api/v1/live/{code}/me`
 
-The participant's own data (`MyAnswers`), used to restore "your vote is registered" after a reconnect:
+The participant's own data (`MyAnswers`), used to restore the answer receipts ("saved" or "sent") after a reconnect:
 
 ```json
 { "nickname": "Brave Otter",
@@ -251,6 +256,12 @@ Two optional fields:
 
 * `path` (audience pace only): the slide ids this participant's skip logic leads through, in order, computed by the server from their answers. See [Skip logic](#skip-logic-branching).
 * `team` (team play only): the id of the participant's team.
+* `quiz`: per answered quiz slide, once revealed (or after moving on), `{score, correct?, partial?}`: the points earned and whether the answer was fully or partly correct. A graded free-text answer's `grade` (`{status, points, comment?, auto?}`) is likewise only included after the reveal.
+
+And two about receipts:
+
+* `durability`: `durable` or `fast`, the receipt mode of this presentation.
+* `unsaved`: slide ids whose current-round answer the server has accepted but not yet saved (durable mode only; omitted when empty).
 
 ### `POST /api/v1/live/{code}/respond`
 
@@ -261,11 +272,15 @@ Two optional fields:
 Which `answer` field to send depends on the slide type (see [Answer](#answer)). Response `200` (`Receipt`):
 
 ```json
-{ "slide_id": "dgawh7mft647vr5i", "round": 0, "remaining": 2, "pending": false }
+{ "slide_id": "dgawh7mft647vr5i", "round": 0, "remaining": 2, "pending": false, "version": 412, "durability": "durable", "saved": true }
 ```
+
+* `saved: true`: the answer is stored in the database (see [Answer receipts](#answer-receipts)).
+* `durability`: the receipt mode for this presentation, `durable` or `fast`.
 
 * `remaining`: how many more word-cloud or open-text entries this participant may submit.
 * `pending: true`: text moderation is on, so the entry waits for approval before it appears.
+* `version`: the session version once the answer is applied; the first realtime frame with a `version` at least this high includes it (used by `plenum-loadtest` to measure the vote round trip).
 * `next` (audience pace only): the slide the server sends this participant to after this answer, or `"@end"` when the survey is over.
 
 Semantics:
@@ -279,6 +294,20 @@ Semantics:
 * With team play on, a participant without a team who answers a quiz question is put into the smallest team.
 * Errors: `closed`, `not_current`, `locked`, `time_up`, `already_answered`, `limit`, `rejected`, `not_on_path`, `invalid`, `busy`, `rejoin`.
 * Send an [`Idempotency-Key`](#idempotency-keys) so that a resent answer is counted once.
+
+#### Answer receipts
+
+The server's receipt mode is `live.durability` ([CONFIG.md](CONFIG.md#live)). Presentations in exam mode (`participant_access: sso`) or with `settings.durable_answers: true` always use `durable`.
+
+| Status | Body | Meaning | What a client should do |
+|---|---|---|---|
+| `200` | receipt, `saved: true` | Durable mode: the answer is committed to the database | Done; forget the answer |
+| `202` | receipt, `saved: false` | Durable mode: the answer counts, but the write did not commit within `live.commit_timeout` | Keep it; resend with the same key later (it then waits for the same write) |
+| `200` | receipt, `durability: "fast"`, `saved: false` | Fast mode: the server has the answer in memory; a crash can still lose it | Done (the receipt never claims more) |
+| `503` | `not_saved`, `Retry-After` | The database write failed; the answer is not saved | Resend with the same key; it is written again |
+| `409` | `superseded` | A resent answer whose write had failed was replaced by a newer answer from the same participant | Done; the newer answer counts |
+
+Errors that are not about saving (`closed`, `locked` and so on) are as above.
 
 ### `POST /api/v1/live/{code}/nickname`
 
@@ -764,6 +793,7 @@ curl -b cj -H "X-CSRF-Token: $CSRF" --data-binary @deck.pptx \
 | `split_word` / `join_word` | `word` | Keep a spelling out of merging, or merge it again (at most 200 per slide; cleared by `reset`) |
 | `question_status` | `target` (question ID), `status` (`visible`/`hidden`/`pending`/`answered`) | Moderate a Q&A question |
 | `question_delete` | `target` | Delete a question and its votes |
+| `grade` | `slide?` (slide ID, default the current slide), `target` (answer key from `results.quiz.grading[].key`), `status` (`correct`/`partial`/`incorrect`), `points` (partial: 1 to the slide's points − 1), `comment?` (longer than 500 characters is cut) | Grade a graded free-text quiz answer: correct earns the slide's points, incorrect 0, partial `points`; no speed bonus. Can be changed later and used after moving on. Audited as `live.grade` (slide, answer key, status and points; never the comment); not available to phone remotes. Errors: `bad_action` (not a graded quiz slide), `not_found` (unknown answer key, or the slide was reset), `invalid` (status, points or comment). |
 
 Quiz timing:
 
@@ -1178,6 +1208,7 @@ Also `revision` (bumped by every save) and `collab` (per-part change stamps); se
 | `projector_mode` | bool | big screen uses the high-contrast projector variant of the theme |
 | `projector_scale` | int | big screen text size in percent, 80–160, default 100 |
 | `ai_opt_out` | bool | never send this presentation's answers to the AI assistant (the AI endpoints return the built-in result with reason `opted_out`) |
+| `durable_answers` | bool | Binding vote: receipts say *saved* only after the database commit, even when the server runs `live.durability: fast`. Always on in exam mode |
 | `participant_access` | string | `open` (default, stored as empty) or `sso` (exam mode: participants sign in, see [USAGE.md](USAGE.md#exam-mode-participant-sign-in)) |
 | `access_domains` | []string | `sso` only: allowed e-mail domains, ≤ 20, lower-cased; cleared for `open` |
 | `access_groups` | []string | `sso` only: allowed IdP group claim values, ≤ 20 of ≤ 200 characters; cleared for `open` |
@@ -1202,14 +1233,26 @@ Teams lock when the quiz starts: a quiz slide is open in a running session, or a
 | Field | Applies to | Rules |
 |---|---|---|
 | `id` | all | `[A-Za-z0-9_-]{1,32}`, generated if empty, unique |
-| `type` | all | `multiple_choice`, `image_choice`, `word_cloud`, `open_text`, `scale`, `ranking`, `points`, `number`, `slider`, `matrix`, `pin`, `form`, `quiz`, `leaderboard`, `qa`, `content` |
+| `type` | all | `multiple_choice`, `image_choice`, `yes_no`, `word_cloud`, `open_text`, `fill_blanks`, `scale`, `nps`, `ranking`, `points`, `number`, `slider`, `matrix`, `categorize`, `pin`, `form`, `quiz`, `leaderboard`, `qa`, `content` |
 | `title` | all | required for interactive types, ≤ 300 characters |
 | `body` | all | ≤ 4000 characters, multi-line |
 | `image` | all | media ref |
 | `notes` | all | speaker notes (presenter only), ≤ 8000 characters |
 | `options` | multiple choice (1–30), image choice (2–12), quiz (2–8), ranking (2–20), scale statements (1–20), points (2–20), matrix items (1–20) | `[{id, label, image?, alt?}]`; image choice needs `image` and `alt` (≤ 300 characters) on every option, `label` is optional |
 | `multi_select`, `max_choices` | multiple choice, image choice | `max_choices` defaults to the option count |
-| `correct`, `time_limit`, `points` | quiz | ≥ 1 correct option ID; 5–300 s (default 20); 10–10000 points (default 1000) |
+| `correct`, `time_limit`, `points` | quiz | choice and true/false: exactly 1 correct option ID; 5–300 s (default 20; graded free text 5–900 s, default 60); 10–10000 points (default 1000) |
+| `quiz_kind` | quiz | empty (choice), `true_false`, `type_answer`, `order`, `number`, `match`, `categorize`, `graded` |
+| `explanation` | quiz | ≤ 1000 characters, shown after the reveal |
+| `accepted`, `fuzzy` | quiz `type_answer` (1–20 required), `graded` (0–20) | accepted answers, each ≤ 200 characters, matched ignoring case, accents and punctuation; `fuzzy` also accepts small typos |
+| `partial_credit` | quiz `order`, `match` | points for partly correct answers |
+| `options[].match` | quiz `match` (2–8 pairs: the right-hand text, distinct), quiz `categorize` (2–20 items: the correct category id) | |
+| `categories` | `categorize`, quiz `categorize` | 2–6 `{id, label}` |
+| `min_value`, `max_value`, `step`, `unit`, `correct_value`, `tolerance` | quiz `number` | as for number; `correct_value` required; optional `tolerance` ≥ 0 |
+| `dont_know` | yes/no | adds the `unsure` option; options are fixed to `yes`, `no` (and `unsure`) with editable labels, defaulting to the presentation's language |
+| `min_label`, `max_label` | nps | end labels, default to the presentation's language |
+| `cloze` | fill in the blanks | ≤ 4000 characters with 1–10 blanks, each three or more underscores (`___`); `max_length` 1–100 per blank (default 40) |
+| `cloud_layout` | word cloud, fill in the blanks | `horizontal`, `mixed` (default; stored empty) or `vertical` |
+| `shuffle` | multiple choice, image choice, choice quiz | shuffle the options per participant on the phone (answers keep the canonical ids) |
 | `scale_min`, `scale_max`, `min_label`, `max_label` | scale | min 0 or 1, max 2–10 (default 1–5) |
 | `max_entries`, `max_length` | word cloud (1–10 / 1–50, defaults 3 / 25), open text (1–10 / 1–1000, defaults 3 / 280) | |
 | `chart` | multiple choice, image choice | `bars` (default), `columns`, `donut`, `pie`, `dots`; image choice only `bars` or `columns` |
@@ -1227,6 +1270,8 @@ Teams lock when the quiz starts: a quiz slide is open in a running session, or a
 | `timer` | interactive types except quiz | voting timer in seconds, 10–1800, or 0/absent for none; out of range → `400`; dropped on other types (see [Voting timers](#voting-timers)) |
 
 `PublicSlide` omits `notes` and `hidden`, and includes `correct` only after a quiz is revealed and `correct_value` (and a slider's `tolerance`) only after a number or slider slide is revealed. It includes `video` only when `video.on_phones` is true. It adds `round`.
+
+Before a quiz is revealed, `PublicSlide` (and the big screen's slide) also leaves out `accepted`, `fuzzy`, `explanation`, `tolerance`, the `match` of every option and, for an order quiz, the correct order: the options come in a per-session shuffled order. A matching quiz instead lists its right-hand items in `right` (`[{id, label}]`, shuffled, with ids derived per session from a secret, so ids reveal nothing). After the reveal the slide is sent complete.
 
 `video`:
 
@@ -1283,7 +1328,16 @@ Unknown options, statements or fields are rejected, so deleting them requires re
 
 | Slide type | Field | Example |
 |---|---|---|
-| `multiple_choice`, `image_choice`, `quiz` | `choices` | `{"choices":["a"]}` (1..`max_choices` unique option IDs) |
+| `multiple_choice`, `image_choice`, `yes_no`, `quiz` (choice, `true_false`) | `choices` | `{"choices":["a"]}` (1..`max_choices` unique option IDs; yes/no uses `yes`, `no`, `unsure`; true/false `true`, `false`) |
+| `nps` | `number` | `{"number":9}` (a whole number 0–10) |
+| `fill_blanks` | `blanks` | `{"blanks":["tea","biscuits"]}` (one string per blank, in order, each ≤ `max_length`; at least one filled; profanity filter applies) |
+| `categorize`, `quiz` (`categorize`) | `buckets` | `{"buckets":{"apple":"fruit"}}` (item id → category id; at least one item) |
+| `quiz` (`type_answer`, `graded`) | `text` | `{"text":"Oslo"}` (≤ `max_length`; profanity filter applies) |
+| `quiz` (`order`) | `order` | `{"order":["c","a","b"]}` (every item exactly once) |
+| `quiz` (`number`) | `number` | as for `number` |
+| `quiz` (`match`) | `buckets` | `{"buckets":{"sweden":"<right id>"}}` (left option id → the id of a right-hand item from `PublicSlide.right`; each right-hand item at most once) |
+
+`grade` on an answer is set by the server only (an answer sent with a `grade` has it removed). Participants see their own grade in `GET …/me` after the reveal.
 | `ranking` | `order` | `{"order":["c","a","b"]}` (1..n unique IDs, best first) |
 | `scale` | `scores` | `{"scores":{"s1":4,"s2":2}}` (at least one statement, values within the scale range) |
 | `word_cloud` | `words` | `{"words":["fika","focus"]}` (≤ `max_entries`, each ≤ `max_length`; normalised to lower case; duplicates dropped) |
@@ -1316,7 +1370,16 @@ Unknown options, statements or fields are rejected, so deleting them requires re
                     "options": [ … ], "stats": { "min": 1, "max": 5, "average": 3.8 }, "texts": [ "…" ], "hidden": false } ],
   "moderated":  false,
   "merged":     true,
-  "themes":     [ { "label": "climate", "keywords": ["goals"], "count": 3, "ids": ["…"] } ]
+  "themes":     [ { "label": "climate", "keywords": ["goals"], "count": 3, "ids": ["…"] } ],
+  "nps":        { "count": 24, "score": 4, "promoters": 8, "passives": 9, "detractors": 7, "average": 7.1,
+                  "histogram": [0, 1, 0, 1, 1, 2, 2, 4, 5, 5, 3] },
+  "blanks":     [ { "index": 0, "count": 21, "words": [ { "text": "tea", "count": 9 } ] } ],
+  "sorted":     [ { "id": "apple", "label": "Apple", "count": 20, "counts": [18, 2], "match": "fruit", "right": 18 } ],
+  "quiz":       { "kind": "match", "correct": 12, "partial": 5,
+                  "answers": [ { "text": "oslo", "count": 14, "correct": true } ],
+                  "items": [ { "id": "se", "label": "Sweden", "match": "Stockholm", "right": 17, "avg_position": 1.4 } ],
+                  "pending": 3,
+                  "grading": [ { "key": "a1b2c3d4e5f6", "text": "…", "grade": { "status": "partial", "points": 400, "comment": "…" }, "at": 0 } ] }
 }
 ```
 
@@ -1332,7 +1395,11 @@ Unknown options, statements or fields are rejected, so deleting them requires re
 * Matrix: average position per item, in option order; items nobody placed have `count` 0.
 * Pin: the most recent 1000 pins and a 20 × 20 density grid over all pins.
 * Form: per field, `options` for choice, checkbox (`true`/`false`) and rating fields, `stats` for number and rating fields, `texts` (newest first, at most 50 per field and 300 per form) for text and date fields. E-mail fields only report `count` (`hidden: true`). With text moderation on, `moderated` is true: participants never receive free-text answers and the big screen hides them; presenters see them in the results page and export.
-* Quiz scoring: `points × (1 − 0.5 × elapsed / time_limit)` for a correct answer, otherwise 0. The leaderboard shows the top 10, and ties share a rank.
+* Quiz scoring: `points × credit × (1 − 0.5 × elapsed / time_limit)`, where `credit` is 1 for a correct answer and 0 for a wrong one; order and matching quizzes with `partial_credit` give the share of right positions or pairs, sort-into-groups quizzes the share of items in the right group, and closest-number quizzes 1 within the `tolerance`, then linearly down to 0 at a quarter of the range beyond it. Graded free text: an answer matching `accepted` is scored like a correct answer; a manual grade sets the score to the grade's points. The leaderboard shows the top 10, and ties share a rank.
+* Yes/No: `options` as for multiple choice. NPS: `nps.score` is the percentage of promoters (9–10) minus detractors (0–6), from −100 to 100; `histogram` counts answers 0–10.
+* Fill in the blanks: `blanks` per blank, words grouped like word-cloud entries, at most 60 per blank. With text moderation on, participants and the big screen get `moderated: true` and no words.
+* Categorise: `sorted` per item, `counts` aligned with the slide's `categories`. For a sort-into-groups quiz `match` (the correct category) and `right` are sent to presenters, and to the audience after the reveal.
+* Quiz kinds other than choice and true/false send `quiz` instead of `options`. `correct` and `partial` (counts) appear for presenters and, after the reveal, for everyone. Type-the-answer: `answers` groups typed answers by their matching key (at most 30; `correct` after the reveal; with text moderation on the audience only gets the correct ones). Order: `items` with how many put each item in its place (`right`, after the reveal) and its `avg_position`; before the reveal they are sorted by label. Matching: `items` with `match` and `right` after the reveal. Closest number: `number` as for a number guess, with `correct` and `tolerance` after the reveal. Sort into groups: `sorted` (above). Graded free text: `pending` (answers without a grade) for everyone; presenters also get `answers` and `grading` (newest first, at most 500; `key` is a pseudonymous handle, not the participant id). Graded texts never reach participants or the big screen.
 * With team play on, leaderboard results add `teams`: `[{rank, id, name, color, score, total, members}]` for every team (empty ones too), ranked by `score` (the rounded average or the sum, per `scoring`); ties share a rank and keep the configured team order. `members` counts everyone assigned to the team, including members who scored 0.
 
 ### QuestionView

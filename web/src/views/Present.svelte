@@ -21,6 +21,7 @@
   import EmbedDialog from '../components/EmbedDialog.svelte';
   import Icon from '../components/Icon.svelte';
   import VideoControls from '../components/VideoControls.svelte';
+  import GradingQueue from '../components/GradingQueue.svelte';
 
   let props: { id: string } = $props();
   const id = untrack(() => props.id);
@@ -31,7 +32,7 @@
   api.get<Presentation>('/api/v1/presentations/' + id).then((p) => (pres = p)).catch(() => {});
 
   let help = $state(false);
-  let tab = $state<'qa' | 'entries' | 'words'>('qa');
+  let tab = $state<'qa' | 'entries' | 'words' | 'grading'>('qa');
   let showQA = $state(true);
   let copied = $state(false);
 
@@ -51,7 +52,9 @@
     if (slide?.type === 'open_text') tab = 'entries';
     else if (slide?.type === 'word_cloud') tab = 'words';
     else if (slide?.type === 'qa') tab = 'qa';
+    else if (isGraded) tab = 'grading';
   });
+  const isGraded = $derived(slide?.type === 'quiz' && slide.quiz_kind === 'graded');
 
   function act(action: string, extra: Record<string, unknown> = {}) {
     return live.control(action, extra);
@@ -341,6 +344,7 @@
           <div class="mtabs" role="tablist">
             <button role="tab" aria-selected={tab === 'qa'} onclick={() => (tab = 'qa')}><Icon name="question" size={16} />{t('present.qaPanel')}{#if pendingQs}<span class="badge">{pendingQs}</span>{/if}</button>
             {#if slide?.type === 'open_text'}<button role="tab" aria-selected={tab === 'entries'} onclick={() => (tab = 'entries')}><Icon name="chat" size={16} />{t('type.open_text')}</button>{/if}
+            {#if isGraded}<button role="tab" aria-selected={tab === 'grading'} onclick={() => (tab = 'grading')}><Icon name="check" size={16} />{t('grading.title')}{#if f.results?.quiz?.pending}<span class="badge">{f.results.quiz.pending}</span>{/if}</button>{/if}
             {#if slide?.type === 'word_cloud'}<button role="tab" aria-selected={tab === 'words'} onclick={() => (tab = 'words')}><Icon name="cloud" size={16} />{t('type.word_cloud')}</button>{/if}
           </div>
           <div class="mbody" role="tabpanel">
@@ -352,6 +356,8 @@
               {#if (f.results?.entries ?? []).length === 0}<p class="muted">{t('present.noEntries')}</p>{/if}
               <TextThemes themes={f.results?.themes} entries={f.results?.entries} samples={1} />
               <OpenTextWall entries={f.results?.entries ?? []} layout="list" moderate={(eid, status) => act('entry_status', { target: eid, status })} />
+            {:else if tab === 'grading' && isGraded && slide}
+              <GradingQueue slideId={slide.id} items={f.results?.quiz?.grading ?? []} points={slide.points ?? 1000} {act} />
             {:else if tab === 'words' && slide?.type === 'word_cloud'}
               <p class="hint">{t('present.clickWordToHide')}</p>
               <div class="words">

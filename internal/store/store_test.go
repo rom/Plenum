@@ -66,7 +66,7 @@ func resetExternal(t *testing.T, driver, dsn string) {
 		"saml_requests", "saml_assertions", "scim_users", "scim_groups", "scim_group_members",
 		"audit_head", "legal_holds", "presentation_retention", "trash", "deletion_requests",
 		"org_templates", "org_units", "user_units", "unit_admins", "operator_groups", "group_members",
-		"presentation_group_access", "participant_sso", "live_leases",
+		"presentation_group_access", "participant_sso", "live_leases", "answer_keys",
 		"qa_replies", "qa_labels", "qa_question_labels"}
 	for _, tb := range tables {
 		if _, err := db.Exec("DROP TABLE IF EXISTS " + tb); err != nil {
@@ -148,7 +148,17 @@ func TestMigrate_BrokenStatement(t *testing.T) {
 }
 
 func TestSQLiteDSN_Logical(t *testing.T) {
-	got := sqliteDSN("file:x.db")
+	got := sqliteDSN("file:x.db", false)
+	if !strings.Contains(got, "synchronous(NORMAL)") {
+		t.Fatal(got)
+	}
+	if full := sqliteDSN("file:x.db", true); !strings.Contains(full, "synchronous(FULL)") {
+		t.Fatal(full)
+	}
+	// An operator's own synchronous setting wins.
+	if own := sqliteDSN("file:x.db?_pragma=synchronous(OFF)", true); strings.Count(own, "synchronous") != 1 {
+		t.Fatal(own)
+	}
 	for _, p := range []string{"journal_mode(WAL)", "busy_timeout", "foreign_keys", "synchronous"} {
 		if !strings.Contains(got, p) {
 			t.Fatalf("missing %s in %s", p, got)
@@ -158,7 +168,7 @@ func TestSQLiteDSN_Logical(t *testing.T) {
 		t.Fatal(got)
 	}
 	// Operator supplied pragmas are not duplicated.
-	got = sqliteDSN("file:x.db?_pragma=journal_mode(DELETE)")
+	got = sqliteDSN("file:x.db?_pragma=journal_mode(DELETE)", false)
 	if strings.Count(got, "journal_mode") != 1 || !strings.Contains(got, "DELETE") {
 		t.Fatal(got)
 	}

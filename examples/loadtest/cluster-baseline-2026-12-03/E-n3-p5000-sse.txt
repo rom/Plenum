@@ -1,0 +1,44 @@
+
+Results (621798, shards 0/1, sse, join same, vote random)
+  joined            5000 / 5000
+  join latency      n=5000 p50=1.3ms p95=18.1ms p99=40.7ms max=92ms
+  vote POST         n=25000 p50=1.2ms p95=58.1ms p99=97.3ms max=167.9ms
+  vote round trip   n=25000 p50=169.4ms p95=289.1ms p99=325.6ms max=415.9ms
+  slide propagation n=70000 p50=136.2ms p95=306.8ms p99=316.9ms max=316.9ms
+  votes             25000 sent, 25000 accepted, 0 never seen in the stream
+  frames received   774747 (5163/s), 0 stale, 0 reconnects
+  errors            none
+  tally             0 lost, 0 extra (results API vs accepted answers)
+  node http://127.0.0.1:18080
+    participants 1667, streams peak 1667, frames 258327, reconnects 0, errors none
+    propagation n=23338 p50=111.8ms p95=283.5ms p99=300.8ms max=310.9ms
+    vote rtt    n=8335 p50=153.4ms p95=272.5ms p99=306.8ms max=385.9ms
+    server peak  cluster_bus_up=1 cluster_leases=1 goroutines=3525 live_active_sessions=1 live_participants=5000 live_sessions=1 live_subscribers=1667 ratelimit_shared_up=1 streams_open=1667
+    server delta  cluster_frames_published_total=216 http_requests_total=31716 live_broadcasts_total=216 live_responses_total=25000 live_writes_total=30000 ratelimit_shared_requests_total=63354
+  node http://127.0.0.1:18081
+    participants 1667, streams peak 1667, frames 258275, reconnects 0, errors none
+    propagation n=23338 p50=141.7ms p95=313ms p99=316.9ms max=316.9ms
+    vote rtt    n=8335 p50=179.8ms p95=300.8ms p99=338.8ms max=415.9ms
+    server peak  cluster_bus_up=1 cluster_relayed_subscribers=1667 cluster_relays=1 goroutines=3505 live_subscribers=1667 ratelimit_shared_up=1 streams_open=1667
+    server delta  cluster_frames_relayed_total=216 cluster_proxied_requests_total=10052 http_requests_total=11749 ratelimit_shared_requests_total=3334
+  node http://127.0.0.1:18082
+    participants 1666, streams peak 1666, frames 258145, reconnects 0, errors none
+    propagation n=23324 p50=136.2ms p95=300.8ms p99=306.8ms max=316.1ms
+    vote rtt    n=8330 p50=176.2ms p95=289.1ms p99=325.6ms max=398ms
+    server peak  cluster_bus_up=1 cluster_relayed_subscribers=1666 cluster_relays=1 goroutines=3519 live_subscribers=1666 ratelimit_shared_up=1 streams_open=1666
+    server delta  cluster_frames_relayed_total=216 cluster_proxied_requests_total=9906 http_requests_total=11602 ratelimit_shared_requests_total=3332
+  generator vm: 4 CPUs, 27.8 CPU s, max RSS 339 MiB, peak fds 5308 (limit 20000)
+  criteria
+    PASS joined                                 5000/5000 (limit >= 100.0%)
+    PASS p95 slide propagation                  306.8ms (limit < 1s)
+    PASS p99 vote round trip                    325.6ms (limit < 2s)
+    PASS error rate                             0.0000% (0/35000) (limit < 0.100%)
+    PASS answers missing from the stream        0 (limit 0)
+    PASS lost votes (results API vs accepted)   0 lost, 0 extra (limit 0 lost)
+  verdict: PASS
+  database          25000 answers stored, 25000 accepted: 0 lost, 0 extra
+  gen-19072    cpu    27.8 s over   154 s (avg 0.18 cores, busiest 2 s 0.80 cores), peak RSS    340 MiB
+  host         cpu   186.5 s over   156 s (avg 1.19 cores, busiest 2 s 2.76 cores) (all processes)
+  node-0       cpu    16.3 s over   156 s (avg 0.10 cores, busiest 2 s 0.54 cores), peak RSS    148 MiB
+  node-1       cpu    11.1 s over   156 s (avg 0.07 cores, busiest 2 s 0.30 cores), peak RSS    124 MiB
+  node-2       cpu    11.0 s over   156 s (avg 0.07 cores, busiest 2 s 0.30 cores), peak RSS    125 MiB

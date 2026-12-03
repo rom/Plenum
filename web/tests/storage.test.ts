@@ -61,6 +61,20 @@ describe('storage', () => {
     s.set('answered:999', '[1,2]');
     expect(s.answered('999')).toEqual({});
   });
+  it('remembers answers confirmed as saved, per round, separately', () => {
+    const s = new Store(pickStorage());
+    expect(s.savedAnswers('123456')).toEqual({});
+    s.markSaved('123456', 's1', 1);
+    s.markAnswered('123456', 's2', 0);
+    expect(s.savedAnswers('123456')).toEqual({ s1: 1 });
+    s.set('saved:999', 'null');
+    expect(s.savedAnswers('999')).toEqual({});
+    s.set('saved:998', '[1]');
+    s.markSaved('998', 's1', 0);
+    expect(s.savedAnswers('998')).toEqual({ s1: 0 });
+    for (let i = 0; i < 400; i++) s.markSaved('c', 's' + i, 0);
+    expect(Object.keys(s.savedAnswers('c')).length).toBeLessThanOrEqual(301);
+  });
   it('bounds the answered map (size/resource)', () => {
     const s = new Store(pickStorage());
     for (let i = 0; i < 400; i++) s.markAnswered('c', 's' + i, 0);

@@ -91,33 +91,43 @@ func TestIdempotency_SizeBoundedMemory(t *testing.T) {
 	s, _ := m.Get(context.Background(), p.ID)
 	s.Control(Control{Action: "start"})
 	goTo(t, s, "mc")
-	pids := join(t, s, 20)
-	for i, pid := range pids {
+	pid := join(t, s, 1)[0]
+	// Answer keys are remembered per participant, the most recent ones only.
+	for i := 0; i < 3*keysPerParticipant; i++ {
 		if _, _, err := s.RespondKeyed(pid, fmt.Sprintf("bounded-key-%04d", i), "mc", model.Answer{Choices: []string{"a"}}); err != nil {
 			t.Fatal(err)
 		}
 		s.mu.Lock()
-		n, r := s.idem.len(), len(s.idem.ring)
+		n := len(s.participants[pid].keys)
 		s.mu.Unlock()
-		if n > 8 || r > 8 {
-			t.Fatalf("memory grew past the bound: %d/%d", n, r)
+		if n > keysPerParticipant {
+			t.Fatalf("memory grew past the bound: %d", n)
 		}
 	}
-	// The newest key is still remembered, the oldest is gone.
 	s.mu.Lock()
-	_, newest := s.idem.get("respond\x00" + pids[19] + "\x00bounded-key-0019")
-	_, oldest := s.idem.get("respond\x00" + pids[0] + "\x00bounded-key-0000")
+	newest := s.participants[pid].findKey(fmt.Sprintf("bounded-key-%04d", 3*keysPerParticipant-1))
+	oldest := s.participants[pid].findKey("bounded-key-0000")
 	s.mu.Unlock()
-	if !newest || oldest {
+	if newest == nil || oldest != nil {
 		t.Fatal(newest, oldest)
 	}
-	// Re-putting an existing key does not grow the ring.
+	// The Q&A key memory is a bounded FIFO.
 	s.mu.Lock()
-	s.idem.put("respond\x00"+pids[19]+"\x00bounded-key-0019", idemResult{receipt: &Receipt{}})
+	for i := 0; i < 20; i++ {
+		s.idem.put(fmt.Sprintf("ask\x00%s\x00k%02d", pid, i), idemResult{question: &QuestionView{}})
+		if s.idem.len() > 8 || len(s.idem.ring) > 8 {
+			s.mu.Unlock()
+			t.Fatalf("memory grew past the bound: %d/%d", s.idem.len(), len(s.idem.ring))
+		}
+	}
+	_, hasNewest := s.idem.get(fmt.Sprintf("ask\x00%s\x00k19", pid))
+	_, hasOldest := s.idem.get(fmt.Sprintf("ask\x00%s\x00k00", pid))
+	// Re-putting an existing key does not grow the ring.
+	s.idem.put(fmt.Sprintf("ask\x00%s\x00k19", pid), idemResult{question: &QuestionView{}})
 	r := len(s.idem.ring)
 	s.mu.Unlock()
-	if r != 8 {
-		t.Fatal(r)
+	if !hasNewest || hasOldest || r != 8 {
+		t.Fatal(hasNewest, hasOldest, r)
 	}
 	if (Config{}).IdempotencyKeys() != DefaultIdempotencyKeys {
 		t.Fatal("default")
@@ -126,9 +136,7 @@ func TestIdempotency_SizeBoundedMemory(t *testing.T) {
 
 func TestIdempotency_ResilienceEntriesAfterEviction(t *testing.T) {
 	p := deck()
-	c := cfg()
-	c.MaxIdempotencyKeys = 1
-	m, _ := newMgr(t, newFake(p), c)
+	m, _ := newMgr(t, newFake(p), cfg())
 	s, _ := m.Get(context.Background(), p.ID)
 	s.Control(Control{Action: "start"})
 	goTo(t, s, "ot")
@@ -136,9 +144,10 @@ func TestIdempotency_ResilienceEntriesAfterEviction(t *testing.T) {
 	if _, _, err := s.RespondKeyed(pid, "evicted-key-00001", "ot", model.Answer{Text: "hello"}); err != nil {
 		t.Fatal(err)
 	}
-	goTo(t, s, "mc")
-	s.RespondKeyed(pid, "other-key-0000001", "mc", model.Answer{Choices: []string{"a"}}) // evicts the first key
-	goTo(t, s, "ot")
+	// Forget the participant's key memory, as if it had been evicted.
+	s.mu.Lock()
+	s.participants[pid].keys = nil
+	s.mu.Unlock()
 	rc, rep, err := s.RespondKeyed(pid, "evicted-key-00001", "ot", model.Answer{Text: "hello"})
 	if err != nil || !rep || rc.Remaining != 1 {
 		t.Fatal(rc, rep, err)
@@ -146,10 +155,22 @@ func TestIdempotency_ResilienceEntriesAfterEviction(t *testing.T) {
 	if n := entryCount(s, "ot"); n != 1 {
 		t.Fatalf("evicted key counted twice: %d", n)
 	}
-	// After a reset the old round's entry no longer matches.
+	// A remembered key stays the answer it was, also after a reset: the
+	// retry is confirmed for the round it was stored in, not counted again.
+	if _, _, err := s.RespondKeyed(pid, "remembered-key-001", "ot", model.Answer{Text: "again"}); err != nil {
+		t.Fatal(err)
+	}
 	s.Control(Control{Action: "reset"})
+	rc, rep, err = s.RespondKeyed(pid, "remembered-key-001", "ot", model.Answer{Text: "again"})
+	if err != nil || !rep || rc.Round != 0 {
+		t.Fatal(rc, rep, err)
+	}
+	if n := entryCount(s, "ot"); n != 0 {
+		t.Fatalf("new round: %d", n)
+	}
+	// After a reset an evicted key's old entry no longer matches: applied anew.
 	s.mu.Lock()
-	s.idem = idemCache{max: 1}
+	s.participants[pid].keys = nil
 	s.mu.Unlock()
 	if _, rep, err := s.RespondKeyed(pid, "evicted-key-00001", "ot", model.Answer{Text: "hello"}); err != nil || rep {
 		t.Fatal(rep, err)
@@ -288,5 +309,57 @@ func TestDerivedID_Determinism(t *testing.T) {
 	// Separators prevent ambiguous concatenations.
 	if derivedID("ab", "c") == derivedID("a", "bc") {
 		t.Fatal("ambiguous")
+	}
+}
+
+func TestManager_LoadedByCode(t *testing.T) {
+	m, s, _, _ := started(t, deck())
+	if m.LoadedByCode("123456") != s || m.LoadedByCode("654321") != nil || s.Archived() {
+		t.Fatal("lookup")
+	}
+	m.Unload(s.ID())
+	if m.LoadedByCode("123456") != nil {
+		t.Fatal("unloaded session still found")
+	}
+	m.mu.Lock()
+	_, stale := m.codes["123456"]
+	m.mu.Unlock()
+	if stale {
+		t.Fatal("stale entry not pruned")
+	}
+	s2, err := m.Get(context.Background(), "pres")
+	if err != nil || m.LoadedByCode("123456") != s2 {
+		t.Fatal(err)
+	}
+	m.Discard("pres")
+	if m.LoadedByCode("123456") != nil {
+		t.Fatal("discarded session still found")
+	}
+}
+
+func TestRespond_ReceiptVersionMatchesFrames(t *testing.T) {
+	_, s, _, _ := started(t, deck())
+	goTo(t, s, "mc")
+	pids := join(t, s, 2)
+	before := s.ParticipantSnapshot().Version
+	rc, err := s.Respond(pids[0], "mc", model.Answer{Choices: []string{"a"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rc.Version <= before {
+		t.Fatalf("receipt version %d not after %d", rc.Version, before)
+	}
+	// The next frame (version >= receipt) holds the answer.
+	if snap := s.ParticipantSnapshot(); snap.Version < rc.Version {
+		t.Fatalf("snapshot version %d < receipt %d", snap.Version, rc.Version)
+	}
+	// A keyed replay reports the current version, never an older one.
+	rc1, _, err := s.RespondKeyed(pids[1], "version-key-aaaaaaa", "mc", model.Answer{Choices: []string{"a"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rc2, rep, err := s.RespondKeyed(pids[1], "version-key-aaaaaaa", "mc", model.Answer{Choices: []string{"a"}})
+	if err != nil || !rep || rc2.Version < rc1.Version {
+		t.Fatal(rc1, rc2, rep, err)
 	}
 }

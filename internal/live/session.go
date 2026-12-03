@@ -49,6 +49,9 @@ type State struct {
 	VideoSeq     int     `json:"video_seq,omitempty"`
 	// EmbedKey is the secret generation of embed links (see embed.go).
 	EmbedKey string `json:"embed_key,omitempty"`
+	// QuizSeed keys the opaque ids and shuffled order of quiz items
+	// (order and matching quizzes). Never sent to clients.
+	QuizSeed string `json:"quiz_seed,omitempty"`
 }
 
 func (st *State) normalize(slides int) {
@@ -73,12 +76,16 @@ func (st *State) normalize(slides int) {
 	if st.Teams == nil {
 		st.Teams = map[string]string{}
 	}
+	if st.QuizSeed == "" {
+		st.QuizSeed = newRemoteKey()
+	}
 }
 
 type participant struct {
 	nickname string
 	joined   int64
 	lastSeen int64
+	keys     []*keyRec // recent answer keys (durable.go)
 }
 
 type question struct {
@@ -142,6 +149,8 @@ type FrameSource interface {
 // Session is the live state of one presentation.
 type Session struct {
 	m *Manager
+	// code is the join code, fixed for the life of a presentation.
+	code string
 
 	// saveMu orders state saves, so an older snapshot never overwrites a
 	// newer one (other nodes read the saved state, e.g. link keys).
@@ -178,7 +187,7 @@ type Session struct {
 
 func newSession(m *Manager, p *model.Presentation) *Session {
 	return &Session{
-		m: m, pres: p,
+		m: m, pres: p, code: p.Code,
 		slides: map[string]*slideData{}, participants: map[string]*participant{},
 		questions: map[string]*question{}, subs: map[*Subscriber]struct{}{},
 		reactions: map[string]int{}, lastActivity: m.now(), version: 1,
@@ -190,6 +199,7 @@ func (s *Session) restore(r *store.Results) {
 	for _, p := range r.Participants {
 		s.participants[p.ID] = &participant{nickname: p.Nickname, joined: p.CreatedAt}
 	}
+	s.catchUpRounds(r)
 	for i := range r.Responses {
 		resp := r.Responses[i]
 		if resp.Round != s.state.Rounds[resp.SlideID] {
@@ -224,7 +234,30 @@ func (s *Session) restore(r *store.Results) {
 			q.labels = append(q.labels, l.LabelID)
 		}
 	}
+	s.restoreKeys(r.Keys)
 	s.restoreTeams()
+}
+
+// catchUpRounds repairs a presenter state that is older than the stored
+// answers. State is saved every persist_interval, answers on their own
+// schedule (at once in durable mode), so after a crash an answer can be
+// stored in a round that the saved state does not know yet ("reset
+// results" just before the crash). Rounds only grow, so a stored answer in
+// a later round proves the reset happened: adopt it, so saved answers are
+// never hidden.
+func (s *Session) catchUpRounds(r *store.Results) {
+	seen := func(slide string, round int) {
+		if round > s.state.Rounds[slide] {
+			s.state.Rounds[slide] = round
+			s.stateDirty = true
+		}
+	}
+	for _, x := range r.Responses {
+		seen(x.SlideID, x.Round)
+	}
+	for _, e := range r.Entries {
+		seen(e.SlideID, e.Round)
+	}
 }
 
 // data returns the slide data for the current round, creating it. Caller
@@ -264,6 +297,14 @@ func (s *Session) Presentation() model.Presentation {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return *s.pres
+}
+
+// Archived reports whether the presentation is archived (closed to the
+// audience).
+func (s *Session) Archived() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.pres.Archived
 }
 
 // State returns a copy of the presenter state.
@@ -498,6 +539,7 @@ func (s *Session) results(sl *model.Slide, audience bool) *Results {
 	reveal := (sl.Type != model.Quiz && sl.Type != model.Number && sl.Type != model.Slider) || s.revealedFor(sl)
 	r := tally(sl, s.data(sl.ID), hiddenSet(s.state.HiddenWords[sl.ID]), reveal, audience)
 	s.moderateForm(r, audience)
+	s.moderateQuestion(r, audience)
 	s.groupWords(sl, r, audience)
 	return r
 }

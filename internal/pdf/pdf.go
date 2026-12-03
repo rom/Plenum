@@ -197,6 +197,17 @@ func (p *Page) Text(x, y float64, f Font, size float64, c Color, s string) {
 	fmt.Fprintf(&p.buf, "BT /F%d %s Tf %s %s Td %s Tj ET\n", int(f)+1, num(size), num(x), num(p.d.H-y), pdfString(Encode(s)))
 }
 
+// TextUp draws s rotated 90° counter-clockwise (reading bottom to top)
+// with its baseline starting at x, y; the glyphs extend to the left of
+// the baseline.
+func (p *Page) TextUp(x, y float64, f Font, size float64, c Color, s string) {
+	if s == "" {
+		return
+	}
+	p.buf.WriteString(c.op(false))
+	fmt.Fprintf(&p.buf, "BT /F%d %s Tf 0 1 -1 0 %s %s Tm %s Tj ET\n", int(f)+1, num(size), num(x), num(p.d.H-y), pdfString(Encode(s)))
+}
+
 // TextWidth returns the width of s in points.
 func TextWidth(f Font, size float64, s string) float64 {
 	w := 0

@@ -236,8 +236,10 @@
   .row2 { display: flex; gap: 0.6rem; align-items: flex-end; flex-wrap: wrap; }
   .row2 .field { flex: 1; min-width: 12rem; margin: 0; }
   .row2 .btn { min-height: 44px; }
-  .people { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.3rem; }
-  .people li { display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0; border-bottom: 1px solid var(--border); min-height: 48px; }
-  .who { display: flex; align-items: center; gap: 0.5rem; flex: 1; min-width: 0; overflow-wrap: anywhere; }
-  .people select { min-height: 44px; width: auto; }
+  .people { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.3rem; }
+  .people li { display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0; border-bottom: 1px solid var(--border); min-height: 48px; flex-wrap: wrap; }
+  /* break-word (not anywhere) keeps the name's min-content width, so it wraps between words and the role select moves to the next line instead. */
+  .who { display: flex; align-items: center; gap: 0.5rem; flex: 1 1 14rem; min-width: 0; overflow-wrap: break-word; }
+  .who > span { min-width: 0; }
+  .people select { min-height: 44px; width: auto; max-width: 100%; }
 </style>
