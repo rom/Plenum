@@ -6,15 +6,12 @@
 package convert
 
 import (
-	"archive/zip"
 	"bytes"
 	"encoding/xml"
 	"errors"
 	"fmt"
 	"io"
-	"path"
 	"regexp"
-	"sort"
 	"strconv"
 	"strings"
 
@@ -25,6 +22,15 @@ import (
 type SourceSlide struct {
 	Title   string   `json:"title"`
 	Bullets []string `json:"bullets"`
+	// Notes are the slide's speaker notes (PowerPoint only).
+	Notes string `json:"notes,omitempty"`
+	// ImageData is the raw bytes of the slide's main picture (PowerPoint
+	// only), unvalidated: callers must pass it through SanitizeImage before
+	// storing it. Never serialised.
+	ImageData []byte `json:"-"`
+	// Image is the stored reference (/media/<id>) of the main picture, set
+	// by the caller after it validated and stored ImageData.
+	Image string `json:"image,omitempty"`
 }
 
 // Limits protecting against malicious archives.
@@ -40,80 +46,33 @@ const (
 // ErrInvalid is returned for unreadable input.
 var ErrInvalid = errors.New("convert: unsupported or corrupt file")
 
-var slideName = regexp.MustCompile(`^ppt/slides/slide(\d+)\.xml$`)
-
-// ParsePPTX extracts titles and bullet text from a .pptx file.
+// ParsePPTX extracts titles, bullet text, speaker notes and the main
+// picture of every slide from a .pptx file. See pptx.go for the archive
+// handling and its limits.
 func ParsePPTX(data []byte) ([]SourceSlide, error) {
-	if len(data) > MaxPPTXBytes {
-		return nil, fmt.Errorf("%w: file too large", ErrInvalid)
-	}
-	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
-	if err != nil {
-		return nil, fmt.Errorf("%w: %v", ErrInvalid, err)
-	}
-	type entry struct {
-		n int
-		f *zip.File
-	}
-	var files []entry
-	for _, f := range zr.File {
-		name := path.Clean(f.Name)
-		m := slideName.FindStringSubmatch(name)
-		if m == nil {
-			continue
-		}
-		n, err := strconv.Atoi(m[1])
-		if err != nil || n > 10000 {
-			continue
-		}
-		files = append(files, entry{n, f})
-	}
-	if len(files) == 0 {
-		return nil, fmt.Errorf("%w: no slides found", ErrInvalid)
-	}
-	sort.Slice(files, func(i, j int) bool { return files[i].n < files[j].n })
-	if len(files) > MaxSourceSlides {
-		files = files[:MaxSourceSlides]
-	}
-	var total int64
-	out := make([]SourceSlide, 0, len(files))
-	for _, e := range files {
-		rc, err := e.f.Open()
-		if err != nil {
-			return nil, fmt.Errorf("%w: %v", ErrInvalid, err)
-		}
-		// Bound decompressed size regardless of what the header claims.
-		raw, err := io.ReadAll(io.LimitReader(rc, MaxSlideXMLBytes+1))
-		rc.Close()
-		if err != nil {
-			return nil, fmt.Errorf("%w: %v", ErrInvalid, err)
-		}
-		if len(raw) > MaxSlideXMLBytes {
-			return nil, fmt.Errorf("%w: slide too large", ErrInvalid)
-		}
-		total += int64(len(raw))
-		if total > MaxTotalXMLBytes {
-			return nil, fmt.Errorf("%w: presentation too large", ErrInvalid)
-		}
-		s, err := parseSlideXML(raw)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, s)
-	}
-	return out, nil
+	return parsePPTX(data)
+}
+
+// picRef is a picture placed on a slide: its relationship id and its
+// on-slide area (EMU²), used to choose the main picture.
+type picRef struct {
+	rid  string
+	area float64
 }
 
 // parseSlideXML walks DrawingML: shapes (p:sp) contain paragraphs (a:p)
 // which contain runs with text (a:t). The title placeholder is identified by
-// <p:ph type="title|ctrTitle"/>.
-func parseSlideXML(raw []byte) (SourceSlide, error) {
+// <p:ph type="title|ctrTitle"/>. Pictures (p:pic) reference their image
+// through <a:blip r:embed="rIdN"/> and are sized by <a:ext cx cy/>.
+func parseSlideXML(raw []byte) (SourceSlide, []picRef, error) {
 	dec := xml.NewDecoder(bytes.NewReader(raw))
 	dec.Strict = true
 	var s SourceSlide
-	var inShape, isTitle, inText bool
+	var pics []picRef
+	var inShape, isTitle, inText, inPic bool
 	var para strings.Builder
 	var shapeParas []string
+	var cur picRef
 	depth := 0
 	for {
 		tok, err := dec.Token()
@@ -121,17 +80,43 @@ func parseSlideXML(raw []byte) (SourceSlide, error) {
 			break
 		}
 		if err != nil {
-			return s, fmt.Errorf("%w: %v", ErrInvalid, err)
+			return s, nil, fmt.Errorf("%w: %v", ErrInvalid, err)
 		}
 		switch t := tok.(type) {
 		case xml.StartElement:
 			depth++
 			if depth > 256 {
-				return s, fmt.Errorf("%w: nesting too deep", ErrInvalid)
+				return s, nil, fmt.Errorf("%w: nesting too deep", ErrInvalid)
 			}
 			switch t.Name.Local {
 			case "sp":
 				inShape, isTitle, shapeParas = true, false, nil
+			case "pic":
+				inPic, cur = true, picRef{}
+			case "blip":
+				if inPic {
+					for _, a := range t.Attr {
+						if a.Name.Local == "embed" {
+							cur.rid = a.Value
+						}
+					}
+				}
+			case "ext":
+				if inPic && cur.area == 0 {
+					var cx, cy float64
+					for _, a := range t.Attr {
+						v, _ := strconv.ParseFloat(a.Value, 64)
+						switch a.Name.Local {
+						case "cx":
+							cx = v
+						case "cy":
+							cy = v
+						}
+					}
+					if cx > 0 && cy > 0 && cx < 1e12 && cy < 1e12 {
+						cur.area = cx * cy
+					}
+				}
 			case "ph":
 				for _, a := range t.Attr {
 					if a.Name.Local == "type" && (a.Value == "title" || a.Value == "ctrTitle") {
@@ -150,6 +135,11 @@ func parseSlideXML(raw []byte) (SourceSlide, error) {
 			switch t.Name.Local {
 			case "t":
 				inText = false
+			case "pic":
+				if inPic && cur.rid != "" && len(pics) < maxPicsPerSlide {
+					pics = append(pics, cur)
+				}
+				inPic = false
 			case "p":
 				if inShape {
 					if line := textutil.Line(para.String(), 300); line != "" {
@@ -176,7 +166,7 @@ func parseSlideXML(raw []byte) (SourceSlide, error) {
 	if len(s.Bullets) > MaxBullets {
 		s.Bullets = s.Bullets[:MaxBullets]
 	}
-	return s, nil
+	return s, pics, nil
 }
 
 var bulletRe = regexp.MustCompile(`^\s*(?:[-*•–+]|\d{1,3}[.)])\s+(.*)$`)

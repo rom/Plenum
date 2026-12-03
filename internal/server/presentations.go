@@ -517,12 +517,13 @@ func (s *Server) handleConvertSlides(w http.ResponseWriter, r *http.Request) {
 	if title == "" {
 		title = src[0].Title
 	}
+	images := s.storeSlideImages(r, src, opts.IncludeContent)
 	p := convert.Suggest(title, src, opts)
 	if err := model.Normalize(p); err != nil {
 		s.fail(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"source": src, "presentation": p})
+	writeJSON(w, http.StatusOK, map[string]any{"source": src, "presentation": p, "images": images})
 }
 
 func validLang(l string) bool {
