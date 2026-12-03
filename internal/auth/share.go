@@ -68,6 +68,9 @@ type Subject struct {
 	UserID  string // the caller
 	OwnerID string // the presentation's owner
 	Share   string // the share role granted to the caller on it ("" if none)
+	// UnitScope is set when the caller is a unit admin whose scope covers
+	// the owner's home unit (read access, see scope.go).
+	UnitScope bool
 }
 
 // Allowed is the single access decision for presentation actions. Every
@@ -78,7 +81,12 @@ type Subject struct {
 //   - someone the presentation is shared with may perform the actions of
 //     their share role, but never more than their global role allows on
 //     presentations of their own (an analyst granted "editor" can still
-//     only read).
+//     only read);
+//   - a unit admin may read presentations (and their results) owned in
+//     their unit or its sub-units, again capped by their own role.
+//
+// The share role is the strongest of the caller's personal grant and the
+// grants of the groups they belong to (see StrongestShare).
 func Allowed(s Subject, a Action) bool {
 	own, anyP, ok := actionPerms(a)
 	if !ok {
@@ -93,7 +101,25 @@ func Allowed(s Subject, a Action) bool {
 	if s.UserID == s.OwnerID {
 		return Can(s.Role, own)
 	}
-	return shareActions[s.Share][a] && Can(s.Role, own)
+	if shareActions[s.Share][a] && Can(s.Role, own) {
+		return true
+	}
+	return s.UnitScope && unitScopeActions[a] && Can(s.Role, own)
+}
+
+// StrongestShare returns the most privileged valid share role in roles
+// ("" when there is none). A user can be reached by a personal grant and by
+// several group grants; the strongest one counts.
+func StrongestShare(roles ...string) string {
+	best, rank := "", -1
+	for _, r := range roles {
+		for i, sr := range ShareRoles {
+			if r == sr && i > rank {
+				best, rank = r, i
+			}
+		}
+	}
+	return best
 }
 
 // ShareRoleFits reports whether a user with global role can use every

@@ -207,6 +207,13 @@ Response `200`:
 
 Archived presentations and unknown codes return `404`.
 
+### Exam mode (`participant_access: sso`)
+
+For presentations with `settings.participant_access: "sso"`, `POST /join` and every `/live/{code}/…` route answer `403 sso_required` (or `403 sso_unavailable` when OIDC is not configured) unless the request carries the signed participant cookie `plenum_psso_<presentation id>` and, after joining, the participant token belongs to the same pseudonym. Open presentations are unaffected.
+
+* `GET /api/v1/access/{code}` → `{participant_access, title?, provider?, available, domains, groups_required, signed_in, privacy_url?}`: what the join page shows before sign-in (`participant_access` is `open` or `sso`; title, provider and domains only for `sso`).
+* `GET /api/v1/participant/sso/start?code=` → `302` to the identity provider (or back to `/j/<code>` for open presentations, and to `/j/<code>?sso=failed` when sign-in is unavailable). The IdP returns to `/api/v1/auth/oidc/callback`, which sets the participant cookie and redirects to `/j/<code>?sso=ok`, `?sso=denied` (domain or group not allowed) or `?sso=failed`. Uses the join rate limit and the code-miss budget.
+
 ### `GET /api/v1/live/{code}/stream`
 
 A Server-Sent Events stream of `ParticipantFrame` snapshots. See [Realtime protocol](#realtime-protocol-sse).
@@ -547,6 +554,17 @@ curl -b cj -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/yaml' \
 
 Share roles: `viewer` (read the presentation, see and export results), `editor` (viewer + edit and present), `co-owner` (editor + share, delete the presentation and erase results). A grant never gives more than the grantee's global role allows on presentations of their own.
 
+Group grants (the access list also returns `groups: [GroupGrant]`; members get the strongest of their own and their groups' grants, capped by their role; `access` in permissions and lists can also be `unit` for unit admins' read access):
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `POST /api/v1/presentations/{id}/access/groups` | share | `{group_id, role}` → `201` (new) or `200` (role changed) `GroupGrant`. `404` for an unknown group, `409 limit` (50 groups). |
+| `PUT /api/v1/presentations/{id}/access/groups/{gid}` | share | `{role}` → `200 {group_id, role}`; `404` without a grant. |
+| `DELETE /api/v1/presentations/{id}/access/groups/{gid}` | share | `204` |
+| `GET /api/v1/groups/search?q=` | `presentation.write.own` | Up to 10 groups whose name contains `q` (at least 2 characters) `[Group]`. Rate-limited with the user search. |
+
+`GroupGrant`: `{presentation_id, group_id, role, created_at, granted_by, name, unit_id, members}`.
+
 Grant:
 
 ```json
@@ -880,12 +898,13 @@ Videos are served from a shared in-memory cache bounded by `media.video.cache_by
 
 | Method & path | Permission | Description |
 |---|---|---|
-| `GET /api/v1/admin/users` | `users.manage` | `[User]` |
+| `GET /api/v1/admin/users` | `users.manage` | `[User]`, each with `unit_id` and `admin_units` |
 | `POST /api/v1/admin/users` | `users.manage` | `{email, name, role, password?, disabled?, invite?, language?}` → `201 User`. Without a password, the user can only sign in with SSO, unless `invite: true`: then (password empty, account enabled) the user is e-mailed a one-time link to choose their own password, valid for `auth.invite_ttl`, in `language` (`en`, `sv`, `nb`, `da`, `fi`). `409 mail_disabled` when e-mail is not configured. |
 | `POST /api/v1/admin/users/{id}/invite` | `users.manage` | `{language?}` → `202`. (Re)sends a set-password link; earlier invitation links stop working. `409 mail_disabled`, `409 disabled` for a disabled account, `503 busy` when the outbox is full. |
 | `PUT /api/v1/admin/users/{id}` | `users.manage` | `{name?, role?, password?, disabled}`. Disabling the user or resetting the password revokes their sessions. You cannot demote, disable or delete yourself or the last admin. |
 | `DELETE /api/v1/admin/users/{id}` | `users.manage` | `204` |
 | `POST /api/v1/admin/users/{id}/reset-mfa` | `users.manage` | Clears the TOTP secret and revokes sessions |
+| `PUT /api/v1/admin/users/{id}/unit` | `users.manage` or unit admin | `{unit_id}` (empty: none) → `200 User` |
 | `GET /api/v1/admin/audit?actor=&action=&target=&before=&limit=` | `audit.read` | Newest first. `limit` defaults to 200 (max 1000). Paginate with `before=<ts>`. |
 | `GET /api/v1/admin/overview` | `system.overview` | Version, Go version, uptime, goroutines, memory, streams, DB driver/schema/pool, table counts, operator sessions, live engine stats, loaded sessions, hardening report, selected configuration, and `sso`: SAML status (`entity_id`, `acs_url`, `metadata_url`, `idp_entity_id`, `metadata_refreshed`, `last_error`) and SCIM status (`base_url`, token names, `delete_mode`) |
 
@@ -973,6 +992,27 @@ curl -H "Authorization: Bearer $T" -H 'Content-Type: application/scim+json' -X P
      -d '{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[{"op":"replace","path":"active","value":false}]}' \
      $B/scim/v2/Users/<id>
 ```
+### Units, groups and unit admins
+
+The user routes above (all except `DELETE`) also accept **unit admins** (`users.manage.unit` in `/auth/me` permissions): they see and change only users of their units and sub-units, may give the roles `presenter` and `analyst` only (`403` otherwise), cannot set passwords, and must give new users a `unit_id` in their scope. Users, units and groups outside the caller's scope answer `404`. Callers who administer nothing get `403`.
+
+| Method & path | Who | Description |
+|---|---|---|
+| `GET /api/v1/admin/units` | admin, unit admin | `{units:[Unit + {depth, users, admin}], global, admin_units, roles, max_depth}`: the whole tree for admins, the caller's subtrees (with their roots' `parent_id` empty) for unit admins. `roles` are the roles the caller may assign. |
+| `POST /api/v1/admin/units` | admin | `{name, parent_id?}` → `201 Unit`. `422` beyond 5 levels, `409 limit` (2 000 units). |
+| `PUT /api/v1/admin/units/{uid}` | admin | `{name, parent_id}` → `200 Unit`. Moving a unit under itself or deeper than 5 levels is `422`. |
+| `DELETE /api/v1/admin/units/{uid}` | admin | `204`; `409 not_empty` while it has sub-units, members, groups or unit admins. |
+| `GET /api/v1/admin/unit-admins` | admin, unit admin | `[{user_id, unit_id, created_at, granted_by, email, name}]` in scope |
+| `POST /api/v1/admin/unit-admins` | admin | `{unit_id, email}` → `201`; `404 no_user` for an unknown address, `409 already_admin` for an administrator. |
+| `DELETE /api/v1/admin/units/{uid}/admins/{user}` | admin | `204` |
+| `GET /api/v1/admin/groups` | admin, unit admin | `[Group]` in scope (`{id, unit_id, name, created_at, members}`; `unit_id` empty for organisation-wide groups) |
+| `POST /api/v1/admin/groups` | admin, unit admin | `{name, unit_id}` → `201 Group`. Organisation-wide groups (empty `unit_id`) are admin-only. |
+| `PUT /api/v1/admin/groups/{gid}` | admin, unit admin | `{name, unit_id}` → `200 Group` |
+| `DELETE /api/v1/admin/groups/{gid}` | admin, unit admin | `204`; also removes its members and grants |
+| `GET /api/v1/admin/groups/{gid}/members` | admin, unit admin | `[{user_id, email, name, disabled}]` |
+| `POST /api/v1/admin/groups/{gid}/members` | admin, unit admin | `{email}` → `201` member. Unit admins can only add users of their units. |
+| `DELETE /api/v1/admin/groups/{gid}/members/{user}` | admin, unit admin | `204` |
+| `GET /api/v1/admin/presentations?unit=` | admin, unit admin | Presentations owned by users in scope (optionally one unit and its sub-units), at most 500, with `access: "unit"`. Unit admins may read them and their results. |
 
 ---
 
@@ -1010,6 +1050,9 @@ Also `revision` (bumped by every save) and `collab` (per-part change stamps); se
 | `projector_mode` | bool | big screen uses the high-contrast projector variant of the theme |
 | `projector_scale` | int | big screen text size in percent, 80–160, default 100 |
 | `ai_opt_out` | bool | never send this presentation's answers to the AI assistant (the AI endpoints return the built-in result with reason `opted_out`) |
+| `participant_access` | string | `open` (default, stored as empty) or `sso` (exam mode: participants sign in, see [USAGE.md](USAGE.md#exam-mode-participant-sign-in)) |
+| `access_domains` | []string | `sso` only: allowed e-mail domains, ≤ 20, lower-cased; cleared for `open` |
+| `access_groups` | []string | `sso` only: allowed IdP group claim values, ≤ 20 of ≤ 200 characters; cleared for `open` |
 
 `PublicSettings` (sent to participants) is the subset `theme, font, background, frame, layout, logo, primary_color, accent_color, pace, results_on_phones, qa_enabled, language, nicknames, reactions`, plus `teams` when team play is enabled.
 

@@ -195,7 +195,7 @@ Click **Phone remote** in the presenter console and scan the QR code with your p
 
 Participant details:
 
-* **Anonymity:** participants are anonymous by default. A random identifier is stored in the browser so that a reload or a flaky connection does not lose your vote, and so you cannot vote twice.
+* **Anonymity:** participants are anonymous by default (presentations in [exam mode](#exam-mode-participant-sign-in) ask you to sign in first and then use a pseudonym). A random identifier is stored in the browser so that a reload or a flaky connection does not lose your vote, and so you cannot vote twice.
 * **Changing your answer:** you can change multiple-choice, image choice, scale, ranking, points, number, slider, matrix, pin and form answers until the presenter locks voting (number guesses and sliders with a target also close when the answer is revealed). Quiz answers are final.
 * **Bad connections:** on poor Wi-Fi the page reconnects automatically, and **no answer is lost**. Every answer, question, upvote and nickname is first saved on the phone (in the browser's IndexedDB) and then sent.
   * While an answer waits, the phone shows **"Saved on your phone"** and "It will be sent when you're back online". A small counter next to the connection indicator shows how many answers are waiting. When the server confirms, the screen changes to **"Your vote is registered"**.
@@ -696,6 +696,8 @@ Open **Share** on a presentation (dashboard or editor) to give colleagues with a
 | **Editor** | Viewer, plus edit and present |
 | **Co-owner** | Editor, plus share with others, erase results and delete the presentation |
 
+You can also share with a **group** (for example "Maths teachers"): type at least two letters of its name under **Groups with access**, pick it and choose a role. Every member then has that role; if someone has both a personal and a group grant, the stronger one applies.
+
 Tick **Let them know by e-mail** to send them a short message with a link (when e-mail is configured). You can change a role or remove someone at any time; people can also leave a presentation that was shared with them (**Remove from my list**). Presentations shared with you are under **Shared with me** on the dashboard, with the owner's name and your role.
 
 A grant never gives more than your colleague's own role: analysts can only be viewers. Administrators can manage access to every presentation.
@@ -795,6 +797,27 @@ With `scim.enabled` ([CONFIG.md](CONFIG.md#scim)), the IdP creates and updates o
 * **Keycloak** has no built-in SCIM client; use a SCIM extension and point it at the same base URL and token.
 
 Group names in `scim.group_role_mapping` decide roles (`Plenum Admins: admin`); users in no mapped group get `scim.default_role`. Users provisioned by SCIM can sign in with SAML or OIDC: their account is linked by e-mail at the first login. If you configure group mapping, SCIM stays in charge of their role.
+### Units, groups and unit admins
+
+For organisations with many schools or departments, administrators can delegate user administration.
+
+* **Units:** **Admin → Units** shows the organisation as a tree (for example *Municipality → District North → Oak School*), at most 5 levels deep. Use the arrow keys, Home and End to move through it, and Enter or Space to select. Administrators add top-level units and sub-units, rename and move them, and delete empty ones. Every user can belong to one unit (the **Unit** column under **Users**); their presentations belong to that unit.
+* **Unit admins:** select a unit and add a colleague under **Unit admins**. A unit admin manages that unit and all units below it:
+  * sees only the users of those units under **Admin → Users**, and can add and invite users, disable them, reset MFA, move them between those units and make them presenter or analyst (never admin);
+  * cannot set passwords (use invitations), delete accounts, change the unit tree or appoint other unit admins;
+  * manages groups in those units;
+  * sees the presentations of those units read-only (**Presentations (read only)** in the Units tab), including their results.
+* **Groups:** **Admin → Groups** lists groups with their unit and member count. Add members by e-mail address. A group belongs to a unit, or (administrators only) to the whole organisation. Deleting a group removes its access to everything shared with it.
+
+### Exam mode (participant sign-in)
+
+By default nobody needs an account to take part. For an exam or a binding vote where each person may answer only once, a presentation can require participants to sign in with the organisation's single sign-on (it needs OIDC to be configured, see [CONFIG.md](CONFIG.md#authoidc)).
+
+1. In the editor, under **Who can take part**, choose **Only people who sign in with the organisation's account (exam mode)**.
+2. Optionally list **allowed e-mail domains** (for example `elev.school.se`) and/or **identity provider groups** (one per line, for example a class group ID). If you set both, both must match.
+3. Participants scan the QR code as usual. The join page tells them why they must sign in, what is shared and what is not stored, and offers **Continue with …**. After signing in they come back to the presentation and answer as usual.
+
+Plenum stores neither their name nor their e-mail address, only a pseudonym that is the same for one person in this presentation and different in every other one. Signing in on another phone continues the same answers. Results and exports look like any other poll. People outside the allowed domains or groups see "Your account is not allowed to take part". Switching back to **Anyone with the code** removes all restrictions. See [SECURITY.md](SECURITY.md#exam-mode-participant-sign-in) for the privacy details to put in your record of processing.
 
 ### Monitoring
 

@@ -220,6 +220,22 @@ Permissions are defined in `internal/auth/rbac.go`:
 * Route-level permission denials are audited as `access.denied`.
 * Admin safety rules: you cannot demote, disable or delete yourself, and the last enabled admin cannot be removed.
 
+### Units, groups and delegated administration
+
+Large organisations (a municipality with many schools, a university with departments) can delegate user administration without handing out the global `admin` role.
+
+* **Organisational units** form a tree at most 5 levels deep (`auth.MaxUnitDepth`). Each user has at most one home unit (`user_units`); a presentation belongs to its owner's unit. Only global admins create, rename, move and delete units (deleting needs an empty unit) and appoint unit admins.
+* **Unit admins** (`unit_admins`, user × unit) manage their units *and all units below them*, and nothing else. Their scope is computed per request from the tree; every decision about another account goes through `auth.CanAdminUser(actor, target, action)`:
+  * they can list, create, invite, disable and enable users, reset MFA, rename users and move them between units in their scope, and change roles up to `presenter` or `analyst` (`auth.CanAssignRole`): never to or from `admin`;
+  * they cannot touch themselves, administrators, users without a unit, users outside their scope, or another unit admin whose own scope reaches outside theirs (so nobody can lock out a peer of a wider scope);
+  * they cannot set passwords (only send invitation links) or delete accounts, which remain global (`users.manage`);
+  * they manage groups in their units, but not organisation-wide groups;
+  * they get read access (`read`, `results`) to presentations owned by users in their scope (`auth.Subject.UnitScope`), never write, present, share or delete.
+* **Out of scope is invisible.** A user, group or unit outside the caller's scope answers `404`, like a missing one; an in-scope action that is not allowed (a role above the ceiling) answers `403` and is audited as `access.denied`. Calling an admin route without administering anything is `403` plus `access.denied`. The exhaustive test `TestOrg_SecurityRBACMatrix` runs every user action for a global admin, a school admin, a district admin, a plain presenter and a presenter of another school against targets in, above, beside and below their scope.
+* **Groups** belong to a unit or are organisation-wide (global admins only) and contain operator accounts. A presentation can be shared with a group as viewer, editor or co-owner (`presentation_group_access`). Each member gets the *strongest* of their own grant and their groups' grants, still capped by their global role, through the same `auth.Allowed` decision. Group search for the share dialog needs 2 characters, returns at most 10 groups with name and member count only, and shares the per-user sharing rate limit.
+* **Limits:** 2 000 units, 5 000 groups, 5 000 members per group, 2 000 unit-admin assignments, 50 group grants per presentation, names ≤ 120 characters.
+* Group storage sits behind the small `store.GroupDirectory` interface, so a directory sync (for example SCIM) can feed it later; see [ARCHITECTURE.md](ARCHITECTURE.md#units-groups-and-directory-sync).
+
 ## Sharing presentations
 
 A presentation can be shared with individual colleagues (accounts on the same instance) as **viewer** (read it, see and export results, duplicate it into their own presentations), **editor** (viewer + edit and present) or **co-owner** (editor + share with others, delete the presentation, erase its results). Grants live in the `presentation_access` table.
@@ -314,7 +330,20 @@ Participants never log in. This is a product decision: every extra step loses a 
 | **Capacity limits** | `max_participants`, `max_open_text_per_slide`, `max_questions_per_session`, `max_streams` |
 | **Moderation** | Profanity filter (mask or block), pre-moderation of Q&A and text, hide word, hide or delete entries |
 
-**Residual risk:** a determined attacker with many IP addresses can create many identities. Results of anonymous live polls should be treated as indicative, not as binding votes. For binding votes, use an authenticated tool. [THREATMODEL.md](THREATMODEL.md) discusses this further.
+**Residual risk:** a determined attacker with many IP addresses can create many identities. Results of anonymous live polls should be treated as indicative, not as binding votes. For binding votes, use exam mode (below) or an authenticated tool. [THREATMODEL.md](THREATMODEL.md) discusses this further.
+
+### Exam mode: participant sign-in
+
+The one exception to "participants never log in" is opt-in **per presentation**: `settings.participant_access: sso` (default `open`, which changes nothing: no redirect, no cookie, the same join page and QR flow). It is meant for exams and votes where each person may answer only once, and it needs `auth.oidc` to be configured.
+
+* **Separate flow.** `GET /api/v1/participant/sso/start?code=` redirects to the identity provider with its own signed state cookie (state, nonce, PKCE verifier, presentation; 10 minutes). The provider returns to the normal OIDC callback, which routes the request by that cookie. No operator account, operator session or audit entry is created; the operator role mapping and `allowed_domains` do not apply.
+* **Pseudonym only.** The IdP subject becomes `HMAC(key, presentation ID ‖ subject)` (a key derived from `auth.secret_key` for this purpose only, truncated to 80 bits). It is stable for one person within one presentation and unrelated across presentations. The participant ID *is* that pseudonym, so signing in again on another device continues the same answers. The e-mail address, name, groups and subject are discarded with the request; the table `participant_sso` holds only presentation ID, pseudonym, whether the policy admitted the person, and a timestamp. A test asserts that no column of any table contains the e-mail, name or subject.
+* **Policy.** Optional `access_domains` (verified e-mail domain, exact match; up to 20) and `access_groups` (values of the IdP group claim, `auth.oidc.participant_groups_claim`; up to 20). If both are set, both must match. A refused sign-in is recorded as `allowed=false` under its pseudonym, and the participant sees "not allowed".
+* **Enforcement.** Joining and every participant request of the presentation need a signed, `HttpOnly`, `SameSite=Lax` cookie bound to that presentation and pseudonym (`auth.oidc.participant_ttl`, default 8 h), and its participant ID must match the participant token. Without it the API answers `403 sso_required` (or `403 sso_unavailable` when OIDC is not configured).
+* **Transparency.** Before redirecting, the join page says why sign-in is needed, which provider is used, what is shared (and what is not stored), the domain restriction, and links the privacy notice.
+* **Rate limits.** The start route uses the per-IP join limit and the code-miss budget, like joining.
+
+**Residual risk:** someone who has `auth.secret_key` *and* a list of IdP subjects can recompute the pseudonyms; protect the key like any other secret. The IdP itself learns that the person signed in to Plenum.
 
 ## Input handling
 
@@ -353,9 +382,9 @@ Audit events are written to `audit_log` (append-only for the application) and mi
 | Users | `user.create` (with `invite` flag), `user.update` (before/after role and disabled state, password reset flag), `user.delete`, `user.mfa_reset`, `user.invite` |
 | Provisioning (actor `scim:<token name>`) | `scim.auth` (failed token), `scim.user.create`, `scim.user.update` (before/after e-mail and active state), `scim.user.deactivate`, `scim.user.delete`, `scim.user.role` (role recomputed from groups), `scim.group.create`, `scim.group.update`, `scim.group.delete` |
 | Sharing | `share.grant`, `share.update` (user, e-mail, new role, role before), `share.revoke` (user, role, `self` when someone left on their own) |
-| Presentations | `presentation.create`, `.update`, `.delete`, `.duplicate`, `.import`, `.present_from` |
+| Units and groups | `unit.create`, `unit.update` (before/after name and parent), `unit.delete`, `unit.admin_grant`, `unit.admin_revoke`, `user.unit` (before/after), `group.create`, `group.update`, `group.delete`, `group.member_add`, `group.member_remove` |
+| Presentations | `presentation.create`, `.update` (with `mode: patch`, the revision and the number of changed, deleted and conflicting slides for merged saves), `.delete`, `.duplicate`, `.import`, `.present_from` |
 | Integrations | `embed.create` (expiry), `embed.revoke`, `present_from.fetch` (host, outcome, reason) |
-| Presentations | `presentation.create`, `.update` (with `mode: patch`, the revision and the number of changed, deleted and conflicting slides for merged saves), `.delete`, `.duplicate`, `.import` |
 | Template gallery | `template.publish`, `template.unpublish`, `template.feature`, `template.unfeature`, `template.use` |
 | Results | `results.export` (format), `results.erase` |
 | Analytics | `analytics.export` (format), `analytics.session_start` (explicit new session), `analytics.session_update` (label or cohort changed) |
@@ -379,6 +408,7 @@ Plenum is designed for **data minimisation**:
 * **Participants:**
   * No account, e-mail address, name, IP address or user agent is stored. The only stored identifier is a random participant ID. The optional nickname is chosen by the participant.
   * Client IPs are used only in memory for rate limiting, and never persisted for participants.
+  * **Exam mode** (`participant_access: sso`, opt-in per presentation) processes the identity the participant's IdP sends, in memory and only to check the access policy. It stores a pseudonym per presentation and the yes/no result of the check, nothing else. That pseudonym is still personal data in the GDPR sense (it can be linked back with the secret key and the IdP's records), so document it in your record of processing: purpose (one answer per person in an exam or vote), legal basis (typically the public task of the school or authority), categories (pseudonym, admission result, answers), retention (as for other participant data; erased with the results). Tell participants before the exam, and prefer the open mode whenever anonymity is enough. Exports stay pseudonymous.
 * **Operators:** for operator accounts Plenum stores e-mail, name, role and security metadata, plus audit entries with IP addresses. Audit entries serve a legitimate security interest and are subject to audit retention.
 * **Retention:** participant data older than `retention_days` (default 180) is purged automatically; presentations that are not currently running are then dropped from memory so purged answers cannot linger in cached results. **Erase results** deletes a presentation's participant data immediately, and deleting a presentation deletes everything belonging to it.
 * **Exports** are pseudonymous.

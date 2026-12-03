@@ -83,29 +83,39 @@ func (o *OIDC) AuthURL(ctx context.Context, state, nonce, verifier string) (stri
 
 // Exchange redeems an authorization code and validates the ID token.
 func (o *OIDC) Exchange(ctx context.Context, code, verifier, nonce string) (*Identity, error) {
-	if err := o.init(ctx); err != nil {
+	iss, sub, claims, err := o.exchangeClaims(ctx, code, verifier, nonce)
+	if err != nil {
 		return nil, err
+	}
+	return o.identity(iss, sub, claims)
+}
+
+// exchangeClaims redeems a code and returns the verified ID token's issuer,
+// subject and claims.
+func (o *OIDC) exchangeClaims(ctx context.Context, code, verifier, nonce string) (string, string, map[string]any, error) {
+	if err := o.init(ctx); err != nil {
+		return "", "", nil, err
 	}
 	tok, err := o.oauth.Exchange(ctx, code, oauth2.SetAuthURLParam("code_verifier", verifier))
 	if err != nil {
-		return nil, fmt.Errorf("oidc: exchange: %w", err)
+		return "", "", nil, fmt.Errorf("oidc: exchange: %w", err)
 	}
 	raw, ok := tok.Extra("id_token").(string)
 	if !ok || raw == "" {
-		return nil, errors.New("oidc: no id_token in response")
+		return "", "", nil, errors.New("oidc: no id_token in response")
 	}
 	idt, err := o.verifier.Verify(ctx, raw)
 	if err != nil {
-		return nil, fmt.Errorf("oidc: verify: %w", err)
+		return "", "", nil, fmt.Errorf("oidc: verify: %w", err)
 	}
 	if idt.Nonce != nonce {
-		return nil, errors.New("oidc: nonce mismatch")
+		return "", "", nil, errors.New("oidc: nonce mismatch")
 	}
 	var claims map[string]any
 	if err := idt.Claims(&claims); err != nil {
-		return nil, fmt.Errorf("oidc: claims: %w", err)
+		return "", "", nil, fmt.Errorf("oidc: claims: %w", err)
 	}
-	return o.identity(idt.Issuer, idt.Subject, claims)
+	return idt.Issuer, idt.Subject, claims, nil
 }
 
 func claimStrings(v any) []string {

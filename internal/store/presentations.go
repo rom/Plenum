@@ -166,6 +166,9 @@ func (s *Store) DeletePresentation(ctx context.Context, id string) error {
 	if err := s.DeleteGrants(ctx, id); err != nil {
 		return err
 	}
+	if err := s.DeleteGroupGrants(ctx, id); err != nil {
+		return err
+	}
 	return affected(s.exec(ctx, `DELETE FROM presentations WHERE id=?`, id))
 }
 
@@ -177,7 +180,7 @@ func (s *Store) DeleteResults(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	for _, t := range []string{"responses", "text_entries", "qa_votes", "qa_questions", "participants", "presentation_sessions"} {
+	for _, t := range []string{"responses", "text_entries", "qa_votes", "qa_questions", "participants", "presentation_sessions", "participant_sso"} {
 		if _, err := tx.ExecContext(ctx, s.d.rebind(`DELETE FROM `+t+` WHERE presentation_id=?`), id); err != nil {
 			tx.Rollback()
 			return err

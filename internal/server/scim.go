@@ -37,7 +37,7 @@ type scimState struct {
 	tokens []scimToken
 	lim    *ratelimit.Limiter // per token
 	fails  *ratelimit.Limiter // failed authentications per client address
-	groups store.GroupDirectory
+	groups store.SCIMGroupDirectory
 }
 
 func (s *Server) initSCIM() {
@@ -54,9 +54,9 @@ func (s *Server) initSCIM() {
 	s.scim = st
 }
 
-// SetGroupDirectory points SCIM group storage elsewhere (for example a
+// SetSCIMGroupDirectory points SCIM group storage elsewhere (for example a
 // richer group model); nil keeps the built-in tables.
-func (s *Server) SetGroupDirectory(g store.GroupDirectory) {
+func (s *Server) SetSCIMGroupDirectory(g store.SCIMGroupDirectory) {
 	if s.scim != nil && g != nil {
 		s.scim.groups = g
 	}
@@ -467,7 +467,7 @@ func (s *Server) scimRecomputeRoles(ctx context.Context, r *http.Request, userID
 		if err != nil {
 			continue
 		}
-		groups, err := s.scim.groups.UserGroups(ctx, id)
+		groups, err := s.scim.groups.UserSCIMGroups(ctx, id)
 		if err != nil {
 			s.log.Error("scim role recompute failed", "err", err)
 			continue

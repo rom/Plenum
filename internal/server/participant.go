@@ -150,6 +150,12 @@ func (s *Server) handleJoin(w http.ResponseWriter, r *http.Request) {
 	if in.Token != "" {
 		pid, _ = s.verifyParticipant(in.Token, sess.ID())
 	}
+	// Exam mode (participant_access "sso"): the signed sign-in cookie is
+	// required and its pseudonym is the participant id.
+	pid, ok = s.ssoGate(w, r, sess.Presentation(), pid, false)
+	if !ok {
+		return
+	}
 	pid, err := sess.Join(pid, model.NewID())
 	if err != nil {
 		s.fail(w, r, err)
@@ -177,6 +183,9 @@ func (s *Server) withParticipant(h func(http.ResponseWriter, *http.Request, *liv
 		pid, ok := s.participantID(r, sess.ID(), r.Method == http.MethodGet)
 		if !ok {
 			writeErr(w, http.StatusUnauthorized, "rejoin", "please join again")
+			return
+		}
+		if _, ok := s.ssoGate(w, r, sess.Presentation(), pid, true); !ok {
 			return
 		}
 		h(w, r, sess, pid)

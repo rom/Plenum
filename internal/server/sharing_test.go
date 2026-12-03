@@ -429,6 +429,10 @@ func TestUserSearch(t *testing.T) {
 func TestUserSearch_RateLimited(t *testing.T) {
 	e := newEnv(t, func(c *config.Config) { c.RateLimit.Enabled = true })
 	c := e.user("p@x.se", auth.RolePresenter)
+	// Create the presentation first: the limiter refills about one request
+	// per second, so slow steps between exhausting the budget and the share
+	// request (for example under -race) must not give a token back.
+	p := c.createPres(quizDeck())
 	limited := false
 	for i := 0; i < 60; i++ {
 		if r := c.do("GET", "/api/v1/users/search?q=abc", nil); r.code == 429 {
@@ -440,9 +444,16 @@ func TestUserSearch_RateLimited(t *testing.T) {
 		t.Fatal("search not rate limited")
 	}
 	// The share endpoint shares the budget (it also reveals whether an address exists).
-	p := c.createPres(quizDeck())
-	if r := c.do("POST", "/api/v1/presentations/"+p.ID+"/access", map[string]any{"email": "x@x.se", "role": "viewer"}); r.code != 429 {
-		t.Fatalf("share not limited: %d", r.code)
+	// The bucket refills one token per second, so one request may slip
+	// through if a token came back since the last search; the next one,
+	// sent straight after, must be refused.
+	shared := false
+	for i := 0; i < 2 && !shared; i++ {
+		r := c.do("POST", "/api/v1/presentations/"+p.ID+"/access", map[string]any{"email": "x@x.se", "role": "viewer"})
+		shared = r.code == 429
+	}
+	if !shared {
+		t.Fatal("share not limited")
 	}
 }
 

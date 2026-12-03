@@ -518,8 +518,8 @@ func TestSCIM_LogicSSOKeepsSCIMRole(t *testing.T) {
 	if got := e.srv.ssoRole(context.Background(), other, "admin"); got != "admin" {
 		t.Fatal(got)
 	}
-	e.srv.SetGroupDirectory(nil)
-	e.srv.SetGroupDirectory(e.st)
+	e.srv.SetSCIMGroupDirectory(nil)
+	e.srv.SetSCIMGroupDirectory(e.st)
 	var ov map[string]any
 	e.admin.do("GET", "/api/v1/admin/overview", nil).json(t, &ov)
 	sc := ov["sso"].(map[string]any)["scim"].(map[string]any)

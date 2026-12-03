@@ -393,6 +393,26 @@ async function main() {
       await page.getByRole('tab', { name: 'Integrations' }).click();
       await page.waitForSelector('[role=tabpanel] table');
       await check(page, 'admin: integrations', { settle: 400 });
+      // Units (ARIA tree), groups, and the participant sign-in page of an
+      // exam-mode presentation (no IdP here, so its "unavailable" variant).
+      const district = await api(op, srv.url, 'POST', '/api/v1/admin/units', { name: 'District' });
+      await api(op, srv.url, 'POST', '/api/v1/admin/units', { name: 'School A', parent_id: district.id });
+      await api(op, srv.url, 'POST', '/api/v1/admin/groups', { name: 'Teachers', unit_id: district.id });
+      await page.goto(srv.url + '/admin');
+      await page.click('role=tab[name="Units"]');
+      await page.waitForSelector('[role=tree]');
+      await check(page, 'admin: units', { settle: 500 });
+      await page.click('role=tab[name="Groups"]');
+      await page.waitForSelector('table');
+      await check(page, 'admin: groups', { settle: 500 });
+      const exam = await api(op, srv.url, 'POST', '/api/v1/presentations/import', { ...deck(media.url), settings: { participant_access: 'sso' } });
+      const examCtx = await browser.newContext({ ...ctxOpts, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+      const examPhone = await examCtx.newPage();
+      await examPhone.goto(srv.url + '/j/' + exam.code);
+      await examPhone.waitForSelector('.signin');
+      await check(examPhone, 'participant: sign-in required (exam mode)');
+      await examCtx.close();
+      await api(op, srv.url, 'DELETE', `/api/v1/presentations/${exam.id}`);
       await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'stop' });
       await api(op, srv.url, 'DELETE', `/api/v1/presentations/${pres.id}`);
       await op.close();

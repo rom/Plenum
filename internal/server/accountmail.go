@@ -321,9 +321,8 @@ func (s *Server) handleInviteUser(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	u, err := s.store.GetUser(r.Context(), r.PathValue("id"))
-	if err != nil {
-		s.fail(w, r, err)
+	u, ok := s.scopedUser(w, r, auth.UserInvite)
+	if !ok {
 		return
 	}
 	if u.Disabled {

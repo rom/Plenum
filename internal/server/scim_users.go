@@ -62,7 +62,7 @@ var scimIgnoredUserAttrs = map[string]bool{
 	"entitlements": true, "x509certificates": true, "password": true,
 }
 
-func (s *Server) scimUserResource(u *store.User, su *store.SCIMUser, groups []*store.Group) map[string]any {
+func (s *Server) scimUserResource(u *store.User, su *store.SCIMUser, groups []*store.SCIMGroup) map[string]any {
 	out := scimUserOut{Schemas: []string{scim.SchemaUser}, ID: u.ID, UserName: u.Email, DisplayName: u.Name,
 		Name: scimName{Formatted: u.Name}, Active: !u.Disabled,
 		Emails: []scimRef{{Value: u.Email, Type: "work", Primary: true}}, Groups: []scimRef{},
@@ -85,8 +85,8 @@ type scimSnapshot struct {
 	users      []*store.User
 	byID       map[string]*store.User
 	scimUsers  map[string]*store.SCIMUser
-	groups     []*store.Group
-	userGroups map[string][]*store.Group
+	groups     []*store.SCIMGroup
+	userGroups map[string][]*store.SCIMGroup
 }
 
 func (s *Server) scimLoad(ctx context.Context) (*scimSnapshot, error) {
@@ -98,11 +98,11 @@ func (s *Server) scimLoad(ctx context.Context) (*scimSnapshot, error) {
 	if err != nil {
 		return nil, err
 	}
-	groups, err := s.scim.groups.ListGroups(ctx)
+	groups, err := s.scim.groups.ListSCIMGroups(ctx)
 	if err != nil {
 		return nil, err
 	}
-	snap := &scimSnapshot{users: users, byID: map[string]*store.User{}, scimUsers: su, groups: groups, userGroups: map[string][]*store.Group{}}
+	snap := &scimSnapshot{users: users, byID: map[string]*store.User{}, scimUsers: su, groups: groups, userGroups: map[string][]*store.SCIMGroup{}}
 	for _, u := range users {
 		snap.byID[u.ID] = u
 	}
@@ -186,7 +186,7 @@ func (s *Server) scimWriteUser(w http.ResponseWriter, r *http.Request, status in
 		s.scimFail(w, r, err)
 		return
 	}
-	groups, err := s.scim.groups.UserGroups(r.Context(), u.ID)
+	groups, err := s.scim.groups.UserSCIMGroups(r.Context(), u.ID)
 	if err != nil {
 		s.scimFail(w, r, err)
 		return

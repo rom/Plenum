@@ -31,7 +31,7 @@
       </a>
       <nav aria-label={t('nav.main')}>
         <a href="/dashboard" aria-current={app.route.name === 'dashboard' ? 'page' : undefined}>{t('nav.dashboard')}</a>
-        {#if can('users.manage') || can('audit.read')}
+        {#if can('users.manage') || can('users.manage.unit') || can('audit.read')}
           <a href="/admin" aria-current={app.route.name === 'admin' ? 'page' : undefined}>{t('nav.admin')}</a>
         {/if}
       </nav>

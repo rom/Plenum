@@ -162,7 +162,7 @@ type meResponse struct {
 
 func (s *Server) me(p *principal) meResponse {
 	req := s.mfaRequired(p.user)
-	return meResponse{User: p.user, Permissions: s.rbac.Permissions(p.user.Role), CSRF: p.session.CSRF,
+	return meResponse{User: p.user, Permissions: s.permissionsFor(context.Background(), p.user), CSRF: p.session.CSRF,
 		MFARequired: req, MFAPending: req && !p.session.MFAOK, MFAEnrollment: req && !p.user.MFAEnabled}
 }
 
@@ -419,6 +419,9 @@ func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 	if s.oidc == nil {
 		writeErr(w, http.StatusNotFound, "disabled", "single sign-on is not configured")
 		return
+	}
+	if s.participantSSOCallback(w, r) {
+		return // a participant sign-in (exam mode), see participant_sso.go
 	}
 	fail := func(reason string, err error) {
 		s.log.Warn("oidc login failed", "reason", reason, "err", err)

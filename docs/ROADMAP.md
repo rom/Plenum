@@ -47,8 +47,8 @@ See [MVP.md](MVP.md).
 ## v0.5 — Enterprise and public sector
 
 * ~~**SAML 2.0** SSO, and SCIM user provisioning.~~ **Done:** an SP-initiated SAML service provider with metadata refresh, signed and optionally encrypted assertions, replay protection and attribute/role mapping (see [SECURITY](SECURITY.md#saml-20) and [USAGE](USAGE.md#saml-single-sign-on)), plus SCIM 2.0 users and groups with group-to-role mapping and immediate deactivation (see [API](API.md#scim-20-provisioning)). Still open: IdP-initiated login and single logout.
-* Fine-grained permissions with groups. Delegated administration per school or department.
-* Per-presentation access policies: restricted to an organisation's domain via optional SSO for *participants* (opt-in, for exams); this never becomes the default.
+* ~~Fine-grained permissions with groups. Delegated administration per school or department.~~ **Done:** organisational units (a tree up to 5 levels), groups per unit or organisation-wide, sharing with groups, and unit admins who manage the accounts, groups and (read-only) presentations of their units (see [SECURITY.md](SECURITY.md#units-groups-and-delegated-administration) and [USAGE.md](USAGE.md#units-groups-and-unit-admins)).
+* ~~Per-presentation access policies: restricted to an organisation's domain via optional SSO for *participants* (opt-in, for exams); this never becomes the default.~~ **Done:** `participant_access: sso` with optional e-mail domains and IdP groups, pseudonymous per presentation, off by default (see [USAGE.md](USAGE.md#exam-mode-participant-sign-in) and [SECURITY.md](SECURITY.md#exam-mode-participant-sign-in)).
 * Data export for data subject access requests.
 * Legal hold, configurable deletion workflows, and retention per presentation.
 * Signed audit log export (hash chain) for tamper evidence.

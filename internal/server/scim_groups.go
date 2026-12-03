@@ -32,7 +32,7 @@ type scimGroupIn struct {
 	Members     []scimMemberIn `json:"members"`
 }
 
-func (s *Server) scimGroupResource(g *store.Group, users map[string]*store.User) map[string]any {
+func (s *Server) scimGroupResource(g *store.SCIMGroup, users map[string]*store.User) map[string]any {
 	out := scimGroupOut{Schemas: []string{scim.SchemaGroup}, ID: g.ID, ExternalID: g.ExternalID, DisplayName: g.DisplayName,
 		Members: []scimRef{}, Meta: newMeta("Group", s.scimBase()+"/Groups/"+g.ID, g.CreatedAt, g.UpdatedAt)}
 	for _, m := range g.Members {
@@ -67,7 +67,7 @@ func (s *Server) scimGroups(w http.ResponseWriter, r *http.Request, segs []strin
 		}
 		return
 	}
-	g, err := s.scim.groups.GetGroup(ctx, segs[1])
+	g, err := s.scim.groups.GetSCIMGroup(ctx, segs[1])
 	if err != nil {
 		s.scimFail(w, r, err)
 		return
@@ -111,7 +111,7 @@ func (s *Server) scimGroups(w http.ResponseWriter, r *http.Request, segs []strin
 		}
 		s.scimSaveGroup(w, r, g, next, actor)
 	case http.MethodDelete:
-		if err := s.scim.groups.DeleteGroup(ctx, g.ID); err != nil {
+		if err := s.scim.groups.DeleteSCIMGroup(ctx, g.ID); err != nil {
 			s.scimFail(w, r, err)
 			return
 		}
@@ -123,7 +123,7 @@ func (s *Server) scimGroups(w http.ResponseWriter, r *http.Request, segs []strin
 	}
 }
 
-func (s *Server) scimWriteGroup(w http.ResponseWriter, r *http.Request, status int, g *store.Group) {
+func (s *Server) scimWriteGroup(w http.ResponseWriter, r *http.Request, status int, g *store.SCIMGroup) {
 	users := map[string]*store.User{}
 	for _, m := range g.Members {
 		if u, err := s.store.GetUser(r.Context(), m); err == nil {
@@ -141,7 +141,7 @@ type groupModel struct {
 	members          map[string]bool
 }
 
-func modelOfGroup(g *store.Group) *groupModel {
+func modelOfGroup(g *store.SCIMGroup) *groupModel {
 	m := &groupModel{name: g.DisplayName, externalID: g.ExternalID, members: map[string]bool{}}
 	for _, id := range g.Members {
 		m.members[id] = true
@@ -267,7 +267,7 @@ func (s *Server) scimCreateGroup(w http.ResponseWriter, r *http.Request, actor s
 		s.scimFail(w, r, badValue("displayName is required (at most 256 characters)"))
 		return
 	}
-	g := &store.Group{ID: model.NewID(), DisplayName: textutil.Line(*in.DisplayName, 256)}
+	g := &store.SCIMGroup{ID: model.NewID(), DisplayName: textutil.Line(*in.DisplayName, 256)}
 	if in.ExternalID != nil {
 		g.ExternalID = textutil.Line(*in.ExternalID, 320)
 	}
@@ -282,13 +282,13 @@ func (s *Server) scimCreateGroup(w http.ResponseWriter, r *http.Request, actor s
 		s.scimFail(w, r, err)
 		return
 	}
-	if err := s.scim.groups.CreateGroup(ctx, g); err != nil {
+	if err := s.scim.groups.CreateSCIMGroup(ctx, g); err != nil {
 		s.scimFail(w, r, err)
 		return
 	}
 	s.audit(ctx, r, actor, "scim.group.create", "group", g.ID, "success", map[string]any{"name": g.DisplayName, "members": len(g.Members)})
 	s.scimRecomputeRoles(ctx, r, g.Members, actor)
-	created, err := s.scim.groups.GetGroup(ctx, g.ID)
+	created, err := s.scim.groups.GetSCIMGroup(ctx, g.ID)
 	if err != nil {
 		s.scimFail(w, r, err)
 		return
@@ -296,7 +296,7 @@ func (s *Server) scimCreateGroup(w http.ResponseWriter, r *http.Request, actor s
 	s.scimWriteGroup(w, r, http.StatusCreated, created)
 }
 
-func (s *Server) scimSaveGroup(w http.ResponseWriter, r *http.Request, g *store.Group, next *groupModel, actor string) {
+func (s *Server) scimSaveGroup(w http.ResponseWriter, r *http.Request, g *store.SCIMGroup, next *groupModel, actor string) {
 	ctx := r.Context()
 	next.name = strings.TrimSpace(next.name)
 	if next.name == "" || len(next.name) > 256 || len(next.externalID) > 320 {
@@ -324,7 +324,7 @@ func (s *Server) scimSaveGroup(w http.ResponseWriter, r *http.Request, g *store.
 	}
 	oldName := g.DisplayName
 	g.DisplayName, g.ExternalID = textutil.Line(next.name, 256), textutil.Line(next.externalID, 320)
-	if err := s.scim.groups.UpdateGroup(ctx, g, next.list()); err != nil {
+	if err := s.scim.groups.UpdateSCIMGroup(ctx, g, next.list()); err != nil {
 		s.scimFail(w, r, err)
 		return
 	}
@@ -338,7 +338,7 @@ func (s *Server) scimSaveGroup(w http.ResponseWriter, r *http.Request, g *store.
 		affected = append(affected, removed...)
 	}
 	s.scimRecomputeRoles(ctx, r, affected, actor)
-	updated, err := s.scim.groups.GetGroup(ctx, g.ID)
+	updated, err := s.scim.groups.GetSCIMGroup(ctx, g.ID)
 	if err != nil {
 		s.scimFail(w, r, err)
 		return

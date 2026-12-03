@@ -306,9 +306,19 @@ sequenceDiagram
   P-->>B: 303 /dashboard + session cookie
 ```
 
-SCIM (`/scim/v2/`, `internal/server/scim*.go`) works on the same `users` table. The extra SCIM attributes (`userName`, `externalId`, name parts) are in `scim_users`. Groups are reached only through the `store.GroupDirectory` interface (`CreateGroup`, `GetGroup`, `ListGroups`, `UpdateGroup`, `DeleteGroup`, `AddGroupMembers`, `RemoveGroupMembers`, `UserGroups`). The default implementation is the `scim_groups` and `scim_group_members` tables in `internal/store/scim.go`. `Server.SetGroupDirectory` can swap in another implementation, for example the general groups feature, without touching the SCIM handlers. After each group or membership change, the affected users' roles are recomputed from `scim.group_role_mapping`.
+SCIM (`/scim/v2/`, `internal/server/scim*.go`) works on the same `users` table. The extra SCIM attributes (`userName`, `externalId`, name parts) are in `scim_users`. Groups are reached only through the `store.SCIMGroupDirectory` interface (`CreateSCIMGroup`, `GetSCIMGroup`, `ListSCIMGroups`, `UpdateSCIMGroup`, `DeleteSCIMGroup`, `AddSCIMGroupMembers`, `RemoveSCIMGroupMembers`, `UserSCIMGroups`). The default implementation is the `scim_groups` and `scim_group_members` tables in `internal/store/scim.go`. `Server.SetSCIMGroupDirectory` can swap in another implementation, for example an adapter onto the operator groups (`store.GroupDirectory`, below), without touching the SCIM handlers. After each group or membership change, the affected users' roles are recomputed from `scim.group_role_mapping`.
 
 List requests load a snapshot of users and groups and filter it in memory. This bounds the work per request and keeps SCIM filters away from SQL entirely; it is fine for the thousands of operator accounts Plenum targets.
+## Units, groups and directory sync
+
+Organisational units (`org_units`, a tree of at most 5 levels), home units (`user_units`), unit admins (`unit_admins`), operator groups (`operator_groups`, `group_members`) and group grants (`presentation_group_access`) are in `internal/store/units.go`. All permission decisions stay in `internal/auth`: `auth.Allowed` for presentations (with the strongest of user and group grants, plus `UnitScope` read access for unit admins) and `auth.CanAdminUser` for accounts. `internal/server/org.go` builds an `auth.Actor` (role plus administered units) per request and computes unit paths from the tree.
+
+The server reads groups through the small `store.GroupDirectory` interface (`GetGroup`, `ListGroups`, `GroupsOfUser`, `ListGroupMembers`), implemented by `*store.Store`. A SCIM 2.0 provisioning endpoint (with its own `scim_groups` tables) can map onto it in either of two ways:
+
+* **Sync:** each SCIM Group upsert writes `operator_groups` (keyed by a link table `scim_groups.id → operator_groups.id`, or an `external_id` column) and replaces `group_members` from the SCIM `members` list (SCIM user IDs resolved to Plenum user IDs). Grants in `presentation_group_access` keep referring to the stable Plenum group ID, so renames and membership changes from the IdP apply immediately and deleting the SCIM group removes its grants. A unit can come from an enterprise extension attribute (for example `urn:…:plenum:unit`) or from the group name prefix.
+* **Adapter:** implement `GroupDirectory` over the SCIM tables directly and pass it to the server instead of the store; only the admin UI's group editing would then be read-only for synced groups.
+
+Exam mode (`internal/server/participant_sso.go`) reuses the OIDC relying party (`auth.(*OIDC).ParticipantExchange`) and the operator callback URL, routed by a separate signed state cookie; only `participant_sso` (presentation, pseudonym, admitted) is persisted.
 
 ## Request pipeline
 

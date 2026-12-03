@@ -31,7 +31,13 @@ func (s *Server) subjectFor(ctx context.Context, u *store.User, p *model.Present
 	case !errors.Is(err, store.ErrNotFound):
 		return sub, err
 	}
-	return sub, nil
+	viaGroup, err := s.groupShareRole(ctx, p.ID, u.ID)
+	if err != nil {
+		return sub, err
+	}
+	sub.Share = auth.StrongestShare(sub.Share, viaGroup)
+	sub.UnitScope, err = s.unitScopeFor(ctx, u, p.OwnerID)
+	return sub, err
 }
 
 // accessLabel names how the caller reaches a presentation.
@@ -41,6 +47,8 @@ func accessLabel(sub auth.Subject) string {
 		return "owner"
 	case sub.Share != "":
 		return sub.Share
+	case sub.UnitScope:
+		return "unit"
 	}
 	return "role"
 }
@@ -52,6 +60,12 @@ func (s *Server) handleListShared(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	viaGroups, err := s.store.ListSharedViaGroups(r.Context(), u.ID)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	list = mergeShared(list, viaGroups)
 	live := map[string]live.ActiveSummary{}
 	for _, a := range s.live.Sessions() {
 		live[a.PresentationID] = a
@@ -100,11 +114,16 @@ func (s *Server) handleListAccess(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	groups, err := s.store.ListGroupGrants(r.Context(), p.ID)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
 	owner := accessOwner{ID: p.OwnerID}
 	if o, err := s.store.GetUser(r.Context(), p.OwnerID); err == nil {
 		owner.Email, owner.Name = o.Email, o.Name
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"owner": owner, "grants": grants, "roles": auth.ShareRoles,
+	writeJSON(w, http.StatusOK, map[string]any{"owner": owner, "grants": grants, "groups": groups, "roles": auth.ShareRoles,
 		"notify": s.mailer.enabled && s.cfg.Sharing.Notify, "user_search": s.cfg.Sharing.UserSearch})
 }
 

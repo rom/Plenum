@@ -172,58 +172,58 @@ func (s *Store) deleteUserSCIM(ctx context.Context, userID string) error {
 
 // ---- groups ----
 
-// Group is a provisioned group of users.
-type Group struct {
+// SCIMGroup is a provisioned group of users.
+type SCIMGroup struct {
 	ID          string
 	DisplayName string
 	ExternalID  string
 	CreatedAt   int64
 	UpdatedAt   int64
-	// Members are user IDs, sorted. Filled by GetGroup and ListGroups.
+	// Members are user IDs, sorted. Filled by GetSCIMGroup and ListSCIMGroups.
 	Members []string
 }
 
-// GroupDirectory is the group storage SCIM provisioning uses. It is an
+// SCIMGroupDirectory is the group storage SCIM provisioning uses. It is an
 // interface so the SCIM layer can later be pointed at a richer group model
 // (delegated administration) without changing the protocol code.
-type GroupDirectory interface {
-	CreateGroup(ctx context.Context, g *Group) error
-	GetGroup(ctx context.Context, id string) (*Group, error)
-	ListGroups(ctx context.Context) ([]*Group, error)
-	// UpdateGroup writes the name and external ID and, when members is
+type SCIMGroupDirectory interface {
+	CreateSCIMGroup(ctx context.Context, g *SCIMGroup) error
+	GetSCIMGroup(ctx context.Context, id string) (*SCIMGroup, error)
+	ListSCIMGroups(ctx context.Context) ([]*SCIMGroup, error)
+	// UpdateSCIMGroup writes the name and external ID and, when members is
 	// non-nil, replaces the membership.
-	UpdateGroup(ctx context.Context, g *Group, members []string) error
-	DeleteGroup(ctx context.Context, id string) error
-	AddGroupMembers(ctx context.Context, id string, userIDs []string) error
-	RemoveGroupMembers(ctx context.Context, id string, userIDs []string) error
-	// UserGroups lists the groups a user belongs to (without members).
-	UserGroups(ctx context.Context, userID string) ([]*Group, error)
+	UpdateSCIMGroup(ctx context.Context, g *SCIMGroup, members []string) error
+	DeleteSCIMGroup(ctx context.Context, id string) error
+	AddSCIMGroupMembers(ctx context.Context, id string, userIDs []string) error
+	RemoveSCIMGroupMembers(ctx context.Context, id string, userIDs []string) error
+	// UserSCIMGroups lists the groups a user belongs to (without members).
+	UserSCIMGroups(ctx context.Context, userID string) ([]*SCIMGroup, error)
 }
 
-var _ GroupDirectory = (*Store)(nil)
+var _ SCIMGroupDirectory = (*Store)(nil)
 
-const groupCols = `id,display_name,external_id,created_at,updated_at`
+const scimGroupCols = `id,display_name,external_id,created_at,updated_at`
 
-func scanGroup(sc interface{ Scan(...any) error }) (*Group, error) {
-	var g Group
+func scanSCIMGroup(sc interface{ Scan(...any) error }) (*SCIMGroup, error) {
+	var g SCIMGroup
 	if err := sc.Scan(&g.ID, &g.DisplayName, &g.ExternalID, &g.CreatedAt, &g.UpdatedAt); err != nil {
 		return nil, notFound(err)
 	}
 	return &g, nil
 }
 
-// CreateGroup inserts a group and its members (g.Members).
-func (s *Store) CreateGroup(ctx context.Context, g *Group) error {
+// CreateSCIMGroup inserts a group and its members (g.Members).
+func (s *Store) CreateSCIMGroup(ctx context.Context, g *SCIMGroup) error {
 	now := s.ms()
 	g.CreatedAt, g.UpdatedAt = now, now
 	if _, err := s.exec(ctx, `INSERT INTO scim_groups (id,display_name,name_key,external_id,created_at,updated_at) VALUES (?,?,?,?,?,?)`,
 		g.ID, g.DisplayName, caseKey(g.DisplayName), g.ExternalID, g.CreatedAt, g.UpdatedAt); err != nil {
 		return s.conflict(err)
 	}
-	return s.AddGroupMembers(ctx, g.ID, g.Members)
+	return s.AddSCIMGroupMembers(ctx, g.ID, g.Members)
 }
 
-func (s *Store) groupMembers(ctx context.Context) (map[string][]string, error) {
+func (s *Store) scimGroupMembers(ctx context.Context) (map[string][]string, error) {
 	rows, err := s.query(ctx, `SELECT m.group_id, m.user_id FROM scim_group_members m JOIN users u ON u.id=m.user_id`)
 	if err != nil {
 		return nil, err
@@ -243,9 +243,9 @@ func (s *Store) groupMembers(ctx context.Context) (map[string][]string, error) {
 	return out, rows.Err()
 }
 
-// GetGroup loads a group with its members.
-func (s *Store) GetGroup(ctx context.Context, id string) (*Group, error) {
-	g, err := scanGroup(s.queryRow(ctx, `SELECT `+groupCols+` FROM scim_groups WHERE id=?`, id))
+// GetSCIMGroup loads a group with its members.
+func (s *Store) GetSCIMGroup(ctx context.Context, id string) (*SCIMGroup, error) {
+	g, err := scanSCIMGroup(s.queryRow(ctx, `SELECT `+scimGroupCols+` FROM scim_groups WHERE id=?`, id))
 	if err != nil {
 		return nil, err
 	}
@@ -265,20 +265,20 @@ func (s *Store) GetGroup(ctx context.Context, id string) (*Group, error) {
 	return g, rows.Err()
 }
 
-// ListGroups returns all groups with members, ordered by creation.
-func (s *Store) ListGroups(ctx context.Context) ([]*Group, error) {
-	members, err := s.groupMembers(ctx)
+// ListSCIMGroups returns all groups with members, ordered by creation.
+func (s *Store) ListSCIMGroups(ctx context.Context) ([]*SCIMGroup, error) {
+	members, err := s.scimGroupMembers(ctx)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.query(ctx, `SELECT `+groupCols+` FROM scim_groups ORDER BY created_at, id`)
+	rows, err := s.query(ctx, `SELECT `+scimGroupCols+` FROM scim_groups ORDER BY created_at, id`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []*Group
+	var out []*SCIMGroup
 	for rows.Next() {
-		g, err := scanGroup(rows)
+		g, err := scanSCIMGroup(rows)
 		if err != nil {
 			return nil, err
 		}
@@ -291,8 +291,8 @@ func (s *Store) ListGroups(ctx context.Context) ([]*Group, error) {
 	return out, rows.Err()
 }
 
-// UpdateGroup writes a group's attributes and optionally its members.
-func (s *Store) UpdateGroup(ctx context.Context, g *Group, members []string) error {
+// UpdateSCIMGroup writes a group's attributes and optionally its members.
+func (s *Store) UpdateSCIMGroup(ctx context.Context, g *SCIMGroup, members []string) error {
 	g.UpdatedAt = s.ms()
 	res, err := s.exec(ctx, `UPDATE scim_groups SET display_name=?,name_key=?,external_id=?,updated_at=? WHERE id=?`,
 		g.DisplayName, caseKey(g.DisplayName), g.ExternalID, g.UpdatedAt, g.ID)
@@ -305,19 +305,19 @@ func (s *Store) UpdateGroup(ctx context.Context, g *Group, members []string) err
 	if _, err := s.exec(ctx, `DELETE FROM scim_group_members WHERE group_id=?`, g.ID); err != nil {
 		return err
 	}
-	return s.AddGroupMembers(ctx, g.ID, members)
+	return s.AddSCIMGroupMembers(ctx, g.ID, members)
 }
 
-// DeleteGroup removes a group and its memberships.
-func (s *Store) DeleteGroup(ctx context.Context, id string) error {
+// DeleteSCIMGroup removes a group and its memberships.
+func (s *Store) DeleteSCIMGroup(ctx context.Context, id string) error {
 	if _, err := s.exec(ctx, `DELETE FROM scim_group_members WHERE group_id=?`, id); err != nil {
 		return err
 	}
 	return affected(s.exec(ctx, `DELETE FROM scim_groups WHERE id=?`, id))
 }
 
-// AddGroupMembers adds users to a group (existing memberships are kept).
-func (s *Store) AddGroupMembers(ctx context.Context, id string, userIDs []string) error {
+// AddSCIMGroupMembers adds users to a group (existing memberships are kept).
+func (s *Store) AddSCIMGroupMembers(ctx context.Context, id string, userIDs []string) error {
 	q := s.d.insertIgnore("scim_group_members", []string{"group_id", "user_id"})
 	for _, u := range userIDs {
 		if _, err := s.exec(ctx, q, id, u); err != nil {
@@ -331,8 +331,8 @@ func (s *Store) AddGroupMembers(ctx context.Context, id string, userIDs []string
 	return nil
 }
 
-// RemoveGroupMembers removes users from a group.
-func (s *Store) RemoveGroupMembers(ctx context.Context, id string, userIDs []string) error {
+// RemoveSCIMGroupMembers removes users from a group.
+func (s *Store) RemoveSCIMGroupMembers(ctx context.Context, id string, userIDs []string) error {
 	for _, u := range userIDs {
 		if _, err := s.exec(ctx, `DELETE FROM scim_group_members WHERE group_id=? AND user_id=?`, id, u); err != nil {
 			return err
@@ -345,17 +345,17 @@ func (s *Store) RemoveGroupMembers(ctx context.Context, id string, userIDs []str
 	return nil
 }
 
-// UserGroups lists the groups a user is a member of.
-func (s *Store) UserGroups(ctx context.Context, userID string) ([]*Group, error) {
+// UserSCIMGroups lists the groups a user is a member of.
+func (s *Store) UserSCIMGroups(ctx context.Context, userID string) ([]*SCIMGroup, error) {
 	rows, err := s.query(ctx, `SELECT g.id,g.display_name,g.external_id,g.created_at,g.updated_at FROM scim_groups g
 		JOIN scim_group_members m ON m.group_id=g.id WHERE m.user_id=? ORDER BY g.display_name`, userID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []*Group
+	var out []*SCIMGroup
 	for rows.Next() {
-		g, err := scanGroup(rows)
+		g, err := scanSCIMGroup(rows)
 		if err != nil {
 			return nil, err
 		}

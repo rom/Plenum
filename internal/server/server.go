@@ -97,6 +97,11 @@ type Server struct {
 	samlSigner *auth.Signer
 	scim       *scimState
 	ssoErr     error
+	// groups is the group directory (see store.GroupDirectory).
+	groups store.GroupDirectory
+	// partSSO signs participant sign-in state and cookies; partPseudo
+	// derives participant pseudonyms (exam mode, participant_sso.go).
+	partSSO, partPseudo *auth.Signer
 }
 
 // New builds a server.
@@ -108,6 +113,9 @@ func New(d Deps) *Server {
 		oidcSigner: auth.NewSigner(d.Secret, "oidc-state"),
 		remote:     auth.NewSigner(d.Secret, "remote"),
 		embed:      auth.NewSigner(d.Secret, "embed"),
+		partSSO:    auth.NewSigner(d.Secret, "participant-sso"),
+		partPseudo: auth.NewSigner(d.Secret, "participant-pseudonym"),
+		groups:     d.Store,
 		metrics:    metrics.New(), web: d.Web, templates: d.Templates, version: d.Version,
 		started: time.Now(), now: time.Now, videos: newVideoCache(cfg.Media.Video.CacheBytes),
 	}

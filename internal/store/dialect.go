@@ -242,4 +242,7 @@ var migrations = [][]string{
 	collabMigration,
 	// SAML login state and SCIM provisioning (users, groups).
 	samlSCIMMigration,
+	// Organisational units, groups, delegated administration, group grants
+	// and participant sign-in records (exam mode). See units.go.
+	unitsMigration,
 }
