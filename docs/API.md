@@ -653,10 +653,10 @@ Each part says which revision of that part the client last saw (`base`; `0` for 
 { "type": "presence", "revision": 9,
   "members": [ { "id": "<conn>", "user_id": "…", "name": "Ann", "initials": "A", "color": 3, "mode": "edit", "slide": "…", "since": 0 } ],
   "leases":  [ { "slide_id": "…", "conn_id": "…", "user_id": "…", "name": "Ann", "expires": 0 } ],
-  "last":    { "revision": 9, "by": "…", "by_name": "Ann", "slides": ["…"], "deleted": [], "settings": false, "order": false, "at": 0 } }
+  "last":    { "revision": 9, "by": "…", "by_name": "Ann", "slides": ["…"], "deleted": [], "settings": false, "order": false, "at": 0, "followup": "…" } }
 ```
 
-A lease lasts 20 s from the last heartbeat and is only advisory: saves are never refused because of one. The first editor on a slide keeps the lease until it expires; one person can hold one lease per connection. `last` describes the most recent save, so other editors can refresh the slides they have not changed.
+A lease lasts 20 s from the last heartbeat and is only advisory: saves are never refused because of one. The first editor on a slide keeps the lease until it expires; one person can hold one lease per connection. `last` describes the most recent save, so other editors can refresh the slides they have not changed. `followup` (optional) names a slide inserted from the presenter console with [Ask a follow-up](#ask-a-follow-up).
 
 ### Organisation template gallery
 
@@ -805,6 +805,42 @@ curl -b cj -H "X-CSRF-Token: $CSRF" --data-binary @deck.pptx \
 | `POST /api/v1/presentations/{id}/projector` | present | Big screen display: `{"enabled": bool?, "scale": 80–160?}` (omitted fields keep their value; at least one is required). Saved in `settings.projector_mode` / `settings.projector_scale`, audited as `live.projector`. Returns the new `PresenterFrame`. |
 | `POST /api/v1/presentations/{id}/remote` | present | Create a phone remote link. `201` with `{"url", "token", "expires_at" (ms), "qr" (data: URI of an SVG QR code)}`, `Cache-Control: no-store`. Audited. |
 | `DELETE /api/v1/presentations/{id}/remote` | present | Revoke every remote link of the presentation. `204`. Audited. |
+| `POST /api/v1/presentations/{id}/live/followup` | write **and** present | [Ask a follow-up](#ask-a-follow-up): insert a question after a slide and optionally show it. |
+
+### Ask a follow-up
+
+`POST /api/v1/presentations/{id}/live/followup` inserts one new open-text or multiple choice question into the presentation and the running session, without saving the whole document (see [ARCHITECTURE](ARCHITECTURE.md#follow-up-inserts-from-the-console)). The caller needs both write and present access (owner, co-owner, editor, or an admin); viewers and moderators get `404`, a caller who may edit but not present `403 forbidden`. CSRF token required. Body (at most 16 KiB, unknown fields refused):
+
+```json
+{ "request_id": "fu3k9…", "after": "<slide id>", "after_index": 2,
+  "type": "multiple_choice", "title": "Which should we fix first?", "options": ["Docs", "Mentors"], "multi_select": false,
+  "activate": true,
+  "ai": { "source": "ai", "provider": "eu", "edited": true } }
+```
+
+| Field | Rules |
+|---|---|
+| `request_id` | Required, 1–32 characters `[A-Za-z0-9_-]`. The idempotency key: the same user sending the same id again gets the first result with `replayed: true` and nothing changes, also after a restart (the slide id is derived from presentation, user and request id). |
+| `after` | The slide to insert after (normally the current slide). Empty: the session's current slide. |
+| `after_index` | Optional: where the client last saw `after`; only used to report `anchor: "moved"`. |
+| `type` | `multiple_choice` or `open_text` (`400 invalid` otherwise). |
+| `title` | Required, at most 300 characters. |
+| `options` | Multiple choice: 2–8 non-empty, distinct (case-insensitive) labels of at most 200 characters. Not allowed for open text. |
+| `multi_select` | Multiple choice: participants may pick several options. |
+| `max_entries` | Open text: answers per participant, 1–10 (default 3). |
+| `activate` | Go to the new slide and open voting (starts the session when it is not running). |
+| `ai` | Optional provenance when the question started as a suggestion: `source` `ai` or `fallback`, `provider`, `edited` (whether the presenter changed it). `source: "ai"` adds the "Suggested by AI" speaker note. |
+
+`200`:
+
+```json
+{ "slide_id": "…", "index": 3, "anchor": "found", "replayed": false, "activated": true, "revision": 12,
+  "slide": { "...Slide": "" }, "presentation": { "...Presentation": "" }, "live": { "...PresenterFrame": "" } }
+```
+
+`anchor` is `found`, `moved` (a co-editor moved `after`; the question follows it at its new position) or `missing` (`after` was deleted; the question went last). On a replay `anchor` is omitted and `index` is the slide's current position, or `-1` when it has been deleted since: the live session remembers recent request ids (the last 4096 keyed actions per session) and does not insert it again. Only after a restart, a retry of a request whose slide was deleted in the meantime would insert it once more. Errors: `400 invalid` (validation, or the presentation already has 200 slides), `413 too_large`, `503 moved`/`busy` as for other presenter actions. In cluster mode the request is routed to the node that owns the session like every presenter action.
+
+Editors with the presentation open receive the change as a normal saved revision; the presence frame's `last` carries `"followup": "<slide id>"`. Every insert is audited as `presentation.followup` with `slide`, `type`, `index`, `anchor`, `revision`, `activated` and `via` (`console` or `remote`); AI-assisted inserts add `assisted_by: "ai"`, `ai_source`, `ai_provider` and `ai_edited`. Replays are not audited again.
 
 `Control`:
 
@@ -879,6 +915,8 @@ Send the token in the `X-Remote-Token` header. It carries no ambient credentials
 | `GET /api/v1/remote/stream?t=` | SSE stream of `PresenterFrame` |
 | `GET /api/v1/remote/ws?t=` | The same over WebSocket |
 | `GET /api/v1/remote/slides` | The slides in order without content, `[{index, id, type, title, hidden?}]`, for mapping PowerPoint slides to Plenum slides (`Cache-Control: no-store`) |
+| `GET /api/v1/remote/followup` | `{"allowed": bool}`: whether the link may [ask a follow-up](#ask-a-follow-up) (the presenter behind it may edit the presentation as well as present it; re-checked on every request). |
+| `POST /api/v1/remote/followup` | The same body and answer as `POST /presentations/{id}/live/followup`. `403 forbidden` (audited as `remote.denied`) when the presenter may not edit the presentation. Audited with `"via": "remote"`. |
 | `POST /api/v1/remote/control` | A `Control`, limited to `start`, `stop`, `next`, `prev`, `goto`, `show_results`, `hide_results`, `lock`, `unlock`, `reveal`, `restart_timer` and `question_status` with `visible`, `hidden` or `answered`. Other actions: `403 forbidden` (audited as `remote.denied`). Every action is audited as `live.<action>` with `"via": "remote"`. |
 
 ### Embed links
@@ -1115,7 +1153,7 @@ Optional and off by default ([CONFIG](CONFIG.md#ai)). Every AI endpoint also wor
 | `GET /api/v1/ai` | signed in | `{enabled, providers:[{name, kind, residency}], residency:[…], features:["questions","summary","followups"], max_input_chars}`. Clients show the AI buttons only when `enabled` is true. |
 | `POST /api/v1/ai/questions` | `presentation.create` | Same body and query parameters as `POST /api/v1/convert/slides` (a `.pptx` file or outline text; `title`, `language`, `include_content`, `qa`, `rating`). → `{ai, presentation, source}` where `source` is the parsed source slides. AI drafts replace the generated questions (the optional Q&A and rating slides are kept); on fallback the response equals `/convert/slides` (with `images`). Nothing is stored. |
 | `POST /api/v1/presentations/{id}/ai/summary[?slide=<id>]` | results | Themes of the open answers, word-cloud words, free-text form answers and visible Q&A (one slide with `slide`; unknown slide `404`). → `{ai, overview, themes:[{title, summary, quotes:[…], count}], items}`. On fallback `themes` are the keyword themes with one example each. |
-| `POST /api/v1/presentations/{id}/ai/followups` | results | → `{ai, suggestions:[{slide, rationale}]}`: up to 5 validated slide drafts (`multiple_choice`, `word_cloud`, `open_text`, `scale`, `ranking`). On fallback: the follow-up questions of the recap generator, without rationale. |
+| `POST /api/v1/presentations/{id}/ai/followups[?slide=<id>[&qa=1]]` | results | → `{ai, suggestions:[{slide, rationale}]}`: up to 5 validated slide drafts (`multiple_choice`, `word_cloud`, `open_text`, `scale`, `ranking`). On fallback: the follow-up questions of the recap generator, without rationale. With `slide` (used by [Ask a follow-up](#ask-a-follow-up)) only that question, its aggregated results and its visible answers are sent, plus the visible Q&A questions with `qa=1`, and only `multiple_choice` and `open_text` drafts are returned; unknown slide `404`. Suggestions are never stored. |
 
 All four need a signed-in operator; the `POST`s need the CSRF token. Presentation endpoints answer `404` for presentations the caller may not see results of. Each AI attempt (success or fallback, but not while AI is off) is audited as `ai.questions`, `ai.summary` or `ai.followups` with `provider`, `kind`, `model`, `residency`, `attempts`, `input_chars`, `output_chars`, `items`, `duration_ms` and `reason`; never content.
 
