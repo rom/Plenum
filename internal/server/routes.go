@@ -61,6 +61,11 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /embed/{rest...}", s.handleEmbedPage)
 	mux.HandleFunc("GET /integrations/{path...}", s.handleIntegrationFile)
 
+	// Result sharing links (token in the X-Share-Token header, no cookie).
+	mux.HandleFunc("GET /api/v1/shared/results", s.handleSharedResults)
+	mux.HandleFunc("GET /api/v1/shared/results/pdf", s.handleSharedResultsPDF)
+	mux.HandleFunc("GET /s/{token}", s.handleSharePage)
+
 	// Operator authentication.
 	mux.HandleFunc("POST /api/v1/auth/login", s.handleLogin)
 	mux.HandleFunc("GET /api/v1/auth/oidc/start", s.handleOIDCStart)
@@ -103,6 +108,9 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("DELETE /api/v1/presentations/{id}/remote", full(s.handleRemoteRevoke))
 	mux.HandleFunc("POST /api/v1/presentations/{id}/embed", full(s.handleEmbedCreate))
 	mux.HandleFunc("DELETE /api/v1/presentations/{id}/embed", full(s.handleEmbedRevoke))
+	mux.HandleFunc("GET /api/v1/presentations/{id}/result-links", full(s.handleListResultShares))
+	mux.HandleFunc("POST /api/v1/presentations/{id}/result-links", full(s.handleCreateResultShare))
+	mux.HandleFunc("DELETE /api/v1/presentations/{id}/result-links/{sid}", full(s.handleRevokeResultShare))
 	// Q&A moderation (moderate access: owner, editor, co-owner, moderator).
 	mux.HandleFunc("GET /api/v1/presentations/{id}/qa", full(s.handleQASnapshot))
 	mux.HandleFunc("POST /api/v1/presentations/{id}/qa", full(s.handleQAAction))

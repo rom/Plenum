@@ -260,4 +260,20 @@ var migrations = [][]string{
 	catalogueMigration,
 	// Saved report definitions and usage indexes (migration 13).
 	reportsMigration,
+	// Schema versions 14-16 belong to workstreams merged in parallel (14,
+	// LTI as 15, rehearsal mode as 16); the placeholders keep this
+	// branch's numbering. Replace them with the real migrations when those
+	// branches are merged.
+	reservedMigration14,
+	reservedMigration15,
+	reservedMigration16,
+	// 17: result sharing links (see resultshares.go).
+	resultSharesMigration,
 }
+
+// Placeholders for schema versions taken by other workstreams.
+var (
+	reservedMigration14 = []string{}
+	reservedMigration15 = []string{}
+	reservedMigration16 = []string{}
+)

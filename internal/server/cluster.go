@@ -23,6 +23,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/rom/plenum/internal/auth"
 	"github.com/rom/plenum/internal/config"
 	"github.com/rom/plenum/internal/model"
 	"github.com/rom/plenum/internal/store"
@@ -197,6 +198,13 @@ func (s *Server) target(r *http.Request, pattern string) (id string, stream, ok 
 	case strings.HasPrefix(path, "/api/v1/embed"):
 		if c, ok := s.parseEmbed(tokenOf(r, embedHeader)); ok {
 			id = c.presID
+		}
+	case strings.HasPrefix(path, "/api/v1/shared/results"):
+		// Live result links read the running session's results.
+		if tok := r.Header.Get(shareHeader); shareTokenRE.MatchString(tok) {
+			if x, err := s.store.ResultShareByToken(ctx, auth.HashToken(tok)); err == nil && x.Mode == store.ShareModeLive {
+				id = x.PresentationID
+			}
 		}
 	}
 	return id, streamPatterns[pattern], id != ""

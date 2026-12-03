@@ -10,6 +10,13 @@ All notable changes to Plenum are listed here. The format follows
 Work towards v0.2. Items are added here as each pull request is merged.
 
 ### Added
+- **Result sharing links (v0.7):** read-only links to approved aggregate results for people without an account, separate from embed links and from sharing with colleagues:
+  - created from the results page by owners, co-owners, editors, analysts and admins (new `share_results` action; not viewers or moderators), with a label, the latest and/or stored sessions (up to 10), live or frozen snapshot, an optional expiry, and what to include: question charts, approved open text and word clouds, visible and answered Q&A with published answers, a quiz leaderboard (hidden, top N or anonymised) and breakdowns, all with small-group suppression
+  - a list with creator, creation time, expiry, last view, view count and status, and immediate revocation; revoked, expired and erased links show a friendly page
+  - an accessible, printable recipients' page at `/s/<token>` in the presentation's theme and language, with a PDF download built by the report builder; `noindex`, `no-referrer`, not frameable unless the link allows embedding (embed `frame-ancestors`), rate-limited per address
+  - 256-bit tokens stored only as a hash, sent in a header (never a query string) and redacted from the access log; every view re-checks the link, the presentation and the creator's access; create, revoke and first view are audited
+  - frozen snapshots are erased with the results (erase results, approved erasures, retention, respecting legal holds); links are deleted with the presentation and the creator's account. Database migration 17 (`result_shares`)
+  - API: `GET|POST /api/v1/presentations/{id}/result-links`, `DELETE …/result-links/{sid}`, `GET /api/v1/shared/results` and `/pdf`; all five languages; threat model AB40–AB47
 - **Ask a follow-up from the presenter console (v0.7):** a small dialog creates an open-text or multiple choice question (2–8 options, several choices allowed or not, answers per participant), inserts it after the current slide and can show it at once with voting open, all without the editor:
   - an atomic server-side "insert slide after X" (`POST /api/v1/presentations/{id}/live/followup`) that merges with concurrent editor changes instead of saving the whole deck; co-editors see the slide appear live and keep their unsaved edits; a moved current slide is followed, a deleted one puts the question last with a message
   - idempotent per client request id (double clicks and retries insert once, also after a restart), routed to the owner node in cluster mode, and the running session takes the slide without restarting

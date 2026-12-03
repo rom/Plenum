@@ -26,12 +26,13 @@ func ValidShareRole(r string) bool {
 var shareActions = map[string]map[Action]bool{
 	ShareViewer:    {ActRead: true, ActResults: true},
 	ShareModerator: {ActRead: true, ActResults: true, ActModerate: true},
-	ShareEditor:    {ActRead: true, ActResults: true, ActModerate: true, ActWrite: true, ActPresent: true},
-	ShareCoOwner:   {ActRead: true, ActResults: true, ActModerate: true, ActWrite: true, ActPresent: true, ActDelete: true, ActShare: true},
+	ShareEditor:    {ActRead: true, ActResults: true, ActModerate: true, ActWrite: true, ActPresent: true, ActShareResults: true},
+	ShareCoOwner: {ActRead: true, ActResults: true, ActModerate: true, ActWrite: true, ActPresent: true, ActDelete: true, ActShare: true,
+		ActShareResults: true},
 }
 
 // AllActions lists every presentation action (for tests and the UI).
-var AllActions = []Action{ActRead, ActWrite, ActPresent, ActResults, ActDelete, ActShare, ActModerate}
+var AllActions = []Action{ActRead, ActWrite, ActPresent, ActResults, ActDelete, ActShare, ActModerate, ActShareResults}
 
 // String names an action (used in API responses).
 func (a Action) String() string {
@@ -50,6 +51,8 @@ func (a Action) String() string {
 		return "share"
 	case ActModerate:
 		return "moderate"
+	case ActShareResults:
+		return "share_results"
 	}
 	return "unknown"
 }
@@ -66,7 +69,9 @@ func actionPerms(a Action) (own, anyP Permission, ok bool) {
 		// Moderating Q&A is part of presenting: whoever may present may
 		// moderate, and a moderator grant needs a role that may present.
 		return PermPresentOwn, PermPresentAny, true
-	case ActResults:
+	case ActResults, ActShareResults:
+		// Sharing results outside needs the results permission: an
+		// analyst (results.read.any) may share any presentation's results.
 		return PermResultsOwn, PermResultsAny, true
 	}
 	return "", "", false

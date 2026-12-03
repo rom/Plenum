@@ -25,6 +25,7 @@
     remote: () => import('./views/Remote.svelte'),
     embed: () => import('./views/Embed.svelte'),
     presentfrom: () => import('./views/PresentFrom.svelte'),
+    sharedresults: () => import('./views/SharedResults.svelte'),
   };
 
   let authChecked = $state(false);

@@ -94,6 +94,7 @@ See [MVP.md](MVP.md).
 * ~~Question quality metrics~~ **Done:** response rate, funnel and drop-off, time to answer, quiz difficulty and discrimination, participation timeline and Q&A analytics per session. Comparing sessions already existed (analytics over time).
 * ~~Organisation usage dashboard~~ **Done:** sessions, participants and active presenters per unit over time, scoped for unit admins, with export.
 * ~~Report builder~~ **Done:** sections, sessions and format (PDF, PowerPoint, Excel, CSV, Markdown) with data tables, theme branding and saved report definitions.
+* ~~Result sharing links with expiry, revocation and frozen snapshots~~ **Done:** read-only links to approved aggregates for people without an account, live or frozen, with chosen sessions and sections, PDF download, revocation, view counts and snapshots erased with the results (see [USAGE.md](USAGE.md#sharing-results)). Still open: a leaderboard for stored sessions, and per-link password or sign-in requirements.
 * Still open: tagged (PDF/UA) PDF reports; scheduled reports; breakdowns by a multi-select question or across several sessions (needs a differencing-safe design); time to answer measured from when a slide was shown, and the time to answer Q&A questions (needs new timestamps).
 
 ### Presenting
@@ -110,7 +111,6 @@ See [MVP.md](MVP.md).
 * Integrations finished from the user's side: PowerPoint, Google Slides, signed-in Google import, Teams and Zoom set-up checks.
 * Rehearsal and demo mode with synthetic participants, kept out of real results.
 * Scheduled and recurring sessions.
-* Result sharing links with expiry, revocation and frozen snapshots.
 * Precise documentation of default behaviour and optional modes (no absolute claims).
 
 ## v1.0 — Platform

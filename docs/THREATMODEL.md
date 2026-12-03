@@ -253,6 +253,19 @@ flowchart LR
 
 **Residual risks.** (1) *Over time:* someone who watches the same breakdown before and after a single late participant answers can see how the table changed; with the merge rule a change usually lands in a group of at least `k`, but a determined observer polling a live session can still learn something about a latecomer. Keep `k` high for sensitive questions and share results after the session. (2) *Different targets:* tables for two different target questions with the same source show the same group sizes; this reveals nothing more than either table, but answers to the two questions within a group of size `k` are still only protected by that group size. (3) *Background knowledge:* if everyone in a shown group answered the same, the group's answer is known for each member ("all of HR said no"); that is inherent to any crosstab. (4) The threshold applies to breakdowns; results pages without breakdowns follow the existing rules (`privacy.min_group_size` in analytics over time, none on the plain results page, which only shows totals).
 
+### Result sharing links (anonymous recipients)
+
+Result links (`/s/<token>`) are the first operator-created way for people **without an account** to read stored results. The boundary is the public internet → `GET /api/v1/shared/results` (B1).
+
+| STRIDE | Threat | Mitigation |
+|---|---|---|
+| Spoofing | Guessing or forging a token | 256 random bits (`r1_` + 43 base64url characters); only the SHA-256 is stored, so a database leak gives no working links; the format is checked before any lookup; unknown tokens are `404` and views are rate-limited per address |
+| Tampering | Editing a token to reach another presentation, or the URL to pick other sessions | The token is looked up, never decoded: it carries no presentation id or session list. The spec is stored on the server; the recipient sends nothing else |
+| Repudiation | "I never shared that" | `result_share.create` (with the spec), `result_share.revoke` and `result_share.first_view` are in the hash-chained audit log; the link list shows who created each link |
+| Information disclosure | Raw answers, identities, moderation state or the join code leaking to recipients | Only aggregate blocks are rendered, from the audience projection (live) or the suppressed analytics index (stored); pending, hidden and merged entries, private notes, labels, assignees, pin positions and form free text are never included; the join code only when chosen. Negative tests check each exclusion. Token leakage through `Referer`, logs and search engines: `Referrer-Policy: no-referrer`, the token goes in a header to the API, `/s/` paths are redacted in logs, `X-Robots-Tag: noindex` |
+| Denial of service | Scraping a popular link or rebuilding live results on every hit | Per-address rate limit (`share_view`), the general API limit, a 5-second cache per live link and snapshot size caps |
+| Elevation of privilege | A link that outlives the creator's access | Every view re-checks that the creator still exists, is enabled and may share the results, and that the presentation is not archived |
+
 ## Abuse cases
 
 | # | Abuse case | Handling |
@@ -291,6 +304,14 @@ flowchart LR
 | AB32 | A unit admin uses the usage dashboard or its export to see another school's activity | The scope comes from the unit tree on the server (out-of-scope units are `404`); only totals are returned; every export is audited with its scope |
 | AB33 | A presenter double-clicks "Insert and show" on a flaky network, or the phone retries | The client reuses one request id per dialog submission; the server answers repeats with `replayed: true` and inserts once; a replay never re-activates the slide |
 | AB34 | A co-editor deletes the slide the presenter is on just before a follow-up is inserted | The follow-up is appended at the end and the console says so; nothing the co-editor did is undone |
+| AB40 | A recipient forwards a result link to people it was not meant for, or posts it publicly | Expected: a link is a bearer secret. Links can expire, the list shows view counts and the last view, and **Revoke** stops a link at once. Only aggregates are exposed, so a forwarded link discloses what a printed report would. **Residual risk:** copies, screenshots and downloaded PDFs cannot be recalled |
+| AB41 | A moderator or viewer creates a public link to results they were only meant to see internally | Creating, listing and revoking need `share_results` (owner, co-owner, editor, analyst, admin); moderators and viewers get `404`. A link stops working when its creator loses that right, is disabled or deleted |
+| AB42 | A recipient edits the token or the page URL to see another presentation, other sessions or raw answers | The token is an opaque lookup key; the spec and the presentation are taken from the server-side row; there is no endpoint for raw data behind a token. Another presentation's token shows only that presentation's chosen aggregates |
+| AB43 | A presenter shares a link to a quiz to expose who answered wrongly | Leaderboards show only the top places (at most 10), optionally anonymised; no per-person answers or scores below the top are included; small groups are suppressed as in reports |
+| AB44 | A participant asks for erasure, or the retention period ends, but a frozen snapshot keeps a copy of the results | Snapshots are erased together with the results (erase results, approved erasure, retention by the snapshot's oldest answer) and the link then shows "erased"; a legal hold keeps them like the answers. Deleting the creator's account deletes their links. **Residual risk:** PDFs already downloaded by recipients stay with them, like exported reports |
+| AB45 | Someone sniffs the token from a proxy log, browser history of a shared computer or the `Referer` of an outgoing link | The token is never in a query string; the server sends `Referrer-Policy: no-referrer` and the page adds a no-referrer meta tag; the access log redacts `/s/` paths. **Residual risk:** the browser history of the recipient holds the URL, like any link; use an expiry |
+| AB46 | A hostile site frames a result link to make it look like its own content or for clickjacking | The page cannot be framed (`frame-ancestors` from `server.frame_ancestors`, default `'none'`) unless the creator allowed embedding and embedding is enabled, then only by `integrations.frame_ancestors`; the page also refuses to render when framed without permission. It has no state-changing controls |
+| AB47 | A link is hammered to scrape changing live results or to load the server | Views are rate-limited per address (60/min, burst 20) on top of the API limit; live documents are cached for 5 seconds per link |
 
 ## Review cadence
 

@@ -33,6 +33,8 @@ export const routes: Route[] = [
   { name: 'embed', pattern: '/embed' },
   { name: 'join', pattern: '/embed/j/:code' },
   { name: 'presentfrom', pattern: '/present-from' },
+  // Result sharing links: read-only aggregate results, no account.
+  { name: 'sharedresults', pattern: '/s/:token' },
 ];
 
 export function match(path: string, table: Route[] = routes): Match {

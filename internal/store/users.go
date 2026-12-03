@@ -135,6 +135,9 @@ func (s *Store) DeleteUser(ctx context.Context, id string) error {
 	if err := s.forgetCatalogueOwner(ctx, id); err != nil {
 		return err
 	}
+	if err := s.deleteUserResultShares(ctx, id); err != nil {
+		return err
+	}
 	return affected(s.exec(ctx, `DELETE FROM users WHERE id=?`, id))
 }
 

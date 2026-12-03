@@ -826,7 +826,7 @@ export interface AccessList {
 export interface PresPermissions {
   presentation_id: string;
   access: 'owner' | 'role' | 'viewer' | 'editor' | 'co-owner';
-  actions: Record<'read' | 'write' | 'present' | 'results' | 'delete' | 'share', boolean>;
+  actions: Record<'read' | 'write' | 'present' | 'results' | 'delete' | 'share', boolean> & Partial<Record<'moderate' | 'share_results', boolean>>;
 }
 
 export interface UserMatch {

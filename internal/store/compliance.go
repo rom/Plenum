@@ -300,7 +300,14 @@ func (s *Store) purgeWhere(ctx context.Context, cutoff int64, cond func(col stri
 		n, _ := res.RowsAffected()
 		total += n
 	}
-	return total, nil
+	// Frozen result snapshots built from answers older than the cutoff
+	// are copies of purged data: erase them too.
+	res, err := s.exec(ctx, eraseSnapshotsSQL+` AND data_since>0 AND data_since<? AND `+c, append([]any{"", s.ms(), cutoff}, args...)...)
+	if err != nil {
+		return total, err
+	}
+	n, _ := res.RowsAffected()
+	return total + n, nil
 }
 
 // ---- trash ----
