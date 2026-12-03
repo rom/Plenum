@@ -180,7 +180,9 @@ func openStore(ctx context.Context, cfg *config.Config) (*store.Store, error) {
 		}
 	}
 	return store.Open(ctx, cfg.Database.Driver, cfg.Database.DSN, store.Options{
-		MaxOpenConns: cfg.Database.MaxOpenConns, MaxIdleConns: cfg.Database.MaxIdleConns, ConnMaxLifetime: cfg.Database.ConnMaxLifetime})
+		MaxOpenConns: cfg.Database.MaxOpenConns, MaxIdleConns: cfg.Database.MaxIdleConns, ConnMaxLifetime: cfg.Database.ConnMaxLifetime,
+		// Durable receipts promise that a "saved" answer survives a crash.
+		SyncFull: cfg.Live.Durability != "fast"})
 }
 
 // sqliteDir returns the directory of a SQLite DSN ("file:data/x.db?...").
@@ -326,6 +328,7 @@ func Build(ctx context.Context, cfg *config.Config, version string, logOut io.Wr
 		PersistInterval: cfg.Live.PersistInterval, IdleUnloadAfter: cfg.Live.IdleUnloadAfter,
 		MaxParticipants: cfg.Live.MaxParticipants, MaxOpenTextPerSlide: cfg.Live.MaxOpenTextPerSlide,
 		MaxQuestionsPerSession: cfg.Live.MaxQuestionsPerSession, ProfanityMode: moderation.Mode(cfg.Moderation.ProfanityFilter),
+		Durability: live.Durability(cfg.Live.Durability), CommitDelay: commitDelay(cfg.Live.CommitDelay), CommitTimeout: cfg.Live.CommitTimeout,
 		Cluster: cl,
 	}, st, filter, log)
 	srv := server.New(server.Deps{Config: cfg, Store: st, Live: lm, Log: log, Secret: secret, Web: web.FS(), Templates: tpls, Version: version,
@@ -655,4 +658,13 @@ func cmdHealthcheck(args []string, stdout, stderr io.Writer) error {
 	}
 	fmt.Fprintln(stdout, "ok")
 	return nil
+}
+
+// commitDelay maps live.commit_delay to live.Config, where 0 means the
+// default: a configured 0 is "commit at once".
+func commitDelay(d time.Duration) time.Duration {
+	if d == 0 {
+		return -1
+	}
+	return d
 }

@@ -28,6 +28,10 @@
     }
     changed();
   }
+  function setDurable(on: boolean) {
+    settings.durable_answers = on || undefined;
+    changed();
+  }
   function setDomains() {
     settings.access_domains = splitList(domainsText, true);
     changed();
@@ -55,6 +59,12 @@
     </label>
     <p class="muted small" id="access-groups-hint">{t('editor.access.groupsHint')}</p>
   {/if}
+  <!-- Durable answer receipts (binding votes); exam mode always has them. -->
+  <label class="check">
+    <input type="checkbox" checked={sso || !!settings.durable_answers} disabled={sso} aria-describedby="durable-hint" onchange={(e) => setDurable(e.currentTarget.checked)} />
+    {t('editor.durable')}
+  </label>
+  <p class="muted small" id="durable-hint">{sso ? t('editor.durableExam') : t('editor.durableHint')}</p>
 </fieldset>
 
 <style>

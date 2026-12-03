@@ -60,6 +60,10 @@ See [MVP.md](MVP.md).
 * ~~Helm chart. Kubernetes manifests with seccomp and AppArmor annotations matching the in-process sandbox.~~ **Done:** `deploy/helm/plenum` and `deploy/kubernetes` (kustomize base and 3-replica overlay), with a seccomp allow-list generated from the systemd unit and a container AppArmor profile; see [KUBERNETES.md](KUBERNETES.md).
 * Published load test baselines: 50 000 concurrent participants across nodes.
 
+## v0.7 — Trustworthy answers
+
+* ~~Durable answer receipts: "your answer is saved" only after the database commit, exactly-once resends, group commit, `live.durability: durable|fast`, crash tests with SIGKILL.~~ **Done:** see [ARCHITECTURE.md](ARCHITECTURE.md#batched-persistence-and-durable-receipts) and [CONFIG.md](CONFIG.md#live).
+
 ## v1.0 — Platform
 
 * **Multi-tenancy:** tenant isolation, a **custom domain per tenant** with automatic TLS, and branding per tenant.

@@ -103,7 +103,8 @@ Every response carries an `X-Request-Id` header. Use it to find the request in t
 * Keys are scoped to the participant: the same key from another participant is a different action.
 * A malformed key, or more than one `Idempotency-Key` header, is refused with `400 invalid` (`field: "Idempotency-Key"`). It is never silently ignored.
 * Failed requests are not remembered, so a retry after `busy`, `locked` and so on is evaluated again.
-* Each session remembers its most recent keys (4096 by default, oldest forgotten first), so memory stays bounded. Word-cloud and open-text entries and Q&A questions created with a key also get an id **derived from the key** (SHA-256 of presentation, participant and key). The server therefore still recognises their retries after the key has left memory, or after a restart.
+* Answer keys are stored in the database together with the answer, in the same transaction. The server keeps each participant's 16 most recent answer keys in memory and reads them back after a restart, so a resent answer is recognised even after a crash. A resent answer whose write failed (`503 not_saved`) is written again; see [Answer receipts](#answer-receipts).
+* For questions, each session remembers its most recent keys (4096 by default, oldest forgotten first), so memory stays bounded. Word-cloud and open-text entries and Q&A questions created with a key also get an id **derived from the key** (SHA-256 of presentation, participant and key). The server therefore still recognises their retries after the key has left memory, or after a restart.
 * Without the header the endpoints behave as before. A reused key with a different body returns the original result.
 * `nickname` and question votes set a value, so they are idempotent without a key.
 
@@ -159,9 +160,12 @@ The defaults are listed in [CONFIG.md](CONFIG.md#rate_limit).
   "frames": ["none", "rounded", "card", "polaroid", "neon", "glass"], "layouts": ["classic", "split", "focus", "minimal"],
   "languages": ["en", "sv", "nb", "da", "fi"],
   "slide_types": ["multiple_choice", "word_cloud", "open_text", "scale", "ranking", "points", "number", "matrix", "pin", "form", "quiz", "leaderboard", "qa", "content"],
-  "data_region": "EU", "mail": true, "password_reset": true
+  "data_region": "EU", "mail": true, "password_reset": true,
+  "answer_durability": "durable"
 }
 ```
+
+`answer_durability` is the server's default receipt mode (`durable` or `fast`).
 
 `oidc` is the SSO button label, or `""` when OIDC is disabled. `mail` tells whether e-mail is configured (invitations, share notifications); `password_reset` whether "Forgot password?" is available (mail configured and password login on).
 
@@ -234,7 +238,7 @@ The current `ParticipantFrame`, as a REST fallback for clients that cannot keep 
 
 ### `GET /api/v1/live/{code}/me`
 
-The participant's own data (`MyAnswers`), used to restore "your vote is registered" after a reconnect:
+The participant's own data (`MyAnswers`), used to restore the answer receipts ("saved" or "sent") after a reconnect:
 
 ```json
 { "nickname": "Brave Otter",
@@ -251,6 +255,11 @@ Two optional fields:
 * `path` (audience pace only): the slide ids this participant's skip logic leads through, in order, computed by the server from their answers. See [Skip logic](#skip-logic-branching).
 * `team` (team play only): the id of the participant's team.
 
+And two about receipts:
+
+* `durability`: `durable` or `fast`, the receipt mode of this presentation.
+* `unsaved`: slide ids whose current-round answer the server has accepted but not yet saved (durable mode only; omitted when empty).
+
 ### `POST /api/v1/live/{code}/respond`
 
 ```json
@@ -260,8 +269,11 @@ Two optional fields:
 Which `answer` field to send depends on the slide type (see [Answer](#answer)). Response `200` (`Receipt`):
 
 ```json
-{ "slide_id": "dgawh7mft647vr5i", "round": 0, "remaining": 2, "pending": false }
+{ "slide_id": "dgawh7mft647vr5i", "round": 0, "remaining": 2, "pending": false, "durability": "durable", "saved": true }
 ```
+
+* `saved: true`: the answer is stored in the database (see [Answer receipts](#answer-receipts)).
+* `durability`: the receipt mode for this presentation, `durable` or `fast`.
 
 * `remaining`: how many more word-cloud or open-text entries this participant may submit.
 * `pending: true`: text moderation is on, so the entry waits for approval before it appears.
@@ -278,6 +290,20 @@ Semantics:
 * With team play on, a participant without a team who answers a quiz question is put into the smallest team.
 * Errors: `closed`, `not_current`, `locked`, `time_up`, `already_answered`, `limit`, `rejected`, `not_on_path`, `invalid`, `busy`, `rejoin`.
 * Send an [`Idempotency-Key`](#idempotency-keys) so that a resent answer is counted once.
+
+#### Answer receipts
+
+The server's receipt mode is `live.durability` ([CONFIG.md](CONFIG.md#live)). Presentations in exam mode (`participant_access: sso`) or with `settings.durable_answers: true` always use `durable`.
+
+| Status | Body | Meaning | What a client should do |
+|---|---|---|---|
+| `200` | receipt, `saved: true` | Durable mode: the answer is committed to the database | Done; forget the answer |
+| `202` | receipt, `saved: false` | Durable mode: the answer counts, but the write did not commit within `live.commit_timeout` | Keep it; resend with the same key later (it then waits for the same write) |
+| `200` | receipt, `durability: "fast"`, `saved: false` | Fast mode: the server has the answer in memory; a crash can still lose it | Done (the receipt never claims more) |
+| `503` | `not_saved`, `Retry-After` | The database write failed; the answer is not saved | Resend with the same key; it is written again |
+| `409` | `superseded` | A resent answer whose write had failed was replaced by a newer answer from the same participant | Done; the newer answer counts |
+
+Errors that are not about saving (`closed`, `locked` and so on) are as above.
 
 ### `POST /api/v1/live/{code}/nickname`
 
@@ -1121,6 +1147,7 @@ Also `revision` (bumped by every save) and `collab` (per-part change stamps); se
 | `projector_mode` | bool | big screen uses the high-contrast projector variant of the theme |
 | `projector_scale` | int | big screen text size in percent, 80–160, default 100 |
 | `ai_opt_out` | bool | never send this presentation's answers to the AI assistant (the AI endpoints return the built-in result with reason `opted_out`) |
+| `durable_answers` | bool | Binding vote: receipts say *saved* only after the database commit, even when the server runs `live.durability: fast`. Always on in exam mode |
 | `participant_access` | string | `open` (default, stored as empty) or `sso` (exam mode: participants sign in, see [USAGE.md](USAGE.md#exam-mode-participant-sign-in)) |
 | `access_domains` | []string | `sso` only: allowed e-mail domains, ≤ 20, lower-cased; cleared for `open` |
 | `access_groups` | []string | `sso` only: allowed IdP group claim values, ≤ 20 of ≤ 200 characters; cleared for `open` |

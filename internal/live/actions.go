@@ -82,6 +82,11 @@ type Receipt struct {
 	// Next is the slide the server sends the participant to after this
 	// answer in a self-paced survey (model.EndSurvey at the end).
 	Next string `json:"next,omitempty"`
+	// Durability is the receipt mode ("durable" or "fast", see durable.go).
+	Durability string `json:"durability,omitempty"`
+	// Saved is set once the answer is committed to the database (durable
+	// mode only; the answer handler sets it after waiting).
+	Saved bool `json:"saved"`
 }
 
 // Respond records an answer from participant pid.
@@ -90,45 +95,46 @@ func (s *Session) Respond(pid, slideID string, raw model.Answer) (*Receipt, erro
 	return rc, err
 }
 
-// respond records an answer. A non-empty key derives stable entry ids.
-// Caller holds s.mu.
-func (s *Session) respond(pid, slideID string, raw model.Answer, key string) (*Receipt, error) {
+// respond records an answer. A non-empty key derives stable entry ids and
+// is written with the answer. Caller holds s.mu.
+func (s *Session) respond(pid, slideID string, raw model.Answer, key string) (*Receipt, answerWrite, error) {
+	var w answerWrite
 	if _, ok := s.participants[pid]; !ok {
-		return nil, ErrNotParticipant
+		return nil, w, ErrNotParticipant
 	}
 	if !s.state.Active {
-		return nil, ErrClosed
+		return nil, w, ErrClosed
 	}
 	sl, _ := s.pres.SlideByID(slideID)
 	if sl == nil || !sl.Type.Interactive() {
-		return nil, ErrNotCurrent
+		return nil, w, ErrNotCurrent
 	}
 	audiencePace := s.pres.Settings.Pace == "audience" && sl.Type != model.Quiz
 	if audiencePace && sl.Hidden {
-		return nil, ErrNotCurrent
+		return nil, w, ErrNotCurrent
 	}
 	if !audiencePace {
 		s.autoExpire()
 		if cur := s.current(); cur == nil || cur.ID != slideID {
-			return nil, ErrNotCurrent
+			return nil, w, ErrNotCurrent
 		}
 		if s.state.Locked {
-			return nil, ErrLocked
+			return nil, w, ErrLocked
 		}
 	} else if err := s.checkPath(pid, sl.ID); err != nil {
-		return nil, err
+		return nil, w, err
 	}
 	if (sl.Type == model.Number || sl.Type == model.Slider) && s.revealedFor(sl) {
 		// Once the correct value is shown, guesses are closed.
-		return nil, ErrLocked
+		return nil, w, ErrLocked
 	}
 	ans, err := model.NormalizeAnswer(sl, raw)
 	if err != nil {
-		return nil, err
+		return nil, w, err
 	}
 	if sl.Type == model.Form {
 		if err := s.filterForm(sl, &ans); err != nil {
-			return nil, err
+			return nil, w, err
 		}
 	}
 	now := s.m.now().UnixMilli()
@@ -145,10 +151,10 @@ func (s *Session) respond(pid, slideID string, raw model.Answer, key string) (*R
 		}
 		used := d.perPart[pid]
 		if used+len(bodies) > sl.MaxEntries {
-			return nil, ErrLimit
+			return nil, w, ErrLimit
 		}
 		if len(d.entries)+len(bodies) > s.m.cfg.MaxOpenTextPerSlide {
-			return nil, ErrLimit
+			return nil, w, ErrLimit
 		}
 		mode := s.filterMode()
 		entries := make([]*store.Entry, 0, len(bodies))
@@ -160,7 +166,7 @@ func (s *Session) respond(pid, slideID string, raw model.Answer, key string) (*R
 			}
 			out, rejected, modified := s.m.filter.Apply(mode, b)
 			if rejected {
-				return nil, ErrRejected
+				return nil, w, ErrRejected
 			}
 			if modified && sl.Type == model.WordCloud {
 				// A masked word is meaningless in a cloud: keep it for the
@@ -170,10 +176,13 @@ func (s *Session) respond(pid, slideID string, raw model.Answer, key string) (*R
 			entries = append(entries, &store.Entry{ID: s.entryID(pid, key, i), PresentationID: s.pres.ID, SlideID: sl.ID,
 				Round: d.round, ParticipantID: pid, Body: out, Status: status, CreatedAt: now})
 		}
-		for _, e := range entries {
-			if !s.m.w.enqueue(store.PutEntry{E: *e}) {
-				return nil, ErrBusy
-			}
+		ops := make([]store.Op, len(entries))
+		for i, e := range entries {
+			ops[i] = store.PutEntry{E: *e}
+		}
+		var ok bool
+		if w.op, w.c, ok = s.enqueueAnswer(pid, key, sl.ID, d.round, now, ops...); !ok {
+			return nil, w, ErrBusy
 		}
 		for _, e := range entries {
 			d.addEntry(e)
@@ -184,31 +193,33 @@ func (s *Session) respond(pid, slideID string, raw model.Answer, key string) (*R
 		score := 0
 		if sl.Type == model.Quiz {
 			if _, done := d.responses[pid]; done {
-				return nil, ErrAlreadyAnswered
+				return nil, w, ErrAlreadyAnswered
 			}
 			if s.state.QuizSlide != sl.ID || s.state.Revealed {
-				return nil, ErrTimeUp
+				return nil, w, ErrTimeUp
 			}
 			elapsed := now - s.state.QuizStart
 			if elapsed > int64(sl.TimeLimit)*1000+quizGraceMS {
-				return nil, ErrTimeUp
+				return nil, w, ErrTimeUp
 			}
 			score = quizScore(sl, ans.Choices, elapsed)
 			s.ensureTeam(pid)
 		}
 		r := &store.Response{PresentationID: s.pres.ID, SlideID: sl.ID, Round: d.round, ParticipantID: pid,
 			Answer: ans, Score: score, CreatedAt: now}
-		if !s.m.w.enqueue(store.PutResponse{R: *r}) {
-			return nil, ErrBusy
+		var ok bool
+		if w.op, w.c, ok = s.enqueueAnswer(pid, key, sl.ID, d.round, now, store.PutResponse{R: *r}); !ok {
+			return nil, w, ErrBusy
 		}
 		d.responses[pid] = r
+		w.resp = r
 	}
 	if audiencePace {
 		rc.Next = s.nextAfter(pid, sl.ID)
 	}
 	s.m.responses.Add(1)
 	s.touch(false)
-	return rc, nil
+	return rc, w, nil
 }
 
 // MyAnswers returns pid's answers in the current rounds, keyed by slide id,
@@ -224,6 +235,10 @@ type MyAnswers struct {
 	Path []string `json:"path,omitempty"`
 	// Team is the id of the participant's quiz team.
 	Team string `json:"team,omitempty"`
+	// Durability is the session's receipt mode; Unsaved lists slides whose
+	// latest answer is accepted but not yet known to be committed.
+	Durability Durability `json:"durability"`
+	Unsaved    []string   `json:"unsaved,omitempty"`
 }
 
 // Mine returns the participant's own data.
@@ -256,6 +271,10 @@ func (s *Session) Mine(pid string) (*MyAnswers, error) {
 		out.Path = s.path(pid)
 	}
 	out.Team = s.teamOf(pid)
+	out.Durability = s.durability()
+	if out.Durability == DurabilityDurable {
+		out.Unsaved = s.unsaved(pid)
+	}
 	return out, nil
 }
 

@@ -180,6 +180,10 @@ type Settings struct {
 	// AIOptOut keeps this presentation's answers away from AI features
 	// even when the server has AI enabled.
 	AIOptOut bool `json:"ai_opt_out,omitempty" yaml:"ai_opt_out,omitempty"`
+	// DurableAnswers makes every answer receipt wait until the answer is
+	// stored in the database, whatever live.durability says (binding
+	// votes). Exam mode (ParticipantAccess "sso") implies it.
+	DurableAnswers bool `json:"durable_answers,omitempty" yaml:"durable_answers,omitempty"`
 	// ParticipantAccess is "open" (default, stored as "") or "sso" (exam
 	// mode, see access.go) with optional allowed domains and IdP groups.
 	ParticipantAccess string   `json:"participant_access,omitempty" yaml:"participant_access,omitempty"`

@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"fmt"
 
 	"github.com/rom/plenum/internal/model"
 )
@@ -161,16 +160,16 @@ func (s *Store) Apply(ctx context.Context, ops []Op) error {
 	if err := s.applyTx(ctx, ops); err == nil {
 		return nil
 	}
-	failed := 0
+	var failed []int
 	var last error
-	for _, op := range ops {
+	for i, op := range ops {
 		if err := s.applyTx(ctx, []Op{op}); err != nil {
-			failed++
+			failed = append(failed, i)
 			last = err
 		}
 	}
-	if failed > 0 {
-		return fmt.Errorf("store: %d of %d writes failed: %w", failed, len(ops), last)
+	if len(failed) > 0 {
+		return &ApplyError{Failed: failed, Total: len(ops), Err: last}
 	}
 	return nil
 }
@@ -196,6 +195,8 @@ type Results struct {
 	Participants []Participant
 	Questions    []Question
 	Votes        []QAVote
+	// Keys are the idempotency keys of stored answers (answer_keys).
+	Keys []AnswerKey
 }
 
 // LoadResults loads all participant data of a presentation.
@@ -285,7 +286,13 @@ func (s *Store) LoadResults(ctx context.Context, pid string) (*Results, error) {
 		}
 		r.Votes = append(r.Votes, v)
 	}
-	return r, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if r.Keys, err = s.loadAnswerKeys(ctx, pid); err != nil {
+		return nil, err
+	}
+	return r, nil
 }
 
 // PurgeBefore deletes participant data created before cutoff (Unix ms) and
@@ -294,6 +301,7 @@ func (s *Store) PurgeBefore(ctx context.Context, cutoff int64) (int64, error) {
 	var total int64
 	stmts := []string{
 		`DELETE FROM responses WHERE created_at<?`,
+		`DELETE FROM answer_keys WHERE created_at<?`,
 		`DELETE FROM text_entries WHERE created_at<?`,
 		`DELETE FROM qa_votes WHERE question_id IN (SELECT id FROM qa_questions WHERE created_at<?)`,
 		`DELETE FROM qa_questions WHERE created_at<?`,
@@ -305,7 +313,7 @@ func (s *Store) PurgeBefore(ctx context.Context, cutoff int64) (int64, error) {
 	if s.d.name == "mysql" {
 		// MySQL cannot delete from a table using a subquery on a table it
 		// joins with in some versions; use a multi-table delete instead.
-		stmts[2] = `DELETE v FROM qa_votes v JOIN qa_questions q ON q.id=v.question_id WHERE q.created_at<?`
+		stmts[3] = `DELETE v FROM qa_votes v JOIN qa_questions q ON q.id=v.question_id WHERE q.created_at<?`
 	}
 	for _, q := range stmts {
 		res, err := s.exec(ctx, q, cutoff)
