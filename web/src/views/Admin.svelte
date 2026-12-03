@@ -14,7 +14,8 @@
   let actionFilter = $state('');
   let overview = $state<Record<string, any> | null>(null);
   let adding = $state(false);
-  let form = $state({ email: '', name: '', role: 'presenter', password: '' });
+  let form = $state({ email: '', name: '', role: 'presenter', password: '', invite: false });
+  const canInvite = $derived(!!app.info?.mail && app.info?.local_login !== false);
   let formError = $state('');
   const roles = ['admin', 'presenter', 'analyst'];
 
@@ -42,9 +43,11 @@
     e.preventDefault();
     formError = '';
     try {
-      await api.post('/api/v1/admin/users', form);
+      const body = form.invite ? { email: form.email, name: form.name, role: form.role, invite: true, language: lang() } : { email: form.email, name: form.name, role: form.role, password: form.password };
+      await api.post('/api/v1/admin/users', body);
+      if (form.invite) toast(t('admin.inviteSent', { email: form.email }));
       adding = false;
-      form = { email: '', name: '', role: 'presenter', password: '' };
+      form = { email: '', name: '', role: 'presenter', password: '', invite: false };
       loadUsers();
     } catch (err) {
       formError = errorText(err, t('common.error'));
@@ -63,6 +66,14 @@
     if (!confirm(t('common.confirm'))) return;
     await api.post('/api/v1/admin/users/' + u.id + '/reset-mfa').catch((err) => toast(errorText(err, t('common.error')), 'error'));
     loadUsers();
+  }
+  async function invite(u: User) {
+    try {
+      await api.post('/api/v1/admin/users/' + u.id + '/invite', { language: lang() });
+      toast(t('admin.inviteSent', { email: u.email }));
+    } catch (err) {
+      toast(errorText(err, t('common.error')), 'error');
+    }
   }
   async function remove(u: User) {
     if (!confirm(t('admin.confirmDeleteUser', { email: u.email }))) return;
@@ -112,6 +123,7 @@
                   {#if u.id !== app.me?.user.id}
                     <button class="btn sm" onclick={() => update(u, { disabled: !u.disabled })}>{u.disabled ? t('admin.enable') : t('admin.disable')}</button>
                     {#if u.mfa_enabled}<button class="btn sm" onclick={() => resetMFA(u)}>{t('admin.resetMfa')}</button>{/if}
+                    {#if canInvite && !u.disabled && !u.oidc_subject}<button class="btn sm" onclick={() => invite(u)}><Icon name="mail" size={16} />{t('admin.resendInvite')}</button>{/if}
                     <button class="btn sm ghost icon" aria-label="{t('common.delete')} {u.email}" onclick={() => remove(u)}><Icon name="trash" size={16} /></button>
                   {/if}
                 </td>
@@ -193,7 +205,8 @@
     <label class="field"><span>{t('login.email')}</span><input type="email" bind:value={form.email} required /></label>
     <label class="field"><span>{t('admin.name')}</span><input bind:value={form.name} /></label>
     <label class="field"><span>{t('admin.role')}</span><select bind:value={form.role}>{#each roles as r (r)}<option value={r}>{t('admin.role.' + r)}</option>{/each}</select></label>
-    <label class="field"><span>{t('admin.initialPassword')}</span><input type="password" bind:value={form.password} autocomplete="new-password" /></label>
+    {#if canInvite}<label class="check"><input type="checkbox" bind:checked={form.invite} />{t('admin.invite')}</label>{/if}
+    {#if !form.invite}<label class="field"><span>{t('admin.initialPassword')}</span><input type="password" bind:value={form.password} autocomplete="new-password" /></label>{/if}
     {#if formError}<p class="error-text" role="alert">{formError}</p>{/if}
   </form>
   {#snippet footer()}

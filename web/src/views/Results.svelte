@@ -1,12 +1,13 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { api } from '../lib/api';
-  import type { Presentation, QuestionView, Results as R, Slide } from '../lib/types';
+  import type { PresPermissions, Presentation, QuestionView, Results as R, Slide } from '../lib/types';
   import { errorText, navigate, toast } from '../state/app.svelte';
   import { t, lang } from '../state/i18n.svelte';
   import { isInteractive, typeIcon } from '../lib/slides';
   import Shell from '../components/Shell.svelte';
   import ResultsView from '../components/ResultsView.svelte';
+  import DataChartView from '../components/DataChartView.svelte';
   import QAList from '../components/QAList.svelte';
   import Icon from '../components/Icon.svelte';
   import TextThemes from '../components/TextThemes.svelte';
@@ -27,6 +28,9 @@
     }
   }
   load();
+  // Only people who may delete the presentation may erase its results.
+  let canErase = $state(false);
+  api.get<PresPermissions>(`/api/v1/presentations/${id}/permissions`).then((p) => (canErase = p.actions.delete)).catch(() => {});
 
   async function erase() {
     if (!confirm(t('results.eraseConfirm'))) return;
@@ -107,6 +111,17 @@
               <p class="muted">{t('results.none')}</p>
             {/if}
           </li>
+        {:else if s.slide.type === 'content' && s.slide.data_chart}
+          <li class="card">
+            <header>
+              <span class="n">{i + 1}</span>
+              <Icon name="bars" />
+              <h2>{s.slide.title || s.slide.data_chart.title || t('results.chart')}</h2>
+              <span class="spacer"></span>
+              <span class="pill">{t('results.chart')}</span>
+            </header>
+            <div class="chart"><DataChartView chart={s.slide.data_chart} lang={p.settings.language || lang()} /></div>
+          </li>
         {/if}
       {/each}
     </ol>
@@ -116,9 +131,11 @@
         <QAList questions={data.questions} />
       </section>
     {/if}
-    <div class="danger-zone">
-      <button class="btn danger" onclick={erase}><Icon name="trash" size={18} />{t('results.erase')}</button>
-    </div>
+    {#if canErase}
+      <div class="danger-zone">
+        <button class="btn danger" onclick={erase}><Icon name="trash" size={18} />{t('results.erase')}</button>
+      </div>
+    {/if}
   {/if}
 </Shell>
 
@@ -139,6 +156,7 @@
   .merged { margin-top: 0.75rem; }
   .merged summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 700; }
   .merged ul { margin: 0.25rem 0 0; padding-left: 1.2rem; }
+  .chart { height: 360px; display: flex; }
   .qa { margin-top: 1rem; }
   .qa h2 { display: flex; gap: 0.4rem; align-items: center; font-size: 1.15rem; }
   .danger-zone { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--border); }

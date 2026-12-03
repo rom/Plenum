@@ -112,6 +112,17 @@ The deployment directory provides defence outside the process (paths as created 
 * **Policy:** `auth.require_mfa_roles` forces enrolment. Users in those roles cannot disable MFA. Admins can reset another user's MFA (audited).
 * **OIDC:** when `trust_mfa_claim` is set, an IdP `amr` claim (`mfa`, `otp`, `hwk`, …) satisfies the MFA requirement.
 
+### Forgotten passwords and invitations
+
+* **Availability:** only when `mail.host` is configured and password login is on. Otherwise the endpoint answers `404 disabled` and the login page shows no link.
+* **Tokens:** a link carries `selector.verifier` (96 + 256 random bits). The database stores the selector and a SHA-256 hash of the verifier; the verifier is compared in constant time. A database leak yields no usable links, and neither tokens nor hashes are logged or audited.
+* **Lifetime and use:** reset links expire after `auth.password_reset_ttl` (30–60 minutes), invitations after `auth.invite_ttl`. A link works exactly once: consumption is a single conditional `UPDATE … WHERE used_at=0 AND expires_at>now`, so concurrent requests cannot both succeed. A new link replaces older ones of the same kind, and setting the password (by link, by the user or by an admin) or disabling the account invalidates every outstanding link. Used and expired links are purged by the maintenance job.
+* **Effect:** a successful reset sets the password, clears the lockout counter and revokes **all** of the user's sessions. MFA is not bypassed: the next sign-in still asks for the second factor. A password that fails the policy does not consume the link.
+* **No enumeration:** the request answers `202` immediately and identically for every well-formed address; the lookup, token and e-mail happen in a bounded background job, so response content and timing are independent of whether the account exists. Only enabled accounts that can sign in with a password get e-mail (not SSO-only accounts).
+* **Abuse limits:** per IP (`rate_limit.login_per_minute_per_ip`, shared by the request and the reset endpoints) and per address (3 e-mails per 15 minutes, always on, silently: the answer stays `202`). Both endpoints require a same-origin request like login.
+* **Link handling:** the token is in the URL fragment (`/reset-password#token=…`), which browsers never send to the server or in `Referer`; the page removes it from the address bar on load.
+* **E-mail transport:** STARTTLS is mandatory in `starttls` mode (no downgrade), certificates are verified, credentials are never sent unencrypted to a remote host, header fields are checked for line breaks, and messages contain no tracking pixels or remote content. Delivery happens in the background with bounded concurrency; failures are logged with the recipient's domain only.
+
 ### OIDC
 
 * Authorization code flow with **PKCE S256**, a **nonce**, and a random **state**. The state, nonce, PKCE verifier and a 10-minute expiry are kept in an HMAC-signed, `HttpOnly`, `SameSite=Lax` cookie scoped to `/api/v1/auth/oidc`. The server stores no state, and the cookie is deleted on callback.
@@ -144,8 +155,27 @@ Permissions are defined in `internal/auth/rbac.go`:
 
 * `CanOnPresentation` grants an action when the role has the `.any` permission, or when the user owns the presentation and the role has the `.own` permission.
 * Access to someone else's presentation returns `404`, not `403`, so presentation IDs cannot be enumerated.
+* Dashboard folders are strictly personal, for every role: another user's folder answers `404`, and filing into a foreign folder is refused like an unknown one. Filing needs read access to the presentation; tags need write access. Tag listings only cover presentations the caller may list.
 * Route-level permission denials are audited as `access.denied`.
 * Admin safety rules: you cannot demote, disable or delete yourself, and the last enabled admin cannot be removed.
+
+## Sharing presentations
+
+A presentation can be shared with individual colleagues (accounts on the same instance) as **viewer** (read it, see and export results, duplicate it into their own presentations), **editor** (viewer + edit and present) or **co-owner** (editor + share with others, delete the presentation, erase its results). Grants live in the `presentation_access` table.
+
+* **One central decision.** Every presentation route loads the presentation through `loadPres`, which builds an `auth.Subject` (global role, caller, owner, share role) and asks `auth.Allowed(subject, action)`. No handler compares owner IDs itself. The actions are `read`, `write`, `present`, `results`, `delete` and `share`; `delete` and `share` map to the `presentation.write.*` permissions for owners and admins.
+* **Roles cap grants.** A grant never gives more than the grantee's global role allows on their own presentations: an analyst can only be a viewer (the API refuses higher grants with `422`, and a higher grant inserted by other means is still capped). Removing someone's role therefore also limits what shared presentations let them do.
+* **Who manages access.** The owner, co-owners and admins (`presentation.write.any`). Anyone may remove their own grant. Owners cannot be added to their own access list, and you cannot change your own grant.
+* **No existence leaks.** Callers who may not perform an action get `404`, exactly as for presentations that do not exist. An exhaustive test (`TestAuthz_PresentationRoutesMatrix`) checks every presentation route against owner, admin, analyst, an unrelated presenter, the three share roles and an over-granted analyst.
+* **Lifecycle.** Deleting a presentation deletes its grants; deleting a user deletes their grants. Disabled accounts cannot sign in, so their grants are inert, and they are shown as disabled in the share dialog.
+* **Account enumeration.** To share, presenters must be able to find colleagues, which unavoidably reveals that an address has an account. Plenum keeps that to what sharing needs:
+  * only roles that can share (`presentation.write.own`) can search; analysts and participants cannot;
+  * the search needs at least 3 characters and returns at most 8 enabled accounts, never the caller, with only ID, e-mail and name (no role, status or login times);
+  * `sharing.user_search: exact` turns suggestions off, so only someone who already knows a full address can confirm it exists;
+  * searches and share attempts share a per-user rate limit (60/minute, burst 30), so bulk harvesting is slow and visible in the audit log (`share.*`);
+  * an unknown address and a disabled account give the same `404 no_user`.
+
+  Operators who consider the staff directory sensitive should use `exact`.
 
 ## Sessions, CSRF and headers
 
@@ -223,9 +253,10 @@ Audit events are written to `audit_log` (append-only for the application) and mi
 
 | Area | Actions |
 |---|---|
-| Authentication | `auth.login` (success/failure, method password/oidc), `auth.logout`, `auth.lockout`, `auth.mfa`, `auth.mfa_setup`, `auth.mfa_enable`, `auth.mfa_disable`, `auth.password_change` |
+| Authentication | `auth.login` (success/failure, method password/oidc), `auth.logout`, `auth.lockout`, `auth.mfa`, `auth.mfa_setup`, `auth.mfa_enable`, `auth.mfa_disable`, `auth.password_change`, `auth.password_forgot` (outcome `success`, `unknown_account`, `ignored` for disabled/SSO-only accounts, `rate_limited`), `auth.password_reset` (success/failure), `auth.invite_accept` |
 | Access control | `access.denied` |
-| Users | `user.create`, `user.update` (before/after role and disabled state, password reset flag), `user.delete`, `user.mfa_reset` |
+| Users | `user.create` (with `invite` flag), `user.update` (before/after role and disabled state, password reset flag), `user.delete`, `user.mfa_reset`, `user.invite` |
+| Sharing | `share.grant`, `share.update` (user, e-mail, new role, role before), `share.revoke` (user, role, `self` when someone left on their own) |
 | Presentations | `presentation.create`, `.update`, `.delete`, `.duplicate`, `.import` |
 | Results | `results.export` (format), `results.erase` |
 | Live | `live.start`, `live.stop`, `live.reset`, `live.reset_all`, `live.entry_status`, `live.question_status`, `live.question_delete`, `live.hide_word`, `live.show_word` |
@@ -237,7 +268,7 @@ Audit entries are kept for `privacy.audit_retention_days` (default 365). Admins 
 ## Secrets
 
 * **`auth.secret_key`:** signs participant tokens and the OIDC state, with purpose-separated derived keys. Supply it via `secret_key_file` or `${ENV}`; otherwise a random key is generated in `data_dir/secret.key` with mode 0600, created with `O_EXCL`.
-* **Other secrets:** the database DSN, OIDC client secret, bootstrap password and metrics token all support `*_file`, which fits systemd `LoadCredential=` and container secrets.
+* **Other secrets:** the database DSN, OIDC client secret, bootstrap password, metrics token and SMTP password all support `*_file`, which fits systemd `LoadCredential=` and container secrets.
 * **Redaction:** `plenum config print` and the admin overview redact secrets. Request logs contain only the path, never query strings (which may carry participant tokens), bodies or cookies.
 
 ## Privacy and GDPR

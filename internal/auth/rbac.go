@@ -60,29 +60,14 @@ const (
 	ActWrite
 	ActPresent
 	ActResults
+	ActDelete // delete the presentation or erase its results
+	ActShare  // manage who it is shared with
 )
 
 // CanOnPresentation decides access for a user with role and id to a
-// presentation owned by ownerID.
+// presentation owned by ownerID that is not shared with them. See Allowed.
 func CanOnPresentation(role, userID, ownerID string, a Action) bool {
-	own := userID != "" && userID == ownerID
-	var ownP, anyP Permission
-	switch a {
-	case ActRead:
-		ownP, anyP = PermPresentationReadOwn, PermPresentationReadAny
-	case ActWrite:
-		ownP, anyP = PermPresentationWriteOwn, PermPresentationWriteAny
-	case ActPresent:
-		ownP, anyP = PermPresentOwn, PermPresentAny
-	case ActResults:
-		ownP, anyP = PermResultsOwn, PermResultsAny
-	default:
-		return false
-	}
-	if Can(role, anyP) {
-		return true
-	}
-	return own && Can(role, ownP)
+	return Allowed(Subject{Role: role, UserID: userID, OwnerID: ownerID}, a)
 }
 
 // Permissions lists the permissions of a role (for the UI).

@@ -67,6 +67,10 @@ auth:
     email: ""
     password: ""
     password_file: ""
+  # Lifetime of "Forgot password?" links (30m-1h) and of invitation links
+  # (1h-720h). Both need mail.host. Every link works once.
+  password_reset_ttl: 30m
+  invite_ttl: 72h
   oidc:
     enabled: false
     # Button label on the login page.
@@ -182,3 +186,24 @@ metrics:
   # Require "Authorization: Bearer <token>" (recommended when exposed).
   token: ""
   token_file: ""
+
+mail:
+  # SMTP server for password reset, invitations and share notifications.
+  # Empty host: no e-mail is sent and those features are switched off.
+  host: ""
+  port: 587
+  username: ""
+  password: ""
+  password_file: ""
+  from: ""             # e.g. "Plenum <plenum@example.se>"
+  # starttls (required, never downgraded) | tls (implicit, port 465) |
+  # none (local relay only)
+  security: starttls
+  timeout: 15s
+
+sharing:
+  # Colleague picker in the share dialog: prefix (suggest from 3 typed
+  # characters) | exact (only a complete e-mail address finds someone).
+  user_search: prefix
+  # Offer to e-mail people when something is shared with them.
+  notify: true

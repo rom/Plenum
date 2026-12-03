@@ -2,14 +2,14 @@
   import { api, ApiError } from '../lib/api';
   import type { Me } from '../lib/types';
   import { app, loadMe, navigate, uiTheme } from '../state/app.svelte';
-  import { t } from '../state/i18n.svelte';
+  import { t, lang } from '../state/i18n.svelte';
   import Icon from '../components/Icon.svelte';
 
   const params = new URLSearchParams(location.search);
   const nextRaw = params.get('next') ?? '/dashboard';
   // Only allow local paths as redirect targets (no open redirects).
   const next = /^\/(?!\/)[\w\-/]*$/.test(nextRaw) ? nextRaw : '/dashboard';
-  let step = $state<'password' | 'mfa' | 'enroll' | 'checking'>('checking');
+  let step = $state<'password' | 'mfa' | 'enroll' | 'checking' | 'forgot' | 'sent'>('checking');
   let email = $state('');
   let password = $state('');
   let code = $state('');
@@ -63,6 +63,20 @@
     }
   }
 
+  async function sendReset(e: SubmitEvent) {
+    e.preventDefault();
+    busy = true;
+    error = '';
+    try {
+      await api.post('/api/v1/auth/password/forgot', { email: email.trim(), language: lang() });
+      step = 'sent';
+    } catch (err) {
+      error = err instanceof ApiError && err.status === 429 ? t('login.locked') : err instanceof ApiError && err.status === 400 ? t('login.forgotInvalid') : t('common.error');
+    } finally {
+      busy = false;
+    }
+  }
+
   async function startEnroll() {
     try {
       enrollment = await api.post<{ secret: string; uri: string; qr_svg: string }>('/api/v1/auth/mfa/setup');
@@ -92,9 +106,24 @@
             {#if error}<p class="error-text" role="alert">{error}</p>{/if}
             <button class="btn primary big full" type="submit" disabled={busy}>{busy ? t('common.loading') : t('login.submit')}</button>
           </form>
+          {#if app.info?.password_reset}<button class="btn ghost linkish" type="button" onclick={() => { error = ''; step = 'forgot'; }}>{t('login.forgot')}</button>{/if}
         {:else if error}
           <p class="error-text" role="alert">{error}</p>
         {/if}
+      {:else if step === 'forgot'}
+        <h1>{t('login.forgotTitle')}</h1>
+        <p class="muted">{t('login.forgotHint')}</p>
+        <form onsubmit={sendReset}>
+          <!-- svelte-ignore a11y_autofocus -->
+          <label class="field"><span>{t('login.email')}</span><input type="email" bind:value={email} autocomplete="username" maxlength="320" required autofocus /></label>
+          {#if error}<p class="error-text" role="alert">{error}</p>{/if}
+          <button class="btn primary big full" type="submit" disabled={busy}>{busy ? t('common.loading') : t('login.forgotSubmit')}</button>
+        </form>
+        <button class="btn ghost linkish" type="button" onclick={() => { error = ''; step = 'password'; }}>{t('login.backToLogin')}</button>
+      {:else if step === 'sent'}
+        <h1>{t('login.forgotTitle')}</h1>
+        <p role="status">{t('login.forgotSent', { email: email.trim() })}</p>
+        <button class="btn primary big full" type="button" onclick={() => { password = ''; step = 'password'; }}>{t('login.backToLogin')}</button>
       {:else}
         <h1>{step === 'enroll' ? t('login.enrollTitle') : t('login.mfaTitle')}</h1>
         <p class="muted">{step === 'enroll' ? t('login.enrollHint') : t('login.mfaHint')}</p>
@@ -130,4 +159,5 @@
   .secret { font-size: 1.05rem; letter-spacing: 0.08em; word-break: break-all; }
   .otp { font-size: 1.8rem; text-align: center; letter-spacing: 0.3em; font-weight: 800; font-variant-numeric: tabular-nums; }
   .back { color: var(--muted); }
+  .linkish { width: 100%; margin-top: 0.6rem; min-height: 44px; }
 </style>

@@ -22,6 +22,7 @@ import (
 	"github.com/rom/plenum/internal/config"
 	"github.com/rom/plenum/internal/harden"
 	"github.com/rom/plenum/internal/live"
+	"github.com/rom/plenum/internal/mail"
 	"github.com/rom/plenum/internal/metrics"
 	"github.com/rom/plenum/internal/model"
 	"github.com/rom/plenum/internal/ratelimit"
@@ -44,11 +45,16 @@ type Deps struct {
 	Web       fs.FS // built web app (may be nil)
 	Templates []Template
 	Version   string
+	// Mailer overrides the e-mail sender (tests); nil means SMTP from the
+	// configuration, or a logging no-op when mail is not configured.
+	Mailer mail.Sender
 }
 
 type limiters struct {
 	join, respond, qa, upvote, login, api, react *ratelimit.Limiter
 	codeMiss                                     *ratelimit.Limiter // nil when disabled
+	forgot, search                               *ratelimit.Limiter // nil when disabled
+	forgotAddr                                   *ratelimit.Limiter // always on
 }
 
 // Server implements http.Handler.
@@ -73,6 +79,7 @@ type Server struct {
 	handler    http.Handler
 	csp        string
 	now        func() time.Time
+	mailer     mailState
 }
 
 // New builds a server.
@@ -109,7 +116,10 @@ func New(d Deps) *Server {
 		if rl.CodeMissesPerMinutePerIP > 0 {
 			s.lim.codeMiss = ratelimit.New(rl.CodeMissesPerMinutePerIP, int(rl.CodeMissesPerMinutePerIP), keys)
 		}
+		s.lim.forgot = ratelimit.New(rl.LoginPerMinutePerIP, int(rl.LoginPerMinutePerIP/2)+2, keys)
+		s.lim.search = ratelimit.New(60, 30, keys)
 	}
+	s.initMail(d)
 	s.csp = buildCSP(cfg)
 	s.registerCollectors()
 	s.handler = s.routes()
@@ -361,6 +371,7 @@ func (s *Server) purge(ctx context.Context) {
 			}
 		}
 	}
+	s.purgeTokens(ctx)
 	if d := s.cfg.Privacy.AuditRetentionDays; d > 0 {
 		if _, err := s.store.PurgeAuditBefore(ctx, now-int64(d)*day); err != nil {
 			s.log.Error("audit purge failed", "err", err)

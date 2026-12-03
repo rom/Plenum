@@ -211,4 +211,28 @@ var migrations = [][]string{
 		){TABLEOPTS}`,
 		`CREATE INDEX audit_log_ts ON audit_log (ts)`,
 	},
+	foldersMigration,
+	// Sharing presentations with colleagues, and one-time e-mail links
+	// (password reset, invitations).
+	{
+		`CREATE TABLE presentation_access (
+			presentation_id {KEY} NOT NULL,
+			user_id {KEY} NOT NULL,
+			role {KEY} NOT NULL,
+			created_at {BIGINT} NOT NULL,
+			granted_by {KEY} NOT NULL,
+			PRIMARY KEY (presentation_id, user_id)
+		){TABLEOPTS}`,
+		`CREATE INDEX presentation_access_user ON presentation_access (user_id)`,
+		`CREATE TABLE user_tokens (
+			id {KEY} PRIMARY KEY,
+			user_id {KEY} NOT NULL,
+			purpose {KEY} NOT NULL,
+			verifier_hash {KEY} NOT NULL,
+			created_at {BIGINT} NOT NULL,
+			expires_at {BIGINT} NOT NULL,
+			used_at {BIGINT} NOT NULL
+		){TABLEOPTS}`,
+		`CREATE INDEX user_tokens_user ON user_tokens (user_id)`,
+	},
 }

@@ -283,6 +283,7 @@ func Build(ctx context.Context, cfg *config.Config, version string, logOut io.Wr
 
 // Close releases resources (flushing pending writes first).
 func (rt *Runtime) Close() {
+	rt.Server.FlushMail(10 * time.Second)
 	rt.Live.Close()
 	rt.Store.Close()
 }

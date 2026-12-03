@@ -117,6 +117,12 @@ func (s *Store) DeleteUser(ctx context.Context, id string) error {
 	if _, err := s.exec(ctx, `DELETE FROM auth_sessions WHERE user_id=?`, id); err != nil {
 		return err
 	}
+	if err := s.deleteUserFolders(ctx, id); err != nil {
+		return err
+	}
+	if err := s.deleteUserLinks(ctx, id); err != nil {
+		return err
+	}
 	return affected(s.exec(ctx, `DELETE FROM users WHERE id=?`, id))
 }
 

@@ -81,6 +81,10 @@ export interface Slide {
   data_chart?: DataChart;
   merge_words?: boolean;
   branching?: Branching;
+  /** Skipped by next/previous and not offered in audience pace. */
+  hidden?: boolean;
+  /** Voting countdown in seconds (non-quiz interactive slides). */
+  timer?: number;
 }
 
 /** Target that ends a self-paced survey (internal/model/branching.go). */
@@ -180,6 +184,32 @@ export interface PresentationSummary {
   archived: boolean;
   live: boolean;
   online: number;
+  /** Set for presentations shared with you (scope=shared). */
+  access?: 'viewer' | 'editor' | 'co-owner';
+  owner_email?: string;
+  owner_name?: string;
+  /** The caller's folder for this presentation (absent = unfiled). */
+  folder_id?: string;
+  tags?: string[];
+}
+
+/** A personal dashboard folder. */
+export interface Folder {
+  id: string;
+  owner_id: string;
+  name: string;
+  created_at: number;
+  count: number;
+}
+
+/** Voting countdown of the current slide (see internal/live/timer.go). */
+export interface TimerView {
+  duration: number;
+  running: boolean;
+  deadline?: number;
+  /** Milliseconds left as of the frame's server_time. */
+  remaining: number;
+  expired?: boolean;
 }
 
 export interface OptionResult {
@@ -334,6 +364,7 @@ export interface ParticipantFrame {
   quiz?: QuizView;
   questions?: QuestionView[];
   teams_locked?: boolean;
+  timer?: TimerView;
 }
 
 export interface LiveState {
@@ -370,6 +401,9 @@ export interface PresenterFrame {
   merge_words?: boolean;
   unmerged_words?: string[];
   team_sizes?: Record<string, number>;
+  timer?: TimerView;
+  /** Indexes of hidden slides (skipped by next/previous). */
+  hidden_slides?: number[];
 }
 
 export type Frame = ParticipantFrame | PresenterFrame | { type: 'ping' } | { type: 'error' };
@@ -457,6 +491,10 @@ export interface Info {
   languages: string[];
   slide_types: SlideType[];
   data_region: string;
+  /** E-mail is configured (invitations, share notifications). */
+  mail?: boolean;
+  /** "Forgot password?" is available on the login page. */
+  password_reset?: boolean;
 }
 
 export interface Template {
@@ -495,4 +533,35 @@ export interface ThemeDef {
   font?: string;
   frame?: string;
   layout?: string;
+}
+
+export interface ShareGrant {
+  presentation_id: string;
+  user_id: string;
+  role: 'viewer' | 'editor' | 'co-owner';
+  created_at: number;
+  granted_by: string;
+  email: string;
+  name: string;
+  disabled: boolean;
+}
+
+export interface AccessList {
+  owner: { id: string; email: string; name: string };
+  grants: ShareGrant[];
+  roles: string[];
+  notify: boolean;
+  user_search: 'prefix' | 'exact';
+}
+
+export interface PresPermissions {
+  presentation_id: string;
+  access: 'owner' | 'role' | 'viewer' | 'editor' | 'co-owner';
+  actions: Record<'read' | 'write' | 'present' | 'results' | 'delete' | 'share', boolean>;
+}
+
+export interface UserMatch {
+  id: string;
+  email: string;
+  name: string;
 }

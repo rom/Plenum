@@ -10,6 +10,23 @@ All notable changes to Plenum are listed here. The format follows
 Work towards v0.2. Items are added here as each pull request is merged.
 
 ### Added
+- **Undo and redo** in the editor (`Ctrl+Z`, `Ctrl+Shift+Z` or `Ctrl+Y`) for every change to slides, text, options, design and settings.
+- **Voting timers** on every interactive question, not just quizzes: the presenter can start, pause, add 30 s or reset, and voting locks when time runs out. The timer survives a server restart.
+- **Hide and skip slides:** hidden slides are skipped by next/previous and never offered in audience pace, but the presenter can still jump to them.
+- **Folders and tags** on the dashboard, with filters and search. Filing is personal, so it also works for presentations shared with you.
+- **Charts in results and exports:** the results page shows each question's chart, and CSV/Excel exports get a *Chart n* sheet with the chart data.
+- **Sharing with colleagues:**
+  - viewer, editor and co-owner access per presentation, capped by the colleague's own role
+  - a share dialog with user search and an optional e-mail notification
+  - a *Shared with me* tab
+  - every grant, change and revoke is audited
+  - all presentation routes go through one permission check, with IDOR tests
+- **E-mail (optional SMTP):**
+  - forgotten-password links
+  - admin invitations with a set-password link
+  - messages in all five languages
+  - links are single-use, short-lived, stored only as hashes and kept out of server logs
+  - a password reset signs the user out everywhere
 - **Results reports** in PDF, PowerPoint and Markdown on the results page and `/results/export/{pdf,pptx,md}`:
   - a title page, then one page per slide with a visual of its results
   - pseudonymous: no participant IDs, e-mail answers or hidden answers

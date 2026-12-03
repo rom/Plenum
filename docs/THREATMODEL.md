@@ -85,7 +85,13 @@ flowchart LR
 | S: session theft | `HttpOnly` + `Secure` + `SameSite=Strict` cookie; only a hash is stored server-side; TTL; revocation on password change | XSS would still allow actions *within* the page, which the CSP mitigates |
 | T: CSRF | Per-session `X-CSRF-Token` and Origin check | – |
 | R: denial of admin actions | Audit log with actor, IP and outcome; retention | A DB-level admin can delete audit rows; forward logs to a SIEM |
-| I: IDOR, reading other users' presentations | `CanOnPresentation` on every handler; `404` instead of `403` | – |
+| I: IDOR, reading other users' presentations | One central decision (`auth.Allowed` via `loadPres`) on every presentation route, including share grants; `404` instead of `403`; an exhaustive route × role × ownership test | – |
+| E: sharing used to escalate (an analyst made editor, a viewer re-sharing, an editor deleting) | Grants are capped by the grantee's global role; only owner, co-owners and admins manage access; delete and share are separate actions that only co-owners get | A co-owner can remove other people's access and delete the presentation, by design |
+| I: enumerating colleagues' accounts through the share dialog | Search only for roles that can share, ≥ 3 characters, ≤ 8 results with only name and e-mail, per-user rate limit shared with grants, disabled accounts hidden, `sharing.user_search: exact` to switch suggestions off | Anyone who can share can confirm that a colleague's address has an account; see [SECURITY.md](SECURITY.md#sharing-presentations) |
+| S: stolen or guessed password-reset or invitation link | 256-bit verifier stored only as a hash, constant-time compare, 30–60 min (reset) lifetime, single use with an atomic update, newer links and password changes invalidate older ones, token in the URL fragment (not sent in `Referer` or to proxies); a reset revokes all sessions and MFA still applies | Whoever controls the mailbox controls the account (as with any e-mail reset); turn off local login for SSO-only deployments |
+| I: learning which addresses have accounts from "Forgot password?" | Identical `202` for every address, with the lookup and e-mail in a background job so timing does not differ; audit records the real outcome | – |
+| D: mail bombing a colleague or exhausting the mail relay | Per-IP and per-address limits (3 per 15 min), bounded background jobs and outbox (dropped and logged when full) | Many IPs can still send one reset each to many addresses |
+| T: SMTP downgrade or credential sniffing | STARTTLS mandatory in `starttls` mode, certificate verification, implicit TLS available, no AUTH without TLS except on loopback; header fields checked for CR/LF | `security: none` to a remote relay without credentials sends mail in clear text; use it only for a local relay |
 | D: expensive endpoints (PPTX conversion, exports) | Require login plus `presentation.create`; size and decompression limits; per-IP API limit | A valid presenter can still create load |
 | E: presenter → admin | RBAC matrix; role changes only via `users.manage`; last-admin and self-demotion guards | – |
 
@@ -137,6 +143,8 @@ flowchart LR
 | AB8 | A presenter exports results and leaks identities | Exports are pseudonymous; no participant PII exists |
 | AB9 | Replaying a sniffed TOTP code | Replay protection with the last-step counter |
 | AB10 | A formula in an open answer (`=HYPERLINK(...)`) | Neutralised in CSV and XLSX exports |
+| AB11 | A presenter shares a presentation with a hundred people to spam them with notifications | Notifications are opt-in per grant, can be switched off (`sharing.notify`), share attempts are rate-limited per user, and an access list holds at most 200 people |
+| AB12 | A leaver keeps access through a shared presentation | Disabling an account blocks sign-in and invalidates its e-mail links; deleting it removes its grants |
 
 ## Review cadence
 

@@ -151,11 +151,11 @@ The defaults are listed in [CONFIG.md](CONFIG.md#rate_limit).
   "frames": ["none", "rounded", "card", "polaroid", "neon", "glass"], "layouts": ["classic", "split", "focus", "minimal"],
   "languages": ["en", "sv", "nb", "da", "fi"],
   "slide_types": ["multiple_choice", "word_cloud", "open_text", "scale", "ranking", "points", "number", "matrix", "pin", "form", "quiz", "leaderboard", "qa", "content"],
-  "data_region": "EU"
+  "data_region": "EU", "mail": true, "password_reset": true
 }
 ```
 
-`oidc` is the SSO button label, or `""` when OIDC is disabled.
+`oidc` is the SSO button label, or `""` when OIDC is disabled. `mail` tells whether e-mail is configured (invitations, share notifications); `password_reset` whether "Forgot password?" is available (mail configured and password login on).
 
 Metrics exported:
 
@@ -350,6 +350,7 @@ curl -s -H "X-Participant: $TOK" -H 'Content-Type: application/json' -H "Idempot
   "quiz": { "started_at": 1796227110000, "deadline": 1796227130000, "revealed": false },
   "questions": [ { "...QuestionView": "" } ],
   "teams_locked": false
+  "timer": { "duration": 60, "running": true, "deadline": 1796227170000, "remaining": 53423 }
 }
 ```
 
@@ -357,9 +358,11 @@ curl -s -H "X-Participant: $TOK" -H 'Content-Type: application/json' -H "Idempot
 * `slide` is sent in presenter pace. Content slides include their `data_chart` (see [Content slide charts](#content-slide-charts-data_chart)).
 * `slides` is sent in audience pace: all interactive slides except quizzes, so participants can answer in their own time. Each slide includes its `branching`, so phones can follow the same path offline; the server still checks every answer.
 * `teams_locked` is true with team play on once the quiz has started; phones then stop offering a team choice.
+* `slides` is sent in audience pace: all interactive slides except quizzes and [hidden slides](#hidden-slides), so participants can answer in their own time.
+* `timer` is the [voting timer](#voting-timers) of the current slide (presenter pace only).
 * `results` is included when `results_visible && (settings.results_on_phones || quiz or number revealed)`, and always for leaderboard slides.
 * `questions` is included when Q&A is enabled: only `visible` and `answered` questions, at most 100, sorted unanswered first, then by votes, then by age.
-* Use `server_time` together with `quiz.deadline` to show a countdown that does not depend on the phone's clock.
+* Use `server_time` together with `quiz.deadline` (or `timer.deadline`) to show a countdown that does not depend on the phone's clock.
 
 ### `PresenterFrame` (`type: "presenter"`)
 
@@ -382,10 +385,14 @@ Sent on the presenter stream (presenter console and big screen):
   "hidden_words": ["…"],
   "merge_words": true, "unmerged_words": ["…"],
   "team_sizes": { "<team id>": 12 }
+  "timer": { "...TimerView": "" },
+  "hidden_slides": [2, 5]
 }
 ```
 
-* `slide` and `next` are full slides, including speaker `notes` and quiz `correct` answers.
+* `slide` and `next` are full slides, including speaker `notes` and quiz `correct` answers. `next` is the next slide that is not hidden.
+* `hidden_slides` lists the indexes of hidden slides, so consoles can dim them and disable *previous*/*next* when only hidden slides remain.
+* `state` also carries the timer fields `timer_slide`, `timer_running`, `timer_deadline`, `timer_remaining` and `timer_expired`; `timer` is the ready-to-display view.
 * `results` are always included. The big screen decides whether to show them using `state.results_visible`.
 * `questions` include `pending` and `hidden` items for moderation.
 * `reactions` count the reactions received since the previous frame, for the floating animation.
@@ -406,6 +413,8 @@ Sent on the presenter stream (presenter console and big screen):
 | `POST /api/v1/auth/mfa/enable` | session | `{code}` | `Me` (activates MFA) |
 | `POST /api/v1/auth/mfa/disable` | session + MFA | `{password}` | `Me`. `403 mfa_policy` if your role requires MFA. |
 | `POST /api/v1/auth/password` | session + MFA | `{current, new}` | `204`. All other sessions are revoked. |
+| `POST /api/v1/auth/password/forgot` | none (same-origin) | `{email, language?}` | Always `202 {"status":"accepted"}` for a well-formed address, whether or not it has an account (see below). `400` for a malformed address, `404 disabled` when e-mail is not configured or password login is off, `429` per IP. |
+| `POST /api/v1/auth/password/reset` | none (same-origin) | `{token, password}` | `204`: password set, **all** sessions and outstanding links of the user revoked, lockout cleared. `400 invalid_token` (unknown, tampered, used, expired, or the account was disabled/deleted), `400 password_policy` (the link stays valid), `404 disabled` when password login is off, `429` per IP. Also used to accept invitations. |
 | `GET /api/v1/auth/oidc/start` | none | – | `302` to the IdP (PKCE S256, nonce, state) |
 | `GET /api/v1/auth/oidc/callback` | none | – | `302 /dashboard`, or `302 /login?error=<reason>` |
 
@@ -428,6 +437,13 @@ OIDC error reasons in `/login?error=`: `sso_unavailable`, `sso_state`, `sso_expi
 
 Lockout: 5 consecutive wrong passwords lock the account for 15 minutes (audited as `auth.lockout`).
 
+**Forgotten password.** `forgot` answers immediately and identically for every well-formed address; looking up the account, creating the link and sending the e-mail happen afterwards in the background, so neither the response nor its timing shows whether the address exists. An e-mail is only sent to enabled accounts that can sign in with a password (not to SSO-only accounts), at most 3 per address per 15 minutes. The link is `<public_url>/reset-password#token=<selector>.<verifier>` (an invitation adds `invite=1`); the token is in the URL fragment, so it never reaches server logs or `Referer` headers. It is valid for `auth.password_reset_ttl` (invitations: `auth.invite_ttl`), works once, and requesting a new link invalidates the previous one.
+
+```bash
+curl -H 'Content-Type: application/json' -d '{"email":"ada@example.se","language":"sv"}' $B/api/v1/auth/password/forgot
+curl -H 'Content-Type: application/json' -d '{"token":"…","password":"a long new passphrase"}' $B/api/v1/auth/password/reset
+```
+
 ```bash
 curl -c cj -H 'Content-Type: application/json' \
      -d '{"email":"admin@localhost","password":"…"}' https://plenum.example.se/api/v1/auth/login
@@ -438,29 +454,44 @@ CSRF=$(curl -s -b cj https://plenum.example.se/api/v1/auth/me | jq -r .csrf)
 
 ## Presentations
 
-The *Permission* column refers to [RBAC](SECURITY.md#rbac). For per-presentation endpoints, ownership is also checked: users without an `*.any` permission get `404` for other people's presentations.
+The *Permission* column refers to [RBAC](SECURITY.md#rbac). For per-presentation endpoints, ownership and [sharing](#sharing) are also checked: callers who may not perform the action get `404` (never `403`), so presentation IDs cannot be probed. *read*, *write*, *present*, *results*, *delete* and *share* are the presentation actions of [the central check](SECURITY.md#sharing-presentations).
 
 | Method & path | Permission | Description |
 |---|---|---|
-| `GET /api/v1/presentations[?scope=all]` | `presentation.read.own` | Summaries of your presentations. `scope=all` needs `presentation.read.any`. |
+| `GET /api/v1/presentations[?scope=all\|shared][&folder=][&tag=][&q=]` | `presentation.read.own` | Summaries of your presentations. `scope=all` needs `presentation.read.any`. `scope=shared` lists presentations other people shared with you; those items also carry `access` (`viewer`, `editor`, `co-owner`), `owner_email` and `owner_name`. Optional filters: `folder` (one of your folder IDs, or `none` for unfiled), `tag` (normalised like stored tags; invalid → `400`), `q` (title, join code or tag substring). |
 | `POST /api/v1/presentations` | `presentation.create` | `{title?, language?, template?}` → `201 Presentation`. Without a template, creates one starter multiple-choice question. |
 | `POST /api/v1/presentations/import` | `presentation.create` | Body: a presentation document as JSON or YAML (≤ 2 MiB). Slide IDs are regenerated. → `201` |
 | `GET /api/v1/presentations/{id}` | read | `Presentation` |
 | `PUT /api/v1/presentations/{id}` | write | `Presentation` fields plus optional `expect_updated_at` (optimistic lock → `409 stale`). Fully normalised and validated. Live sessions pick up changes immediately. |
-| `DELETE /api/v1/presentations/{id}` | write | Deletes the presentation and all its results. `204` |
+| `DELETE /api/v1/presentations/{id}` | delete | Deletes the presentation, all its results and its access list. `204` |
 | `POST /api/v1/presentations/{id}/duplicate` | `presentation.create` + read | `201` with a "Copy of …" title and a new code |
 | `GET /api/v1/presentations/{id}/document[?format=json]` | read | Download as YAML (default) or JSON |
 | `GET /api/v1/templates` | logged in | `[{id, presentation}]`: the built-in templates from `examples/presentations` |
 | `POST /api/v1/convert/slides?language=&title=&include_content=1&qa=0&rating=0` | `presentation.create` | Body: a `.pptx` file (detected by its ZIP signature) or a Markdown/plain-text outline. → `{source:[{title,bullets}], presentation}` (a draft; not saved) |
 | `POST /api/v1/convert/transcript` | `presentation.create` | `{title, text, language}` → `{themes:[{term,count,example}], presentation}` (draft) |
 | `POST /api/v1/presentations/{id}/recap` | results | Turns this presentation's open answers and Q&A into a recap draft: `{themes, presentation}` |
+| `PUT /api/v1/presentations/{id}/folder` | read | `{folder_id}`: file the presentation in one of **your** folders (`""` unfiles it) → `{folder_id}`. A malformed, unknown or foreign folder is `400 invalid`. |
+| `PUT /api/v1/presentations/{id}/tags` | write | `{tags:[…]}` replaces the tags → `{tags}` (normalised and sorted). |
+| `GET /api/v1/folders` | `presentation.read.own` | Your folders `[{id, owner_id, name, created_at, count}]`, sorted by name |
+| `POST /api/v1/folders` | `presentation.read.own` | `{name}` → `201 Folder`. Same name (ignoring case) → `409 conflict`; more than 100 folders → `409 limit` |
+| `PUT /api/v1/folders/{fid}` | owner of the folder | `{name}` → `Folder` (rename) |
+| `DELETE /api/v1/folders/{fid}` | owner of the folder | Deletes the folder; its presentations become unfiled. `204` |
+| `GET /api/v1/tags[?scope=all]` | `presentation.read.own` | Tags in use on the presentations you see: `[{tag, count}]` |
 
 Presentation summary (list item):
 
 ```json
 { "id": "…", "title": "…", "code": "123456", "owner_id": "…", "slides": 5, "theme": "light",
-  "updated_at": 0, "created_at": 0, "archived": false, "live": true, "online": 37 }
+  "updated_at": 0, "created_at": 0, "archived": false, "live": true, "online": 37,
+  "folder_id": "…", "tags": ["hr", "workshop"] }
 ```
+
+### Folders and tags
+
+* **Folders** are flat (no nesting) and personal: every user sees and manages only their own, administrators included. Other users' folder IDs answer `404`. Names are 1–60 characters after cleaning (invisible characters removed, whitespace collapsed) and unique per user ignoring case; at most 100 folders per user.
+* **Filing** is stored per user (`folder_id` in the list is *your* folder for that presentation), so anyone who may read a presentation can file it in their own folders without affecting anyone else. Deleting a folder unfiles its presentations; deleting a presentation removes its filings and tags; deleting a user removes their folders.
+* **Tags** belong to the presentation and need write access. Each tag is cleaned, lower-cased and trimmed of surrounding punctuation; it may contain letters, digits, spaces, `-`, `_` and `.`, at most 32 characters; at most 10 distinct tags per presentation. `[" Workshop ", "HR", "hr"]` is stored as `["hr", "workshop"]`.
+* **Duplicating** a presentation copies its tags and your filing.
 
 Create from a template:
 
@@ -474,6 +505,31 @@ Import a YAML document:
 ```bash
 curl -b cj -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/yaml' \
      --data-binary @examples/presentations/all-hands-pulse.yaml $B/api/v1/presentations/import
+```
+
+### Sharing
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /api/v1/presentations/{id}/permissions` | read | What you may do: `{presentation_id, access, actions:{read,write,present,results,delete,share}}`. `access` is `owner`, a share role, or `role` (your global role grants access, e.g. admin or analyst). |
+| `GET /api/v1/presentations/{id}/access` | share | `{owner:{id,email,name}, grants:[Grant], roles:["viewer","editor","co-owner"], notify, user_search}` |
+| `POST /api/v1/presentations/{id}/access` | share | `{email, role, notify?}` → `201` (new) or `200` (role changed) `{user_id, email, name, role, notified}`. `404 no_user` when no enabled account has that address, `409 owner` / `409 self` / `409 limit` (200 grants), `422 role_not_allowed` (an analyst can only be a viewer). Rate-limited together with the user search. `notify` e-mails the person (new grants only, when mail is configured and `sharing.notify` is on). |
+| `PUT /api/v1/presentations/{id}/access/{user_id}` | share | `{role}` → `200`. `404` when that user has no grant. |
+| `DELETE /api/v1/presentations/{id}/access/{user_id}` | share, or your own grant | `204`. Anyone may remove their own grant ("Remove from my list"). |
+| `GET /api/v1/users/search?q=` | `presentation.write.own` | Colleague picker: up to 8 enabled accounts `[{id, email, name}]`, never yourself. With `sharing.user_search: prefix` the e-mail address or name must start with `q` (at least 3 characters); with `exact` only a full e-mail address matches. Shorter queries return `[]`. Rate-limited per user (60/min). |
+
+Share roles: `viewer` (read the presentation, see and export results), `editor` (viewer + edit and present), `co-owner` (editor + share, delete the presentation and erase results). A grant never gives more than the grantee's global role allows on presentations of their own.
+
+Grant:
+
+```json
+{ "presentation_id": "…", "user_id": "…", "role": "editor", "created_at": 0, "granted_by": "…",
+  "email": "ann@example.se", "name": "Ann", "disabled": false }
+```
+
+```bash
+curl -b cj -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' \
+     -d '{"email":"ann@example.se","role":"editor","notify":true}' $B/api/v1/presentations/$ID/access
 ```
 
 ### Content slide charts (`data_chart`)
@@ -546,6 +602,10 @@ curl -b cj -H "X-CSRF-Token: $CSRF" --data-binary @deck.pptx \
 | `lock` / `unlock` | – | Stop or allow voting on the current slide |
 | `reveal` | – | Quiz, or a number slide with a `correct_value`: show the correct answer and results (number guesses then close) |
 | `restart_timer` | – | Quiz: restart the countdown |
+| `timer_start` | – | Start (or resume) the [voting timer](#voting-timers) of the current slide. After it ran out, restarts the full duration and reopens voting. |
+| `timer_pause` | – | Pause a running timer (`400 bad_action` when it is not running) |
+| `timer_add` | – | Add 30 s (capped at 30 min). After it ran out, reopens voting for 30 s. |
+| `timer_stop` | – | Cancel the countdown and reset it to the full duration. Voting stays as it is. |
 | `reset` | `target?` (slide ID) | Start a new round for the slide (current slide by default). Old answers are kept in the database but excluded from results and export. |
 | `reset_all` | – | New round for every slide |
 | `entry_status` | `target` (entry ID), `status` (`visible`/`hidden`/`pending`) | Moderate an open-text or word-cloud entry |
@@ -560,6 +620,19 @@ Quiz timing:
 * Entering a quiz slide starts its timer.
 * Results are revealed automatically at the deadline.
 * Re-entering an already answered quiz shows it as finished. Use `reset` to play it again.
+
+### Voting timers
+
+Any non-quiz interactive slide (multiple choice, word cloud, open text, scale, ranking, points, number, matrix, pin, form) can have a `timer` of 10–1800 seconds. Quizzes keep their own `time_limit` and are not affected.
+
+* Entering the slide arms the timer, paused at its full duration. The presenter starts it with `timer_start`.
+* The **server is the source of truth**: the deadline is stored in the persisted live state (it survives a restart) and checked on every broadcast tick and before every answer. At the deadline the slide is **locked** exactly like `lock`: answers get `409 locked`, phones show "voting is closed". `unlock` still works.
+* Timers apply in presenter pace only; audience-paced presentations never lock.
+* `TimerView`: `{duration (s), running, deadline? (Unix ms, while running), remaining (ms, as of server_time), expired?}`. It is sent to the console, the big screen and phones.
+
+### Hidden slides
+
+A slide with `hidden: true` is skipped by `next` and `prev` (and by *Up next*), and is not offered to participants in audience pace (answers to it get `409 not_current`). It stays editable, and `goto` still shows it when the presenter jumps to it explicitly. `start` on a hidden slide begins at the next visible one.
 
 `start`, `stop`, `reset`, `reset_all` and all moderation actions are written to the audit log.
 
@@ -582,7 +655,12 @@ curl -b cj -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' \
 | `GET /api/v1/presentations/{id}/results/export/md` | results | Results report as Markdown (`text/markdown`) |
 
 Additional sheets appear when they apply: *Paths* (audience pace with skip logic: the slide numbers each participant visited, slides on the path, how many were answered, whether the last one was answered) and *Teams* plus *Team members* (team play: rank, members, total, average and score per team; team and quiz points per participant).
-| `DELETE /api/v1/presentations/{id}/results` | write | Erases all participant data of the presentation (GDPR). `204` |
+| `GET /api/v1/presentations/{id}/results` | results | `{presentation, slides:[{slide, results}], questions, participants}`. Content slides are included with their `data_chart` (and `results: null`). |
+| `GET /api/v1/presentations/{id}/results/export/csv` | results | CSV (UTF-8 BOM). Sections: Summary, Responses, Text answers, Q&A, one per form slide (`Form n`) and one per content slide with a chart (`Chart n`). |
+| `GET /api/v1/presentations/{id}/results/export/xlsx` | results | Excel workbook with the same sheets |
+
+A `Chart n` section/sheet (n is the slide number) starts with a description row (`#, Slide, Chart, Type, Unit`), an empty row, then the data table: `Label` plus one column per series, one row per label.
+| `DELETE /api/v1/presentations/{id}/results` | delete | Erases all participant data of the presentation (GDPR). `204` |
 
 Exports have these properties:
 
@@ -613,7 +691,8 @@ Use the returned `url` (`/media/<id>`) in `slide.image`, `option.image`, `settin
 | Method & path | Permission | Description |
 |---|---|---|
 | `GET /api/v1/admin/users` | `users.manage` | `[User]` |
-| `POST /api/v1/admin/users` | `users.manage` | `{email, name, role, password?, disabled?}` → `201 User`. Without a password, the user can only sign in with SSO. |
+| `POST /api/v1/admin/users` | `users.manage` | `{email, name, role, password?, disabled?, invite?, language?}` → `201 User`. Without a password, the user can only sign in with SSO, unless `invite: true`: then (password empty, account enabled) the user is e-mailed a one-time link to choose their own password, valid for `auth.invite_ttl`, in `language` (`en`, `sv`, `nb`, `da`, `fi`). `409 mail_disabled` when e-mail is not configured. |
+| `POST /api/v1/admin/users/{id}/invite` | `users.manage` | `{language?}` → `202`. (Re)sends a set-password link; earlier invitation links stop working. `409 mail_disabled`, `409 disabled` for a disabled account, `503 busy` when the outbox is full. |
 | `PUT /api/v1/admin/users/{id}` | `users.manage` | `{name?, role?, password?, disabled}`. Disabling the user or resetting the password revokes their sessions. You cannot demote, disable or delete yourself or the last admin. |
 | `DELETE /api/v1/admin/users/{id}` | `users.manage` | `204` |
 | `POST /api/v1/admin/users/{id}/reset-mfa` | `users.manage` | Clears the TOTP secret and revokes sessions |
@@ -701,8 +780,10 @@ Teams lock when the quiz starts: a quiz slide is open in a running session, or a
 | `fields` | form | 1–30 `FormField`s (below) |
 | `layout` | any | free-form hint for the UI (for example `cards` for open text) |
 | `branching` | self-paced types (all interactive types except quiz) | skip logic, see below |
+| `hidden` | any | `true` skips the slide when presenting (see [Hidden slides](#hidden-slides)) |
+| `timer` | interactive types except quiz | voting timer in seconds, 10–1800, or 0/absent for none; out of range → `400`; dropped on other types (see [Voting timers](#voting-timers)) |
 
-`PublicSlide` omits `notes`, and includes `correct` only after a quiz is revealed and `correct_value` only after a number slide is revealed. It adds `round`.
+`PublicSlide` omits `notes` and `hidden`, and includes `correct` only after a quiz is revealed and `correct_value` only after a number slide is revealed. It adds `round`.
 
 `FormField`: `{id, label, kind, required?, help?, options?, max_length?, min?, max?}`.
 
