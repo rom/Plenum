@@ -60,11 +60,13 @@ See [MVP.md](MVP.md).
 * ~~Helm chart. Kubernetes manifests with seccomp and AppArmor annotations matching the in-process sandbox.~~ **Done:** `deploy/helm/plenum` and `deploy/kubernetes` (kustomize base and 3-replica overlay), with a seccomp allow-list generated from the systemd unit and a container AppArmor profile; see [KUBERNETES.md](KUBERNETES.md).
 * Published load test baselines: 50 000 concurrent participants across nodes. *Partly done:* the cluster load test tooling (multi-node, SSE/WebSocket, sharded generators, Kubernetes Job, pass/fail criteria) and a small-scale baseline measured on one 4-vCPU machine are published in [LOADTEST.md](LOADTEST.md); the 50 000-participant run on real infrastructure is still open.
 
-## v0.7 — Trustworthy answers
+## v0.7 — Trustworthy answers, richer content and moderation
+
+### Trustworthy answers
 
 * ~~Durable answer receipts: "your answer is saved" only after the database commit, exactly-once resends, group commit, `live.durability: durable|fast`, crash tests with SIGKILL.~~ **Done:** see [ARCHITECTURE.md](ARCHITECTURE.md#batched-persistence-and-durable-receipts) and [CONFIG.md](CONFIG.md#live).
 
-## v0.7 — More question and quiz types
+### Question and quiz types
 
 * ~~New poll types~~ **Done:** yes/no (with an optional "don't know"), Net Promoter Score, fill in the blanks (a cloud per blank) and categorise (see [USAGE](USAGE.md#question-types)). A 2×2 poll already exists as the matrix.
 * ~~New quiz types~~ **Done:** true or false, type the answer (accent- and case-insensitive, optional typo tolerance), correct order and matching pairs (keyboard accessible, optional partial credit), closest number, sort into groups (scored per item) and graded free text with automatic acceptance and a presenter grading queue (see [USAGE](USAGE.md#quiz-types)). All work with the reveal, speed bonus, teams, leaderboard, exports and analytics.
@@ -73,9 +75,25 @@ See [MVP.md](MVP.md).
 * ~~Vertical words in word and tag clouds~~ **Done:** a per-slide word direction (horizontal, mixed, vertical) on the screen and in PDF and PowerPoint reports, with rotated-box collision detection and the same words vertical everywhere.
 * Still open: a pin-on-image quiz (a correct area on the image).
 
-## v0.7
+### Moderation and follow-up
+
+* ~~Q&A as a complete moderator tool: written replies, labels, assigning questions to speakers, merging duplicates, a moderator role, opening hours outside the live session and a follow-up list.~~ **Done:** public answers and private notes, labels with accessible colours, assignment with a speaker view, merging with distinct-voter counts and undo, the `moderator` share role with its own view, `qa_opens_at` / `qa_closes_at`, and a follow-up list exported as CSV, Excel and in the PDF report (see [USAGE.md](USAGE.md#moderating-qa-as-a-team) and [API.md](API.md#qa-moderation)).
+
+### Releases and operations
 
 * ~~Signed releases, SBOMs, verifiable binaries, and upgrade and rollback procedures.~~ **Done:** reproducible static binaries for five platforms, cosign-signed checksums and image, SLSA provenance and SBOM attestations, SPDX and CycloneDX SBOMs ([RELEASES.md](RELEASES.md)); an upgrade and rollback guide for systemd, Docker, Helm and cluster mode, with migrations serialised across nodes ([UPGRADING.md](UPGRADING.md)).
+
+### In progress
+
+* A content catalogue (question bank) for questions, slides, quizzes and templates, with review status, versions, per-question statistics and randomisation.
+* Analysis and reporting for moderators and administrators, including "Break down by…" with small-group suppression.
+* "Ask follow-up" from the presenter console, with reviewed AI suggestions.
+* LMS integration with LTI 1.3.
+* Integrations finished from the user's side: PowerPoint, Google Slides, signed-in Google import, Teams and Zoom set-up checks.
+* Rehearsal and demo mode with synthetic participants, kept out of real results.
+* Scheduled and recurring sessions.
+* Result sharing links with expiry, revocation and frozen snapshots.
+* Precise documentation of default behaviour and optional modes (no absolute claims).
 
 ## v1.0 — Platform
 

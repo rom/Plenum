@@ -121,7 +121,9 @@ type Report struct {
 	Logo         *Logo
 	Slides       []ReportSlide
 	Questions    []Block
-	L            Labels
+	// Followup is the post-event follow-up list (owner, status, answer).
+	Followup []Block
+	L        Labels
 	// Trend is an optional section comparing sessions (Markdown only).
 	Trend *TrendSection
 }
@@ -131,19 +133,26 @@ type Labels struct {
 	Results, Participants, Responses, None, Mean, Median, Min, Max, Correct,
 	More, QA, Votes, Themes, Average, Option, Count, Percent, Word, Score,
 	Value, Hidden, Answers, Generated string
+	// Follow-up list.
+	Followup, Owner, Status, Answer, Open, InProgress, AnsweredStatus, WontAnswer string
 }
 
 var reportLabels = map[string]Labels{
 	"en": {"Results", "Participants", "Responses", "No responses", "Mean", "Median", "Minimum", "Maximum", "Correct answer",
-		"%d more", "Q&A", "Votes", "Themes", "Average", "Option", "Count", "%", "Word", "Score", "Value", "Hidden", "Answers", "Created with Plenum"},
+		"%d more", "Q&A", "Votes", "Themes", "Average", "Option", "Count", "%", "Word", "Score", "Value", "Hidden", "Answers", "Created with Plenum",
+		"Follow-up", "Owner", "Status", "Answer", "Open", "In progress", "Answered", "Won't answer"},
 	"sv": {"Resultat", "Deltagare", "Svar", "Inga svar", "Medelvärde", "Median", "Minimum", "Maximum", "Rätt svar",
-		"%d till", "Frågor", "Röster", "Teman", "Medel", "Alternativ", "Antal", "%", "Ord", "Poäng", "Värde", "Dolt", "Svar", "Skapad med Plenum"},
+		"%d till", "Frågor", "Röster", "Teman", "Medel", "Alternativ", "Antal", "%", "Ord", "Poäng", "Värde", "Dolt", "Svar", "Skapad med Plenum",
+		"Uppföljning", "Ansvarig", "Status", "Svar", "Öppen", "Pågår", "Besvarad", "Besvaras inte"},
 	"nb": {"Resultater", "Deltakere", "Svar", "Ingen svar", "Gjennomsnitt", "Median", "Minimum", "Maksimum", "Riktig svar",
-		"%d til", "Spørsmål", "Stemmer", "Temaer", "Snitt", "Alternativ", "Antall", "%", "Ord", "Poeng", "Verdi", "Skjult", "Svar", "Laget med Plenum"},
+		"%d til", "Spørsmål", "Stemmer", "Temaer", "Snitt", "Alternativ", "Antall", "%", "Ord", "Poeng", "Verdi", "Skjult", "Svar", "Laget med Plenum",
+		"Oppfølging", "Ansvarlig", "Status", "Svar", "Åpen", "Pågår", "Besvart", "Besvares ikke"},
 	"da": {"Resultater", "Deltagere", "Svar", "Ingen svar", "Gennemsnit", "Median", "Minimum", "Maksimum", "Rigtigt svar",
-		"%d mere", "Spørgsmål", "Stemmer", "Temaer", "Gennemsnit", "Valgmulighed", "Antal", "%", "Ord", "Point", "Værdi", "Skjult", "Svar", "Lavet med Plenum"},
+		"%d mere", "Spørgsmål", "Stemmer", "Temaer", "Gennemsnit", "Valgmulighed", "Antal", "%", "Ord", "Point", "Værdi", "Skjult", "Svar", "Lavet med Plenum",
+		"Opfølgning", "Ansvarlig", "Status", "Svar", "Åben", "I gang", "Besvaret", "Besvares ikke"},
 	"fi": {"Tulokset", "Osallistujat", "Vastaukset", "Ei vastauksia", "Keskiarvo", "Mediaani", "Minimi", "Maksimi", "Oikea vastaus",
-		"%d lisää", "Kysymykset", "Äänet", "Teemat", "Keskiarvo", "Vaihtoehto", "Määrä", "%", "Sana", "Pisteet", "Arvo", "Piilotettu", "Vastaukset", "Tehty Plenumilla"},
+		"%d lisää", "Kysymykset", "Äänet", "Teemat", "Keskiarvo", "Vaihtoehto", "Määrä", "%", "Sana", "Pisteet", "Arvo", "Piilotettu", "Vastaukset", "Tehty Plenumilla",
+		"Jatkotoimet", "Vastuuhenkilö", "Tila", "Vastaus", "Avoin", "Työn alla", "Vastattu", "Ei vastata"},
 }
 
 // ReportInput is what BuildReport needs.
@@ -151,6 +160,8 @@ type ReportInput struct {
 	Presentation *model.Presentation
 	Results      map[string]*live.Results // presenter view, by slide id
 	Questions    []live.QuestionView
+	// Followup is the follow-up list (optional, see followup.go).
+	Followup     []FollowupRow
 	Participants int
 	Now          time.Time
 }
@@ -245,6 +256,7 @@ func BuildReport(in ReportInput) *Report {
 		rep.Slides = append(rep.Slides, rs)
 	}
 	rep.Questions = questionBlocks(in.Questions, l)
+	rep.Followup = followupBlocks(in.Followup, l)
 	return rep
 }
 

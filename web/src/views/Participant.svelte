@@ -13,6 +13,7 @@
   import { isInteractive } from '../lib/slides';
   import { END_SURVEY, surveyPath } from '../lib/branching';
   import { teamById } from '../lib/teams';
+  import { nextBoundary, qaCanAsk, qaStatus } from '../lib/qa';
   import { signInURL, ssoResult } from '../lib/org';
   import type { ParticipantAccessInfo, Answer, JoinResponse, MyAnswers, ParticipantFrame, QuestionView, Receipt, Slide } from '../lib/types';
   import { overrideLang, t, lang } from '../state/i18n.svelte';
@@ -292,6 +293,8 @@
     not_current: 'queue.reasonClosed',
     not_found: 'queue.reasonClosed',
     qa_disabled: 'queue.reasonClosed',
+    qa_closed: 'queue.reasonQAClosed',
+    qa_not_open: 'queue.reasonQANotOpen',
     locked: 'queue.reasonLocked',
     time_up: 'queue.reasonTimeUp',
     limit: 'queue.reasonLimit',
@@ -428,6 +431,21 @@
 
   const settings = $derived(frame?.settings);
   const slide = $derived(frame?.slide);
+  // Q&A opening hours, on the server's clock; re-checked when they begin or end.
+  let qaNow = $state(Date.now());
+  const skew = $derived(frame ? frame.server_time - Date.now() : 0);
+  $effect(() => {
+    const wait = nextBoundary(settings, qaNow + untrack(() => skew));
+    if (wait === null) return;
+    const h = setTimeout(() => (qaNow = Date.now()), Math.min(wait + 500, 2 ** 31 - 1));
+    return () => clearTimeout(h);
+  });
+  const serverNow = $derived(qaNow + skew);
+  const qaAsk = $derived(qaCanAsk(settings, serverNow, !!frame?.active));
+  const qaLine = $derived(settings?.qa_enabled ? qaStatus(settings, serverNow, lang()) : null);
+  /** Q&A is offered outside the live session: within the opening hours or as a published follow-up list. */
+  const qaOffline = $derived(!!settings?.qa_enabled && !frame?.active && (qaAsk || !!frame?.questions?.length));
+  const followupShown = $derived(!!settings?.qa_publish_followup && !frame?.active);
   const vars = $derived(settings ? styleString(brandingVars(settings.primary_color, settings.accent_color)) : '');
   /** Answers for a slide still in the phone's queue (accepted ones included). */
   const inQueueFor = (s: Slide) => queued.filter((a) => a.kind === 'respond' && (a.meta as RespondMeta | undefined)?.slideId === s.id && (a.meta as RespondMeta).round === (s.round ?? 0));
@@ -576,7 +594,7 @@
     </div>
   {/if}
 
-  {#if settings?.qa_enabled && phase === 'ready' && frame?.active}
+  {#if frame && settings?.qa_enabled && phase === 'ready' && (frame.active || qaOffline)}
     <div class="tabs" role="tablist" inert={showNick} aria-label={frame.title}>
       <button role="tab" type="button" aria-selected={tab === 'vote'} onclick={() => (tab = 'vote')}><Icon name="bars" size={18} />{t('part.vote')}</button>
       <button role="tab" type="button" aria-selected={tab === 'qa'} onclick={() => (tab = 'qa')}>
@@ -625,7 +643,9 @@
       </div>
     {:else if tab === 'qa' && settings?.qa_enabled}
       <section class="qa-section" aria-labelledby="qa-h">
-        <h1 id="qa-h" class="qtitle">{slide?.type === 'qa' ? slide.title : t('part.ask')}</h1>
+        <h1 id="qa-h" class="qtitle">{slide?.type === 'qa' && frame.active ? slide.title : followupShown && !qaAsk ? t('qa.followupTitle') : t('part.ask')}</h1>
+        {#if qaLine}<p class="qaline" role="status"><Icon name="timer" size={16} />{t(qaLine.key, qaLine.params)}</p>{/if}
+        {#if qaAsk}
         <form class="ask" onsubmit={ask}>
           <label class="sr-only" for="qa-text">{t('part.askPlaceholder')}</label>
           <textarea id="qa-text" bind:value={qaText} rows="3" maxlength="600" placeholder={t('part.askPlaceholder')}></textarea>
@@ -635,8 +655,9 @@
             <button class="btn primary big" type="submit" disabled={!qaText.trim()}><Icon name="send" />{t('part.submit')}</button>
           </div>
         </form>
+        {/if}
         {#if message}<p class="msg" role="status">{message}</p>{/if}
-        <QAList questions={frame.questions ?? []} {myVotes} onvote={vote} />
+        <QAList questions={frame.questions ?? []} {myVotes} onvote={qaAsk ? vote : undefined} followup={followupShown} />
       </section>
     {:else if !frame.active}
       <div class="state">
@@ -644,6 +665,10 @@
         <h1>{frame.title}</h1>
         <p class="waiting">{t('part.waitingStart')}</p>
         {#if mine.nickname && settings?.nicknames}<p class="muted">{t('part.youAre', { name: mine.nickname })}</p>{/if}
+        {#if qaOffline}
+          {#if qaLine}<p class="qaline">{t(qaLine.key, qaLine.params)}</p>{/if}
+          <button class="btn primary big" type="button" onclick={() => (tab = 'qa')}><Icon name="question" />{qaAsk ? t('part.ask') : t('qa.followupTitle')}</button>
+        {/if}
         {#if teamSet?.enabled && teamSet.assign !== 'auto' && !mine.team && !frame.teams_locked}
           <button class="btn primary big" type="button" onclick={() => (teamOpen = true)}>{t('teams.pick')}</button>
         {/if}
@@ -779,6 +804,7 @@
   .badge { background: var(--primary); color: var(--on-primary); border-radius: 999px; padding: 0 0.45rem; font-size: 0.75rem; }
   .pbody { width: min(620px, 100%); margin: 0 auto; padding: 1rem 1rem 2rem; }
   .slide, .audience, .qa-section { display: grid; gap: 1rem; }
+  .qaline { display: flex; align-items: center; gap: 0.4rem; margin: 0; font-weight: 650; color: var(--muted); }
   .qhead { display: flex; justify-content: space-between; gap: 0.8rem; align-items: flex-start; }
   .qtitle { font-size: clamp(1.45rem, 6vw, 2rem); margin: 0; overflow-wrap: anywhere; }
   .qbody { margin: 0; color: var(--muted); font-size: 1.05rem; }

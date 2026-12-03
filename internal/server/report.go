@@ -38,7 +38,7 @@ func (s *Server) reportLogo(r *http.Request, p *model.Presentation) *export.Logo
 func (s *Server) writeReport(w http.ResponseWriter, r *http.Request, p *model.Presentation, sess *live.Session, byID map[string]*live.Results, format string) {
 	snap := sess.Snapshot()
 	rep := export.BuildReport(export.ReportInput{Presentation: p, Results: byID, Questions: snap.Questions,
-		Participants: snap.Participants, Now: s.now()})
+		Followup: s.followupRows(r.Context(), sess.Followup()), Participants: snap.Participants, Now: s.now()})
 	if format != "md" {
 		rep.Logo = s.reportLogo(r, p)
 	} else {

@@ -70,26 +70,32 @@ func TestAuthz_PresentationRoutesMatrix(t *testing.T) {
 		"editor":   e.user("editor@x.se", auth.RolePresenter),
 		"coowner":  e.user("coowner@x.se", auth.RolePresenter),
 		"anaedit":  e.user("anaedit@x.se", auth.RoleAnalyst),
+		"mod":      e.user("mod@x.se", auth.RolePresenter),
+		"anamod":   e.user("anamod@x.se", auth.RoleAnalyst),
 	}
 	e.user("extra@x.se", auth.RolePresenter)  // has a viewer grant; target of PUT/DELETE
 	e.user("extra2@x.se", auth.RolePresenter) // target of POST
 	extra := e.uid("extra@x.se")
 	grants := map[string]string{"viewer@x.se": "viewer", "editor@x.se": "editor", "coowner@x.se": "co-owner",
-		"anaedit@x.se": "editor", "extra@x.se": "viewer"}
+		"anaedit@x.se": "editor", "extra@x.se": "viewer", "mod@x.se": "moderator", "anamod@x.se": "moderator"}
 
 	// Allowed actions per subject, written out by hand.
 	allowed := map[string]string{
-		"owner":    "read write present results delete share",
-		"admin":    "read write present results delete share",
+		"owner":    "read write present results delete share moderate",
+		"admin":    "read write present results delete share moderate",
 		"analyst":  "read results",
 		"stranger": "",
 		"viewer":   "read results",
-		"editor":   "read write present results",
-		"coowner":  "read write present results delete share",
+		"editor":   "read write present results moderate",
+		"coowner":  "read write present results delete share moderate",
 		"anaedit":  "read results",
+		// The moderator role moderates Q&A but never edits, presents or
+		// controls the session; an analyst cannot hold it.
+		"mod":    "read results moderate",
+		"anamod": "read results",
 	}
 	// Route-level role permissions (403 when missing).
-	needsCreate := map[string]bool{"analyst": true, "anaedit": true}
+	needsCreate := map[string]bool{"analyst": true, "anaedit": true, "anamod": true}
 
 	routes := []struct {
 		method, path string
@@ -118,6 +124,16 @@ func TestAuthz_PresentationRoutesMatrix(t *testing.T) {
 		{"POST", "/access", map[string]any{"email": "extra2@x.se", "role": "viewer"}, auth.ActShare, false},
 		{"PUT", "/access/" + extra, map[string]any{"role": "editor"}, auth.ActShare, false},
 		{"DELETE", "/access/" + extra, nil, auth.ActShare, false},
+		{"POST", "/projector", map[string]any{"enabled": true}, auth.ActPresent, false},
+		{"POST", "/remote", nil, auth.ActPresent, false},
+		{"PUT", "/retention", map[string]any{"days": 30}, auth.ActDelete, false},
+		{"GET", "/qa", nil, auth.ActModerate, false},
+		{"GET", "/qa/stream", nil, auth.ActModerate, false},
+		{"POST", "/qa", map[string]any{"action": "label_create", "name": "Security"}, auth.ActModerate, false},
+		{"GET", "/qa/assignees", nil, auth.ActModerate, false},
+		{"GET", "/qa/followup", nil, auth.ActModerate, false},
+		{"GET", "/qa/followup/export/csv", nil, auth.ActModerate, false},
+		{"GET", "/qa/followup/export/xlsx", nil, auth.ActModerate, false},
 	}
 	owner := subjects["owner"]
 	for _, rt := range routes {
@@ -174,7 +190,7 @@ func TestPermissions_Endpoint(t *testing.T) {
 		t.Fatalf("editor: %+v", got)
 	}
 	owner.do("GET", "/api/v1/presentations/"+p.ID+"/permissions", nil).json(t, &got)
-	if got.Access != "owner" || !got.Actions["share"] || len(got.Actions) != 6 {
+	if got.Access != "owner" || !got.Actions["share"] || !got.Actions["moderate"] || len(got.Actions) != 7 {
 		t.Fatalf("owner: %+v", got)
 	}
 	ana.do("GET", "/api/v1/presentations/"+p.ID+"/permissions", nil).json(t, &got)
@@ -250,7 +266,7 @@ func TestSharing_Flow(t *testing.T) {
 		Extra  map[string]any `json:"-"`
 	}
 	owner.do("GET", base, nil).json(t, &acc)
-	if acc.Owner.Email != "owner@x.se" || len(acc.Grants) != 2 || acc.Grants[0].Email != "ann@x.se" || acc.Grants[0].Role != "viewer" || !acc.Notify || len(acc.Roles) != 3 {
+	if acc.Owner.Email != "owner@x.se" || len(acc.Grants) != 2 || acc.Grants[0].Email != "ann@x.se" || acc.Grants[0].Role != "viewer" || !acc.Notify || len(acc.Roles) != 4 {
 		t.Fatalf("access list: %+v", acc)
 	}
 	// Role change via PUT, then promote Ann to co-owner who can share on.

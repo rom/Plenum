@@ -252,4 +252,7 @@ var migrations = [][]string{
 	leasesMigration,
 	// Durable answer receipts: idempotency keys of stored answers.
 	answerKeysMigration,
+	// Q&A moderation: replies, labels, assignment, follow-up status and
+	// merged duplicates (see qa.go).
+	qaModerationMigration,
 }
