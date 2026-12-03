@@ -43,7 +43,42 @@ type ImportResult struct {
 	// Encoding is the text encoding assumed for CSV files.
 	Encoding string `json:"encoding,omitempty"`
 
+	// Meta holds the catalogue columns (tags, difficulty, topic,
+	// learning objective) of each imported CSV row, by slide id; the
+	// content catalogue import uses them, presentation imports ignore
+	// them.
+	Meta map[string]RowMeta `json:"-"`
+
 	full bool // the slide limit was reached and reported
+}
+
+// RowMeta is the catalogue metadata of one imported row.
+type RowMeta struct {
+	Tags       []string
+	Difficulty int
+	Topic      string
+	Objective  string
+}
+
+// difficultyWords maps difficulty words (in the supported languages) to
+// the 1–5 scale.
+var difficultyWords = map[string]int{
+	"easy": 1, "medium": 3, "hard": 5, "lätt": 1, "enkel": 1, "medel": 3, "svår": 5, "lett": 1, "middels": 3, "vanskelig": 5,
+	"let": 1, "mellem": 3, "svær": 5, "svaer": 5, "helppo": 1, "keskitaso": 3, "vaikea": 5,
+}
+
+// parseDifficulty reads "1".."5" or easy/medium/hard (0, false when
+// invalid).
+func parseDifficulty(v string) (int, bool) {
+	v = strings.ToLower(strings.TrimSpace(v))
+	if n, ok := difficultyWords[v]; ok {
+		return n, true
+	}
+	n, ok := parseInt(v)
+	if !ok || n < 1 || n > model.MaxDifficulty {
+		return 0, false
+	}
+	return n, true
 }
 
 // MaxImportIssues bounds the number of reported errors and warnings.
@@ -199,6 +234,8 @@ var csvColumns = map[string]string{
 	"min": "min", "max": "max", "unit": "unit", "budget": "budget",
 	"categories": "categories", "buckets": "categories", "explanation": "explanation", "partial_credit": "partial_credit",
 	"fuzzy": "fuzzy", "typo_tolerance": "fuzzy", "dont_know": "dont_know", "don't_know": "dont_know",
+	"tags": "tags", "tag": "tags", "difficulty": "difficulty", "level": "difficulty", "topic": "topic", "subject": "topic",
+	"objective": "objective", "learning_objective": "objective", "goal": "objective",
 }
 
 var typeAliases = map[string]model.SlideType{
@@ -449,10 +486,26 @@ func importCSVRows(p *model.Presentation, rows []TableRow, sheet string, res *Im
 				s.Correct = ids
 			}
 		}
+		meta := RowMeta{Tags: splitList(get(r, "tags")), Topic: textutil.Line(get(r, "topic"), model.MaxCatalogueTopic),
+			Objective: textutil.Line(get(r, "objective"), model.MaxObjectiveRunes)}
+		if v := get(r, "difficulty"); v != "" {
+			d, good := parseDifficulty(v)
+			if !good {
+				res.issue(&res.Warnings, r, sheet, "difficulty", "%q is not a difficulty (1–5 or easy, medium, hard); ignored", textutil.Line(v, 40))
+			}
+			meta.Difficulty = d
+		}
 		if !ok {
 			continue
 		}
+		before := len(p.Slides)
 		addSlide(p, s, r, sheet, res)
+		if len(p.Slides) > before {
+			if res.Meta == nil {
+				res.Meta = map[string]RowMeta{}
+			}
+			res.Meta[p.Slides[before].ID] = meta
+		}
 	}
 	return nil
 }

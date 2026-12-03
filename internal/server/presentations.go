@@ -406,7 +406,7 @@ func (s *Server) handleControl(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	s.trackRun(r.Context(), p, sess, c.Action)
+	s.trackRun(r.Context(), r, p, sess, c.Action)
 	if auditedControls[c.Action] {
 		details := map[string]any{"target": textutil.Line(c.Target, 64), "status": textutil.Line(c.Status, 16)}
 		if c.Action == "grade" {
