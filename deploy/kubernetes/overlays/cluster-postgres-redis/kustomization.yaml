@@ -1,0 +1,41 @@
+# Three Plenum pods sharing PostgreSQL and Redis (cluster mode).
+#
+# Needs a Secret "plenum" with the keys secret-key, database-dsn and
+# bus-password:
+#
+#   kubectl create secret generic plenum \
+#     --from-literal=secret-key="$(head -c 48 /dev/urandom | base64 | tr -d '\n')" \
+#     --from-literal=database-dsn='postgres://plenum:...@postgres:5432/plenum?sslmode=verify-full' \
+#     --from-literal=bus-password='...'
+#   kubectl apply -k deploy/kubernetes/overlays/cluster-postgres-redis
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+  - pdb.yaml
+  - ingress.yaml
+
+replicas:
+  - name: plenum
+    count: 3
+
+configMapGenerator:
+  - name: plenum-config
+    behavior: replace
+    files:
+      - plenum.yaml
+
+patches:
+  # No SQLite volume: state lives in PostgreSQL.
+  - target:
+      kind: PersistentVolumeClaim
+      name: plenum-data
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: PersistentVolumeClaim
+      metadata:
+        name: plenum-data
+  - path: deployment-patch.yaml
+  - path: networkpolicy-patch.yaml

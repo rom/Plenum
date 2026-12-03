@@ -1,0 +1,52 @@
+Plenum {{ .Chart.AppVersion }} is installed as {{ include "plenum.fullname" . }} in namespace {{ .Release.Namespace }}.
+
+{{- if include "plenum.clusterMode" . }}
+Mode: cluster ({{ if .Values.autoscaling.enabled }}{{ .Values.autoscaling.minReplicas }}-{{ .Values.autoscaling.maxReplicas }}{{ else }}{{ .Values.replicaCount }}{{ end }} pods, {{ include "plenum.dbDriver" . }} database, {{ .Values.cluster.bus.kind }} bus).
+{{- else }}
+Mode: single node ({{ include "plenum.dbDriver" . }} database{{ if and (eq (include "plenum.dbDriver" .) "sqlite") .Values.persistence.enabled }} on PVC {{ .Values.persistence.existingClaim | default (include "plenum.fullname" .) }}{{ end }}).
+{{- end }}
+
+Public URL: {{ .Values.publicURL }}
+{{- if not .Values.ingress.enabled }}
+
+Try it locally:
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "plenum.fullname" . }} 8080:{{ .Values.service.port }}
+and open http://localhost:8080 (sign-in cookies need public_url to match, see the chart README).
+{{- end }}
+
+Check the sandbox (Landlock, seccomp, no_new_privs) in the startup log:
+  kubectl -n {{ .Release.Namespace }} logs deploy/{{ include "plenum.fullname" . }} | grep '"msg":"sandbox"'
+
+Run the built-in test:
+  helm test {{ .Release.Name }} -n {{ .Release.Namespace }}
+
+{{- if eq .Values.seccomp.type "Localhost" }}
+
+Seccomp: Localhost profile {{ .Values.seccomp.localhostProfile }}. It must exist on every node under
+/var/lib/kubelet/seccomp/{{ .Values.seccomp.localhostProfile }} or the pods stay in CreateContainerError.
+Install it with deploy/kubernetes (DaemonSet or security-profiles-operator), or use
+--set seccomp.type=RuntimeDefault.
+{{- end }}
+{{- if and .Values.apparmor.enabled (eq .Values.apparmor.type "Localhost") }}
+
+AppArmor: Localhost profile "{{ .Values.apparmor.localhostProfile }}" must be loaded on every node
+({{ if include "plenum.apparmorField" . }}securityContext.appArmorProfile{{ end }}{{ if and (include "plenum.apparmorField" .) (include "plenum.apparmorAnnotation" .) }} and {{ end }}{{ if include "plenum.apparmorAnnotation" . }}beta annotation{{ end }}).
+On nodes without AppArmor use --set apparmor.enabled=false.
+{{- end }}
+{{- if and .Values.ingress.enabled (not .Values.trustedProxies) }}
+
+WARNING: trustedProxies is empty. Plenum ignores X-Forwarded-For, so every participant appears to
+come from the ingress controller's address and shares one per-IP rate limit. Set trustedProxies to
+the ingress controller's pod CIDR.
+{{- end }}
+{{- if and (not .Values.secrets.existingSecret) (not .Values.secrets.secretKey) }}
+
+The auth secret key was generated and is stored in Secret {{ include "plenum.fullname" . }} (key secret-key).
+Back it up: losing it signs everybody out. With GitOps tools that cannot read the cluster
+(helm template), set secrets.secretKey or secrets.existingSecret instead.
+{{- end }}
+{{- if and (include "plenum.clusterMode" .) (not .Values.rateLimit.shared) }}
+
+Note: rateLimit.shared is false, so each pod enforces its own rate limits. Set rateLimit.shared=true
+to share them through Redis.
+{{- end }}

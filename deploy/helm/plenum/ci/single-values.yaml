@@ -1,0 +1,5 @@
+# CI: single node with SQLite on a PVC (the chart defaults) and a fixed key
+# so the rendered output is deterministic.
+publicURL: https://polls.example.org
+secrets:
+  secretKey: ci-only-secret-key-0123456789abcdefghijklmnopqrstuvwxyz

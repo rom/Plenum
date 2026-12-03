@@ -355,6 +355,10 @@ The participant routes use `withParticipant`: join code → presentation → ses
 6. Serve. Notify systemd (`READY=1`). The maintenance job (retention, trash purge, approval expiry, audit anchor) runs every `purge_interval`.
 7. On SIGTERM: `STOPPING=1`, cancel the base context (this ends SSE streams), `http.Server.Shutdown`, close the live manager (flush), close the database.
 
+## Deployment
+
+Plenum is one static binary in a distroless image (`deploy/docker/Dockerfile`). On a host it runs under the hardened systemd unit with AppArmor or SELinux (`deploy/systemd`, `deploy/apparmor`, `deploy/selinux`). On Kubernetes the Helm chart (`deploy/helm/plenum`) or the kustomize manifests (`deploy/kubernetes`) run it as a Deployment with a read-only root filesystem, no capabilities, and a seccomp allow-list and AppArmor profile that match the systemd unit, so the in-process sandbox has the same outer layer everywhere. With more than one replica the chart turns on cluster mode and requires PostgreSQL or MariaDB and Redis or NATS. See [KUBERNETES.md](KUBERNETES.md).
+
 ## Scaling
 
 A single node handles thousands of concurrent participants per presentation. The costs per tick are O(subscribers) channel sends of a shared byte slice, plus one tally per changed session. `cmd/plenum-loadtest` exercises this (see [TESTS.md](TESTS.md#load-testing)).

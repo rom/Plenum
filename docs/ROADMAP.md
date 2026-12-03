@@ -60,7 +60,7 @@ See [MVP.md](MVP.md).
 
 * Session ownership with a lease per presentation, and NATS or Redis pub/sub fan-out of snapshot frames to edge nodes that hold the SSE and WebSocket connections.
 * Shared rate limiting in Redis.
-* Helm chart. Kubernetes manifests with seccomp and AppArmor annotations matching the in-process sandbox.
+* ~~Helm chart. Kubernetes manifests with seccomp and AppArmor annotations matching the in-process sandbox.~~ **Done:** `deploy/helm/plenum` and `deploy/kubernetes` (kustomize base and 3-replica overlay), with a seccomp allow-list generated from the systemd unit and a container AppArmor profile; see [KUBERNETES.md](KUBERNETES.md).
 * Published load test baselines: 50 000 concurrent participants across nodes.
 
 ## v1.0 — Platform

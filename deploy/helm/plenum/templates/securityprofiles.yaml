@@ -1,0 +1,33 @@
+{{- if .Values.securityProfilesOperator.enabled }}
+{{- $name := include "plenum.fullname" . }}
+{{- $sc := .Files.Get "files/seccomp/plenum.json" | fromJson }}
+# Profiles for the security-profiles-operator, which installs them on every
+# node. Then set seccomp.localhostProfile to
+# operator/{{ .Release.Namespace }}/{{ $name }}.json and
+# apparmor.localhostProfile to {{ $name }}.
+apiVersion: security-profiles-operator.x-k8s.io/v1beta1
+kind: SeccompProfile
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "plenum.labels" . | nindent 4 }}
+spec:
+  # Not-listed syscalls fail with EPERM (the runtime's default errno).
+  defaultAction: {{ $sc.defaultAction }}
+  architectures:
+    {{- toYaml $sc.architectures | nindent 4 }}
+  syscalls:
+    {{- toYaml $sc.syscalls | nindent 4 }}
+---
+apiVersion: security-profiles-operator.x-k8s.io/v1alpha1
+kind: AppArmorProfile
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "plenum.labels" . | nindent 4 }}
+spec:
+  policy: |
+    {{- .Files.Get "files/apparmor/plenum" | replace "profile plenum " (printf "profile %s " $name) | replace "peer=plenum," (printf "peer=%s," $name) | nindent 4 }}
+{{- end }}
