@@ -1002,6 +1002,7 @@ The gallery shows the organisation's approved templates from the [content catalo
 
 The content catalogue keeps questions, slides, quiz sets and templates that you and your colleagues reuse. Open **Catalogue** in the top navigation or the **Content catalogue** tile on the dashboard. In the editor, **From catalogue** in the slide list inserts items, and **Save to catalogue** under each slide saves it.
 
+* **Starter content:** a new installation fills the empty catalogue once with the questions and quiz sets of the built-in example presentations, in English, Swedish and Norwegian, approved and shared with the organisation and tagged `#starter` (search for the tag to find or remove them). Administrators can add them again from the empty catalogue page with **Add starter content**; items already there are not duplicated. The built-in presentation templates are under **New presentation**, not in the catalogue. Turn this off with `catalogue.starter_content` ([CONFIG](CONFIG.md#catalogue)).
 * **Kinds:** a *question* is one interactive slide (any question or quiz type), a *slide* is any single slide (content slides too), a *quiz set* is up to 50 quiz questions, and a *template* is a whole presentation. Organisation templates (above) are templates in the catalogue: what the gallery shows is the catalogue's approved organisation templates.
 * **Who sees an item (scope):**
   * *Only me* (personal): your own items. Anyone who may create presentations can save personal items.

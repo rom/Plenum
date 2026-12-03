@@ -156,6 +156,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/v1/catalogue", pc(s.handleSearchCatalogue))
 	mux.HandleFunc("GET /api/v1/catalogue/export", pc(s.handleExportCatalogue))
 	mux.HandleFunc("POST /api/v1/catalogue/import", pc(s.handleImportCatalogue))
+	mux.HandleFunc("POST /api/v1/catalogue/starter", pc(s.handleAddStarterContent))
 	mux.HandleFunc("GET /api/v1/catalogue/{cid}", pc(s.handleGetCatalogue))
 	mux.HandleFunc("PUT /api/v1/catalogue/{cid}", pc(s.handleUpdateCatalogue))
 	mux.HandleFunc("DELETE /api/v1/catalogue/{cid}", pc(s.handleDeleteCatalogue))
