@@ -40,6 +40,7 @@ type Config struct {
 	Metrics    Metrics    `yaml:"metrics"`
 	Mail       Mail       `yaml:"mail"`
 	Sharing    Sharing    `yaml:"sharing"`
+	RBAC       RBAC       `yaml:"rbac"`
 }
 
 // Server holds HTTP listener settings.
@@ -612,6 +613,7 @@ func (c *Config) finalize() error {
 		add("logging.format: must be json or text")
 	}
 	c.finalizeMail(add)
+	c.validateRBAC(add)
 	return errors.Join(errs...)
 }
 

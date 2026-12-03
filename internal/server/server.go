@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/rom/plenum/internal/auth"
+	"github.com/rom/plenum/internal/collab"
 	"github.com/rom/plenum/internal/config"
 	"github.com/rom/plenum/internal/harden"
 	"github.com/rom/plenum/internal/live"
@@ -82,6 +83,8 @@ type Server struct {
 	mailer     mailState
 	wsConns    connCounter
 	remote     *auth.Signer
+	collab     *collab.Hub  // editors' presence and soft locks
+	rbac       *auth.Policy // role permissions plus configured grants
 }
 
 // New builds a server.
@@ -95,6 +98,7 @@ func New(d Deps) *Server {
 		metrics:    metrics.New(), web: d.Web, templates: d.Templates, version: d.Version,
 		started: time.Now(), now: time.Now,
 	}
+	s.collab, s.rbac = collab.NewHub(collab.Options{}), auth.NewPolicy(cfg.RBAC.Grants)
 	s.publicURL, _ = url.Parse(cfg.Server.PublicURL)
 	for _, c := range cfg.Server.TrustedProxies {
 		if _, n, err := net.ParseCIDR(c); err == nil {

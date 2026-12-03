@@ -118,7 +118,7 @@ func (s *Server) requireAuth(mode authMode, h http.HandlerFunc) http.HandlerFunc
 func (s *Server) requirePerm(perm auth.Permission, h http.HandlerFunc) http.HandlerFunc {
 	return s.requireAuth(authFull, func(w http.ResponseWriter, r *http.Request) {
 		p := principalFrom(r.Context())
-		if !auth.Can(p.user.Role, perm) {
+		if !s.rbac.Can(p.user.Role, perm) {
 			s.audit(r.Context(), r, "", "access.denied", "permission", string(perm), "denied", nil)
 			writeErr(w, http.StatusForbidden, "forbidden", "you do not have permission to do this")
 			return
@@ -162,7 +162,7 @@ type meResponse struct {
 
 func (s *Server) me(p *principal) meResponse {
 	req := s.mfaRequired(p.user)
-	return meResponse{User: p.user, Permissions: auth.Permissions(p.user.Role), CSRF: p.session.CSRF,
+	return meResponse{User: p.user, Permissions: s.rbac.Permissions(p.user.Role), CSRF: p.session.CSRF,
 		MFARequired: req, MFAPending: req && !p.session.MFAOK, MFAEnrollment: req && !p.user.MFAEnabled}
 }
 

@@ -235,4 +235,7 @@ var migrations = [][]string{
 		){TABLEOPTS}`,
 		`CREATE INDEX user_tokens_user ON user_tokens (user_id)`,
 	},
+	// Collaborative editing (presentation revisions) and the organisation
+	// template gallery.
+	collabMigration,
 }

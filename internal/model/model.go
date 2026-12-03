@@ -180,6 +180,10 @@ type Presentation struct {
 	CreatedAt int64    `json:"created_at" yaml:"-"`
 	UpdatedAt int64    `json:"updated_at" yaml:"-"`
 	Archived  bool     `json:"archived" yaml:"-"`
+	// Revision increases with every saved change (collaborative editing).
+	Revision int64 `json:"revision" yaml:"-"`
+	// Collab records which revision last changed each part (see collab.go).
+	Collab *CollabMeta `json:"collab,omitempty" yaml:"-"`
 }
 
 // SlideByID returns the slide with id and its index, or nil, -1.
