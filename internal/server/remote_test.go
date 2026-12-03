@@ -139,7 +139,7 @@ func TestRemote_TokenValidation(t *testing.T) {
 		"missing":         "",
 		"garbage":         "abc",
 		"truncated":       tok[:len(tok)-3],
-		"flipped":         tok[:len(tok)-1] + "A",
+		"flipped":         flipLast(tok),
 		"participant":     re.join(re.pres.Code).token,
 		"foreign signer":  auth.NewSigner([]byte("another secret, 32 bytes long!!!"), "remote").Sign("r1:" + re.pres.ID + ":x:1:" + key),
 		"wrong version":   re.srv.remote.Sign("r0:" + re.pres.ID + ":u:" + "9999999999:" + key),
