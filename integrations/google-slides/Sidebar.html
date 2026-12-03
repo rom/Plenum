@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base target="_top">
+  <link rel="stylesheet" href="https://ssl.gstatic.com/docs/script/css/add-ons1.css">
+  <style>
+    .block { margin: 12px 0; }
+    label { display: block; font-weight: bold; margin-bottom: 4px; }
+    input { width: 100%; box-sizing: border-box; }
+    .error { color: #b3261e; }
+  </style>
+</head>
+<body>
+  <div class="sidebar">
+    <form id="form">
+      <div class="block">
+        <label for="code">Join code</label>
+        <input id="code" inputmode="numeric" autocomplete="off" value="<?= settings.code ?>" aria-describedby="code-help">
+        <p class="secondary" id="code-help">The digits shown in the Plenum presenter console.</p>
+      </div>
+      <div class="block">
+        <label for="presenter">Presenter console address (optional)</label>
+        <input id="presenter" type="url" autocomplete="off" value="<?= settings.presenter ?>" aria-describedby="presenter-help">
+        <p class="secondary" id="presenter-help"><?= plenumUrl ?>/present/…</p>
+      </div>
+      <div class="block">
+        <button type="submit" class="blue">Save</button>
+      </div>
+    </form>
+    <div class="block">
+      <button id="insert" type="button" class="action">Insert join QR code</button>
+    </div>
+    <div class="block">
+      <button id="presenter-open" type="button">Open presenter</button>
+      <button id="present-from" type="button">Present in Plenum</button>
+    </div>
+    <p id="status" role="status" aria-live="polite"></p>
+    <p id="error" class="error" role="alert"></p>
+  </div>
+  <script>
+    (function () {
+      var $ = function (id) { return document.getElementById(id); };
+      function fail(e) { $('error').textContent = e && e.message ? e.message : String(e); }
+      function ok(msg) { $('error').textContent = ''; $('status').textContent = msg; }
+      function settings() { return { code: $('code').value, presenter: $('presenter').value }; }
+      $('form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        google.script.run.withSuccessHandler(function () { ok('Saved'); }).withFailureHandler(fail).saveSettings(settings());
+      });
+      $('insert').addEventListener('click', function () {
+        google.script.run.withSuccessHandler(function (url) { ok('Inserted ' + url); }).withFailureHandler(fail).insertJoin($('code').value);
+      });
+      $('presenter-open').addEventListener('click', function () {
+        var url = $('presenter').value.trim();
+        if (url.indexOf(<?= plenumUrl ?> + '/present/') !== 0) { fail('Paste the presenter console address first.'); return; }
+        window.open(url, '_blank', 'noopener');
+      });
+      $('present-from').addEventListener('click', function () {
+        // Open the window synchronously (popup blockers), then navigate it.
+        var w = window.open('about:blank', '_blank');
+        google.script.run.withSuccessHandler(function (url) { if (w) w.location.href = url; }).withFailureHandler(function (e) { if (w) w.close(); fail(e); }).presentInPlenumUrl();
+      });
+    })();
+  </script>
+</body>
+</html>

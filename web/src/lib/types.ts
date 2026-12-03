@@ -202,6 +202,9 @@ export interface Presentation {
   created_at: number;
   updated_at: number;
   archived: boolean;
+  /** Increases with every saved change (collaborative editing). */
+  revision?: number;
+  collab?: import('./collab').CollabMeta;
 }
 
 export interface PresentationSummary {
@@ -535,6 +538,8 @@ export interface Info {
   password_reset?: boolean;
   realtime?: { websocket: boolean; prefer: 'sse' | 'websocket' };
   video?: VideoInfo;
+  /** Embed links are enabled (integrations.embed). */
+  embed?: boolean;
 }
 
 /** What video features the server offers (config media.video). */
@@ -543,6 +548,38 @@ export interface VideoInfo {
   max_bytes: number;
   caption_max_bytes: number;
   embeds: { youtube: boolean; vimeo: boolean; peertube: string[] };
+}
+
+/** POST /api/v1/presentations/{id}/embed */
+export interface EmbedLink {
+  url: string;
+  token: string;
+  expires_at: number;
+  code: string;
+  participant_url: string;
+}
+
+/** GET /api/v1/admin/integrations */
+export interface IntegrationInfo {
+  id: string;
+  enabled: boolean;
+  valid: boolean;
+  error?: string;
+  app_id?: string;
+  files: { name: string; url: string }[];
+}
+
+export interface IntegrationsOverview {
+  public_url: string;
+  host: string;
+  https: boolean;
+  hsts: boolean;
+  embed: boolean;
+  embed_ttl_hours: number;
+  frame_ancestors: string[];
+  present_from: boolean;
+  allowed_hosts: string[];
+  integrations: IntegrationInfo[];
 }
 
 export interface Template {
@@ -612,4 +649,30 @@ export interface UserMatch {
   id: string;
   email: string;
   name: string;
+}
+
+/** A template in the organisation's gallery (GET /api/v1/gallery). */
+export interface GalleryTemplate {
+  id: string;
+  title: string;
+  description: string;
+  category: string;
+  language: string;
+  featured: boolean;
+  publisher_name: string;
+  mine: boolean;
+  created_at: number;
+  slides: number;
+  theme: string;
+  font: string;
+  first_slide: string;
+  types: SlideType[];
+}
+
+export interface GalleryList {
+  templates: GalleryTemplate[];
+  categories: string[];
+  languages: string[];
+  can_publish: boolean;
+  can_manage: boolean;
 }

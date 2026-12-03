@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/rom/plenum/examples"
+	integrationsrc "github.com/rom/plenum/integrations"
 	"github.com/rom/plenum/internal/auth"
 	"github.com/rom/plenum/internal/config"
 	"github.com/rom/plenum/internal/harden"
@@ -277,7 +278,8 @@ func Build(ctx context.Context, cfg *config.Config, version string, logOut io.Wr
 		MaxParticipants: cfg.Live.MaxParticipants, MaxOpenTextPerSlide: cfg.Live.MaxOpenTextPerSlide,
 		MaxQuestionsPerSession: cfg.Live.MaxQuestionsPerSession, ProfanityMode: moderation.Mode(cfg.Moderation.ProfanityFilter),
 	}, st, filter, log)
-	srv := server.New(server.Deps{Config: cfg, Store: st, Live: lm, Log: log, Secret: secret, Web: web.FS(), Templates: tpls, Version: version})
+	srv := server.New(server.Deps{Config: cfg, Store: st, Live: lm, Log: log, Secret: secret, Web: web.FS(), Templates: tpls, Version: version,
+		Integrations: integrationsrc.FS()})
 	return &Runtime{Config: cfg, Store: st, Live: lm, Server: srv, Log: log, Version: version}, nil
 }
 

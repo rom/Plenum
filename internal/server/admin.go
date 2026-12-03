@@ -319,6 +319,7 @@ func (s *Server) handleInfo(w http.ResponseWriter, r *http.Request) {
 		"languages": model.Langs, "slide_types": model.SlideTypes, "data_region": s.cfg.Privacy.DataRegion,
 		"mail": s.mailer.enabled, "password_reset": s.passwordResetEnabled(),
 		"realtime": s.realtimeInfo(), "video": s.videoInfo(),
+		"embed": s.cfg.Integrations.Embed.Enabled,
 	})
 }
 

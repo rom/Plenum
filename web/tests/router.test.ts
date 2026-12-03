@@ -12,6 +12,11 @@ describe('router', () => {
     expect(match('/results/x?y=1#z')).toEqual({ name: 'results', params: { id: 'x' } });
     expect(match('/reset-password#token=abc')).toEqual({ name: 'reset', params: {} });
     expect(needsAuth('reset')).toBe(false);
+    expect(match('/embed#e1:x')).toEqual({ name: 'embed', params: {} });
+    expect(match('/embed/j/123456')).toEqual({ name: 'join', params: { code: '123456' } });
+    expect(match('/present-from?url=https%3A%2F%2Fx')).toEqual({ name: 'presentfrom', params: {} });
+    expect(needsAuth('embed')).toBe(false);
+    expect(needsAuth('presentfrom')).toBe(true);
   });
   it('decodes params and rejects malformed encodings', () => {
     expect(match('/edit/a%20b').params.id).toBe('a b');

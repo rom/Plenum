@@ -373,6 +373,10 @@ func (s *Server) handleParticipantStream(w http.ResponseWriter, r *http.Request,
 
 // handleQR renders the join QR code for a presentation code.
 func (s *Server) handleQR(w http.ResponseWriter, r *http.Request) {
+	if raw, ok := strings.CutSuffix(r.PathValue("code"), ".png"); ok {
+		s.handleQRPNG(w, r, raw)
+		return
+	}
 	code := normalizeCode(strings.TrimSuffix(r.PathValue("code"), ".svg"))
 	if code == "" {
 		writeErr(w, http.StatusNotFound, "not_found", "not found")

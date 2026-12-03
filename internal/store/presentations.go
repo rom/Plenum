@@ -12,8 +12,9 @@ import (
 )
 
 type presDoc struct {
-	Settings model.Settings `json:"settings"`
-	Slides   []model.Slide  `json:"slides"`
+	Settings model.Settings    `json:"settings"`
+	Slides   []model.Slide     `json:"slides"`
+	Collab   *model.CollabMeta `json:"collab,omitempty"`
 }
 
 // NewCode returns a random numeric join code of length n that does not start
@@ -34,20 +35,20 @@ func NewCode(n int) string {
 	return string(b)
 }
 
-const presCols = `id,owner_id,title,code,doc,created_at,updated_at,archived`
+const presCols = `id,owner_id,title,code,doc,created_at,updated_at,archived,revision`
 
 func scanPres(sc interface{ Scan(...any) error }) (*model.Presentation, error) {
 	var p model.Presentation
 	var doc string
 	var arch int
-	if err := sc.Scan(&p.ID, &p.OwnerID, &p.Title, &p.Code, &doc, &p.CreatedAt, &p.UpdatedAt, &arch); err != nil {
+	if err := sc.Scan(&p.ID, &p.OwnerID, &p.Title, &p.Code, &doc, &p.CreatedAt, &p.UpdatedAt, &arch, &p.Revision); err != nil {
 		return nil, notFound(err)
 	}
 	var d presDoc
 	if err := json.Unmarshal([]byte(doc), &d); err != nil {
 		return nil, fmt.Errorf("store: corrupt presentation %s: %w", p.ID, err)
 	}
-	p.Settings, p.Slides, p.Archived = d.Settings, d.Slides, arch == 1
+	p.Settings, p.Slides, p.Archived, p.Collab = d.Settings, d.Slides, arch == 1, d.Collab
 	if p.Slides == nil {
 		p.Slides = []model.Slide{}
 	}
@@ -59,12 +60,14 @@ func scanPres(sc interface{ Scan(...any) error }) (*model.Presentation, error) {
 func (s *Store) CreatePresentation(ctx context.Context, p *model.Presentation, codeLen int) error {
 	now := s.ms()
 	p.CreatedAt, p.UpdatedAt = now, now
+	// A new presentation starts at revision 1 with no edit history.
+	p.Revision, p.Collab = 1, nil
 	doc := mustJSON(presDoc{Settings: p.Settings, Slides: p.Slides})
 	var err error
 	for attempt := 0; attempt < 20; attempt++ {
 		p.Code = NewCode(codeLen)
-		_, err = s.exec(ctx, `INSERT INTO presentations (`+presCols+`) VALUES (?,?,?,?,?,?,?,?)`,
-			p.ID, p.OwnerID, p.Title, p.Code, doc, p.CreatedAt, p.UpdatedAt, b2i(p.Archived))
+		_, err = s.exec(ctx, `INSERT INTO presentations (`+presCols+`) VALUES (?,?,?,?,?,?,?,?,?)`,
+			p.ID, p.OwnerID, p.Title, p.Code, doc, p.CreatedAt, p.UpdatedAt, b2i(p.Archived), p.Revision)
 		if err == nil {
 			return nil
 		}
@@ -118,15 +121,16 @@ func (s *Store) ListPresentations(ctx context.Context, owner string) ([]*model.P
 var ErrStale = errors.New("presentation was modified by someone else")
 
 // UpdatePresentation writes title, settings, slides, owner and archived
-// flag. If expectUpdated is non-zero the write only succeeds when the stored
-// updated_at matches (optimistic locking).
+// flag, and bumps the revision. If expectUpdated is non-zero the write only
+// succeeds when the stored updated_at matches (optimistic locking). For
+// revision-based locking use UpdatePresentationRev.
 func (s *Store) UpdatePresentation(ctx context.Context, p *model.Presentation, expectUpdated int64) error {
 	now := s.ms()
 	if now <= p.UpdatedAt {
 		now = p.UpdatedAt + 1
 	}
-	doc := mustJSON(presDoc{Settings: p.Settings, Slides: p.Slides})
-	q := `UPDATE presentations SET title=?,doc=?,owner_id=?,archived=?,updated_at=? WHERE id=?`
+	doc := mustJSON(presDoc{Settings: p.Settings, Slides: p.Slides, Collab: p.Collab})
+	q := `UPDATE presentations SET title=?,doc=?,owner_id=?,archived=?,updated_at=?,revision=revision+1 WHERE id=?`
 	args := []any{p.Title, doc, p.OwnerID, b2i(p.Archived), now, p.ID}
 	if expectUpdated != 0 {
 		q += ` AND updated_at=?`
@@ -142,6 +146,9 @@ func (s *Store) UpdatePresentation(ctx context.Context, p *model.Presentation, e
 		return err
 	}
 	p.UpdatedAt = now
+	if err := s.queryRow(ctx, `SELECT revision FROM presentations WHERE id=?`, p.ID).Scan(&p.Revision); err != nil {
+		return notFound(err)
+	}
 	return nil
 }
 

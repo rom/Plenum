@@ -41,6 +41,9 @@ type Config struct {
 	Mail       Mail       `yaml:"mail"`
 	Sharing    Sharing    `yaml:"sharing"`
 	AI         AI         `yaml:"ai"`
+	// Integrations: embed links, add-ins and meeting apps.
+	Integrations Integrations `yaml:"integrations"`
+	RBAC         RBAC         `yaml:"rbac"`
 }
 
 // Server holds HTTP listener settings.
@@ -274,7 +277,7 @@ func Default() *Config {
 			IdleTimeout:     120 * time.Second,
 			ShutdownTimeout: 15 * time.Second,
 			MaxBodyBytes:    64 << 10,
-			FrameAncestors:  []string{"'self'"},
+			FrameAncestors:  []string{"'none'"},
 			MaxStreams:      20000,
 			WebSocket:       WebSocket{Enabled: true, MaxPerIP: 2000, PingInterval: 25 * time.Second},
 		},
@@ -338,6 +341,7 @@ func Default() *Config {
 			DefaultTheme: "light",
 			DefaultFont:  "inter",
 		},
+		Integrations: defaultIntegrations(),
 		Hardening: Hardening{
 			Landlock:         "best_effort",
 			Seccomp:          "best_effort",
@@ -625,6 +629,8 @@ func (c *Config) finalize() error {
 	c.finalizeMail(add)
 	c.finalizeAI(add)
 	c.finalizeVideo(add)
+	c.finalizeIntegrations(add)
+	c.validateRBAC(add)
 	return errors.Join(errs...)
 }
 

@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest';
+import { iframeSnippet, INTEGRATION_IDS, isEmbedToken, linkHost, presentFromLink, registerWhere, takeEmbedToken } from '../src/lib/embed';
+
+const tok = 'e1:abcdefgh23456789:userid1234567890:1767225600:AbC-dEf_GhIjKlMn.' + 'x'.repeat(32);
+
+describe('embed token', () => {
+  it('recognises the token shape and refuses remote tokens', () => {
+    expect(isEmbedToken(tok)).toBe(true);
+    for (const bad of ['', 'abc', 'r1:' + tok.slice(3), tok + ' ', tok.replace('.', ''), '<script>', null, 42, tok.replace(':', '/')]) {
+      expect(isEmbedToken(bad)).toBe(false);
+    }
+    expect(isEmbedToken('e1:' + 'a'.repeat(500) + '.' + 'x'.repeat(32))).toBe(false);
+  });
+  it('prefers the fragment, falls back to storage', () => {
+    expect(takeEmbedToken('#' + tok, null)).toEqual({ token: tok, fromHash: true });
+    expect(takeEmbedToken('#' + encodeURIComponent(tok), 'old')).toEqual({ token: tok, fromHash: true });
+    expect(takeEmbedToken('', tok)).toEqual({ token: tok, fromHash: false });
+    expect(takeEmbedToken('#%E0%A4%A', tok)).toEqual({ token: tok, fromHash: false });
+    expect(takeEmbedToken('#x', 'bad')).toEqual({ token: null, fromHash: false });
+    expect(takeEmbedToken(undefined as unknown as string, null)).toEqual({ token: null, fromHash: false });
+  });
+});
+
+describe('iframe snippet', () => {
+  it('escapes the URL and title (security)', () => {
+    const s = iframeSnippet('https://p.example/embed#e1:x&y', 'Quiz "1" <b>');
+    expect(s).toContain('src="https://p.example/embed#e1:x&amp;y"');
+    expect(s).toContain('title="Quiz &quot;1&quot; &lt;b&gt;"');
+    expect(s.startsWith('<iframe ')).toBe(true);
+  });
+});
+
+describe('present-from link', () => {
+  it('accepts https links only', () => {
+    expect(presentFromLink('?url=' + encodeURIComponent('https://docs.google.com/presentation/d/abc/edit'))).toBe('https://docs.google.com/presentation/d/abc/edit');
+    expect(presentFromLink('?url=%20https://x.example/a.pptx%20')).toBe('https://x.example/a.pptx');
+    for (const bad of ['', '?url=', '?url=http://x.example/a', '?url=javascript:alert(1)', '?url=https://u:p@x.example/', '?url=not a url',
+      '?url=https://x.example/' + 'a'.repeat(2100), '?other=1']) {
+      expect(presentFromLink(bad), bad).toBeNull();
+    }
+  });
+  it('shows the host', () => {
+    expect(linkHost('https://docs.google.com/presentation/d/x')).toBe('docs.google.com');
+    expect(linkHost('nope')).toBe('');
+  });
+});
+
+describe('integrations', () => {
+  it('knows where to register each one', () => {
+    for (const id of INTEGRATION_IDS) expect(registerWhere(id)).toMatch(/^https:\/\//);
+    expect(registerWhere('slack')).toBe('');
+  });
+});

@@ -43,8 +43,12 @@ fuzz: ## Run every Go fuzz target briefly (FUZZTIME, default 10s)
 
 lint: ## go vet + gofmt check
 	go vet ./...
-	@out=$$(gofmt -l cmd internal examples web/embed.go); \
+	@out=$$(gofmt -l cmd internal examples integrations web/embed.go); \
 	  if [ -n "$$out" ]; then echo "gofmt needed:"; echo "$$out"; exit 1; fi
+
+integrations: ## Validate integration manifests, build vendor packages (CONFIG=… or PUBLIC_URL=https://…)
+	go test ./internal/integrations/ -run 'Manifest|Package|StableGUID'
+	go run ./cmd/plenum-integrations $(if $(CONFIG),-config $(CONFIG)) $(if $(PUBLIC_URL),-public-url $(PUBLIC_URL)) -out $(BIN)/integrations
 
 config-check: build ## Validate every sample configuration
 	@for f in config/*.yaml; do printf '%-34s' $$f; $(BIN)/plenum config check -config $$f || exit 1; done
@@ -70,4 +74,4 @@ clean: ## Remove build outputs (bin/, coverage files, SELinux build dir)
 	rm -f coverage.out coverage.html deploy/selinux/plenum.pp
 	rm -f $(BIN)/plenum $(BIN)/plenum-loadtest
 
-.PHONY: help web build all test test-race test-web cover fuzz lint config-check loadtest dev run docker selinux clean
+.PHONY: help web build all test test-race test-web cover fuzz lint integrations config-check loadtest dev run docker selinux clean

@@ -26,12 +26,18 @@ const (
 	PermUsersManage          Permission = "users.manage"
 	PermAuditRead            Permission = "audit.read"
 	PermSystemOverview       Permission = "system.overview"
+	// PermTemplatePublish publishes presentations to the organisation's
+	// template gallery (admins by default; see config rbac.grants).
+	PermTemplatePublish Permission = "template.publish"
+	// PermTemplateManage features and unpublishes anybody's templates.
+	PermTemplateManage Permission = "template.manage"
 )
 
 var rolePerms = map[string]map[Permission]bool{
 	RoleAdmin: set(PermPresentationCreate, PermPresentationReadOwn, PermPresentationReadAny,
 		PermPresentationWriteOwn, PermPresentationWriteAny, PermPresentOwn, PermPresentAny,
-		PermResultsOwn, PermResultsAny, PermMediaUpload, PermUsersManage, PermAuditRead, PermSystemOverview),
+		PermResultsOwn, PermResultsAny, PermMediaUpload, PermUsersManage, PermAuditRead, PermSystemOverview,
+		PermTemplatePublish, PermTemplateManage),
 	RolePresenter: set(PermPresentationCreate, PermPresentationReadOwn, PermPresentationWriteOwn,
 		PermPresentOwn, PermResultsOwn, PermMediaUpload),
 	RoleAnalyst: set(PermPresentationReadOwn, PermPresentationReadAny, PermResultsOwn, PermResultsAny),
@@ -75,7 +81,8 @@ func Permissions(role string) []Permission {
 	var out []Permission
 	for _, p := range []Permission{PermPresentationCreate, PermPresentationReadOwn, PermPresentationReadAny,
 		PermPresentationWriteOwn, PermPresentationWriteAny, PermPresentOwn, PermPresentAny,
-		PermResultsOwn, PermResultsAny, PermMediaUpload, PermUsersManage, PermAuditRead, PermSystemOverview} {
+		PermResultsOwn, PermResultsAny, PermMediaUpload, PermUsersManage, PermAuditRead, PermSystemOverview,
+		PermTemplatePublish, PermTemplateManage} {
 		if Can(role, p) {
 			out = append(out, p)
 		}

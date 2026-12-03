@@ -238,6 +238,8 @@ async function main() {
       const media = await api(op, srv.url, 'POST', '/api/v1/media', null, PNG);
       const clip = await api(op, srv.url, 'POST', '/api/v1/media/video', null, MP4, 'video/mp4');
       const pres = await api(op, srv.url, 'POST', '/api/v1/presentations/import', deck(media.url, clip.url));
+      // An organisation template, so the gallery tab has content.
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/publish`, { category: 'survey', description: 'Checked by the accessibility run' });
 
       await page.goto(srv.url + '/dashboard');
       await page.waitForSelector('.pcard');
@@ -250,6 +252,11 @@ async function main() {
         await page.click(`.create .tile:nth-child(${tile})`);
         await page.waitForSelector('dialog[open]');
         await check(page, name);
+        if (tile === 2) {
+          await page.getByRole('button', { name: /Organisation/ }).click();
+          await page.waitForSelector('dialog[open] .item');
+          await check(page, 'dashboard: organisation templates');
+        }
         await page.keyboard.press('Escape');
         await page.waitForSelector('dialog[open]', { state: 'detached' }).catch(() => {});
       }
@@ -265,10 +272,44 @@ async function main() {
         }
       }
 
+      // A second editor (another tab) makes the presence list appear.
+      const other = await op.newPage();
+      await other.goto(srv.url + '/edit/' + pres.id);
+      await page.waitForSelector('details.presence', { timeout: 10000 });
+      await page.click('details.presence summary');
+      await check(page, 'editor: people in the presentation');
+      await other.close();
+      await page.getByRole('button', { name: 'Publish as template' }).click();
+      await page.waitForSelector('dialog[open]');
+      await check(page, 'editor: publish as template dialog');
+      await page.keyboard.press('Escape');
+
       await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'start' });
       await page.goto(srv.url + '/present/' + pres.id);
       await page.waitForSelector('main');
       await check(page, 'presenter', { settle: 800 });
+
+      // Integrations: the embed link dialog, the embeddable big screen, the
+      // add-in/app pages that do not need a vendor host, and "Present in
+      // Plenum".
+      await page.locator('header button', { hasText: 'Embed link' }).click();
+      await page.waitForSelector('dialog[open] #embed-url');
+      await check(page, 'presenter: embed link dialog');
+      await page.keyboard.press('Escape');
+      const embed = await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/embed`, {});
+      const framed = await op.newPage();
+      await framed.goto(embed.url);
+      await framed.waitForSelector('.embed-root');
+      await check(framed, 'embed (big screen)', { settle: 800 });
+      for (const [name, path] of [['integration: Zoom app setup', '/integrations/zoom/index.html'], ['integration: PowerPoint add-in setup', '/integrations/powerpoint/content.html']]) {
+        await framed.goto(srv.url + path);
+        await framed.waitForSelector('main:not([hidden])', { timeout: 15000 }).catch(() => {});
+        await check(framed, name);
+      }
+      await framed.goto(srv.url + '/present-from?url=' + encodeURIComponent('https://docs.google.com/presentation/d/abcdefghijkl/edit'));
+      await framed.waitForSelector('main');
+      await check(framed, 'present in Plenum');
+      await framed.close();
 
       const participant = await browser.newContext({ ...ctxOpts, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
       const phone = await participant.newPage();
@@ -349,6 +390,9 @@ async function main() {
       await page.goto(srv.url + '/admin');
       await page.waitForSelector('main');
       await check(page, 'admin', { settle: 800 });
+      await page.getByRole('tab', { name: 'Integrations' }).click();
+      await page.waitForSelector('[role=tabpanel] table');
+      await check(page, 'admin: integrations', { settle: 400 });
       await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'stop' });
       await api(op, srv.url, 'DELETE', `/api/v1/presentations/${pres.id}`);
       await op.close();

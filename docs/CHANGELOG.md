@@ -10,6 +10,19 @@ All notable changes to Plenum are listed here. The format follows
 Work towards v0.2. Items are added here as each pull request is merged.
 
 ### Added
+- **Integrations** ([INTEGRATIONS.md](INTEGRATIONS.md)):
+  - signed, expiring, revocable **embed links** that show a redacted big screen
+  - a **PowerPoint add-in** that advances Plenum together with the deck
+  - a **Google Slides add-on** and a **"Present in Plenum"** link that imports a shared deck safely (allow-listed hosts, public addresses only)
+  - a **Microsoft Teams** meeting app (side panel and shared stage) and a **Zoom App**
+  - `make integrations` builds and validates the packages; publishing them in each vendor's store is a manual step
+- **Collaborative editing:**
+  - see who else has the presentation open and which slide they are on
+  - "X is editing this slide" hints that never block
+  - edits to different slides merge automatically
+  - when two people change the same slide, you choose to keep yours or take theirs, as an undoable step
+  - viewers see changes live, read-only
+- **Organisation template gallery:** publish a presentation as a template for your organisation (admins by default, presenters if granted with `rbac.grants`), with search and filters by category and language, plus featuring and unpublishing.
 - **Image choice** question: options are pictures with required alt text and optional captions, single or multiple choice, with thumbnails in the results and full keyboard and screen-reader support.
 - **Slider with target** question: a slider over a configurable range with unit and end labels, and an optional hidden target revealed by the presenter. Results show a histogram with mean and median, and after the reveal the target, a tolerance band, the mean absolute error and the share within tolerance.
 - **Video** in questions and content slides:
@@ -91,6 +104,7 @@ Work towards v0.2. Items are added here as each pull request is merged.
 - **Translations** (#8): all new text is in English, Swedish, Norwegian, Danish and Finnish.
 
 ### Changed
+- **Framing** (v0.3): `server.frame_ancestors` now defaults to `'none'`. Only embed and integration pages can be framed, by `'self'` and the hosts in `integrations.frame_ancestors`. If you frame the whole app elsewhere, set `server.frame_ancestors` explicitly.
 - **Go version** (#4): Go 1.26.11 is now required. It fixes standard-library vulnerabilities in `net/http` and `crypto/x509` that the code reaches (GO-2026-6859, GO-2026-6809, GO-2026-6617 and others).
 - **Dependencies** (#7): `github.com/go-jose/go-jose/v4` updated (Dependabot).
 

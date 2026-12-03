@@ -1,0 +1,125 @@
+<script lang="ts">
+  import { onDestroy } from 'svelte';
+  import { api, ApiError } from '../lib/api';
+  import { EMBED_STORAGE_KEY, takeEmbedToken } from '../lib/embed';
+  import { scaleStyle, screenSettings } from '../lib/projector';
+  import { LiveStream, realtimeOptions } from '../lib/sse';
+  import type { PresenterFrame } from '../lib/types';
+  import { app } from '../state/app.svelte';
+  import { t } from '../state/i18n.svelte';
+  import SlideStage from '../components/SlideStage.svelte';
+
+  // The embeddable big screen: what the projector shows, without app chrome
+  // and without controls, for iframes in PowerPoint, Teams, Zoom or an
+  // intranet page. Authorised only by the signed embed link (no cookie);
+  // the server sends a redacted frame (no notes, no unrevealed answers).
+
+  function storage(): Storage | null {
+    try {
+      return window.sessionStorage;
+    } catch {
+      return null;
+    }
+  }
+
+  const picked = takeEmbedToken(location.hash, storage()?.getItem(EMBED_STORAGE_KEY) ?? null);
+  const token = picked.token;
+  if (picked.fromHash && token) {
+    try {
+      storage()?.setItem(EMBED_STORAGE_KEY, token);
+    } catch {
+      /* storage blocked in third-party frames: keep it in memory */
+    }
+  }
+  if (location.hash) history.replaceState(null, '', location.pathname);
+
+  let frame = $state<PresenterFrame | null>(null);
+  let invalid = $state(!token);
+  const headers = () => ({ 'X-Embed-Token': token ?? '' });
+
+  const accept = (f: PresenterFrame) => {
+    if (f?.type !== 'presenter') return;
+    if (frame && f.version < frame.version && f.server_time <= frame.server_time) return;
+    const prev = frame?.slide?.id;
+    frame = f;
+    if (f.slide && f.slide.id !== prev) app.announce = f.slide.title;
+  };
+
+  let stream: LiveStream<PresenterFrame> | null = null;
+  const poll = async () => {
+    try {
+      return await api.get<PresenterFrame>('/api/v1/embed', headers());
+    } catch (e) {
+      if (e instanceof ApiError && (e.status === 401 || e.status === 404)) {
+        invalid = true;
+        stream?.stop();
+      }
+      throw e;
+    }
+  };
+  if (token) {
+    const q = '?t=' + encodeURIComponent(token);
+    stream = new LiveStream<PresenterFrame>({
+      url: '/api/v1/embed/stream' + q,
+      ...realtimeOptions(app.info?.realtime, '/api/v1/embed/ws' + q, location, typeof WebSocket !== 'undefined'),
+      onFrame: accept,
+      poll,
+      staleMs: 45000,
+    }).start();
+    poll().then(accept).catch(() => {});
+  }
+  onDestroy(() => stream?.stop());
+
+  $effect(() => {
+    if (frame) document.title = `${frame.title} – ${app.info?.product_name ?? 'Plenum'}`;
+  });
+
+  function fullscreen() {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen?.();
+  }
+</script>
+
+<main
+  id="main"
+  class="embed-root"
+  ondblclick={fullscreen}
+  data-ps=""
+  data-projector={frame?.settings.projector_mode ? '' : undefined}
+  style={scaleStyle(frame?.settings.projector_scale)}
+  aria-label={frame?.title ?? t('embed.title')}
+>
+  {#if invalid}
+    <div class="msg">
+      <h1>{t('embed.invalidTitle')}</h1>
+      <p>{t('embed.invalid')}</p>
+    </div>
+  {:else if !frame}
+    <div class="msg" aria-busy="true"><span class="spinner"></span><span class="sr-only">{t('common.loading')}</span></div>
+  {:else}
+    <SlideStage
+      slide={frame.slide}
+      settings={screenSettings(frame.settings)}
+      results={frame.results}
+      resultsVisible={frame.state.results_visible}
+      revealed={frame.state.revealed}
+      quiz={frame.quiz}
+      timer={frame.timer}
+      serverTime={frame.server_time}
+      code={frame.code}
+      publicURL={app.info?.public_url ?? location.origin}
+      questions={frame.questions}
+      reactions={frame.reactions}
+      active={frame.state.active}
+      respondents={frame.slide ? (frame.respondents[frame.slide.id] ?? 0) : 0}
+      title={frame.title}
+    />
+  {/if}
+</main>
+
+<style>
+  .embed-root { position: fixed; inset: 0; background: #000; }
+  .msg { display: grid; place-items: center; align-content: center; gap: 0.5rem; height: 100%; padding: 1rem; color: #fff; text-align: center; }
+  .msg h1 { font-size: 1.5rem; margin: 0; }
+  .msg p { margin: 0; max-width: 40ch; }
+</style>

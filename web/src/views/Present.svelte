@@ -17,6 +17,7 @@
   import MergedWords from '../components/MergedWords.svelte';
   import AIInsights from '../components/AIInsights.svelte';
   import Modal from '../components/Modal.svelte';
+  import EmbedDialog from '../components/EmbedDialog.svelte';
   import Icon from '../components/Icon.svelte';
   import VideoControls from '../components/VideoControls.svelte';
 
@@ -130,6 +131,9 @@
     if (f) live.projector({ scale: stepScale(f.settings.projector_scale, dir) });
   }
 
+  // Embed link: the big screen for PowerPoint, Teams, Zoom and iframes.
+  let embedOpen = $state(false);
+
   // Phone remote: a signed, expiring link shown as a QR code.
   let remoteOpen = $state(false);
   let remote = $state<{ url: string; qr: string; expires_at: number } | null>(null);
@@ -191,6 +195,7 @@
     <a class="btn sm ghost" href="/edit/{id}"><Icon name="edit" size={16} />{t('present.edit')}</a>
     <button class="btn sm" onclick={openScreen}><Icon name="screen" size={16} />{t('present.openScreen')}</button>
     <button class="btn sm ghost" onclick={openRemote}><Icon name="phone" size={16} />{t('remote.open')}</button>
+    {#if app.info?.embed !== false}<button class="btn sm ghost" onclick={() => (embedOpen = true)}><Icon name="link" size={16} />{t('embed.open')}</button>{/if}
     <button class="btn sm ghost icon" aria-label={t('present.shortcuts')} title={t('present.shortcuts')} onclick={() => (help = true)}><Icon name="keyboard" size={18} /></button>
     {#if st}
       {#if st.active}
@@ -385,6 +390,8 @@
     </div>
   {/if}
 </Modal>
+
+<EmbedDialog bind:open={embedOpen} {id} title={f?.title ?? pres?.title ?? ''} />
 
 <Modal bind:open={help} title={t('present.shortcuts')}>
   <dl class="keys">

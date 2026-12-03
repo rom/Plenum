@@ -20,6 +20,7 @@ import (
 
 	"github.com/rom/plenum/internal/ai"
 	"github.com/rom/plenum/internal/auth"
+	"github.com/rom/plenum/internal/collab"
 	"github.com/rom/plenum/internal/config"
 	"github.com/rom/plenum/internal/harden"
 	"github.com/rom/plenum/internal/live"
@@ -49,6 +50,8 @@ type Deps struct {
 	// Mailer overrides the e-mail sender (tests); nil means SMTP from the
 	// configuration, or a logging no-op when mail is not configured.
 	Mailer mail.Sender
+	// Integrations are the add-in and meeting app sources (may be nil).
+	Integrations fs.FS
 }
 
 type limiters struct {
@@ -86,6 +89,10 @@ type Server struct {
 	ai         *ai.Client
 	aiLim      *ratelimit.Limiter
 	videos     *videoCache
+	embed      *auth.Signer
+	integ      integState
+	collab     *collab.Hub  // editors' presence and soft locks
+	rbac       *auth.Policy // role permissions plus configured grants
 }
 
 // New builds a server.
@@ -96,9 +103,11 @@ func New(d Deps) *Server {
 		partSigner: auth.NewSigner(d.Secret, "participant"),
 		oidcSigner: auth.NewSigner(d.Secret, "oidc-state"),
 		remote:     auth.NewSigner(d.Secret, "remote"),
+		embed:      auth.NewSigner(d.Secret, "embed"),
 		metrics:    metrics.New(), web: d.Web, templates: d.Templates, version: d.Version,
 		started: time.Now(), now: time.Now, videos: newVideoCache(cfg.Media.Video.CacheBytes),
 	}
+	s.collab, s.rbac = collab.NewHub(collab.Options{}), auth.NewPolicy(cfg.RBAC.Grants)
 	s.publicURL, _ = url.Parse(cfg.Server.PublicURL)
 	for _, c := range cfg.Server.TrustedProxies {
 		if _, n, err := net.ParseCIDR(c); err == nil {
@@ -129,6 +138,7 @@ func New(d Deps) *Server {
 	s.initMail(d)
 	s.initAI()
 	s.csp = buildCSP(cfg)
+	s.initIntegrations(d.Integrations)
 	s.registerCollectors()
 	s.handler = s.routes()
 	return s

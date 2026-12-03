@@ -111,6 +111,18 @@ export class History<T> {
     return { state: e.state, label: e.label };
   }
 
+  /**
+   * Rewrites every stored state (past, present and future), e.g. to merge
+   * another editor's saved changes into all undo steps, so undoing a local
+   * change never reverts somebody else's work.
+   */
+  map(fn: (state: T) => T): void {
+    this.past = this.past.map((e) => ({ state: fn(e.state), label: e.label }));
+    this.future = this.future.map((e) => ({ state: fn(e.state), label: e.label }));
+    this.current = fn(this.current);
+    this.lastKey = undefined;
+  }
+
   /** Starts over from `state` (e.g. after reloading the document). */
   reset(state: T): void {
     this.current = state;

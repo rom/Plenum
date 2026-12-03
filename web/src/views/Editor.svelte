@@ -11,7 +11,7 @@
   import { themeStyleChanges, type StyleKey } from '../lib/themestyle';
   import { History, undoShortcut, type Step } from '../lib/history';
   import { formatClock, parseTimer, timerLimits, timerPresets } from '../lib/timer';
-  import { app, errorText, navigate, toast } from '../state/app.svelte';
+  import { app, can, errorText, toast } from '../state/app.svelte';
   import { t } from '../state/i18n.svelte';
   import { decorationOf, loadThemes, themes } from '../state/themes.svelte';
   import Shell from '../components/Shell.svelte';
@@ -31,6 +31,12 @@
   import Icon from '../components/Icon.svelte';
   import ShareDialog from '../components/ShareDialog.svelte';
   import type { PresPermissions } from '../lib/types';
+  import { untrack } from 'svelte';
+  import { baseFrom, isEditing, isEmpty, leaseOf, makePatch, rebase, sentBase, takeTheirs, conflictPin, type Base, type BasePart, type Conflict, type Doc, type Lease, type Member, type PresenceFrame, type ServerDoc } from '../lib/collab';
+  import { LiveStream, realtimeOptions } from '../lib/sse';
+  import PresenceBar from '../components/PresenceBar.svelte';
+  import ConflictDialog from '../components/ConflictDialog.svelte';
+  import PublishTemplateDialog from '../components/PublishTemplateDialog.svelte';
 
   let { id }: { id: string } = $props();
 
@@ -51,18 +57,32 @@
   let history: History<Snap> | null = null;
   let perms = $state<PresPermissions | null>(null);
   let shareOpen = $state(false);
+  // Collaborative editing (see the section below).
+  let readonly = $state(false);
+  let base: Base | null = null;
+  let members = $state<Member[]>([]);
+  let leases = $state<Lease[]>([]);
+  let myConn = $state('');
+  let conflicts = $state<Conflict[]>([]);
+  let conflictRemote = $state<ServerDoc | null>(null);
+  let conflictOpen = $state(false);
+  let publishOpen = $state(false);
+  let lastEditAt = 0;
+  let pendingRefresh = false;
+  let presence: LiveStream<PresenceFrame> | null = null;
+  let beatTimer: ReturnType<typeof setInterval> | undefined;
 
   loadThemes();
   (async () => {
     try {
-      // People a presentation is shared with as viewers see its results.
       perms = await api.get<PresPermissions>('/api/v1/presentations/' + id + '/permissions');
-      if (!perms.actions.write) {
-        navigate('/results/' + id, true);
-        return;
-      }
+      // People without edit rights (viewers) watch other people's edits
+      // live, read-only.
+      readonly = !perms.actions.write;
       pres = await api.get<Presentation>('/api/v1/presentations/' + id);
+      base = baseFrom(pres as ServerDoc);
       history = new History<Snap>({ doc: docString(), sel: 0 }, { limit: 100, coalesceMs: 1000, equals: (a, b) => a.doc === b.doc });
+      startPresence();
     } catch (e) {
       loadError = errorText(e, t('common.error'));
     }
@@ -86,7 +106,24 @@
 
   function docString(): string {
     if (!pres) return '';
-    return JSON.stringify({ title: pres.title, settings: $state.snapshot(pres.settings), slides: $state.snapshot(pres.slides), archived: pres.archived });
+    return docJSON(docOf());
+  }
+  function docJSON(d: Doc): string {
+    return JSON.stringify({ title: d.title, settings: d.settings, slides: d.slides, archived: d.archived });
+  }
+  function docOf(): Doc {
+    const p = pres!;
+    return { title: p.title, settings: $state.snapshot(p.settings) as Settings, slides: $state.snapshot(p.slides) as Slide[], archived: p.archived };
+  }
+  function applyDoc(d: Doc) {
+    if (!pres) return;
+    const selID = pres.slides[sel]?.id;
+    pres.title = d.title;
+    pres.settings = d.settings;
+    pres.slides = d.slides;
+    pres.archived = d.archived;
+    const i = d.slides.findIndex((x) => x.id === selID);
+    sel = Math.max(0, Math.min(i >= 0 ? i : sel, d.slides.length - 1));
   }
   // Text-like fields coalesce: the key identifies the element and the slide.
   function fieldKey(): string | undefined {
@@ -122,13 +159,13 @@
     scheduleSave();
   }
   function undo() {
-    if (!history || status === 'conflict') return;
+    if (!history || status === 'conflict' || readonly) return;
     const at = history.present.sel;
     const step = history.undo();
     if (step) applySnap(step, at, 'undone');
   }
   function redo() {
-    if (!history || status === 'conflict') return;
+    if (!history || status === 'conflict' || readonly) return;
     const step = history.redo();
     if (step) applySnap(step, step.state.sel, 'redone');
   }
@@ -141,7 +178,10 @@
   // changed is also used directly as an input handler, so a non-string
   // argument (the event) means a plain edit.
   function changed(kind?: unknown) {
-    if (status === 'conflict') return;
+    if (status === 'conflict' || readonly) return;
+    const wasEditing = isEditing(lastEditAt, Date.now());
+    lastEditAt = Date.now();
+    if (!wasEditing) beat();
     const label = typeof kind === 'string' ? kind : 'edit';
     if (history && pres) {
       history.record({ doc: docString(), sel }, label, label === 'edit' ? fieldKey() : undefined);
@@ -150,14 +190,14 @@
     scheduleSave();
   }
   function scheduleSave() {
-    if (status === 'conflict') return;
+    if (status === 'conflict' || readonly) return;
     status = 'dirty';
     clearTimeout(timer);
     timer = setTimeout(save, 700);
   }
 
   async function save() {
-    if (!pres) return;
+    if (!pres || !base || readonly || conflicts.length) return;
     if (inflight) {
       again = true;
       return;
@@ -171,15 +211,31 @@
       pres.slides = pruned.slides;
       toast(t('branch.pruned', { count: pruned.removed }));
     }
-    const snapshot = $state.snapshot(pres);
+    // Only the parts that differ from the version this copy is based on
+    // are sent; the server merges them with other editors' changes.
+    const sent = docOf();
+    const patch = makePatch(base, sent);
     try {
-      const saved = await api.put<Presentation>('/api/v1/presentations/' + id, { ...snapshot, expect_updated_at: snapshot.updated_at });
-      pres.updated_at = saved.updated_at;
-      pres.code = saved.code;
+      if (isEmpty(patch)) {
+        status = again ? 'dirty' : 'saved';
+        return;
+      }
+      const r = await api.patch<{ presentation: Presentation }>('/api/v1/presentations/' + id, patch);
+      merge(sentBase(base, sent), r.presentation as ServerDoc);
       status = again ? 'dirty' : 'saved';
       saveError = '';
     } catch (e) {
-      if (e instanceof ApiError && e.code === 'stale') status = 'conflict';
+      const data = e instanceof ApiError ? (e.data as { presentation?: Presentation; conflicts?: Conflict[] } | undefined) : undefined;
+      if (e instanceof ApiError && e.code === 'conflict' && data?.presentation && data.conflicts?.length) {
+        // Everything else merged; these parts were changed by somebody
+        // else too. Both versions stay available until the user chooses.
+        const remote = data.presentation as ServerDoc;
+        merge(sentBase(base, sent), remote, new Map(data.conflicts.map((c) => conflictPin(c, remote))));
+        conflictRemote = remote;
+        conflicts = data.conflicts;
+        conflictOpen = true;
+        status = 'conflict';
+      } else if (e instanceof ApiError && e.code === 'stale') status = 'conflict';
       else {
         status = 'error';
         saveError = e instanceof ApiError && e.status === 400 ? e.message + (e.field ? ` (${e.field})` : '') : t('editor.saveError');
@@ -190,9 +246,115 @@
       if (again) {
         again = false;
         save();
-      }
+      } else if (pendingRefresh) refresh();
     }
   }
+
+  // ---------- collaborative editing ----------
+  // `base` is the server version this copy is based on (per part, with the
+  // revision stamps). Other editors' saves arrive as presence frames with a
+  // newer revision; the new document is merged in: slides nobody changed
+  // here are refreshed, dirty ones are kept (see lib/collab.ts). Every undo
+  // step is merged the same way, so undo never reverts somebody else's work.
+
+  function merge(oldBase: Base, remote: ServerDoc, pins: Map<string, BasePart | null> = new Map()) {
+    if (!pres) return;
+    const before = docString();
+    const r = rebase(oldBase, docOf(), remote, pins);
+    const changedHere = docJSON(r.doc) !== before;
+    if (changedHere) applyDoc(r.doc);
+    base = r.base;
+    const rp = remote as unknown as Presentation;
+    pres.updated_at = rp.updated_at;
+    pres.code = rp.code;
+    pres.revision = remote.revision;
+    pres.collab = remote.collab;
+    history?.map((snap) => ({ doc: docJSON(rebase(oldBase, JSON.parse(snap.doc) as Doc, remote, pins).doc), sel: snap.sel }));
+    syncHistory();
+    // Sub-editors with local drafts re-read the slide only when it changed.
+    if (changedHere) restored++;
+  }
+
+  async function refresh() {
+    pendingRefresh = false;
+    if (!pres || !base) return;
+    if (inflight || conflicts.length) {
+      pendingRefresh = true;
+      return;
+    }
+    let remote: Presentation;
+    try {
+      remote = await api.get<Presentation>('/api/v1/presentations/' + id);
+    } catch {
+      return;
+    }
+    if (inflight || conflicts.length) {
+      pendingRefresh = true;
+      return;
+    }
+    if ((remote.revision ?? 0) <= (pres.revision ?? 0)) return;
+    merge(base, remote as ServerDoc);
+  }
+
+  function startPresence() {
+    const path = `/api/v1/presentations/${id}/presence`;
+    presence = new LiveStream<PresenceFrame>({
+      url: path + '/stream',
+      ...realtimeOptions(app.info?.realtime, path + '/ws', location, typeof WebSocket !== 'undefined'),
+      onFrame: (f) => {
+        if (f.type === 'hello' && f.you) {
+          myConn = f.you;
+          beat();
+          return;
+        }
+        if (f.type !== 'presence') return;
+        members = f.members ?? [];
+        leases = f.leases ?? [];
+        if (pres && (f.revision ?? 0) > (pres.revision ?? 0)) {
+          const by = f.last && f.last.by !== app.me?.user.id ? f.last.by_name : '';
+          refresh().then(() => {
+            if (by) say(t('collab.refreshed', { name: by }));
+          });
+        }
+      },
+      poll: () => api.get<PresenceFrame>(path),
+      staleMs: 50000,
+    }).start();
+    beatTimer = setInterval(beat, 10000);
+  }
+
+  // Heartbeat: where this editor is and whether it is editing (soft lock).
+  function beat() {
+    if (!myConn || !pres) return;
+    const slideID = pres.slides[sel]?.id ?? '';
+    api
+      .post('/api/v1/presentations/' + id + '/presence', { conn: myConn, slide: slideID, editing: !readonly && isEditing(lastEditAt, Date.now()) })
+      .catch(() => {});
+  }
+  $effect(() => {
+    void sel;
+    void myConn;
+    untrack(beat);
+  });
+
+  function resolveConflict(c: Conflict, choice: 'mine' | 'theirs') {
+    if (!pres || !conflictRemote) return;
+    if (choice === 'theirs') {
+      applyDoc(takeTheirs(docOf(), c, conflictRemote));
+      restored++;
+    }
+    history?.record({ doc: docString(), sel }, choice === 'mine' ? 'keepMine' : 'takeTheirs');
+    syncHistory();
+    say(t('editor.action.' + (choice === 'mine' ? 'keepMine' : 'takeTheirs')));
+    conflicts = conflicts.slice(1);
+    if (!conflicts.length) {
+      conflictOpen = false;
+      conflictRemote = null;
+      status = 'dirty';
+      scheduleSave();
+    }
+  }
+  const lease = $derived(slide && myConn ? leaseOf(leases, slide.id, myConn, 0) : undefined);
 
   async function flush() {
     if (status === 'dirty') {
@@ -204,11 +366,13 @@
   onDestroy(() => {
     if (status === 'dirty') save();
     clearTimeout(timer);
+    presence?.stop();
+    clearInterval(beatTimer);
   });
 
   // ---------- slide operations ----------
   function addSlide(type: SlideType) {
-    if (!pres) return;
+    if (!pres || readonly) return;
     const s = newSlide(type, tr);
     pres.slides.splice(sel + 1, 0, s);
     sel = Math.min(sel + 1, pres.slides.length - 1);
@@ -219,14 +383,14 @@
     queueMicrotask(() => document.getElementById('q-title')?.focus());
   }
   function moveSlide(from: number, to: number) {
-    if (!pres || to < 0 || to >= pres.slides.length) return;
+    if (!pres || readonly || to < 0 || to >= pres.slides.length) return;
     pres.slides = move(pres.slides, from, to);
     sel = to;
     app.announce = t('editor.moved', { n: to + 1 });
     changed('move');
   }
   function removeSlide(i: number) {
-    if (!pres) return;
+    if (!pres || readonly) return;
     pres.slides.splice(i, 1);
     sel = Math.max(0, Math.min(sel, pres.slides.length - 1));
     changed('delete');
@@ -398,30 +562,37 @@
     <div class="topbar">
       <a class="btn ghost icon" href="/dashboard" aria-label={t('common.back')}><Icon name="chevron-left" /></a>
       <label class="sr-only" for="pres-title">{t('editor.title')}</label>
-      <input id="pres-title" class="title-input" bind:value={pres.title} oninput={changed} maxlength="200" />
+      <input id="pres-title" class="title-input" bind:value={pres.title} oninput={changed} maxlength="200" readonly={readonly} />
       <span class="status {status}" role="status" aria-live="polite">
         {#if status === 'saved'}<Icon name="check" size={16} />{:else if status === 'saving' || status === 'dirty'}<span class="spinner small"></span>{/if}
         {statusText}
       </span>
-      {#if status === 'conflict'}<button class="btn sm" onclick={() => location.reload()}>{t('editor.reload')}</button>{/if}
-      <div class="undo" role="group" aria-label={t('editor.history')}>
+      {#if status === 'conflict' && conflicts.length}<button class="btn sm" onclick={() => (conflictOpen = true)}>{t('collab.conflictTitle')}</button>
+      {:else if status === 'conflict'}<button class="btn sm" onclick={() => location.reload()}>{t('editor.reload')}</button>{/if}
+      {#if readonly}<span class="pill ro">{t('collab.viewOnly')}</span>{/if}
+      <div class="undo" role="group" aria-label={t('editor.history')} hidden={readonly}>
         <button class="btn ghost icon" disabled={!canUndo} onclick={undo} aria-label={undoLabel ? t('editor.undoWhat', { action: undoLabel }) : t('editor.undo')} title="{t('editor.undo')} (Ctrl+Z)" aria-keyshortcuts="Control+Z Meta+Z"><Icon name="undo" /></button>
         <button class="btn ghost icon" disabled={!canRedo} onclick={redo} aria-label={redoLabel ? t('editor.redoWhat', { action: redoLabel }) : t('editor.redo')} title="{t('editor.redo')} (Ctrl+Shift+Z)" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y"><Icon name="redo" /></button>
       </div>
       <span class="spacer"></span>
+      <PresenceBar {members} me={myConn} slides={pres.slides} {leases} />
+      {#if perms?.actions.share && can('template.publish')}<button class="btn sm ghost" onclick={() => (publishOpen = true)}><Icon name="upload" size={16} />{t('gallery.publish')}</button>{/if}
       <a class="btn sm ghost" href="/api/v1/presentations/{pres.id}/document?format=yaml" download><Icon name="download" size={16} />YAML</a>
       <a class="btn sm" href="/results/{pres.id}" onclick={flush}><Icon name="bars" size={16} />{t('dash.results')}</a>
       {#if perms?.actions.share}<button class="btn sm" onclick={() => (shareOpen = true)}><Icon name="share" size={16} />{t('share.button')}</button>{/if}
       {#if perms?.actions.present !== false}<a class="btn sm primary" href="/present/{pres.id}" onclick={flush}><Icon name="play" size={16} />{t('dash.present')}</a>{/if}
     </div>
     <ShareDialog bind:open={shareOpen} presentationId={pres.id} title={pres.title} />
+    {#if publishOpen}<PublishTemplateDialog bind:open={publishOpen} presentationId={pres.id} title={pres.title} language={pres.settings.language} />{/if}
+    {#if conflictRemote && conflicts.length}<ConflictDialog bind:open={conflictOpen} {conflicts} local={docOf()} remote={conflictRemote} onresolve={resolveConflict} />{/if}
+    {#if readonly}<p class="ro-note" role="note">{t('collab.readOnly')}</p>{/if}
 
     <div class="editor">
       <!-- slide list -->
       <aside class="list" aria-label={t('a11y.slideList')}>
         <div class="list-head">
           <h2>{t('editor.slides')}</h2>
-          <div class="addwrap">
+          <div class="addwrap" hidden={readonly}>
             <button class="btn primary sm" aria-haspopup="menu" aria-expanded={addOpen} onclick={() => (addOpen = !addOpen)}><Icon name="plus" size={16} />{t('editor.addSlide')}</button>
             {#if addOpen}
               <div class="addmenu card" role="menu">
@@ -435,14 +606,14 @@
             {/if}
           </div>
         </div>
-        <p class="hint">{t('editor.dragHint')}</p>
+        {#if !readonly}<p class="hint">{t('editor.dragHint')}</p>{/if}
         <ol class="slides">
           {#each pres.slides as s, i (s.id)}
             {@const probs = slideProblems(s)}
             <li
               animate:flip={{ duration: 200 }}
               class:over={dragOver === i}
-              draggable="true"
+              draggable={!readonly}
               ondragstart={(e) => { dragFrom = i; e.dataTransfer?.setData('text/plain', String(i)); }}
               ondragover={(e) => { e.preventDefault(); dragOver = i; }}
               ondragleave={() => (dragOver = null)}
@@ -462,6 +633,7 @@
                 <span class="ticon"><Icon name={typeIcon[s.type]} size={18} /></span>
                 <span class="stitle"><span class="ell">{s.title || t('editor.untitled')}</span><small>{t('type.' + s.type)}{#if s.hidden} · {t('editor.hiddenSlide')}{/if}{#if s.timer} · {formatClock(s.timer)}{/if}</small></span>
                 {#if s.hidden}<span class="hid-icon" aria-hidden="true"><Icon name="eye-off" size={16} /></span>{/if}
+                {#if myConn && leaseOf(leases, s.id, myConn, 0)}{@const l = leaseOf(leases, s.id, myConn, 0)}<span class="lease" title={t('collab.editingBadge', { name: l?.name ?? '' })}><span aria-hidden="true">✎</span><span class="sr-only">{t('collab.editingBadge', { name: l?.name ?? '' })}</span></span>{/if}
                 {#if probs.length}<span class="warn" title={t(probs[0])} aria-label={t(probs[0])}>!</span>{/if}
                 <span class="grip" aria-hidden="true"><Icon name="grip" size={16} /></span>
               </button>
@@ -511,6 +683,8 @@
         </div>
 
         <div class="pbody" role="tabpanel">
+          {#if lease}<p class="lease-note" role="status"><span aria-hidden="true">✎</span> {t('collab.editingSlide', { name: lease.name })}</p>{/if}
+          <fieldset class="pfs" disabled={readonly}>
           {#if panel === 'content'}
             {#if !slide}
               <button class="btn primary" onclick={() => addSlide('multiple_choice')}><Icon name="plus" />{t('editor.addSlide')}</button>
@@ -777,6 +951,7 @@
               <a class="btn sm" href="/api/v1/presentations/{pres.id}/document?format=md" download><Icon name="download" size={16} />{t('editor.exportMarkdown')}</a>
             </div>
           {/if}
+          </fieldset>
         </div>
       </section>
     </div>
@@ -816,6 +991,10 @@
   .warn { width: 20px; height: 20px; border-radius: 50%; background: var(--danger); color: #fff; font-size: 0.75rem; font-weight: 900; display: grid; place-items: center; }
   .grip { color: var(--muted); cursor: grab; }
   .undo { display: flex; gap: 0.1rem; }
+  .pfs { border: 0; padding: 0; margin: 0; min-width: 0; }
+  .ro-note { margin: -0.4rem 0 0.8rem; font-size: 0.9rem; color: var(--muted); }
+  .lease { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--primary-soft); color: var(--text); font-size: 0.8rem; flex: none; }
+  .lease-note { margin: 0 0 0.8rem; padding: 0.5rem 0.7rem; border-radius: var(--radius-sm); background: var(--primary-soft); font-size: 0.88rem; }
   .sitem.hid { border-style: dashed; background: var(--surface-2); }
   .sitem.hid .ell { font-style: italic; color: var(--muted); }
   .hid-icon { color: var(--muted); display: inline-flex; }

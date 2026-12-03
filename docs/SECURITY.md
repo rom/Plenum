@@ -153,10 +153,13 @@ Permissions are defined in `internal/auth/rbac.go`:
 | `users.manage` | ✓ | | |
 | `audit.read` | ✓ | | |
 | `system.overview` | ✓ | | |
+| `template.publish` | ✓ | configurable | |
+| `template.manage` | ✓ | | |
 
 * `CanOnPresentation` grants an action when the role has the `.any` permission, or when the user owns the presentation and the role has the `.own` permission.
 * Access to someone else's presentation returns `404`, not `403`, so presentation IDs cannot be enumerated.
 * Dashboard folders are strictly personal, for every role: another user's folder answers `404`, and filing into a foreign folder is refused like an unknown one. Filing needs read access to the presentation; tags need write access. Tag listings only cover presentations the caller may list.
+* `template.publish` (publish to the organisation gallery) can additionally be granted to other roles with `rbac.grants` in the configuration ([CONFIG.md](CONFIG.md#rbac)). It is the only grantable permission: the configuration is refused for anything else, so a copied snippet cannot hand out administration rights. `template.manage` (feature and unpublish anyone's template) stays admin-only.
 * Route-level permission denials are audited as `access.denied`.
 * Admin safety rules: you cannot demote, disable or delete yourself, and the last enabled admin cannot be removed.
 
@@ -177,6 +180,15 @@ A presentation can be shared with individual colleagues (accounts on the same in
   * an unknown address and a disabled account give the same `404 no_user`.
 
   Operators who consider the staff directory sensitive should use `exact`.
+
+### Collaborative editing and the template gallery
+
+* **Same decision, same answers.** Patches need write access, presence needs read access, both through `loadPres`; a user without access gets `404` on `PATCH`, the presence snapshot, the heartbeat and both presence streams. Viewers join presence in view mode and cannot take leases or patch. `PATCH` and the heartbeat are CSRF-protected like every other state-changing route; the presence WebSocket checks `Origin`.
+* **Revocation.** Presence streams re-check access every 20 s and close when it was revoked; heartbeats are checked on every call. Members and leases expire on their own (90 s / 20 s).
+* **What presence reveals.** Only to people who can already read the presentation: the display names of others who have it open, which slide they are on and whether they are editing. No e-mail addresses or roles.
+* **Soft locks never block.** A lease is advisory, so a stuck or malicious lease cannot lock anyone out; conflicts are detected by revision, never by lease.
+* **Bounded.** Patches are limited like documents (2 MiB, 200 slides), heartbeats to 1 KiB, rooms to 50 members, and presence streams count towards `server.max_streams` and the WebSocket per-IP limit.
+* **Gallery.** Publishing needs `template.publish` and share access to the source (so a viewer cannot publish someone else's deck); denials are audited. Templates are snapshots of slides and settings only: results, participants, grants, folders, tags and the join code are never copied, and using a template creates a presentation through the normal create path. Images are referenced, and only `/media/<id>` images that exist can be published. Other people's templates cannot be unpublished (`404`) without `template.manage`. At most 500 templates.
 
 ## Sessions, CSRF and headers
 
@@ -208,6 +220,28 @@ X-Request-Id: <random>
 * **Video embeds:** the policy has no `frame-src` until an operator enables a video provider in `media.video.embeds`; then it gets `frame-src 'self'` plus exactly the enabled origins (`https://www.youtube-nocookie.com`, `https://player.vimeo.com`, `https://<peertube host>`). PeerTube hosts are validated as plain DNS names at start-up, so configuration cannot inject CSP directives. Embeds are sandboxed iframes (`allow-scripts allow-same-origin allow-presentation`), never autoplay, and on phones load only after the participant taps; saving a slide with an embed from a provider that is not enabled is refused.
 
 `script-src 'self'` forbids inline and injected scripts. `'unsafe-inline'` is allowed for styles only, because the UI sets dynamic CSS custom properties for themes and branding.
+
+### Content Security Policy per route
+
+`server.frame_ancestors` defaults to `'none'`: no page of the app can be framed (clickjacking). Only these routes differ, and only in `frame-ancestors` and `script-src`:
+
+| Route | `frame-ancestors` | Extra `script-src` | Other |
+|---|---|---|---|
+| `/embed`, `/embed/…` | `'self'` + `integrations.frame_ancestors` | – | Read-only big screen; no cookie needed |
+| `/integrations/powerpoint/…` | `'self'` + `integrations.frame_ancestors` | `https://appsforoffice.microsoft.com` (Office.js, required by Microsoft, not pinnable) | – |
+| `/integrations/teams/…` | `'self'` + `integrations.frame_ancestors` | exactly `https://res.cdn.office.net/teams-js/2.60.0/js/MicrosoftTeams.min.js`, loaded with SRI | – |
+| `/integrations/zoom/…` | `'self'` + `integrations.frame_ancestors` | – (Zoom Apps SDK self-hosted) | `Strict-Transport-Security` always (Zoom requirement) |
+| `*.zip`, Google Slides sources | `'none'` | – | `default-src 'none'; sandbox`, `Content-Disposition: attachment` or `text/plain` |
+
+The vendor scripts run only on their own pages, which hold no session and talk to the API with the embed or remote token only. The main app makes no third-party requests.
+
+### Embed links
+
+Embed links (`/embed#<token>`) follow the phone-remote design: HMAC-signed with their own purpose (`embed`), expiring (`integrations.embed_ttl`), bound to a per-presentation generation that **Revoke all embed links** rotates (persisted, separate from the remote generation), and re-checked on every request (user exists and is enabled, may present the presentation, presentation not archived). They are **read-only**: the server sends a redacted screen frame (no speaker notes, no next slide, no unrevealed correct answers, results only when shown, only visible Q&A). The token is kept in the URL fragment and then in `sessionStorage`, so it is not sent to the server in URLs, logged or leaked by `Referer`. Creating and revoking require the present permission and CSRF and are audited. A link pasted into a public page is visible to everyone who can see that page: treat it like the join code plus the big screen.
+
+### Present in Plenum (server-side downloads)
+
+`POST /api/v1/present-from` is the only feature that makes the server fetch a URL a user supplies, so it is restricted against SSRF (`internal/integrations/fetch.go`): https on port 443 only, no IP literals or user info, the host and every redirect (at most 5) must be in `integrations.present_from.allowed_hosts`, every resolved address must be public unicast (loopback, private, link-local and cloud metadata, CGNAT, ULA, multicast, documentation and reserved ranges are refused), the connection goes to the checked address (no DNS rebinding), environment proxies are ignored, and size and time are bounded. The answer is parsed only as PowerPoint, never echoed. Requests need `presentation.create` and CSRF, are rate-limited per user and audited with the host and outcome.
 
 ## Participants: anonymity and abuse resistance
 
@@ -261,7 +295,10 @@ Audit events are written to `audit_log` (append-only for the application) and mi
 | Access control | `access.denied` |
 | Users | `user.create` (with `invite` flag), `user.update` (before/after role and disabled state, password reset flag), `user.delete`, `user.mfa_reset`, `user.invite` |
 | Sharing | `share.grant`, `share.update` (user, e-mail, new role, role before), `share.revoke` (user, role, `self` when someone left on their own) |
-| Presentations | `presentation.create`, `.update`, `.delete`, `.duplicate`, `.import` |
+| Presentations | `presentation.create`, `.update`, `.delete`, `.duplicate`, `.import`, `.present_from` |
+| Integrations | `embed.create` (expiry), `embed.revoke`, `present_from.fetch` (host, outcome, reason) |
+| Presentations | `presentation.create`, `.update` (with `mode: patch`, the revision and the number of changed, deleted and conflicting slides for merged saves), `.delete`, `.duplicate`, `.import` |
+| Template gallery | `template.publish`, `template.unpublish`, `template.feature`, `template.unfeature`, `template.use` |
 | Results | `results.export` (format), `results.erase` |
 | Analytics | `analytics.export` (format), `analytics.session_start` (explicit new session), `analytics.session_update` (label or cohort changed) |
 | Live | `live.start`, `live.stop`, `live.reset`, `live.reset_all`, `live.entry_status`, `live.question_status`, `live.question_delete`, `live.hide_word`, `live.show_word` |
