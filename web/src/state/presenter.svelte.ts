@@ -1,7 +1,7 @@
 import { api, ApiError } from '../lib/api';
-import { LiveStream, type ConnState } from '../lib/sse';
+import { LiveStream, realtimeOptions, type ConnState } from '../lib/sse';
 import type { PresenterFrame } from '../lib/types';
-import { errorText, toast } from './app.svelte';
+import { app, errorText, toast } from './app.svelte';
 import { t } from './i18n.svelte';
 
 export interface PresenterLive {
@@ -9,6 +9,8 @@ export interface PresenterLive {
   readonly conn: ConnState;
   readonly error: string;
   control(action: string, extra?: Record<string, unknown>): Promise<void>;
+  /** Switches projector mode and/or the big-screen text scale (persisted). */
+  projector(change: { enabled?: boolean; scale?: number }): Promise<void>;
   stop(): void;
 }
 
@@ -23,6 +25,7 @@ export function presenterLive(id: string): PresenterLive {
   };
   const stream = new LiveStream<PresenterFrame>({
     url: `/api/v1/presentations/${id}/live/stream`,
+    ...realtimeOptions(app.info?.realtime, `/api/v1/presentations/${id}/live/ws`, location, typeof WebSocket !== 'undefined'),
     onFrame: accept,
     onState: (c) => (s.conn = c),
     poll: () => api.get<PresenterFrame>(`/api/v1/presentations/${id}/live`),
@@ -49,6 +52,13 @@ export function presenterLive(id: string): PresenterLive {
         accept(await api.post<PresenterFrame>(`/api/v1/presentations/${id}/live`, { action, ...extra }));
       } catch (e) {
         if (e instanceof ApiError && e.code === 'bad_action') return; // e.g. "next" on the last slide
+        toast(errorText(e, t('common.error')), 'error');
+      }
+    },
+    async projector(change) {
+      try {
+        accept(await api.post<PresenterFrame>(`/api/v1/presentations/${id}/projector`, change));
+      } catch (e) {
         toast(errorText(e, t('common.error')), 'error');
       }
     },

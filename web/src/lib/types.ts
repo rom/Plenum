@@ -158,6 +158,8 @@ export interface Settings {
   nicknames: boolean;
   reactions: boolean;
   teams?: TeamSettings;
+  projector_mode?: boolean;
+  projector_scale?: number;
 }
 
 export interface Presentation {
@@ -495,6 +497,7 @@ export interface Info {
   mail?: boolean;
   /** "Forgot password?" is available on the login page. */
   password_reset?: boolean;
+  realtime?: { websocket: boolean; prefer: 'sse' | 'websocket' };
 }
 
 export interface Template {

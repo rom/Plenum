@@ -1,6 +1,9 @@
 // Realtime stream client. Wraps EventSource with:
 //  - exponential backoff + jitter on errors (instead of the browser's fixed retry),
 //  - a watchdog: if nothing (not even a ping) arrives for `staleMs`, reconnect,
+//  - an optional WebSocket transport carrying the same frames: SSE first (or
+//    WebSocket first when the server prefers it), switching transport after
+//    repeated failures, and sticking to whichever one last worked,
 //  - fallback polling of a REST snapshot after repeated failures,
 //  - stop() for cleanup.
 // Every frame is a full snapshot, so a reconnect needs no replay.
@@ -17,9 +20,62 @@ export interface ESLike {
 
 export type ConnState = 'connecting' | 'open' | 'reconnecting' | 'polling' | 'closed';
 
+export type Transport = 'sse' | 'ws';
+
+/**
+ * Picks the transport for the next attempt after `failures` consecutive
+ * failures: the preferred one first, then alternating every `switchAfter`
+ * failures, so a network that blocks one transport ends up on the other.
+ * Without a WebSocket URL it is always SSE.
+ */
+export function pickTransport(failures: number, preferred: Transport, hasWS: boolean, switchAfter = 2): Transport {
+  if (!hasWS) return 'sse';
+  const other: Transport = preferred === 'sse' ? 'ws' : 'sse';
+  return Math.floor(Math.max(0, failures) / Math.max(1, switchAfter)) % 2 === 0 ? preferred : other;
+}
+
+/** Absolute ws(s):// URL for a same-origin path. */
+export function wsURL(path: string, loc: { protocol: string; host: string }): string {
+  return (loc.protocol === 'https:' ? 'wss://' : 'ws://') + loc.host + path;
+}
+
+export interface WSLike {
+  onmessage: ((ev: { data: unknown }) => void) | null;
+  onerror: ((ev: unknown) => void) | null;
+  onopen: ((ev: unknown) => void) | null;
+  onclose: ((ev: unknown) => void) | null;
+  close(): void;
+}
+
+/** Adapts a WebSocket to the EventSource-like interface LiveStream uses. A
+ *  close is reported as an error so the stream reconnects. */
+export function wsAsES(ws: WSLike): ESLike {
+  const es: ESLike = {
+    onmessage: null,
+    onerror: null,
+    onopen: null,
+    close: () => {
+      ws.onmessage = ws.onerror = ws.onopen = ws.onclose = null;
+      ws.close();
+    },
+  };
+  ws.onopen = (ev) => es.onopen?.(ev);
+  ws.onmessage = (ev) => {
+    if (typeof ev.data === 'string') es.onmessage?.({ data: ev.data });
+  };
+  ws.onerror = (ev) => es.onerror?.(ev);
+  ws.onclose = (ev) => es.onerror?.(ev);
+  return es;
+}
+
 export interface StreamOptions<T> {
   url: string;
   open?: (url: string) => ESLike;
+  /** Absolute ws(s):// URL of the WebSocket variant of the stream. */
+  wsUrl?: string;
+  openWS?: (url: string) => ESLike;
+  prefer?: Transport;
+  switchAfterFailures?: number;
   poll?: () => Promise<T>;
   onFrame: (f: T) => void;
   onState?: (s: ConnState) => void;
@@ -41,8 +97,12 @@ export class LiveStream<T extends { type?: string }> {
   private pollTimer: unknown = null;
   state: ConnState = 'connecting';
   lastFrameAt = 0;
+  transport: Transport = 'sse';
+  private preferred: Transport;
 
-  constructor(private o: StreamOptions<T>) {}
+  constructor(private o: StreamOptions<T>) {
+    this.preferred = o.wsUrl && o.prefer === 'ws' ? 'ws' : 'sse';
+  }
 
   private get timers() {
     return this.o.timers ?? { set: (fn: () => void, ms: number) => setTimeout(fn, ms), clear: (h: unknown) => clearTimeout(h as number) };
@@ -65,19 +125,24 @@ export class LiveStream<T extends { type?: string }> {
     if (this.stopped) return;
     this.closeES();
     this.setState(this.failures === 0 ? 'connecting' : 'reconnecting');
-    const open = this.o.open ?? ((u: string) => new EventSource(u) as unknown as ESLike);
+    const tr = pickTransport(this.failures, this.preferred, !!this.o.wsUrl, this.o.switchAfterFailures);
+    this.transport = tr;
     let es: ESLike;
     try {
-      es = open(this.o.url);
+      if (tr === 'ws') {
+        const openWS = this.o.openWS ?? ((u: string) => wsAsES(new WebSocket(u) as unknown as WSLike));
+        es = openWS(this.o.wsUrl!);
+      } else {
+        const open = this.o.open ?? ((u: string) => new EventSource(u) as unknown as ESLike);
+        es = open(this.o.url);
+      }
     } catch {
       this.fail();
       return;
     }
     this.es = es;
     es.onopen = () => {
-      this.failures = 0;
-      this.stopPolling();
-      this.setState('open');
+      this.opened();
       this.armWatchdog();
     };
     es.onmessage = (ev) => this.handle(ev.data);
@@ -100,13 +165,23 @@ export class LiveStream<T extends { type?: string }> {
     if (!f || typeof f !== 'object') return;
     this.lastFrameAt = Date.now();
     this.armWatchdog();
-    if (this.state !== 'open') {
-      this.failures = 0;
-      this.stopPolling();
-      this.setState('open');
-    }
+    if (this.state !== 'open') this.opened();
     if (f.type === 'ping') return;
+    if (f.type === 'bye') {
+      // The WebSocket form of the SSE "bye" event.
+      this.o.onBye?.();
+      this.fail();
+      return;
+    }
     this.o.onFrame(f);
+  }
+
+  /** A transport works: reset failures and stick to it for reconnects. */
+  private opened() {
+    this.failures = 0;
+    this.preferred = this.transport;
+    this.stopPolling();
+    this.setState('open');
   }
 
   private armWatchdog() {
@@ -120,7 +195,8 @@ export class LiveStream<T extends { type?: string }> {
     this.closeES();
     this.failures++;
     const t = this.timers;
-    if (this.failures >= (this.o.pollAfterFailures ?? 3) && this.o.poll) this.startPolling();
+    const pollAfter = this.o.pollAfterFailures ?? (this.o.wsUrl ? 2 * (this.o.switchAfterFailures ?? 2) : 3);
+    if (this.failures >= pollAfter && this.o.poll) this.startPolling();
     else this.setState('reconnecting');
     if (this.reconnectTimer) t.clear(this.reconnectTimer);
     this.reconnectTimer = t.set(() => this.connect(), backoffDelay(this.failures - 1, this.o.backoff, this.o.rand));
@@ -179,4 +255,24 @@ export class LiveStream<T extends { type?: string }> {
     this.closeES();
     this.setState('closed');
   }
+}
+
+export interface RealtimeInfo {
+  websocket: boolean;
+  prefer: 'sse' | 'websocket';
+}
+
+/**
+ * Stream options for a stream path given what the server advertises in
+ * /api/v1/info. Before the info has loaded, WebSocket is assumed available
+ * as a fallback (a disabled server answers 404 and the stream stays on SSE).
+ */
+export function realtimeOptions(
+  info: RealtimeInfo | undefined,
+  path: string,
+  loc: { protocol: string; host: string },
+  hasWebSocket: boolean,
+): { wsUrl?: string; prefer: Transport } {
+  if (!hasWebSocket || (info && !info.websocket)) return { prefer: 'sse' };
+  return { wsUrl: wsURL(path, loc), prefer: info?.prefer === 'websocket' ? 'ws' : 'sse' };
 }

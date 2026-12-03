@@ -5,9 +5,10 @@
   import { backoffDelay } from '../lib/backoff';
   import { normalizeCode, formatCode } from '../lib/code';
   import { brandingVars, styleString } from '../lib/color';
-  import { LiveStream, type ConnState } from '../lib/sse';
+  import { LiveStream, realtimeOptions, type ConnState } from '../lib/sse';
   import { openQueueStore, Outbox, type QueuedAction } from '../lib/outbox';
-  import { store } from '../lib/storage';
+  import { pickStorage, store } from '../lib/storage';
+  import { loadFrame, saveFrame } from '../lib/framecache';
   import { isInteractive } from '../lib/slides';
   import { END_SURVEY, surveyPath } from '../lib/branching';
   import { teamById } from '../lib/teams';
@@ -61,6 +62,15 @@
 
   loadThemes();
   const headers = () => ({ 'X-Participant': token });
+  // Last frame on the phone: an offline reload shows the question again.
+  const frameKV = pickStorage(() => window.localStorage);
+  let frameSavedAt = 0;
+  function rememberFrame(f: ParticipantFrame) {
+    const now = Date.now();
+    if (now - frameSavedAt < 1000) return;
+    frameSavedAt = now;
+    saveFrame(frameKV, code, f, now);
+  }
   const myVotes = $derived(new Set(mine.votes));
 
   async function join() {
@@ -92,6 +102,8 @@
         return;
       }
       // Network trouble or rate limiting: keep trying with jittered backoff.
+      // Meanwhile show the last known question so answers can be queued.
+      if (!frame) frame = loadFrame<ParticipantFrame>(frameKV, code);
       phase = 'joining';
       retrying = true;
       setTimeout(join, (e as ApiError & { retryAfter?: number }).retryAfter ?? backoffDelay(joinAttempt++));
@@ -114,10 +126,12 @@
     stream?.stop();
     stream = new LiveStream<ParticipantFrame>({
       url: `/api/v1/live/${code}/stream?t=${encodeURIComponent(token)}`,
+      ...realtimeOptions(app.info?.realtime, `/api/v1/live/${code}/ws?t=${encodeURIComponent(token)}`, location, typeof WebSocket !== 'undefined'),
       onFrame: (f) => {
         if (f.type !== 'state') return;
         const prevSlide = frame?.slide?.id;
         frame = f;
+        rememberFrame(f);
         retrying = false;
         if (f.slide && f.slide.id !== prevSlide) {
           editing = null;
@@ -507,7 +521,7 @@
       <div class="state"><div class="tick lock" aria-hidden="true"><Icon name="search" size={40} /></div><h1>{t('home.notFound')}</h1><a class="btn primary big" href="/">{t('common.back')}</a></div>
     {:else if phase === 'error'}
       <div class="state"><h1>{message}</h1><button class="btn primary big" onclick={join}>{t('common.retry')}</button></div>
-    {:else if phase === 'joining' || !frame}
+    {:else if !frame}
       <div class="state" aria-busy="true">
         <span class="spinner big-spin"></span><p>{t('part.joining')}</p>
         {#if queuedAnswers}<p class="muted" role="status">{t('queue.savedCount', { count: queuedAnswers })}</p>{/if}

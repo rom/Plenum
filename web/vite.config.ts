@@ -1,5 +1,42 @@
 import { defineConfig } from 'vitest/config';
+import { build, type Plugin } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
+import { readdirSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { precacheList, versionOf } from './src/lib/swpolicy.js';
+
+const root = fileURLToPath(new URL('.', import.meta.url));
+
+// Builds the service worker (src/sw.ts) to dist/sw.js after the app, with
+// the precache list and a cache version derived from this build's files.
+function serviceWorker(): Plugin {
+  let outDir = resolve(root, 'dist');
+  return {
+    name: 'plenum-sw',
+    apply: 'build',
+    configResolved(c) {
+      outDir = resolve(c.root, c.build.outDir);
+    },
+    async closeBundle() {
+      const index = readFileSync(resolve(outDir, 'index.html'), 'utf8');
+      const precache = precacheList(index, readdirSync(resolve(outDir, 'assets')));
+      await build({
+        configFile: false,
+        logLevel: 'warn',
+        publicDir: false,
+        define: { __PLENUM_SW_VERSION__: JSON.stringify(versionOf([index, ...precache])), __PLENUM_PRECACHE__: JSON.stringify(precache) },
+        build: {
+          outDir,
+          emptyOutDir: false,
+          target: 'es2020',
+          minify: true,
+          lib: { entry: resolve(root, 'src/sw.ts'), formats: ['iife'], name: 'plenumServiceWorker', fileName: () => 'sw.js' },
+        },
+      });
+    },
+  };
+}
 
 const backend = process.env.PLENUM_BACKEND ?? 'http://127.0.0.1:8080';
 const proxy = Object.fromEntries(
@@ -7,7 +44,7 @@ const proxy = Object.fromEntries(
 );
 
 export default defineConfig({
-  plugins: [svelte()],
+  plugins: [svelte(), serviceWorker()],
   server: { port: 5173, proxy },
   preview: { proxy },
   build: {

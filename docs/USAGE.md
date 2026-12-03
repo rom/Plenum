@@ -148,11 +148,30 @@ Presenter controls:
 | `F` | Full screen |
 | `Q` | Open the Q&A panel |
 | `T` | Start / pause the voting timer |
+| `C` | Projector mode on / off (high contrast on the big screen) |
+| `+` / `-` | Larger / smaller text on the big screen (80–160 %) |
 | `?` | Show all shortcuts |
 
 Press `?` in the presenter console to see the bindings for your version.
 
 Presentation clickers that send PageUp and PageDown work out of the box.
+
+### Projector mode and text size
+
+Projectors in bright rooms wash out colours. The **Big screen** card in the presenter console has:
+
+* **Projector mode:** the big screen switches to a high-contrast variant of the current theme: a solid white (or, for dark themes, black) background with no gradient, pattern or background image, black (or white) text, muted text and every chart colour darkened or lightened until they meet at least 7:1 (text) and 4.5:1 (charts, buttons) contrast, thicker chart lines and outlined bars. Custom brand colours are ignored while it is on, because they are not contrast-checked.
+* **Text size:** 80–160 % in steps of 10 for all text on the big screen.
+
+Both are saved with the presentation and reach every open big screen at once. On the big screen itself press `C` to toggle projector mode and `+` / `-` to change the text size.
+
+### Phone remote
+
+Click **Phone remote** in the presenter console and scan the QR code with your phone. The phone shows big **Previous / Next** buttons, start/stop, show/hide results, close voting, reveal and restart timer for quizzes, the slide title, your speaker notes, the next slide, the number of participants online, and the audience questions with **Approve**, **Mark answered** and **Hide**. Destructive actions (reset, delete) stay in the console.
+
+* The link is personal: it acts as you, for this one presentation only, and is valid for 12 hours (`auth.remote_ttl`). If your account is disabled or loses the right to present, the link stops working at once.
+* **Revoke all remote links** in the same dialog invalidates every remote link of the presentation immediately (also after a server restart). Create a new one afterwards.
+* The secret part of the link is after `#`, so it never reaches server logs; the phone removes it from the address bar after opening. Every action from the phone is written to the audit log with `"via": "remote"`.
 
 ---
 
@@ -173,6 +192,7 @@ Participant details:
   * An answer that can no longer be accepted is discarded with a short message such as "Your answer was not sent: the question is no longer open." This happens when the presenter has moved on, locked voting or stopped the presentation, when the quiz time ran out, or when the answer was rejected. Saved answers older than 12 hours are discarded too.
   * In private browsing, or when the phone's storage is full, the queue lives only in the open page, and the phone says "Keep this page open until it has been sent."
   * Emoji reactions are best-effort and are not queued.
+* **Install and offline:** Plenum can be installed as an app ("Add to home screen"). After the first visit the phone keeps the participant page itself, so a participant who loses the connection and reloads still sees the last question and the answers waiting on the phone, and can keep answering into the queue. Presenter and admin pages are never served from this offline copy. Without any saved copy the phone shows a short "You are offline" page.
 
 ---
 

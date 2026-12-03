@@ -108,8 +108,8 @@ func TestCSS(t *testing.T) {
 	if strings.ContainsAny(css, "<>") || CSS() != css {
 		t.Fatal("unsafe or non-deterministic CSS")
 	}
-	if strings.Count(css, "\n") != len(All())+1 {
-		t.Fatal("one rule per theme expected")
+	if strings.Count(css, "\n") != 2*len(All())+1 { // normal + projector variant
+		t.Fatal("two rules per theme expected")
 	}
 }
 

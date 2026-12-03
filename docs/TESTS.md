@@ -10,7 +10,10 @@ go test ./...           # quick run
 go test -race ./...     # with the race detector (needs cgo for -race only; the product is built without cgo)
 scripts/coverage.sh     # coverage profile for internal/... and enforcement of the 90 % floor
 cd web && npm test      # frontend unit tests (vitest) with coverage thresholds
+node scripts/pwa-smoke.js ./plenum   # browser smoke test of the offline app shell (needs Playwright and a built binary)
 ```
+
+`scripts/pwa-smoke.js` starts its own server, joins a poll in headless Chromium, stops the server, answers and reloads: the service worker must serve the participant page with the last question and the queued answer, operator pages must not be served from it, and the answer must arrive once the server is back. The realtime and remote features are covered by Go tests: WebSocket handshake, origin rejection, per-address and stream limits, read-only and size limits, keepalive and `bye` (`internal/server/ws_test.go`); remote link creation, allow-listed actions, forged/expired/revoked tokens, revocation across restarts and loss of rights (`remote_test.go`); projector settings validation and authorisation, PWA headers and CSP (`projector_test.go`); and contrast of every boosted theme (`internal/theme/projector_test.go`).
 
 ### Coverage floor: 90 %
 

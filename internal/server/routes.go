@@ -36,6 +36,13 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/v1/live/{code}/questions/{qid}/vote", s.withParticipant(s.handleUpvote))
 	mux.HandleFunc("POST /api/v1/live/{code}/react", s.withParticipant(s.handleReact))
 	mux.HandleFunc("POST /api/v1/live/{code}/team", s.withParticipant(s.handleTeam))
+	mux.HandleFunc("GET /api/v1/live/{code}/ws", s.withParticipant(s.handleParticipantWS))
+
+	// Phone remote control (signed remote link, no cookie).
+	mux.HandleFunc("GET /api/v1/remote", s.withRemote(s.handleRemoteState))
+	mux.HandleFunc("GET /api/v1/remote/stream", s.withRemote(s.handleRemoteStream))
+	mux.HandleFunc("GET /api/v1/remote/ws", s.withRemote(s.handleRemoteWS))
+	mux.HandleFunc("POST /api/v1/remote/control", s.withRemote(s.handleRemoteControl))
 
 	// Operator authentication.
 	mux.HandleFunc("POST /api/v1/auth/login", s.handleLogin)
@@ -63,6 +70,10 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/v1/presentations/{id}/live", full(s.handleLiveSnapshot))
 	mux.HandleFunc("GET /api/v1/presentations/{id}/live/stream", full(s.handlePresenterStream))
 	mux.HandleFunc("POST /api/v1/presentations/{id}/live", full(s.handleControl))
+	mux.HandleFunc("GET /api/v1/presentations/{id}/live/ws", full(s.handlePresenterWS))
+	mux.HandleFunc("POST /api/v1/presentations/{id}/projector", full(s.handleProjector))
+	mux.HandleFunc("POST /api/v1/presentations/{id}/remote", full(s.handleRemoteCreate))
+	mux.HandleFunc("DELETE /api/v1/presentations/{id}/remote", full(s.handleRemoteRevoke))
 	mux.HandleFunc("GET /api/v1/presentations/{id}/results", full(s.handleResults))
 	mux.HandleFunc("GET /api/v1/presentations/{id}/results/export/{format}", full(s.handleExportResults))
 	mux.HandleFunc("DELETE /api/v1/presentations/{id}/results", full(s.handleEraseResults))
@@ -137,6 +148,7 @@ func (s *Server) handleStatic(w http.ResponseWriter, r *http.Request) {
 		if name == "index.html" {
 			w.Header().Set("Cache-Control", "no-cache")
 		}
+		pwaHeaders(name, w.Header())
 		http.ServeFileFS(w, r, s.web, name)
 		return
 	}
