@@ -218,7 +218,7 @@ func (s *Server) handleUsage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleUsageExport(w http.ResponseWriter, r *http.Request) {
-	format, ok := sheetFormat(w, r)
+	format, ok := tableFormat(w, r)
 	if !ok {
 		return
 	}
@@ -238,6 +238,7 @@ func (s *Server) handleUsageExport(w http.ResponseWriter, r *http.Request) {
 	if a := actorFrom(r.Context()); !a.Global() {
 		scope = "units"
 	}
-	s.writeSheets(w, r, format, "plenum-usage-"+u.From+"-"+u.To, "admin.usage_export", "organisation", "", []export.Sheet{sh, tot},
+	meta := export.TableMeta{Title: "Plenum usage " + u.From + " – " + u.To, Subtitle: export.TableSubtitle("en", "usage")}
+	s.writeTables(w, r, format, "plenum-usage-"+u.From+"-"+u.To, "admin.usage_export", "organisation", "", meta, []export.Sheet{sh, tot},
 		map[string]any{"from": u.From, "to": u.To, "interval": u.Interval, "unit": r.URL.Query().Get("unit"), "scope": scope})
 }

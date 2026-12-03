@@ -2184,6 +2184,10 @@
  "report.format.xlsx": "Excel (XLSX)",
  "report.format.csv": "CSV",
  "report.format.md": "Markdown",
+ "report.format.docx": "Word (DOCX)",
+ "report.format.rtf": "Formateret tekst (RTF)",
+ "report.format.svg": "SVG-billeder",
+ "report.format.jpg": "JPG-billeder",
  "report.dataTables": "Tilføj en datatabel efter hvert diagram",
  "report.pdfNote": "PDF-filen angiver sprog og titel og indeholder datatabeller, men den er ikke tagget. Brug Markdown eller XLSX, hvis du har brug for fuldt tilgængeligt indhold.",
  "report.build": "Download rapport",
@@ -2611,5 +2615,13 @@
  "typeDesc.best_worst": "Vælg det vigtigste og mindst vigtige i hver runde",
  "typeDesc.pairwise": "Vælg det bedste af to, par for par",
  "typeDesc.prediction": "Gæt først, se svaret og reflekter så",
- "typeDesc.quadrant_notes": "Sedler i fire navngivne felter: SWOT, retroer og mere"
+ "typeDesc.quadrant_notes": "Sedler i fire navngivne felter: SWOT, retroer og mere",
+ "export.more": "Flere formater",
+ "export.fmt.pdf": "PDF-dokument",
+ "export.fmt.pptx": "PowerPoint (PPTX)",
+ "export.fmt.docx": "Word-dokument (DOCX)",
+ "export.fmt.rtf": "Formateret tekst (RTF)",
+ "export.fmt.svg": "SVG-billede",
+ "export.fmt.jpg": "JPG-billede",
+ "export.imagesHint": "Billeder: ét pr. dias eller tabelside; flere hentes som en ZIP-fil."
 }

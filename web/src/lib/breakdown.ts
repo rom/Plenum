@@ -3,6 +3,7 @@
 // labels, chart geometry, report specs). The server suppresses small
 // groups; nothing here can show more than it sends.
 
+import type { TableFormat } from './exportformats';
 import { formatNumber } from './format';
 
 export interface BreakdownQuestion {
@@ -91,7 +92,7 @@ export function breakdownURL(id: string, spec: BreakdownSpec, session = ''): str
   return `/api/v1/presentations/${encodeURIComponent(id)}/breakdown?${breakdownQuery(spec, session)}`;
 }
 
-export function breakdownExportURL(id: string, format: 'csv' | 'xlsx', spec: BreakdownSpec, session = ''): string {
+export function breakdownExportURL(id: string, format: TableFormat, spec: BreakdownSpec, session = ''): string {
   return `/api/v1/presentations/${encodeURIComponent(id)}/breakdown/export/${format}?${breakdownQuery(spec, session)}`;
 }
 
@@ -223,7 +224,7 @@ export function insightsURL(id: string, session = ''): string {
   return `/api/v1/presentations/${encodeURIComponent(id)}/insights${q}`;
 }
 
-export function insightsExportURL(id: string, format: 'csv' | 'xlsx', session = ''): string {
+export function insightsExportURL(id: string, format: TableFormat, session = ''): string {
   const q = session ? `?session=${encodeURIComponent(session)}` : '';
   return `/api/v1/presentations/${encodeURIComponent(id)}/insights/export/${format}${q}`;
 }
@@ -249,7 +250,7 @@ export function timelinePath(points: TimelinePoint[], key: 'joins' | 'answers', 
 
 export const reportSections = ['summary', 'questions', 'breakdowns', 'quiz', 'qa', 'themes', 'insights', 'ai'] as const;
 export type ReportSection = (typeof reportSections)[number];
-export const reportFormatsAll = ['pdf', 'pptx', 'xlsx', 'csv', 'md'] as const;
+export const reportFormatsAll = ['pdf', 'pptx', 'docx', 'rtf', 'xlsx', 'csv', 'md', 'svg', 'jpg'] as const;
 export type ReportFormat = (typeof reportFormatsAll)[number];
 
 export interface ReportSpec {

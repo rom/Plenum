@@ -2,6 +2,7 @@
 // Analytics view uses (reference lists, metric choice, trend series, chart
 // geometry and value formatting).
 
+import type { TableFormat } from './exportformats';
 import { formatNumber } from './format';
 
 export interface RunSession {
@@ -256,7 +257,7 @@ export function direction(d: number | null): Direction {
 /** Arrow glyphs that carry the direction as text, not only as colour. */
 export const arrows: Record<Direction, string> = { up: '▲', down: '▼', same: '=', none: '' };
 
-export function analyticsExportURL(id: string, format: 'csv' | 'xlsx', a: string, b: string): string {
+export function analyticsExportURL(id: string, format: TableFormat, a: string, b: string): string {
   return `/api/v1/presentations/${encodeURIComponent(id)}/analytics/export/${format}?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`;
 }
 

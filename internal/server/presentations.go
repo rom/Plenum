@@ -341,6 +341,15 @@ func (s *Server) handleExportDocument(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name := safeFilename(p.Title)
+	if f := r.URL.Query().Get("format"); export.IsDocumentFormat(f) && f != "md" {
+		// The slides' content as a document or pictures.
+		meta := export.TableMeta{Title: p.Title, Subtitle: export.TableSubtitle(p.Settings.Language, "content"), Settings: p.Settings, Now: s.now()}
+		out, ok := s.renderDocument(w, r, export.ContentReport(meta, []*model.Presentation{p}, true), f)
+		if ok {
+			sendRendered(w, out, name)
+		}
+		return
+	}
 	if f := r.URL.Query().Get("format"); f == "md" || f == "markdown" {
 		w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
 		w.Header().Set("Content-Disposition", `attachment; filename="`+name+`.md"`)
@@ -502,7 +511,7 @@ func (s *Server) handleExportResults(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	format := r.PathValue("format")
-	if format != "csv" && format != "xlsx" && !reportFormats[format] {
+	if format != "csv" && format != "xlsx" && !export.IsDocumentFormat(format) {
 		writeErr(w, http.StatusNotFound, "not_found", "unknown format")
 		return
 	}
@@ -511,7 +520,7 @@ func (s *Server) handleExportResults(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	if reportFormats[format] {
+	if export.IsDocumentFormat(format) {
 		s.writeReport(w, r, p, sess, byID, format)
 		return
 	}

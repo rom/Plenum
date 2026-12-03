@@ -275,7 +275,7 @@ func TestResults_ExportAndErase(t *testing.T) {
 	if err != nil || len(zr.File) < 5 {
 		t.Fatalf("xlsx: %v", err)
 	}
-	if r := e.admin.do("GET", "/api/v1/presentations/"+p.ID+"/results/export/docx", nil); r.code != 404 {
+	if r := e.admin.do("GET", "/api/v1/presentations/"+p.ID+"/results/export/doc", nil); r.code != 404 {
 		t.Fatal(r.code)
 	}
 	var recap map[string]json.RawMessage
