@@ -2,7 +2,9 @@ package server
 
 import (
 	"context"
+	"crypto/subtle"
 	"encoding/base64"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -48,7 +50,8 @@ var remoteActions = map[string]bool{
 type remoteCtx struct {
 	pres *model.Presentation
 	user *store.User
-	sess *live.Session
+	sess *live.Session // nil when src relays another node's session
+	src  live.FrameSource
 }
 
 type remoteLink struct {
@@ -90,29 +93,77 @@ func (s *Server) parseRemote(tok string) (remoteClaims, bool) {
 }
 
 // verifyRemote resolves a token to the presentation, user and session it
-// may control, or reports why not.
-func (s *Server) verifyRemote(ctx context.Context, tok string) (*remoteCtx, bool) {
+// may control, or reports why not. With relay set (streams only), a
+// session owned by another node is served from a relay after checking the
+// link key against the persisted state. A non-nil error means "retry"
+// (the session is moving between nodes).
+func (s *Server) verifyRemote(ctx context.Context, tok string, relay bool) (*remoteCtx, bool, error) {
 	c, ok := s.parseRemote(tok)
 	if !ok {
-		return nil, false
+		return nil, false, nil
 	}
 	u, err := s.store.GetUser(ctx, c.userID)
 	if err != nil || u.Disabled {
-		return nil, false
+		return nil, false, nil
 	}
 	p, err := s.store.GetPresentation(ctx, c.presID)
 	if err != nil || p.Archived || !auth.CanOnPresentation(u.Role, u.ID, p.OwnerID, auth.ActPresent) {
-		return nil, false
+		return nil, false, nil
 	}
 	sess, err := s.live.Get(ctx, p.ID)
-	if err != nil || !sess.CheckRemoteKey(c.key) {
-		return nil, false
+	if err != nil {
+		src, retry := s.relayFor(ctx, p.ID, err, relay, func(st live.State) bool { return keyMatches(st.RemoteKey, c.key) })
+		if src == nil {
+			return nil, false, retry
+		}
+		return &remoteCtx{pres: p, user: u, src: src}, true, nil
 	}
-	return &remoteCtx{pres: p, user: u, sess: sess}, true
+	if !sess.CheckRemoteKey(c.key) {
+		return nil, false, nil
+	}
+	return &remoteCtx{pres: p, user: u, sess: sess, src: sess}, true, nil
+}
+
+// keyMatches compares a link generation key with the stored one.
+func keyMatches(stored, key string) bool {
+	return stored != "" && subtle.ConstantTimeCompare([]byte(stored), []byte(key)) == 1
+}
+
+// relayFor handles a live.Get error for token-authenticated streams: when
+// the session runs on another node and relaying is allowed, it checks the
+// link against the persisted state and returns a relay. Otherwise it
+// returns the error to retry on (the session is moving), or nothing when
+// the link is simply invalid.
+func (s *Server) relayFor(ctx context.Context, presID string, err error, relay bool, check func(live.State) bool) (live.FrameSource, error) {
+	var oe *live.OwnedElsewhere
+	switch {
+	case relay && errors.As(err, &oe):
+		st, serr := s.live.StoredState(ctx, presID)
+		if serr != nil || !check(st) {
+			return nil, nil
+		}
+		src, serr := s.live.Source(ctx, presID)
+		if serr != nil {
+			return nil, serr
+		}
+		return src, nil
+	case errors.As(err, &oe), errors.Is(err, live.ErrBusy):
+		return nil, err
+	}
+	return nil, nil
 }
 
 // withRemote authenticates phone remote requests.
 func (s *Server) withRemote(h func(http.ResponseWriter, *http.Request, *remoteCtx)) http.HandlerFunc {
+	return s.remoteAuth(h, false)
+}
+
+// withRemoteStream authenticates remote streams, which other nodes relay.
+func (s *Server) withRemoteStream(h func(http.ResponseWriter, *http.Request, *remoteCtx)) http.HandlerFunc {
+	return s.remoteAuth(h, true)
+}
+
+func (s *Server) remoteAuth(h func(http.ResponseWriter, *http.Request, *remoteCtx), relay bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		tok := r.Header.Get(remoteHeader)
 		if tok == "" && r.Method == http.MethodGet {
@@ -122,7 +173,11 @@ func (s *Server) withRemote(h func(http.ResponseWriter, *http.Request, *remoteCt
 			writeErr(w, http.StatusForbidden, "csrf", "invalid request origin")
 			return
 		}
-		rc, ok := s.verifyRemote(r.Context(), tok)
+		rc, ok, retry := s.verifyRemote(r.Context(), tok, relay)
+		if retry != nil {
+			s.fail(w, r, retry)
+			return
+		}
 		if !ok {
 			writeErr(w, http.StatusUnauthorized, "remote_invalid", "this remote link has expired or was revoked")
 			return
@@ -179,11 +234,11 @@ func (s *Server) handleRemoteState(w http.ResponseWriter, r *http.Request, rc *r
 }
 
 func (s *Server) handleRemoteStream(w http.ResponseWriter, r *http.Request, rc *remoteCtx) {
-	s.stream(w, r, rc.sess, live.AudiencePresenter)
+	s.stream(w, r, rc.src, live.AudiencePresenter)
 }
 
 func (s *Server) handleRemoteWS(w http.ResponseWriter, r *http.Request, rc *remoteCtx) {
-	s.wsStream(w, r, rc.sess, live.AudiencePresenter)
+	s.wsStream(w, r, rc.src, live.AudiencePresenter)
 }
 
 func (s *Server) handleRemoteControl(w http.ResponseWriter, r *http.Request, rc *remoteCtx) {

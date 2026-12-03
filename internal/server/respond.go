@@ -45,6 +45,11 @@ func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
 		writeErr(w, http.StatusConflict, "stale", err.Error())
 	case errors.Is(err, store.ErrConflict):
 		writeErr(w, http.StatusConflict, "conflict", "already exists")
+	case errors.As(err, new(*live.OwnedElsewhere)):
+		// The session runs on another node and this request may not be
+		// forwarded (again): the client retries and gets routed.
+		w.Header().Set("Retry-After", "1")
+		writeErr(w, http.StatusServiceUnavailable, "moved", "the session is moving, please retry")
 	case errors.Is(err, live.ErrBusy):
 		w.Header().Set("Retry-After", "1")
 		writeErr(w, http.StatusServiceUnavailable, "busy", err.Error())

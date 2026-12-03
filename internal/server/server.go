@@ -106,6 +106,10 @@ type Server struct {
 	// derives participant pseudonyms (exam mode, participant_sso.go).
 	partSSO, partPseudo *auth.Signer
 	comp                *complianceState
+	// cl routes requests between nodes (nil on a single node).
+	cl         *clusterState
+	clusterErr error
+	mux        *http.ServeMux
 }
 
 // New builds a server.
@@ -157,10 +161,16 @@ func New(d Deps) *Server {
 	s.initCompliance(d)
 	s.csp = buildCSP(cfg)
 	s.initIntegrations(d.Integrations)
+	if cfg.Cluster.Enabled {
+		s.cl, s.clusterErr = newClusterState(cfg.Cluster, d.Secret)
+	}
 	s.registerCollectors()
 	s.handler = s.routes()
 	return s
 }
+
+// ClusterError reports a cluster configuration problem found at startup.
+func (s *Server) ClusterError() error { return s.clusterErr }
 
 // SetHardening records the sandbox report for the overview API.
 func (s *Server) SetHardening(r *harden.Report) { s.hardening.Store(r) }
@@ -238,6 +248,9 @@ func newRequestID() string {
 func (s *Server) middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
+		if s.cl != nil {
+			r = s.inbound(r)
+		}
 		sw := &statusWriter{ResponseWriter: w}
 		rid := newRequestID()
 		h := sw.Header()
@@ -271,12 +284,17 @@ func (s *Server) middleware(next http.Handler) http.Handler {
 			s.log.Log(r.Context(), lvl, "http", "method", r.Method, "path", r.URL.Path, "status", sw.status,
 				"bytes", sw.bytes, "duration_ms", d.Milliseconds(), "request_id", rid)
 		}()
-		if s.lim.api != nil && strings.HasPrefix(r.URL.Path, "/api/") && !strings.HasPrefix(r.URL.Path, "/api/v1/live/") {
+		// A request forwarded by another node was limited there already.
+		if s.lim.api != nil && strings.HasPrefix(r.URL.Path, "/api/") && !strings.HasPrefix(r.URL.Path, "/api/v1/live/") &&
+			(s.cl == nil || forwarded(r) == nil) {
 			if !s.lim.api.Allow(s.clientIP(r)) {
 				sw.Header().Set("Retry-After", "5")
 				writeErr(sw, http.StatusTooManyRequests, "rate_limited", "too many requests")
 				return
 			}
+		}
+		if s.cl != nil && s.route(sw, r) {
+			return
 		}
 		next.ServeHTTP(sw, r)
 	})
@@ -295,6 +313,11 @@ func routeLabel(r *http.Request) string {
 // clientIP returns the caller's address, honouring X-Forwarded-For only
 // from trusted proxies (right-most untrusted hop).
 func (s *Server) clientIP(r *http.Request) string {
+	if s.cl != nil {
+		if f := forwarded(r); f != nil {
+			return f.ip // verified forwarding header from another node
+		}
+	}
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		host = r.RemoteAddr
@@ -370,6 +393,24 @@ func (s *Server) registerCollectors() {
 		emit("plenum_db_in_use_connections", "DB connections in use.", "gauge", float64(db.InUse))
 		emit("plenum_db_wait_count_total", "Waits for a DB connection.", "counter", float64(db.WaitCount))
 		emit("plenum_uptime_seconds", "Process uptime.", "gauge", time.Since(s.started).Seconds())
+		if s.live.Clustered() {
+			cs := s.live.ClusterStats()
+			emit("plenum_cluster_leases", "Session leases held by this node.", "gauge", float64(cs.Leases))
+			emit("plenum_cluster_relays", "Sessions relayed from other nodes.", "gauge", float64(cs.Relays))
+			emit("plenum_cluster_relayed_subscribers", "Streams served from relays.", "gauge", float64(cs.RelayedSubscribers))
+			emit("plenum_cluster_frames_published_total", "Frames published on the bus.", "counter", float64(cs.FramesPublished))
+			emit("plenum_cluster_frames_relayed_total", "Frames received from owners.", "counter", float64(cs.FramesRelayed))
+			emit("plenum_cluster_bus_publish_errors_total", "Failed or dropped bus publishes.", "counter", float64(cs.BusPublishErrors))
+			emit("plenum_cluster_bus_receive_errors_total", "Stale or malformed bus messages.", "counter", float64(cs.BusReceiveErrors))
+			emit("plenum_cluster_bus_bad_mac_total", "Bus messages dropped for a bad signature.", "counter", float64(cs.BadMessages))
+			emit("plenum_cluster_lease_renew_errors_total", "Failed lease renewals.", "counter", float64(cs.RenewErrors))
+			emit("plenum_cluster_leases_lost_total", "Sessions dropped after losing their lease.", "counter", float64(cs.LeasesLost))
+			up := 1.0
+			if s.live.BusErr() != nil {
+				up = 0
+			}
+			emit("plenum_cluster_bus_up", "1 while the bus is connected.", "gauge", up)
+		}
 	})
 }
 

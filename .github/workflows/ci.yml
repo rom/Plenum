@@ -92,9 +92,20 @@ jobs:
         ports: ["3306:3306"]
         options: >-
           --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 5s --health-timeout 3s --health-retries 30
+      # Cluster bus transports (v0.6 scale-out).
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 20
+      nats:
+        image: nats:2-alpine
+        ports: ["4222:4222"]
     env:
       PLENUM_TEST_POSTGRES_DSN: postgres://plenum:plenum@localhost:5432/plenum?sslmode=disable
       PLENUM_TEST_MYSQL_DSN: plenum:plenum@tcp(localhost:3306)/plenum
+      PLENUM_TEST_REDIS_URL: redis://localhost:6379/0
+      PLENUM_TEST_NATS_URL: nats://localhost:4222
     steps:
       # This repository uses SHA-256 object IDs. actions/checkout initialises a
       # SHA-1 repository and then fails to fetch ("couldn't find remote ref"),
@@ -120,8 +131,9 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      - name: Store and server tests against real databases
-        run: go test -count=1 ./internal/store/... ./internal/server/... ./internal/live/...
+      # -p 1: the packages share (and reset) the same databases.
+      - name: Store, server and cluster tests against real databases and buses
+        run: go test -p 1 -count=1 ./internal/store/... ./internal/server/... ./internal/live/... ./internal/redis/... ./internal/nats/... ./internal/cluster/...
 
   web:
     name: Web app

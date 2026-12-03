@@ -248,4 +248,6 @@ var migrations = [][]string{
 	// Compliance: audit hash chain, legal holds, per-presentation
 	// retention, trash (soft delete) and four-eyes deletion requests.
 	complianceMigration,
+	// Cluster mode: one lease per running presentation (see leases.go).
+	leasesMigration,
 }

@@ -362,12 +362,12 @@ func (s *Server) handlePresenterStream(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	sess, err := s.live.Get(r.Context(), p.ID)
+	src, err := s.live.Source(r.Context(), p.ID)
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
-	s.stream(w, r, sess, live.AudiencePresenter)
+	s.stream(w, r, src, live.AudiencePresenter)
 }
 
 func (s *Server) handleLiveSnapshot(w http.ResponseWriter, r *http.Request) {

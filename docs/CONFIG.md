@@ -481,6 +481,39 @@ Legal holds have no settings: anyone with the `legal.hold` permission (the `admi
 
 ---
 
+## `cluster`
+
+Scale-out: several Plenum nodes behind one load balancer share the database
+and a pub/sub bus. Off by default; a single node needs nothing here. How it
+works: [ARCHITECTURE.md](ARCHITECTURE.md#scale-out). Security model:
+[SECURITY.md](SECURITY.md#inter-node-trust).
+
+| Key | Type | Default | Validation / notes |
+|---|---|---|---|
+| `enabled` | bool | `false` | When true, `database.driver` must be `postgres` or `mysql` (a SQLite file cannot be shared) and `auth.secret_key` / `secret_key_file` must be set, with the same value on every node. |
+| `node_id` | string | host name | 1–63 characters of `a-z`, `0-9` and `-`. Must be unique per node. Logged at startup and shown in `/readyz`. |
+| `advertise_url` | URL | empty | Required. How the **other nodes** reach this node directly (not through the load balancer), e.g. `http://10.0.3.7:8080`: absolute `http`/`https`, no path, query or credentials. Served on the normal listener. |
+| `ca_file` | path | empty | CA bundle for `https` advertise URLs (otherwise the system roots). |
+| `lease_ttl` | duration | `15s` | 3s–5m. Session ownership lease, renewed every third of it. After a crash, another node takes a session over within about this time. |
+| `bus.kind` | string | empty | `redis` or `nats`. |
+| `bus.url` | URL | empty | `redis://` / `rediss://` (TLS) for Redis, `nats://` / `tls://` for NATS. Must match `kind`. A password may be given in the URL, but prefer `password_file`. |
+| `bus.username` | string | empty | Redis ACL user or NATS user. |
+| `bus.password` / `password_file` | string | empty | Redis `AUTH` password, NATS password (or token without a username). Redacted by `config print`. |
+| `bus.ca_file` | path | empty | CA bundle for a TLS bus. |
+
+```yaml
+auth:
+  secret_key_file: /run/credentials/plenum.service/secret_key
+cluster:
+  enabled: true
+  node_id: plenum-2
+  advertise_url: http://10.0.3.8:8080
+  bus:
+    kind: redis
+    url: rediss://redis.internal:6380/0
+    password_file: /run/credentials/plenum.service/redis_password
+```
+
 ## `scim`
 
 SCIM 2.0 provisioning at `<public_url>/scim/v2`. See [API.md](API.md#scim-20-provisioning) for the endpoints and [SECURITY.md](SECURITY.md#scim-provisioning) for the security model.

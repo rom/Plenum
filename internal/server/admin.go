@@ -287,7 +287,22 @@ func (s *Server) handleReady(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"status": "unavailable", "database": "down"})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"status": "ready", "database": "up"})
+	if !s.live.Clustered() {
+		writeJSON(w, http.StatusOK, map[string]string{"status": "ready", "database": "up"})
+		return
+	}
+	// Cluster mode: the bus must be connected too, and a draining node
+	// stops taking traffic.
+	out := map[string]string{"status": "ready", "database": "up", "bus": "up", "node": s.cfg.Cluster.NodeID}
+	code := http.StatusOK
+	if err := s.live.BusErr(); err != nil {
+		s.log.Warn("readiness: cluster bus unavailable", "err", err)
+		out["status"], out["bus"], code = "unavailable", "down", http.StatusServiceUnavailable
+	}
+	if s.live.Draining() {
+		out["status"], code = "draining", http.StatusServiceUnavailable
+	}
+	writeJSON(w, code, out)
 }
 
 func (s *Server) handleMetrics(w http.ResponseWriter, r *http.Request) {
@@ -324,7 +339,7 @@ func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
 			"retention_days": cfg.Privacy.RetentionDays, "audit_retention_days": cfg.Privacy.AuditRetentionDays,
 			"profanity_filter": cfg.Moderation.ProfanityFilter, "oidc": cfg.Auth.OIDC.Enabled, "local_login": cfg.Auth.LocalEnabled,
 			"require_mfa_roles": cfg.Auth.RequireMFARoles, "rate_limit": cfg.RateLimit.Enabled},
-		"sso": s.ssoStatus(),
+		"sso": s.ssoStatus(), "cluster": s.clusterOverview(r.Context()),
 	})
 }
 

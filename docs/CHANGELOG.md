@@ -10,6 +10,12 @@ All notable changes to Plenum are listed here. The format follows
 Work towards v0.2. Items are added here as each pull request is merged.
 
 ### Added
+- **Scale-out (v0.6, cluster core):** several nodes behind any load balancer, sharing PostgreSQL or MySQL/MariaDB and a Redis or NATS bus (`cluster:` in the configuration, sample `config/cluster-postgres.yaml`):
+  - one owner per live session through a database lease (`live_leases`) with fencing and take-over after a crash or a drain
+  - the owner publishes each frame once to the bus; other nodes relay it to the SSE and WebSocket clients they hold and report online counts back
+  - other requests are proxied to the owner with a signed forwarding header; streams are authorised locally
+  - graceful hand-over on SIGTERM (streams close without "bye", WebSocket 1012), `/readyz` includes the bus, `plenum_cluster_*` metrics
+  - stdlib Redis and NATS clients; no new dependencies. Nothing changes with `cluster.enabled: false`
 - **SAML 2.0 single sign-on:**
   - a service provider with signed and optionally encrypted assertions
   - protection against replay, signature wrapping, comment truncation and XXE

@@ -265,7 +265,7 @@ func (s *Session) presenterFrame() *PresenterFrame {
 	f := &PresenterFrame{
 		Type: "presenter", Version: s.version, ServerTime: s.m.now().UnixMilli(),
 		ID: s.pres.ID, Title: s.pres.Title, Code: s.pres.Code, Settings: s.pres.Settings,
-		State: s.state, SlideCount: len(s.pres.Slides), Online: s.online, Participants: len(s.participants),
+		State: s.state, SlideCount: len(s.pres.Slides), Online: s.online + s.remoteOn, Participants: len(s.participants),
 		Respondents: map[string]int{}, Questions: s.sortedQuestions(false),
 	}
 	f.State.Rounds, f.State.HiddenWords, f.State.Teams = nil, nil, nil

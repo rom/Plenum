@@ -12,6 +12,7 @@ import (
 
 func (s *Server) routes() http.Handler {
 	mux := http.NewServeMux()
+	s.mux = mux
 	p := func(perm auth.Permission, h http.HandlerFunc) http.HandlerFunc { return s.requirePerm(perm, h) }
 	full := func(h http.HandlerFunc) http.HandlerFunc { return s.requireAuth(authFull, h) }
 	pre := func(h http.HandlerFunc) http.HandlerFunc { return s.requireAuth(authPreMFA, h) }
@@ -28,7 +29,7 @@ func (s *Server) routes() http.Handler {
 
 	// Participants: no login, ever.
 	mux.HandleFunc("POST /api/v1/join", s.handleJoin)
-	mux.HandleFunc("GET /api/v1/live/{code}/stream", s.withParticipant(s.handleParticipantStream))
+	mux.HandleFunc("GET /api/v1/live/{code}/stream", s.withParticipantSource(s.handleParticipantStream))
 	mux.HandleFunc("GET /api/v1/live/{code}/state", s.withParticipant(s.handleState))
 	mux.HandleFunc("GET /api/v1/live/{code}/me", s.withParticipant(s.handleMine))
 	mux.HandleFunc("POST /api/v1/live/{code}/respond", s.withParticipant(s.handleRespond))
@@ -37,7 +38,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/v1/live/{code}/questions/{qid}/vote", s.withParticipant(s.handleUpvote))
 	mux.HandleFunc("POST /api/v1/live/{code}/react", s.withParticipant(s.handleReact))
 	mux.HandleFunc("POST /api/v1/live/{code}/team", s.withParticipant(s.handleTeam))
-	mux.HandleFunc("GET /api/v1/live/{code}/ws", s.withParticipant(s.handleParticipantWS))
+	mux.HandleFunc("GET /api/v1/live/{code}/ws", s.withParticipantSource(s.handleParticipantWS))
 	// Exam mode: participant sign-in for presentations with participant_access "sso".
 	mux.HandleFunc("GET /api/v1/access/{code}", s.handleParticipantAccess)
 	mux.HandleFunc("GET /api/v1/participant/sso/start", s.handleParticipantSSOStart)
@@ -45,15 +46,15 @@ func (s *Server) routes() http.Handler {
 
 	// Phone remote control (signed remote link, no cookie).
 	mux.HandleFunc("GET /api/v1/remote", s.withRemote(s.handleRemoteState))
-	mux.HandleFunc("GET /api/v1/remote/stream", s.withRemote(s.handleRemoteStream))
-	mux.HandleFunc("GET /api/v1/remote/ws", s.withRemote(s.handleRemoteWS))
+	mux.HandleFunc("GET /api/v1/remote/stream", s.withRemoteStream(s.handleRemoteStream))
+	mux.HandleFunc("GET /api/v1/remote/ws", s.withRemoteStream(s.handleRemoteWS))
 	mux.HandleFunc("POST /api/v1/remote/control", s.withRemote(s.handleRemoteControl))
 	mux.HandleFunc("GET /api/v1/remote/slides", s.withRemote(s.handleRemoteSlides))
 
 	// Embed links and integrations (signed embed link, no cookie).
 	mux.HandleFunc("GET /api/v1/embed", s.withEmbed(s.handleEmbedState))
-	mux.HandleFunc("GET /api/v1/embed/stream", s.withEmbed(s.handleEmbedStream))
-	mux.HandleFunc("GET /api/v1/embed/ws", s.withEmbed(s.handleEmbedWS))
+	mux.HandleFunc("GET /api/v1/embed/stream", s.withEmbedStream(s.handleEmbedStream))
+	mux.HandleFunc("GET /api/v1/embed/ws", s.withEmbedStream(s.handleEmbedWS))
 	mux.HandleFunc("GET /embed", s.handleEmbedPage)
 	mux.HandleFunc("GET /embed/{rest...}", s.handleEmbedPage)
 	mux.HandleFunc("GET /integrations/{path...}", s.handleIntegrationFile)

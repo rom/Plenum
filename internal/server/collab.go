@@ -249,6 +249,16 @@ func (s *Server) joinPresence(w http.ResponseWriter, r *http.Request) (*collab.S
 	if !ok {
 		return nil, collab.Member{}, "", false
 	}
+	if s.cl != nil {
+		// Presence lives on one node: the lease holder. Taking the lease
+		// here routes every editor of this presentation to this node.
+		sess, err := s.live.Get(r.Context(), p.ID)
+		if err != nil {
+			s.fail(w, r, err)
+			return nil, collab.Member{}, "", false
+		}
+		sess.KeepAlive()
+	}
 	m := presenceMember(principalFrom(r.Context()).user, sub)
 	hs, err := s.collab.Join(p.ID, m, p.Revision)
 	if err != nil {
@@ -438,6 +448,11 @@ func (s *Server) handlePresenceBeat(w http.ResponseWriter, r *http.Request) {
 	if !model.ValidID(in.Conn) || (in.Slide != "" && !model.ValidID(in.Slide)) {
 		s.fail(w, r, &model.ValidationError{Field: "conn", Message: "invalid id"})
 		return
+	}
+	if s.cl != nil {
+		if sess := s.live.Loaded(p.ID); sess != nil {
+			sess.KeepAlive()
+		}
 	}
 	u := principalFrom(r.Context()).user
 	lease, err := s.collab.Heartbeat(p.ID, collab.Beat{ConnID: in.Conn, UserID: u.ID, Slide: in.Slide, Editing: in.Editing})

@@ -122,14 +122,15 @@ if [ -n "${PLENUM:-}" ]; then
 		awk '/^  plenum.yaml: \|/{on=1; next} on && /^    /{sub(/^    /, ""); print; next} on{exit}' "$1" |
 			sed -e "s#/etc/plenum/secrets/#$OUT/secrets/#g" -e "s#/var/lib/plenum#$OUT/data#g"
 	}
-	# Binaries built before the v0.6 cluster keys existed cannot read
+	# Binaries built before the v0.6 cluster keys (cluster.*, and
+	# rate_limit.shared for the shared rate limits) existed cannot read
 	# cluster mode configurations: skip those instead of failing.
-	printf 'cluster:\n  enabled: false\n' >"$OUT/probe.yaml"
+	printf 'cluster:\n  enabled: false\nrate_limit:\n  shared: false\n' >"$OUT/probe.yaml"
 	has_cluster=yes
 	"$PLENUM" config check -config "$OUT/probe.yaml" >/dev/null 2>&1 || has_cluster=no
 	check() {
 		if [ $has_cluster = no ] && grep -q '^cluster:' "$1"; then
-			echo "skipped (this plenum binary has no cluster.* keys yet)"
+			echo "skipped (this plenum binary has no cluster.* or rate_limit.shared keys yet)"
 			return 0
 		fi
 		POD_NAME=plenum-0 POD_IP=10.0.0.7 "$PLENUM" config check -config "$1"
