@@ -153,7 +153,7 @@ func addSlide(p *model.Presentation, s model.Slide, row TableRow, sheet string, 
 		}
 		return
 	}
-	if err := model.NormalizeSlide(&s, len(p.Slides)); err != nil {
+	if err := model.NormalizeSlideIn(&s, len(p.Slides), p.Settings.Language); err != nil {
 		var ve *model.ValidationError
 		col, msg := "", err.Error()
 		if errors.As(err, &ve) {
@@ -197,6 +197,8 @@ var csvColumns = map[string]string{
 	"multi_select": "multi_select", "multiple": "multi_select", "multiselect": "multi_select",
 	"min_label": "min_label", "max_label": "max_label", "scale_min": "scale_min", "scale_max": "scale_max",
 	"min": "min", "max": "max", "unit": "unit", "budget": "budget",
+	"categories": "categories", "buckets": "categories", "explanation": "explanation", "partial_credit": "partial_credit",
+	"fuzzy": "fuzzy", "typo_tolerance": "fuzzy", "dont_know": "dont_know", "don't_know": "dont_know",
 }
 
 var typeAliases = map[string]model.SlideType{
@@ -346,7 +348,12 @@ func importCSVRows(p *model.Presentation, rows []TableRow, sheet string, res *Im
 		correct := splitList(get(r, "correct"))
 		typ := strings.ToLower(strings.ReplaceAll(strings.ReplaceAll(get(r, "type"), " ", "_"), "-", "_"))
 		var st model.SlideType
-		if typ == "" {
+		kind := ""
+		if k, isQuiz := quizAliases[typ]; isQuiz {
+			st, kind = model.Quiz, k
+		} else if t, isNew := newTypeAliases[typ]; isNew {
+			st = t
+		} else if typ == "" {
 			switch {
 			case len(opts) > 0 && len(correct) > 0:
 				st = model.Quiz
@@ -358,11 +365,11 @@ func importCSVRows(p *model.Presentation, rows []TableRow, sheet string, res *Im
 		} else if t, ok := typeAliases[typ]; ok {
 			st = t
 		} else {
-			res.issue(&res.Errors, r, sheet, "type", "unknown question type %q (use multiple_choice, quiz, word_cloud, open_text, scale, ranking, points, number, qa or content)", textutil.Line(get(r, "type"), 40))
+			res.issue(&res.Errors, r, sheet, "type", "unknown question type %q (see the list of types in the import guide)", textutil.Line(get(r, "type"), 40))
 			continue
 		}
 		s := model.Slide{Type: st, Title: get(r, "title"), Body: get(r, "body"), Notes: get(r, "notes"), Image: get(r, "image"),
-			MinLabel: get(r, "min_label"), MaxLabel: get(r, "max_label"), Options: labelsToOptions(opts)}
+			MinLabel: get(r, "min_label"), MaxLabel: get(r, "max_label"), Options: labelsToOptions(opts), QuizKind: kind}
 		if st == model.Scale && len(s.Options) == 0 {
 			s.Options = []model.Option{{ID: model.NewID(), Label: s.Title}}
 		}
@@ -389,7 +396,15 @@ func importCSVRows(p *model.Presentation, rows []TableRow, sheet string, res *Im
 			}
 		}
 		s.MultiSelect = parseBool(get(r, "multi_select"))
-		if st == model.Number || st == model.Slider {
+		newType := kind != "" || st == model.YesNo || st == model.NPS || st == model.FillBlanks || st == model.Categorize
+		if newType {
+			getr := func(name string) string { return get(r, name) }
+			issue := func(col, format string, a ...any) { res.issue(&res.Errors, r, sheet, col, format, a...) }
+			if !csvNewType(&s, opts, correct, splitList(get(r, "categories")), getr, issue) {
+				continue
+			}
+		}
+		if st == model.Number || st == model.Slider || kind == model.QuizNumber {
 			s.Unit = get(r, "unit")
 			for name, dst := range map[string]*float64{"min": &s.MinValue, "max": &s.MaxValue} {
 				if v := get(r, name); v != "" {
@@ -422,7 +437,7 @@ func importCSVRows(p *model.Presentation, rows []TableRow, sheet string, res *Im
 					}
 				}
 			}
-		} else if len(correct) > 0 {
+		} else if len(correct) > 0 && !newType {
 			if st != model.Quiz {
 				res.issue(&res.Warnings, r, sheet, "correct", "correct answers are only used by quiz questions; ignored")
 			} else {

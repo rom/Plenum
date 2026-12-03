@@ -122,7 +122,7 @@ func (s *Session) respond(pid, slideID string, raw model.Answer, key string) (*R
 		// Once the correct value is shown, guesses are closed.
 		return nil, ErrLocked
 	}
-	ans, err := model.NormalizeAnswer(sl, raw)
+	ans, err := model.NormalizeAnswer(sl, canonicalMatch(s.state.QuizSeed, sl, raw))
 	if err != nil {
 		return nil, err
 	}
@@ -130,6 +130,9 @@ func (s *Session) respond(pid, slideID string, raw model.Answer, key string) (*R
 		if err := s.filterForm(sl, &ans); err != nil {
 			return nil, err
 		}
+	}
+	if err := s.filterText(sl, &ans); err != nil {
+		return nil, err
 	}
 	now := s.m.now().UnixMilli()
 	d := s.data(sl.ID)
@@ -193,7 +196,11 @@ func (s *Session) respond(pid, slideID string, raw model.Answer, key string) (*R
 			if elapsed > int64(sl.TimeLimit)*1000+quizGraceMS {
 				return nil, ErrTimeUp
 			}
-			score = quizScore(sl, ans.Choices, elapsed)
+			score = quizScore(sl, ans, elapsed)
+			if sl.QuizKind == model.QuizGraded && score > 0 {
+				// Matches an accepted answer: graded automatically.
+				ans.Grade = &model.Grade{Status: model.GradeCorrect, Points: score, Auto: true}
+			}
 			s.ensureTeam(pid)
 		}
 		r := &store.Response{PresentationID: s.pres.ID, SlideID: sl.ID, Round: d.round, ParticipantID: pid,
@@ -224,6 +231,16 @@ type MyAnswers struct {
 	Path []string `json:"path,omitempty"`
 	// Team is the id of the participant's quiz team.
 	Team string `json:"team,omitempty"`
+	// Quiz is the outcome of each answered quiz question, once revealed.
+	Quiz map[string]QuizOutcome `json:"quiz,omitempty"`
+}
+
+// QuizOutcome is how a participant did on one quiz question: fully
+// correct, partly correct (some points) or wrong, and the points earned.
+type QuizOutcome struct {
+	Score   int  `json:"score"`
+	Correct bool `json:"correct,omitempty"`
+	Partial bool `json:"partial,omitempty"`
 }
 
 // Mine returns the participant's own data.
@@ -240,7 +257,21 @@ func (s *Session) Mine(pid string) (*MyAnswers, error) {
 			continue
 		}
 		if r, ok := d.responses[pid]; ok {
-			out.Answers[id] = r.Answer
+			a := r.Answer
+			hidden := id == s.state.QuizSlide && !s.state.Revealed
+			if hidden {
+				// A grade would tell whether the answer is right before
+				// the reveal.
+				a.Grade = nil
+			}
+			out.Answers[id] = a
+			if sl, _ := s.pres.SlideByID(id); sl != nil && sl.Type == model.Quiz && !hidden {
+				if out.Quiz == nil {
+					out.Quiz = map[string]QuizOutcome{}
+				}
+				ok := model.QuizCorrect(sl, r.Answer)
+				out.Quiz[id] = QuizOutcome{Score: r.Score, Correct: ok, Partial: !ok && r.Score > 0}
+			}
 		}
 		if n := d.perPart[pid]; n > 0 {
 			out.Entries[id] = n
@@ -376,6 +407,12 @@ type Control struct {
 	Word   string `json:"word,omitempty"`
 	// Position is the video_seek target in seconds.
 	Position float64 `json:"position,omitempty"`
+	// Grading (action "grade"): the slide, the points of a partial grade
+	// and an optional comment; Target is the answer key, Status the
+	// verdict.
+	Slide   string `json:"slide,omitempty"`
+	Points  int    `json:"points,omitempty"`
+	Comment string `json:"comment,omitempty"`
 }
 
 // enterSlide resets per-slide presenter state after navigation. Caller
@@ -524,6 +561,10 @@ func (s *Session) Control(c Control) error {
 		}
 	case "question_status":
 		return s.setQuestionStatus(c.Target, c.Status)
+	case "grade":
+		if err := s.grade(c); err != nil {
+			return err
+		}
 	case "question_delete":
 		if _, ok := s.questions[c.Target]; !ok {
 			return ErrNotFound

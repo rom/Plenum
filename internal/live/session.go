@@ -50,6 +50,9 @@ type State struct {
 	VideoSeq     int     `json:"video_seq,omitempty"`
 	// EmbedKey is the secret generation of embed links (see embed.go).
 	EmbedKey string `json:"embed_key,omitempty"`
+	// QuizSeed keys the opaque ids and shuffled order of quiz items
+	// (order and matching quizzes). Never sent to clients.
+	QuizSeed string `json:"quiz_seed,omitempty"`
 }
 
 func (st *State) normalize(slides int) {
@@ -73,6 +76,9 @@ func (st *State) normalize(slides int) {
 	}
 	if st.Teams == nil {
 		st.Teams = map[string]string{}
+	}
+	if st.QuizSeed == "" {
+		st.QuizSeed = newRemoteKey()
 	}
 }
 
@@ -483,6 +489,7 @@ func (s *Session) results(sl *model.Slide, audience bool) *Results {
 	reveal := (sl.Type != model.Quiz && sl.Type != model.Number && sl.Type != model.Slider) || s.revealedFor(sl)
 	r := tally(sl, s.data(sl.ID), hiddenSet(s.state.HiddenWords[sl.ID]), reveal, audience)
 	s.moderateForm(r, audience)
+	s.moderateQuestion(r, audience)
 	s.groupWords(sl, r, audience)
 	return r
 }

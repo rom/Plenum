@@ -219,10 +219,10 @@ func clearInteractive(s *Slide) {
 	if s.Type != Points {
 		s.Budget = 0
 	}
-	if s.Type != Number && s.Type != Slider {
+	if s.Type != Number && s.Type != Slider && !s.IsQuiz(QuizNumber) {
 		s.MinValue, s.MaxValue, s.Step, s.CorrectValue, s.Unit = 0, 0, 0, nil, ""
 	}
-	if s.Type != Slider {
+	if s.Type != Slider && !s.IsQuiz(QuizNumber) {
 		s.Tolerance = nil
 	}
 	if s.Type != Matrix {

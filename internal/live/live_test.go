@@ -707,7 +707,7 @@ func TestQuiz_TimeUpBoundary(t *testing.T) {
 }
 
 func TestQuizScore_Boundary(t *testing.T) {
-	sl := &model.Slide{Correct: []string{"a"}, TimeLimit: 10, Points: 1000}
+	sl := &model.Slide{Type: model.Quiz, Correct: []string{"a"}, TimeLimit: 10, Points: 1000}
 	cases := []struct {
 		choices []string
 		elapsed int64
@@ -718,7 +718,7 @@ func TestQuizScore_Boundary(t *testing.T) {
 		{[]string{"a", "b"}, 0, 0}, {nil, 0, 0},
 	}
 	for _, c := range cases {
-		if got := quizScore(sl, c.choices, c.elapsed); got != c.want {
+		if got := quizScore(sl, model.Answer{Choices: c.choices}, c.elapsed); got != c.want {
 			t.Errorf("quizScore(%v,%d)=%d want %d", c.choices, c.elapsed, got, c.want)
 		}
 	}

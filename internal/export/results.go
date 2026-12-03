@@ -37,9 +37,12 @@ func labels(opts []model.Option) map[string]string {
 }
 
 func describe(sl *model.Slide, a model.Answer) string {
+	if s, ok := describeQuestion(sl, a); ok {
+		return s
+	}
 	lb := labels(sl.Options)
 	switch sl.Type {
-	case model.MultipleChoice, model.Quiz, model.ImageChoice:
+	case model.MultipleChoice, model.Quiz, model.ImageChoice, model.YesNo:
 		out := make([]string, len(a.Choices))
 		for i, c := range a.Choices {
 			out[i] = lb[c]
@@ -84,6 +87,10 @@ func Build(p *model.Presentation, res *store.Results, rounds map[string]int, cur
 			continue
 		}
 		t := string(sl.Type)
+		if rows, ok := summaryQuestion(n, &sl, r); ok {
+			summary.Rows = append(append(summary.Rows, rows...), quizInfoRows(n, &sl)...)
+			continue
+		}
 		if rows, ok := summaryInteractive(n, &sl, r); ok {
 			summary.Rows = append(summary.Rows, rows...)
 			continue
@@ -116,6 +123,7 @@ func Build(p *model.Presentation, res *store.Results, rounds map[string]int, cur
 		default:
 			summary.Rows = append(summary.Rows, []string{n, t, sl.Title, "", strconv.Itoa(r.Respondents), "", ""})
 		}
+		summary.Rows = append(summary.Rows, quizInfoRows(n, &sl)...)
 	}
 
 	if res != nil {
@@ -149,5 +157,7 @@ func Build(p *model.Presentation, res *store.Results, rounds map[string]int, cur
 			qa.Rows = append(qa.Rows, []string{q.Body, strconv.Itoa(votes[q.ID]), q.Status, q.Nickname, ts(q.CreatedAt)})
 		}
 	}
-	return append(append([]Sheet{summary, responses, texts, qa}, formSheets(p, res, rounds)...), chartSheets(p)...)
+	sheets := append([]Sheet{summary, responses, texts, qa}, formSheets(p, res, rounds)...)
+	sheets = append(sheets, gradingSheet(p, res, rounds)...)
+	return append(sheets, chartSheets(p)...)
 }

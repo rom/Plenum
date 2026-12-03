@@ -79,6 +79,10 @@ type Results struct {
 	Pins        []model.Point     `json:"pins,omitempty"`
 	Heat        []int             `json:"heat,omitempty"`
 	Fields      []FieldResult     `json:"fields,omitempty"`
+	NPS         *NPSResult        `json:"nps,omitempty"`
+	Blanks      []BlankResult     `json:"blanks,omitempty"`
+	Sorted      []SortResult      `json:"sorted,omitempty"`
+	Quiz        *QuizResult       `json:"quiz,omitempty"`
 	// Moderated is set on form results when text moderation is on: free
 	// text answers are then kept off public displays.
 	Moderated bool `json:"moderated,omitempty"`
@@ -131,7 +135,13 @@ func (d *slideData) respondents() int {
 func tally(s *model.Slide, d *slideData, hidden map[string]bool, revealCorrect, audienceView bool) *Results {
 	r := &Results{SlideID: s.ID, Type: s.Type, Round: d.round, Respondents: d.respondents()}
 	switch s.Type {
-	case model.MultipleChoice, model.Quiz, model.ImageChoice:
+	case model.Quiz:
+		if s.QuizKind != model.QuizChoice && s.QuizKind != model.QuizTrueFalse {
+			tallyQuestion(r, s, d, revealCorrect || !audienceView, audienceView)
+			break
+		}
+		fallthrough
+	case model.MultipleChoice, model.ImageChoice, model.YesNo:
 		counts := map[string]int{}
 		for _, resp := range d.responses {
 			for _, c := range resp.Answer.Choices {
@@ -227,29 +237,10 @@ func tally(s *model.Slide, d *slideData, hidden map[string]bool, revealCorrect, 
 		sort.SliceStable(r.Ranking, func(i, j int) bool { return r.Ranking[i].Score > r.Ranking[j].Score })
 	case model.Points, model.Number, model.Matrix, model.Pin, model.Form, model.Slider:
 		tallyInteractive(r, s, d, revealCorrect || !audienceView)
+	case model.NPS, model.FillBlanks, model.Categorize:
+		tallyQuestion(r, s, d, false, audienceView)
 	}
 	return r
-}
-
-// quizScore awards points for a quiz answer: full points for an instant
-// correct answer, decreasing linearly to half points at the deadline.
-func quizScore(s *model.Slide, choices []string, elapsedMS int64) int {
-	correct := map[string]bool{}
-	for _, c := range s.Correct {
-		correct[c] = true
-	}
-	if len(choices) != 1 || !correct[choices[0]] {
-		return 0
-	}
-	limit := int64(s.TimeLimit) * 1000
-	if elapsedMS < 0 {
-		elapsedMS = 0
-	}
-	if elapsedMS > limit {
-		elapsedMS = limit
-	}
-	frac := 1 - 0.5*float64(elapsedMS)/float64(limit)
-	return int(math.Round(float64(s.Points) * frac))
 }
 
 // leaderboard ranks participants by total quiz score (ties share a rank).
