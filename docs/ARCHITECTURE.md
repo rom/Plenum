@@ -64,7 +64,7 @@ flowchart LR
 Every running presentation has exactly one in-memory `live.Session`, created by `live.Manager.Get`. Concurrent loads of the same presentation share one load call. A session holds:
 
 * the presentation (slides and settings), swapped in place when the editor saves;
-* the presenter `State`: `active`, `slide_index`, `results_visible`, `locked`, `revealed`, per-slide `rounds`, hidden words, quiz timer;
+* the presenter `State`: `active`, `slide_index`, `results_visible`, `locked`, `revealed`, per-slide `rounds`, hidden words, quiz timer, voting timer (`timer_*`: an absolute deadline, or the remaining time while paused);
 * per-slide data for the **current round**: responses keyed by participant, text entries, entry counts per participant;
 * participants, Q&A questions and their votes, and the reaction counters since the last frame;
 * the subscribers (open SSE streams), each tagged *participant* or *presenter*.
@@ -96,6 +96,8 @@ sequenceDiagram
 * Frames are complete snapshots rather than deltas. Clients never need to reconcile missed updates.
 * Heartbeat `ping` frames go out every 20 s when nothing else is pending.
 * Quiz deadlines are evaluated in `tick` (`autoReveal`), so the reveal happens on time even when nobody votes.
+* Voting-timer deadlines (`internal/live/timer.go`) are evaluated in `tick` and again before every answer (`autoExpire`), so the server locks the slide at the deadline even between ticks and even when no presenter is connected. The deadline is part of the persisted `State`, so a restart keeps it. The clock is injectable (`Manager.now`), which makes the tests deterministic.
+* Hidden slides are skipped by `next`/`prev` (`visibleStep`); `goto` can still reach them. The presenter frame lists their indexes in `hidden_slides`.
 
 ### Batched persistence
 
@@ -175,7 +177,10 @@ Every timestamp is a `BIGINT` of Unix milliseconds. Documents are stored as JSON
 | `schema_migrations` | – | Applied version |
 | `users` | `id`; unique `email` | Role, Argon2id hash, TOTP secret and last step, MFA flag, OIDC subject, lockout counters |
 | `auth_sessions` | `id` = SHA-256 of the cookie token | User, expiry, MFA passed, CSRF token, user agent |
-| `presentations` | `id`; unique `code` | Owner, title, `doc` (settings + slides JSON), archived |
+| `presentations` | `id`; unique `code` | Owner, title, `doc` (settings + slides JSON, including `hidden` and `timer` per slide), archived |
+| `folders` | `id`; unique (`owner_id`, `name_key`) | A user's dashboard folders (flat). `name_key` is a SHA-256 of the case-folded name, so the unique index has a fixed width on every database. |
+| `presentation_folders` | (`user_id`, `presentation_id`) | Which of the user's folders a presentation is filed in. Per user, so it stays correct once presentations can be shared. |
+| `presentation_tags` | (`presentation_id`, `tag`) | Normalised tags of a presentation |
 | `live_state` | `presentation_id` | Serialised presenter `State` |
 | `responses` | (`presentation_id`, `slide_id`, `round`, `participant_id`) | Answer JSON, quiz score |
 | `text_entries` | `id` | Word-cloud and open-text entries with moderation `status` |

@@ -88,7 +88,7 @@ The invariants checked include: output is valid UTF-8, contains no invisible cha
 
 `web/` uses **vitest**:
 
-* unit tests for `src/lib`: the SSE client with backoff and jitter, the answer retry queue, word-cloud layout (determinism, no overlaps, bounds), chart scaling, i18n catalogue parity (all five languages have the same keys), formatting and the theme loader;
+* unit tests for `src/lib`: the SSE client with backoff and jitter, the answer retry queue, word-cloud layout (determinism, no overlaps, bounds), chart scaling, i18n catalogue parity (all five languages have the same keys), formatting, the theme loader, the editor's undo/redo history (coalescing, bounds), voting-timer display and hidden-slide navigation, and tag normalisation and dashboard filtering;
 * component tests for the participant flows ("vote registered", "waiting");
 * coverage thresholds of 90 % on `src/lib`.
 

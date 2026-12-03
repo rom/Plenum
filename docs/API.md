@@ -327,16 +327,18 @@ curl -s -H "X-Participant: $TOK" -H 'Content-Type: application/json' -H "Idempot
   "locked": false, "results_visible": false,
   "results": { "...Results": "" },
   "quiz": { "started_at": 1796227110000, "deadline": 1796227130000, "revealed": false },
-  "questions": [ { "...QuestionView": "" } ]
+  "questions": [ { "...QuestionView": "" } ],
+  "timer": { "duration": 60, "running": true, "deadline": 1796227170000, "remaining": 53423 }
 }
 ```
 
 * When `active` is false, only the header fields are sent. Clients show "Waiting for the presenter".
 * `slide` is sent in presenter pace. Content slides include their `data_chart` (see [Content slide charts](#content-slide-charts-data_chart)).
-* `slides` is sent in audience pace: all interactive slides except quizzes, so participants can answer in their own time.
+* `slides` is sent in audience pace: all interactive slides except quizzes and [hidden slides](#hidden-slides), so participants can answer in their own time.
+* `timer` is the [voting timer](#voting-timers) of the current slide (presenter pace only).
 * `results` is included when `results_visible && (settings.results_on_phones || quiz or number revealed)`, and always for leaderboard slides.
 * `questions` is included when Q&A is enabled: only `visible` and `answered` questions, at most 100, sorted unanswered first, then by votes, then by age.
-* Use `server_time` together with `quiz.deadline` to show a countdown that does not depend on the phone's clock.
+* Use `server_time` together with `quiz.deadline` (or `timer.deadline`) to show a countdown that does not depend on the phone's clock.
 
 ### `PresenterFrame` (`type: "presenter"`)
 
@@ -356,11 +358,15 @@ Sent on the presenter stream (presenter console and big screen):
   "questions": [ { "...QuestionView": "" } ],
   "quiz": { "...QuizView": "" },
   "reactions": { "clap": 3 },
-  "hidden_words": ["…"]
+  "hidden_words": ["…"],
+  "timer": { "...TimerView": "" },
+  "hidden_slides": [2, 5]
 }
 ```
 
-* `slide` and `next` are full slides, including speaker `notes` and quiz `correct` answers.
+* `slide` and `next` are full slides, including speaker `notes` and quiz `correct` answers. `next` is the next slide that is not hidden.
+* `hidden_slides` lists the indexes of hidden slides, so consoles can dim them and disable *previous*/*next* when only hidden slides remain.
+* `state` also carries the timer fields `timer_slide`, `timer_running`, `timer_deadline`, `timer_remaining` and `timer_expired`; `timer` is the ready-to-display view.
 * `results` are always included. The big screen decides whether to show them using `state.results_visible`.
 * `questions` include `pending` and `hidden` items for moderation.
 * `reactions` count the reactions received since the previous frame, for the floating animation.
@@ -416,7 +422,7 @@ The *Permission* column refers to [RBAC](SECURITY.md#rbac). For per-presentation
 
 | Method & path | Permission | Description |
 |---|---|---|
-| `GET /api/v1/presentations[?scope=all]` | `presentation.read.own` | Summaries of your presentations. `scope=all` needs `presentation.read.any`. |
+| `GET /api/v1/presentations[?scope=all][&folder=][&tag=][&q=]` | `presentation.read.own` | Summaries of your presentations. `scope=all` needs `presentation.read.any`. Optional filters: `folder` (one of your folder IDs, or `none` for unfiled), `tag` (normalised like stored tags; invalid → `400`), `q` (title, join code or tag substring). |
 | `POST /api/v1/presentations` | `presentation.create` | `{title?, language?, template?}` → `201 Presentation`. Without a template, creates one starter multiple-choice question. |
 | `POST /api/v1/presentations/import` | `presentation.create` | Body: a presentation document as JSON or YAML (≤ 2 MiB). Slide IDs are regenerated. → `201` |
 | `GET /api/v1/presentations/{id}` | read | `Presentation` |
@@ -428,13 +434,28 @@ The *Permission* column refers to [RBAC](SECURITY.md#rbac). For per-presentation
 | `POST /api/v1/convert/slides?language=&title=&include_content=1&qa=0&rating=0` | `presentation.create` | Body: a `.pptx` file (detected by its ZIP signature) or a Markdown/plain-text outline. → `{source:[{title,bullets}], presentation}` (a draft; not saved) |
 | `POST /api/v1/convert/transcript` | `presentation.create` | `{title, text, language}` → `{themes:[{term,count,example}], presentation}` (draft) |
 | `POST /api/v1/presentations/{id}/recap` | results | Turns this presentation's open answers and Q&A into a recap draft: `{themes, presentation}` |
+| `PUT /api/v1/presentations/{id}/folder` | read | `{folder_id}`: file the presentation in one of **your** folders (`""` unfiles it) → `{folder_id}`. A malformed, unknown or foreign folder is `400 invalid`. |
+| `PUT /api/v1/presentations/{id}/tags` | write | `{tags:[…]}` replaces the tags → `{tags}` (normalised and sorted). |
+| `GET /api/v1/folders` | `presentation.read.own` | Your folders `[{id, owner_id, name, created_at, count}]`, sorted by name |
+| `POST /api/v1/folders` | `presentation.read.own` | `{name}` → `201 Folder`. Same name (ignoring case) → `409 conflict`; more than 100 folders → `409 limit` |
+| `PUT /api/v1/folders/{fid}` | owner of the folder | `{name}` → `Folder` (rename) |
+| `DELETE /api/v1/folders/{fid}` | owner of the folder | Deletes the folder; its presentations become unfiled. `204` |
+| `GET /api/v1/tags[?scope=all]` | `presentation.read.own` | Tags in use on the presentations you see: `[{tag, count}]` |
 
 Presentation summary (list item):
 
 ```json
 { "id": "…", "title": "…", "code": "123456", "owner_id": "…", "slides": 5, "theme": "light",
-  "updated_at": 0, "created_at": 0, "archived": false, "live": true, "online": 37 }
+  "updated_at": 0, "created_at": 0, "archived": false, "live": true, "online": 37,
+  "folder_id": "…", "tags": ["hr", "workshop"] }
 ```
+
+### Folders and tags
+
+* **Folders** are flat (no nesting) and personal: every user sees and manages only their own, administrators included. Other users' folder IDs answer `404`. Names are 1–60 characters after cleaning (invisible characters removed, whitespace collapsed) and unique per user ignoring case; at most 100 folders per user.
+* **Filing** is stored per user (`folder_id` in the list is *your* folder for that presentation), so anyone who may read a presentation can file it in their own folders without affecting anyone else. Deleting a folder unfiles its presentations; deleting a presentation removes its filings and tags; deleting a user removes their folders.
+* **Tags** belong to the presentation and need write access. Each tag is cleaned, lower-cased and trimmed of surrounding punctuation; it may contain letters, digits, spaces, `-`, `_` and `.`, at most 32 characters; at most 10 distinct tags per presentation. `[" Workshop ", "HR", "hr"]` is stored as `["hr", "workshop"]`.
+* **Duplicating** a presentation copies its tags and your filing.
 
 Create from a template:
 
@@ -520,6 +541,10 @@ curl -b cj -H "X-CSRF-Token: $CSRF" --data-binary @deck.pptx \
 | `lock` / `unlock` | – | Stop or allow voting on the current slide |
 | `reveal` | – | Quiz, or a number slide with a `correct_value`: show the correct answer and results (number guesses then close) |
 | `restart_timer` | – | Quiz: restart the countdown |
+| `timer_start` | – | Start (or resume) the [voting timer](#voting-timers) of the current slide. After it ran out, restarts the full duration and reopens voting. |
+| `timer_pause` | – | Pause a running timer (`400 bad_action` when it is not running) |
+| `timer_add` | – | Add 30 s (capped at 30 min). After it ran out, reopens voting for 30 s. |
+| `timer_stop` | – | Cancel the countdown and reset it to the full duration. Voting stays as it is. |
 | `reset` | `target?` (slide ID) | Start a new round for the slide (current slide by default). Old answers are kept in the database but excluded from results and export. |
 | `reset_all` | – | New round for every slide |
 | `entry_status` | `target` (entry ID), `status` (`visible`/`hidden`/`pending`) | Moderate an open-text or word-cloud entry |
@@ -532,6 +557,19 @@ Quiz timing:
 * Entering a quiz slide starts its timer.
 * Results are revealed automatically at the deadline.
 * Re-entering an already answered quiz shows it as finished. Use `reset` to play it again.
+
+### Voting timers
+
+Any non-quiz interactive slide (multiple choice, word cloud, open text, scale, ranking, points, number, matrix, pin, form) can have a `timer` of 10–1800 seconds. Quizzes keep their own `time_limit` and are not affected.
+
+* Entering the slide arms the timer, paused at its full duration. The presenter starts it with `timer_start`.
+* The **server is the source of truth**: the deadline is stored in the persisted live state (it survives a restart) and checked on every broadcast tick and before every answer. At the deadline the slide is **locked** exactly like `lock`: answers get `409 locked`, phones show "voting is closed". `unlock` still works.
+* Timers apply in presenter pace only; audience-paced presentations never lock.
+* `TimerView`: `{duration (s), running, deadline? (Unix ms, while running), remaining (ms, as of server_time), expired?}`. It is sent to the console, the big screen and phones.
+
+### Hidden slides
+
+A slide with `hidden: true` is skipped by `next` and `prev` (and by *Up next*), and is not offered to participants in audience pace (answers to it get `409 not_current`). It stays editable, and `goto` still shows it when the presenter jumps to it explicitly. `start` on a hidden slide begins at the next visible one.
 
 `start`, `stop`, `reset`, `reset_all` and all moderation actions are written to the audit log.
 
@@ -546,9 +584,11 @@ curl -b cj -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' \
 
 | Method & path | Permission | Description |
 |---|---|---|
-| `GET /api/v1/presentations/{id}/results` | results | `{presentation, slides:[{slide, results}], questions, participants}` |
-| `GET /api/v1/presentations/{id}/results/export/csv` | results | CSV (UTF-8 BOM). Sections: Summary, Responses, Text answers, Q&A. |
-| `GET /api/v1/presentations/{id}/results/export/xlsx` | results | Excel workbook with the same four sheets |
+| `GET /api/v1/presentations/{id}/results` | results | `{presentation, slides:[{slide, results}], questions, participants}`. Content slides are included with their `data_chart` (and `results: null`). |
+| `GET /api/v1/presentations/{id}/results/export/csv` | results | CSV (UTF-8 BOM). Sections: Summary, Responses, Text answers, Q&A, one per form slide (`Form n`) and one per content slide with a chart (`Chart n`). |
+| `GET /api/v1/presentations/{id}/results/export/xlsx` | results | Excel workbook with the same sheets |
+
+A `Chart n` section/sheet (n is the slide number) starts with a description row (`#, Slide, Chart, Type, Unit`), an empty row, then the data table: `Label` plus one column per series, one row per label.
 | `DELETE /api/v1/presentations/{id}/results` | write | Erases all participant data of the presentation (GDPR). `204` |
 
 Exports have these properties:
@@ -650,8 +690,10 @@ The audit actions are listed in [SECURITY.md](SECURITY.md#audit-trail).
 | `max_pins` | pin | 1–10 (default 1); the pin image is `image` (optional: without one, participants pin on a blank grid) |
 | `fields` | form | 1–30 `FormField`s (below) |
 | `layout` | any | free-form hint for the UI (for example `cards` for open text) |
+| `hidden` | any | `true` skips the slide when presenting (see [Hidden slides](#hidden-slides)) |
+| `timer` | interactive types except quiz | voting timer in seconds, 10–1800, or 0/absent for none; out of range → `400`; dropped on other types (see [Voting timers](#voting-timers)) |
 
-`PublicSlide` omits `notes`, and includes `correct` only after a quiz is revealed and `correct_value` only after a number slide is revealed. It adds `round`.
+`PublicSlide` omits `notes` and `hidden`, and includes `correct` only after a quiz is revealed and `correct_value` only after a number slide is revealed. It adds `round`.
 
 `FormField`: `{id, label, kind, required?, help?, options?, max_length?, min?, max?}`.
 
