@@ -233,7 +233,7 @@ export interface Settings {
   /** Keep this presentation's answers away from AI features. */
   ai_opt_out?: boolean;
   /** Exam mode: "sso" requires participant sign-in ("open"/absent: no login). */
-  participant_access?: 'open' | 'sso' | '';
+  participant_access?: 'open' | 'sso' | 'lti' | '';
   access_domains?: string[];
   access_groups?: string[];
   /** Answer receipts wait until the answer is stored (binding votes; implied by exam mode). */
@@ -710,6 +710,8 @@ export interface Info {
   embed?: boolean;
   /** Server-wide answer receipt mode (live.durability). */
   answer_durability?: Durability;
+  /** LMS integration (LTI 1.3) is enabled. */
+  lti?: boolean;
 }
 
 /** Answer receipt mode: "durable" receipts say "saved" only after the database commit. */
@@ -903,7 +905,7 @@ export interface GroupGrant {
 
 /** What the join page shows before a participant signs in (exam mode). */
 export interface ParticipantAccessInfo {
-  participant_access: 'open' | 'sso';
+  participant_access: 'open' | 'sso' | 'lti';
   title?: string;
   provider?: string;
   available: boolean;

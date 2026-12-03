@@ -14,6 +14,8 @@ describe('router', () => {
     expect(needsAuth('reset')).toBe(false);
     expect(match('/embed#e1:x')).toEqual({ name: 'embed', params: {} });
     expect(match('/embed/j/123456')).toEqual({ name: 'join', params: { code: '123456' } });
+    expect(match('/embed/lti#t=abc')).toEqual({ name: 'lti', params: {} });
+    expect(needsAuth('lti')).toBe(false);
     expect(match('/present-from?url=https%3A%2F%2Fx')).toEqual({ name: 'presentfrom', params: {} });
     expect(needsAuth('embed')).toBe(false);
     expect(needsAuth('presentfrom')).toBe(true);

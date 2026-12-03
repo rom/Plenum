@@ -23,6 +23,7 @@
     reset: () => import('./views/ResetPassword.svelte'),
     remote: () => import('./views/Remote.svelte'),
     embed: () => import('./views/Embed.svelte'),
+    lti: () => import('./views/LtiLaunch.svelte'),
     presentfrom: () => import('./views/PresentFrom.svelte'),
   };
 
