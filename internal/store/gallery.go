@@ -2,8 +2,7 @@ package store
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
+	"database/sql"
 
 	"github.com/rom/plenum/internal/model"
 )
@@ -30,56 +29,52 @@ type OrgTemplate struct {
 	Presentation *model.Presentation `json:"-"`
 }
 
-type templateDoc struct {
-	Title    string         `json:"title"`
-	Settings model.Settings `json:"settings"`
-	Slides   []model.Slide  `json:"slides"`
-}
+// The gallery is a view of the content catalogue: approved, not retired
+// organisation-scope items of kind template (see catalogue.go). This file
+// keeps the gallery's original store API.
 
-const tplCols = `t.id,t.source_id,t.publisher_id,COALESCE(u.name,''),t.title,t.description,t.category,t.language,t.doc,t.featured,t.created_at,t.updated_at`
+const tplWhere = ` WHERE i.kind='template' AND i.scope='org' AND i.approved_version>0 AND i.status<>'retired'`
+
+const tplFrom = ` FROM catalogue_items i LEFT JOIN users u ON u.id=i.owner_id
+	LEFT JOIN catalogue_versions v ON v.item_id=i.id AND v.version=i.approved_version`
 
 func scanTemplate(sc interface{ Scan(...any) error }) (*OrgTemplate, error) {
-	var t OrgTemplate
-	var doc string
-	var featured int
-	if err := sc.Scan(&t.ID, &t.SourceID, &t.PublisherID, &t.PublisherName, &t.Title, &t.Description, &t.Category,
-		&t.Language, &doc, &featured, &t.CreatedAt, &t.UpdatedAt); err != nil {
-		return nil, notFound(err)
+	var doc sql.NullString
+	it, err := scanCatalogueItem(sc, &doc)
+	if err != nil {
+		return nil, err
 	}
-	var d templateDoc
-	if err := json.Unmarshal([]byte(doc), &d); err != nil {
-		return nil, fmt.Errorf("store: corrupt template %s: %w", t.ID, err)
+	d, err := decodeCatalogueDoc(it.ID, doc.String)
+	if err != nil {
+		return nil, err
 	}
-	if d.Slides == nil {
-		d.Slides = []model.Slide{}
-	}
-	t.Featured = featured == 1
-	t.Presentation = &model.Presentation{Title: d.Title, Settings: d.Settings, Slides: d.Slides}
-	return &t, nil
+	return &OrgTemplate{ID: it.ID, SourceID: it.SourceID, PublisherID: it.OwnerID, PublisherName: it.OwnerName, Title: it.Title,
+		Description: it.Description, Category: it.Category, Language: it.Language, Featured: it.Featured, CreatedAt: it.CreatedAt,
+		UpdatedAt: it.UpdatedAt, Presentation: &model.Presentation{Title: d.Title, Settings: d.Settings, Slides: d.Slides}}, nil
 }
 
-// CreateOrgTemplate stores a new gallery template. t.ID must be set.
+// CreateOrgTemplate stores a new gallery template: an approved
+// organisation-scope catalogue item. t.ID must be set.
 func (s *Store) CreateOrgTemplate(ctx context.Context, t *OrgTemplate) error {
-	now := s.ms()
-	t.CreatedAt, t.UpdatedAt = now, now
 	p := t.Presentation
-	doc := mustJSON(templateDoc{Title: p.Title, Settings: p.Settings, Slides: p.Slides})
-	_, err := s.exec(ctx, `INSERT INTO org_templates (id,source_id,publisher_id,title,description,category,language,doc,featured,created_at,updated_at)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?)`, t.ID, t.SourceID, t.PublisherID, t.Title, t.Description, t.Category, t.Language,
-		doc, b2i(t.Featured), t.CreatedAt, t.UpdatedAt)
-	return err
+	it := &CatalogueItem{ID: t.ID, Kind: model.KindTemplate, Scope: model.ScopeOrg, OwnerID: t.PublisherID, Status: model.StatusApproved,
+		Title: t.Title, Description: t.Description, Category: t.Category, Language: t.Language, Featured: t.Featured, SourceID: t.SourceID}
+	if err := s.CreateCatalogueItem(ctx, it, &CatalogueDoc{Title: p.Title, Settings: p.Settings, Slides: p.Slides}, t.PublisherID); err != nil {
+		return err
+	}
+	t.CreatedAt, t.UpdatedAt = it.CreatedAt, it.UpdatedAt
+	return nil
 }
 
-// GetOrgTemplate loads one gallery template.
+// GetOrgTemplate loads one gallery template (its approved version).
 func (s *Store) GetOrgTemplate(ctx context.Context, id string) (*OrgTemplate, error) {
-	return scanTemplate(s.queryRow(ctx, `SELECT `+tplCols+` FROM org_templates t LEFT JOIN users u ON u.id=t.publisher_id WHERE t.id=?`, id))
+	return scanTemplate(s.queryRow(ctx, `SELECT `+catItemCols+`,v.doc`+tplFrom+tplWhere+` AND i.id=?`, id))
 }
 
 // ListOrgTemplates lists the gallery, featured templates first, then the
 // newest.
 func (s *Store) ListOrgTemplates(ctx context.Context) ([]*OrgTemplate, error) {
-	rows, err := s.query(ctx, `SELECT `+tplCols+` FROM org_templates t LEFT JOIN users u ON u.id=t.publisher_id
-		ORDER BY t.featured DESC, t.created_at DESC, t.id`)
+	rows, err := s.query(ctx, `SELECT `+catItemCols+`,v.doc`+tplFrom+tplWhere+` ORDER BY i.featured DESC, i.created_at DESC, i.id`)
 	if err != nil {
 		return nil, err
 	}
@@ -97,19 +92,22 @@ func (s *Store) ListOrgTemplates(ctx context.Context) ([]*OrgTemplate, error) {
 
 // CountOrgTemplates returns the size of the gallery.
 func (s *Store) CountOrgTemplates(ctx context.Context) (int, error) {
-	var n int
-	err := s.queryRow(ctx, `SELECT COUNT(*) FROM org_templates`).Scan(&n)
-	return n, err
+	return s.count(ctx, `SELECT COUNT(*) FROM catalogue_items i`+tplWhere)
 }
 
 // SetOrgTemplateFeatured features or unfeatures a template.
 func (s *Store) SetOrgTemplateFeatured(ctx context.Context, id string, featured bool) error {
-	return affected(s.exec(ctx, `UPDATE org_templates SET featured=?,updated_at=? WHERE id=?`, b2i(featured), s.ms(), id))
+	return affected(s.exec(ctx, `UPDATE catalogue_items SET featured=?,updated_at=? WHERE id=? AND kind='template' AND scope='org'`,
+		b2i(featured), s.ms(), id))
 }
 
-// DeleteOrgTemplate removes a template from the gallery.
+// DeleteOrgTemplate removes a template from the gallery (and the
+// catalogue).
 func (s *Store) DeleteOrgTemplate(ctx context.Context, id string) error {
-	return affected(s.exec(ctx, `DELETE FROM org_templates WHERE id=?`, id))
+	if _, err := s.GetOrgTemplate(ctx, id); err != nil {
+		return err
+	}
+	return s.DeleteCatalogueItem(ctx, id)
 }
 
 // MediaExists reports whether an uploaded image exists (without loading

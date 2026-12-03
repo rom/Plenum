@@ -252,4 +252,7 @@ var migrations = [][]string{
 	leasesMigration,
 	// Durable answer receipts: idempotency keys of stored answers.
 	answerKeysMigration,
+	// Content catalogue (migration 11): items, versions, search terms,
+	// provenance, random draws and runtime settings; moves org_templates.
+	catalogueMigration,
 }

@@ -123,6 +123,12 @@ func Open(ctx context.Context, driver, dsn string, opts Options) (*Store, error)
 		db.Close()
 		return nil, fmt.Errorf("store: audit chain: %w", err)
 	}
+	if registered(catalogueMigration) {
+		if err := s.reindexCatalogue(ctx); err != nil {
+			db.Close()
+			return nil, fmt.Errorf("store: catalogue index: %w", err)
+		}
+	}
 	return s, nil
 }
 
