@@ -54,9 +54,11 @@ jobs:
       - name: Build (CGO disabled, static)
         run: CGO_ENABLED=0 go build -trimpath ./...
       - name: Tests with race detector
-        # internal/server runs ~10 minutes under -race on the macOS runners,
-        # past go test's default per-package limit.
-        run: go test -race -count=1 -timeout 25m ./...
+        # internal/server runs its tests one at a time and takes about
+        # 20 minutes under -race on the macOS runners (v0.7 added LTI,
+        # rehearsal, result links, schedules and more), past go test's
+        # default per-package limit; the limit leaves room for growth.
+        run: go test -race -count=1 -timeout 45m ./...
       - name: Coverage floor (90%)
         run: scripts/coverage.sh
       - name: Validate sample configurations

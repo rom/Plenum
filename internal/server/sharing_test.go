@@ -136,11 +136,22 @@ func TestAuthz_PresentationRoutesMatrix(t *testing.T) {
 		{"GET", "/qa/followup/export/xlsx", nil, auth.ActModerate, false},
 	}
 	owner := subjects["owner"]
+	shared := func() *model.Presentation {
+		p := owner.createPres(quizDeck())
+		for email, role := range grants {
+			e.grant(p.ID, email, role)
+		}
+		return p
+	}
 	for _, rt := range routes {
+		// Routes that delete something get a fresh presentation per
+		// caller (the first success would change what the next caller
+		// sees); the others share one per route, which keeps this
+		// 300-request matrix fast under the race detector.
+		var p *model.Presentation
 		for name, c := range subjects {
-			p := owner.createPres(quizDeck())
-			for email, role := range grants {
-				e.grant(p.ID, email, role)
+			if p == nil || rt.method == "DELETE" {
+				p = shared()
 			}
 			code := c.status(rt.method, "/api/v1/presentations/"+p.ID+rt.path, rt.body)
 			want := strings.Contains(" "+allowed[name]+" ", " "+rt.action.String()+" ")
@@ -190,7 +201,7 @@ func TestPermissions_Endpoint(t *testing.T) {
 		t.Fatalf("editor: %+v", got)
 	}
 	owner.do("GET", "/api/v1/presentations/"+p.ID+"/permissions", nil).json(t, &got)
-	if got.Access != "owner" || !got.Actions["share"] || !got.Actions["moderate"] || len(got.Actions) != 7 {
+	if got.Access != "owner" || !got.Actions["share"] || !got.Actions["moderate"] || !got.Actions["share_results"] || len(got.Actions) != 8 {
 		t.Fatalf("owner: %+v", got)
 	}
 	ana.do("GET", "/api/v1/presentations/"+p.ID+"/permissions", nil).json(t, &got)

@@ -337,6 +337,12 @@ func (s *Store) PurgeBefore(ctx context.Context, cutoff int64) (int64, error) {
 		`DELETE FROM participant_sso WHERE created_at<?`,
 		`DELETE FROM lti_learners WHERE created_at<?`,
 	)
+	// Frozen result snapshots built from answers older than the cutoff.
+	res, err := s.exec(ctx, eraseSnapshotsSQL+` AND data_since>0 AND data_since<?`, "", s.ms(), cutoff)
+	if err != nil {
+		return 0, err
+	}
+	total, _ = res.RowsAffected()
 	for _, q := range stmts {
 		res, err := s.exec(ctx, q, cutoff)
 		if err != nil {

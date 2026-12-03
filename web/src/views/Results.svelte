@@ -18,6 +18,7 @@
   import Breakdown from '../components/Breakdown.svelte';
   import ReportBuilder from '../components/ReportBuilder.svelte';
   import LtiGrades from '../components/LtiGrades.svelte';
+  import ResultShares from '../components/ResultShares.svelte';
   import { exportURL, mergedGroups, reportFormats } from '../lib/wordgroups';
 
   let props: { id: string } = $props();
@@ -35,9 +36,18 @@
     }
   }
   load();
-  // Only people who may delete the presentation may erase its results.
+  // Only people who may delete the presentation may erase its results;
+  // sharing results outside needs the share_results action (not viewers
+  // or moderators).
   let canErase = $state(false);
-  api.get<PresPermissions>(`/api/v1/presentations/${id}/permissions`).then((p) => (canErase = p.actions.delete)).catch(() => {});
+  let canShare = $state(false);
+  api
+    .get<PresPermissions>(`/api/v1/presentations/${id}/permissions`)
+    .then((p) => {
+      canErase = p.actions.delete;
+      canShare = !!p.actions.share_results;
+    })
+    .catch(() => {});
 
   async function erase() {
     if (!(await ask(t('results.eraseConfirm'), { danger: true, confirm: t('results.erase') }))) return;
@@ -92,6 +102,7 @@
     <Breakdown {id} />
     <ReportBuilder {id} />
     <LtiGrades {id} />
+    {#if canShare}<ResultShares {id} />{/if}
     <ol class="list">
       {#each data.slides as s, i (s.slide.id)}
         {#if isInteractive(s.slide.type) || s.slide.type === 'leaderboard'}
