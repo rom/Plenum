@@ -353,7 +353,11 @@ Participant details:
 | **2×2 matrix** | Places each item on a board (tap, drag, arrow keys, or a pair of sliders) | Average position of each item on the four quadrants | 1–20 items, axis labels, four quadrant labels |
 | **Pin on image** | Taps a spot on the slide image (or a blank grid); arrow keys move a pin | Heat map and dots over the image | `max_pins` 1–10, the slide image |
 | **Form** | Fills in 1–30 fields: short/long text, number, e-mail, single/multiple choice, yes/no checkbox, date, rating 1–5; required fields are marked | Per field: bars for choices, yes/no and ratings, min/average/max for numbers, a scrollable list for text. E-mail addresses only appear in the export | Field label, kind, required, help text, options, limits |
-| **Quiz** | Picks the right answer against a timer | Countdown, then the correct answer and distribution | 2–8 options, 5–300 s, points |
+| **Yes/No** | Taps *Yes* or *No* (or *Don't know*, when offered) | Columns or bars like multiple choice | `dont_know`, editable labels (defaults in the presentation's language), skip logic on the answer |
+| **Net Promoter Score** | Picks 0–10 on a row of radio buttons ("How likely are you to recommend…") | The score (% promoters 9–10 minus % detractors 0–6, from −100 to +100), the split into detractors, passives and promoters, the mean and a 0–10 histogram | End labels; skip logic on a range such as 0–6 |
+| **Fill in the blanks** | Completes a sentence: one labelled text box per blank, inline in the sentence | One word cloud per blank (horizontal, mixed or vertical words), with an accessible table each | `cloze`: the sentence, with `___` (three or more underscores) for each of 1–10 blanks; `max_length` per blank 1–100 (default 40) |
+| **Categorise** | Puts each item into one of the groups (a radio group per item: works with arrow keys, screen readers and touch) | A table: for each item, the share of people who put it in each group | 2–6 groups (`categories`), 2–20 items (`options`) |
+| **Quiz** | Answers against a timer: picks an option, says true or false, types the answer, puts items in order, guesses a number, matches pairs, sorts items into groups or writes a graded answer (see [Quiz](#quiz)) | Countdown, then the correct answer, the distribution and the explanation | 5–300 s (graded: up to 900 s), points, `quiz_kind`, `explanation` |
 | **Leaderboard** | – | Top 10 by quiz score | – |
 | **Q&A** | Asks and upvotes questions | The most upvoted questions | moderation |
 | **Content** | Reads (and sees the chart, if any) | Heading, text, image and an optional data chart | `data_chart` (see below) |
@@ -381,6 +385,12 @@ Image choice and the slider are not quiz questions (the quiz already supports im
 Points, number, slider, matrix, pin and form answers can be changed (a form can be edited and resubmitted) until voting is locked. Form text answers go through the profanity filter; with *Approve open answers* on, they are kept off the big screen and phones and shown only on the results page and in the export. The export has an extra sheet per form with one column per field.
 
 Word-cloud entries are normalised: case is lowered, punctuation is trimmed, and invisible characters are removed. "Fika!" and "fika" therefore count as the same word.
+
+**Word direction in clouds.** Word clouds and the per-blank clouds of *Fill in the blanks* have a **Word direction** setting (`cloud_layout`): *Horizontal*, *Mixed* (the default, about 30 % of the words vertical) or *Mostly vertical* (about 60 %). Vertical words are always turned 90° the same way and read from bottom to top; the most frequent word always stays horizontal. Which words are vertical depends only on the word and the slide, so the big screen, the phones and the PDF and PowerPoint exports agree, and words keep their direction as the cloud grows. Words never overlap (the layout tests the rotated box of every word); a word that does not fit is counted under "+ N more" in the exports. The table for screen readers under every cloud stays horizontal, and with *reduce motion* turned on in the operating system words appear without animation.
+
+**Shuffled options.** Turn on **Shuffle options for each participant** (`shuffle`) on multiple choice, image choice and choice quiz slides to show every participant the options in their own order. The order is fixed per participant and slide (it does not change on reload), the big screen keeps the order from the editor, and answers and results always use the original options, so exports and analytics are unaffected. Quiz options keep their colour and shape when shuffled.
+
+Yes/No and NPS answers can be changed until voting is locked, like multiple choice. Fill-in-the-blanks answers go through the profanity filter; with *Approve open answers* on, the blank clouds are kept off the big screen and phones and shown only to the presenter, on the results page and in the export.
 
 ### Video on slides
 
@@ -437,9 +447,29 @@ Cells that are empty or not numbers become 0.
 ## Quiz
 
 * Entering a quiz slide starts the timer on the server. Phones show the same countdown, corrected for clock skew.
-* **Scoring:** a correct answer earns between 100 % (instant) and 50 % (at the deadline) of the slide's points. A wrong answer earns 0. Each participant can answer once.
-* **Reveal:** results are revealed automatically when time is up. You can also reveal early (`reveal`) or restart the timer.
+* **Scoring:** a correct answer earns between 100 % (instant) and 50 % (at the deadline) of the slide's points. A wrong answer earns 0. Each participant can answer once. Partly correct answers (below) earn the same share of the speed-weighted points: *points × credit × (1 − 0.5 × time used / time limit)*.
+* **Reveal:** results are revealed automatically when time is up. You can also reveal early (`reveal`) or restart the timer. Until the reveal, nothing on the phones or the big screen gives the answer away (correct options, accepted answers, the correct order, pairs, groups, numbers and explanations are all held back by the server).
+* **Explanation:** every quiz question can have an optional **Explanation** (`explanation`, up to 1000 characters). It appears on the big screen and the phones after the reveal, and in the Excel, CSV, PDF and PowerPoint exports.
 * **Leaderboard:** add a *Leaderboard* slide. Enable *nicknames* so participants can pick a name. Otherwise they get friendly pseudonyms such as "Brave Otter".
+
+### Quiz types
+
+Choose the **Quiz type** (`quiz_kind`) in the editor. Every type uses the same timer, reveal, speed bonus, teams and leaderboard.
+
+| Type | `quiz_kind` | Participant does | Correct when | Partial credit |
+|---|---|---|---|---|
+| **Multiple choice** | *(empty)* | Picks one of 2–8 options | The option is marked correct | – |
+| **True or false** | `true_false` | Picks *True* or *False* (labels in the presentation's language) | It matches `correct` (`true` or `false`) | – |
+| **Type the answer** | `type_answer` | Types a short answer | It matches one of up to 20 `accepted` answers, ignoring case, accents (é = e, ø = o, æ = ae), punctuation and extra spaces. With `fuzzy` on, small typos count too: one wrong letter from four letters, two from eight | – |
+| **Correct order** | `order` | Moves 2–10 items up and down (buttons; every move is announced to screen readers). Phones get the items shuffled | All items are in the order of the editor | With `partial_credit`: the share of items in the right place |
+| **Closest number** | `number` | Types a number or uses a slider | It is within `tolerance` of `correct_value` (default: exactly) | Always: full points within the tolerance, then linearly fewer down to 0 at a quarter of the range further away |
+| **Matching pairs** | `match` | Chooses the partner of each of 2–8 items from a radio group (keyboard, screen reader and touch); a partner used twice moves to the newer choice | Every pair is right | With `partial_credit`: the share of right pairs |
+| **Sort into groups** | `categorize` | Puts each of 2–20 items into one of 2–6 groups | Every item is in its group | Always, per item |
+| **Graded free text** | `graded` | Writes a longer answer (up to `max_length`, default 500 characters) | You grade it (below) | You choose the points |
+
+Phones never see which partner belongs to which item in a matching quiz (the partners have random ids for each session) or the correct order before the reveal.
+
+**Grading free-text answers.** Answers that match one of the optional `accepted` answers (same matching as *Type the answer*, including `fuzzy`) are graded *correct* automatically and earn the speed bonus. All other answers wait in the presenter console's **Grading** tab, newest first, without names. For each answer choose **Correct** (the slide's points), **Partly** (1 to points − 1) or **Incorrect** (0), add an optional comment and save; you can change a grade at any time, also after moving on. Manual grades do not include a speed bonus. The leaderboard, team scores, the results page and the exports update as you grade. After the reveal each participant sees their verdict, points and your comment on the phone. Graded answers never appear on the big screen. Every grade is written to the audit log.
 
 ### Team play
 
@@ -499,9 +529,9 @@ Set **pace: audience** in the presentation settings. Participants can then answe
 Self-paced surveys can send participants down different paths. In the editor, the **Skip logic** box under each question reads as a sentence: *If the answer is "Product" go to slide 5*, *Else if … go to …*, *Otherwise go to the next question*.
 
 * **Conditions:**
-  * *multiple choice*: an option is chosen;
+  * *multiple choice*, *image choice* and *yes/no*: an option is chosen;
   * *scale*: a statement is rated at least / at most a value;
-  * *number*: the answer is in a range;
+  * *number*, *slider* and *NPS*: the answer is in a range (for NPS, for example 0–6 for detractors);
   * *form*: a field has a value (an option, a number range, checked or not, or a text that matches, ignoring case).
 * Rules are checked **top to bottom**; the first that matches decides. When none matches (or the question was skipped) the *otherwise* target applies. Every other self-paced question type can have an *after this question, go to* target.
 * **Targets** are a later question or *the end of the survey*. Jumps can only go **forward**, so no path can loop; participants can still go back to earlier questions on their path and change answers, which may change the path.
@@ -563,6 +593,7 @@ In YAML, give slides an `id` and refer to it:
 * **Export CSV** has a UTF-8 byte order mark, so Excel shows å, ä, ö, æ and ø correctly.
 * **Export Excel (XLSX)** contains four sheets: Summary, Responses, Text answers and Q&A. Participants appear only as pseudonyms such as `P-1a2b3c4d`.
 * **PDF report**, **PowerPoint** and **Markdown** give a ready-to-share summary: a title page with the date, participant count, theme colours and logo, then a page per slide with a chart of its results (bars, histograms, the word cloud, open-text themes and answers, matrix and pin plots, form summaries, data charts), and the top Q&A questions. Reports contain no participant identities, e-mail answers or Q&A names, and leave out hidden and pending answers. The PDF prints Nordic characters correctly but shows emoji as `?`; PowerPoint and Markdown keep them. See [API](API.md#results--export) for limits.
+* **New question and quiz types:** the Summary shows the NPS and its split, the answers per blank, how often each item went into each group, and for quizzes the correct answer, the number of correct and partly correct answers and the explanation. Graded free-text quizzes add a *Grading* sheet (pseudonym, answer, grade, points, comment); the Responses sheet shows each graded answer's grade. Reports show the same per slide, with clouds per blank in the chosen word direction.
 * **Paths and teams:** self-paced surveys with skip logic add a *Paths* sheet (the slide numbers each participant visited). Team play adds *Teams* (rank, members, total, average and score per team) and *Team members* (team and points per participant). Participants are pseudonyms here too.
 * **Export Excel (XLSX)** contains four sheets: Summary, Responses, Text answers and Q&A, plus one sheet per form slide and one sheet per content slide with a chart (`Chart 3` holds the data table of slide 3). The CSV export has the same sections. Participants appear only as pseudonyms such as `P-1a2b3c4d`.
 * **Erase results** permanently deletes all participant data of a presentation.
@@ -721,7 +752,26 @@ The first non-empty row is a header that names the columns. Column names are cas
 | `image` | `image_url`, `picture` | An `https://` image link or `/media/<id>` |
 | `multi_select` | `multiple` | `yes`, `true`, `1`, `x` or `ja` allows several choices |
 | `min_label`, `max_label`, `scale_min`, `scale_max` | | Scale labels and range |
-| `min`, `max`, `unit` | | Number questions: range and unit |
+| `min`, `max`, `unit` | | Number questions and closest-number quizzes: range and unit |
+| `categories` | `buckets` | Categorise and sort-into-groups quizzes: the groups, separated by `\|` |
+| `explanation` | | Quiz: shown after the reveal |
+| `partial_credit` | | Order and matching quizzes: `yes` gives points for partly correct answers |
+| `fuzzy` | `typo_tolerance` | Type-the-answer and graded quizzes: `yes` accepts small typos |
+| `dont_know` | `don't_know` | Yes/No: `yes` adds *Don't know* |
+
+**New types in CSV.** Use these `type` values (other spellings in brackets):
+
+* `yes_no` (`yesno`, `yes/no`): `options` may rename *Yes*, *No* and (third) *Don't know*.
+* `nps` (`net_promoter_score`).
+* `fill_blanks` (`fill_in_the_blanks`, `cloze`): the sentence with `___` blanks goes in `body`, or in `title` when the body is empty.
+* `categorize` (`categorise`, `buckets`): items in `options`, groups in `categories`.
+* `true_false` (`truefalse`): `correct` is `true` (also `yes`, `1`, `ja`, `sant`, `sandt`, `tosi`, `kyllä`) or anything else for false.
+* `type_answer` (`typed_answer`): accepted answers in `correct`, separated by `|`.
+* `order` (`put_in_order`, `correct_order`, `sequence`): items in `options`, in the correct order.
+* `closest_wins` (`number_quiz`, `numeric_guess`): `correct` is the value; `min`, `max`, `unit` as for number questions.
+* `matching_pairs` (`match`, `matching`, `pairs`): `options` are pairs written `Sweden = Stockholm` (or `->`, `→`).
+* `categorize_quiz` (`categorise_quiz`, `sort_quiz`): `options` are `Item = Group`, groups in `categories`.
+* `graded` (`graded_text`, `essay`): optional auto-accepted answers in `correct`.
 
 Plenum accepts what spreadsheet programs write: comma, semicolon or tab as separator (detected from the header row), quoted fields with separators, quotes (`""`) and line breaks inside, a UTF-8 byte order mark, UTF-16 ("Unicode text") and Windows-1252 (Excel's "CSV (semicolon delimited)" on Nordic Windows). Decimal commas (`12,5`) work in number columns. An `.xlsx` file with the same columns in its first worksheet works too.
 

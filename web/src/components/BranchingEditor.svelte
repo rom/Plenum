@@ -68,7 +68,7 @@
         <li class="rule" aria-label={t('branch.ruleN', { n: i + 1 })}>
           <div class="sentence">
             <span class="word">{i === 0 ? t('branch.if') : t('branch.elseIf')}</span>
-            {#if slide.type === 'multiple_choice' || slide.type === 'image_choice'}
+            {#if slide.type === 'multiple_choice' || slide.type === 'image_choice' || slide.type === 'yes_no'}
               <span class="word">{t('branch.answerIs')}</span>
               <label class="sr-only" for="br-{id}-{i}-opt">{t('editor.option')}</label>
               <select id="br-{id}-{i}-opt" value={r.option ?? ''} onchange={(e) => update(i, { option: val(e) })}>
@@ -86,6 +86,9 @@
             {:else if slide.type === 'number' || slide.type === 'slider'}
               <span class="word">{t('branch.answerIs')}</span>
               {@render range(r, i)}
+            {:else if slide.type === 'nps'}
+              <span class="word">{t('branch.answerIs')}</span>
+              {@render range(r, i, 0, 10, '1')}
             {:else if slide.type === 'form'}
               {@const f = fieldOf(r)}
               <label class="sr-only" for="br-{id}-{i}-field">{t('editor.fieldLabel')}</label>

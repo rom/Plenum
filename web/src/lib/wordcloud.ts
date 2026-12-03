@@ -26,7 +26,12 @@ export interface LayoutOptions {
   minFont?: number;
   maxFont?: number;
   padding?: number;
+  /** Legacy switch: true means the mixed layout when layout is unset. */
   rotate?: boolean;
+  /** Word orientation: 'horizontal', '' or 'mixed' (~30% vertical), 'vertical'. */
+  layout?: string;
+  /** Seed of the orientation choice (the slide id), shared with the exports. */
+  seed?: string;
   palette?: number;
   maxWords?: number;
   measure?: (text: string, size: number) => number;
@@ -46,6 +51,24 @@ export function hash(s: string): number {
     h = Math.imul(h, 0x01000193) >>> 0;
   }
   return h >>> 0;
+}
+
+/** Vertical words out of ten for a cloud layout ('' or 'mixed' ≈ 30%). */
+export function verticalShare(layout: string | undefined): number {
+  if (layout === 'horizontal') return 0;
+  if (layout === 'vertical') return 6;
+  return 3;
+}
+
+/**
+ * Whether a word is drawn vertically (reading bottom to top). Mirrors
+ * isVertical in internal/export/cloud.go so the screen and the PDF and PPTX
+ * reports agree. The most frequent word always stays horizontal.
+ */
+export function isVertical(text: string, seed: string, layout: string | undefined, top: boolean): boolean {
+  const share = verticalShare(layout);
+  if (share === 0 || top) return false;
+  return hash(seed + '\0' + text) % 10 < share;
 }
 
 const WIDE = /[MWmwÅÄÖÆØ@#%&]/;
@@ -128,9 +151,11 @@ export function layoutCloud(input: WordInput[], o: LayoutOptions): Layout {
   const fits = (r: Rect) => r.x0 >= 0 && r.y0 >= 0 && r.x1 <= W && r.y1 <= H && !placed.some((p) => overlaps(p, r));
   const aspect = W / H;
 
-  for (const w of words) {
+  const layout = o.layout ?? (o.rotate ? '' : 'horizontal');
+  const seed = o.seed ?? '';
+  for (const [i, w] of words.entries()) {
     const h = hash(w.text);
-    const rotate: 0 | 90 = o.rotate && h % 7 === 3 && w.count < maxC ? 90 : 0;
+    const rotate: 0 | 90 = isVertical(w.text, seed, layout, i === 0) ? 90 : 0;
     let size = Math.max(8, Math.round(fontSize(w.count, minC, maxC, minFont, maxFont) * fit));
     let done = false;
     for (let shrink = 0; shrink < 4 && !done; shrink++) {
@@ -146,7 +171,7 @@ export function layoutCloud(input: WordInput[], o: LayoutOptions): Layout {
         return true;
       };
       const p = prev.get(w.text);
-      if (p && tryAt(p.x, p.y)) {
+      if (p && p.rotate === rotate && tryAt(p.x, p.y)) {
         done = true;
         break;
       }

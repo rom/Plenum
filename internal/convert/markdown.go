@@ -158,15 +158,21 @@ func slideConfig(s model.Slide) string {
 	if len(s.Options) > 0 {
 		ids := make([]string, len(s.Options))
 		alts := make([]string, len(s.Options))
-		hasAlt := false
+		matches := make([]string, len(s.Options))
+		hasAlt, hasMatch := false, false
 		for i, o := range s.Options {
 			ids[i] = o.ID
 			alts[i] = o.Alt
+			matches[i] = o.Match
 			hasAlt = hasAlt || o.Alt != ""
+			hasMatch = hasMatch || o.Match != ""
 		}
 		m["option_ids"] = ids
 		if hasAlt {
 			m["option_alts"] = alts // image descriptions (image choice)
+		}
+		if hasMatch {
+			m["option_matches"] = matches // pairs and categories (quizzes)
 		}
 	}
 	if len(m) == 0 {
@@ -420,7 +426,8 @@ func splitRow(row string) []string {
 // usesOptions reports whether options are meaningful for the type.
 func usesOptions(t model.SlideType) bool {
 	switch t {
-	case model.MultipleChoice, model.Quiz, model.Ranking, model.Scale, model.Points, model.Matrix, model.ImageChoice:
+	case model.MultipleChoice, model.Quiz, model.Ranking, model.Scale, model.Points, model.Matrix, model.ImageChoice,
+		model.YesNo, model.Categorize:
 		return true
 	}
 	return false
@@ -429,8 +436,9 @@ func usesOptions(t model.SlideType) bool {
 func (ms *mdSlide) toSlide() (model.Slide, error) {
 	var s model.Slide
 	var extra struct {
-		OptionIDs  []string `json:"option_ids"`
-		OptionAlts []string `json:"option_alts"`
+		OptionIDs     []string `json:"option_ids"`
+		OptionAlts    []string `json:"option_alts"`
+		OptionMatches []string `json:"option_matches"`
 	}
 	if ms.config != "" {
 		if err := json.Unmarshal([]byte(ms.config), &s); err != nil {
@@ -479,6 +487,9 @@ func (ms *mdSlide) toSlide() (model.Slide, error) {
 			}
 			if len(extra.OptionAlts) == len(ms.items) {
 				s.Options[i].Alt = extra.OptionAlts[i]
+			}
+			if len(extra.OptionMatches) == len(ms.items) {
+				s.Options[i].Match = extra.OptionMatches[i]
 			}
 			if it.box == 'x' {
 				s.Correct = append(s.Correct, s.Options[i].ID)

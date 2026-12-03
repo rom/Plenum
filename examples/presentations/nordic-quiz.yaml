@@ -1,4 +1,4 @@
-# Quiz with timer, points and leaderboard.
+# Quiz with timer, points and leaderboard: one question of every quiz type.
 title: Nordic quiz
 settings:
   theme: midnight
@@ -14,28 +14,76 @@ slides:
     title: What is the capital of Norway?
     time_limit: 20
     points: 1000
+    shuffle: true
     options:
       - {id: a, label: Bergen}
       - {id: b, label: Oslo}
       - {id: c, label: Trondheim}
       - {id: d, label: Stavanger}
     correct: [b]
+    explanation: Oslo has been the capital since 1814 (it was called Christiania until 1925).
   - type: quiz
-    title: How many official languages does Finland have?
-    time_limit: 20
-    options:
-      - {id: a, label: One}
-      - {id: b, label: Two}
-      - {id: c, label: Three}
-    correct: [b]
+    quiz_kind: true_false
+    title: Finland has two official languages.
+    time_limit: 15
+    correct: ["true"]
+    explanation: Finnish and Swedish are both official languages of Finland.
   - type: quiz
-    title: Which country has the most islands?
+    quiz_kind: type_answer
+    title: Which Danish city is home to the Little Mermaid statue?
     time_limit: 25
+    accepted: [Copenhagen, København, Kobenhavn]
+    fuzzy: true
+  - type: quiz
+    quiz_kind: order
+    title: Put the countries in order of population, largest first
+    time_limit: 30
+    partial_credit: true
     options:
-      - {id: a, label: Sweden}
-      - {id: b, label: Norway}
-      - {id: c, label: Denmark}
-      - {id: d, label: Finland}
-    correct: [a]
+      - label: Sweden
+      - label: Denmark
+      - label: Finland
+      - label: Norway
+      - label: Iceland
+  - type: quiz
+    quiz_kind: number
+    title: How many islands does Sweden have, in thousands?
+    time_limit: 25
+    min_value: 0
+    max_value: 500
+    step: 1
+    unit: thousand
+    correct_value: 267
+    tolerance: 10
+    explanation: Sweden counts about 267,570 islands, more than any other country.
+  - type: quiz
+    quiz_kind: match
+    title: Match each country with its national day
+    time_limit: 40
+    partial_credit: true
+    options:
+      - {label: Norway, match: 17 May}
+      - {label: Sweden, match: 6 June}
+      - {label: Finland, match: 6 December}
+      - {label: Denmark, match: 5 June}
+  - type: quiz
+    quiz_kind: categorize
+    title: Sort the words by language
+    time_limit: 40
+    categories:
+      - {id: fi, label: Finnish}
+      - {id: sv, label: Swedish}
+    options:
+      - {label: kiitos, match: fi}
+      - {label: tack, match: sv}
+      - {label: sisu, match: fi}
+      - {label: lagom, match: sv}
+  - type: quiz
+    quiz_kind: graded
+    title: In one sentence, what does the Danish word "hygge" mean?
+    time_limit: 90
+    points: 500
+    accepted: [cosiness, coziness]
+    explanation: A mood of cosiness and comfortable conviviality.
   - type: leaderboard
     title: Leaderboard

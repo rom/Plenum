@@ -25,6 +25,7 @@
   import TeamsEditor from '../components/TeamsEditor.svelte';
   import ImageOptionsEditor from '../components/ImageOptionsEditor.svelte';
   import SliderEditor from '../components/SliderEditor.svelte';
+  import QuestionEditor from '../components/QuestionEditor.svelte';
   import VideoEditor from '../components/VideoEditor.svelte';
   import ParticipantAccessEditor from '../components/ParticipantAccessEditor.svelte';
   import { isSelfPaced, pruneBranches } from '../lib/branching';
@@ -703,12 +704,14 @@
                 {#key slide.id + ':' + restored}<DataChartEditor bind:slide={pres.slides[Math.min(sel, pres.slides.length - 1)]} onchange={changed} />{/key}
               {/if}
 
-              {#if hasOptionList(slide.type)}
+              {#key slide.id + ':' + restored}<QuestionEditor {slide} {changed} />{/key}
+
+              {#if hasOptionList(slide.type, slide.quiz_kind ?? '')}
                 <fieldset class="opts">
                   <legend>{slide.type === 'scale' ? t('editor.statements') : slide.type === 'matrix' ? t('editor.items') : t('editor.options')}</legend>
                   {#each slide.options ?? [] as o, i (o.id)}
                     <div class="opt" animate:flip={{ duration: 180 }}>
-                      {#if slide.type === 'quiz'}
+                      {#if slide.type === 'quiz' && !slide.quiz_kind}
                         <button class="correct" class:on={slide.correct?.includes(o.id)} aria-pressed={slide.correct?.includes(o.id)} aria-label={t('editor.markCorrect', { option: o.label })} title={t('editor.correct')} onclick={() => toggleCorrect(o)}><Icon name="check" size={16} /></button>
                       {:else}
                         <span class="dot" style:background="var(--chart-{(i % 6) + 1})"></span>
@@ -752,7 +755,7 @@
               {/if}
               {#if slide.type === 'quiz'}
                 <div class="grid2">
-                  <label class="field"><span>{t('editor.timeLimit')}</span><input type="number" min="5" max="300" value={slide.time_limit ?? 20} oninput={(e) => { slide.time_limit = numberInput(e); changed(); }} /></label>
+                  <label class="field"><span>{t('editor.timeLimit')}</span><input type="number" min="5" max={slide.quiz_kind === 'graded' ? 900 : 300} value={slide.time_limit ?? 20} oninput={(e) => { slide.time_limit = numberInput(e); changed(); }} /></label>
                   <label class="field"><span>{t('editor.points')}</span><input type="number" min="10" max="10000" step="10" value={slide.points ?? 1000} oninput={(e) => { slide.points = numberInput(e); changed(); }} /></label>
                 </div>
               {/if}

@@ -2,11 +2,13 @@
   import { untrack } from 'svelte';
   import type { Answer, Slide } from '../lib/types';
   import { t } from '../state/i18n.svelte';
+  import { optionsFor } from '../lib/slides';
   import Icon from './Icon.svelte';
 
-  let { slide, previous, busy = false, disabled = false, onsubmit }: { slide: Slide; previous?: Answer; busy?: boolean; disabled?: boolean; onsubmit: (a: Answer) => void } = $props();
+  let { slide, previous, busy = false, disabled = false, participant = '', onsubmit }: { slide: Slide; previous?: Answer; busy?: boolean; disabled?: boolean; participant?: string; onsubmit: (a: Answer) => void } = $props();
 
-  const opts = $derived(slide.options ?? []);
+  // Shuffled per participant when the slide asks for it; ids stay canonical.
+  const opts = $derived(optionsFor(slide, slide.options ?? [], participant));
   const multi = $derived(!!slide.multi_select && (slide.max_choices ?? 2) > 1);
   const limit = $derived(slide.max_choices ?? opts.length);
   let chosen = $state<string[]>([]);
