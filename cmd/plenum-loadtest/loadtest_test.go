@@ -584,7 +584,7 @@ func TestAnswer_AllTypes(t *testing.T) {
 	if advanceJitter(2, r) != 2 {
 		t.Fatal("tiny durations are kept")
 	}
-	if k := newKey();len(k) < 16 || len(k) > 64 || k == newKey() {
+	if k := newKey(); len(k) < 16 || len(k) > 64 || k == newKey() {
 		t.Fatal(k)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
