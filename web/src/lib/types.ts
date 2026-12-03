@@ -554,6 +554,8 @@ export interface ParticipantFrame {
   questions?: QuestionView[];
   teams_locked?: boolean;
   timer?: TimerView;
+  /** Set in a rehearsal or demo run: answers are not kept. */
+  rehearsal?: RehearsalMode;
 }
 
 export interface LiveState {
@@ -598,6 +600,23 @@ export interface PresenterFrame {
   video?: VideoView;
   /** A snapshot the presenter chose to show over the current slide on the big screen. */
   overlay?: { kind: 'breakdown'; slide: number; data: unknown };
+  /** Set in a rehearsal or demo run (simulated audience, nothing kept). */
+  rehearsal?: RehearsalView;
+}
+
+export type RehearsalMode = 'rehearsal' | 'demo';
+
+export interface RehearsalView {
+  mode: RehearsalMode;
+  id: string;
+  synthetic: number;
+  joined: number;
+  paused: boolean;
+  speed: number;
+  skill: number;
+  allow_join: boolean;
+  expires_at: number;
+  presentation_id?: string;
 }
 
 export type Frame = ParticipantFrame | PresenterFrame | { type: 'ping' } | { type: 'error' };
@@ -650,6 +669,7 @@ export interface JoinResponse {
   title: string;
   settings: Settings;
   mine: MyAnswers;
+  rehearsal?: RehearsalMode;
 }
 
 export interface Receipt {

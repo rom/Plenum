@@ -1,6 +1,7 @@
 import { api, ApiError } from '../lib/api';
 import { LiveStream, realtimeOptions, type ConnState } from '../lib/sse';
 import type { PresenterFrame } from '../lib/types';
+import { runBase } from '../lib/rehearsal';
 import { app, errorText, toast } from './app.svelte';
 import { t } from './i18n.svelte';
 
@@ -20,12 +21,14 @@ export interface PresenterLive {
  * Subscribes to a presentation's presenter stream (used by console and screen).
  * With moderator: true it uses the Q&A moderation endpoints, which the
  * moderator role may use (same frames, no session control).
+ * With rehearsal: true, id is a rehearsal run id and every request goes to
+ * the run's sandbox endpoints instead of the real session.
  */
-export function presenterLive(id: string, opts: { moderator?: boolean } = {}): PresenterLive {
-  const base = `/api/v1/presentations/${id}`;
-  const snapURL = opts.moderator ? `${base}/qa` : `${base}/live`;
-  const streamURL = opts.moderator ? `${base}/qa/stream` : `${base}/live/stream`;
-  const wsURL = opts.moderator ? `${base}/qa/ws` : `${base}/live/ws`;
+export function presenterLive(id: string, opts: { moderator?: boolean; rehearsal?: boolean } = {}): PresenterLive {
+  const base = opts.rehearsal ? runBase(id) : `/api/v1/presentations/${id}`;
+  const snapURL = opts.moderator && !opts.rehearsal ? `${base}/qa` : `${base}/live`;
+  const streamURL = opts.moderator && !opts.rehearsal ? `${base}/qa/stream` : `${base}/live/stream`;
+  const wsURL = opts.moderator && !opts.rehearsal ? `${base}/qa/ws` : `${base}/live/ws`;
   const s = $state({ frame: null as PresenterFrame | null, conn: 'connecting' as ConnState, error: '' });
   const accept = (f: PresenterFrame) => {
     if (f.type !== 'presenter') return;
@@ -59,7 +62,7 @@ export function presenterLive(id: string, opts: { moderator?: boolean } = {}): P
     },
     async control(action, extra = {}) {
       try {
-        accept(await api.post<PresenterFrame>(`/api/v1/presentations/${id}/live`, { action, ...extra }));
+        accept(await api.post<PresenterFrame>(`${base}/live`, { action, ...extra }));
       } catch (e) {
         if (e instanceof ApiError && e.code === 'bad_action') return; // e.g. "next" on the last slide
         toast(errorText(e, t('common.error')), 'error');
@@ -67,7 +70,7 @@ export function presenterLive(id: string, opts: { moderator?: boolean } = {}): P
     },
     async projector(change) {
       try {
-        accept(await api.post<PresenterFrame>(`/api/v1/presentations/${id}/projector`, change));
+        accept(await api.post<PresenterFrame>(`${base}/projector`, change));
       } catch (e) {
         toast(errorText(e, t('common.error')), 'error');
       }

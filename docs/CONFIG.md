@@ -251,6 +251,31 @@ auth:
 
 Exam mode (`participant_access: sso`) and presentations with **Confirm answers only once they are saved** (`settings.durable_answers`) always use `durable`. The mode is shown in the admin overview and in `/metrics` (`plenum_answer_durability_mode`, `plenum_answer_commit_wait_seconds`, `plenum_answer_receipts_total{state}`). In a cluster the receipt comes from the node that owns the session and is passed back through the proxying node unchanged.
 
+## `rehearsal`
+
+[Rehearsal and demo runs](USAGE.md#rehearsal-and-demo-mode): a private, unsaved copy of a presentation with a simulated audience, kept in memory on one node ([how it is isolated](ARCHITECTURE.md#rehearsal-and-demo-runs-sandbox)). The limits protect the server from being used as a load generator.
+
+| Key | Type | Default | Validation / notes |
+|---|---|---|---|
+| `enabled` | bool | `true` | `false` turns rehearsals and demos off on this server (`403 rehearsal_disabled`). Administrators can separately turn off only **demo** runs for the organisation in the admin UI (stored in the database, no restart). |
+| `max_synthetic_per_server` | int | `2000` | ≥ `max_synthetic_per_run`, ≤ 100000. Simulated participants of all runs on **one node** together. A start that would exceed it gets `503 rehearsal_busy`. In a cluster every node has its own cap, so the cluster-wide maximum is this times the number of nodes. |
+| `max_synthetic_per_run` | int | `500` | 1–10000. The largest audience one run may ask for (the dialog offers 5 up to this). |
+| `max_runs` | int | `20` | 1–1000. Concurrent runs on one node. |
+| `max_duration` | duration | `4h` | 5 min – 24 h. A run ends by itself after this long (audited as `rehearsal.end`, reason `expired`). |
+| `real_joiners` | int | `50` | 0–10000. Real phones that may join one run in addition to the simulated audience; `0` keeps every run closed to real phones. |
+| `starts_per_hour` | int | `30` | ≥ 0. Runs one user may start per hour (`429 rate_limited`); `0` means no limit. Applies even when `rate_limit.enabled` is false; uses the shared rate limiter when `rate_limit.shared` is configured. |
+
+```yaml
+rehearsal:
+  enabled: true
+  max_synthetic_per_server: 2000
+  max_synthetic_per_run: 500
+  max_runs: 20
+  max_duration: 4h
+  real_joiners: 50
+  starts_per_hour: 30
+```
+
 ## `rate_limit`
 
 Token buckets, keyed by client IP (`*_per_ip`) or by participant ID (the others). The burst sizes are derived from the rates (see `server.New`).

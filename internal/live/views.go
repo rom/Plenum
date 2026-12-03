@@ -212,6 +212,9 @@ type ParticipantFrame struct {
 	TeamsLocked bool `json:"teams_locked,omitempty"`
 	// Timer is the voting countdown of the current slide.
 	Timer *TimerView `json:"timer,omitempty"`
+	// Rehearsal is "rehearsal" or "demo" in a sandbox run: phones show
+	// that answers are not kept.
+	Rehearsal Mode `json:"rehearsal,omitempty"`
 }
 
 // PresenterFrame is broadcast to presenter consoles and big screens.
@@ -252,6 +255,8 @@ type PresenterFrame struct {
 	// Overlay is an aggregate the presenter explicitly shows on the big
 	// screen over the current slide (a breakdown).
 	Overlay *Overlay `json:"overlay,omitempty"`
+	// Rehearsal describes a sandbox run (rehearsal or demo).
+	Rehearsal *RehearsalView `json:"rehearsal,omitempty"`
 }
 
 // MaxQuestionsInFeed bounds Q&A items sent to participants.
@@ -290,6 +295,9 @@ func (s *Session) participantFrame() *ParticipantFrame {
 		Title: s.pres.Title, Code: s.pres.Code, Settings: publicSettings(set),
 		Active: s.state.Active, SlideIndex: s.state.SlideIndex, SlideCount: len(s.pres.Slides),
 		Locked: s.state.Locked, ResultsVisible: s.state.ResultsVisible,
+	}
+	if s.rehearsal != nil {
+		f.Rehearsal = s.rehearsal.Mode
 	}
 	if set.TeamsOn() {
 		f.TeamsLocked = s.teamsLocked()
@@ -374,6 +382,10 @@ func (s *Session) presenterFrame() *PresenterFrame {
 	}
 	f.HiddenSlides = s.hiddenIndexes()
 	f.Overlay = s.overlayView()
+	if s.rehearsal != nil {
+		v := *s.rehearsal
+		f.Rehearsal = &v
+	}
 	if len(s.reactions) > 0 {
 		f.Reactions = make(map[string]int, len(s.reactions))
 		for k, v := range s.reactions {
