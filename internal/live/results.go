@@ -34,6 +34,8 @@ type EntryView struct {
 	Body      string `json:"body"`
 	Status    string `json:"status,omitempty"`
 	CreatedAt int64  `json:"created_at"`
+	// Area is the area id of a quadrant brainstorming note.
+	Area string `json:"area,omitempty"`
 }
 
 // StatementResult is the result of one scale statement.
@@ -93,6 +95,15 @@ type Results struct {
 	Themes []wordgroup.Theme `json:"themes,omitempty"`
 	// Teams is the team leaderboard (leaderboard slides with team play).
 	Teams []TeamEntry `json:"teams,omitempty"`
+
+	// Exercise types (see exercises.go).
+	Plane      *PlaneResult      `json:"plane,omitempty"`
+	Areas      []AreaCount       `json:"areas,omitempty"`
+	Prediction *PredictionResult `json:"prediction,omitempty"`
+	Shift      *ShiftResult      `json:"shift,omitempty"`
+	BestWorst  []BWResult        `json:"best_worst,omitempty"`
+	Pairwise   []PairResult      `json:"pairwise,omitempty"`
+	Confidence *ConfidenceResult `json:"confidence,omitempty"`
 }
 
 // MaxWords bounds the number of distinct words sent to clients.
@@ -122,12 +133,19 @@ func (d *slideData) addEntry(e *store.Entry) {
 	d.byID[e.ID] = e
 }
 
-// respondents counts distinct participants who answered.
+// respondents counts distinct participants who answered (a prediction
+// slide has both answers and text entries).
 func (d *slideData) respondents() int {
 	if len(d.perPart) == 0 {
 		return len(d.responses)
 	}
-	return len(d.perPart)
+	n := len(d.perPart)
+	for pid := range d.responses {
+		if d.perPart[pid] == 0 {
+			n++
+		}
+	}
+	return n
 }
 
 // tally computes Results for slide s. audienceView hides pending/hidden

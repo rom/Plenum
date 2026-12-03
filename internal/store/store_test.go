@@ -466,7 +466,7 @@ func TestApplyAndLoadResults_Logical(t *testing.T) {
 			PutResponse{Response{PresentationID: pid, SlideID: "s1", ParticipantID: "p1", Answer: model.Answer{Choices: []string{"a"}}, CreatedAt: now}},
 			PutResponse{Response{PresentationID: pid, SlideID: "s1", ParticipantID: "p1", Answer: model.Answer{Choices: []string{"b"}}, Score: 5, CreatedAt: now + 1}},
 			PutResponse{Response{PresentationID: pid, SlideID: "s1", Round: 1, ParticipantID: "p1", Answer: model.Answer{Order: []string{"x"}}, CreatedAt: now + 2}},
-			PutEntry{Entry{ID: "e1", PresentationID: pid, SlideID: "s2", ParticipantID: "p1", Body: "Hej 😀", Status: StatusVisible, CreatedAt: now}},
+			PutEntry{Entry{ID: "e1", PresentationID: pid, SlideID: "s2", ParticipantID: "p1", Body: "Hej 😀", Status: StatusVisible, CreatedAt: now, Tag: "a2"}},
 			PutEntry{Entry{ID: "e1", PresentationID: pid, SlideID: "s2", ParticipantID: "p1", Body: "ignored", Status: StatusHidden, CreatedAt: now}},
 			PutQuestion{Question{ID: "q1", PresentationID: pid, ParticipantID: "p1", Body: "Why?", Status: StatusPending, CreatedAt: now}},
 			PutQuestion{Question{ID: "q1", PresentationID: pid, ParticipantID: "p1", Body: "Why?", Status: StatusVisible, CreatedAt: now}},
@@ -495,7 +495,7 @@ func TestApplyAndLoadResults_Logical(t *testing.T) {
 		if len(r.Responses) != 2 || r.Responses[0].Answer.Choices[0] != "b" || r.Responses[0].Score != 5 || r.Responses[1].Round != 1 {
 			t.Fatalf("responses %+v", r.Responses)
 		}
-		if len(r.Entries) != 1 || r.Entries[0].Body != "Hej 😀" || r.Entries[0].Status != StatusHidden {
+		if len(r.Entries) != 1 || r.Entries[0].Body != "Hej 😀" || r.Entries[0].Status != StatusHidden || r.Entries[0].Tag != "a2" {
 			t.Fatalf("entries %+v", r.Entries)
 		}
 		if len(r.Questions) != 2 || r.Questions[0].Status != StatusVisible {

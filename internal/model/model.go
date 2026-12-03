@@ -45,13 +45,15 @@ const (
 )
 
 // SlideTypes lists all slide types in display order.
-var SlideTypes = []SlideType{MultipleChoice, ImageChoice, YesNo, WordCloud, OpenText, FillBlanks, Scale, NPS, Ranking, Points, Number, Slider, Matrix, Categorize, Pin, Form, Quiz, Leaderboard, QA, Content}
+// (The exercise types are declared in exercises.go.)
+var SlideTypes = []SlideType{MultipleChoice, ImageChoice, YesNo, WordCloud, OpenText, FillBlanks, Scale, NPS, Ranking, Points, Number, Slider, Matrix, Categorize, Pin, Form,
+	QuadrantNotes, Prediction, BeforeAfter, BestWorst, Pairwise, Quiz, Leaderboard, QA, Content}
 
 // Interactive reports whether participants can answer the slide.
 func (t SlideType) Interactive() bool {
 	switch t {
 	case MultipleChoice, WordCloud, OpenText, Scale, Ranking, Quiz, Points, Number, Matrix, Pin, Form, ImageChoice, Slider,
-		YesNo, NPS, FillBlanks, Categorize:
+		YesNo, NPS, FillBlanks, Categorize, QuadrantNotes, Prediction, BeforeAfter, BestWorst, Pairwise:
 		return true
 	}
 	return false
@@ -94,6 +96,10 @@ type Option struct {
 	// id of the correct category of a categorisation quiz item. Never
 	// sent to participants before the reveal.
 	Match string `json:"match,omitempty" yaml:"match,omitempty"`
+	// MatchImage and MatchAlt are an optional image (and its text
+	// alternative) on the right-hand side of a matching pair.
+	MatchImage string `json:"match_image,omitempty" yaml:"match_image,omitempty"`
+	MatchAlt   string `json:"match_alt,omitempty" yaml:"match_alt,omitempty"`
 }
 
 // Slide is one step of a presentation.
@@ -186,6 +192,27 @@ type Slide struct {
 	// Source records the content catalogue item (and version) the slide
 	// was inserted from (see catalogue.go).
 	Source *SlideSource `json:"source,omitempty" yaml:"source,omitempty"`
+
+	// Two-axis positioning (matrix, see positioning.go) and quadrant
+	// brainstorming: the preset the axes or areas came from ("" custom);
+	// the labels at both ends of each axis; Steps > 0 snaps positions to
+	// that many values per axis.
+	Preset    string `json:"preset,omitempty" yaml:"preset,omitempty"`
+	XMinLabel string `json:"x_min_label,omitempty" yaml:"x_min_label,omitempty"`
+	XMaxLabel string `json:"x_max_label,omitempty" yaml:"x_max_label,omitempty"`
+	YMinLabel string `json:"y_min_label,omitempty" yaml:"y_min_label,omitempty"`
+	YMaxLabel string `json:"y_max_label,omitempty" yaml:"y_max_label,omitempty"`
+	Steps     int    `json:"steps,omitempty" yaml:"steps,omitempty"`
+	// Format of a prediction ("choice" or "number") or before/after slide
+	// ("scale", "choice" or "confidence"); see exercises.go.
+	Format string `json:"format,omitempty" yaml:"format,omitempty"`
+	// SetSize (best–worst) is how many items each round shows; Rounds
+	// (best–worst and pairwise) how many rounds each participant answers.
+	SetSize int `json:"set_size,omitempty" yaml:"set_size,omitempty"`
+	Rounds  int `json:"rounds,omitempty" yaml:"rounds,omitempty"`
+	// Confidence asks for a confidence rating (1–4) with the answer
+	// (quizzes and choice questions).
+	Confidence bool `json:"confidence,omitempty" yaml:"confidence,omitempty"`
 }
 
 // Settings controls presentation behaviour and look.
@@ -459,6 +486,10 @@ func normalizeOptions(field string, opts []Option, min, max int) ([]Option, erro
 		o.Label = textutil.Line(o.Label, MaxLabelRunes)
 		o.Alt = textutil.Line(o.Alt, MaxAltRunes)
 		o.Match = textutil.Line(o.Match, MaxLabelRunes)
+		o.MatchAlt = textutil.Line(o.MatchAlt, MaxAltRunes)
+		if !ValidMediaRef(o.MatchImage) {
+			return nil, verr(fmt.Sprintf("%s[%d].match_image", field, i), "invalid image reference")
+		}
 		if o.ID == "" {
 			o.ID = NewID()
 		}
@@ -564,6 +595,15 @@ func normalizeSlide(s *Slide, index int, lang string) error {
 		if err := normalizeInteractive(s, f); err != nil {
 			return err
 		}
+		if s.Type == Matrix {
+			if err := normalizePositioning(s, f, lang); err != nil {
+				return err
+			}
+		}
+	case QuadrantNotes, Prediction, BeforeAfter, BestWorst, Pairwise:
+		if err := normalizeExercise(s, f, lang); err != nil {
+			return err
+		}
 	case ImageChoice:
 		if err := normalizeImageChoice(s, f); err != nil {
 			return err
@@ -581,6 +621,8 @@ func normalizeSlide(s *Slide, index int, lang string) error {
 	}
 	clearInteractive(s)
 	clearQuestion(s)
+	clearPositioning(s)
+	clearExercise(s)
 	if s.Video != nil {
 		if err := NormalizeVideo(s.Video, f("video")); err != nil {
 			return err
@@ -589,13 +631,15 @@ func normalizeSlide(s *Slide, index int, lang string) error {
 	if err := normalizeTimer(s, f); err != nil {
 		return err
 	}
-	if s.Type != Quiz {
+	if !s.keepsCorrect() {
 		s.Correct = nil
+	}
+	if s.Type != Quiz {
 		s.TimeLimit = 0
 		s.Points = 0
 	}
 	clearQuiz(s)
-	if s.Type != Scale {
+	if s.Type != Scale && s.Type != BeforeAfter {
 		s.ScaleMin, s.ScaleMax = 0, 0
 	}
 	if s.Type != Content {
@@ -688,6 +732,20 @@ type Answer struct {
 	// Grade is set by the server on graded free-text quiz answers (auto
 	// accepted or graded by the presenter); clients cannot send it.
 	Grade *Grade `json:"grade,omitempty"`
+	// Area is the area id of a quadrant brainstorming note (with Text).
+	Area string `json:"area,omitempty"`
+	// Confidence is the optional confidence rating (1–4) given with an
+	// answer to a slide with confidence on.
+	Confidence int `json:"confidence,omitempty"`
+	// Picks are the best and worst choices of a best–worst slide, one per
+	// round; Pairs the choices of a pairwise comparison.
+	Picks []BestWorstPick `json:"picks,omitempty"`
+	Pairs []PairPick      `json:"pairs,omitempty"`
+	// Before and After are a before/after answer's two phases. The server
+	// fills them from "number" or "choices" in the current phase; clients
+	// cannot send them.
+	Before *BeforeAfterValue `json:"before,omitempty"`
+	After  *BeforeAfterValue `json:"after,omitempty"`
 	// Elapsed is set by the server on quiz answers: milliseconds from the
 	// start of the question to the answer (catalogue statistics). Clients
 	// cannot send it.
@@ -726,6 +784,19 @@ func uniqueValid(field string, ids []string, valid map[string]bool, min, max int
 // cleaned copy containing only the relevant field. Profanity filtering is
 // applied separately by the caller.
 func NormalizeAnswer(s *Slide, a Answer) (Answer, error) {
+	out, err := normalizeAnswer(s, a)
+	if err != nil {
+		return Answer{}, err
+	}
+	if s.ConfidenceAllowed() {
+		if err := normalizeConfidence(s, a, &out); err != nil {
+			return Answer{}, err
+		}
+	}
+	return out, nil
+}
+
+func normalizeAnswer(s *Slide, a Answer) (Answer, error) {
 	var out Answer
 	var err error
 	switch s.Type {
@@ -784,6 +855,8 @@ func NormalizeAnswer(s *Slide, a Answer) (Answer, error) {
 		}
 	case Points, Number, Matrix, Pin, Form, Slider:
 		return normalizeInteractiveAnswer(s, a)
+	case QuadrantNotes, Prediction, BeforeAfter, BestWorst, Pairwise:
+		return normalizeExerciseAnswer(s, a)
 	default:
 		return out, verr("slide", "this slide does not accept answers")
 	}

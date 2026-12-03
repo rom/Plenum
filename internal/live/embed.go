@@ -81,7 +81,7 @@ func (s *Session) screenFrame() *PresenterFrame {
 	f.Next, f.HiddenWords, f.UnmergedWords, f.HiddenSlides, f.TeamSizes, f.Labels = nil, nil, nil, nil, nil, nil
 	f.Questions = s.feedQuestions()
 	if cur := s.current(); cur != nil && f.Slide != nil {
-		if !s.revealedFor(cur) {
+		if !s.revealedState(cur) {
 			h := hideAnswers(cur, s.state.QuizSeed)
 			f.Slide = &h
 		}

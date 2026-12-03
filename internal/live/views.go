@@ -65,6 +65,20 @@ type PublicSlide struct {
 	Categories    []model.Option `json:"categories,omitempty"`
 	Right         []model.Option `json:"right,omitempty"`
 	CloudLayout   string         `json:"cloud_layout,omitempty"`
+
+	// Exercise types and two-axis positioning (see model/exercises.go).
+	// Phase is the live phase of a prediction or before/after slide.
+	Preset     string `json:"preset,omitempty"`
+	XMinLabel  string `json:"x_min_label,omitempty"`
+	XMaxLabel  string `json:"x_max_label,omitempty"`
+	YMinLabel  string `json:"y_min_label,omitempty"`
+	YMaxLabel  string `json:"y_max_label,omitempty"`
+	Steps      int    `json:"steps,omitempty"`
+	Format     string `json:"format,omitempty"`
+	SetSize    int    `json:"set_size,omitempty"`
+	Rounds     int    `json:"rounds,omitempty"`
+	Confidence bool   `json:"confidence,omitempty"`
+	Phase      string `json:"phase,omitempty"`
 }
 
 // hideAnswers returns a copy of a slide without anything that gives the
@@ -82,7 +96,7 @@ func hideAnswers(s *model.Slide, seed string) model.Slide {
 	if s.IsQuiz(model.QuizMatch) || s.IsQuiz(model.QuizCategorize) {
 		c.Options = make([]model.Option, len(s.Options))
 		for i, o := range s.Options {
-			o.Match = ""
+			o.Match, o.MatchImage, o.MatchAlt = "", "", ""
 			c.Options[i] = o
 		}
 	}
@@ -109,6 +123,8 @@ func publicSlide(s *model.Slide, round int, revealed bool, seed string) PublicSl
 		Timer:    s.Timer,
 		QuizKind: s.QuizKind, Accepted: s.Accepted, PartialCredit: s.PartialCredit, Explanation: s.Explanation,
 		Shuffle: s.Shuffle, Cloze: s.Cloze, Categories: s.Categories, Right: right, CloudLayout: s.CloudLayout,
+		Preset: s.Preset, XMinLabel: s.XMinLabel, XMaxLabel: s.XMaxLabel, YMinLabel: s.YMinLabel, YMaxLabel: s.YMaxLabel,
+		Steps: s.Steps, Format: s.Format, SetSize: s.SetSize, Rounds: s.Rounds, Confidence: s.Confidence,
 	}
 	if revealed {
 		p.Correct = s.Correct
@@ -252,6 +268,9 @@ type PresenterFrame struct {
 	// Overlay is an aggregate the presenter explicitly shows on the big
 	// screen over the current slide (a breakdown).
 	Overlay *Overlay `json:"overlay,omitempty"`
+	// Phase is the live phase of the current prediction or before/after
+	// slide.
+	Phase string `json:"phase,omitempty"`
 }
 
 // MaxQuestionsInFeed bounds Q&A items sent to participants.
@@ -306,14 +325,16 @@ func (s *Session) participantFrame() *ParticipantFrame {
 		for i := range s.pres.Slides {
 			sl := &s.pres.Slides[i]
 			if sl.Type.Interactive() && sl.Type != model.Quiz && !sl.Hidden {
-				ps := publicSlide(sl, s.state.Rounds[sl.ID], false, s.state.QuizSeed)
+				ps := publicSlide(sl, s.state.Rounds[sl.ID], s.revealedState(sl), s.state.QuizSeed)
 				ps.Branching = sl.Branching
+				ps.Phase = s.phase(sl)
 				f.Slides = append(f.Slides, ps)
 			}
 		}
 	} else if cur := s.current(); cur != nil {
-		revealed := s.revealedFor(cur)
+		revealed := s.revealedState(cur)
 		ps := publicSlide(cur, s.state.Rounds[cur.ID], revealed, s.state.QuizSeed)
+		ps.Phase = s.phase(cur)
 		f.Slide = &ps
 		f.Quiz = s.quizView(cur)
 		f.Timer = s.timerView()
@@ -348,6 +369,7 @@ func (s *Session) presenterFrame() *PresenterFrame {
 	f.State.Rounds, f.State.HiddenWords, f.State.Teams = nil, nil, nil
 	f.State.MergeWords, f.State.Unmerged = nil, nil
 	f.State.RemoteKey, f.State.EmbedKey, f.State.QuizSeed = "", "", ""
+	f.State.Phases = nil
 	f.TeamSizes = s.teamSizes()
 	for i := range s.pres.Slides {
 		sl := &s.pres.Slides[i]
@@ -363,6 +385,7 @@ func (s *Session) presenterFrame() *PresenterFrame {
 		f.Timer = s.timerView()
 		f.Video = s.videoView()
 		f.HiddenWords = s.state.HiddenWords[cur.ID]
+		f.Phase = s.phase(cur)
 		if cur.Type == model.WordCloud {
 			f.MergeWords = s.mergeEnabled(cur)
 			f.UnmergedWords = s.state.Unmerged[cur.ID]

@@ -260,4 +260,6 @@ var migrations = [][]string{
 	catalogueMigration,
 	// Saved report definitions and usage indexes (migration 13).
 	reportsMigration,
+	// Areas of quadrant brainstorming notes (migration 19, see results.go).
+	entryTagMigration,
 }

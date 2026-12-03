@@ -59,6 +59,10 @@ type Config struct {
 	CommitTimeout time.Duration
 	// Cluster enables scale-out (nil: single node, see cluster.go).
 	Cluster *ClusterConfig
+	// MinGroup is the organisation's small-group threshold for
+	// per-participant comparisons in live results (before/after shifts;
+	// default DefaultMinGroup). A presentation can raise it.
+	MinGroup int
 }
 
 // Errors returned to participants. Their messages are safe to show.

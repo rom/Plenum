@@ -52,6 +52,10 @@ type State struct {
 	// QuizSeed keys the opaque ids and shuffled order of quiz items
 	// (order and matching quizzes). Never sent to clients.
 	QuizSeed string `json:"quiz_seed,omitempty"`
+	// Phases holds the phase of prediction ("reflect" once revealed) and
+	// before/after ("after") slides by slide id; absent is the first
+	// phase.
+	Phases map[string]string `json:"phases,omitempty"`
 }
 
 func (st *State) normalize(slides int) {
@@ -75,6 +79,9 @@ func (st *State) normalize(slides int) {
 	}
 	if st.Teams == nil {
 		st.Teams = map[string]string{}
+	}
+	if st.Phases == nil {
+		st.Phases = map[string]string{}
 	}
 	if st.QuizSeed == "" {
 		st.QuizSeed = newRemoteKey()
@@ -539,8 +546,10 @@ func (s *Session) results(sl *model.Slide, audience bool) *Results {
 	if !sl.Type.Interactive() {
 		return nil
 	}
-	reveal := (sl.Type != model.Quiz && sl.Type != model.Number && sl.Type != model.Slider) || s.revealedFor(sl)
-	r := tally(sl, s.data(sl.ID), hiddenSet(s.state.HiddenWords[sl.ID]), reveal, audience)
+	reveal := (sl.Type != model.Quiz && sl.Type != model.Number && sl.Type != model.Slider && sl.Type != model.Prediction) || s.revealedState(sl)
+	d := s.data(sl.ID)
+	r := tally(sl, d, hiddenSet(s.state.HiddenWords[sl.ID]), reveal, audience)
+	s.exerciseResults(sl, d, r, reveal || (!audience && sl.Type == model.Quiz), audience)
 	s.moderateForm(r, audience)
 	s.moderateQuestion(r, audience)
 	s.groupWords(sl, r, audience)
