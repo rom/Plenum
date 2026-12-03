@@ -144,6 +144,8 @@ type PublicSettings struct {
 	QAOpensAt         string `json:"qa_opens_at,omitempty"`
 	QAClosesAt        string `json:"qa_closes_at,omitempty"`
 	QAPublishFollowup bool   `json:"qa_publish_followup,omitempty"`
+	// Progress configures the progress meter (only when it is on).
+	Progress *model.ProgressSettings `json:"progress,omitempty"`
 }
 
 // PublicSettingsOf projects settings for participants.
@@ -154,7 +156,16 @@ func publicSettings(s model.Settings) PublicSettings {
 		Logo: s.Logo, PrimaryColor: s.PrimaryColor, AccentColor: s.AccentColor, Pace: s.Pace,
 		ResultsOnPhones: s.ResultsOnPhones, QAEnabled: s.QAEnabled, Language: s.Language,
 		Nicknames: s.Nicknames, Reactions: s.Reactions, Teams: publicTeams(s),
-		QAOpensAt: s.QAOpensAt, QAClosesAt: s.QAClosesAt, QAPublishFollowup: s.QAPublishFollowup}
+		QAOpensAt: s.QAOpensAt, QAClosesAt: s.QAClosesAt, QAPublishFollowup: s.QAPublishFollowup,
+		Progress: publicProgress(s)}
+}
+
+func publicProgress(s model.Settings) *model.ProgressSettings {
+	if !s.ProgressOn() {
+		return nil
+	}
+	p := *s.Progress
+	return &p
 }
 
 func publicTeams(s model.Settings) *model.TeamSettings {
@@ -215,6 +226,8 @@ type ParticipantFrame struct {
 	// Rehearsal is "rehearsal" or "demo" in a sandbox run: phones show
 	// that answers are not kept.
 	Rehearsal Mode `json:"rehearsal,omitempty"`
+	// Progress is the presenter-paced position for the progress meter.
+	Progress *ProgressView `json:"progress,omitempty"`
 }
 
 // PresenterFrame is broadcast to presenter consoles and big screens.
@@ -260,6 +273,8 @@ type PresenterFrame struct {
 	// Join tells the big screen how people join (QR-only presentations,
 	// the QR join link); see joincode.go.
 	Join *JoinView `json:"join,omitempty"`
+	// Progress is the position for the progress meter (see progress.go).
+	Progress *ProgressView `json:"progress,omitempty"`
 }
 
 // MaxQuestionsInFeed bounds Q&A items sent to participants.
@@ -332,6 +347,7 @@ func (s *Session) participantFrame() *ParticipantFrame {
 		if cur.Type == model.Leaderboard || showResults {
 			f.Results = s.results(cur, true)
 		}
+		f.Progress = s.progressView()
 	}
 	if set.QAEnabled {
 		f.Questions = s.feedQuestions()
@@ -384,6 +400,7 @@ func (s *Session) presenterFrame() *PresenterFrame {
 		}
 	}
 	f.HiddenSlides = s.hiddenIndexes()
+	f.Progress = s.progressView()
 	f.Overlay = s.overlayView()
 	if s.rehearsal != nil {
 		v := *s.rehearsal

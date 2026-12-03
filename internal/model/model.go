@@ -248,6 +248,9 @@ type Settings struct {
 	// issues a new link every time a new session starts. See joincode.go.
 	JoinQROnly   bool `json:"join_qr_only,omitempty" yaml:"join_qr_only,omitempty"`
 	JoinQRRotate bool `json:"join_qr_rotate,omitempty" yaml:"join_qr_rotate,omitempty"`
+	// Progress shows a progress meter on participant screens (see
+	// progress.go).
+	Progress *ProgressSettings `json:"progress,omitempty" yaml:"progress,omitempty"`
 }
 
 // MaxBreakdownMinGroup bounds Settings.BreakdownMinGroup.
@@ -450,6 +453,11 @@ func NormalizeSettings(s *Settings) error {
 	}
 	if s.BreakdownMinGroup < 0 || s.BreakdownMinGroup > MaxBreakdownMinGroup {
 		return verr("settings.breakdown_min_group", "must be between 0 and %d", MaxBreakdownMinGroup)
+	}
+	if s.Progress != nil {
+		if err := normalizeProgress(s.Progress); err != nil {
+			return err
+		}
 	}
 	return normalizeAccess(s)
 }
