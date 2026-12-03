@@ -49,7 +49,7 @@ func (m *Manager) relay(id string, oe *OwnedElsewhere) (*Relay, error) {
 	m.mu.Lock()
 	r := m.relays[id]
 	m.mu.Unlock()
-	if r != nil && !r.isClosed() {
+	if r != nil && r.touch() {
 		return r, nil
 	}
 	nr := &Relay{m: m, id: id, owner: oe.NodeID, subs: map[*Subscriber]struct{}{},
@@ -60,7 +60,7 @@ func (m *Manager) relay(id string, oe *OwnedElsewhere) (*Relay, error) {
 	}
 	nr.unsub = unsub
 	m.mu.Lock()
-	if cur := m.relays[id]; cur != nil && !cur.isClosed() {
+	if cur := m.relays[id]; cur != nil && cur.touch() {
 		m.mu.Unlock()
 		unsub()
 		return cur, nil
@@ -78,6 +78,21 @@ func (m *Manager) relaySnapshot() []*Relay {
 		out = append(out, r)
 	}
 	return out
+}
+
+// touch reports whether the relay is still open and, if it has no
+// subscribers, restarts its idle clock: a relay just handed to a caller that
+// has not subscribed yet must not be shut as idle under it.
+func (r *Relay) touch() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.closed {
+		return false
+	}
+	if len(r.subs) == 0 {
+		r.emptySince = time.Now()
+	}
+	return true
 }
 
 func (r *Relay) isClosed() bool {
