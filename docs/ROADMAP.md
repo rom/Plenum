@@ -77,6 +77,8 @@ See [MVP.md](MVP.md).
 
 * ~~Q&A as a complete moderator tool: written replies, labels, assigning questions to speakers, merging duplicates, a moderator role, opening hours outside the live session and a follow-up list.~~ **Done:** public answers and private notes, labels with accessible colours, assignment with a speaker view, merging with distinct-voter counts and undo, the `moderator` share role with its own view, `qa_opens_at` / `qa_closes_at`, and a follow-up list exported as CSV, Excel and in the PDF report (see [USAGE.md](USAGE.md#moderating-qa-as-a-team) and [API.md](API.md#qa-moderation)).
 
+* ~~Ask a follow-up from the presenter console: insert an open-text or multiple choice question after the current slide and show it at once, with optional AI suggestions, safe with concurrent editors.~~ **Done:** an idempotent server-side insert that merges with co-editors' changes, live in the running session and on the phone remote, with reviewed AI suggestions (see [USAGE.md](USAGE.md#ask-a-follow-up) and [ARCHITECTURE.md](ARCHITECTURE.md#follow-up-inserts-from-the-console)).
+
 ## v1.0 — Platform
 
 * **Multi-tenancy:** tenant isolation, a **custom domain per tenant** with automatic TLS, and branding per tenant.

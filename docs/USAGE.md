@@ -202,6 +202,27 @@ Presenter controls:
 
 *The presenter console with live results, a running voting timer, speaker notes and what comes next.*
 
+### Ask a follow-up
+
+When an answer surprises you, ask about it straight away without leaving the console. Click **Ask follow-up** (next to the slide controls) and fill in the small dialog:
+
+* **Question type:** *Multiple choice* (2–8 options, optionally **Allow several choices**) or *Open answers* (1–10 answers per participant).
+* **Show it now and open voting** (on by default): the console goes to the new question and voting opens at once. If the session was not started yet, starting it is part of this. Untick it to insert the question for later.
+* The question is inserted **after the slide you are on** and becomes part of the running session immediately: participants keep their place, nobody has to rejoin, and the results, exports and analytics include it like any other slide.
+
+The dialog is fully keyboard operable: focus starts in the question field, `Enter` inserts, `Esc` cancels, and errors are announced next to the field they concern. After inserting, the console announces where the question went (for example "Follow-up question inserted as slide 4. It is showing now and voting is open.").
+
+**Suggestions.** When the [AI assistant](#ai-assistant-optional) is on and the presentation has not opted out, the dialog has a **Suggest** button. It proposes up to five open-text or multiple-choice follow-ups based on the current question and its results so far (vote counts, averages, visible answers); tick **Also use Q&A questions** to include the visible audience questions. A suggestion only fills in the form: you review and edit it, and nothing is inserted until you click **Insert**. The same privacy rules as for the other AI features apply (nothing is sent for opted-out presentations, never names, participant ids, e-mail answers or hidden entries). Questions that started as a suggestion get the speaker note "Suggested by AI — review before presenting." and are marked as AI-assisted in the audit log.
+
+**Editing at the same time.** The insert is a single "insert this slide after that one" change on the server, not a save of the whole presentation, so it never overwrites what co-editors do:
+
+* Someone who has the presentation open in the editor sees the new slide appear at once (with an announcement), and their own unsaved changes are kept and saved as usual.
+* If a co-editor **moved** the slide you are on, the question goes after it at its new position. If they **deleted** it, the question is added at the end and the console tells you so.
+* Clicking twice, or a retry after a network hiccup, inserts the question only once.
+* If you have the editor open yourself, the inserted question is one step in your undo history: **Undo** removes it again. Other people's follow-ups are never undone by your undo.
+
+You need the right to edit the presentation *and* to present it (owner, co-owner or editor). Viewers and Q&A moderators do not see the button. The **phone remote** offers **Ask follow-up** too (without the Suggest button) when the presenter who created the link may edit the presentation.
+
 ![The big screen: a join bar at the top says Join at live.example.org and use the code, followed by the six-digit code and a QR code. Below, the question Which day suits the next workshop? with a countdown ring and large bars for Monday 21 percent, Wednesday 50 percent and Friday 29 percent, and 24 votes.](screenshots/usage/screen-results.png)
 
 *The big screen for the projector: the join bar with code and QR code, the question, the timer and the results.*
@@ -241,7 +262,7 @@ Both are saved with the presentation and reach every open big screen at once. On
 
 ### Phone remote
 
-Click **Phone remote** in the presenter console and scan the QR code with your phone. The phone shows big **Previous / Next** buttons, start/stop, show/hide results, close voting, reveal and restart timer for quizzes, the slide title, your speaker notes, the next slide, the number of participants online, and the audience questions with **Approve**, **Mark answered** and **Hide**. Destructive actions (reset, delete) stay in the console.
+Click **Phone remote** in the presenter console and scan the QR code with your phone. The phone shows big **Previous / Next** buttons, start/stop, show/hide results, close voting, reveal and restart timer for quizzes, the slide title, your speaker notes, the next slide, the number of participants online, and the audience questions with **Approve**, **Mark answered** and **Hide**. Destructive actions (reset, delete) stay in the console. If you may also edit the presentation, the phone has **Ask follow-up** as well ([without suggestions](#ask-a-follow-up)).
 
 * The link is personal: it acts as you, for this one presentation only, and is valid for 12 hours (`auth.remote_ttl`). If your account is disabled or loses the right to present, the link stops working at once.
 * **Revoke all remote links** in the same dialog invalidates every remote link of the presentation immediately (also after a server restart). Create a new one afterwards.
@@ -747,13 +768,14 @@ All of the above runs locally on your server with deterministic heuristics. No t
 
 ## AI assistant (optional)
 
-Administrators can connect Plenum to an AI model ([CONFIG](CONFIG.md#ai)): a local model (Ollama, llama.cpp, vLLM), an EU-hosted API, or an explicitly configured commercial API. **It is off by default.** When it is on, three buttons appear; when it is off they are not shown and everything above works as before.
+Administrators can connect Plenum to an AI model ([CONFIG](CONFIG.md#ai)): a local model (Ollama, llama.cpp, vLLM), an EU-hosted API, or an explicitly configured commercial API. **It is off by default.** When it is on, these buttons appear; when it is off they are not shown and everything above works as before.
 
 | Where | Button | What it does |
 |---|---|---|
 | Dashboard → **Slides → questions** | **Suggest with AI** | Drafts 3–12 varied questions (multiple choice, word cloud, open text, scale, ranking, quiz) from the slides, speaker notes or outline, in the chosen language. Every draft is validated like a hand-made slide; invalid ones are dropped. Each generated slide gets the speaker note "Suggested by AI — review before presenting." The optional Q&A and rating slides are added as usual. Pictures and content slides are only produced by **Suggest questions**. |
 | Results page and presenter console → **AI assistant** | **Summarise answers** | Groups open-text answers, word-cloud words, free-text form answers and visible Q&A questions into up to 8 themes, each with a short summary, a count and up to 3 quotes. Quotes are checked against the actual answers: anything the model did not copy word for word is dropped. |
 | Results page and presenter console → **AI assistant** | **Suggest follow-up questions** | Suggests up to 5 next questions from the results so far (vote counts, averages, words and answers), each with a one-line rationale. |
+| Presenter console → **Ask follow-up** | **Suggest** | Suggests open-text and multiple choice follow-ups to the current question from its results (and the visible Q&A questions if you tick it). A suggestion only fills in the dialog; you review it and insert it yourself ([Ask a follow-up](#ask-a-follow-up)). |
 
 Every result is labelled **AI-generated** together with where it was processed (the provider's *residency*, for example `local` or `EU`). If AI is not available (switched off, the presentation opted out, the hourly limit reached, a timeout, an unusable answer) you get the built-in result instead, with a short explanation.
 

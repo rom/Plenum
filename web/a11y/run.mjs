@@ -472,6 +472,49 @@ async function main() {
       }
       await check(page, 'presenter (last slide)');
 
+      // "Ask follow-up": the dialog, its validation errors, open text, and
+      // an insert (without activation, so the current slide stays).
+      await page.locator('main button', { hasText: 'Ask follow-up' }).click();
+      await page.waitForSelector('dialog[open] form.fu');
+      await check(page, 'presenter: ask follow-up dialog');
+      const suggestBtn = page.locator('dialog[open] button', { hasText: 'Suggest' });
+      if (await suggestBtn.count()) {
+        await suggestBtn.click();
+        await page.waitForSelector('dialog[open] .sug .note', { timeout: 15000 });
+        await check(page, 'presenter: ask follow-up dialog (suggestions)');
+        const useBtn = page.locator('dialog[open] .sug .list button').first();
+        if (await useBtn.count()) {
+          await useBtn.click();
+          await check(page, 'presenter: ask follow-up dialog (suggestion used)');
+          await page.locator('dialog[open] input[type=text]').first().fill('');
+        }
+      }
+      await page.locator('dialog[open] button[type=submit]').click();
+      await page.waitForSelector('dialog[open] [aria-invalid=true]');
+      await check(page, 'presenter: ask follow-up dialog (errors)');
+      await page.locator('dialog[open] input[type=radio][value=open_text]').check();
+      await check(page, 'presenter: ask follow-up dialog (open text)');
+      await page.locator('dialog[open] input[type=radio][value=multiple_choice]').check();
+      await page.locator('dialog[open] input[type=text]').first().fill('Which session did you like most?');
+      await page.locator('dialog[open] ol input[type=text]').nth(0).fill('Morning');
+      await page.locator('dialog[open] ol input[type=text]').nth(1).fill('Afternoon');
+      await page.locator('dialog[open] label', { hasText: 'Show it now' }).locator('input').uncheck();
+      await page.locator('dialog[open] button[type=submit]').click();
+      await page.waitForSelector('dialog[open]', { state: 'detached' });
+      await check(page, 'presenter: follow-up inserted', { settle: 600 });
+
+      // The phone remote, and its follow-up dialog.
+      const rl = await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/remote`, {});
+      const remote = await op.newPage();
+      await remote.setViewportSize({ width: 412, height: 915 });
+      await remote.goto(rl.url);
+      await remote.waitForSelector('.rhead');
+      await check(remote, 'phone remote', { settle: 600 });
+      await remote.locator('button', { hasText: 'Ask follow-up' }).click();
+      await remote.waitForSelector('dialog[open] form.fu');
+      await check(remote, 'phone remote: ask follow-up dialog');
+      await remote.close();
+
       // Q&A moderation: a label, an assignment, a public answer and a private
       // note, then the moderator view, its tabs and the speaker view.
       const qa = `/api/v1/presentations/${pres.id}/qa`;

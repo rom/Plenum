@@ -35,7 +35,7 @@
   import ShareDialog from '../components/ShareDialog.svelte';
   import type { PresPermissions } from '../lib/types';
   import { untrack } from 'svelte';
-  import { baseFrom, isEditing, isEmpty, leaseOf, makePatch, rebase, sentBase, takeTheirs, conflictPin, type Base, type BasePart, type Conflict, type Doc, type Lease, type Member, type PresenceFrame, type ServerDoc } from '../lib/collab';
+  import { baseFrom, historyRemote, isEditing, isEmpty, leaseOf, makePatch, rebase, sentBase, takeTheirs, conflictPin, type Base, type BasePart, type Conflict, type Doc, type Lease, type Member, type PresenceFrame, type ServerDoc } from '../lib/collab';
   import { LiveStream, realtimeOptions } from '../lib/sse';
   import PresenceBar from '../components/PresenceBar.svelte';
   import ConflictDialog from '../components/ConflictDialog.svelte';
@@ -260,9 +260,13 @@
   // here are refreshed, dirty ones are kept (see lib/collab.ts). Every undo
   // step is merged the same way, so undo never reverts somebody else's work.
 
-  function merge(oldBase: Base, remote: ServerDoc, pins: Map<string, BasePart | null> = new Map()) {
+  function merge(oldBase: Base, remote: ServerDoc, pins: Map<string, BasePart | null> = new Map(), ownFollowUp = '') {
     if (!pres) return;
     const before = docString();
+    // A follow-up question this user inserted from the presenter console
+    // becomes an undo step of its own (see historyRemote); undo removes it
+    // and saves that like any edit.
+    const hist = historyRemote(remote, ownFollowUp, pres.slides.map((s) => s.id));
     const r = rebase(oldBase, docOf(), remote, pins);
     const changedHere = docJSON(r.doc) !== before;
     if (changedHere) applyDoc(r.doc);
@@ -272,14 +276,17 @@
     pres.code = rp.code;
     pres.revision = remote.revision;
     pres.collab = remote.collab;
-    history?.map((snap) => ({ doc: docJSON(rebase(oldBase, JSON.parse(snap.doc) as Doc, remote, pins).doc), sel: snap.sel }));
+    history?.map((snap) => ({ doc: docJSON(rebase(oldBase, JSON.parse(snap.doc) as Doc, hist.remote, pins).doc), sel: snap.sel }));
+    if (hist.undoable) history?.record({ doc: docString(), sel }, 'followUp');
     syncHistory();
     // Sub-editors with local drafts re-read the slide only when it changed.
     if (changedHere) restored++;
   }
 
-  async function refresh() {
+  let pendingFollowUp = '';
+  async function refresh(ownFollowUp = '') {
     pendingRefresh = false;
+    if (ownFollowUp) pendingFollowUp = ownFollowUp;
     if (!pres || !base) return;
     if (inflight || conflicts.length) {
       pendingRefresh = true;
@@ -296,7 +303,9 @@
       return;
     }
     if ((remote.revision ?? 0) <= (pres.revision ?? 0)) return;
-    merge(base, remote as ServerDoc);
+    const fu = pendingFollowUp;
+    pendingFollowUp = '';
+    merge(base, remote as ServerDoc, new Map(), fu);
   }
 
   function startPresence() {
@@ -314,9 +323,12 @@
         members = f.members ?? [];
         leases = f.leases ?? [];
         if (pres && (f.revision ?? 0) > (pres.revision ?? 0)) {
-          const by = f.last && f.last.by !== app.me?.user.id ? f.last.by_name : '';
-          refresh().then(() => {
-            if (by) say(t('collab.refreshed', { name: by }));
+          const mine = !!f.last && f.last.by === app.me?.user.id;
+          const by = f.last && !mine ? f.last.by_name : '';
+          const fu = f.last?.followup ?? '';
+          refresh(mine ? fu : '').then(() => {
+            if (fu) say(mine ? t('followup.editorMine') : t('followup.editorInserted', { name: by }));
+            else if (by) say(t('collab.refreshed', { name: by }));
           });
         }
       },
