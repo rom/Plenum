@@ -75,6 +75,10 @@ jobs:
             v[0-9]*.[0-9]*.[0-9]*) ;;
             *) echo "::error::tag $version is not a semantic version (vMAJOR.MINOR.PATCH[-pre])"; exit 1 ;;
           esac
+          app=$(sed -n 's/^appVersion: *"\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' deploy/helm/plenum/Chart.yaml)
+          if [ "$PUBLISH" = true ] && [ "$app" != "${version#v}" ]; then
+            echo "::warning file=deploy/helm/plenum/Chart.yaml::appVersion $app does not match the tag $version (the chart's default image tag)"
+          fi
           echo "version=$version" >>"$GITHUB_OUTPUT"
           echo "epoch=$(git log -1 --format=%ct)" >>"$GITHUB_OUTPUT"
       - name: Build release binaries
@@ -164,6 +168,8 @@ jobs:
           git -C src -c http.extraheader="$auth" fetch --quiet --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$SHA"
           git -C src show FETCH_HEAD:deploy/docker/Dockerfile.release >ctx/Dockerfile
           echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >>"$GITHUB_OUTPUT"
+          # The Helm chart's default tag is its appVersion, without the "v".
+          echo "plain=${VERSION#v}" >>"$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         if: env.PUBLISH == 'true'
@@ -186,6 +192,7 @@ jobs:
           sbom: false
           tags: |
             ${{ steps.name.outputs.image }}:${{ needs.build.outputs.version }}
+            ${{ steps.name.outputs.image }}:${{ steps.name.outputs.plain }}
           labels: |
             org.opencontainers.image.title=Plenum
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}

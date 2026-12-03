@@ -31,7 +31,7 @@ func TestHealthMetricsInfo(t *testing.T) {
 		t.Fatal("metrics without token")
 	}
 	r := c.raw("GET", "/metrics", nil, map[string]string{"Authorization": "Bearer s3cret"})
-	for _, m := range []string{"plenum_http_requests_total", "plenum_live_sessions", "plenum_db_open_connections", "plenum_uptime_seconds"} {
+	for _, m := range []string{"plenum_http_requests_total", "plenum_live_sessions", "plenum_db_open_connections", "plenum_uptime_seconds", `plenum_build_info{version="`} {
 		if !strings.Contains(string(r.body), m) {
 			t.Errorf("missing metric %s", m)
 		}
