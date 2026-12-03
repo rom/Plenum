@@ -7,6 +7,7 @@
   import { isInteractive, typeIcon } from '../lib/slides';
   import Shell from '../components/Shell.svelte';
   import ResultsView from '../components/ResultsView.svelte';
+  import DataChartView from '../components/DataChartView.svelte';
   import QAList from '../components/QAList.svelte';
   import Icon from '../components/Icon.svelte';
 
@@ -90,6 +91,17 @@
               <p class="muted">{t('results.none')}</p>
             {/if}
           </li>
+        {:else if s.slide.type === 'content' && s.slide.data_chart}
+          <li class="card">
+            <header>
+              <span class="n">{i + 1}</span>
+              <Icon name="bars" />
+              <h2>{s.slide.title || s.slide.data_chart.title || t('results.chart')}</h2>
+              <span class="spacer"></span>
+              <span class="pill">{t('results.chart')}</span>
+            </header>
+            <div class="chart"><DataChartView chart={s.slide.data_chart} lang={p.settings.language || lang()} /></div>
+          </li>
         {/if}
       {/each}
     </ol>
@@ -118,6 +130,7 @@
   .list h2 { font-size: 1.15rem; margin: 0; }
   .n { width: 1.8rem; height: 1.8rem; border-radius: 50%; display: grid; place-items: center; background: var(--surface-3); font-weight: 800; font-size: 0.85rem; }
   .res.cloud { height: 320px; }
+  .chart { height: 360px; display: flex; }
   .qa { margin-top: 1rem; }
   .qa h2 { display: flex; gap: 0.4rem; align-items: center; font-size: 1.15rem; }
   .danger-zone { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--border); }

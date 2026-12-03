@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { QuestionView, QuizView, Results, Settings, Slide } from '../lib/types';
+  import type { QuestionView, QuizView, Results, Settings, Slide, TimerView } from '../lib/types';
   import { brandingVars, styleString } from '../lib/color';
   import { isInteractive } from '../lib/slides';
   import { t } from '../state/i18n.svelte';
@@ -11,6 +11,7 @@
   import Reactions from './Reactions.svelte';
   import Icon from './Icon.svelte';
   import DataChartView from './DataChartView.svelte';
+  import SlideTimer from './SlideTimer.svelte';
 
   let {
     slide,
@@ -29,6 +30,7 @@
     preview = false,
     title = '',
     onword,
+    timer,
   }: {
     slide: Slide | undefined;
     settings: Settings;
@@ -46,6 +48,7 @@
     preview?: boolean;
     title?: string;
     onword?: (w: string) => void;
+    timer?: TimerView;
   } = $props();
 
   loadThemes();
@@ -106,6 +109,9 @@
         </div>
         {#if slide.type === 'quiz' && quiz && !quiz.revealed}
           <Countdown {quiz} {serverTime} limit={slide.time_limit ?? 20} big={!preview} />
+        {/if}
+        {#if timer && slide.type !== 'quiz'}
+          <SlideTimer {timer} {serverTime} big={!preview} announce={!preview} />
         {/if}
       </header>
       <div class="main">

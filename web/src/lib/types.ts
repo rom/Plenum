@@ -79,6 +79,10 @@ export interface Slide {
   quadrants?: string[];
   max_pins?: number;
   data_chart?: DataChart;
+  /** Skipped by next/previous and not offered in audience pace. */
+  hidden?: boolean;
+  /** Voting countdown in seconds (non-quiz interactive slides). */
+  timer?: number;
 }
 
 /** A presenter-authored chart on a content slide (see internal/model/datachart.go). */
@@ -145,6 +149,28 @@ export interface PresentationSummary {
   archived: boolean;
   live: boolean;
   online: number;
+  /** The caller's folder for this presentation (absent = unfiled). */
+  folder_id?: string;
+  tags?: string[];
+}
+
+/** A personal dashboard folder. */
+export interface Folder {
+  id: string;
+  owner_id: string;
+  name: string;
+  created_at: number;
+  count: number;
+}
+
+/** Voting countdown of the current slide (see internal/live/timer.go). */
+export interface TimerView {
+  duration: number;
+  running: boolean;
+  deadline?: number;
+  /** Milliseconds left as of the frame's server_time. */
+  remaining: number;
+  expired?: boolean;
 }
 
 export interface OptionResult {
@@ -274,6 +300,7 @@ export interface ParticipantFrame {
   results?: Results;
   quiz?: QuizView;
   questions?: QuestionView[];
+  timer?: TimerView;
 }
 
 export interface LiveState {
@@ -307,6 +334,9 @@ export interface PresenterFrame {
   quiz?: QuizView;
   reactions?: Record<string, number>;
   hidden_words?: string[];
+  timer?: TimerView;
+  /** Indexes of hidden slides (skipped by next/previous). */
+  hidden_slides?: number[];
 }
 
 export type Frame = ParticipantFrame | PresenterFrame | { type: 'ping' } | { type: 'error' };

@@ -49,6 +49,7 @@
     else if (a === 'fullscreen') fullscreen();
     else if (a === 'toggle_qa') qaWall = !qaWall;
     else if (a === 'start_stop') live.control(st.active ? 'stop' : 'start');
+    else if (a === 'toggle_timer' && f.timer) live.control(f.timer.running ? 'timer_pause' : 'timer_start');
     else if (a.startsWith('goto:')) live.control('goto', { index: parseInt(a.slice(5), 10) });
   }
 
@@ -77,6 +78,7 @@
       resultsVisible={f.state.results_visible}
       revealed={f.state.revealed}
       quiz={f.quiz}
+      timer={f.timer}
       serverTime={f.server_time}
       code={f.code}
       publicURL={app.info?.public_url ?? location.origin}

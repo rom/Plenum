@@ -18,6 +18,7 @@
   import DataChartView from '../components/DataChartView.svelte';
   import QAList from '../components/QAList.svelte';
   import Countdown from '../components/Countdown.svelte';
+  import SlideTimer from '../components/SlideTimer.svelte';
   import Icon from '../components/Icon.svelte';
 
   let props: { code: string } = $props();
@@ -508,6 +509,9 @@
             <h1 id="q-title" class="qtitle">{slide.title}</h1>
             {#if slide.type === 'quiz' && frame.quiz && !frame.quiz.revealed}
               <Countdown quiz={frame.quiz} serverTime={frame.server_time} limit={slide.time_limit ?? 20} />
+            {/if}
+            {#if frame.timer && slide.type !== 'quiz'}
+              <SlideTimer timer={frame.timer} serverTime={frame.server_time} />
             {/if}
           </div>
           {#if slide.body && slide.type !== 'content'}<p class="qbody">{slide.body}</p>{/if}
