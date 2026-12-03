@@ -17,6 +17,7 @@ import (
 	"runtime/debug"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -67,6 +68,9 @@ type limiters struct {
 	codeMiss                                     *ratelimit.Limiter // nil when disabled
 	forgot, search                               *ratelimit.Limiter // nil when disabled
 	forgotAddr                                   *ratelimit.Limiter // always on
+	// shareView limits views of result sharing links per address.
+	shareView  *ratelimit.Limiter // nil when disabled
+	codeChange *ratelimit.Limiter // join code changes per user
 }
 
 // Server implements http.Handler.
@@ -112,7 +116,10 @@ type Server struct {
 	// partSSO signs participant sign-in state and cookies; partPseudo
 	// derives participant pseudonyms (exam mode, participant_sso.go).
 	partSSO, partPseudo *auth.Signer
-	comp                *complianceState
+	// joinQR derives QR join tokens; joinPass signs the pass cookie of
+	// QR-only presentations (joincode.go).
+	joinQR, joinPass *auth.Signer
+	comp             *complianceState
 	// cl routes requests between nodes (nil on a single node).
 	cl         *clusterState
 	clusterErr error
@@ -121,6 +128,17 @@ type Server struct {
 	// ltiPart signs the participant tokens of LTI learners.
 	lti     *ltiState
 	ltiPart *auth.Signer
+	// reh is the node-local rehearsal sandbox (rehearsal.go); rehLim
+	// limits how often a user starts runs.
+	reh    rehearsalState
+	rehLim *ratelimit.Limiter
+	// shares caches the documents of live result links for a few seconds.
+	shares shareCache
+	// sched is the state of scheduled sessions (schedule.go); schedKick
+	// wakes the scheduler after an edit and schedMu serialises its ticks.
+	sched     scheduleState
+	schedKick chan struct{}
+	schedMu   sync.Mutex
 }
 
 // New builds a server.
@@ -134,6 +152,8 @@ func New(d Deps) *Server {
 		embed:      auth.NewSigner(d.Secret, "embed"),
 		partSSO:    auth.NewSigner(d.Secret, "participant-sso"),
 		partPseudo: auth.NewSigner(d.Secret, "participant-pseudonym"),
+		joinQR:     auth.NewSigner(d.Secret, "join-qr"),
+		joinPass:   auth.NewSigner(d.Secret, "join-pass"),
 		groups:     d.Store,
 		metrics:    metrics.New(), web: d.Web, templates: d.Templates, version: d.Version,
 		started: time.Now(), now: time.Now, videos: newVideoCache(cfg.Media.Video.CacheBytes),
@@ -166,6 +186,11 @@ func New(d Deps) *Server {
 		}
 		s.lim.forgot = s.rl.New("forgot", rl.LoginPerMinutePerIP, int(rl.LoginPerMinutePerIP/2)+2, keys)
 		s.lim.search = s.rl.New("search", 60, 30, keys)
+		s.lim.shareView = s.rl.New("share_view", 60, 20, keys)
+		s.lim.codeChange = s.rl.New("code_change", 10, 5, keys)
+	}
+	if n := cfg.Rehearsal.StartsPerHour; n > 0 {
+		s.rehLim = s.rl.New("rehearsal", float64(n)/60, max(1, n/4), 10000)
 	}
 	s.initMail(d)
 	s.initAI()
@@ -174,8 +199,13 @@ func New(d Deps) *Server {
 	s.csp = buildCSP(cfg)
 	s.initIntegrations(d.Integrations)
 	s.initLTI(d.Secret)
+	s.schedKick = make(chan struct{}, 1)
+	s.initSchedule(d.Secret)
 	if cfg.Cluster.Enabled {
 		s.cl, s.clusterErr = newClusterState(cfg.Cluster, d.Secret)
+	}
+	if s.live != nil {
+		s.live.SetJoinLinker(s.joinLinkFor)
 	}
 	s.registerCollectors()
 	s.handler = s.routes()
@@ -257,7 +287,8 @@ func newRequestID() string {
 
 // middleware wraps every request: panic recovery, security headers,
 // request id, access log (path only, never query strings, which may carry
-// participant tokens) and metrics.
+// participant tokens; result link tokens are redacted from paths) and
+// metrics.
 func (s *Server) middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
@@ -279,7 +310,7 @@ func (s *Server) middleware(next http.Handler) http.Handler {
 		}
 		defer func() {
 			if rec := recover(); rec != nil {
-				s.log.Error("panic", "path", r.URL.Path, "panic", rec, "stack", string(debug.Stack()), "request_id", rid)
+				s.log.Error("panic", "path", redactPath(r.URL.Path), "panic", rec, "stack", string(debug.Stack()), "request_id", rid)
 				if sw.status == 0 {
 					writeErr(sw, http.StatusInternalServerError, "internal", "internal error")
 				}
@@ -294,7 +325,7 @@ func (s *Server) middleware(next http.Handler) http.Handler {
 			if sw.status >= 500 {
 				lvl = slog.LevelError
 			}
-			s.log.Log(r.Context(), lvl, "http", "method", r.Method, "path", r.URL.Path, "status", sw.status,
+			s.log.Log(r.Context(), lvl, "http", "method", r.Method, "path", redactPath(r.URL.Path), "status", sw.status,
 				"bytes", sw.bytes, "duration_ms", d.Milliseconds(), "request_id", rid)
 		}()
 		// A request forwarded by another node was limited there already.
@@ -460,6 +491,7 @@ func (s *Server) RunMaintenance(ctx context.Context) {
 	defer t.Stop()
 	go s.runSAMLRefresh(ctx)
 	go s.runLTIGrades(ctx)
+	go s.runScheduler(ctx)
 	s.purge(ctx)
 	for {
 		select {
@@ -485,6 +517,11 @@ func (s *Server) purge(ctx context.Context) {
 	s.purgeTokens(ctx)
 	s.purgeSSO(ctx)
 	s.purgeLTI(ctx)
+	if n, err := s.store.PurgeResultShares(ctx, now); err != nil {
+		s.log.Error("purging result links failed", "err", err)
+	} else if n > 0 {
+		s.log.Info("purged result links", "rows", n)
+	}
 	if d := s.cfg.Privacy.AuditRetentionDays; d > 0 {
 		if _, err := s.store.PurgeAuditBefore(ctx, now-int64(d)*day); err != nil {
 			s.log.Error("audit purge failed", "err", err)

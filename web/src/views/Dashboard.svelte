@@ -1,10 +1,12 @@
 <script lang="ts">
   import { ask } from '../state/ask.svelte';
+  import { untrack } from 'svelte';
   import { api } from '../lib/api';
   import type { Folder, Presentation, PresentationSummary, Template } from '../lib/types';
   import { app, can, errorText, navigate, toast } from '../state/app.svelte';
   import { t, lang } from '../state/i18n.svelte';
-  import { relativeTime } from '../lib/format';
+  import { formatDateTime, relativeTime } from '../lib/format';
+  import { upcoming } from '../lib/schedule';
   import { formatCode } from '../lib/code';
   import { languageNames, supported } from '../lib/i18n';
   import { decorationOf, loadThemes, themes } from '../state/themes.svelte';
@@ -16,6 +18,8 @@
   import Modal from '../components/Modal.svelte';
   import Icon from '../components/Icon.svelte';
   import ShareDialog from '../components/ShareDialog.svelte';
+  import RehearseDialog from '../components/RehearseDialog.svelte';
+  import ScheduleDialog from '../components/ScheduleDialog.svelte';
   import TemplatePicker from '../components/TemplatePicker.svelte';
   import { personLabel, shareAllows } from '../lib/sharing';
   import { aiQuestions, aiStatus, metaKey, type AIMeta } from '../lib/ai';
@@ -346,6 +350,18 @@
     aiMeta = null;
     resetImport();
   }
+
+  // "Rehearse with simulated audience" (a private, unsaved run).
+  let rehearseOpen = $state(false);
+  let rehearseId = $state('');
+  // Timed and recurring starts: the dialog and the "Upcoming" list.
+  let scheduleOpen = $state(false);
+  let scheduleFor = $state<PresentationSummary | null>(null);
+  const soon = $derived(upcoming(list ?? []));
+  $effect(() => {
+    // Refresh the next starts after the dialog closes.
+    if (!scheduleOpen && scheduleFor) untrack(load);
+  });
 </script>
 
 {#snippet draftPreview()}
@@ -389,6 +405,22 @@
       <button class="tile" onclick={() => { resetModals(); showTranscript = true; }}><span class="ti"><Icon name="chat" size={24} /></span><strong>{t('dash.transcript')}</strong></button>
       <button class="tile" onclick={() => { resetModals(); showImport = true; }}><span class="ti"><Icon name="upload" size={24} /></span><strong>{t('dash.import')}</strong></button>
       <a class="tile" href="/catalogue"><span class="ti"><Icon name="folder" size={24} /></span><strong>{t('catalogue.title')}</strong><small>{t('catalogue.tileHint')}</small></a>
+    </section>
+  {/if}
+
+  {#if soon.length}
+    <section class="upcoming card" aria-labelledby="up-h">
+      <h2 id="up-h"><Icon name="timer" size={18} /> {t('schedule.upcoming')}</h2>
+      <ul>
+        {#each soon as p (p.id)}
+          <li>
+            <span class="when">{p.next?.status === 'open' ? t('schedule.openNow') : relativeTime(p.next?.starts_at ?? 0, Date.now(), lang())}</span>
+            <a href="/edit/{p.id}">{p.title}</a>
+            <span class="muted small">{formatDateTime(p.next?.starts_at ?? 0, lang())}</span>
+            {#if mayDo(p, 'present')}<button class="btn sm ghost" onclick={() => { scheduleFor = p; scheduleOpen = true; }}>{t('schedule.manage')}<span class="sr-only">: {p.title}</span></button>{/if}
+          </li>
+        {/each}
+      </ul>
     </section>
   {/if}
 
@@ -437,7 +469,7 @@
       {#each filtered as p (p.id)}
         {@const sw = swatch(p.theme)}
         <li class="pcard card">
-          <a class="thumb" href="/edit/{p.id}" data-theme={p.theme} aria-label="{t('dash.edit')}: {p.title}" style:background={sw ? `linear-gradient(135deg, ${sw.gradient.join(',')})` : undefined}>
+          <a class="thumb" href="/edit/{p.id}" data-theme={p.theme} aria-label="{t('dash.edit')}: {p.title}{p.live ? ' ' + t('dash.live') : ''}" style:background={sw ? `linear-gradient(135deg, ${sw.gradient.join(',')})` : undefined}>
             <span class="tt" style:color={sw?.text}>{p.title}</span>
             <span class="bars" aria-hidden="true">{#each (sw?.chart ?? []).slice(0, 4) as c, i (i)}<i style:background={c} style:height="{30 + ((i * 23) % 60)}%"></i>{/each}</span>
             {#if p.live}<span class="pill live live-badge">{t('dash.live')}</span>{/if}
@@ -460,9 +492,12 @@
               </p>
             {/if}
             {#if p.live}<p class="small"><strong>{t('dash.online', { count: p.online })}</strong></p>{/if}
+            {#if p.next}<p class="small nextline"><Icon name="timer" size={14} />{p.next.status === 'open' ? t('schedule.openNow') : t('schedule.nextStart', { when: formatDateTime(p.next.starts_at, lang()) })}</p>{/if}
           </div>
           <div class="actions">
             {#if mayDo(p, 'present')}<a class="btn sm primary" href="/present/{p.id}"><Icon name="play" size={16} />{t('dash.present')}</a>{/if}
+            {#if mayDo(p, 'present')}<button class="btn sm" onclick={() => { rehearseId = p.id; rehearseOpen = true; }}><Icon name="users" size={16} />{t('rehearsal.short')}<span class="sr-only">: {p.title}</span></button>{/if}
+            {#if mayDo(p, 'present')}<button class="btn sm" onclick={() => { scheduleFor = p; scheduleOpen = true; }}><Icon name="timer" size={16} />{t('schedule.button')}<span class="sr-only">: {p.title}</span></button>{/if}
             {#if p.access && mayDo(p, 'moderate') && !mayDo(p, 'present')}<a class="btn sm primary" href="/moderate/{p.id}"><Icon name="question" size={16} />{t('dash.moderate')}</a>{/if}
             {#if mayDo(p, 'write')}<a class="btn sm" href="/edit/{p.id}"><Icon name="edit" size={16} />{t('dash.edit')}</a>{/if}
             <a class="btn sm" href="/results/{p.id}"><Icon name="bars" size={16} />{t('dash.results')}</a>
@@ -472,6 +507,9 @@
     </ul>
   {/if}
 </Shell>
+
+{#if rehearseId}<RehearseDialog bind:open={rehearseOpen} id={rehearseId} />{/if}
+{#if scheduleFor}<ScheduleDialog bind:open={scheduleOpen} id={scheduleFor.id} title={scheduleFor.title} />{/if}
 
 <Modal bind:open={showFolder} title={folderEdit ? t('folders.renameShort') : t('folders.new')}>
   <form onsubmit={(e) => { e.preventDefault(); saveFolder(); }}>
@@ -662,6 +700,12 @@
   .search { display: flex; align-items: center; gap: 0.5rem; padding: 0 0.8rem; border: 1.5px solid var(--border); border-radius: 999px; background: var(--surface); width: min(360px, 100%); color: var(--muted); }
   .search:focus-within { border-color: var(--primary); }
   .search input { border: 0; background: none; min-height: 42px; padding: 0; box-shadow: none; }
+  .upcoming { padding: 0.8rem 1rem; margin-bottom: 1rem; }
+  .upcoming h2 { font-size: 1.05rem; margin: 0 0 0.4rem; display: flex; align-items: center; gap: 0.4rem; }
+  .upcoming ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.3rem; }
+  .upcoming li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.8rem; }
+  .upcoming .when { font-weight: 650; min-width: 8rem; }
+  .nextline { display: flex; align-items: center; gap: 0.3rem; font-weight: 600; }
   .grid { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 1rem; }
   .pcard { padding: 0; overflow: hidden; display: grid; grid-template-rows: auto 1fr auto; }
   .thumb { position: relative; display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; aspect-ratio: 16 / 7; padding: 1rem; text-decoration: none; background: var(--bg-gradient); }

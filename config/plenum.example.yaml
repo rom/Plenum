@@ -142,6 +142,13 @@ live:
   max_participants: 10000
   # Digits in the join code.
   code_length: 6
+  # Presenters may choose their own join code (4-12 letters A-Z or digits).
+  custom_codes: true
+  # Codes nobody may choose, on top of the built-in list (e.g. your name).
+  reserved_codes: []
+  # A code given up stays blocked for others (and keeps working for the
+  # participants who joined with it) for this long.
+  code_quarantine: 24h
   heartbeat_interval: 20s
   # How often presenter state is saved (answers are written in batches).
   persist_interval: 2s
@@ -149,6 +156,40 @@ live:
   idle_unload_after: 6h
   max_open_text_per_slide: 5000
   max_questions_per_session: 2000
+
+# Rehearsal and demo runs: a presentation played to a simulated audience,
+# in memory only and never stored.
+rehearsal:
+  enabled: true
+  # Simulated participants of all runs on one node together, and of one run.
+  max_synthetic_per_server: 2000
+  max_synthetic_per_run: 500
+  # Concurrent runs on one node.
+  max_runs: 20
+  # Runs end on their own after this long.
+  max_duration: 4h
+  # Real phones that may join one run (to try the phone view).
+  real_joiners: 50
+  # Runs one user may start per hour (0: no limit).
+  starts_per_hour: 30
+
+# Scheduled and recurring sessions. Every node runs the scheduler; the
+# database makes sure each start is created, opened and closed once.
+scheduler:
+  enabled: true
+  # How often to look for starts, ends and reminders.
+  interval: 15s
+  # A start missed by more than `grace` while no node was running:
+  # skip (record it as missed) or late (open the latest one if its window
+  # is still open). Schedules can override it.
+  catch_up: skip
+  grace: 5m
+  # How far back missed starts are looked for, and how far ahead starts
+  # are created (reminders further ahead are sent once they exist).
+  catch_up_window: 24h
+  lookahead: 192h
+  # Invitation and reminder e-mails per node and minute (needs `mail`).
+  mails_per_minute: 120
 
 rate_limit:
   enabled: true

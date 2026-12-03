@@ -145,16 +145,12 @@ func (s *Session) respond(pid, slideID string, raw model.Answer, key string) (*R
 	}
 	now := s.m.now().UnixMilli()
 	d := s.data(sl.ID)
+	if err := s.checkExercise(sl, pid, &ans, d); err != nil {
+		return nil, w, err
+	}
 	rc := &Receipt{SlideID: sl.ID, Round: d.round}
 
-	switch sl.Type {
-	case model.WordCloud, model.OpenText:
-		var bodies []string
-		if sl.Type == model.WordCloud {
-			bodies = ans.Words
-		} else {
-			bodies = []string{ans.Text}
-		}
+	if bodies, tag, isEntry := entryAnswer(sl, ans); isEntry {
 		used := d.perPart[pid]
 		if used+len(bodies) > sl.MaxEntries {
 			return nil, w, ErrLimit
@@ -180,7 +176,7 @@ func (s *Session) respond(pid, slideID string, raw model.Answer, key string) (*R
 				status = store.StatusHidden
 			}
 			entries = append(entries, &store.Entry{ID: s.entryID(pid, key, i), PresentationID: s.pres.ID, SlideID: sl.ID,
-				Round: d.round, ParticipantID: pid, Body: out, Status: status, CreatedAt: now})
+				Round: d.round, ParticipantID: pid, Body: out, Status: status, CreatedAt: now, Tag: tag})
 		}
 		ops := make([]store.Op, len(entries))
 		for i, e := range entries {
@@ -195,7 +191,7 @@ func (s *Session) respond(pid, slideID string, raw model.Answer, key string) (*R
 		}
 		rc.Remaining = sl.MaxEntries - d.perPart[pid]
 		rc.Pending = pending
-	default:
+	} else {
 		score := 0
 		if sl.Type == model.Quiz {
 			if _, done := d.responses[pid]; done {
@@ -529,13 +525,27 @@ func (s *Session) Control(c Control) error {
 		s.state.Locked = true
 	case "unlock":
 		s.state.Locked = false
+	case "show_join_qr":
+		s.state.JoinQR = true
+	case "hide_join_qr":
+		s.state.JoinQR = false
 	case "reveal":
 		cur := s.current()
+		if cur != nil && cur.Type == model.Prediction {
+			if err := s.setPhase(Control{Status: model.PhaseReflect}); err != nil {
+				return err
+			}
+			break
+		}
 		if cur == nil || (cur.Type != model.Quiz && !cur.HasTarget()) {
 			return ErrBadAction
 		}
 		s.state.Revealed = true
 		s.state.ResultsVisible = true
+	case "phase":
+		if err := s.setPhase(c); err != nil {
+			return err
+		}
 	case "restart_timer":
 		cur := s.current()
 		if cur == nil || cur.Type != model.Quiz {
@@ -559,6 +569,7 @@ func (s *Session) Control(c Control) error {
 			}
 		}
 		s.state.Rounds[id]++
+		delete(s.state.Phases, id)
 		delete(s.state.HiddenWords, id)
 		delete(s.state.Unmerged, id)
 		delete(s.slides, id)
@@ -571,6 +582,7 @@ func (s *Session) Control(c Control) error {
 		}
 		s.state.HiddenWords = map[string][]string{}
 		s.state.Unmerged = map[string][]string{}
+		s.state.Phases = map[string]string{}
 		s.slides = map[string]*slideData{}
 		s.enterSlide(s.state.SlideIndex)
 	case "entry_status":

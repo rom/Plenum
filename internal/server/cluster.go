@@ -23,6 +23,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/rom/plenum/internal/auth"
 	"github.com/rom/plenum/internal/config"
 	"github.com/rom/plenum/internal/model"
 	"github.com/rom/plenum/internal/store"
@@ -65,6 +66,7 @@ type leaseEntry struct {
 type codeEntry struct {
 	id  string
 	exp time.Time
+	run bool // a rehearsal code of the presentation (served by its owner)
 }
 
 type forwardInfo struct{ node, ip string }
@@ -184,12 +186,26 @@ func (s *Server) target(r *http.Request, pattern string) (id string, stream, ok 
 		if len(seg) > 4 && model.ValidID(seg[4]) {
 			id = seg[4]
 		}
+	case strings.HasPrefix(path, "/api/v1/rehearsals/{rid}"):
+		// A run lives on the node that owns its presentation, whose id
+		// starts the run id.
+		if len(seg) > 4 {
+			if pid, _, ok := strings.Cut(seg[4], "-"); ok && model.ValidID(pid) {
+				id = pid
+			}
+		}
 	case strings.HasPrefix(path, "/api/v1/live/{code}/"):
 		if len(seg) > 4 {
-			id = s.cl.presForCode(ctx, s, seg[4])
+			var run bool
+			id, run = s.cl.presForCode(ctx, s, seg[4])
+			if run {
+				// Rehearsal runs have no relays: their phone streams
+				// are proxied to the node that holds the run.
+				return id, false, id != ""
+			}
 		}
 	case pattern == "POST /api/v1/join":
-		id = s.cl.presForCode(ctx, s, peekJoinCode(r))
+		id, _ = s.cl.presForCode(ctx, s, peekJoinCode(r))
 	case strings.HasPrefix(path, "/api/v1/remote"):
 		if c, ok := s.parseRemote(tokenOf(r, remoteHeader)); ok {
 			id = c.presID
@@ -197,6 +213,13 @@ func (s *Server) target(r *http.Request, pattern string) (id string, stream, ok 
 	case strings.HasPrefix(path, "/api/v1/embed"):
 		if c, ok := s.parseEmbed(tokenOf(r, embedHeader)); ok {
 			id = c.presID
+		}
+	case strings.HasPrefix(path, "/api/v1/shared/results"):
+		// Live result links read the running session's results.
+		if tok := r.Header.Get(shareHeader); shareTokenRE.MatchString(tok) {
+			if x, err := s.store.ResultShareByToken(ctx, auth.HashToken(tok)); err == nil && x.Mode == store.ShareModeLive {
+				id = x.PresentationID
+			}
 		}
 	}
 	return id, streamPatterns[pattern], id != ""
@@ -233,30 +256,52 @@ func peekJoinCode(r *http.Request) string {
 }
 
 // presForCode resolves a join code (short cache; unknown codes are not
-// cached and fall through to the handler).
-func (c *clusterState) presForCode(ctx context.Context, s *Server, code string) string {
+// cached and fall through to the handler). run reports a rehearsal code,
+// which is resolved to the presentation it was started from.
+func (c *clusterState) presForCode(ctx context.Context, s *Server, code string) (id string, run bool) {
 	code = normalizeCode(code)
 	if code == "" {
-		return ""
+		return "", false
 	}
 	now := c.now()
 	c.mu.Lock()
 	e, ok := c.codes[code]
 	c.mu.Unlock()
 	if ok && now.Before(e.exp) {
-		return e.id
+		return e.id, e.run
+	}
+	if s.rehearsalByCode(code) != nil {
+		return "", false // a run on this node: handled here
 	}
 	p, err := s.presByCode(ctx, code)
 	if err != nil {
-		return ""
+		// A code the presentation gave up (quarantine): route its
+		// participants to the owner, which checks their tokens. Not
+		// cached.
+		if id, herr := s.store.HeldCodeOwner(ctx, code, s.cfg.Live.CodeQuarantine); herr == nil {
+			return id, false
+		}
+	}
+	if err != nil && len(code) == 12 {
+		// A rehearsal code starts with the real presentation's code: route
+		// it to that presentation's owner, which runs the rehearsal. Codes
+		// chosen by presenters have 4-12 characters, so try each prefix
+		// that leaves room for random digits, longest first.
+		for n := 10; n >= 4 && err != nil; n-- {
+			p, err = s.presByCode(ctx, code[:n])
+		}
+		run = err == nil
+	}
+	if err != nil {
+		return "", false
 	}
 	c.mu.Lock()
 	if len(c.codes) >= clusterCacheMax {
 		c.codes = map[string]codeEntry{}
 	}
-	c.codes[code] = codeEntry{id: p.ID, exp: now.Add(codeCacheTTL)}
+	c.codes[code] = codeEntry{id: p.ID, exp: now.Add(codeCacheTTL), run: run}
 	c.mu.Unlock()
-	return p.ID
+	return p.ID, run
 }
 
 // lease returns the (briefly cached) lease of a presentation.

@@ -51,7 +51,7 @@ export function themeViews(themes: TextTheme[] | undefined, entries: EntryView[]
   return { themes: views, other };
 }
 
-export type ReportFormat = 'csv' | 'xlsx' | 'pdf' | 'pptx' | 'md';
+export type ReportFormat = 'csv' | 'xlsx' | 'pdf' | 'pptx' | 'md' | 'docx' | 'rtf' | 'svg' | 'jpg';
 
 /** Download formats offered on the results page, in display order. */
 export const reportFormats: { format: ReportFormat; label: string }[] = [
@@ -61,6 +61,9 @@ export const reportFormats: { format: ReportFormat; label: string }[] = [
   { format: 'csv', label: 'results.exportCSV' },
   { format: 'xlsx', label: 'results.exportXLSX' },
 ];
+
+/** Further formats of the results export, under "More formats". */
+export const moreReportFormats: ReportFormat[] = ['docx', 'rtf', 'svg', 'jpg'];
 
 export function exportURL(id: string, format: ReportFormat): string {
   return `/api/v1/presentations/${encodeURIComponent(id)}/results/export/${format}`;

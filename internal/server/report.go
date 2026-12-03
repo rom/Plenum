@@ -1,24 +1,21 @@
 package server
 
-// Results reports: PDF, PowerPoint and Markdown.
+// Results reports and the document and image exports shared by every
+// export endpoint: PDF, PowerPoint, Word, RTF, Markdown, SVG and JPEG,
+// all rendered from an export.Report (see internal/export/doc.go).
 
 import (
-	"bytes"
+	"context"
+	"errors"
 	"net/http"
+	"runtime"
 	"strings"
+	"time"
 
 	"github.com/rom/plenum/internal/export"
 	"github.com/rom/plenum/internal/live"
 	"github.com/rom/plenum/internal/model"
 )
-
-var reportFormats = map[string]bool{"pdf": true, "pptx": true, "md": true}
-
-var reportTypes = map[string]string{
-	"pdf":  "application/pdf",
-	"pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-	"md":   "text/markdown; charset=utf-8",
-}
 
 // reportLogo loads the presentation logo when it is an uploaded PNG or
 // JPEG. Remote logos are never fetched (no server-side requests to
@@ -35,33 +32,104 @@ func (s *Server) reportLogo(r *http.Request, p *model.Presentation) *export.Logo
 	return &export.Logo{Data: m.Data, MIME: m.MIME}
 }
 
+// renderSlots bounds concurrent document renderings (pictures are CPU
+// heavy); renderWait is how long a request waits for a slot.
+var (
+	renderSlots = make(chan struct{}, max(1, runtime.NumCPU()/2))
+	renderWait  = 10 * time.Second
+)
+
+var errRenderBusy = errors.New("too many exports at once, try again shortly")
+
+// renderDocument renders a report in a document or image format, at most
+// len(renderSlots) at a time. It writes an error response and returns
+// false on failure.
+func (s *Server) renderDocument(w http.ResponseWriter, r *http.Request, rep *export.Report, format string) (*export.Rendered, bool) {
+	ctx, cancel := context.WithTimeout(r.Context(), renderWait)
+	defer cancel()
+	select {
+	case renderSlots <- struct{}{}:
+	case <-ctx.Done():
+		w.Header().Set("Retry-After", "5")
+		writeErr(w, http.StatusServiceUnavailable, "busy", errRenderBusy.Error())
+		return nil, false
+	}
+	defer func() { <-renderSlots }()
+	out, err := export.RenderDocument(rep, format)
+	if err != nil {
+		s.fail(w, r, err)
+		return nil, false
+	}
+	return out, true
+}
+
+// sendRendered writes a rendered export as a download named base plus
+// the format's extension.
+func sendRendered(w http.ResponseWriter, out *export.Rendered, base string) {
+	h := w.Header()
+	h.Set("Content-Type", out.MIME)
+	h.Set("Content-Disposition", `attachment; filename="`+out.Filename(base)+`"`)
+	h.Set("Cache-Control", "no-store")
+	if out.Format == "svg" {
+		// Pictures are inert, but never let one run as a page of this
+		// origin.
+		h.Set("Content-Security-Policy", "default-src 'none'; img-src data:; style-src 'unsafe-inline'; sandbox")
+	}
+	_, _ = w.Write(out.Data)
+}
+
 func (s *Server) writeReport(w http.ResponseWriter, r *http.Request, p *model.Presentation, sess *live.Session, byID map[string]*live.Results, format string) {
 	snap := sess.Snapshot()
 	rep := export.BuildReport(export.ReportInput{Presentation: p, Results: byID, Questions: snap.Questions,
 		Followup: s.followupRows(r.Context(), sess.Followup()), Participants: snap.Participants, Now: s.now()})
-	if format != "md" {
-		rep.Logo = s.reportLogo(r, p)
-	} else {
+	switch format {
+	case "md", "docx", "rtf":
+		// Flowing documents carry the trend tables.
 		rep.Trend = s.reportTrend(r.Context(), p)
 	}
-	var buf bytes.Buffer
-	var err error
-	switch format {
-	case "pdf":
-		err = export.WritePDF(&buf, rep)
-	case "pptx":
-		err = export.WritePPTX(&buf, rep)
-	default:
-		err = export.WriteMarkdown(&buf, rep)
+	if format != "md" {
+		rep.Logo = s.reportLogo(r, p)
 	}
-	if err != nil {
-		s.fail(w, r, err)
+	out, ok := s.renderDocument(w, r, rep, format)
+	if !ok {
 		return
 	}
-	name := safeFilename(p.Title) + "-results-" + s.now().UTC().Format("20060102") + "." + format
-	w.Header().Set("Content-Type", reportTypes[format])
-	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
-	w.Header().Set("Cache-Control", "no-store")
 	s.audit(r.Context(), r, "", "results.export", "presentation", p.ID, "success", map[string]any{"format": format})
-	_, _ = w.Write(buf.Bytes())
+	sendRendered(w, out, safeFilename(p.Title)+"-results-"+s.now().UTC().Format("20060102"))
+}
+
+// writeTables sends sheets as CSV or XLSX, or as a table document or
+// picture (export.ExtraFormats) titled by meta, and audits the export.
+func (s *Server) writeTables(w http.ResponseWriter, r *http.Request, format, name, action, targetType, targetID string, meta export.TableMeta, sheets []export.Sheet, detail map[string]any) {
+	if format == "csv" || format == "xlsx" {
+		s.writeSheets(w, r, format, name, action, targetType, targetID, sheets, detail)
+		return
+	}
+	if detail == nil {
+		detail = map[string]any{}
+	}
+	detail["format"] = format
+	meta.Now = s.now()
+	out, ok := s.renderDocument(w, r, export.TableReport(meta, sheets), format)
+	if !ok {
+		return
+	}
+	s.audit(r.Context(), r, "", action, targetType, targetID, "success", detail)
+	sendRendered(w, out, name)
+}
+
+// tableMeta titles a table export of a presentation.
+func (s *Server) tableMeta(p *model.Presentation, kind string) export.TableMeta {
+	return export.TableMeta{Title: p.Title, Subtitle: export.TableSubtitle(p.Settings.Language, kind), Settings: p.Settings}
+}
+
+// tableFormat checks the {format} of a table export: csv, xlsx or one of
+// export.ExtraFormats.
+func tableFormat(w http.ResponseWriter, r *http.Request) (string, bool) {
+	f := r.PathValue("format")
+	if f != "csv" && f != "xlsx" && !export.IsExtraFormat(f) {
+		writeErr(w, http.StatusNotFound, "not_found", "unknown format")
+		return "", false
+	}
+	return f, true
 }

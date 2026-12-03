@@ -14,11 +14,16 @@ export const routes: Route[] = [
   { name: 'home', pattern: '/' },
   { name: 'join', pattern: '/j/:code' },
   { name: 'join', pattern: '/join/:code' },
+  // QR join link: /q#<token> (the token never reaches the server's logs).
+  { name: 'qrjoin', pattern: '/q' },
   { name: 'login', pattern: '/login' },
   { name: 'dashboard', pattern: '/dashboard' },
   { name: 'edit', pattern: '/edit/:id' },
   { name: 'present', pattern: '/present/:id' },
   { name: 'screen', pattern: '/screen/:id' },
+  // Rehearsal and demo runs (simulated audience, nothing kept).
+  { name: 'rehearse', pattern: '/rehearse/:rid' },
+  { name: 'rehearsescreen', pattern: '/rehearse/:rid/screen' },
   { name: 'results', pattern: '/results/:id' },
   // Q&A moderator view (moderator role) and the speaker's "my questions".
   { name: 'moderate', pattern: '/moderate/:id' },
@@ -35,6 +40,10 @@ export const routes: Route[] = [
   // LMS launches (LTI 1.3): learner, instructor and deep linking views.
   { name: 'lti', pattern: '/embed/lti' },
   { name: 'presentfrom', pattern: '/present-from' },
+  // Result sharing links: read-only aggregate results, no account.
+  { name: 'sharedresults', pattern: '/s/:token' },
+  // Unsubscribe from schedule e-mails (token in the fragment).
+  { name: 'unsubscribe', pattern: '/unsubscribe' },
 ];
 
 export function match(path: string, table: Route[] = routes): Match {
@@ -62,12 +71,19 @@ export function match(path: string, table: Route[] = routes): Match {
     }
     if (ok) return { name: r.name, params };
   }
-  // A bare code ("/123456") is a convenient shortcut people type.
-  if (segs.length === 1 && /^[0-9]{4,12}$/.test(segs[0])) return { name: 'join', params: { code: segs[0] } };
+  // A bare code ("/123456", "/MATH101") is a convenient shortcut people
+  // type. Codes with letters need a digit or all capitals, so a mistyped
+  // page name ("/dashbord") stays a "not found".
+  if (segs.length === 1 && isBareCode(segs[0])) return { name: 'join', params: { code: segs[0] } };
   return { name: 'notfound', params: {} };
+}
+
+/** A single path segment that reads as a join code. */
+export function isBareCode(seg: string): boolean {
+  return /^[0-9A-Za-z]{4,12}$/.test(seg) && (/[0-9]/.test(seg) || /^[A-Z]+$/.test(seg));
 }
 
 /** Operator views require a signed-in user. */
 export function needsAuth(name: string): boolean {
-  return ['dashboard', 'catalogue', 'edit', 'present', 'screen', 'results', 'analytics', 'admin', 'account', 'presentfrom', 'moderate', 'speaker'].includes(name);
+  return ['dashboard', 'catalogue', 'edit', 'present', 'screen', 'results', 'analytics', 'admin', 'account', 'presentfrom', 'moderate', 'speaker', 'rehearse', 'rehearsescreen'].includes(name);
 }

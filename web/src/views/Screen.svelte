@@ -10,12 +10,14 @@
   import Icon from '../components/Icon.svelte';
   import BreakdownBoard from '../components/BreakdownBoard.svelte';
   import type { Breakdown } from '../lib/breakdown';
+  import RehearsalBanner from '../components/RehearsalBanner.svelte';
 
   // The audience screen: what the projector shows. It follows the presenter
   // stream but only reveals results when the presenter has made them visible.
-  let props: { id: string } = $props();
-  const id = untrack(() => props.id);
-  const live = presenterLive(id);
+  // With rid set it shows a rehearsal or demo run, always with its banner.
+  let props: { id?: string; rid?: string } = $props();
+  const rid = untrack(() => props.rid ?? '');
+  const live = presenterLive(rid || untrack(() => props.id ?? ''), { rehearsal: rid !== '' });
   let qaWall = $state(false);
   let idle = $state(false);
   let idleTimer: ReturnType<typeof setTimeout> | undefined;
@@ -53,6 +55,7 @@
     else if (a === 'toggle_qa') qaWall = !qaWall;
     else if (a === 'start_stop') live.control(st.active ? 'stop' : 'start');
     else if (a === 'toggle_timer' && f.timer) live.control(f.timer.running ? 'timer_pause' : 'timer_start');
+    else if (a === 'toggle_join_qr') live.control(st.join_qr ? 'hide_join_qr' : 'show_join_qr');
     else if (a === 'toggle_projector') live.projector({ enabled: !f.settings.projector_mode });
     else if (a === 'text_bigger' || a === 'text_smaller') live.projector({ scale: stepScale(f.settings.projector_scale, a === 'text_bigger' ? 1 : -1) });
     else if (a.startsWith('goto:')) live.control('goto', { index: parseInt(a.slice(5), 10) });
@@ -75,7 +78,7 @@
   style={scaleStyle(f?.settings.projector_scale)}
 >
   {#if live.error}
-    <div class="msg"><p>{live.error}</p></div>
+    <div class="msg"><p>{rid ? t('rehearsal.gone') : live.error}</p></div>
   {:else if !f}
     <div class="msg"><span class="spinner"></span></div>
   {:else if qaWall}
@@ -98,15 +101,18 @@
       timer={f.timer}
       video={f.video}
       serverTime={f.server_time}
-      code={f.code}
+      code={f.rehearsal && !f.rehearsal.allow_join ? '' : f.code}
       publicURL={app.info?.public_url ?? location.origin}
       questions={f.questions}
       reactions={f.reactions}
       active={f.state.active}
       respondents={f.slide ? (f.respondents[f.slide.id] ?? 0) : 0}
       title={f.title}
+      join={f.join}
+      showQR={!!f.state.join_qr}
     />
   {/if}
+  {#if f?.rehearsal}<RehearsalBanner mode={f.rehearsal.mode} variant="screen" />{/if}
   <button class="fs btn icon" onclick={fullscreen} aria-label={t('shortcut.fullscreen')}><Icon name="fullscreen" /></button>
 </div>
 

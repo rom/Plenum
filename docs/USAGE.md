@@ -6,6 +6,8 @@ Plenum lets you run live polls, word clouds, quizzes, scales, rankings, surveys 
 - [Your first presentation in under a minute](#your-first-presentation-in-under-a-minute)
 - [The three views](#the-three-views)
 - [Presenting](#presenting)
+- [Scheduled and recurring sessions](#scheduled-and-recurring-sessions)
+- [Rehearsal and demo mode](#rehearsal-and-demo-mode)
 - [Participating](#participating)
 - [Question types](#question-types)
 - [Quiz](#quiz)
@@ -251,6 +253,7 @@ You need the right to edit the presentation *and* to present it (owner, co-owner
 | `Q` | Open the Q&A panel |
 | `T` | Start / pause the voting timer |
 | `C` | Projector mode on / off (high contrast on the big screen) |
+| `J` | Show / hide the full-screen join QR code on the big screen |
 | `+` / `-` | Larger / smaller text on the big screen (80–160 %) |
 | `?` | Show all shortcuts |
 
@@ -309,11 +312,109 @@ sequenceDiagram
 
 *The phone remote: slide controls, speaker notes and Q&A moderation on the presenter's phone.*
 
+### Session code and QR-only joining
+
+Every presentation has a **session code**. By default it is random (`live.code_length` digits), but you can choose your own, such as `BIOLOGY7` or `2026`, so it is easy to say out loud and to print on a handout.
+
+* **Where:** **Change code** next to the code in the presenter console header, or **Joining → Change code** on the editor's **Settings** tab. Owners, co-owners, editors and presenter roles may change it; viewers and pure Q&A moderators may not.
+* **Rules:** 4–12 letters (A–Z) or digits. Codes are not case-sensitive (`biology7` is `BIOLOGY7`) and spaces and dashes are ignored. A few words that would be confusing (`ADMIN`, `LOGIN`, `JOIN`, `PLENUM`, …, plus anything an administrator adds in `live.reserved_codes`) and anything offensive are refused.
+* **Unique on the whole server:** if the code is taken you get "already in use" and a few free variations to pick with one click. **Generate random code** draws a new random code.
+* **During a live session:** people who already joined stay connected. The old code stops letting new people in at once and stays reserved for your presentation for `live.code_quarantine` (24 hours by default), so nobody else can take it and catch latecomers; people who joined before can still reconnect with it in that time.
+* Code changes are rate-limited and written to the audit log (`presentation.code_change`, with old and new code).
+
+**QR-only joining.** Tick **Join only via QR code or link** in **Settings → Joining** when the code must not be shared further (an exam, a closed workshop, a hybrid meeting where the code would leak into the chat). Then:
+
+* The big screen shows a large QR code and the short link (for example `live.example.org/q#k3m9…`) instead of the code. The link contains a long random token instead of the code; typing the code on the join page does not work (people see the same "no session with that code" as for any wrong code).
+* **New QR link** in the change-code dialog makes a new token: the old QR code and link stop working for anyone who has not joined yet. Tick **New QR link for every session** to get a new one automatically each time you start a new session (**Start new session** in the analytics).
+* Names, [exam mode](#exam-mode-participant-sign-in) and participant limits work as usual. The token never reaches server logs (it is after `#`) and the phone removes it from the address bar right away.
+
+**Show QR (`J`).** **Show QR** in the console header (or `J` in the console and on the big screen) puts a full-screen QR code over the big screen, so people at the back can scan it; press again to hide it. It works with codes too (it then shows the code's QR code and the code). On the **phone remote**, **Show QR** does the same, and **Show join QR here** shows the QR code on your phone, to walk it over to someone.
+
+---
+
+## Scheduled and recurring sessions
+
+A presentation, quiz or survey can open by itself at a set time, once or repeatedly. Press **Schedule** in the editor toolbar or on a presentation card on the dashboard (you need the right to present it).
+
+**When it starts.** Choose one of:
+
+* **At a date and time**, in a time zone you pick (the browser's zone is preselected). Times are local: a weekly 09:00 start stays at 09:00 across daylight saving changes.
+* **In a number of minutes** after you save. The start is fixed when you save; saving again later does not move it.
+* **Relative to another schedule:** a number of minutes after (or, with a negative number, before) *each* start of another presentation's schedule, for example a feedback survey 50 minutes after every lecture. The other schedule must itself start at a date and time (no chains).
+* **After another presentation ends:** a number of minutes after the next session of another presentation ends, once. Use it for "open the evaluation 5 minutes after the workshop".
+
+You can only choose presentations you may present yourself.
+
+**Repeating.** A start at a date and time (or in a number of minutes) can repeat every day, every week on chosen weekdays, or every month on the same day, with an interval ("every 2 weeks") and an end: never, after a number of times (up to 1000), or on a last date. A monthly start on the 31st skips months without one.
+
+**Answering window.** By default a session stays open until you stop it. Choose **Close after a duration** (1 minute to 7 days after each start) or, for a single start, **Close at a date and time**. At the end, answering closes and the session ends, as if you had pressed **End**.
+
+**What happens at the start.** Each start becomes a new session of the presentation (see [Analytics over time](#analytics-over-time)): earlier answers move to the history, as when you press **New session**, and the presentation goes back to its first slide.
+
+* A **self-paced** presentation (audience pace) opens at once: participants can answer until the window ends.
+* A **presenter-paced** presentation opens its waiting room and the owner gets an e-mail (when e-mail is configured), so it can be started from the presenter view. Tick **Start the first slide automatically** to show the first slide by itself instead.
+* A presentation in the trash or archived does not open; the start is recorded as *missed*.
+
+**Before the start**, participants who open the join link see the title, the start time and a countdown in the presentation's language, and cannot answer yet. Screen readers hear the countdown at a few points (a day, an hour, 30, 10, 5, 2 and 1 minutes, 30 and 10 seconds, and at the start), not every second. The same join code and link work for every start of a series: they always lead to the current or next one.
+
+**Upcoming starts.** The dialog lists the next starts (the latest past starts and the next ones) with their status: *Planned*, *Opening*, *Open*, *Closed*, *Skipped* or *Missed*. You can:
+
+* **Skip** a single planned start, and **Restore** it while it is still in the future;
+* **Pause** the whole schedule (nothing opens while it is paused; starts that pass meanwhile are handled like starts missed while the server was down, below) and **Resume** it;
+* download a calendar file (ICS) for one start or for the whole series;
+* open **Analyse** for a start that ran, which shows that session in the analytics page, compared with the one before.
+
+Editing a schedule replaces the planned starts; sessions that already ran are kept. **Remove schedule** stops all future starts. The dashboard lists the next starts under **Upcoming starts** and shows *Next start* on each card.
+
+**If the server was down.** A start missed by more than a few minutes (`scheduler.grace`) is recorded as *missed* by default. With **If the server was down at a start → open late**, the latest missed start still opens if its window has not ended. Administrators set the default (`scheduler.catch_up`, see [CONFIG.md](CONFIG.md#scheduler)).
+
+**Invitations and reminders.** Under **Invitations and reminders** you can add e-mail addresses (up to 100 at a time, 500 per schedule). Each new address gets an invitation with the next start and a calendar link, in your interface language; with **Reminder (minutes before)** set, everyone gets a reminder before each start. Every e-mail has an unsubscribe link; unsubscribing needs a click on a button on the page, so mail scanners that open links do not unsubscribe anyone. Nothing is sent when e-mail is not configured on the server, and the dialog says so.
+
+The addresses are stored with the schedule only, **separately from answers**: they are not participants, are not linked to anything a participant sends, and do not appear in results, exports or analytics. Participants still join anonymously with the code. Removing an address, unsubscribing, removing the schedule or deleting the presentation deletes it.
+
+**Analysing occurrences.** Every start is its own session, labelled with the date and time (and the schedule's **Session label**, if set). Results, reports, breakdowns and result sharing links can pick it like any session, and the trend view in analytics compares starts with each other.
+
+**Notes.**
+
+* Rehearsals are never scheduled: a rehearsal is always started by hand and does not affect the schedule.
+* A presentation linked to a course (LTI) can be scheduled; grades are sent to the learning platform when each start closes, as when you end a session.
+* A scheduled start takes over the presentation: if you are presenting it by hand at that moment, your session ends and the scheduled one starts. Pause the schedule or skip the start first if you need it.
+
+---
+
+## Rehearsal and demo mode
+
+Try a presentation before the real audience is there. **Rehearse** on the dashboard card, or in the editor header, starts a private copy of the presentation with a *simulated audience*. The presenter console opens (and the big screen too, unless you untick it), and the simulated participants join over the first seconds and answer like a room would.
+
+In the dialog you choose:
+
+| Setting | What it does |
+|---|---|
+| **Kind of run** | *Rehearsal* (practise on your own) or *Demo* (show the product to others). Both work the same; a demo is labelled **Demo** everywhere instead of **Rehearsal**. The choice only appears when your organisation allows demos. |
+| **Simulated participants** | 5 to 500 (default 30; the administrator can lower the maximum). |
+| **Audience skill** | Low, medium or high: how many quiz answers a typical participant gets right. Individual participants vary around it. |
+| **Let real phones join** | Gives the run its own 12-digit join code, so you can check the phone view with a real phone. Real joiners see a banner: *This is a rehearsal. Your answers are not kept.* Untick it for a run nobody else can join. |
+
+What the simulated audience does:
+
+* It answers **every interactive type** — multiple and image choice, word clouds, open text, scales, rankings, points, numbers, sliders, matrices, pins, forms, yes/no, NPS, fill in the blanks, categorise, and quizzes of every kind (including type-answer, order, number, matching and categorise) — with words and sentences in the presentation's language (English, Swedish, Norwegian, Danish or Finnish).
+* It asks Q&A questions (more on Q&A slides), upvotes them and sends reactions.
+* Timing looks real: people join over the first seconds, some answer quickly and some slowly, 5–20 % of them skip a question, and a few change their answer.
+* Runs are reproducible: the same presentation and seed give the same audience (the seed can be set through the [API](API.md#rehearsal-and-demo-runs)).
+
+The console works as usual — next and previous, results, lock, reveal, timers, Q&A moderation, projector mode — on the copy. A coloured **Rehearsal** (or **Demo**) bar sits under the header with the number of simulated participants who have joined, real phones, and the controls **Pause audience** / **Resume audience** and **Speed** (0.5× to 8×). The big screen shows a **Rehearsal** badge in the corner; the join bar is hidden if phones may not join.
+
+**End rehearsal** discards everything and shows a summary only to you: how long the run took, time per slide, the busiest slides, and how many answers, questions and reactions there were. The summary is not saved. A run you forget ends by itself after `rehearsal.max_duration` (4 hours by default).
+
+Nothing from a rehearsal or demo reaches results, exports (CSV, Excel, PDF, PowerPoint), analytics, insights, breakdowns, catalogue statistics, the usage dashboard, data-subject exports, webhooks, e-mails or LMS grade passback, and it does not count against quotas. The audit log records that the run started and ended (who, which presentation, mode, size and duration) — but nothing the audience did. A rehearsal can run at the same time as the real session of the same presentation.
+
+Who can use it: anyone who may present the presentation (owners, editors and people it is shared with as presenter). Viewers and Q&A moderators cannot. Only the person who started a run can see or drive it. An administrator can turn **demo** runs off for the organisation under **Admin → Usage → Rehearsal and demo mode**; rehearsals stay available. The server operator can turn the feature off entirely and set its limits in the [configuration](CONFIG.md#rehearsal).
+
 ---
 
 ## Participating
 
-1. Scan the QR code, or open the address and type the code. `123 456` and `123-456` both work.
+1. Scan the QR code, or open the address and type the code. `123 456` and `123-456` both work, and codes with letters are not case-sensitive (tap **Code has letters** on a phone to get the full keyboard). In [QR-only](#session-code-and-qr-only-joining) presentations only the QR code or its link works.
 2. Answer with one tap.
 3. You see **"Your answer is saved"** with a green tick, and then **"Waiting for the next question"**. You never see an empty screen.
 
@@ -382,7 +483,12 @@ Participant details:
 | **100 points** | Shares a budget of points between options with −/+ buttons or by typing; any total from 1 up to the budget is accepted | Options sorted by average points per person | 2–20 options, budget 10–1000 (default 100) |
 | **Number guess** | Types a number or uses a slider | Answers, mean, median, range and a histogram; after **Reveal answer**, the correct value with its bar highlighted | `min_value`/`max_value`/`step` (default 0–100, step 1), unit, optional `correct_value` (hidden until revealed; guesses close at the reveal) |
 | **Slider with target** | Drags a slider (or uses the arrow keys) between labelled ends and sends the value | Answers, mean and median over a histogram of the whole range with mean/median markers; after **Reveal answer**, the target, a band for the tolerance, the mean absolute error and the share of answers within the tolerance | `min_value`/`max_value`/`step`, unit, end labels, optional hidden `correct_value` (the target) and `tolerance` (default 5 % of the range); answers close at the reveal |
-| **2×2 matrix** | Places each item on a board (tap, drag, arrow keys, or a pair of sliders) | Average position of each item on the four quadrants | 1–20 items, axis labels, four quadrant labels |
+| **Two-axis positioning** | Places each item on a board (tap, drag, arrow keys, or a pair of 0–100 sliders per item) | The average position of each item with a cross for the middle half of the answers, optional individual dots, shaded quadrants with counts, and a data table | 1–20 items (text or pictures with alt text), a preset or custom axes, axis end labels, continuous or 2–11 steps, four quadrant labels (see [Exercises and positioning](#exercises-and-positioning)) |
+| **Quadrant brainstorming** | Picks one of four named areas and writes short notes | A 2×2 board of notes per area, with counts | SWOT, start/stop/continue, 4Ls or four custom areas; notes per person and length |
+| **Prediction → reveal → reflection** | Predicts an answer (an option or a number); after the reveal, writes a reflection | Predictions while open; after **Reveal the answer**, the actual answer against the predictions and the reflections | Options with the actual answer marked, or a number range with the actual value; an explanation |
+| **Before/after** | Answers the same question before and after (a scale, a choice or a confidence rating) | Before against after, and how many people moved up, stayed or moved down | Scale range and labels, options (optionally a correct one), or the confidence format |
+| **Best–worst** | Picks the most and least important item in each of a few rounds of 3–8 items | Items ranked by best − worst score | 3–20 items, items per round, rounds, the two labels |
+| **Pairwise comparison** | Picks the better of two items, pair after pair | A ranked list with win rates and Bradley–Terry strength | 3–20 items, number of rounds |
 | **Pin on image** | Taps a spot on the slide image (or a blank grid); arrow keys move a pin | Heat map and dots over the image | `max_pins` 1–10, the slide image |
 | **Form** | Fills in 1–30 fields: short/long text, number, e-mail, single/multiple choice, yes/no checkbox, date, rating 1–5; required fields are marked | Per field: bars for choices, yes/no and ratings, min/average/max for numbers, a scrollable list for text. E-mail addresses only appear in the export | Field label, kind, required, help text, options, limits |
 | **Yes/No** | Taps *Yes* or *No* (or *Don't know*, when offered) | Columns or bars like multiple choice | `dont_know`, editable labels (defaults in the presentation's language), skip logic on the answer |
@@ -395,6 +501,8 @@ Participant details:
 | **Content** | Reads (and sees the chart, if any) | Heading, text, image and an optional data chart | `data_chart` (see below) |
 
 Image choice and the slider are not quiz questions (the quiz already supports images on its options).
+
+Multiple choice, image choice, Yes/No and choice quizzes can also **ask how sure participants are** with the answer (see [Confidence with the answer](#confidence-with-the-answer)).
 
 <p>
 <img src="screenshots/usage/phone-image-choice.png" width="240" alt="An image-choice question on a phone: When should we hold the team day? with four picture buttons in a grid: a blossoming tree (Spring), a sailing boat (Summer), autumn trees (Autumn) and snowy hills (Winter).">
@@ -423,6 +531,82 @@ Word-cloud entries are normalised: case is lowered, punctuation is trimmed, and 
 **Shuffled options.** Turn on **Shuffle options for each participant** (`shuffle`) on multiple choice, image choice and choice quiz slides to show every participant the options in their own order. The order is fixed per participant and slide (it does not change on reload), the big screen keeps the order from the editor, and answers and results always use the original options, so exports and analytics are unaffected. Quiz options keep their colour and shape when shuffled.
 
 Yes/No and NPS answers can be changed until voting is locked, like multiple choice. Fill-in-the-blanks answers go through the profanity filter; with *Approve open answers* on, the blank clouds are kept off the big screen and phones and shown only to the presenter, on the results page and in the export.
+
+### Exercises and positioning
+
+These types are made for workshops, retrospectives, teaching and decision-making. They all work live and in self-paced surveys, export to Excel, CSV, PDF and PowerPoint, appear in analytics and the content catalogue, and survive the Markdown and CSV round trip.
+
+#### Two-axis positioning
+
+*Useful for:* prioritising ideas and backlog items, risk assessment, stakeholder mapping, Eisenhower-style triage, self-assessment of knowledge against confidence.
+
+Pick a **preset** (the axis names come in the presentation's language and stay editable) or **Custom**:
+
+| Preset | Horizontal axis | Vertical axis |
+|---|---|---|
+| `effort_impact` | Effort | Expected impact |
+| `likelihood_consequence` | Likelihood | Consequence |
+| `urgency_importance` | Urgency | Importance |
+| `interest_influence` | Interest | Influence |
+| `confidence_impact` | Confidence | Impact |
+| `readiness_criticality` | Readiness | Criticality |
+| `feasibility_desirability` | Feasibility | Desirability |
+| `knowledge_confidence` | Knowledge | Confidence |
+| `value_risk` | Business value | Implementation risk |
+| `detection_impact` | Detection capability | Potential impact |
+
+Each axis has **end labels** (*Low* / *High* by default with a preset). **Steps** makes the board discrete: with 5 steps an item snaps to 0, 25, 50, 75 or 100; with *Continuous* any whole value from 0 to 100 works. Items can be pictures (an alt text is required).
+
+On the phone, items are placed by tapping or dragging, with the arrow keys on a placed item (Shift for bigger moves), or with **Use sliders instead**: two 0–100 sliders per item, which screen readers announce with the value and the nearest end label. The big screen and results show the **mean** of each item with a cross over its **middle half** (the interquartile range), the four quadrants **shaded** with how many placements fell in each, a **Show each placement** toggle for the dots (the newest 2000), and a table with the same figures. Exports contain the means, the quartiles and the quadrant counts; analytics tracks the mean of each axis, and items can be broken down by a participant group. The middle line belongs to the right and upper quadrants.
+
+#### Quadrant brainstorming
+
+*Useful for:* SWOT analyses, retrospectives (start/stop/continue/more-less, the 4Ls: liked, learned, lacked, longed for), any brainstorm with four named areas.
+
+Choose a preset or name four areas yourself. Participants pick an area and write notes (default up to 5 notes of 140 characters each). The big screen shows a 2×2 board; with *Approve open answers* on, notes wait for approval like open text. The presenter moderates notes from the **Notes** tab (hide, show, approve). Exports list every note with its area.
+
+#### Prediction → reveal → reflection
+
+*Useful for:* activating prior knowledge, surfacing misconceptions, estimating before data is shown ("how many of our customers…?").
+
+1. **Predict** – participants choose an option or type a number. The actual answer is never sent to phones or the big screen before the reveal.
+2. **Reveal** – the presenter presses **Reveal the answer**. Predictions close; the big screen shows the distribution of predictions against the actual answer, how many were right (numbers: within the tolerance), and the explanation.
+3. **Reflect** – phones ask for a short reflection (default one, 280 characters). Reflections are moderated like open text and shown under the result.
+
+**Back to predicting** reopens predictions if you revealed too early.
+
+#### Before/after assessment
+
+*Useful for:* measuring learning or attitude change in a session, pre/post confidence, checking whether a discussion changed minds.
+
+Choose the format: a **scale** (0/1 to 2–10 with end labels), a **choice** (optionally with a correct option) or **confidence** (a 1–5 scale with confidence labels). The presenter collects the *before* answers, later presses **Ask again (after)** (**Back to “before”** undoes it), and participants answer again; each person's two answers are joined by their participant id. Results show before and after side by side and, per participant, how many moved up, stayed or moved down (for a choice with a correct answer: became right, unchanged, became wrong), the mean shift and a before → after table.
+
+**Small groups are protected:** per-person changes are only shown when at least *k* people answered both, where *k* is `privacy.breakdown_min_group_size` (default 5, never below 2); below that only the two separate distributions are shown, and cells of the before → after table under *k* are hidden.
+
+#### Best–worst choice
+
+*Useful for:* prioritising many items when everything feels important (MaxDiff), feature and value ranking, needs assessment.
+
+Each participant sees a few **rounds** of 3–8 items and marks the most and the least important item in each (the labels are editable). Every participant gets their own rounds; each item is shown about equally often. The score of an item is *(times best − times worst) / times shown*, from −100 to +100, and the results show a diverging bar per item.
+
+#### Pairwise comparison
+
+*Useful for:* ranking options by many small, easy decisions ("this or that"), comparing designs or priorities.
+
+Each participant compares a number of **rounds** of two items (up to 40, never the same pair twice). Pairs are balanced: items that have been shown least come first, and consecutive pairs avoid repeating an item. Results show each item's wins, comparisons, **win rate** and **strength**: a Bradley–Terry estimate of how likely an item is to be preferred, fitted over all comparisons (every item gets one virtual win and loss so that an item that never lost or never won still has a finite score), shown as a share of the total strength in percent. The list is sorted by strength.
+
+#### Confidence with the answer
+
+*Useful for:* spotting confident misunderstandings, formative assessment.
+
+Tick **Ask how sure participants are** on a quiz with options, multiple choice, image choice or Yes/No slide. Phones show an optional four-level rating (*Guessing*, *Unsure*, *Fairly sure*, *Certain*; 3 and 4 count as confident) above the options. Results show the average confidence per option and, when the slide has a correct answer, a 2×2 grid of confident/unsure against right/wrong. The confident wrong answers are highlighted.
+
+#### What the existing question types already cover
+
+* **Scored short answer** – the *Type the answer* quiz, with up to 20 accepted alternatives, accent and case folding and optional typo tolerance, plus the *Graded free text* quiz for manual scoring.
+* **Matching pairs** – the *Matching pairs* quiz; either side of a pair can now be a **picture** (with required alt text).
+* **Correct sequence** – the *Correct order* quiz, with partial credit.
+* **Categorisation** – the *Categorise* question and the *Sort into groups* quiz; items can be pictures.
 
 ### Video on slides
 
@@ -673,13 +857,47 @@ In YAML, give slides an `id` and refer to it:
 * **Paths and teams:** self-paced surveys with skip logic add a *Paths* sheet (the slide numbers each participant visited). Team play adds *Teams* (rank, members, total, average and score per team) and *Team members* (team and points per participant). Participants are pseudonyms here too.
 * **Export Excel (XLSX)** contains four sheets: Summary, Responses, Text answers and Q&A, plus one sheet per form slide and one sheet per content slide with a chart (`Chart 3` holds the data table of slide 3). The CSV export has the same sections. Participants appear only as pseudonyms such as `P-1a2b3c4d`.
 * **Erase results** permanently deletes all participant data of a presentation.
-* The presentation itself (not its results) can be downloaded from the editor's settings as YAML, JSON or [Markdown](#markdown), and imported again with **Import file**.
+* The presentation itself (not its results) can be downloaded from the editor's settings as YAML, JSON or [Markdown](#markdown), and imported again with **Import file**. **More formats** there gives the slides' content (titles, text, options with the correct answers, data charts and speaker notes) as PDF, PowerPoint, Word, RTF, SVG or JPG; these cannot be imported again.
 * Participant data is also deleted automatically after `privacy.retention_days` (default 180).
 * **Data retention** on the results page sets how long this presentation's results are kept: the organisation default, a number of days, or until the presentation is deleted. Your administrator decides whether you may change it and within which range (`compliance.retention`). A presentation under legal hold shows that nothing is deleted.
 
-![The results page Results: Spring planning day with 24 participants: buttons PDF report, PowerPoint, Markdown, Download CSV, Download Excel and Analytics over time; a Conversation to recap slides card; the bar chart of the first question; and the word cloud One word for this term with focus, growth, fika, balance and teamwork largest.](screenshots/usage/results.png)
+![The results page Results: Spring planning day with 24 participants: buttons PDF report, PowerPoint, Markdown, Download CSV, Download Excel, More formats and Analytics over time; a Conversation to recap slides card; the bar chart of the first question; and the word cloud One word for this term with focus, growth, fika, balance and teamwork largest.](screenshots/usage/results.png)
 
 *The results page with exports, a chart per question and the word cloud.*
+
+### Export formats
+
+Every download offers a document and a picture version next to its original formats, under **More formats**. All of them are drawn from the same report pages, so a chart, word cloud, quiz leaderboard or Q&A list looks the same in every format.
+
+| Format | What you get |
+|---|---|
+| **PDF** | A4 landscape pages: a title page, then a page per slide or table (long tables continue on the next page) |
+| **Word (DOCX)** | An editable A4 document: headings, tables and bullet lists; each chart and word cloud is a picture followed by its numbers as a table |
+| **Rich text (RTF)** | The same as Word, for any word processor |
+| **SVG** | One vector picture per slide or table page (16:9). Several pages download as a ZIP file named `01-first-slide.svg`, `02-…`; a single page downloads as the picture itself |
+| **JPG** | The same pictures as SVG, 1920 × 1080 pixels |
+
+Which formats each download has:
+
+| Download | Original formats | Added |
+|---|---|---|
+| Results page | PDF, PowerPoint, Markdown, CSV, Excel | Word, RTF, SVG, JPG |
+| Report builder (saved reports too) | PDF, PowerPoint, Markdown, CSV, Excel | Word, RTF, SVG, JPG |
+| Break down by…, session insights, analytics comparison | CSV, Excel | PDF, Word, RTF, SVG, JPG (the tables) |
+| Q&A follow-up list (moderator view) | CSV, Excel | PDF, Word, RTF, SVG, JPG |
+| Admin → Usage | CSV, Excel | PDF, Word, RTF, SVG, JPG |
+| Presentation (editor settings) | YAML, JSON, Markdown | PDF, PowerPoint, Word, RTF, SVG, JPG (the slides' content) |
+| Content catalogue items | YAML, JSON | PDF, Word, RTF, SVG, JPG (the items' slides) |
+| Participant: **Download my answers** | JSON | PDF, Word, RTF, SVG, JPG |
+
+Not offered, on purpose: **Your data** and the admin's **Export data** (a ZIP of machine-readable JSON, as data protection law asks for), the **signed audit export** (its signature covers the exact entries; a picture or document of it could not be verified), and the integration add-in packages (they are installed, not read).
+
+Good to know:
+
+* Documents and pictures follow the same rules as the PDF report: no participant identities, no hidden or pending answers, and small groups are merged.
+* Tables in documents show up to 2,000 rows and 12 columns per sheet; picture downloads stop after 60 pages. CSV and Excel always have everything.
+* Pictures use the Helvetica/Arial family (SVG falls back to Liberation Sans or DejaVu Sans); JPG uses the built-in Go fonts, so Nordic letters always render. Emoji show as boxes in JPG and as `?` in PDF.
+* A dark theme's charts keep their colours; Word and RTF text is printed dark on white.
 
 ### Break down by…
 
@@ -708,6 +926,37 @@ The **Report builder** on the results page puts together a report from the parts
 Reports contain only aggregates: no participant ids, pseudonyms, names or e-mail answers, and small groups are suppressed as above. Every report download is audited.
 
 **Accessibility of the PDF:** the PDF declares its language and title and, with data tables on, has every chart's figures as text. It is **not a tagged PDF**, so screen readers get no structure. Use Markdown, Excel or PowerPoint when you need fully accessible output.
+
+### Sharing results
+
+**Share results** on the results page creates a read-only link to the approved, aggregate results for people **without a Plenum account**, for example a board, a parents' newsletter or the participants afterwards. It is one of three different ways to show things to others:
+
+| | Who it is for | What they see | Account needed |
+|---|---|---|---|
+| **Result link** (this section) | Anyone you send the link to | Approved aggregates you choose, read-only, with a PDF download | No |
+| **Embed link** (presenter console) | A web page or meeting app that frames the live big screen | Exactly what the big screen shows, while you present | No |
+| **Sharing with colleagues** (Share dialog) | Named colleagues and groups | The presentation itself and all its results, with a role | Yes |
+
+Who can create links: the owner, co-owners, editors, analysts and administrators (everyone who may read the results and is not only a viewer). Viewers and moderators cannot create or see result links.
+
+When you create a link you choose:
+
+* **Label:** your own name for the link, shown in the list and as nothing else to recipients.
+* **Live** or **frozen snapshot.** A live link always shows the current approved aggregates (moderation you do later is reflected within a few seconds). A frozen snapshot is taken when you create the link and never changes.
+* **Sessions:** the latest session (the live results), stored sessions, or several (up to 10); each gets its own part.
+* **What to include:** charts of the questions, open text and word clouds (approved or visible entries only), Q&A (visible and answered questions only, with their published answers, never who asked), the **quiz leaderboard** (hidden, top places with nicknames or top places anonymised, 1–10 places; latest session only) and up to 10 **breakdowns**.
+* **Expiry:** never, or after 1, 7, 30, 90 or 365 days.
+* **Show the join code** (off by default) and, when your administrator has enabled embedding, **Allow embedding in other sites** (uses the same allowed sites as embed links).
+
+The link is shown **once** after you create it (Plenum stores only a fingerprint of it), so copy it then.
+
+**What recipients never see:** individual answers, participant ids, pseudonyms or nicknames (except on a leaderboard you chose to show with nicknames), pending, hidden or merged Q&A questions, private notes, assignees, labels, pending open text, form answers and pin positions, presentation controls, editor access, other sessions, and the join code unless you allowed it. Questions answered by fewer people than the small-group limit show "Hidden: fewer than N participants answered", as in reports.
+
+**Revoking and the list:** the results page lists every link with who created it, when, its expiry, when it was last viewed, its view count and its status. **Revoke** stops a link immediately. Recipients of a revoked, expired or erased link see a short explanation instead of results; a link also stops working when the person who created it loses access to the results, is disabled or is deleted. Revoked and expired links stay in the list for 90 days and are then deleted.
+
+**Erasure and retention:** a frozen snapshot is a copy of results, so it is **erased together with them**: when you erase the results, when an approved erasure runs, and when the retention period removes the answers it was built from (a legal hold on the presentation keeps it, like the answers). An erased link shows "These results were erased". Live links always show what is left.
+
+**The recipients' page** is read-only and accessible, follows the presentation's theme and language, can be printed, and has **Download PDF** (the same report builder, restricted to the parts you chose). It is not indexed by search engines and sends no referrer. Creating, revoking and the first view of a link are recorded in the audit log.
 
 ---
 
@@ -873,6 +1122,12 @@ The first non-empty row is a header that names the columns. Column names are cas
 | `dont_know` | `don't_know` | Yes/No: `yes` adds *Don't know* |
 | `tags` | `tag` | [Catalogue](#content-catalogue) import: tags separated by `\|`, `;` or `,` |
 | `difficulty` | `level` | Catalogue import: `1`–`5`, or *easy*, *medium*, *hard* (also in Swedish, Norwegian, Danish and Finnish) |
+| `preset` | | Positioning (`effort_impact`, …) or quadrant brainstorming (`swot`, `start_stop`, `four_ls`) preset |
+| `format` | | Prediction: `choice` or `number`; before/after: `scale`, `choice` or `confidence` |
+| `steps` | | Positioning: `0` (continuous) or 2–11 |
+| `x_label`, `y_label` | | Positioning axis names |
+| `rounds`, `set_size` | | Best–worst and pairwise rounds; best–worst items per round |
+| `confidence` | | `yes` asks for confidence on quiz and choice questions |
 | `topic` | `subject` | Catalogue import: the topic |
 | `objective` | `learning_objective`, `goal` | Catalogue import: the learning objective |
 
@@ -889,6 +1144,12 @@ The first non-empty row is a header that names the columns. Column names are cas
 * `matching_pairs` (`match`, `matching`, `pairs`): `options` are pairs written `Sweden = Stockholm` (or `->`, `→`).
 * `categorize_quiz` (`categorise_quiz`, `sort_quiz`): `options` are `Item = Group`, groups in `categories`.
 * `graded` (`graded_text`, `essay`): optional auto-accepted answers in `correct`.
+* `matrix` (`positioning`, `two_axis`, `2x2`): items in `options`; `preset`, `x_label`, `y_label`, `steps`.
+* `quadrant_notes` (`quadrants`, `swot`, `retro`, `quadrant_brainstorm`): a `preset` or four areas in `categories`.
+* `prediction` (`predict`): options with the actual answer in `correct`, or `format` `number` with `min`, `max` and the actual value in `correct`; the reveal text in `explanation`.
+* `before_after` (`pre_post`, `before/after`): `format`; scale range in `scale_min`/`scale_max`, or options.
+* `best_worst` (`maxdiff`): items in `options`, `set_size`, `rounds`.
+* `pairwise` (`this_or_that`, `pairwise_comparison`): items in `options`, `rounds`.
 
 Plenum accepts what spreadsheet programs write: comma, semicolon or tab as separator (detected from the header row), quoted fields with separators, quotes (`""`) and line breaks inside, a UTF-8 byte order mark, UTF-16 ("Unicode text") and Windows-1252 (Excel's "CSV (semicolon delimited)" on Nordic Windows). Decimal commas (`12,5`) work in number columns. An `.xlsx` file with the same columns in its first worksheet works too.
 
@@ -1095,7 +1356,7 @@ With fewer than 30 answers a *small sample* warning is shown. When fewer people 
 
 ### Import and export
 
-* **Export:** tick items on the Catalogue page and press **Export** (YAML, or JSON), or use the YAML link of one item. A catalogue file has `format: plenum-catalogue` and a list of items with their metadata and slides.
+* **Export:** tick items on the Catalogue page and press **Export** (YAML, or JSON), or use the YAML link of one item. **More formats** gives the items' slides as PDF, Word, RTF, SVG or JPG for reading or printing. A catalogue file has `format: plenum-catalogue` and a list of items with their metadata and slides.
 * **Import:** **Import** on the Catalogue page reads a catalogue file, or any presentation document (each slide becomes one item), or a CSV question file (the columns of [Importing questions](#csv-columns), plus `tags`, `difficulty`, `topic` and `objective`). Imported items are drafts in the scope you choose; you need the right to publish to that scope. Up to 500 items per file; rows that fail are listed and skipped.
 
 ```csv
@@ -1347,7 +1608,7 @@ With `lti.enabled: true`, **Admin → LMS (LTI)** connects Moodle, Canvas, Brigh
 
 Configured under `compliance` ([CONFIG.md](CONFIG.md#compliance)); see [SECURITY.md](SECURITY.md#compliance-gdpr-legal-hold-and-audit-integrity) for the guarantees.
 
-* **Your data:** **Account → Your data** downloads a ZIP with everything Plenum stores about your account: profile, sessions, presentations, sharing, folders, images and the audit entries about you, as JSON plus a readable summary. Administrators export any account with **Export data** in **Admin → Users**; that export is audited. Participants can tap **Download my answers** on the participant page to get what they answered, as long as the join code still works.
+* **Your data:** **Account → Your data** downloads a ZIP with everything Plenum stores about your account: profile, sessions, presentations, sharing, folders, images and the audit entries about you, as JSON plus a readable summary. Administrators export any account with **Export data** in **Admin → Users**; that export is audited. Participants can tap **Download my answers** on the participant page to get what they answered, as long as the join code still works; **More formats** next to it gives the same answers as a PDF, Word, RTF, SVG or JPG file.
 * **Legal holds (Admin → Legal holds):** place a hold on a presentation (by its ID, the last part of the editor address) or on an account, with a reason and a case reference. While the hold is active, nothing it covers can be deleted, erased or purged by retention, and attempts are refused. A hold on an account also covers that person's presentations. Release it with a reason; released holds stay listed.
 
   ![The Legal holds tab: a form to place a hold on a presentation or an account with its id, a reason and a case reference; below, an active hold on All-staff meeting, December with the reason Records request about the December staff meeting, case reference CASE-2026-041, the date and a Release button.](screenshots/usage/admin-legal-holds.png)

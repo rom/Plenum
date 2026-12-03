@@ -369,7 +369,7 @@ func TestCatalogue_RegressionMigrationMovesTemplates(t *testing.T) {
 	dsn := "file:" + filepath.Join(t.TempDir(), "m.db")
 	at := -1
 	for i, m := range old {
-		if &m[0] == &catalogueMigration[0] {
+		if len(m) > 0 && &m[0] == &catalogueMigration[0] {
 			at = i
 		}
 	}

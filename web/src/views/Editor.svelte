@@ -4,7 +4,7 @@
   import { flip } from 'svelte/animate';
   import { api, ApiError } from '../lib/api';
   import type { DataChart, Option, Presentation, Settings, Slide, SlideType } from '../lib/types';
-  import { convertSlide, duplicateSlide, hasOptionList, localID, move, newSlide, parseNumber, slideProblems, slideTypes, typeIcon, isInteractive } from '../lib/slides';
+  import { convertSlide, duplicateSlide, editsOptions, localID, move, newSlide, parseNumber, slideProblems, slideTypes, typeIcon, isInteractive } from '../lib/slides';
   import { sampleResults } from '../lib/sample';
   import { brandingVars, styleString } from '../lib/color';
   import { languageNames, supported } from '../lib/i18n';
@@ -27,12 +27,18 @@
   import ImageOptionsEditor from '../components/ImageOptionsEditor.svelte';
   import SliderEditor from '../components/SliderEditor.svelte';
   import QuestionEditor from '../components/QuestionEditor.svelte';
+  import ExerciseEditor from '../components/ExerciseEditor.svelte';
   import VideoEditor from '../components/VideoEditor.svelte';
   import ParticipantAccessEditor from '../components/ParticipantAccessEditor.svelte';
+  import JoinSettingsEditor from '../components/JoinSettingsEditor.svelte';
   import { isSelfPaced, pruneBranches } from '../lib/branching';
   import { fromLocalInput, toLocalInput } from '../lib/qa';
   import { aiStatus } from '../lib/ai';
   import Icon from '../components/Icon.svelte';
+  import RehearseDialog from '../components/RehearseDialog.svelte';
+  import ScheduleDialog from '../components/ScheduleDialog.svelte';
+  import MoreFormats from '../components/MoreFormats.svelte';
+  import { contentFormats, withFormat } from '../lib/exportformats';
   import ShareDialog from '../components/ShareDialog.svelte';
   import type { PresPermissions } from '../lib/types';
   import { untrack } from 'svelte';
@@ -557,9 +563,11 @@
   }
   function toggleCorrect(o: Option) {
     if (!slide) return;
-    slide.correct = [o.id];
+    // A before/after question may have no correct answer.
+    slide.correct = slide.type === 'before_after' && slide.correct?.includes(o.id) ? [] : [o.id];
     changed();
   }
+  const marksCorrect = (s: Slide) => (s.type === 'quiz' && !s.quiz_kind) || s.type === 'prediction' || s.type === 'before_after';
   function optKey(e: KeyboardEvent, i: number) {
     if (e.key === 'Enter') {
       e.preventDefault();
@@ -626,6 +634,11 @@
   const statusText = $derived(
     { saved: t('editor.saved'), saving: t('editor.saving'), dirty: t('editor.saving'), error: saveError || t('editor.saveError'), conflict: t('editor.conflict') }[status],
   );
+
+  // "Rehearse with simulated audience" (a private, unsaved run).
+  let rehearseOpen = $state(false);
+  // Timed and recurring starts.
+  let scheduleOpen = $state(false);
 </script>
 
 <svelte:window
@@ -671,8 +684,12 @@
       <a class="btn sm ghost" href="/api/v1/presentations/{pres.id}/document?format=yaml" download><Icon name="download" size={16} />YAML</a>
       <a class="btn sm" href="/results/{pres.id}" onclick={flush}><Icon name="bars" size={16} />{t('dash.results')}</a>
       {#if perms?.actions.share}<button class="btn sm" onclick={() => (shareOpen = true)}><Icon name="share" size={16} />{t('share.button')}</button>{/if}
+      {#if perms?.actions.present !== false}<button class="btn sm" onclick={() => { flush(); scheduleOpen = true; }}><Icon name="timer" size={16} />{t('schedule.button')}</button>{/if}
+      {#if perms?.actions.present !== false}<button class="btn sm" onclick={() => { flush(); rehearseOpen = true; }}><Icon name="users" size={16} />{t('rehearsal.short')}</button>{/if}
       {#if perms?.actions.present !== false}<a class="btn sm primary" href="/present/{pres.id}" onclick={flush}><Icon name="play" size={16} />{t('dash.present')}</a>{/if}
     </div>
+    {#if perms?.actions.present !== false}<RehearseDialog bind:open={rehearseOpen} id={pres.id} />{/if}
+    {#if perms?.actions.present !== false}<ScheduleDialog bind:open={scheduleOpen} id={pres.id} title={pres.title} />{/if}
     <ShareDialog bind:open={shareOpen} presentationId={pres.id} title={pres.title} />
     {#if catOpen}<CataloguePanel bind:open={catOpen} presentationId={pres.id} position={sel} oninsert={insertFromCatalogue} />{/if}
     {#if catSaveOpen}<SaveToCatalogueDialog bind:open={catSaveOpen} {pres} {sel} mode={catSaveMode} />{/if}
@@ -811,13 +828,13 @@
 
               {#key slide.id + ':' + restored}<QuestionEditor {slide} {changed} />{/key}
 
-              {#if hasOptionList(slide.type, slide.quiz_kind ?? '')}
+              {#if editsOptions(slide)}
                 <fieldset class="opts">
-                  <legend>{slide.type === 'scale' ? t('editor.statements') : slide.type === 'matrix' ? t('editor.items') : t('editor.options')}</legend>
+                  <legend>{slide.type === 'scale' ? t('editor.statements') : slide.type === 'matrix' || slide.type === 'best_worst' || slide.type === 'pairwise' ? t('editor.items') : t('editor.options')}</legend>
                   {#each slide.options ?? [] as o, i (o.id)}
                     <div class="opt" animate:flip={{ duration: 180 }}>
-                      {#if slide.type === 'quiz' && !slide.quiz_kind}
-                        <button class="correct" class:on={slide.correct?.includes(o.id)} aria-pressed={slide.correct?.includes(o.id)} aria-label={t('editor.markCorrect', { option: o.label })} title={t('editor.correct')} onclick={() => toggleCorrect(o)}><Icon name="check" size={16} /></button>
+                      {#if marksCorrect(slide)}
+                        <button class="correct" class:on={slide.correct?.includes(o.id)} aria-pressed={slide.correct?.includes(o.id)} aria-label={t(slide.type === 'prediction' ? 'editor.markActual' : 'editor.markCorrect', { option: o.label })} title={t(slide.type === 'prediction' ? 'editor.actual' : 'editor.correct')} onclick={() => toggleCorrect(o)}><Icon name="check" size={16} /></button>
                       {:else}
                         <span class="dot" style:background="var(--chart-{(i % 6) + 1})"></span>
                       {/if}
@@ -828,9 +845,10 @@
                       <button class="btn sm ghost icon" aria-label="{t('editor.remove')} {o.label}" onclick={() => removeOption(o)}><Icon name="x" size={16} /></button>
                     </div>
                   {/each}
-                  <button class="btn sm" onclick={addOption}><Icon name="plus" size={16} />{slide.type === 'scale' ? t('editor.addStatement') : t('editor.addOption')}</button>
+                  <button class="btn sm" disabled={(slide.type === 'best_worst' || slide.type === 'pairwise') && (slide.options?.length ?? 0) >= 20} onclick={addOption}><Icon name="plus" size={16} />{slide.type === 'scale' ? t('editor.addStatement') : t('editor.addOption')}</button>
                 </fieldset>
               {/if}
+              {#key slide.id + ':' + restored}<ExerciseEditor {slide} {changed} />{/key}
 
               {#if slide.type === 'image_choice'}
                 {#key slide.id + ':' + restored}<ImageOptionsEditor {slide} {changed} />{/key}
@@ -1064,6 +1082,7 @@
             </label>
             <label class="check"><input type="checkbox" checked={pres.settings.nicknames} onchange={(e) => setSetting('nicknames', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.nicknames')}</label>
             {#if pres.settings.teams?.enabled || pres.slides.some((x) => x.type === 'quiz')}<TeamsEditor settings={pres.settings} {changed} />{/if}
+            <JoinSettingsEditor settings={pres.settings} changed={() => changed('settings')} code={pres.code} presId={pres.id} canPresent={!!perms?.actions.present && !readonly} oncode={(c) => pres && (pres.code = c)} />
             <ParticipantAccessEditor settings={pres.settings} changed={() => changed('settings')} />
             <label class="field"><span>{t('editor.profanity')}</span>
               <select value={pres.settings.profanity || 'inherit'} onchange={(e) => setSetting('profanity', (e.currentTarget as HTMLSelectElement).value)}>
@@ -1080,6 +1099,7 @@
               <a class="btn sm" href="/api/v1/presentations/{pres.id}/document?format=json" download><Icon name="download" size={16} />{t('editor.exportJSON')}</a>
               <a class="btn sm" href="/api/v1/presentations/{pres.id}/document?format=yaml" download><Icon name="download" size={16} />{t('editor.exportYAML')}</a>
               <a class="btn sm" href="/api/v1/presentations/{pres.id}/document?format=md" download><Icon name="download" size={16} />{t('editor.exportMarkdown')}</a>
+              <MoreFormats small formats={contentFormats} href={(f) => withFormat(`/api/v1/presentations/${pres!.id}/document`, f)} />
             </div>
             <div class="row"><button class="btn sm" type="button" onclick={() => openCatalogueSave('template')}><Icon name="folder" size={16} />{t('catalogue.saveTemplate')}</button></div>
           {/if}

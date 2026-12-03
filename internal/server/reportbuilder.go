@@ -43,7 +43,7 @@ const (
 // Report sections.
 var reportSections = []string{"summary", "questions", "breakdowns", "quiz", "qa", "themes", "insights", "ai"}
 
-var reportBuildFormats = map[string]bool{"pdf": true, "pptx": true, "md": true, "xlsx": true, "csv": true}
+var reportBuildFormats = map[string]bool{"pdf": true, "pptx": true, "md": true, "xlsx": true, "csv": true, "docx": true, "rtf": true, "svg": true, "jpg": true}
 
 // reportSpec is a report definition.
 type reportSpec struct {
@@ -308,40 +308,34 @@ func (s *Server) buildReport(w http.ResponseWriter, r *http.Request, p *model.Pr
 	}
 	rp := &reportParts{p: p, sess: sess, byID: byID, ix: ix, res: res, spec: sp, lang: p.Settings.Language,
 		bx: analytics.NewIndex(p, ix.Sessions, res, s.breakdownMin(p))}
-	var buf bytes.Buffer
-	ctype := reportTypes[sp.Format]
+	base := safeFilename(p.Title) + "-report-" + s.now().UTC().Format("20060102")
+	var out *export.Rendered
 	switch sp.Format {
 	case "xlsx", "csv":
+		var buf bytes.Buffer
 		sheets := s.reportSheets(r, rp)
+		out = &export.Rendered{Format: sp.Format, Ext: sp.Format}
 		if sp.Format == "csv" {
 			err = export.WriteCSV(&buf, sheets)
-			ctype = "text/csv; charset=utf-8"
+			out.MIME = "text/csv; charset=utf-8"
 		} else {
 			err = export.WriteXLSX(&buf, sheets)
-			ctype = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+			out.MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 		}
+		if err != nil {
+			s.fail(w, r, err)
+			return
+		}
+		out.Data = buf.Bytes()
 	default:
-		rep := s.reportDocument(r, rp)
-		switch sp.Format {
-		case "pdf":
-			err = export.WritePDF(&buf, rep)
-		case "pptx":
-			err = export.WritePPTX(&buf, rep)
-		default:
-			err = export.WriteMarkdown(&buf, rep)
+		var ok bool
+		if out, ok = s.renderDocument(w, r, s.reportDocument(r, rp), sp.Format); !ok {
+			return
 		}
 	}
-	if err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	name := safeFilename(p.Title) + "-report-" + s.now().UTC().Format("20060102") + "." + sp.Format
-	w.Header().Set("Content-Type", ctype)
-	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
-	w.Header().Set("Cache-Control", "no-store")
 	s.audit(r.Context(), r, "", "results.export", "presentation", p.ID, "success", map[string]any{"format": sp.Format,
 		"kind": "report", "sections": sp.Sections, "sessions": len(sp.Sessions), "breakdowns": len(sp.Breakdowns), "report": saved})
-	_, _ = w.Write(buf.Bytes())
+	sendRendered(w, out, base)
 }
 
 // sessionTitle labels a spec session in headings.

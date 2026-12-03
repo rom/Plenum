@@ -67,13 +67,13 @@ func TestBuild_InteractiveTypes(t *testing.T) {
 		return b.String()
 	}
 	sum, resp, form := join(sheets[0]), join(sheets[1]), join(sheets[4])
-	for _, want := range []string{"1|points|Spend|Alpha|1|70|", "2|number|Guess|Mean|1|41.5 kg|", "Correct ✓||42 kg", "3|matrix|Place|Alpha|1|x 2, y 9.5|",
+	for _, want := range []string{"1|points|Spend|Alpha|1|70|", "2|number|Guess|Mean|1|41.5 kg|", "Correct ✓||42 kg", "3|matrix|Place|Alpha|1|x 20, y 95|",
 		"4|pin|Where||1||", "5|form|Sign up|Team: Alpha|1||100", "Age|1|30|", "Name|1||"} {
 		if !strings.Contains(sum, want) {
 			t.Errorf("summary missing %q:\n%s", want, sum)
 		}
 	}
-	for _, want := range []string{"Alpha: 70; Beta: 30", "41.5 kg", "Alpha: (2, 9.5)", "(0.25, 0.5)", "Team: Beta; Alpha", "Agree: no", "Age: 30"} {
+	for _, want := range []string{"Alpha: 70; Beta: 30", "41.5 kg", "Alpha: (20, 95)", "(0.25, 0.5)", "Team: Beta; Alpha", "Agree: no", "Age: 30"} {
 		if !strings.Contains(resp, want) {
 			t.Errorf("responses missing %q:\n%s", want, resp)
 		}

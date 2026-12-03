@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { QuestionView, QuizView, Results, Settings, Slide, TimerView, VideoView } from '../lib/types';
+  import type { JoinView, QuestionView, QuizView, Results, Settings, Slide, TimerView, VideoView } from '../lib/types';
   import { app } from '../state/app.svelte';
   import VideoPlayer from './VideoPlayer.svelte';
   import { brandingVars, styleString } from '../lib/color';
@@ -8,6 +8,8 @@
   import { decorationOf, loadThemes } from '../state/themes.svelte';
   import ResultsView from './ResultsView.svelte';
   import JoinBar from './JoinBar.svelte';
+  import JoinQRImage from './JoinQRImage.svelte';
+  import { displayHost, displayURL, formatCode } from '../lib/code';
   import Countdown from './Countdown.svelte';
   import QAList from './QAList.svelte';
   import Reactions from './Reactions.svelte';
@@ -34,6 +36,8 @@
     onword,
     timer,
     video,
+    join,
+    showQR = false,
   }: {
     slide: Slide | undefined;
     settings: Settings;
@@ -53,6 +57,8 @@
     onword?: (w: string) => void;
     timer?: TimerView;
     video?: VideoView;
+    join?: JoinView;
+    showQR?: boolean;
   } = $props();
 
   loadThemes();
@@ -60,6 +66,7 @@
   const vars = $derived(styleString({ ...brandingVars(settings.primary_color, settings.accent_color), ...(settings.background ? { 'background-image': `url("${settings.background}")` } : {}) }));
   const layout = $derived(settings.layout || 'classic');
   const showResults = $derived(!!slide && (slide.type === 'leaderboard' || (resultsVisible && isInteractive(slide.type))));
+  const qrOnly = $derived(!!join?.qr_only && !!join.url);
   const visibleQs = $derived(questions.filter((q) => q.status === 'visible' || q.status === 'answered'));
 </script>
 
@@ -78,7 +85,7 @@
   lang={lang}
 >
   {#if settings.show_join_bar !== false && code && layout !== 'minimal'}
-    <JoinBar {code} {publicURL} qr={!preview} compact={preview} />
+    <JoinBar {code} {publicURL} qr={!preview} compact={preview} {join} />
   {/if}
   {#if settings.logo}<img class="logo" src={settings.logo} alt="" />{/if}
 
@@ -87,6 +94,9 @@
       <div class="hero">
         <h1 class="title">{title}</h1>
         <p class="sub">{t('screen.startingSoon')}</p>
+        {#if qrOnly && !preview && !showQR}
+          <div class="hero-qr"><JoinQRImage url={join!.url!} size={320} /></div>
+        {/if}
       </div>
     {:else if !slide}
       <div class="hero"><h1 class="title">{t('screen.ended')}</h1></div>
@@ -157,6 +167,20 @@
     {/if}
   </div>
   {#if !preview}<Reactions counts={reactions} />{/if}
+  {#if showQR && (qrOnly || code)}
+    <section class="qr-overlay" aria-labelledby="qr-overlay-title">
+      <div class="qr-card">
+        <h2 id="qr-overlay-title" class="qr-title">{qrOnly ? t('joincode.scan') : t('screen.joinAt') + ' ' + displayHost(publicURL)}</h2>
+        {#if qrOnly}
+          <JoinQRImage url={join!.url!} size={640} cls="qr-big" />
+          <p class="qr-link"><span>{t('joincode.orOpen')}</span> <strong>{displayURL(join!.url!)}</strong></p>
+        {:else}
+          <img class="qr-big" src="/api/v1/qr/{code}" alt="QR {formatCode(code)}" width="640" height="640" />
+          <p class="qr-link"><span>{t('screen.useCode')}</span> <strong class="qr-code">{formatCode(code)}</strong></p>
+        {/if}
+      </div>
+    </section>
+  {/if}
 </div>
 
 <style>
@@ -204,6 +228,15 @@
   .hidden-res p { font-size: clamp(11px, 2.2cqw, 44px); color: var(--muted); margin: 0; font-weight: 650; }
   .bubble { display: flex; align-items: center; gap: 1cqw; padding: 2cqh 3cqw; border-radius: 999px; background: var(--primary); color: var(--on-primary); box-shadow: var(--shadow-lg); animation: pop 0.5s var(--ease); }
   .count { font-size: clamp(16px, 6cqw, 120px); font-weight: 900; font-variant-numeric: tabular-nums; }
+  .hero-qr { display: flex; justify-content: center; }
+  .hero-qr :global(.joinqr) { width: min(40cqh, 30cqw); }
+  .qr-overlay { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; background: rgb(0 0 0 / 0.72); }
+  .qr-card { background: #fff; color: #111; border-radius: var(--radius); padding: 3cqh 3cqw; display: grid; justify-items: center; gap: 2cqh; max-height: 96cqh; box-shadow: var(--shadow-lg); }
+  .qr-title { margin: 0; font-size: clamp(14px, 3.4cqw, 72px); font-weight: 820; text-align: center; color: #111; }
+  .qr-card :global(.qr-big) { width: min(66cqh, 60cqw); height: auto; aspect-ratio: 1; padding: 0; }
+  .qr-link { margin: 0; font-size: clamp(12px, 2.4cqw, 52px); text-align: center; overflow-wrap: anywhere; color: #111; }
+  .qr-link strong { font-family: var(--font-mono); }
+  .qr-code { letter-spacing: 0.06em; }
   .layout-focus .head { justify-content: center; text-align: center; }
   .layout-focus .title { font-size: clamp(16px, 5.6cqw, 120px); }
   .layout-minimal .body { margin: 4cqh 5cqw; }

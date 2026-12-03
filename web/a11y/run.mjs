@@ -222,6 +222,23 @@ function deck(image, video) {
         options: [{ label: 'Cat', match: 'm' }, { label: 'Owl', match: 'b' }],
       },
       { type: 'quiz', quiz_kind: 'graded', title: 'Explain photosynthesis', accepted: ['light to sugar'], explanation: 'Plants turn light into sugar.' },
+      {
+        type: 'quiz', quiz_kind: 'match', title: 'Match the pictures',
+        options: [{ label: 'Square', match_image: image, match_alt: 'A grey square' }, { label: 'Word', match: 'Text' }],
+      },
+      // Exercise types and two-axis positioning.
+      {
+        type: 'matrix', title: 'Prioritise the work', preset: 'effort_impact', steps: 5,
+        x_label: 'Effort', y_label: 'Impact', x_min_label: 'Low', x_max_label: 'High', y_min_label: 'Low', y_max_label: 'High',
+        options: [{ id: 'm0', label: 'Website' }, { id: 'm1', label: '', image, alt: 'A grey square' }],
+      },
+      { type: 'quadrant_notes', title: 'Our SWOT', preset: 'swot' },
+      { type: 'prediction', title: 'How many people came?', options: opt('About 10', 'About 50', 'About 100'), correct: ['o1'], explanation: 'Fifty-two came.' },
+      { type: 'prediction', title: 'Guess the share in %', format: 'number', min_value: 0, max_value: 100, correct_value: 42 },
+      { type: 'before_after', title: 'How confident are you with fractions?', format: 'confidence' },
+      { type: 'best_worst', title: 'Most and least important', options: opt('Price', 'Speed', 'Support', 'Design'), set_size: 3, rounds: 2 },
+      { type: 'pairwise', title: 'Which matters more?', options: opt('Price', 'Speed', 'Support'), rounds: 3 },
+      { type: 'quiz', title: 'Capital of Denmark?', options: opt('Aarhus', 'Copenhagen'), correct: ['o1'], confidence: true },
       { type: 'leaderboard', title: '' },
       { type: 'qa', title: 'Questions' },
     ],
@@ -310,6 +327,8 @@ async function main() {
         'Which day suits you?', 'Sign up', 'What is 2 + 2?', 'Which picture do you like?', 'How warm is it?', 'Watch this',
         'Coffee break now?', 'Would you recommend us?', 'Complete the sentence', 'Sort the food', 'Vertical words', 'The sun is a star.',
         'Capital of Norway?', 'Order the numbers', 'How many legs has a spider?', 'Match the capitals', 'Mammal or bird?', 'Explain photosynthesis',
+        'Match the pictures', 'Prioritise the work', 'Our SWOT', 'How many people came?', 'Guess the share in %', 'How confident are you with fractions?',
+        'Most and least important', 'Which matters more?', 'Capital of Denmark?',
       ]) {
         const item = page.getByText(label, { exact: true }).first();
         if (await item.count()) {
@@ -399,6 +418,27 @@ async function main() {
       await check(page, 'presenter: embed link dialog');
       await page.locator('dialog[open] button[aria-label="Close"]').first().click();
       await page.waitForSelector('dialog[open]', { state: 'detached' });
+      // Session code: the change-code dialog (with a validation error) and
+      // the big-screen join QR, in the console preview and on the screen.
+      await page.locator('header button', { hasText: 'Change code' }).click();
+      await page.waitForSelector('dialog[open] input.codein');
+      await check(page, 'presenter: change code dialog');
+      await page.fill('dialog[open] input.codein', 'A1');
+      await page.locator('dialog[open] button[type=submit]').click();
+      await page.waitForSelector('dialog[open] #jc-err');
+      await check(page, 'presenter: change code dialog (error)');
+      await page.locator('dialog[open] button[aria-label="Close"]').first().click();
+      await page.waitForSelector('dialog[open]', { state: 'detached' });
+      await page.locator('header button', { hasText: 'Show QR' }).click();
+      await page.waitForSelector('.stage-box .qr-overlay');
+      await check(page, 'presenter: join QR shown', { settle: 600 });
+      const qrScreen = await op.newPage();
+      await qrScreen.goto(srv.url + '/screen/' + pres.id);
+      await qrScreen.waitForSelector('.qr-overlay img');
+      await check(qrScreen, 'screen: join QR overlay', { settle: 600 });
+      await qrScreen.close();
+      await page.locator('header button', { hasText: 'Show QR' }).click();
+      await page.waitForSelector('.stage-box .qr-overlay', { state: 'detached' });
       const embed = await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/embed`, {});
       const framed = await op.newPage();
       await framed.goto(embed.url);
@@ -457,7 +497,56 @@ async function main() {
             await eachGroup(() => 0);
             await submit();
           },
-          'quiz:': async () => phone.locator('main button.choice').nth(1).click(),
+          'quiz:': async () => {
+            const conf = phone.locator('main .conf input[type=radio]');
+            if (await conf.count()) {
+              await conf.nth(2).check();
+              await check(phone, 'participant: quiz with confidence (rated)');
+            }
+            await phone.locator('main button.choice').nth(1).click();
+          },
+          matrix: async () => {
+            await phone.locator('main .matrix summary').click();
+            const sliders = phone.locator('main .matrix details input[type=range]');
+            await sliders.first().focus();
+            await phone.keyboard.press('ArrowRight');
+            await sliders.nth(1).focus();
+            await phone.keyboard.press('ArrowRight');
+            await check(phone, `participant: matrix — sliders open (${s.title})`);
+            await phone.locator('main .matrix button.primary').click();
+          },
+          quadrant_notes: async () => {
+            await phone.locator('main .areas label').first().click();
+            await phone.locator('main textarea').fill('Friendly team');
+            await phone.locator('main button[type=submit]').click();
+          },
+          prediction: async () => {
+            if (s.format === 'number') {
+              await phone.locator('main input.big-input').fill('35');
+              await phone.locator('main button[type=submit]').first().click();
+            } else {
+              await phone.locator('main button.choice').first().click();
+            }
+          },
+          before_after: async () => phone.locator('main button.val').nth(1).click(),
+          best_worst: async () => {
+            for (let r = 0; r < 2; r++) {
+              await phone.locator('main button.mark.best').first().click();
+              await phone.locator('main button.mark.worst').last().click();
+              if (r === 0) {
+                await check(phone, 'participant: best_worst (round picked)');
+                await phone.locator('main .bw .row button.primary').click();
+              }
+            }
+            await phone.locator('main .bw .row button.primary').click();
+          },
+          pairwise: async () => {
+            for (let r = 0; r < 3; r++) {
+              await phone.locator('main button.side').first().click();
+              await phone.waitForTimeout(350);
+            }
+            await phone.locator('main .pw button.primary').click();
+          },
           'quiz:true_false': async () => phone.locator('main button.choice').first().click(),
           'quiz:type_answer': async () => {
             await phone.locator('#ans').fill('Olso');
@@ -519,8 +608,34 @@ async function main() {
             await item.locator('button.primary').click();
           }
         }
-        if (s.type === 'quiz') {
-          await check(screen, `screen: ${kind}`);
+        if (s.type === 'prediction') {
+          await check(screen, `screen: prediction (${s.format || 'choice'}) predicting`);
+          await check(page, `presenter: prediction (${s.format || 'choice'})`);
+          await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'reveal' });
+          await phone.waitForTimeout(1200);
+          await check(phone, `participant: prediction (${s.format || 'choice'}) revealed, reflect`);
+          await check(screen, `screen: prediction (${s.format || 'choice'}) revealed`);
+          try {
+            await phone.locator('main textarea').fill('I guessed too low.');
+            await phone.locator('main button[type=submit]').click();
+            await check(phone, 'participant: prediction reflection sent', { settle: 1200 });
+          } catch (e) {
+            console.log(`   could not reflect: ${e.message.split('\n')[0]}`);
+          }
+        } else if (s.type === 'before_after') {
+          await check(screen, 'screen: before_after (before)');
+          await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'phase', status: 'after' });
+          await phone.waitForTimeout(1200);
+          await check(phone, 'participant: before_after (after phase)');
+          await phone.locator('main button.val').nth(3).click().catch(() => {});
+          await check(phone, 'participant: before_after (after answered)', { settle: 1200 });
+          await check(screen, 'screen: before_after (after)');
+          await check(page, 'presenter: before_after (after)');
+        } else if (['matrix', 'quadrant_notes', 'best_worst', 'pairwise'].includes(s.type)) {
+          await check(screen, `screen: ${s.type}`);
+          await check(page, `presenter: ${s.type}`);
+        } else if (s.type === 'quiz') {
+          await check(screen, `screen: ${kind}${s.confidence ? ' (confidence)' : ''}`);
           // After the reveal: correct answers, the explanation and the verdict.
           await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'reveal' });
           await phone.waitForTimeout(2600);
@@ -594,6 +709,11 @@ async function main() {
       await remote.locator('button', { hasText: 'Ask follow-up' }).click();
       await remote.waitForSelector('dialog[open] form.fu');
       await check(remote, 'phone remote: ask follow-up dialog');
+      await remote.locator('dialog[open] button[aria-label="Close"]').first().click();
+      await remote.waitForSelector('dialog[open]', { state: 'detached' });
+      await remote.locator('button', { hasText: 'Show join QR here' }).click();
+      await remote.waitForSelector('#phone-qr img');
+      await check(remote, 'phone remote: join QR on the phone');
       await remote.close();
 
       // Q&A moderation: a label, an assignment, a public answer and a private
@@ -626,6 +746,9 @@ async function main() {
       }
       await page.getByRole('tab', { name: /Follow-up list/ }).click();
       await check(page, 'moderator view: follow-up list', { settle: 500 });
+      await page.locator('.more-formats > summary').first().click();
+      await check(page, 'moderator view: follow-up export formats', { settle: 300 });
+      await page.locator('.more-formats > summary').first().click();
       await page.getByRole('tab', { name: /Labels/ }).click();
       await check(page, 'moderator view: labels', { settle: 500 });
       await page.goto(srv.url + '/speaker/' + pres.id);
@@ -697,20 +820,177 @@ async function main() {
       await check(page, 'presenter: breakdown on big screen', { settle: 400 });
       await page.locator('.bd.compact').getByRole('button', { name: 'Hide from big screen' }).click();
 
+      // Rehearsal mode: the start dialog, the console with its banner and
+      // audience controls, the big screen and a real phone (both with the
+      // banner), and the summary after "End rehearsal".
+      await page.goto(srv.url + '/dashboard');
+      await page.getByRole('button', { name: /^Rehearse/ }).first().click();
+      await page.waitForSelector('dialog[open] input[type=number]');
+      await check(page, 'rehearsal: start dialog', { settle: 400 });
+      await page.locator('dialog[open]').getByRole('checkbox', { name: 'Open the big screen too' }).uncheck();
+      await page.locator('dialog[open] input[type=number]').fill('40');
+      await page.locator('dialog[open]').getByRole('button', { name: 'Start' }).click();
+      await page.waitForURL(/\/rehearse\//);
+      await page.waitForSelector('.rbar');
+      const rid = decodeURIComponent(new URL(page.url()).pathname.split('/')[2]);
+      const runBase = '/api/v1/rehearsals/' + encodeURIComponent(rid);
+      const runDeck = await api(op, srv.url, 'GET', `/api/v1/presentations/${pres.id}`);
+      const runQuiz = runDeck.slides.findIndex((x) => x.type === 'multiple_choice' && !x.multi_select);
+      await api(op, srv.url, 'POST', runBase + '/live', { action: 'goto', index: runQuiz });
+      await api(op, srv.url, 'POST', runBase + '/live', { action: 'show_results' });
+      await check(page, 'rehearsal: presenter console', { settle: 2500 });
+      const run = (await api(op, srv.url, 'GET', '/api/v1/rehearsals')).find((r) => r.id === rid);
+      const runScreen = await op.newPage();
+      await runScreen.goto(srv.url + '/rehearse/' + encodeURIComponent(rid) + '/screen');
+      await runScreen.waitForSelector('.rb.screen');
+      await check(runScreen, 'rehearsal: big screen', { settle: 800 });
+      await runScreen.close();
+      const runCtx = await browser.newContext({ ...ctxOpts, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+      const runPhone = await runCtx.newPage();
+      await runPhone.goto(srv.url + '/j/' + run.code);
+      await runPhone.waitForSelector('.rb.phone');
+      const runNick = runPhone.locator('[role=dialog][aria-modal=true]');
+      if (await runNick.count()) {
+        await runNick.locator('input').first().fill('Grace');
+        await runNick.locator('button.primary').first().click();
+        await runPhone.waitForSelector('[role=dialog][aria-modal=true]', { state: 'detached' }).catch(() => {});
+      }
+      await check(runPhone, 'rehearsal: participant banner', { settle: 800 });
+      await runCtx.close();
+      await page.getByRole('button', { name: 'Pause audience' }).click();
+      await page.waitForSelector('button:has-text("Resume audience")');
+      await check(page, 'rehearsal: audience paused', { settle: 400 });
+      await page.getByRole('button', { name: 'End rehearsal' }).click();
+      await page.waitForSelector('dialog[open] #ask-title');
+      await check(page, 'rehearsal: end confirmation', { settle: 300 });
+      await page.locator('dialog[open]:has(#ask-title)').getByRole('button', { name: 'End rehearsal' }).click();
+      await page.waitForSelector('dialog[open] table');
+      if (native.length) throw new Error('browser dialog shown: ' + native.join(' | '));
+      await check(page, 'rehearsal: summary', { settle: 400 });
+      await page.locator('dialog[open]').getByRole('button', { name: 'Done' }).click();
+      await page.waitForURL(/\/dashboard/);
+
       await page.goto(srv.url + '/results/' + pres.id);
       await page.waitForSelector('main');
       await page.waitForSelector('.bd select');
       await page.locator('.bd select').nth(1).selectOption({ label: coffeeLabel });
       await page.waitForSelector('.bd figure svg');
       await check(page, 'results', { settle: 1000 });
+      // "More formats" (Word, RTF, SVG, JPG) next to the downloads.
+      await page.locator('.head .more-formats > summary').click();
+      await page.waitForSelector('.head .more-formats[open] .menu a');
+      await check(page, 'results: more export formats', { settle: 300 });
+      await page.locator('.head .more-formats > summary').click();
       await page.locator('.bd').getByRole('radio', { name: 'Column %' }).check();
       await page.locator('.rb').getByRole('checkbox', { name: 'Breakdowns' }).check();
       await page.waitForSelector('.rb .pairs select');
       await check(page, 'results: breakdown (column %) and report builder', { settle: 400 });
+      await page.locator('.rb .controls select').selectOption('jpg');
+      await page.waitForSelector('#report-images-hint');
+      await check(page, 'results: report builder with picture format', { settle: 300 });
       await page.getByRole('button', { name: /Summarise answers/ }).click();
       await page.getByRole('button', { name: /Suggest follow-up questions/ }).click();
       await page.waitForSelector('.ai .result');
       await check(page, 'results (AI panel, fallback)', { settle: 1500 });
+      // Result sharing links: the list and the create dialog on the results
+      // page, and the recipients' page (live, frozen, revoked, expired,
+      // invalid), in all five languages.
+      const rlBase = `/api/v1/presentations/${pres.id}/result-links`;
+      const rlLive = await api(op, srv.url, 'POST', rlBase, {
+        label: 'Board summary', mode: 'live', expires_in_days: 30, sessions: ['latest'],
+        questions: true, open_text: true, qa: true, leaderboard: 'anonymous', leaderboard_size: 3, show_code: true,
+      });
+      const rlFrozen = await api(op, srv.url, 'POST', rlBase, { label: 'Frozen copy', mode: 'frozen', sessions: ['latest'], questions: true });
+      const rlGone = await api(op, srv.url, 'POST', rlBase, { label: 'Withdrawn', mode: 'live', sessions: ['latest'], questions: true });
+      await api(op, srv.url, 'DELETE', `${rlBase}/${rlGone.link.id}`);
+      for (const lng of ['en', 'sv', 'nb', 'da', 'fi']) {
+        await page.evaluate((l) => localStorage.setItem('plenum:lang', l), lng);
+        await page.goto(srv.url + '/results/' + pres.id);
+        await page.waitForSelector('.rs table');
+        await check(page, `results: result links list (${lng})`, { settle: 800 });
+        await page.locator('.rs .top .btn').click();
+        await page.waitForSelector('#rs-label');
+        await page.waitForSelector('dialog[open] fieldset input[type=checkbox]');
+        await check(page, `results: create result link dialog (${lng})`, { settle: 500 });
+        if (lng === 'en') {
+          await page.fill('#rs-label', 'From the dialog');
+          await page.locator('dialog[open] input[name=rs-lb][value=top]').check();
+          await page.locator('dialog[open] button[type=submit]').click();
+          await page.waitForSelector('#rs-url');
+          await check(page, 'results: result link created (en)', { settle: 400 });
+        }
+        await page.keyboard.press('Escape');
+        await page.waitForSelector('dialog[open]', { state: 'detached' }).catch(() => {});
+        // The recipients' page follows the presentation's language, so each
+        // language gets a small presentation of its own with answers.
+        const lp = await api(op, srv.url, 'POST', '/api/v1/presentations/import', {
+          title: `Shared results (${lng})`,
+          settings: { language: lng, qa_enabled: true },
+          slides: [
+            { type: 'multiple_choice', title: 'Which day suits you?', options: [{ id: 'o0', label: 'Monday' }, { id: 'o1', label: 'Friday' }] },
+            { type: 'word_cloud', title: 'One word about autumn' },
+            { type: 'quiz', title: 'What is 2 + 2?', options: [{ id: 'o0', label: '3' }, { id: 'o1', label: '4' }], correct: ['o1'] },
+          ],
+        });
+        await api(op, srv.url, 'POST', `/api/v1/presentations/${lp.id}/live`, { action: 'start' });
+        Object.assign(lp, await api(op, srv.url, 'GET', `/api/v1/presentations/${lp.id}`));
+        const lpCrowd = [];
+        for (let i = 0; i < 6; i++) {
+          const j = await fetch(srv.url + '/api/v1/join', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: lp.code }) }).then((r) => r.json());
+          lpCrowd.push(j.token);
+        }
+        const lpAnswers = [(i) => ({ choices: [i % 3 ? 'o0' : 'o1'] }), (i) => ({ words: [['leaves', 'rain', 'leaves'][i % 3]] }), (i) => ({ choices: [i % 2 ? 'o1' : 'o0'] })];
+        for (let idx = 0; idx < lp.slides.length; idx++) {
+          await api(op, srv.url, 'POST', `/api/v1/presentations/${lp.id}/live`, { action: 'goto', index: idx });
+          for (let i = 0; i < lpCrowd.length; i++) {
+            await fetch(`${srv.url}/api/v1/live/${lp.code}/respond`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'X-Participant': lpCrowd[i] },
+              body: JSON.stringify({ slide_id: lp.slides[idx].id, answer: lpAnswers[idx](i) }),
+            });
+          }
+        }
+        await api(op, srv.url, 'POST', `/api/v1/presentations/${lp.id}/live`, { action: 'reveal' }).catch(() => {});
+        const lpBase = `/api/v1/presentations/${lp.id}/result-links`;
+        const lpLive = await api(op, srv.url, 'POST', lpBase, { label: 'Live', mode: 'live', sessions: ['latest'], questions: true, open_text: true, qa: true, leaderboard: 'anonymous', leaderboard_size: 3, show_code: true });
+        const lpFrozen = await api(op, srv.url, 'POST', lpBase, { label: 'Frozen', mode: 'frozen', expires_in_days: 7, sessions: ['latest'], questions: true, open_text: true });
+        const rc = await browser.newContext({ ...ctxOpts, locale: lng });
+        const rp = await rc.newPage();
+        rp.on('pageerror', (e) => console.log('   page error:', e.message));
+        await rp.goto(srv.url + '/s/' + lpLive.token);
+        await rp.waitForSelector('.shared .top h1');
+        await check(rp, `recipient: shared results, live (${lng})`, { settle: 800 });
+        await rp.goto(srv.url + '/s/' + lpFrozen.token);
+        await rp.waitForSelector('.shared .top h1');
+        await check(rp, `recipient: shared results, frozen (${lng})`, { settle: 600 });
+        if (lng === 'en') {
+          // The big presentation: every question type the report renders.
+          await rp.goto(srv.url + '/s/' + rlLive.token);
+          await rp.waitForSelector('.shared .top h1');
+          await check(rp, 'recipient: shared results, all question types (en)', { settle: 800 });
+          await rp.goto(srv.url + '/s/' + rlFrozen.token);
+          await rp.waitForSelector('.shared .top h1');
+          await check(rp, 'recipient: shared results, all question types, frozen (en)', { settle: 600 });
+        }
+        await rp.goto(srv.url + '/s/' + rlGone.token);
+        await rp.waitForSelector('[data-problem=revoked]');
+        await check(rp, `recipient: revoked link (${lng})`);
+        await rp.goto(srv.url + '/s/r1_not-a-real-token');
+        await rp.waitForSelector('[data-problem=invalid]');
+        await check(rp, `recipient: invalid link (${lng})`);
+        // Expiry cannot be waited out here: the API answer is stubbed with
+        // the server's real expired-link response.
+        await rp.route('**/api/v1/shared/results', (r) =>
+          r.fulfill({ status: 410, contentType: 'application/json', body: JSON.stringify({ error: { code: 'share_expired', message: 'This link has expired.' } }) }),
+        );
+        await rp.goto(srv.url + '/s/' + rlLive.token);
+        await rp.waitForSelector('[data-problem=expired]');
+        await check(rp, `recipient: expired link (${lng})`);
+        await rc.close();
+        await api(op, srv.url, 'POST', `/api/v1/presentations/${lp.id}/live`, { action: 'stop' });
+        await api(op, srv.url, 'DELETE', `/api/v1/presentations/${lp.id}`);
+      }
+      await page.evaluate(() => localStorage.setItem('plenum:lang', 'en'));
       await page.goto(srv.url + '/analytics/' + pres.id);
       await page.waitForSelector('#h-sessions');
       await page.waitForSelector('.si table');
@@ -719,6 +999,49 @@ async function main() {
       await page.goto(srv.url + '/analytics/' + pres.id);
       await page.waitForSelector('#h-trend');
       await check(page, 'analytics (two sessions, compare and trend)', { settle: 1200 });
+
+      // Scheduled sessions: a weekly schedule with invited recipients, the
+      // schedule dialog, upcoming starts on the dashboard, the participant
+      // countdown and the unsubscribe page.
+      const sched = await api(op, srv.url, 'POST', '/api/v1/presentations/import', {
+        title: 'Weekly check-in',
+        slides: [{ type: 'multiple_choice', title: 'How was the week?', options: [{ id: 'o0', label: 'Good' }, { id: 'o1', label: 'Busy' }] }],
+      });
+      const day = new Date(Date.now() + 2 * 86400e3).toISOString().slice(0, 10);
+      await api(op, srv.url, 'PUT', `/api/v1/presentations/${sched.id}/schedule`, {
+        timezone: 'Europe/Stockholm',
+        start: { kind: 'absolute', at: day + 'T09:00' },
+        recurrence: { freq: 'weekly', weekdays: ['MO', 'WE', 'FR'], count: 6 },
+        duration_minutes: 60,
+        reminder_minutes: 30,
+        label: 'Check-in',
+      });
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${sched.id}/schedule/recipients`, { emails: ['ada@example.com', 'bo@example.com'], lang: 'en' });
+      await page.goto(srv.url + '/edit/' + sched.id);
+      await page.waitForSelector('main');
+      await page.getByRole('button', { name: 'Schedule', exact: true }).click();
+      await page.waitForSelector('dialog[open] table');
+      await page.waitForSelector('dialog[open] .rlist');
+      await check(page, 'editor: schedule dialog (weekly, starts and recipients)', { settle: 600 });
+      await page.locator('dialog[open] input[type=radio][value=occurrence]').check();
+      await check(page, 'editor: schedule dialog (relative start)');
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('dialog[open]', { state: 'detached' }).catch(() => {});
+      await page.goto(srv.url + '/dashboard');
+      await page.waitForSelector('.upcoming');
+      await check(page, 'dashboard: upcoming starts', { settle: 600 });
+      const schedCtx = await browser.newContext({ ...ctxOpts, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+      const schedPhone = await schedCtx.newPage();
+      await schedPhone.goto(srv.url + '/j/' + sched.code);
+      await schedPhone.waitForSelector('.sched .clock');
+      await check(schedPhone, 'participant: waiting for a scheduled start (countdown)', { settle: 800 });
+      await schedPhone.goto(srv.url + '/unsubscribe#t=abc123.' + 'x'.repeat(43));
+      await schedPhone.waitForSelector('main form');
+      await check(schedPhone, 'unsubscribe page');
+      await schedPhone.locator('main form button').click();
+      await schedPhone.waitForSelector('main [role=alert]');
+      await check(schedPhone, 'unsubscribe page (link not valid)');
+      await schedCtx.close();
       await page.goto(srv.url + '/account');
       await page.waitForSelector('main');
       await check(page, 'account');
@@ -819,6 +1142,30 @@ async function main() {
       await check(examPhone, 'participant: sign-in required (exam mode)');
       await examCtx.close();
       await api(op, srv.url, 'DELETE', `/api/v1/presentations/${exam.id}`);
+      // QR-only joining: the screen before and after the start, joining
+      // through the QR link, and a dead link.
+      const qrp = await api(op, srv.url, 'POST', '/api/v1/presentations/import', { ...deck(media.url, clip.url), settings: { join_qr_only: true, show_join_bar: true } });
+      const qrScr = await op.newPage();
+      await qrScr.goto(srv.url + '/screen/' + qrp.id);
+      await qrScr.waitForSelector('.hero-qr img');
+      await check(qrScr, 'screen: QR-only (starting soon)', { settle: 600 });
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${qrp.id}/live`, { action: 'start' });
+      await qrScr.waitForSelector('.joinbar.qronly img');
+      await check(qrScr, 'screen: QR-only join bar', { settle: 600 });
+      await qrScr.close();
+      const qrInfo = await api(op, srv.url, 'GET', `/api/v1/presentations/${qrp.id}/join`);
+      const qrCtx = await browser.newContext({ ...ctxOpts, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+      const qrPhone = await qrCtx.newPage();
+      await qrPhone.goto(srv.url + '/q#zzzzzzzzzzzzzzzz');
+      await qrPhone.waitForSelector('main h1');
+      await check(qrPhone, 'QR join: invalid link');
+      await qrPhone.goto(qrInfo.qr_url);
+      await qrPhone.waitForURL(/\/j\//);
+      await qrPhone.waitForSelector('main');
+      await check(qrPhone, 'participant: joined via QR link', { settle: 1000 });
+      await qrCtx.close();
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${qrp.id}/live`, { action: 'stop' });
+      await api(op, srv.url, 'DELETE', `/api/v1/presentations/${qrp.id}`);
       // Compliance tabs (legal holds, trash, approvals, audit integrity).
       const tabs = page.locator('[role=tab]');
       for (let i = 3; i < (await tabs.count()); i++) {

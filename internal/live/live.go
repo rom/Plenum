@@ -59,6 +59,13 @@ type Config struct {
 	CommitTimeout time.Duration
 	// Cluster enables scale-out (nil: single node, see cluster.go).
 	Cluster *ClusterConfig
+	// Clock replaces the wall clock of answers and timers (tests that
+	// move time, such as scheduled sessions; nil: time.Now).
+	Clock func() time.Time
+	// MinGroup is the organisation's small-group threshold for
+	// per-participant comparisons in live results (before/after shifts;
+	// default DefaultMinGroup). A presentation can raise it.
+	MinGroup int
 }
 
 // Errors returned to participants. Their messages are safe to show.
@@ -95,6 +102,8 @@ type Manager struct {
 	// hot participant endpoints find a loaded session without a database
 	// query. Entries of unloaded sessions are pruned lazily.
 	codes map[string]string
+	// joinLinker computes the big screen's join URL (see joincode.go).
+	joinLinker JoinLinker
 
 	cl *cluster // nil on a single node
 
@@ -127,6 +136,9 @@ func NewManager(cfg Config, st Store, filter *moderation.Filter, log *slog.Logge
 		cfg: cfg, store: st, filter: filter, log: log, now: time.Now,
 		sessions: map[string]*Session{}, loading: map[string]*loadCall{}, relays: map[string]*Relay{}, codes: map[string]string{},
 		stop: make(chan struct{}), done: make(chan struct{}),
+	}
+	if cfg.Clock != nil {
+		m.now = cfg.Clock
 	}
 	m.w = newWriter(st.Apply, cfg.QueueCapacity, minDur(cfg.PersistInterval, 500*time.Millisecond), cfg.commitDelay(), 1000, log)
 	if cfg.Cluster != nil {
@@ -231,6 +243,9 @@ func (m *Manager) Get(ctx context.Context, presentationID string) (*Session, err
 		}
 	}
 	m.mu.Unlock()
+	if c.err == nil {
+		m.initJoin(ctx, c.s)
+	}
 	close(c.done)
 	if c.err == nil && m.cl != nil {
 		m.cl.tookOver(presentationID)
@@ -246,7 +261,8 @@ func (m *Manager) Loaded(presentationID string) *Session {
 }
 
 // LoadedByCode returns the session loaded with join code code, without
-// touching the database, or nil. Join codes never change, and deleted
+// touching the database, or nil. A code changes only through SetCode on the
+// node that runs the session (which updates this index), and deleted
 // (trashed) presentations are discarded from memory, so a hit is as good as
 // a lookup by code; callers still check the presentation (archived) and,
 // in cluster mode, the lease (through Get).

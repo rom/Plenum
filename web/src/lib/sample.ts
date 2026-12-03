@@ -7,6 +7,18 @@ import { sliderTolerance } from './media';
 const sampleWords = ['inspiring', 'teamwork', 'growth', 'clarity', 'fun', 'focus', 'energy', 'trust', 'speed', 'quality', 'learning', 'balance'];
 
 export function sampleResults(s: Slide): Results {
+  const r = sampleBase(s);
+  if (s.confidence && r.options?.length) {
+    r.confidence = {
+      rated: 20, levels: [3, 5, 7, 5],
+      options: r.options.map((o, i) => ({ id: o.id, count: o.count, mean: 2 + ((i * 7) % 20) / 10 })),
+      grid: s.correct?.length ? { confident_right: 9, confident_wrong: 3, unsure_right: 4, unsure_wrong: 4 } : undefined,
+    };
+  }
+  return r;
+}
+
+function sampleBase(s: Slide): Results {
   const seed = hash(s.id || s.title || 'x');
   const n = (i: number, max = 20) => 1 + ((seed >>> (i % 24)) + i * 7) % max;
   const base: Results = { slide_id: s.id, type: s.type, round: 0, respondents: 24 };
@@ -135,8 +147,76 @@ export function sampleResults(s: Slide): Results {
         },
       };
     }
-    case 'matrix':
-      return { ...base, matrix: opts.map((o, i) => ({ id: o.id, label: o.label || '…', x: n(i, 9) + 0.5, y: n(i + 5, 9) + 0.5, count: 24 })) };
+    case 'matrix': {
+      const matrix = opts.map((o, i) => {
+        const x = Math.min(9, n(i, 8) + 0.5);
+        const y = Math.min(9, n(i + 5, 8) + 0.5);
+        return { id: o.id, label: o.label || o.alt || '…', image: o.image, alt: o.alt, x, y, count: 24, x_q1: x - 1, x_q3: x + 1, y_q1: y - 1.5, y_q3: y + 1 };
+      });
+      const dots = matrix.flatMap((m, i) => [-1, 0, 1].map((d) => ({ item: m.id, x: Math.max(0, Math.min(10, m.x + d)), y: Math.max(0, Math.min(10, m.y - d * 0.5 + (i % 2))) })));
+      const quadrants = [0, 0, 0, 0];
+      for (const d of dots) quadrants[(d.y >= 5 ? 0 : 2) + (d.x >= 5 ? 1 : 0)]++;
+      return { ...base, matrix, plane: { dots, quadrants } };
+    }
+    case 'quadrant_notes': {
+      const notes = [['Friendly team', 'Clear goals'], ['Slow releases'], ['New market', 'Partnerships', 'Automation'], ['Budget cuts']];
+      const areas = cats.map((c, i) => ({ id: c.id, label: c.label || '…', count: notes[i % 4].length }));
+      const entries = cats.flatMap((c, i) => notes[i % 4].map((b, k) => ({ id: `e${i}${k}`, body: b, created_at: 0, status: 'visible', area: c.id })));
+      return { ...base, areas, entries };
+    }
+    case 'prediction': {
+      const pred = { format: s.format === 'number' ? ('number' as const) : ('choice' as const), phase: 'reflect' as const, count: 24, right: 9, reflections: 2 };
+      const entries = ['I expected it to be higher.', 'Surprising!'].map((b, i) => ({ id: 'r' + i, body: b, created_at: 0, status: 'visible' }));
+      if (s.format === 'number') {
+        const lo = s.min_value ?? 0;
+        const hi = s.max_value ?? 100;
+        const step = (hi - lo) / 8;
+        const bins = Array.from({ length: 8 }, (_, i) => ({ from: lo + i * step, to: lo + (i + 1) * step, count: [1, 2, 4, 6, 5, 3, 2, 1][i] }));
+        return { ...base, entries, prediction: { ...pred, number: { count: 24, mean: lo + (hi - lo) * 0.48, median: lo + (hi - lo) / 2, min: lo, max: hi, bins, correct: s.correct_value } } };
+      }
+      const counts = opts.map((_, i) => n(i, 10));
+      const total = counts.reduce((a, b) => a + b, 0) || 1;
+      const options = opts.map((o, i) => ({ id: o.id, label: o.label || o.alt || '…', count: counts[i], percent: Math.round((counts[i] / total) * 1000) / 10, correct: s.correct?.includes(o.id) }));
+      return { ...base, entries, prediction: { ...pred, count: total, options } };
+    }
+    case 'before_after': {
+      const k = s.format === 'choice' ? opts.length : (s.scale_max ?? 5) - (s.scale_min ?? 1) + 1;
+      const before = Array.from({ length: k }, (_, i) => [5, 8, 6, 3, 2, 1, 1, 1, 1, 1, 1][i] ?? 1);
+      const after = Array.from({ length: k }, (_, i) => [1, 3, 5, 8, 7, 2, 1, 1, 1, 1, 1][i] ?? 1);
+      const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
+      const mean = (a: number[]) => Math.round((a.reduce((x, y, i) => x + y * ((s.scale_min ?? 1) + i), 0) / sum(a)) * 10) / 10;
+      const choice = s.format === 'choice';
+      return {
+        ...base,
+        shift: {
+          format: s.format ?? 'scale', phase: 'after', paired: 22, min_group: 5,
+          before: { count: sum(before), counts: before, mean: choice ? undefined : mean(before) },
+          after: { count: sum(after), counts: after, mean: choice ? undefined : mean(after) },
+          changed: 15, up: 13, same: 7, down: 2, mean_shift: choice ? undefined : 1.1,
+        },
+      };
+    }
+    case 'best_worst':
+      return {
+        ...base,
+        best_worst: opts
+          .map((o, i) => {
+            const best = n(i, 9);
+            const worst = n(i + 3, 9);
+            return { id: o.id, label: o.label || o.alt || '…', image: o.image, alt: o.alt, shown: 20, best, worst, score: (best - worst) / 20 };
+          })
+          .sort((a, b) => b.score - a.score),
+      };
+    case 'pairwise': {
+      const rows = opts.map((o, i) => ({ id: o.id, label: o.label || o.alt || '…', image: o.image, alt: o.alt, wins: n(i, 12), comparisons: 14 }));
+      const total = rows.reduce((a, r) => a + r.wins + 1, 0) || 1;
+      return {
+        ...base,
+        pairwise: rows
+          .map((r) => ({ ...r, win_rate: Math.round((r.wins / r.comparisons) * 1000) / 10, strength: Math.round(((r.wins + 1) / total) * 1000) / 10 }))
+          .sort((a, b) => b.strength - a.strength),
+      };
+    }
     case 'pin': {
       const pins = Array.from({ length: 24 }, (_, i) => ({ x: 0.2 + (n(i, 60) / 100), y: 0.15 + (n(i + 7, 70) / 100) }));
       const heat = Array.from({ length: 400 }, () => 0);

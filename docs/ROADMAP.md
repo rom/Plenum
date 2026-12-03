@@ -73,7 +73,8 @@ See [MVP.md](MVP.md).
 * ~~An explanation on every quiz question~~ **Done:** shown after the reveal and included in every export.
 * ~~Per-participant option shuffling~~ **Done:** on multiple choice, image choice and choice quizzes; results keep the canonical options.
 * ~~Vertical words in word and tag clouds~~ **Done:** a per-slide word direction (horizontal, mixed, vertical) on the screen and in PDF and PowerPoint reports, with rotated-box collision detection and the same words vertical everywhere.
-* Still open: a pin-on-image quiz (a correct area on the image).
+* ~~Workshop exercises and two-axis positioning~~ **Done:** two-axis positioning with ten presets, steps, end labels, picture items and an IQR view; quadrant brainstorming; prediction → reveal → reflection; before/after with small-group suppression; best–worst and pairwise comparison with per-participant schedules and Bradley–Terry strength; an optional confidence rating on quizzes and choice questions; pictures in matching pairs (see [USAGE](USAGE.md#exercises-and-positioning)).
+* Still open: a pin-on-image quiz (a correct area on the image); breakdowns of before/after shifts by group; areas shown in the presenter's moderation list.
 
 ### Moderation and follow-up
 
@@ -94,16 +95,24 @@ See [MVP.md](MVP.md).
 * ~~Question quality metrics~~ **Done:** response rate, funnel and drop-off, time to answer, quiz difficulty and discrimination, participation timeline and Q&A analytics per session. Comparing sessions already existed (analytics over time).
 * ~~Organisation usage dashboard~~ **Done:** sessions, participants and active presenters per unit over time, scoped for unit admins, with export.
 * ~~Report builder~~ **Done:** sections, sessions and format (PDF, PowerPoint, Excel, CSV, Markdown) with data tables, theme branding and saved report definitions.
+* ~~Result sharing links with expiry, revocation and frozen snapshots~~ **Done:** read-only links to approved aggregates for people without an account, live or frozen, with chosen sessions and sections, PDF download, revocation, view counts and snapshots erased with the results (see [USAGE.md](USAGE.md#sharing-results)). Still open: a leaderboard for stored sessions, and per-link password or sign-in requirements.
+* ~~More export formats everywhere (RTF, DOCX, PDF, JPG, SVG)~~ **Done:** every results, report, table, Q&A, analytics, usage, catalogue, deck and participant export also comes as PDF, Word, RTF, SVG and JPG, rendered from the one report representation (see [USAGE](USAGE.md#export-formats) and [ARCHITECTURE](ARCHITECTURE.md#export-formats-one-report-representation-many-renderers)); new slide types register blocks or fall back to a generic table.
 * Still open: tagged (PDF/UA) PDF reports; scheduled reports; breakdowns by a multi-select question or across several sessions (needs a differencing-safe design); time to answer measured from when a slide was shown, and the time to answer Q&A questions (needs new timestamps).
 
 ### Presenting
 
 * ~~Ask a follow-up from the presenter console: insert an open-text or multiple choice question after the current slide and show it at once, with optional AI suggestions, safe with concurrent editors.~~ **Done:** an idempotent server-side insert that merges with co-editors' changes, live in the running session and on the phone remote, with reviewed AI suggestions (see [USAGE.md](USAGE.md#ask-a-follow-up) and [ARCHITECTURE.md](ARCHITECTURE.md#follow-up-inserts-from-the-console)).
+* ~~Rehearsal and demo mode with synthetic participants, kept out of real results.~~ **Done:** a simulated audience (5–500, seeded, with audience skill, pause and speed) that answers every question type, asks and upvotes Q&A and reacts in the presentation's language; a real phone can join with a separate code. Runs live in a separate in-memory engine that never writes to the database, are audited, capped per server and rate-limited, and show a Rehearsal or Demo banner everywhere; administrators can turn demos off (see [USAGE.md](USAGE.md#rehearsal-and-demo-mode) and [ARCHITECTURE.md](ARCHITECTURE.md#rehearsal-and-demo-runs-sandbox)).
+* ~~Presenter-chosen session codes and QR-only joining.~~ **Done:** custom codes of 4–12 letters or digits (unique server-wide, reserved and offensive words refused, the old code quarantined after a change), a QR-only mode with a rotating, unguessable join link, and a full-screen join QR on the big screen (`J`) and the phone remote (see [USAGE.md](USAGE.md#session-code-and-qr-only-joining) and [ARCHITECTURE.md](ARCHITECTURE.md#join-codes-and-qr-join-links)).
 
 ### Learning platforms
 
 * ~~LMS integration with LTI 1.3 (LTI Advantage)~~ **Done:** platform registration in the admin view and API (with presets and Dynamic Registration), tool keys with rotation and a JWKS, OIDC login and launch with full id_token validation and replay protection, teachers in the presenter with just-in-time accounts, learners as pseudonymous participants inside the course iframe, deep linking with a gradebook column, grade passback (AGS) with retries and a per-learner status, and an opt-in course roster (NRPS). See [INTEGRATIONS.md](INTEGRATIONS.md#lms-lti-13).
 * Still open: 1EdTech conformance certification (not started); the LTI client-side `postMessage` storage for browsers that block partitioned cookies (a new-window relogin is used instead); picking from the organisation template gallery in deep linking; LTI 1.1 and Submission Review.
+
+### Scheduling
+
+* ~~Scheduled and recurring sessions.~~ **Done:** timed starts at a date and time (with a time zone) or relative to saving, to another schedule's starts or to the end of another presentation's session; daily, weekly and monthly recurrence with interval, weekdays, count or until, correct across daylight saving changes; answering windows; pause, resume, skip and restore; a countdown waiting page; one session per start, so results, reports, breakdowns, result links and trend analytics work per start; invitations, reminders and ICS calendars for e-mail recipients stored apart from answers. Exactly-once creation and opening on any number of nodes without a leader (see [USAGE.md](USAGE.md#scheduled-and-recurring-sessions) and [ARCHITECTURE.md](ARCHITECTURE.md#scheduled-sessions)). Still open: scheduled reports; occurrences are not yet purged by retention.
 
 ### Releases and operations
 
@@ -112,9 +121,6 @@ See [MVP.md](MVP.md).
 ### In progress
 
 * Integrations finished from the user's side: PowerPoint, Google Slides, signed-in Google import, Teams and Zoom set-up checks.
-* Rehearsal and demo mode with synthetic participants, kept out of real results.
-* Scheduled and recurring sessions.
-* Result sharing links with expiry, revocation and frozen snapshots.
 * Precise documentation of default behaviour and optional modes (no absolute claims).
 
 ## v1.0 — Platform

@@ -219,10 +219,10 @@ func clearInteractive(s *Slide) {
 	if s.Type != Points {
 		s.Budget = 0
 	}
-	if s.Type != Number && s.Type != Slider && !s.IsQuiz(QuizNumber) {
+	if !s.keepsNumberRange() {
 		s.MinValue, s.MaxValue, s.Step, s.CorrectValue, s.Unit = 0, 0, 0, nil, ""
 	}
-	if s.Type != Slider && !s.IsQuiz(QuizNumber) {
+	if s.Type != Slider && !s.IsQuiz(QuizNumber) && !(s.Type == Prediction && s.Format == FormatNumber) {
 		s.Tolerance = nil
 	}
 	if s.Type != Matrix {
@@ -404,7 +404,7 @@ func normalizeMatrixAnswer(s *Slide, a Answer) (Answer, error) {
 		if !finite(p.X) || !finite(p.Y) || p.X < 0 || p.Y < 0 || p.X > MatrixMax || p.Y > MatrixMax {
 			return Answer{}, verr("positions", "positions must be from 0 to %d", MatrixMax)
 		}
-		out.Positions[k] = Point{X: roundTo(p.X, 10), Y: roundTo(p.Y, 10)}
+		out.Positions[k] = Point{X: s.SnapMatrix(p.X), Y: s.SnapMatrix(p.Y)}
 	}
 	return out, nil
 }

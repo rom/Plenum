@@ -11,12 +11,14 @@
   import { pickStorage, store } from '../lib/storage';
   import { loadFrame, saveFrame } from '../lib/framecache';
   import { isInteractive } from '../lib/slides';
+  import { phaseOf } from '../lib/exercises';
   import { END_SURVEY, surveyPath } from '../lib/branching';
   import { canShuffleQuestions, questionOrder } from '../lib/catalogue';
   import { teamById } from '../lib/teams';
   import { nextBoundary, qaCanAsk, qaStatus } from '../lib/qa';
   import { signInURL, ssoResult } from '../lib/org';
-  import type { ParticipantAccessInfo, Answer, JoinResponse, MyAnswers, ParticipantFrame, QuestionView, Receipt, Slide } from '../lib/types';
+  import type { ParticipantAccessInfo, Answer, JoinResponse, MyAnswers, ParticipantFrame, QuestionView, Receipt, RehearsalMode, Slide } from '../lib/types';
+  import RehearsalBanner from '../components/RehearsalBanner.svelte';
   import { overrideLang, t, lang } from '../state/i18n.svelte';
   import { app, errorText } from '../state/app.svelte';
   import { download } from '../lib/compliance';
@@ -29,6 +31,10 @@
   import Countdown from '../components/Countdown.svelte';
   import SlideTimer from '../components/SlideTimer.svelte';
   import Icon from '../components/Icon.svelte';
+  import ScheduleCountdown from '../components/ScheduleCountdown.svelte';
+  import type { ParticipantSchedule } from '../lib/schedule';
+  import MoreFormats from '../components/MoreFormats.svelte';
+  import { extraFormats } from '../lib/exportformats';
 
   let props: { code: string } = $props();
   // The view is keyed by code in App.svelte, so reading it once is correct.
@@ -41,6 +47,19 @@
   let phase = $state<Phase>(code ? 'joining' : 'invalid');
   let token = '';
   let frame = $state<ParticipantFrame | null>(null);
+  // Rehearsal or demo run: the phone says answers are not kept.
+  let joinedRehearsal = $state<RehearsalMode | ''>('');
+  // A scheduled start of this presentation (countdown on the waiting page).
+  let schedule = $state<ParticipantSchedule | null>(null);
+  // When a session stops (an occurrence closed), look for the next start.
+  const waiting = $derived(phase === 'ready' && !!frame && !frame.active);
+  $effect(() => {
+    if (!waiting || !token) return;
+    api
+      .get<{ schedule: ParticipantSchedule | null }>(`/api/v1/live/${encodeURIComponent(code)}/schedule`, headers())
+      .then((r) => (schedule = r.schedule), () => {});
+  });
+  const rehearsal = $derived(frame?.rehearsal ?? joinedRehearsal);
   let mine = $state<MyAnswers>({ nickname: '', answers: {}, entries: {}, votes: [], score: 0 });
   let conn = $state<ConnState>('connecting');
   let tab = $state<'vote' | 'qa'>('vote');
@@ -74,10 +93,11 @@
   loadThemes();
   const headers = () => ({ 'X-Participant': token });
   let exportError = $state('');
-  async function downloadMine() {
+  async function downloadMine(format = 'json') {
     exportError = '';
     try {
-      await download(`/api/v1/live/${code}/export`, 'plenum-my-answers.json', headers());
+      const q = format === 'json' ? '' : '?format=' + encodeURIComponent(format);
+      await download(`/api/v1/live/${code}/export${q}`, 'plenum-my-answers.' + format, headers());
     } catch (e) {
       exportError = errorText(e, t('common.error'));
     }
@@ -100,6 +120,8 @@
       token = r.token;
       store.setToken(code, r.token);
       mine = r.mine;
+      joinedRehearsal = r.rehearsal ?? '';
+      schedule = r.schedule ?? null;
       await queueReady;
       if (store.get('pid:' + code) !== r.participant) {
         store.set('pid:' + code, r.participant);
@@ -340,11 +362,16 @@
 
   function respond(slide: Slide, answer: Answer) {
     message = '';
-    const multi = slide.type === 'word_cloud' || slide.type === 'open_text';
+    // Word-cloud, open-text, quadrant notes and prediction reflections
+    // add up, so each is its own action.
+    const multi = slide.type === 'word_cloud' || slide.type === 'open_text' || slide.type === 'quadrant_notes' || (slide.type === 'prediction' && !!answer.text);
     const meta: RespondMeta = { slideId: slide.id, round: slide.round ?? 0, multi, max: slide.max_entries ?? 1 };
-    // A changed answer replaces an unsent one; word-cloud and open-text
-    // entries add up, so each is its own action.
-    if (!queue('respond', '/respond', { slide_id: slide.id, answer }, { slot: multi ? undefined : 'respond:' + slide.id, meta })) return;
+    // A changed answer replaces an unsent one; a before/after answer only
+    // replaces one of the same phase.
+    const ph = phaseOf(slide);
+    const slot = multi ? undefined : 'respond:' + slide.id + (slide.type === 'before_after' ? ':' + ph : '');
+    if (slide.type === 'before_after') phaseSent = { ...phaseSent, [slide.id + ':' + ph]: slide.round ?? 0 };
+    if (!queue('respond', '/respond', { slide_id: slide.id, answer }, { slot, meta })) return;
     editing = null;
     app.announce = sendingNow ? t('part.sending') : t('receipt.waiting') + '. ' + t('receipt.waitingSub');
   }
@@ -500,7 +527,21 @@
     ['wow', '😮'],
     ['clap', '👏'],
   ];
-  const remainingFor = (s: Slide) => Math.max(0, (s.max_entries ?? 1) - (mine.entries[s.id] ?? 0) - queuedFor(s).length);
+  const remainingFor = (s: Slide) =>
+    Math.max(0, (s.max_entries ?? 1) - (mine.entries[s.id] ?? 0) - queuedFor(s).filter((a) => (a.meta as RespondMeta | undefined)?.multi).length);
+  /** Before/after phases answered in this round (sent from this phone). */
+  let phaseSent = $state<Record<string, number>>({});
+  /** Whether the participant is done with the slide in its current phase. */
+  function doneNow(s: Slide): boolean {
+    if (s.type === 'prediction' && s.phase === 'reflect') return remainingFor(s) < (s.max_entries ?? 1);
+    if (s.type === 'before_after') {
+      const ph = phaseOf(s);
+      const a = mine.answers[s.id];
+      return phaseSent[s.id + ':' + ph] === (s.round ?? 0) || !!(ph === 'after' ? a?.after : a?.before);
+    }
+    return answeredNow(s);
+  }
+  const entryKind = (s: Slide) => s.type === 'word_cloud' || s.type === 'open_text' || s.type === 'quadrant_notes' || (s.type === 'prediction' && s.phase === 'reflect');
   const quizResult = $derived.by(() => {
     if (!slide || slide.type !== 'quiz' || !frame?.quiz?.revealed) return null;
     // The server's verdict covers every quiz kind (and manual grades).
@@ -515,8 +556,8 @@
 </script>
 
 {#snippet answering(s: Slide)}
-  {@const done = answeredNow(s)}
-  {@const multiEntry = s.type === 'word_cloud' || s.type === 'open_text'}
+  {@const done = doneNow(s)}
+  {@const multiEntry = entryKind(s)}
   {#if done && editing !== s.id && !(multiEntry && remainingFor(s) > 0 && editing === s.id)}
     {@const st = stateOf(s) ?? 'sent'}
     {@const waiting = st === 'waiting'}
@@ -561,7 +602,7 @@
   {:else if s.type === 'quiz' && frame?.quiz?.revealed}
     <div class="confirm"><div class="tick lock" aria-hidden="true"><Icon name="timer" size={40} /></div><h2>{t('part.timeUp')}</h2><p class="waiting">{t('part.waitingNext')}</p></div>
   {:else}
-    {#key s.id + ':' + (s.round ?? 0)}
+    {#key s.id + ':' + (s.round ?? 0) + ':' + phaseOf(s)}
       <AnswerForm slide={s} lang={lang()} participant={store.get('pid:' + code) ?? ''} previous={previousAnswer(s)} remaining={multiEntry ? remainingFor(s) : undefined} onsubmit={(a) => respond(s, a)} />
     {/key}
   {/if}
@@ -594,6 +635,7 @@
     </div>
   </header>
 
+  {#if rehearsal}<RehearsalBanner mode={rehearsal} variant="phone" />{/if}
   {#if !online || retrying || (queueWaiting && queued.length)}
     <div class="banner" role="status" transition:fade>
       {!online ? t('part.offline') : queueWaiting && queued.length ? t('queue.waiting', { count: queued.length }) : t('part.retrying')}
@@ -674,7 +716,11 @@
       <div class="state">
         <div class="pulse-ring" aria-hidden="true"></div>
         <h1>{frame.title}</h1>
-        <p class="waiting">{t('part.waitingStart')}</p>
+        {#if schedule?.status === 'upcoming'}
+          <ScheduleCountdown {code} {headers} initial={schedule} />
+        {:else}
+          <p class="waiting">{t('part.waitingStart')}</p>
+        {/if}
         {#if mine.nickname && settings?.nicknames}<p class="muted">{t('part.youAre', { name: mine.nickname })}</p>{/if}
         {#if qaOffline}
           {#if qaLine}<p class="qaline">{t(qaLine.key, qaLine.params)}</p>{/if}
@@ -749,7 +795,7 @@
   </main>
 
   {#if phase === 'ready' && frame && !frame.active}
-    <p class="mydata"><button class="linkish" type="button" onclick={downloadMine}><Icon name="download" size={16} />{t('part.downloadMine')}</button></p>
+    <div class="mydata"><button class="linkish" type="button" onclick={() => downloadMine()}><Icon name="download" size={16} />{t('part.downloadMine')}</button> <MoreFormats small formats={extraFormats} onpick={(f) => downloadMine(f)} /></div>
     {#if exportError}<p class="mydata" role="alert">{exportError}</p>{/if}
   {/if}
 
