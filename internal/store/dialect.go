@@ -211,4 +211,5 @@ var migrations = [][]string{
 		){TABLEOPTS}`,
 		`CREATE INDEX audit_log_ts ON audit_log (ts)`,
 	},
+	foldersMigration,
 }

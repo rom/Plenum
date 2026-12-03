@@ -117,7 +117,7 @@ func TestConfigPath_Precedence(t *testing.T) {
 
 func TestUserAndMigrateCommands(t *testing.T) {
 	path, dir := writeConfig(t, "")
-	if code, out, errs := run("migrate", "-config", path); code != 0 || !strings.Contains(out, "version 1") {
+	if code, out, errs := run("migrate", "-config", path); code != 0 || !strings.Contains(out, "database schema is at version ") {
 		t.Fatal(code, out, errs)
 	}
 	t.Setenv("PLENUM_PASSWORD", "")
