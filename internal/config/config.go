@@ -26,10 +26,12 @@ const MaxConfigBytes = 1 << 20
 
 // Config is the root configuration document.
 type Config struct {
-	Server     Server     `yaml:"server"`
-	Database   Database   `yaml:"database"`
-	Auth       Auth       `yaml:"auth"`
-	Live       Live       `yaml:"live"`
+	Server   Server   `yaml:"server"`
+	Database Database `yaml:"database"`
+	Auth     Auth     `yaml:"auth"`
+	Live     Live     `yaml:"live"`
+	// Rehearsal: rehearsal and demo runs with a simulated audience.
+	Rehearsal  Rehearsal  `yaml:"rehearsal"`
 	RateLimit  RateLimit  `yaml:"rate_limit"`
 	Moderation Moderation `yaml:"moderation"`
 	Privacy    Privacy    `yaml:"privacy"`
@@ -179,6 +181,26 @@ type Live struct {
 	// CommitTimeout bounds how long an answer request waits for the
 	// commit; after it the phone shows "sent" and asks again later.
 	CommitTimeout time.Duration `yaml:"commit_timeout"`
+}
+
+// Rehearsal configures rehearsal and demo runs: a presentation played to a
+// simulated audience in memory, never stored (see docs/ARCHITECTURE.md).
+type Rehearsal struct {
+	// Enabled turns rehearsal and demo runs on for the server.
+	Enabled bool `yaml:"enabled"`
+	// MaxSyntheticPerServer caps the simulated participants of all runs
+	// on one node together; MaxSyntheticPerRun those of one run.
+	MaxSyntheticPerServer int `yaml:"max_synthetic_per_server"`
+	MaxSyntheticPerRun    int `yaml:"max_synthetic_per_run"`
+	// MaxRuns caps concurrent runs on one node.
+	MaxRuns int `yaml:"max_runs"`
+	// MaxDuration ends a run automatically.
+	MaxDuration time.Duration `yaml:"max_duration"`
+	// RealJoiners is how many real phones may join one run.
+	RealJoiners int `yaml:"real_joiners"`
+	// StartsPerHour limits how often one user can start a run (0: no
+	// limit).
+	StartsPerHour int `yaml:"starts_per_hour"`
 }
 
 // RateLimit configures abuse protection for anonymous endpoints.
@@ -352,6 +374,15 @@ func Default() *Config {
 			Durability:             "durable",
 			CommitDelay:            10 * time.Millisecond,
 			CommitTimeout:          5 * time.Second,
+		},
+		Rehearsal: Rehearsal{
+			Enabled:               true,
+			MaxSyntheticPerServer: 2000,
+			MaxSyntheticPerRun:    500,
+			MaxRuns:               20,
+			MaxDuration:           4 * time.Hour,
+			RealJoiners:           50,
+			StartsPerHour:         30,
 		},
 		RateLimit: RateLimit{
 			Enabled:                  true,
@@ -608,6 +639,11 @@ func (c *Config) finalize() error {
 	}
 	if c.Live.BroadcastInterval < 50*time.Millisecond || c.Live.BroadcastInterval > 5*time.Second {
 		add("live.broadcast_interval: must be between 50ms and 5s")
+	}
+	if r := c.Rehearsal; r.MaxSyntheticPerRun < 1 || r.MaxSyntheticPerRun > 10000 || r.MaxSyntheticPerServer < r.MaxSyntheticPerRun ||
+		r.MaxSyntheticPerServer > 100000 || r.MaxRuns < 1 || r.MaxRuns > 1000 || r.RealJoiners < 0 || r.RealJoiners > 10000 ||
+		r.StartsPerHour < 0 || r.MaxDuration < 5*time.Minute || r.MaxDuration > 24*time.Hour {
+		add("rehearsal: max_synthetic_per_run 1-10000, max_synthetic_per_server at least that (at most 100000), max_runs 1-1000, real_joiners 0-10000, starts_per_hour >= 0, max_duration 5m-24h")
 	}
 	if c.Live.CodeLength < 4 || c.Live.CodeLength > 12 {
 		add("live.code_length: must be between 4 and 12")

@@ -673,6 +673,53 @@ async function main() {
       await check(page, 'presenter: breakdown on big screen', { settle: 400 });
       await page.locator('.bd.compact').getByRole('button', { name: 'Hide from big screen' }).click();
 
+      // Rehearsal mode: the start dialog, the console with its banner and
+      // audience controls, the big screen and a real phone (both with the
+      // banner), and the summary after "End rehearsal".
+      await page.goto(srv.url + '/dashboard');
+      await page.getByRole('button', { name: /^Rehearse/ }).first().click();
+      await page.waitForSelector('dialog[open] input[type=number]');
+      await check(page, 'rehearsal: start dialog', { settle: 400 });
+      await page.locator('dialog[open]').getByRole('checkbox', { name: 'Open the big screen too' }).uncheck();
+      await page.locator('dialog[open] input[type=number]').fill('40');
+      await page.locator('dialog[open]').getByRole('button', { name: 'Start' }).click();
+      await page.waitForURL(/\/rehearse\//);
+      await page.waitForSelector('.rbar');
+      const rid = decodeURIComponent(new URL(page.url()).pathname.split('/')[2]);
+      const runBase = '/api/v1/rehearsals/' + encodeURIComponent(rid);
+      const runDeck = await api(op, srv.url, 'GET', `/api/v1/presentations/${pres.id}`);
+      const runQuiz = runDeck.slides.findIndex((x) => x.type === 'multiple_choice' && !x.multi_select);
+      await api(op, srv.url, 'POST', runBase + '/live', { action: 'goto', index: runQuiz });
+      await api(op, srv.url, 'POST', runBase + '/live', { action: 'show_results' });
+      await check(page, 'rehearsal: presenter console', { settle: 2500 });
+      const run = (await api(op, srv.url, 'GET', '/api/v1/rehearsals')).find((r) => r.id === rid);
+      const runScreen = await op.newPage();
+      await runScreen.goto(srv.url + '/rehearse/' + encodeURIComponent(rid) + '/screen');
+      await runScreen.waitForSelector('.rb.screen');
+      await check(runScreen, 'rehearsal: big screen', { settle: 800 });
+      await runScreen.close();
+      const runCtx = await browser.newContext({ ...ctxOpts, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+      const runPhone = await runCtx.newPage();
+      await runPhone.goto(srv.url + '/j/' + run.code);
+      await runPhone.waitForSelector('.rb.phone');
+      const runNick = runPhone.locator('[role=dialog][aria-modal=true]');
+      if (await runNick.count()) {
+        await runNick.locator('input').first().fill('Grace');
+        await runNick.locator('button.primary').first().click();
+        await runPhone.waitForSelector('[role=dialog][aria-modal=true]', { state: 'detached' }).catch(() => {});
+      }
+      await check(runPhone, 'rehearsal: participant banner', { settle: 800 });
+      await runCtx.close();
+      await page.getByRole('button', { name: 'Pause audience' }).click();
+      await page.waitForSelector('button:has-text("Resume audience")');
+      await check(page, 'rehearsal: audience paused', { settle: 400 });
+      page.once('dialog', (d) => d.accept());
+      await page.getByRole('button', { name: 'End rehearsal' }).click();
+      await page.waitForSelector('dialog[open] table');
+      await check(page, 'rehearsal: summary', { settle: 400 });
+      await page.locator('dialog[open]').getByRole('button', { name: 'Done' }).click();
+      await page.waitForURL(/\/dashboard/);
+
       await page.goto(srv.url + '/results/' + pres.id);
       await page.waitForSelector('main');
       await page.waitForSelector('.bd select');

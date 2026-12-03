@@ -19,6 +19,9 @@ export const routes: Route[] = [
   { name: 'edit', pattern: '/edit/:id' },
   { name: 'present', pattern: '/present/:id' },
   { name: 'screen', pattern: '/screen/:id' },
+  // Rehearsal and demo runs (simulated audience, nothing kept).
+  { name: 'rehearse', pattern: '/rehearse/:rid' },
+  { name: 'rehearsescreen', pattern: '/rehearse/:rid/screen' },
   { name: 'results', pattern: '/results/:id' },
   // Q&A moderator view (moderator role) and the speaker's "my questions".
   { name: 'moderate', pattern: '/moderate/:id' },
@@ -69,5 +72,5 @@ export function match(path: string, table: Route[] = routes): Match {
 
 /** Operator views require a signed-in user. */
 export function needsAuth(name: string): boolean {
-  return ['dashboard', 'catalogue', 'edit', 'present', 'screen', 'results', 'analytics', 'admin', 'account', 'presentfrom', 'moderate', 'speaker'].includes(name);
+  return ['dashboard', 'catalogue', 'edit', 'present', 'screen', 'results', 'analytics', 'admin', 'account', 'presentfrom', 'moderate', 'speaker', 'rehearse', 'rehearsescreen'].includes(name);
 }

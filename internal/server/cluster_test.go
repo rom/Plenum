@@ -163,6 +163,7 @@ func (c *cluster) add(name string) *node {
 	t.Cleanup(func() {
 		ts.CloseClientConnections()
 		ts.Close()
+		srv.CloseRehearsals()
 		if n.halted.Load() {
 			lm.Halt()
 		} else {

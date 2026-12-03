@@ -217,7 +217,7 @@ Response `200`:
 }
 ```
 
-Archived presentations and unknown codes return `404`.
+Archived presentations and unknown codes return `404`. For the 12-digit code of a [rehearsal or demo run](#rehearsal-and-demo-runs) the response also has `"rehearsal": "rehearsal"` (or `"demo"`); phones then show that answers are not kept.
 
 ### Exam mode (`participant_access: sso`)
 
@@ -429,6 +429,7 @@ For networks whose proxies buffer or cut SSE, every stream also exists as a WebS
 * `questions` is included when Q&A is enabled: only `visible` and `answered` questions, at most 100, sorted unanswered first, then by votes, then by age. Questions merged into another are left out. Each question carries its public `replies` (`{id, body, created_at}`), and its `followup` status only when `qa_publish_followup` is on and the session is not live. Labels, assignees, private notes and merged originals are never sent to participants or the big screen.
 * When `active` is false but Q&A is offered outside the session (within the opening hours, or a published follow-up list), `questions` is sent too.
 * Use `server_time` together with `quiz.deadline` (or `timer.deadline`) to show a countdown that does not depend on the phone's clock.
+* `rehearsal` (`"rehearsal"` or `"demo"`) is set in a [rehearsal or demo run](#rehearsal-and-demo-runs).
 
 ### `PresenterFrame` (`type: "presenter"`)
 
@@ -464,6 +465,7 @@ Sent on the presenter stream (presenter console and big screen):
 * `reactions` count the reactions received since the previous frame, for the floating animation.
 * `online` is the number of connected participant streams. `participants` is everyone who has joined.
 * `team_sizes` (team play only) counts the members of each team. Participant ids and team assignments are never sent.
+* `rehearsal` is present in a [rehearsal or demo run](#rehearsal-and-demo-runs): `{mode, id, synthetic, joined, paused, speed, skill, allow_join, expires_at, presentation_id}` — the run id, the size of the simulated audience and how many of it have joined, the audience controls, whether real phones may join, when the run ends (ms), and the real presentation (console only; the big screen's copy leaves it out). `participants` then counts simulated and real participants together.
 * `video` (`{playing, position, seq}`) is present when the current slide has a video: whether the big screen should be playing, the position in seconds as of `server_time` (add the time since `server_time` while playing), and a counter that changes on every restart or seek. Screens follow it; it starts paused on every slide. `state` carries the same as `video_slide`, `video_playing`, `video_pos`, `video_at`, `video_seq`.
 
 ---
@@ -944,6 +946,27 @@ The screen frame is a `PresenterFrame` redacted for the big screen: speaker note
 | `GET /integrations/{vendor}/{file}` | none | Add-in and app pages and manifests (`powerpoint`, `teams`, `zoom`, `google-slides`, `shared`), with the server's address filled in. `404` when the integration is disabled. Each vendor directory has its own CSP (see [SECURITY.md](SECURITY.md#content-security-policy-per-route)). `/integrations/teams/plenum-teams.zip` and `/integrations/google-slides/plenum-google-slides.zip` are the generated packages. |
 | `POST /api/v1/present-from` | `presentation.create` | `{url, language?}` → `201 Presentation`. Downloads a Google Slides deck (exported as PowerPoint) or a `.pptx` link from `integrations.present_from.allowed_hosts` and imports it. Errors: `400 bad_url`, `403 host_not_allowed` (host not allowed, private address or not https), `413 too_large`, `422 unsupported` (not a PowerPoint file), `502 fetch_failed`, `429 rate_limited` (6 per minute per user), `404` when disabled. Audited as `present_from.fetch` (host and outcome) and `presentation.present_from`. |
 | `GET /api/v1/admin/integrations` | `system.overview` | `{public_url, host, https, hsts, embed, embed_ttl_hours, frame_ancestors, present_from, allowed_hosts, integrations: [{id, enabled, valid, error?, app_id?, files: [{name, url}]}]}` |
+
+### Rehearsal and demo runs
+
+A run is a private, unsaved copy of a presentation with a simulated audience (see [USAGE.md](USAGE.md#rehearsal-and-demo-mode) and [ARCHITECTURE.md](ARCHITECTURE.md#rehearsal-and-demo-runs-sandbox)). It lives in memory on one server and is never written to the database. All endpoints need a signed-in user and CSRF on writes; a run is only visible to the person who started it, who must still be allowed to present the presentation (re-checked on every request). Anyone else, an ended run, or a run on a presentation that was deleted gets `404`.
+
+| Method & path | Description |
+|---|---|
+| `GET /api/v1/rehearsal` | `{enabled, demo_enabled, max_participants, default_participants, default_skill, real_joiners}`: what the start dialog may offer. |
+| `POST /api/v1/presentations/{id}/rehearsals` | Present permission (viewers and moderators get `404`). Body `{mode?: "rehearsal"\|"demo", participants?: 0…max (default 30), skill?: 0…1 (default 0.6), speed?: 0.5…8 (default 1), seed?: uint64, allow_join?: bool (default true)}`. `201 {id, presentation_id, title, code, mode, allow_join, participants, started_at, expires_at}`. The run id is `<presentation id>-<random>`; `code` is a 12-digit join code different from every real code. Errors: `403 rehearsal_disabled` (`rehearsal.enabled: false`), `403 demo_disabled` (turned off for the organisation), `400 validation`, `429 rate_limited` (`rehearsal.starts_per_hour` per user), `503 rehearsal_busy` (the server's synthetic-participant or run cap is reached; `Retry-After`). Audited as `rehearsal.start` (run id, mode, size, `allow_join`). |
+| `GET /api/v1/rehearsals` | The caller's runs on this server, `[{id, …}]` as above. |
+| `GET /api/v1/rehearsals/{rid}/live` | The run's `PresenterFrame` (with `rehearsal`). |
+| `GET /api/v1/rehearsals/{rid}/live/stream`, `…/live/ws` | The same as SSE or WebSocket. |
+| `POST /api/v1/rehearsals/{rid}/live` | A `Control`, as for `/presentations/{id}/live`; applied to the copy. Not audited per command. |
+| `POST /api/v1/rehearsals/{rid}/projector` | `{enabled?, scale?}`: projector mode and text size of the copy (the real presentation is not changed). |
+| `POST /api/v1/rehearsals/{rid}/qa` | Q&A moderation as for `/presentations/{id}/qa`, except `assign` (`400 bad_action`). |
+| `POST /api/v1/rehearsals/{rid}/sim` | `{paused?: bool, speed?: 0.5…8}`: pause, resume or speed up the simulated audience. Returns the frame. |
+| `DELETE /api/v1/rehearsals/{rid}` | Ends the run and discards everything. `200 {mode, seconds, synthetic, real_participants, stats: {joined, answers, changed, questions, upvotes, reactions, refused}, slides: [{index, id, title, type, seconds, responses, interactions}], busiest: [slide id…]}`; the summary is not stored. Audited as `rehearsal.end` (duration and counts only). A run that reaches `rehearsal.max_duration` ends by itself, audited as `rehearsal.end` with `"reason": "expired"` by `system`. |
+| `GET /api/v1/admin/rehearsal/settings` | `users.manage`. `{demo_enabled}`. |
+| `PUT /api/v1/admin/rehearsal/settings` | `users.manage`, CSRF. `{demo_enabled: bool}`. Audited as `rehearsal.settings`. |
+
+Phones join a run with its code through the normal [participant API](#participant-api) when `allow_join` was set; their answers go to the run only. Participant data exports (`/api/v1/live/{code}/export`) answer `404 rehearsal` for a run. In a cluster, requests for `/api/v1/rehearsals/{rid}` and for a run's join code are forwarded to the node that holds the run (the owner of the presentation's lease).
 
 ---
 

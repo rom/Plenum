@@ -85,6 +85,7 @@ func newEnv(t *testing.T, opts ...envOpt) *env {
 		ts.CloseClientConnections()
 		ts.Close()
 		srv.FlushMail(5 * time.Second)
+		srv.CloseRehearsals()
 		lm.Close()
 		st.Close()
 	})

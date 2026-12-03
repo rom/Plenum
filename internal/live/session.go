@@ -178,6 +178,9 @@ type Session struct {
 	// overlay is an aggregate the presenter put on the big screen (see
 	// overlay.go); never persisted.
 	overlay *Overlay
+	// rehearsal marks a sandbox session (rehearsal.go); nil for real
+	// sessions.
+	rehearsal *RehearsalView
 
 	// Cluster mode (see cluster.go). leaseUntil is the local fencing
 	// deadline (Unix ns): no state is persisted and no request served
