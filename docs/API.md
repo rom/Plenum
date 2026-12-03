@@ -8,14 +8,16 @@ Contents
 2. [Health & monitoring](#health--monitoring)
 3. [Participant API](#participant-api) — join, stream, respond, Q&A, reactions
 4. [Realtime protocol (SSE)](#realtime-protocol-sse)
-5. [Operator authentication](#operator-authentication) — login, MFA, OIDC
+5. [Operator authentication](#operator-authentication) — login, MFA, OIDC, SAML
 6. [Presentations](#presentations) — CRUD, import/export, templates, conversion
 7. [Live control](#live-control)
 8. [Results & export](#results--export)
 9. [Media](#media)
 10. [Administration](#administration) — users, audit, overview
 11. [AI assistant](#ai-assistant) — optional question drafts, summaries, follow-ups
-12. [Data model reference](#data-model-reference)
+12. [SCIM 2.0 provisioning](#scim-20-provisioning)
+13. [Compliance](#compliance) — data exports, retention, trash, approvals, legal holds, audit integrity
+14. [Data model reference](#data-model-reference)
 
 ---
 
@@ -45,6 +47,7 @@ Every error has the same shape:
 | 403 | `mfa_required` | Logged in but MFA is not completed. |
 | 403 | `mfa_policy` | Cannot disable MFA because your role requires it. |
 | 403 | `forbidden` | Role lacks the permission (this is also audited). |
+| 403 | `four_eyes` | You cannot approve or reject your own deletion request. |
 | 404 | `not_found`, `disabled` | Unknown resource or route, or someone else's presentation; a disabled feature (OIDC, password login, metrics). |
 | 405 | `method_not_allowed` | Non-GET request to a non-API path. |
 | 409 | `closed` | The presentation is not running. |
@@ -60,6 +63,10 @@ Every error has the same shape:
 | 409 | `stale` | Optimistic locking failed (`expect_updated_at` mismatch). |
 | 409 | `conflict` | Unique constraint violated, for example a duplicate e-mail address. |
 | 409 | `self`, `last_admin` | Cannot demote, disable or delete yourself or the last administrator. |
+| 409 | `legal_hold` | The target is under legal hold and cannot be deleted, erased or purged. |
+| 409 | `retention_locked` | Per-presentation retention is switched off. |
+| 409 | `decided`, `released` | The deletion request was already decided, or the legal hold already released. |
+| 410 | `expired` | The deletion request expired. |
 | 413 | `too_large` | The body exceeds the endpoint limit. |
 | 415 | `unsupported` | The upload is not PNG, JPEG, GIF or WebP, or its dimensions are too large. |
 | 422 | `rejected` | Text blocked by the profanity filter (block mode) or an offensive nickname. |
@@ -205,6 +212,13 @@ Response `200`:
 ```
 
 Archived presentations and unknown codes return `404`.
+
+### Exam mode (`participant_access: sso`)
+
+For presentations with `settings.participant_access: "sso"`, `POST /join` and every `/live/{code}/…` route answer `403 sso_required` (or `403 sso_unavailable` when OIDC is not configured) unless the request carries the signed participant cookie `plenum_psso_<presentation id>` and, after joining, the participant token belongs to the same pseudonym. Open presentations are unaffected.
+
+* `GET /api/v1/access/{code}` → `{participant_access, title?, provider?, available, domains, groups_required, signed_in, privacy_url?}`: what the join page shows before sign-in (`participant_access` is `open` or `sso`; title, provider and domains only for `sso`).
+* `GET /api/v1/participant/sso/start?code=` → `302` to the identity provider (or back to `/j/<code>` for open presentations, and to `/j/<code>?sso=failed` when sign-in is unavailable). The IdP returns to `/api/v1/auth/oidc/callback`, which sets the participant cookie and redirects to `/j/<code>?sso=ok`, `?sso=denied` (domain or group not allowed) or `?sso=failed`. Uses the join rate limit and the code-miss budget.
 
 ### `GET /api/v1/live/{code}/stream`
 
@@ -435,6 +449,9 @@ Sent on the presenter stream (presenter console and big screen):
 | `POST /api/v1/auth/password/reset` | none (same-origin) | `{token, password}` | `204`: password set, **all** sessions and outstanding links of the user revoked, lockout cleared. `400 invalid_token` (unknown, tampered, used, expired, or the account was disabled/deleted), `400 password_policy` (the link stays valid), `404 disabled` when password login is off, `429` per IP. Also used to accept invitations. |
 | `GET /api/v1/auth/oidc/start` | none | – | `302` to the IdP (PKCE S256, nonce, state) |
 | `GET /api/v1/auth/oidc/callback` | none | – | `302 /dashboard`, or `302 /login?error=<reason>` |
+| `GET /api/v1/auth/saml/metadata` | none | – | SP metadata (`application/samlmetadata+xml`): entity ID, ACS URL, NameID format, SP certificate if configured. `404` when SAML is off. |
+| `GET /api/v1/auth/saml/start` | none | – | `302` to the IdP with a deflated AuthnRequest (HTTP-Redirect binding, signed if `sign_requests`), and a signed state cookie |
+| `POST /api/v1/auth/saml/acs` | none (the IdP posts it; no CSRF token) | form `SAMLResponse`, `RelayState` | `303 /dashboard`, or `303 /login?error=<reason>`. Login rate limit per IP. |
 
 `Me`:
 
@@ -451,7 +468,9 @@ Sent on the presenter stream (presenter console and big screen):
 * `mfa_pending`: complete `/mfa/verify` before other APIs work.
 * `mfa_enrollment`: the role requires MFA but the user has not set it up yet. Run `/mfa/setup` and then `/mfa/enable`.
 
-OIDC error reasons in `/login?error=`: `sso_unavailable`, `sso_state`, `sso_expired`, `sso_denied`, `sso_failed`, `sso_account`, `sso_disabled`.
+OIDC error reasons in `/login?error=`: `sso_unavailable`, `sso_state`, `sso_expired`, `sso_denied`, `sso_failed`, `sso_account`, `sso_disabled`. SAML uses the same reasons, plus `sso_replay` for a response or request ID that was already used. The precise SAML failure (for example `signature`, `audience`, `destination`, `authn_context`) is only in the audit log.
+
+`GET /api/v1/info` has `saml` (the button label, or empty) next to `oidc`.
 
 Lockout: 5 consecutive wrong passwords lock the account for 15 minutes (audited as `auth.lockout`).
 
@@ -482,7 +501,7 @@ The *Permission* column refers to [RBAC](SECURITY.md#rbac). For per-presentation
 | `GET /api/v1/presentations/{id}` | read | `Presentation` |
 | `PUT /api/v1/presentations/{id}` | write | `Presentation` fields plus optional `revision` (or the older `expect_updated_at`): when it is not the stored revision, `409 stale` with the current document in `presentation`. Without either, the save overwrites. Fully normalised and validated. Live sessions pick up changes immediately. See [collaborative editing](#collaborative-editing). |
 | `PATCH /api/v1/presentations/{id}` | write | A slide-level patch against a base revision; merges with other people's edits. → `200 {presentation, conflicts:[]}` or `409 conflict`. See [collaborative editing](#collaborative-editing). |
-| `DELETE /api/v1/presentations/{id}` | delete | Deletes the presentation, all its results and its access list. `204` |
+| `DELETE /api/v1/presentations/{id}` | delete | Deletes the presentation, all its results and its access list. `204`; with soft delete `200 {status:"trashed", purge_at}`; `409 legal_hold` (see [Compliance](#compliance)) |
 | `POST /api/v1/presentations/{id}/duplicate` | `presentation.create` + read | `201` with a "Copy of …" title and a new code |
 | `GET /api/v1/presentations/{id}/document[?format=json\|md]` | read | Download as YAML (default), JSON or Markdown (`format=md` or `markdown`, `text/markdown; charset=utf-8`). All three round-trip through import. |
 | `GET /api/v1/templates` | logged in | `[{id, presentation}]`: the built-in templates from `examples/presentations` |
@@ -540,6 +559,17 @@ curl -b cj -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/yaml' \
 | `GET /api/v1/users/search?q=` | `presentation.write.own` | Colleague picker: up to 8 enabled accounts `[{id, email, name}]`, never yourself. With `sharing.user_search: prefix` the e-mail address or name must start with `q` (at least 3 characters); with `exact` only a full e-mail address matches. Shorter queries return `[]`. Rate-limited per user (60/min). |
 
 Share roles: `viewer` (read the presentation, see and export results), `editor` (viewer + edit and present), `co-owner` (editor + share, delete the presentation and erase results). A grant never gives more than the grantee's global role allows on presentations of their own.
+
+Group grants (the access list also returns `groups: [GroupGrant]`; members get the strongest of their own and their groups' grants, capped by their role; `access` in permissions and lists can also be `unit` for unit admins' read access):
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `POST /api/v1/presentations/{id}/access/groups` | share | `{group_id, role}` → `201` (new) or `200` (role changed) `GroupGrant`. `404` for an unknown group, `409 limit` (50 groups). |
+| `PUT /api/v1/presentations/{id}/access/groups/{gid}` | share | `{role}` → `200 {group_id, role}`; `404` without a grant. |
+| `DELETE /api/v1/presentations/{id}/access/groups/{gid}` | share | `204` |
+| `GET /api/v1/groups/search?q=` | `presentation.write.own` | Up to 10 groups whose name contains `q` (at least 2 characters) `[Group]`. Rate-limited with the user search. |
+
+`GroupGrant`: `{presentation_id, group_id, role, created_at, granted_by, name, unit_id, members}`.
 
 Grant:
 
@@ -816,7 +846,7 @@ Additional sheets appear when they apply: *Paths* (audience pace with skip logic
 | `GET /api/v1/presentations/{id}/results/export/xlsx` | results | Excel workbook with the same sheets |
 
 A `Chart n` section/sheet (n is the slide number) starts with a description row (`#, Slide, Chart, Type, Unit`), an empty row, then the data table: `Label` plus one column per series, one row per label.
-| `DELETE /api/v1/presentations/{id}/results` | delete | Erases all participant data of the presentation (GDPR). `204` |
+| `DELETE /api/v1/presentations/{id}/results[?reason=]` | delete | Erases all participant data of the presentation (GDPR). `204`; with four-eyes approval `202 {status:"pending_approval", request}`; `409 legal_hold` |
 
 Exports have these properties:
 
@@ -874,14 +904,15 @@ Videos are served from a shared in-memory cache bounded by `media.video.cache_by
 
 | Method & path | Permission | Description |
 |---|---|---|
-| `GET /api/v1/admin/users` | `users.manage` | `[User]` |
+| `GET /api/v1/admin/users` | `users.manage` | `[User]`, each with `unit_id` and `admin_units` |
 | `POST /api/v1/admin/users` | `users.manage` | `{email, name, role, password?, disabled?, invite?, language?}` → `201 User`. Without a password, the user can only sign in with SSO, unless `invite: true`: then (password empty, account enabled) the user is e-mailed a one-time link to choose their own password, valid for `auth.invite_ttl`, in `language` (`en`, `sv`, `nb`, `da`, `fi`). `409 mail_disabled` when e-mail is not configured. |
 | `POST /api/v1/admin/users/{id}/invite` | `users.manage` | `{language?}` → `202`. (Re)sends a set-password link; earlier invitation links stop working. `409 mail_disabled`, `409 disabled` for a disabled account, `503 busy` when the outbox is full. |
 | `PUT /api/v1/admin/users/{id}` | `users.manage` | `{name?, role?, password?, disabled}`. Disabling the user or resetting the password revokes their sessions. You cannot demote, disable or delete yourself or the last admin. |
-| `DELETE /api/v1/admin/users/{id}` | `users.manage` | `204` |
+| `DELETE /api/v1/admin/users/{id}[?reason=]` | `users.manage` | `204`; with soft delete `200 {status:"trashed", purge_at}`; with four-eyes approval `202 {status:"pending_approval", request}`; `409 legal_hold` |
 | `POST /api/v1/admin/users/{id}/reset-mfa` | `users.manage` | Clears the TOTP secret and revokes sessions |
+| `PUT /api/v1/admin/users/{id}/unit` | `users.manage` or unit admin | `{unit_id}` (empty: none) → `200 User` |
 | `GET /api/v1/admin/audit?actor=&action=&target=&before=&limit=` | `audit.read` | Newest first. `limit` defaults to 200 (max 1000). Paginate with `before=<ts>`. |
-| `GET /api/v1/admin/overview` | `system.overview` | Version, Go version, uptime, goroutines, memory, streams, DB driver/schema/pool, table counts, operator sessions, live engine stats, loaded sessions, hardening report, selected configuration |
+| `GET /api/v1/admin/overview` | `system.overview` | Version, Go version, uptime, goroutines, memory, streams, DB driver/schema/pool, table counts, operator sessions, live engine stats, loaded sessions, hardening report, selected configuration, and `sso`: SAML status (`entity_id`, `acs_url`, `metadata_url`, `idp_entity_id`, `metadata_refreshed`, `last_error`) and SCIM status (`base_url`, token names, `delete_mode`) |
 
 Audit event:
 
@@ -919,6 +950,143 @@ All four need a signed-in operator; the `POST`s need the CSRF token. Presentatio
 
 ---
 
+## SCIM 2.0 provisioning
+
+Enabled with `scim.enabled` ([CONFIG.md](CONFIG.md#scim)). Base URL: `<public_url>/scim/v2`. This follows RFC 7643/7644 and is **not** under `/api/v1/`: it uses SCIM's own error format and content type, and no cookies or CSRF tokens.
+
+* **Authentication:** `Authorization: Bearer <token>` with one of the `scim.tokens`. A missing or wrong token gets `401` with `WWW-Authenticate: Bearer realm="scim"`. More than 10 failures a minute from one IP get `429`.
+* **Rate limit:** `scim.requests_per_minute` per token. Over the limit the answer is `429`.
+* **Content type:** responses are `application/scim+json`. Requests may be `application/scim+json` or `application/json` (otherwise `415`); bodies are limited to 1 MiB (`413`).
+* **Errors:** `{"schemas":["urn:ietf:params:scim:api:messages:2.0:Error"],"status":"409","scimType":"uniqueness","detail":"…"}`. The `scimType` values used are `invalidFilter`, `invalidPath`, `invalidSyntax`, `invalidValue`, `mutability`, `noTarget`, `uniqueness` and `tooLarge`.
+* **Not supported:** `/Bulk`, `/Me` and `POST …/.search` answer `501`. Sorting and ETags are not offered (`sortBy` is ignored), and password changes are not supported.
+
+| Method & path | Description |
+|---|---|
+| `GET /scim/v2/ServiceProviderConfig` | Capabilities: patch and filter yes (max 200 results); bulk, sort, etag and changePassword no. |
+| `GET /scim/v2/ResourceTypes`, `/ResourceTypes/{User,Group}` | |
+| `GET /scim/v2/Schemas`, `/Schemas/{urn}` | The User and Group schemas with the attributes Plenum supports. |
+| `GET /scim/v2/Users?filter=&startIndex=&count=&attributes=&excludedAttributes=` | `ListResponse`. Lists every operator account, including ones not created through SCIM. `count` defaults to and is capped at 200. |
+| `POST /scim/v2/Users` | `201` User plus `Location`. `409 uniqueness` for a `userName` or e-mail address that is already in use. |
+| `GET /scim/v2/Users/{id}` | User |
+| `PUT /scim/v2/Users/{id}` | Replaces `userName`, `externalId`, `name`, `displayName` and `emails`. If `active` is omitted it is left unchanged, and if `emails` is omitted the e-mail is left unchanged. |
+| `PATCH /scim/v2/Users/{id}` | `PatchOp` with `add`, `replace` and `remove`, with or without `path`. Supports `active`, `userName`, `externalId`, `displayName`, `name.*` and `emails[type eq "work"].value`. The op name is case-insensitive, and `"True"`/`"False"` strings are accepted for `active` (Entra ID sends them). |
+| `DELETE /scim/v2/Users/{id}` | `204`. With `delete_mode: deactivate` the account is disabled (a later `GET` shows `active: false`); with `delete` it is removed. |
+| `GET /scim/v2/Groups?filter=&startIndex=&count=&excludedAttributes=members` | `ListResponse` |
+| `POST /scim/v2/Groups` | `{displayName, externalId?, members?: [{value: userId}]}` → `201`. `409 uniqueness` for a duplicate `displayName` (case-insensitive). |
+| `GET /scim/v2/Groups/{id}`, `PUT`, `DELETE` | `PUT` replaces the display name and members. |
+| `PATCH /scim/v2/Groups/{id}` | `add`/`remove`/`replace` of `members` (also `members[value eq "id"]`), `displayName` and `externalId`. |
+
+**Filters** (`filter=`): the operators `eq`, `ne`, `co`, `sw`, `ew`, `gt`, `ge`, `lt`, `le` and `pr`, combined with `and`, `or`, `not ( … )` and parentheses. Value paths such as `emails[type eq "work" and primary eq true]` and `emails[type eq "work"].value eq "a@b"` are supported, and so are attribute names qualified with the schema URN. String comparisons ignore case, except for `id`, `externalId` and `meta.version`. The filter that IdPs use most is `userName eq "ada@example.se"`.
+
+**User mapping:**
+
+| SCIM attribute | Plenum |
+|---|---|
+| `id` | User ID (read-only) |
+| `userName` | Unique, case-insensitive. When a new user has no `emails`, `userName` is used as the e-mail and must then be a valid address. |
+| `emails` | The `primary` entry is used, otherwise the `work` entry, otherwise the first one. This is the login e-mail and must be unique. |
+| `name.givenName`, `name.familyName`, `name.formatted`, `displayName` | Display name (`displayName`, then `formatted`, then given name + family name). |
+| `active` | `false` disables the account and ends its sessions at once. |
+| `externalId` | Stored and returned. |
+| `groups`, `roles` | Read-only. `roles` is the Plenum role, derived from `scim.group_role_mapping`. |
+| Other core attributes (`password`, `phoneNumbers`, `locale`, …) | Accepted and ignored. |
+
+```bash
+T=$(cat /run/credentials/plenum.service/scim_entra)
+curl -H "Authorization: Bearer $T" "$B/scim/v2/Users?filter=userName%20eq%20%22ada@example.se%22"
+curl -H "Authorization: Bearer $T" -H 'Content-Type: application/scim+json' -X PATCH \
+     -d '{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[{"op":"replace","path":"active","value":false}]}' \
+     $B/scim/v2/Users/<id>
+```
+### Units, groups and unit admins
+
+The user routes above (all except `DELETE`) also accept **unit admins** (`users.manage.unit` in `/auth/me` permissions): they see and change only users of their units and sub-units, may give the roles `presenter` and `analyst` only (`403` otherwise), cannot set passwords, and must give new users a `unit_id` in their scope. Users, units and groups outside the caller's scope answer `404`. Callers who administer nothing get `403`.
+
+| Method & path | Who | Description |
+|---|---|---|
+| `GET /api/v1/admin/units` | admin, unit admin | `{units:[Unit + {depth, users, admin}], global, admin_units, roles, max_depth}`: the whole tree for admins, the caller's subtrees (with their roots' `parent_id` empty) for unit admins. `roles` are the roles the caller may assign. |
+| `POST /api/v1/admin/units` | admin | `{name, parent_id?}` → `201 Unit`. `422` beyond 5 levels, `409 limit` (2 000 units). |
+| `PUT /api/v1/admin/units/{uid}` | admin | `{name, parent_id}` → `200 Unit`. Moving a unit under itself or deeper than 5 levels is `422`. |
+| `DELETE /api/v1/admin/units/{uid}` | admin | `204`; `409 not_empty` while it has sub-units, members, groups or unit admins. |
+| `GET /api/v1/admin/unit-admins` | admin, unit admin | `[{user_id, unit_id, created_at, granted_by, email, name}]` in scope |
+| `POST /api/v1/admin/unit-admins` | admin | `{unit_id, email}` → `201`; `404 no_user` for an unknown address, `409 already_admin` for an administrator. |
+| `DELETE /api/v1/admin/units/{uid}/admins/{user}` | admin | `204` |
+| `GET /api/v1/admin/groups` | admin, unit admin | `[Group]` in scope (`{id, unit_id, name, created_at, members}`; `unit_id` empty for organisation-wide groups) |
+| `POST /api/v1/admin/groups` | admin, unit admin | `{name, unit_id}` → `201 Group`. Organisation-wide groups (empty `unit_id`) are admin-only. |
+| `PUT /api/v1/admin/groups/{gid}` | admin, unit admin | `{name, unit_id}` → `200 Group` |
+| `DELETE /api/v1/admin/groups/{gid}` | admin, unit admin | `204`; also removes its members and grants |
+| `GET /api/v1/admin/groups/{gid}/members` | admin, unit admin | `[{user_id, email, name, disabled}]` |
+| `POST /api/v1/admin/groups/{gid}/members` | admin, unit admin | `{email}` → `201` member. Unit admins can only add users of their units. |
+| `DELETE /api/v1/admin/groups/{gid}/members/{user}` | admin, unit admin | `204` |
+| `GET /api/v1/admin/presentations?unit=` | admin, unit admin | Presentations owned by users in scope (optionally one unit and its sub-units), at most 500, with `access: "unit"`. Unit admins may read them and their results. |
+
+---
+
+## Compliance
+
+Data exports, retention overrides, legal holds, the trash, four-eyes approvals and the signed audit export. Behaviour depends on `compliance` in the configuration ([CONFIG.md](CONFIG.md#compliance)); guarantees are in [SECURITY.md](SECURITY.md#compliance-gdpr-legal-hold-and-audit-integrity).
+
+### Data subject access
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /api/v1/account/export` | logged in | ZIP with your own data: `manifest.json`, `profile.json`, `sessions.json`, `presentations/<id>.json`, `grants.json`, `folders.json`, `media.json` (+ `media/…`), `audit.json`, `summary.md`, `summary.html`. Other people appear only as IDs and roles. `413 too_large` above `dsar.max_bytes`; `429` above `dsar.per_user_per_hour` (per requesting account). Audited as `dsar.export`. |
+| `GET /api/v1/admin/users/{id}/export` | `users.manage` | The same ZIP for any account (also a trashed or disabled one). Audited as `dsar.export` on the subject with `self: false`. |
+| `GET /api/v1/live/{code}/export` | participant token | JSON (`plenum-participant-export-v1`) with the caller's nickname, answers, text entries, Q&A questions and upvoted question IDs in this presentation. 6 per minute per IP. Works while the join code opens the presentation. |
+
+### Retention
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /api/v1/presentations/{id}/retention` | results | `{days, effective_days, global_days, min_days, max_days, allow_override, allow_forever, held}`. `days`: `0` organisation default, `-1` until deleted, otherwise days. `effective_days` `0` means never purged. |
+| `PUT /api/v1/presentations/{id}/retention` | delete | `{days}` with the same meaning. Outside `min_days..max_days`, or `-1` when not allowed → `400 invalid` (`field: days`); overrides disabled → `409 retention_locked`. Audited as `retention.set`. Returns the new view. |
+
+### Deleting with the trash and approvals
+
+These change existing endpoints when enabled:
+
+* **`DELETE /api/v1/presentations/{id}`** and **`DELETE /api/v1/admin/users/{id}`** with `deletion.soft_delete` → `200 {"status":"trashed","purge_at":<ms>}` instead of `204`.
+* **`DELETE /api/v1/admin/users/{id}[?reason=]`** and **`DELETE /api/v1/presentations/{id}/results[?reason=]`** with the matching `deletion.four_eyes` switch → `202 {"status":"pending_approval","request":DeletionRequest}`. Repeating the call while a request is pending returns the same request.
+* **Legal hold:** any delete, erase or purge of a held target (or a presentation of a held user) → `409 legal_hold`.
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /api/v1/trash[?scope=all]` | logged in | Your trashed presentations; `scope=all` (with `users.manage`) lists everything. `[{target_id, target_type, owner_id, label, deleted_by, deleted_at, purge_at}]` |
+| `POST /api/v1/trash/{target_id}/restore` | owner of the presentation or `users.manage` | `204`. A restored user gets back their previous enabled/disabled state (sessions stay revoked). Others' items → `404`. |
+| `DELETE /api/v1/admin/trash/{target_id}` | `users.manage` | Delete for good now. `204`, or `409 legal_hold`. |
+| `GET /api/v1/admin/approvals[?all=1]` | `users.manage` | Pending requests (`all=1`: also decided and expired). `DeletionRequest`: `{id, action ("user.delete"\|"results.erase"), target_type, target_id, label, reason, requested_by, requested_at, expires_at, status ("pending"\|"approved"\|"rejected"\|"cancelled"\|"expired"), decided_by?, decided_at?}` |
+| `POST /api/v1/admin/approvals/{rid}/approve` | `users.manage`, not the requester | Approves and carries out the deletion → `DeletionRequest`. `403 four_eyes` for your own request, `409 decided`, `410 expired`, `409 legal_hold`, `409 self` / `last_admin`. |
+| `POST /api/v1/admin/approvals/{rid}/reject` | `users.manage`, not the requester | → `DeletionRequest` |
+| `POST /api/v1/approvals/{rid}/cancel` | the requester | Withdraws your own pending request → `DeletionRequest`; anyone else's → `404`. |
+
+### Legal holds
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /api/v1/admin/holds[?all=1]` | `legal.hold` | Active holds (`all=1`: also released). `[{id, target_type, target_id, label, reason, case_ref, created_by, created_at, released_by?, released_at?, release_reason?}]` |
+| `POST /api/v1/admin/holds` | `legal.hold` | `{target_type: "presentation"\|"user", target_id, reason, case_ref?}` → `201 LegalHold`. Reason ≤ 500, case reference ≤ 120 characters. Unknown target → `404`. |
+| `POST /api/v1/admin/holds/{hid}/release` | `legal.hold` | `{reason}` → `LegalHold`. `409 released` when already released. |
+
+### Audit integrity
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /api/v1/admin/audit/verify` | `audit.read` | Re-computes the hash chain: `{chain: {ok, entries, first_seq, head_seq, head_hash, purged, break?: {index, seq, reason}}, signing: {configured, key_id?, public_key?}}`. Audited as `audit.verify`. |
+| `GET /api/v1/admin/audit/export[?from=&to=]` | `audit.read` | ZIP with `audit.jsonl` (one entry per line, oldest first, with `seq`, `prev_hash`, `hash`), `manifest.json` and, when a key is configured, `manifest.sig`. `from`/`to` are sequence numbers. 1 per minute (burst 5) per user; `413` above 512 MiB. Audited first, so the export ends with its own `audit.export` entry. |
+| `GET /api/v1/admin/audit/pubkey` | `audit.read` | The Ed25519 public key (PEM) that verifies exports; `404 not_configured` without a key. |
+
+`manifest.json`:
+
+```json
+{ "format": "plenum-audit-export-v1", "generated_at": 1796227116577, "generated_by": "…", "instance": "https://plenum.example.se",
+  "count": 1250, "first_seq": 1, "last_seq": 1250, "anchor_hash": "000…000", "head_hash": "9f2c…",
+  "entries_sha256": "…", "signed": true, "key_id": "…", "public_key": "-----BEGIN PUBLIC KEY-----…" }
+```
+
+`anchor_hash` is the `prev_hash` of the first exported entry. `manifest.sig` is the base64 Ed25519 signature over the exact bytes of `manifest.json`. The entry hash is SHA-256 over `plenum-audit-v1\n` followed by `len:value\n` for `seq, id, ts, actor_id, actor, action, target_type, target_id, ip, outcome, detail, prev_hash`.
+
+---
+
 ## Data model reference
 
 ### Presentation
@@ -953,6 +1121,9 @@ Also `revision` (bumped by every save) and `collab` (per-part change stamps); se
 | `projector_mode` | bool | big screen uses the high-contrast projector variant of the theme |
 | `projector_scale` | int | big screen text size in percent, 80–160, default 100 |
 | `ai_opt_out` | bool | never send this presentation's answers to the AI assistant (the AI endpoints return the built-in result with reason `opted_out`) |
+| `participant_access` | string | `open` (default, stored as empty) or `sso` (exam mode: participants sign in, see [USAGE.md](USAGE.md#exam-mode-participant-sign-in)) |
+| `access_domains` | []string | `sso` only: allowed e-mail domains, ≤ 20, lower-cased; cleared for `open` |
+| `access_groups` | []string | `sso` only: allowed IdP group claim values, ≤ 20 of ≤ 200 characters; cleared for `open` |
 
 `PublicSettings` (sent to participants) is the subset `theme, font, background, frame, layout, logo, primary_color, accent_color, pace, results_on_phones, qa_enabled, language, nicknames, reactions`, plus `teams` when team play is enabled.
 

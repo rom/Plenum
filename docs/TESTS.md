@@ -82,13 +82,31 @@ go test ./internal/ai -fuzz=FuzzParseSummary -fuzztime=30s
 go test ./internal/ai -fuzz=FuzzParseFollowUps -fuzztime=30s
 go test ./internal/ai -fuzz=FuzzRedact -fuzztime=30s
 go test ./internal/server -fuzz=FuzzSniffVideo -fuzztime=30s
+go test ./internal/auth -fuzz=FuzzSAMLResponse -fuzztime=30s
+go test ./internal/scim -fuzz=FuzzSCIMFilter -fuzztime=30s
 ```
 
 The invariants checked include: output is valid UTF-8, contains no invisible characters and respects the length limit; parsing never panics; normalisation is idempotent. Crashers are committed under `testdata/fuzz/` and become regression tests.
 
+### SAML and SCIM
+
+* **Test IdP:** `internal/auth/samltest` is an in-process SAML IdP. It makes RSA or ECDSA certificates, IdP metadata, assertions and responses, signs them (assertion, response or both, with any algorithm, including SHA-1 for negative tests), encrypts assertions (AES-GCM or AES-CBC with RSA-OAEP), and has `Mutate`/`MutateResponse` hooks to change the XML before or after signing.
+* **Unit and security tests:** `internal/auth/saml_test.go` covers:
+  * signature variants, unsigned responses, a wrong or expired certificate, certificate rollover, SHA-1, and tampering after signing;
+  * XML signature wrapping (XSW), comment truncation, DTDs and entities, and malformed XML or base64;
+  * every condition check (time, audience, recipient, destination, InResponseTo, issuer, status, subject confirmation, AuthnContext);
+  * encrypted assertions, attribute and role mapping, AuthnRequest signatures, and the metadata URL (size limit, redirects, plain http, keeping the last good copy).
+* **Flow tests:** `internal/server/saml_test.go` runs the full browser flow (start → IdP → ACS) against the test IdP. It covers state cookie binding, RelayState, single-use request IDs, assertion replay, account linking and MFA.
+* **SCIM conformance:** `internal/server/scim_test.go` covers discovery, user and group CRUD, every supported PATCH form (including Entra ID's `"False"` strings and Okta's path-less replaces), filters, pagination, projections, error format and content type, token authentication and rate limits, deactivation ending sessions, delete modes, role mapping and the last-admin guard. Filter parsing is in `internal/scim/filter_test.go`.
+* **Fault injection:** `internal/server/scim_faults_test.go` makes SCIM and SAML writes fail.
+
 ### Authorization matrix and e-mail
 
 `TestAuthz_PresentationRoutesMatrix` (`internal/server/sharing_test.go`) calls every presentation route as the owner, an admin, an analyst, an unrelated presenter, a viewer, an editor, a co-owner and an analyst with an over-sized grant, and compares the status with the decision of `auth.Allowed`; denials must be `404`. `internal/auth/share_test.go` pins the decision table itself.
+
+`TestOrg_SecurityRBACMatrix` (`internal/server/org_test.go`) runs every user-administration action (update, role change, MFA reset, invitation, unit change, delete) as a global admin, a school's unit admin, a district's unit admin, a plain presenter and a presenter of another school, against users in, above, beside and below each scope, administrators and other unit admins; out-of-scope targets must answer `404` and in-scope refusals `403`. `TestOrg_SecurityRoleCeiling`, `TestOrg_SecurityPresentationScope` and `TestShareGroups_Security` cover the role ceiling, unit admins' read-only presentation access and group sharing; `internal/auth/scope_test.go` pins `auth.CanAdminUser` itself.
+
+Exam mode is tested against a fake OIDC provider (`httptest`, no network) in `internal/server/participant_sso_test.go`: open presentations never redirect (`TestParticipantSSO_OpenNeverRedirects`), joining without the signed cookie is refused, a foreign domain or group is refused, the pseudonym is stable within a presentation and different across presentations, and `TestParticipantSSO_Flow` scans every column of every table to assert that no e-mail address, name or IdP subject is stored.
 
 E-mail is tested without a network: `internal/mail/smtp_test.go` runs a fake SMTP server (with a self-signed certificate for STARTTLS and implicit TLS, authentication and failure cases), and the server tests inject the in-memory `mail.Memory` sender to read the links that were sent. `internal/server/accountmail_test.go` covers token reuse, expiry, replacement by a newer link, parallel use of one link, enumeration (identical answers for known and unknown addresses), rate limits and disabled states.
 
@@ -102,6 +120,28 @@ The AI tests never touch the network. Every backend (Ollama, OpenAI-compatible, 
 * `internal/server/collab_test.go` covers revisions and `409 stale`, patch merge and conflict, two editors racing saves (`TestPatchPresentation_ConcurrencyRacingEditors`, run with `-race`: no edit is lost), RBAC and CSRF (a viewer cannot patch, a user without access gets `404` on every presence route), presence over SSE and WebSocket, revoked access ending the stream, expiry with `bye`, and stream limits.
 * `internal/server/gallery_test.go` covers publish, list, filter and use (the copy has a new code and no answers, participants or Q&A), permissions including configured publishers, feature and unpublish, unexpected input (unknown category or language, missing images) and the template limit.
 * `web/tests/collab.test.ts` tests the client side: building patches, rebasing local edits and undo history onto remote changes, conflict pins, *keep mine* / *take theirs*, and the presence helpers.
+### Compliance
+
+* **Hash chain** (`internal/auditchain`): verification of a valid chain. Every kind of tampering is detected and reported at the first broken link: an edited field, a deleted, inserted or reordered entry, a forged hash. The canonical encoding is unambiguous (`TestCanonical_EncodingUnambiguous`). A signed export round-trips; a changed byte in the JSONL, the manifest or the signature, or a wrong pinned key, fails.
+* **Store** (`internal/store/compliance_test.go`, on every database in the matrix):
+  * 16 goroutines writing 400 audit entries in parallel still form one linear chain (`TestAuditChain_Concurrency`).
+  * Rows written before the upgrade are chained at startup.
+  * The audit purge removes only a prefix and stops at entries about held objects.
+  * Retention overrides and holds in `PurgeResults`.
+  * Trash restore and purge.
+  * A four-eyes request is decided exactly once, and never by its requester.
+* **HTTP** (`internal/server/compliance_test.go`):
+  * Defaults keep the old behaviour.
+  * A legal hold makes delete, erase, trash purge and approval answer 409.
+  * RBAC and CSRF on every compliance route; IDOR on someone else's trash and requests answers 404.
+  * Retention bounds ± 1; soft delete and restore, including trashed presentations being invisible by ID, code and list.
+  * Four-eyes approval: self-approval is 403, expiry is 410, and the last-admin and self rules are checked again.
+  * DSAR exports never contain another user's e-mail or Q&A (`TestDSAR_SecurityExcludesOthersData`). DSAR and audit exports have size and rate limits.
+  * A participant export holds only that participant's data.
+  * A signed audit export verifies and ends with its own `audit.export` entry; anchors are logged once per interval.
+  * Database faults give clean 5xx.
+* **CLI** (`internal/app/audit_test.go`): `plenum audit verify` on valid, tampered and malformed exports, with and without `-pubkey`, and `audit keygen`.
+* **Frontend** (`web/tests/compliance.test.ts`): retention validation and texts, delete outcomes (trashed, pending, held), approval permissions and download helpers. The a11y run also checks the four compliance tabs of the admin page.
 
 ### Fault injection
 

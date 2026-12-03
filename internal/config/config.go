@@ -44,6 +44,8 @@ type Config struct {
 	// Integrations: embed links, add-ins and meeting apps.
 	Integrations Integrations `yaml:"integrations"`
 	RBAC         RBAC         `yaml:"rbac"`
+	SCIM         SCIM         `yaml:"scim"`
+	Compliance   Compliance   `yaml:"compliance"`
 }
 
 // Server holds HTTP listener settings.
@@ -103,6 +105,7 @@ type Auth struct {
 	MFAIssuer         string         `yaml:"mfa_issuer"`
 	BootstrapAdmin    BootstrapAdmin `yaml:"bootstrap_admin"`
 	OIDC              OIDC           `yaml:"oidc"`
+	SAML              SAML           `yaml:"saml"`
 	SecretKey         string         `yaml:"secret_key"`
 	SecretKeyFile     string         `yaml:"secret_key_file"`
 	// PasswordResetTTL is how long a "forgot password" link stays valid.
@@ -142,6 +145,13 @@ type OIDC struct {
 	// TrustMFAClaim treats an "amr" claim containing "mfa"/"otp"/"hwk" as
 	// satisfying the MFA requirement.
 	TrustMFAClaim bool `yaml:"trust_mfa_claim"`
+	// ParticipantGroupsClaim is the ID token claim holding the groups that
+	// a presentation's access_groups are matched against in exam mode
+	// (default: role_claim, else "groups").
+	ParticipantGroupsClaim string `yaml:"participant_groups_claim"`
+	// ParticipantTTL is how long a participant sign-in (exam mode) lasts
+	// before the participant must sign in again (default 8h, 5m-7d).
+	ParticipantTTL time.Duration `yaml:"participant_ttl"`
 }
 
 // Live configures the realtime engine.
@@ -302,6 +312,7 @@ func Default() *Config {
 				DefaultRole: "presenter",
 				LinkByEmail: true,
 			},
+			SAML:             defaultSAML(),
 			PasswordResetTTL: 30 * time.Minute,
 			InviteTTL:        72 * time.Hour,
 		},
@@ -354,6 +365,9 @@ func Default() *Config {
 		Mail:    Mail{Port: 587, Security: "starttls", Timeout: 15 * time.Second},
 		Sharing: Sharing{UserSearch: "prefix", Notify: true},
 		AI:      defaultAI(),
+		SCIM:    defaultSCIM(),
+
+		Compliance: defaultCompliance(),
 	}
 }
 
@@ -534,8 +548,8 @@ func (c *Config) finalize() error {
 	if c.Auth.SecretKey != "" && len(c.Auth.SecretKey) < 32 {
 		add("auth.secret_key: must be at least 32 characters")
 	}
-	if !c.Auth.LocalEnabled && !c.Auth.OIDC.Enabled {
-		add("auth: at least one of local_enabled or oidc.enabled must be true")
+	if !c.Auth.LocalEnabled && !c.Auth.OIDC.Enabled && !c.Auth.SAML.Enabled {
+		add("auth: at least one of local_enabled, oidc.enabled or saml.enabled must be true")
 	}
 	if o := c.Auth.OIDC; o.Enabled {
 		if u, err := url.Parse(o.Issuer); err != nil || u.Scheme == "" || u.Host == "" {
@@ -554,6 +568,9 @@ func (c *Config) finalize() error {
 			if !validRole(v) {
 				add("auth.oidc.role_mapping[%s]: unknown role %q", k, v)
 			}
+		}
+		if d := o.ParticipantTTL; d != 0 && (d < 5*time.Minute || d > 7*24*time.Hour) {
+			add("auth.oidc.participant_ttl: must be between 5m and 168h")
 		}
 	}
 	if c.Auth.BootstrapAdmin.Email != "" && len(c.Auth.BootstrapAdmin.Password) < c.Auth.PasswordMinLength {
@@ -631,6 +648,8 @@ func (c *Config) finalize() error {
 	c.finalizeVideo(add)
 	c.finalizeIntegrations(add)
 	c.validateRBAC(add)
+	c.finalizeSSO(add)
+	c.finalizeCompliance(add)
 	return errors.Join(errs...)
 }
 
@@ -670,6 +689,7 @@ func (c *Config) Redacted() Config {
 	r.Metrics.Token = redact(r.Metrics.Token)
 	r.Mail.Password = redact(r.Mail.Password)
 	r.AI = redactAI(r.AI)
+	redactSSO(&r)
 	return r
 }
 

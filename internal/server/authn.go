@@ -162,7 +162,7 @@ type meResponse struct {
 
 func (s *Server) me(p *principal) meResponse {
 	req := s.mfaRequired(p.user)
-	return meResponse{User: p.user, Permissions: s.rbac.Permissions(p.user.Role), CSRF: p.session.CSRF,
+	return meResponse{User: p.user, Permissions: s.permissionsFor(context.Background(), p.user), CSRF: p.session.CSRF,
 		MFARequired: req, MFAPending: req && !p.session.MFAOK, MFAEnrollment: req && !p.user.MFAEnabled}
 }
 
@@ -420,6 +420,9 @@ func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusNotFound, "disabled", "single sign-on is not configured")
 		return
 	}
+	if s.participantSSOCallback(w, r) {
+		return // a participant sign-in (exam mode), see participant_sso.go
+	}
 	fail := func(reason string, err error) {
 		s.log.Warn("oidc login failed", "reason", reason, "err", err)
 		s.audit(r.Context(), r, "", "auth.login", "user", "", "failure", map[string]any{"method": "oidc", "reason": reason})
@@ -475,6 +478,11 @@ func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 // upsertOIDCUser links an identity to a user (by subject, then e-mail) and
 // applies the role from the IdP on every login.
 func (s *Server) upsertOIDCUser(ctx context.Context, id *auth.Identity) (*store.User, error) {
+	return s.upsertSSOUser(ctx, id, s.cfg.Auth.OIDC.LinkByEmail)
+}
+
+// upsertSSOUser is shared by OIDC and SAML logins.
+func (s *Server) upsertSSOUser(ctx context.Context, id *auth.Identity, linkByEmail bool) (*store.User, error) {
 	u, err := s.store.GetUserByOIDC(ctx, id.Subject)
 	if errors.Is(err, store.ErrNotFound) {
 		u, err = s.store.GetUserByEmail(ctx, id.Email)
@@ -485,7 +493,7 @@ func (s *Server) upsertOIDCUser(ctx context.Context, id *auth.Identity) (*store.
 		if err != nil {
 			return nil, err
 		}
-		if !s.cfg.Auth.OIDC.LinkByEmail {
+		if !linkByEmail {
 			return nil, errors.New("an account with this e-mail exists and linking by e-mail is disabled")
 		}
 		if u.OIDCSubject != "" && u.OIDCSubject != id.Subject {
@@ -494,7 +502,7 @@ func (s *Server) upsertOIDCUser(ctx context.Context, id *auth.Identity) (*store.
 	} else if err != nil {
 		return nil, err
 	}
-	u.OIDCSubject, u.Role = id.Subject, id.Role
+	u.OIDCSubject, u.Role = id.Subject, s.ssoRole(ctx, u, id.Role)
 	if id.Name != "" {
 		u.Name = textutil.Line(id.Name, 120)
 	}

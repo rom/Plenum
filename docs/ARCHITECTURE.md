@@ -46,7 +46,9 @@ flowchart LR
 | `internal/live` | Realtime engine: sessions, presenter state, tallies, snapshots, batched persistence |
 | `internal/store` | SQL persistence for three dialects, migrations, batch operations |
 | `internal/model` | Domain types, validation and normalisation, answer validation |
-| `internal/auth` | Argon2id passwords, TOTP, RBAC, HMAC token signer, OIDC relying party |
+| `internal/auth` | Argon2id passwords, TOTP, RBAC, HMAC token signer, OIDC relying party, SAML 2.0 service provider (metadata, AuthnRequest, strict response parsing and verification, assertion decryption) |
+| `internal/auth/samltest` | Test-only in-process SAML IdP: certificates, metadata, signed/encrypted responses, mutation hooks for attack tests |
+| `internal/scim` | SCIM 2.0 protocol pieces without I/O: filter and path parser/evaluator, schemas, ServiceProviderConfig, error format |
 | `internal/mail` | E-mail: message rendering in five languages, SMTP and in-memory senders, a bounded background outbox |
 | `internal/moderation` | Multilingual profanity filter |
 | `internal/textutil` | Sanitising untrusted text (invisible and bidi characters, whitespace, length) |
@@ -62,6 +64,7 @@ flowchart LR
 | `internal/integrations` | SSRF-safe downloader for "Present in Plenum"; manifest templating, packaging (Teams and Google Slides zips) and validation |
 | `integrations` | Embedded sources of the PowerPoint add-in, Teams and Zoom apps and Google Slides add-on (`integrations/embed.go`); `cmd/plenum-integrations` builds the packages offline |
 | `internal/metrics` | Minimal Prometheus registry |
+| `internal/auditchain` | Audit hash chain (canonical encoding, verification), signed export ZIP (JSONL, manifest, Ed25519 signature), key files |
 | `internal/harden` | Linux sandbox (no_new_privs, capabilities, Landlock, seccomp); no-op elsewhere |
 | `examples` | Embedded example presentations, which double as templates |
 | `web` | Svelte 5 + Vite single page app; `web/dist` is embedded by `web/embed.go` |
@@ -259,11 +262,29 @@ Every timestamp is a `BIGINT` of Unix milliseconds. Documents are stored as JSON
 | `participants` | (`presentation_id`, `id`) | Optional nickname. No IP address, user agent or other identifier. |
 | `qa_questions`, `qa_votes` | `id`; (`question_id`, `participant_id`) | Q&A |
 | `media` | `id` | Uploaded image, video (MP4/WebM) and WebVTT caption bytes and MIME type |
-| `audit_log` | `id`, indexed by `ts` | Append-only security events |
+| `audit_log` | `id`, indexed by `ts` and `seq` | Append-only security events, hash-chained: `seq`, `prev_hash`, `hash` |
+| `audit_head` | single row `id = 1` | Sequence number and hash of the newest audit entry; survives audit purges |
+| `legal_holds` | `id`, indexed by `target_id` | Holds on presentations or users: reason, case reference, who and when, release |
+| `presentation_retention` | `presentation_id` | Retention override in days (`-1` = until deleted); no row = organisation default |
+| `trash` | `target_id`, indexed by `owner_id` | Soft-deleted presentations and users: label, who and when, purge time, previous disabled flag |
+| `deletion_requests` | `id`, indexed by `status` | Four-eyes requests: action, target, requester, expiry, status, decider |
 | `presentation_access` | (`presentation_id`, `user_id`), indexed by `user_id` | Share grants: role (viewer, editor, co-owner), granted by, created |
 | `presentation_sessions` | `id`; unique (`presentation_id`, `seq`) | Sessions (runs) of a presentation: sequence number, label, cohort, started/ended time, closed flag |
 | `user_tokens` | `id` (the selector), indexed by `user_id` | Password-reset and invitation links: purpose, SHA-256 of the verifier, expiry, used time |
 | `org_templates` | `id`, indexed by `created_at` | Organisation gallery: source presentation, publisher, title, description, category, language, featured flag, `doc` snapshot |
+
+### Audit hash chain
+
+All audit writes go through `Store.AppendAudit`. It holds a process-wide mutex and, in one transaction, increments `audit_head.seq` with `UPDATE … SET seq = seq + 1`, which takes a row lock on PostgreSQL and MySQL and the write lock on SQLite. It then reads the previous hash, computes `hash = SHA-256(canonical(entry, prev_hash))` (`auditchain.Hash`), inserts the entry and stores the new head. Concurrent requests, and a second process on the same database, therefore always extend the chain linearly. At startup, after the migrations, rows written before the chain existed are chained once, in (`ts`, `id`) order and in batches.
+
+The audit purge deletes only a prefix (`seq` below a cut-off), and the cut-off stops before the first entry about an object under legal hold. What remains is still one contiguous chain whose first `prev_hash` is the anchor. The maintenance job logs the head (`audit anchor` with `seq` and `head_hash`) every `compliance.audit.anchor_interval`.
+
+### Trash, holds and retention
+
+* **Trash:** a trashed presentation keeps its rows. Every query that serves presentations (`Get`, `ByCode`, `List`, the shared list) excludes IDs found in `trash`, so it behaves as deleted until it is restored or purged.
+* **Users:** a trashed user is disabled and their sessions are deleted. Restore puts back the previous disabled flag.
+* **Purge jobs:** the maintenance job, which runs every `purge_interval`, hard-deletes trash entries that are due and not held. It also expires approval requests.
+* **Retention:** `PurgeResults` deletes participant data per presentation using `config.RetentionDays(override)`, and skips presentations that are held directly or through their owner.
 
 Reset creates a new **round** instead of deleting data, so results history is preserved and exports stay consistent.
 
@@ -285,6 +306,39 @@ Aggregates are computed on request from `LoadResults` (nothing is cached): a ses
 
 Migrations are versioned lists of statements, each applied in a transaction. A database newer than the binary is refused.
 
+## Single sign-on and provisioning
+
+OIDC and SAML end in the same place: `upsertSSOUser` links the identity to an account (by subject, then by e-mail if allowed) and applies the mapped role. SAML keeps no in-memory state per login: the request ID lives in the `saml_requests` table (consumed once) and in a signed cookie, and seen assertion IDs live in `saml_assertions` until they expire. The maintenance loop purges both, and refreshes the IdP metadata every `metadata_refresh`.
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant P as Plenum
+  participant I as IdP
+  B->>P: GET /api/v1/auth/saml/start
+  P->>P: store request ID, sign cookie(ID, RelayState)
+  P-->>B: 302 IdP?SAMLRequest=…&RelayState=…
+  B->>I: authenticate
+  I-->>B: auto-submit form
+  B->>P: POST /api/v1/auth/saml/acs (SAMLResponse, RelayState, cookie)
+  P->>P: check cookie + RelayState, parse strictly, verify signature,<br/>consume request ID, record assertion ID, map attributes
+  P-->>B: 303 /dashboard + session cookie
+```
+
+SCIM (`/scim/v2/`, `internal/server/scim*.go`) works on the same `users` table. The extra SCIM attributes (`userName`, `externalId`, name parts) are in `scim_users`. Groups are reached only through the `store.SCIMGroupDirectory` interface (`CreateSCIMGroup`, `GetSCIMGroup`, `ListSCIMGroups`, `UpdateSCIMGroup`, `DeleteSCIMGroup`, `AddSCIMGroupMembers`, `RemoveSCIMGroupMembers`, `UserSCIMGroups`). The default implementation is the `scim_groups` and `scim_group_members` tables in `internal/store/scim.go`. `Server.SetSCIMGroupDirectory` can swap in another implementation, for example an adapter onto the operator groups (`store.GroupDirectory`, below), without touching the SCIM handlers. After each group or membership change, the affected users' roles are recomputed from `scim.group_role_mapping`.
+
+List requests load a snapshot of users and groups and filter it in memory. This bounds the work per request and keeps SCIM filters away from SQL entirely; it is fine for the thousands of operator accounts Plenum targets.
+## Units, groups and directory sync
+
+Organisational units (`org_units`, a tree of at most 5 levels), home units (`user_units`), unit admins (`unit_admins`), operator groups (`operator_groups`, `group_members`) and group grants (`presentation_group_access`) are in `internal/store/units.go`. All permission decisions stay in `internal/auth`: `auth.Allowed` for presentations (with the strongest of user and group grants, plus `UnitScope` read access for unit admins) and `auth.CanAdminUser` for accounts. `internal/server/org.go` builds an `auth.Actor` (role plus administered units) per request and computes unit paths from the tree.
+
+The server reads groups through the small `store.GroupDirectory` interface (`GetGroup`, `ListGroups`, `GroupsOfUser`, `ListGroupMembers`), implemented by `*store.Store`. A SCIM 2.0 provisioning endpoint (with its own `scim_groups` tables) can map onto it in either of two ways:
+
+* **Sync:** each SCIM Group upsert writes `operator_groups` (keyed by a link table `scim_groups.id → operator_groups.id`, or an `external_id` column) and replaces `group_members` from the SCIM `members` list (SCIM user IDs resolved to Plenum user IDs). Grants in `presentation_group_access` keep referring to the stable Plenum group ID, so renames and membership changes from the IdP apply immediately and deleting the SCIM group removes its grants. A unit can come from an enterprise extension attribute (for example `urn:…:plenum:unit`) or from the group name prefix.
+* **Adapter:** implement `GroupDirectory` over the SCIM tables directly and pass it to the server instead of the store; only the admin UI's group editing would then be read-only for synced groups.
+
+Exam mode (`internal/server/participant_sso.go`) reuses the OIDC relying party (`auth.(*OIDC).ParticipantExchange`) and the operator callback URL, routed by a separate signed state cookie; only `participant_sso` (presentation, pseudonym, admitted) is persisted.
+
 ## Request pipeline
 
 `middleware` (every request) → optional per-IP API rate limit → `ServeMux` route (Go 1.22 patterns) → `requireAuth` / `requirePerm` (session cookie, CSRF, MFA state, role permission) → handler → ownership check (`auth.CanOnPresentation`) → domain call → JSON response or `fail()` error mapping.
@@ -293,12 +347,12 @@ The participant routes use `withParticipant`: join code → presentation → ses
 
 ## Startup and shutdown
 
-1. Load and validate the configuration. Build the logger. Load or create `secret.key`.
+1. Load and validate the configuration. Build the logger. Load or create `secret.key` and, if configured, the audit signing key.
 2. Open the database and run migrations. Load templates. Create the live manager and the HTTP server.
 3. Create the bootstrap admin if the user table is empty.
 4. Bind the listener and load TLS.
 5. **Apply the sandbox:** no_new_privs → drop capabilities → Landlock → seccomp. Nothing after this point needs new files outside the allowed paths, new privileges, or `execve`.
-6. Serve. Notify systemd (`READY=1`). The retention job runs every `purge_interval`.
+6. Serve. Notify systemd (`READY=1`). The maintenance job (retention, trash purge, approval expiry, audit anchor) runs every `purge_interval`.
 7. On SIGTERM: `STOPPING=1`, cancel the base context (this ends SSE streams), `http.Server.Shutdown`, close the live manager (flush), close the database.
 
 ## Scaling

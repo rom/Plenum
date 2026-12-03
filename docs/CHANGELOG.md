@@ -10,6 +10,26 @@ All notable changes to Plenum are listed here. The format follows
 Work towards v0.2. Items are added here as each pull request is merged.
 
 ### Added
+- **SAML 2.0 single sign-on:**
+  - a service provider with signed and optionally encrypted assertions
+  - protection against replay, signature wrapping, comment truncation and XXE
+  - IdP metadata from a file or an https URL
+  - role mapping from groups, and an optional required authentication context
+- **SCIM 2.0 provisioning** at `/scim/v2`: users and groups, filters, PATCH, deactivate or delete, and roles from groups. Deactivation signs the user out at once, and every change is audited as `scim:<token>`.
+- **Units, groups and delegated administration:**
+  - organisational units (for example schools or departments) in a tree up to 5 levels deep
+  - groups per unit or for the whole organisation, and sharing with groups
+  - unit admins who manage users and groups only within their units, up to the presenter or analyst role
+- **Exam mode** (`participant_access: sso`), opt-in per presentation:
+  - participants sign in through OIDC before joining, optionally limited to e-mail domains or IdP groups
+  - only a per-presentation pseudonym is stored, never names, e-mail addresses or IdP subjects
+  - open joining without login stays the default
+- **Compliance:**
+  - **data exports** for access requests: "my data" for operators, any account for admins, and "my answers" for participants
+  - **retention per presentation**
+  - **legal holds** on presentations and users
+  - an optional **trash** (soft delete) and **four-eyes approval** for deleting users or erasing results
+  - a **hash-chained audit log** with Ed25519-signed exports, verified with `plenum audit verify`
 - **Integrations** ([INTEGRATIONS.md](INTEGRATIONS.md)):
   - signed, expiring, revocable **embed links** that show a redacted big screen
   - a **PowerPoint add-in** that advances Plenum together with the deck

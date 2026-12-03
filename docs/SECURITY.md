@@ -15,6 +15,7 @@ Plenum is built to be self-hosted by schools, public sector bodies and companies
 - [Secrets](#secrets)
 - [Privacy and GDPR](#privacy-and-gdpr)
 - [AI features and DPIA notes](#ai-features-and-dpia-notes)
+- [Compliance: GDPR, legal hold and audit integrity](#compliance-gdpr-legal-hold-and-audit-integrity)
 - [Defensive programming practices](#defensive-programming-practices)
 - [Dependencies](#dependencies)
 - [Reporting vulnerabilities](#reporting-vulnerabilities)
@@ -134,6 +135,63 @@ The deployment directory provides defence outside the process (paths as created 
   * The role is re-derived from `role_mapping` on **every** login (the highest privilege wins), so removing someone from an IdP group takes effect at their next login.
   * The first SSO login links to an existing local account with the same e-mail only if `auth.oidc.link_by_email` is true (the default) and that account is not already linked to a different subject. See [THREATMODEL.md](THREATMODEL.md) for the residual risk.
 
+### SAML 2.0
+
+Plenum is a SAML service provider for SP-initiated login: an AuthnRequest over HTTP-Redirect and a Response over HTTP-POST to `/api/v1/auth/saml/acs`. IdP-initiated (unsolicited) responses, artifact binding and single logout are **not** supported. Signature checking uses `russellhaering/goxmldsig` with `beevik/etree`; everything else is Plenum's own code.
+
+* **Metadata:** the IdP's entity ID, SSO endpoint and signing certificates come from `idp_metadata_file`, or from `idp_metadata_url` (https only). The URL is fetched only at startup and every `metadata_refresh`, never because of a request. Fetches have a 10 s timeout, a 1 MiB limit, TLS ≥ 1.2, at most 3 https-only redirects, and at most one retry a minute while no copy is loaded. A failed refresh keeps the last good metadata and shows the error in **Admin → Overview**. Several signing certificates are accepted at once, so the IdP can roll over its certificate. Metadata signatures and `validUntil` are not checked: protect the file, or rely on TLS to the IdP's URL.
+* **Request state (login CSRF and replay):**
+  * `/start` creates a random request ID (160 bits) and stores it in the database for 10 minutes. It sets an HMAC-signed, `HttpOnly`, `Secure`, `SameSite=None` cookie at `/api/v1/auth/saml` that binds the request ID, a random RelayState and the expiry.
+  * The ACS requires the cookie, compares RelayState in constant time, requires the Response's and the SubjectConfirmationData's `InResponseTo` to be that request ID, and **consumes** the stored ID (single use).
+  * The assertion ID is also recorded until it expires (keyed by `sha256(issuer, ID)`), so a captured assertion cannot be replayed even with a fresh request.
+  * The ACS takes no CSRF token, because the IdP's page posts it cross-site; the bindings above replace it. It shares the login rate limit per IP.
+* **Parsing before trust:**
+  * Responses are limited to 256 KiB.
+  * The XML is refused if it has a DOCTYPE, an entity declaration, other directives or processing instructions, duplicate attributes, more than 48 levels of nesting, more than 20 000 elements, or duplicate `ID` values.
+  * Text values (issuer, NameID, audience, status, attribute values) must be plain text: a comment or child element inside them is refused. This closes the comment-truncation attack (`user@corp.example<!---->.evil.example`).
+* **Signatures (XSW defence):**
+  * The Response or the Assertion must be signed with RSA or ECDSA using SHA-256, SHA-384 or SHA-512. SHA-1 and DSA are refused, and so is a digest method other than those three.
+  * Only the transforms enveloped-signature and (exclusive) C14N are accepted. Each signature must reference its own parent element by ID, and every element may carry at most one signature.
+  * The document may contain exactly one Assertion, and it must be a direct child of the Response. A second assertion anywhere, including inside `Extensions` or another element, is refused.
+  * Plenum reads claims only from the element that goxmldsig returns after canonicalisation and verification, never from the original tree. When only the Response is signed, the Assertion is taken from inside the verified Response.
+  * Each configured IdP certificate is tried as a one-certificate trust store. Certificate validity dates are checked against the current time.
+* **Validation:**
+  * The Response must have `Version="2.0"`, `Destination` equal to the ACS URL, the IdP's `Issuer` (on the Response if present, and always on the Assertion), and status `Success`.
+  * The Assertion needs exactly one plain `NameID` and a `bearer` SubjectConfirmation whose `Recipient` is the ACS URL, whose `InResponseTo` is the request ID and whose `NotOnOrAfter` is in the future.
+  * Every `AudienceRestriction` must contain the SP entity ID. `NotBefore`, `NotOnOrAfter` and `SessionNotOnOrAfter` are enforced with `clock_skew` (default 2 minutes, at most 5).
+  * `require_authn_context` refuses a login whose `AuthnContextClassRef` is not listed; Plenum also asks the IdP for one of them (`Comparison="exact"`).
+* **Encrypted assertions (optional):** these need `sp_cert_file`/`sp_key_file`. Key transport must be RSA-OAEP; RSA PKCS#1 v1.5 is refused because of padding-oracle attacks. Content encryption may be AES-GCM, or AES-CBC only when the surrounding Response is signed. The decrypted assertion must itself be signed, or be inside a signed Response.
+* **Identity:**
+  * The subject key is `saml|<issuer>|<NameID>`. For transient NameIDs, which change on every login, it is `saml|<issuer>|email:<email>` instead. Keys longer than 300 characters are hashed.
+  * An e-mail attribute is required. `allowed_domains`, `link_by_email`, the account linking rules and "the highest mapped role wins" work as for OIDC.
+  * `mfa_authn_contexts` lists the AuthnContextClassRef values that count as MFA for `require_mfa_roles`. Without a match, Plenum asks for its own TOTP code.
+* **Errors:** the browser only sees a generic reason in the redirect (`sso_state`, `sso_expired`, `sso_replay`, `sso_failed`, `sso_unavailable`, `sso_account`, `sso_disabled`). The detailed reason (for example `signature`, `audience`, `destination`) goes to the audit log as `auth.login` with `method: saml`.
+* **SP key:** `sp_key_file` is read at startup. Use a dedicated key pair for SAML, not the TLS key.
+
+### SCIM provisioning
+
+`/scim/v2/` lets an IdP (Entra ID, Okta, Keycloak with a SCIM plugin, and others) create, update, deactivate and delete operator accounts and groups.
+
+* **Authentication:**
+  * Each client has a named bearer token from `scim.tokens`, of at least 32 characters; use `token_file` to supply it. Plenum stores only SHA-256 hashes in memory and compares every configured hash in constant time.
+  * Cookies are never consulted, so CSRF does not apply.
+  * A wrong token gets `401` and is audited as `scim.auth`. After 10 failures a minute from one IP, that IP gets `429`.
+  * Valid tokens have their own rate limit (`scim.requests_per_minute`), separate from the operator API.
+* **Audit:** every change is audited with the actor `scim:<token name>`: `scim.user.create`, `.update`, `.deactivate`, `.delete`, `.role`, and `scim.group.create`, `.update`, `.delete`.
+* **Deactivation:**
+  * `active: false`, or `DELETE` with `delete_mode: deactivate`, disables the account and immediately deletes its sessions and e-mail links; phone-remote links stop working because they are refused for disabled accounts. The next request with an old cookie gets `401`.
+  * An already open live WebSocket or SSE presenter connection is not cut. It ends at its next reconnect.
+* **Roles:**
+  * Roles come only from `group_role_mapping` (group display name → role) and `default_role`. A SCIM client cannot set a role directly; the `roles` attribute is read-only.
+  * When group mapping is configured, the SCIM role also wins over the SAML/OIDC role mapping for SCIM-managed users.
+  * The last enabled administrator can never be demoted, deactivated or deleted through SCIM.
+* **Input:**
+  * Bodies are limited to 1 MiB and must be `application/scim+json` or `application/json`.
+  * Filters have their own parser (at most 2048 characters, depth 16, 64 terms) and are evaluated in memory, never turned into SQL.
+  * Lists return at most 200 resources a page.
+  * Errors use the SCIM error schema and never contain internal details.
+* **Passwords:** a `password` attribute is accepted and ignored. Provisioned users sign in with SSO, or by "Forgot password?" when local login is on.
+
 ## RBAC
 
 Permissions are defined in `internal/auth/rbac.go`:
@@ -155,6 +213,7 @@ Permissions are defined in `internal/auth/rbac.go`:
 | `system.overview` | ✓ | | |
 | `template.publish` | ✓ | configurable | |
 | `template.manage` | ✓ | | |
+| `legal.hold` | ✓ | | |
 
 * `CanOnPresentation` grants an action when the role has the `.any` permission, or when the user owns the presentation and the role has the `.own` permission.
 * Access to someone else's presentation returns `404`, not `403`, so presentation IDs cannot be enumerated.
@@ -162,6 +221,22 @@ Permissions are defined in `internal/auth/rbac.go`:
 * `template.publish` (publish to the organisation gallery) can additionally be granted to other roles with `rbac.grants` in the configuration ([CONFIG.md](CONFIG.md#rbac)). It is the only grantable permission: the configuration is refused for anything else, so a copied snippet cannot hand out administration rights. `template.manage` (feature and unpublish anyone's template) stays admin-only.
 * Route-level permission denials are audited as `access.denied`.
 * Admin safety rules: you cannot demote, disable or delete yourself, and the last enabled admin cannot be removed.
+
+### Units, groups and delegated administration
+
+Large organisations (a municipality with many schools, a university with departments) can delegate user administration without handing out the global `admin` role.
+
+* **Organisational units** form a tree at most 5 levels deep (`auth.MaxUnitDepth`). Each user has at most one home unit (`user_units`); a presentation belongs to its owner's unit. Only global admins create, rename, move and delete units (deleting needs an empty unit) and appoint unit admins.
+* **Unit admins** (`unit_admins`, user × unit) manage their units *and all units below them*, and nothing else. Their scope is computed per request from the tree; every decision about another account goes through `auth.CanAdminUser(actor, target, action)`:
+  * they can list, create, invite, disable and enable users, reset MFA, rename users and move them between units in their scope, and change roles up to `presenter` or `analyst` (`auth.CanAssignRole`): never to or from `admin`;
+  * they cannot touch themselves, administrators, users without a unit, users outside their scope, or another unit admin whose own scope reaches outside theirs (so nobody can lock out a peer of a wider scope);
+  * they cannot set passwords (only send invitation links) or delete accounts, which remain global (`users.manage`);
+  * they manage groups in their units, but not organisation-wide groups;
+  * they get read access (`read`, `results`) to presentations owned by users in their scope (`auth.Subject.UnitScope`), never write, present, share or delete.
+* **Out of scope is invisible.** A user, group or unit outside the caller's scope answers `404`, like a missing one; an in-scope action that is not allowed (a role above the ceiling) answers `403` and is audited as `access.denied`. Calling an admin route without administering anything is `403` plus `access.denied`. The exhaustive test `TestOrg_SecurityRBACMatrix` runs every user action for a global admin, a school admin, a district admin, a plain presenter and a presenter of another school against targets in, above, beside and below their scope.
+* **Groups** belong to a unit or are organisation-wide (global admins only) and contain operator accounts. A presentation can be shared with a group as viewer, editor or co-owner (`presentation_group_access`). Each member gets the *strongest* of their own grant and their groups' grants, still capped by their global role, through the same `auth.Allowed` decision. Group search for the share dialog needs 2 characters, returns at most 10 groups with name and member count only, and shares the per-user sharing rate limit.
+* **Limits:** 2 000 units, 5 000 groups, 5 000 members per group, 2 000 unit-admin assignments, 50 group grants per presentation, names ≤ 120 characters.
+* Group storage sits behind the small `store.GroupDirectory` interface, so a directory sync (for example SCIM) can feed it later; see [ARCHITECTURE.md](ARCHITECTURE.md#units-groups-and-directory-sync).
 
 ## Sharing presentations
 
@@ -257,7 +332,20 @@ Participants never log in. This is a product decision: every extra step loses a 
 | **Capacity limits** | `max_participants`, `max_open_text_per_slide`, `max_questions_per_session`, `max_streams` |
 | **Moderation** | Profanity filter (mask or block), pre-moderation of Q&A and text, hide word, hide or delete entries |
 
-**Residual risk:** a determined attacker with many IP addresses can create many identities. Results of anonymous live polls should be treated as indicative, not as binding votes. For binding votes, use an authenticated tool. [THREATMODEL.md](THREATMODEL.md) discusses this further.
+**Residual risk:** a determined attacker with many IP addresses can create many identities. Results of anonymous live polls should be treated as indicative, not as binding votes. For binding votes, use exam mode (below) or an authenticated tool. [THREATMODEL.md](THREATMODEL.md) discusses this further.
+
+### Exam mode: participant sign-in
+
+The one exception to "participants never log in" is opt-in **per presentation**: `settings.participant_access: sso` (default `open`, which changes nothing: no redirect, no cookie, the same join page and QR flow). It is meant for exams and votes where each person may answer only once, and it needs `auth.oidc` to be configured.
+
+* **Separate flow.** `GET /api/v1/participant/sso/start?code=` redirects to the identity provider with its own signed state cookie (state, nonce, PKCE verifier, presentation; 10 minutes). The provider returns to the normal OIDC callback, which routes the request by that cookie. No operator account, operator session or audit entry is created; the operator role mapping and `allowed_domains` do not apply.
+* **Pseudonym only.** The IdP subject becomes `HMAC(key, presentation ID ‖ subject)` (a key derived from `auth.secret_key` for this purpose only, truncated to 80 bits). It is stable for one person within one presentation and unrelated across presentations. The participant ID *is* that pseudonym, so signing in again on another device continues the same answers. The e-mail address, name, groups and subject are discarded with the request; the table `participant_sso` holds only presentation ID, pseudonym, whether the policy admitted the person, and a timestamp. A test asserts that no column of any table contains the e-mail, name or subject.
+* **Policy.** Optional `access_domains` (verified e-mail domain, exact match; up to 20) and `access_groups` (values of the IdP group claim, `auth.oidc.participant_groups_claim`; up to 20). If both are set, both must match. A refused sign-in is recorded as `allowed=false` under its pseudonym, and the participant sees "not allowed".
+* **Enforcement.** Joining and every participant request of the presentation need a signed, `HttpOnly`, `SameSite=Lax` cookie bound to that presentation and pseudonym (`auth.oidc.participant_ttl`, default 8 h), and its participant ID must match the participant token. Without it the API answers `403 sso_required` (or `403 sso_unavailable` when OIDC is not configured).
+* **Transparency.** Before redirecting, the join page says why sign-in is needed, which provider is used, what is shared (and what is not stored), the domain restriction, and links the privacy notice.
+* **Rate limits.** The start route uses the per-IP join limit and the code-miss budget, like joining.
+
+**Residual risk:** someone who has `auth.secret_key` *and* a list of IdP subjects can recompute the pseudonyms; protect the key like any other secret. The IdP itself learns that the person signed in to Plenum.
 
 ## Input handling
 
@@ -291,13 +379,14 @@ Audit events are written to `audit_log` (append-only for the application) and mi
 
 | Area | Actions |
 |---|---|
-| Authentication | `auth.login` (success/failure, method password/oidc), `auth.logout`, `auth.lockout`, `auth.mfa`, `auth.mfa_setup`, `auth.mfa_enable`, `auth.mfa_disable`, `auth.password_change`, `auth.password_forgot` (outcome `success`, `unknown_account`, `ignored` for disabled/SSO-only accounts, `rate_limited`), `auth.password_reset` (success/failure), `auth.invite_accept` |
+| Authentication | `auth.login` (success/failure, method password/oidc/saml; SAML failures carry the validation reason), `auth.logout`, `auth.lockout`, `auth.mfa`, `auth.mfa_setup`, `auth.mfa_enable`, `auth.mfa_disable`, `auth.password_change`, `auth.password_forgot` (outcome `success`, `unknown_account`, `ignored` for disabled/SSO-only accounts, `rate_limited`), `auth.password_reset` (success/failure), `auth.invite_accept` |
 | Access control | `access.denied` |
 | Users | `user.create` (with `invite` flag), `user.update` (before/after role and disabled state, password reset flag), `user.delete`, `user.mfa_reset`, `user.invite` |
+| Provisioning (actor `scim:<token name>`) | `scim.auth` (failed token), `scim.user.create`, `scim.user.update` (before/after e-mail and active state), `scim.user.deactivate`, `scim.user.delete`, `scim.user.role` (role recomputed from groups), `scim.group.create`, `scim.group.update`, `scim.group.delete` |
 | Sharing | `share.grant`, `share.update` (user, e-mail, new role, role before), `share.revoke` (user, role, `self` when someone left on their own) |
-| Presentations | `presentation.create`, `.update`, `.delete`, `.duplicate`, `.import`, `.present_from` |
+| Units and groups | `unit.create`, `unit.update` (before/after name and parent), `unit.delete`, `unit.admin_grant`, `unit.admin_revoke`, `user.unit` (before/after), `group.create`, `group.update`, `group.delete`, `group.member_add`, `group.member_remove` |
+| Presentations | `presentation.create`, `.update` (with `mode: patch`, the revision and the number of changed, deleted and conflicting slides for merged saves), `.delete`, `.duplicate`, `.import`, `.present_from` |
 | Integrations | `embed.create` (expiry), `embed.revoke`, `present_from.fetch` (host, outcome, reason) |
-| Presentations | `presentation.create`, `.update` (with `mode: patch`, the revision and the number of changed, deleted and conflicting slides for merged saves), `.delete`, `.duplicate`, `.import` |
 | Template gallery | `template.publish`, `template.unpublish`, `template.feature`, `template.unfeature`, `template.use` |
 | Results | `results.export` (format), `results.erase` |
 | Analytics | `analytics.export` (format), `analytics.session_start` (explicit new session), `analytics.session_update` (label or cohort changed) |
@@ -305,13 +394,15 @@ Audit events are written to `audit_log` (append-only for the application) and mi
 | Media | `media.upload`, `media.delete` |
 | System | `retention.purge` |
 | AI | `ai.questions`, `ai.summary`, `ai.followups` (outcome `success` or `fallback`; detail: provider, kind, model, residency, attempts, input and output sizes in characters, item count, duration, reason; never prompt or output text) |
+| System | `retention.purge`, `approval.expire` |
+| Compliance | `legal_hold.place`, `legal_hold.release`, `retention.set`, `presentation.trash`, `user.trash`, `presentation.restore`, `user.restore`, `presentation.purge`, `user.purge`, `approval.request`, `approval.approve`, `approval.reject`, `approval.cancel`, `dsar.export` (with `self`), `dsar.participant_export`, `audit.export`, `audit.verify` |
 
-Audit entries are kept for `privacy.audit_retention_days` (default 365). Admins read them in **Admin → Audit** or via `GET /api/v1/admin/audit`. Forward the JSON logs to your SIEM for tamper-evident storage.
+Audit entries are kept for `privacy.audit_retention_days` (default 365). Admins read them in **Admin → Audit** or via `GET /api/v1/admin/audit`. Entries are hash-chained and can be exported with a signature (see [Audit integrity](#audit-integrity)). Still forward the JSON logs to your SIEM: an external copy is what makes a rewritten database detectable.
 
 ## Secrets
 
-* **`auth.secret_key`:** signs participant tokens and the OIDC state, with purpose-separated derived keys. Supply it via `secret_key_file` or `${ENV}`; otherwise a random key is generated in `data_dir/secret.key` with mode 0600, created with `O_EXCL`.
-* **Other secrets:** the database DSN, OIDC client secret, bootstrap password, metrics token, SMTP password and AI provider API keys all support `*_file`, which fits systemd `LoadCredential=` and container secrets.
+* **`auth.secret_key`:** signs participant tokens and the OIDC and SAML state cookies, with purpose-separated derived keys. Supply it via `secret_key_file` or `${ENV}`; otherwise a random key is generated in `data_dir/secret.key` with mode 0600, created with `O_EXCL`.
+* **Other secrets:** the database DSN, OIDC client secret, bootstrap password, metrics token, SMTP password, AI provider API keys and SCIM tokens all support `*_file` (the SAML SP key is always a file), which fits systemd `LoadCredential=` and container secrets.
 * **Redaction:** `plenum config print` and the admin overview redact secrets. Request logs contain only the path, never query strings (which may carry participant tokens), bodies or cookies.
 
 ## Privacy and GDPR
@@ -321,11 +412,12 @@ Plenum is designed for **data minimisation**:
 * **Participants:**
   * No account, e-mail address, name, IP address or user agent is stored. The only stored identifier is a random participant ID. The optional nickname is chosen by the participant.
   * Client IPs are used only in memory for rate limiting, and never persisted for participants.
+  * **Exam mode** (`participant_access: sso`, opt-in per presentation) processes the identity the participant's IdP sends, in memory and only to check the access policy. It stores a pseudonym per presentation and the yes/no result of the check, nothing else. That pseudonym is still personal data in the GDPR sense (it can be linked back with the secret key and the IdP's records), so document it in your record of processing: purpose (one answer per person in an exam or vote), legal basis (typically the public task of the school or authority), categories (pseudonym, admission result, answers), retention (as for other participant data; erased with the results). Tell participants before the exam, and prefer the open mode whenever anonymity is enough. Exports stay pseudonymous.
 * **Operators:** for operator accounts Plenum stores e-mail, name, role and security metadata, plus audit entries with IP addresses. Audit entries serve a legitimate security interest and are subject to audit retention.
 * **Retention:** participant data older than `retention_days` (default 180) is purged automatically; presentations that are not currently running are then dropped from memory so purged answers cannot linger in cached results. **Erase results** deletes a presentation's participant data immediately, and deleting a presentation deletes everything belonging to it.
 * **Exports** are pseudonymous.
 * **Analytics over time** are aggregates only: no participant ids, pseudonyms, nicknames or free text. Breakdowns of sessions, rounds, cohorts and questions with fewer than `privacy.min_group_size` participants (default 5) are suppressed on the server, in the API, the exports and the Markdown report, so small groups cannot be singled out. The session history (times, labels, cohorts) is deleted by **Erase results**, by deleting the presentation, and by the retention purge (sessions that ended before the cutoff). Analytics routes use the same presentation check (`auth.Allowed`, `404` for others' presentations); reading needs the `results` action, labels need `write` and starting a session needs `present`.
-* **Data residency:** self-host on infrastructure in Sweden or the EU (or on premises) to meet requirements common in Swedish public sector and school procurement. Plenum makes no outbound connections except to your configured database and OIDC provider. Fonts and all assets are self-hosted: no CDN, no Google Fonts, no analytics.
+* **Data residency:** self-host on infrastructure in Sweden or the EU (or on premises) to meet requirements common in Swedish public sector and school procurement. Plenum makes no outbound connections except to your configured database, OIDC provider, SAML metadata URL, SMTP server and, only when you enable them, AI providers. Fonts and all assets are self-hosted: no CDN, no Google Fonts, no analytics.
 * **Processor agreement:** when you run Plenum for others (for example a municipality's IT department serving schools), you are the processor (*personuppgiftsbiträde*). Document the categories above in your processor agreement (*PUB-avtal*) and your record of processing activities. Set `privacy.data_region` so users can see where their data is stored.
 * **Transparency:** link your privacy notice via `branding.privacy_url`. It is shown on the join page.
 
@@ -352,6 +444,76 @@ The AI assistant ([USAGE](USAGE.md#ai-assistant-optional), [CONFIG](CONFIG.md#ai
 * Every call is audited (`ai.*`).
 
 **Residual risks.** A participant can still type personal data in a form the masking does not recognise (names, addresses). A model can produce biased, wrong or offensive summaries; presenters must review results before showing or acting on them, and the summary is never shown on the big screen or phones automatically. Prompt injection cannot be ruled out completely; its impact is limited to the presenter's own view of a draft or summary.
+* **Access and portability (Art. 15 and 20):** operators download their own data, and participants download their own answers; see [Data subject access](#data-subject-access-dsar).
+* **Data residency:** self-host on infrastructure in Sweden or the EU (or on premises) to meet requirements common in Swedish public sector and school procurement. Plenum makes no outbound connections except to your configured database and OIDC provider. Fonts and all assets are self-hosted: no CDN, no Google Fonts, no analytics.
+* **Processor agreement:** when you run Plenum for others (for example a municipality's IT department serving schools), you are the processor (*personuppgiftsbiträde*). Document the categories above in your processor agreement (*PUB-avtal*) and your record of processing activities. Set `privacy.data_region` so users can see where their data is stored.
+* **Transparency:** link your privacy notice via `branding.privacy_url`. It is shown on the join page.
+
+## Compliance: GDPR, legal hold and audit integrity
+
+Configured under `compliance` (see [CONFIG.md](CONFIG.md#compliance)). With the defaults, deletes are immediate and need no approval, as in earlier versions.
+
+### Data subject access (DSAR)
+
+* **Operators:** **Account → Your data** (`GET /api/v1/account/export`) downloads a ZIP. It holds `manifest.json`, `profile.json`, `sessions.json` (no token hashes), `presentations/<id>.json` (full content), `grants.json`, `folders.json`, `media.json` with the uploaded images (while they fit in half the size limit), `audit.json`, and a readable `summary.md` and `summary.html`.
+* **Admins** export any account from **Admin → Users** (`GET /api/v1/admin/users/{id}/export`). This is audited as `dsar.export` on the subject, with `self: false`.
+* **Other people's data is never included:**
+  * Grants and access lists name other people by ID and role only.
+  * Audit entries are those the subject made or that target the subject. The actor e-mail and IP address are shown only for the subject's own actions, and e-mail addresses inside audit details are redacted.
+  * Participant answers and Q&A are not part of an operator's export. They belong to anonymous participants, and the presenter already has the results export.
+  * Legal-hold entries are withheld, so an export cannot tip off the subject of an investigation.
+* **Limits:**
+  * Exports are rate-limited per requesting account (`dsar.per_user_per_hour`) and capped in size (`dsar.max_bytes`, answering 413).
+  * A trashed or disabled account cannot sign in, so only an admin can export it.
+* **Participants** are pseudonymous: Plenum stores no name, e-mail or IP for them, so the participant token in their browser is the only key to their data.
+  * As long as the join code still opens the presentation, **Download my answers** on the participant page (`GET /api/v1/live/{code}/export`, with the participant token) returns a JSON file. It contains their nickname, their answers, their Q&A questions and their own votes, and nothing from other participants.
+  * The export is rate-limited per IP (6 per minute) and audited as `dsar.participant_export`, without any identifier.
+  * Once the presentation is closed or deleted, or the browser storage has been cleared, participants cannot be identified any more. Plenum cannot answer a participant's request then, which is expected under GDPR Art. 11.
+
+### Retention overrides
+
+The owner can set a retention for a single presentation on its results page: the organisation default, a number of days, or "until the presentation is deleted". The choice must lie within `compliance.retention` bounds and is audited as `retention.set`. The purge job uses the override, clamped to the current bounds.
+
+### Legal hold
+
+* **Who:** a user with `legal.hold` (admins by default) places a hold on a presentation or a user account, giving a reason and an optional case reference (**Admin → Legal holds**, `POST /api/v1/admin/holds`). Releasing a hold also needs a reason.
+* **Audit:** placing and releasing a hold are audited (`legal_hold.place` and `legal_hold.release`), and released holds stay listed.
+* **While a hold is active:**
+  * Deleting the presentation or user, erasing results, purging from the trash and approving a pending deletion all answer **409** `legal_hold` (audited as `denied`).
+  * The retention job skips the presentation's participant data, and the trash job keeps the item.
+  * Audit entries about the held object are not purged by `audit_retention_days`. The purge stops at the first such entry, so the chain stays a contiguous suffix.
+* **Account holds:** a hold on a user also covers every presentation that user owns.
+
+### Soft delete and four-eyes approval
+
+* **Soft delete:** with `deletion.soft_delete`, deleting a presentation or a user moves it to the trash for `trash_days`.
+  * Trashed presentations disappear from every list, from the join code and from the API (404).
+  * A trashed user is disabled and all their sessions are revoked.
+  * Owners restore their own presentations on their **Account** page; admins see everything in **Admin → Trash**, where they can restore it or delete it for good at once.
+  * When the period ends, the maintenance job deletes the item permanently (`presentation.purge` or `user.purge`).
+* **Four-eyes approval:** with `deletion.four_eyes`, deleting a user or erasing results creates a pending request (202, `approval.request`) instead of acting.
+  * Another administrator must approve it in **Admin → Approvals**. The requester gets 403 `four_eyes` when trying to approve their own request.
+  * The requester can withdraw it, and requests expire after `expiry`.
+  * Approving, rejecting and withdrawing use one conditional update, so a request is decided exactly once even when two admins click at the same time.
+  * On approval, the last-admin, self-delete and legal-hold rules are checked again before the deletion runs.
+
+### Audit integrity
+
+* **Hash chain:** every audit entry carries a sequence number, the previous entry's hash and its own hash.
+  * The hash is SHA-256 over a length-prefixed canonical encoding (`plenum-audit-v1`) of all fields plus `prev_hash`. The first entry links to 64 zeros.
+  * Entries are written through one path. It takes an in-process lock and increments a head row in the same transaction, so concurrent writers, and other processes sharing the database, cannot fork the chain.
+  * Entries from before the upgrade are chained once at the first start, in (timestamp, ID) order.
+* **Verification:**
+  * **Admin → Audit integrity** (`GET /api/v1/admin/audit/verify`) re-computes the chain in the database and reports the first broken link.
+  * **Export** (`GET /api/v1/admin/audit/export`, optionally `?from=&to=` as sequence numbers) downloads a ZIP: `audit.jsonl`, `manifest.json` (count, first and last sequence, anchor and head hash, SHA-256 of the JSONL, key ID, public key) and `manifest.sig`, a detached Ed25519 signature over the manifest. Exports are rate-limited and audited, and the `audit.export` entry is the last line of the export itself.
+  * Verify offline with `plenum audit verify export.zip -pubkey audit.pub`. It checks the signature, the JSONL digest and every link, and prints the first broken link (exit status 1).
+  * Pin the public key out of band. The key embedded in the manifest only proves that the file is internally consistent.
+* **Signing key:** set `audit.signing_key_file`, generated by `plenum audit keygen -out FILE` or by `generate_signing_key: true`. Keep it outside the database backups. Without a key, exports are chained but unsigned.
+* **Anchors:** with `audit.anchor_interval` (default daily), the chain head (`seq` and `hash`) is logged at INFO. Ship these lines to a separate log store.
+* **Limits:**
+  * Retention (`audit_retention_days`) deletes the oldest entries. A verifier then sees a chain that starts later, which is indistinguishable from someone deleting a prefix.
+  * Someone with write access to the database can rewrite the whole chain consistently.
+  * Only an anchor or export kept outside Plenum detects either case. See [THREATMODEL.md](THREATMODEL.md#audit-log-and-compliance).
 
 ## Defensive programming practices
 
@@ -369,6 +531,7 @@ The dependency set is deliberately small and well known:
 * the Go standard library
 * `golang.org/x/{crypto,sys,oauth2}`
 * `github.com/coreos/go-oidc/v3`
+* `github.com/russellhaering/goxmldsig` and `github.com/beevik/etree` (SAML signature verification over a small, inspectable XML tree; chosen over a full SAML framework so Plenum controls exactly which element is trusted). `goxmldsig` pulls in `github.com/jonboulle/clockwork`. All are pure Go and build with `CGO_ENABLED=0`.
 * the database drivers (`modernc.org/sqlite`, `jackc/pgx/v5`, `go-sql-driver/mysql`)
 * `gopkg.in/yaml.v3`
 * `rsc.io/qr`

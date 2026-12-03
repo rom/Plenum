@@ -20,8 +20,9 @@ flowchart LR
     APP[plenum]
   end
   DB[(Database)]
-  IDP[OIDC IdP]
+  IDP[OIDC / SAML IdP]
   LLM[AI provider<br/>optional, off by default]
+  PROV[SCIM client<br/>IdP provisioning]
   PT --> RP
   ATT --> RP
   PR --> RP
@@ -31,6 +32,7 @@ flowchart LR
   APP -->|B2| DB
   APP -->|B3| IDP
   APP -.->|B4| LLM
+  PROV -->|B5| RP
 ```
 
 | Boundary | Crossing |
@@ -38,8 +40,9 @@ flowchart LR
 | **B0** | Browser ↔ reverse proxy: TLS |
 | **B1** | Reverse proxy ↔ Plenum: trusted proxy CIDRs, forwarded client IP |
 | **B2** | Plenum ↔ database: credentials, TLS recommended |
-| **B3** | Plenum ↔ IdP: OIDC over HTTPS |
+| **B3** | Plenum ↔ IdP: OIDC over HTTPS; SAML metadata fetched over HTTPS; SAML responses arrive through the user's browser (B0/B1) |
 | **B4** | Plenum ↔ AI provider (only with `ai.enabled`): HTTPS, or HTTP to local/private addresses; API key in a header |
+| **B5** | Provisioning client → Plenum: SCIM over HTTPS with a static bearer token |
 
 ## Assets
 
@@ -87,7 +90,7 @@ flowchart LR
 | S: credential stuffing and spraying | Argon2id, per-IP login rate limit, account lockout (5 attempts / 15 min), MFA (required per role), SSO | Lockout lets an attacker deliberately lock a known account for 15 minutes |
 | S: session theft | `HttpOnly` + `Secure` + `SameSite=Strict` cookie; only a hash is stored server-side; TTL; revocation on password change | XSS would still allow actions *within* the page, which the CSP mitigates |
 | T: CSRF | Per-session `X-CSRF-Token` and Origin check | – |
-| R: denial of admin actions | Audit log with actor, IP and outcome; retention | A DB-level admin can delete audit rows; forward logs to a SIEM |
+| R: denial of admin actions | Audit log with actor, IP and outcome; hash chain, signed export and anchors (see [below](#audit-log-and-compliance)) | A DB-level admin can delete or rewrite audit rows; the chain detects it only against an external anchor or export, so forward logs to a SIEM |
 | I: IDOR, reading other users' presentations | One central decision (`auth.Allowed` via `loadPres`) on every presentation route, including share grants; `404` instead of `403`; an exhaustive route × role × ownership test | – |
 | E: sharing used to escalate (an analyst made editor, a viewer re-sharing, an editor deleting) | Grants are capped by the grantee's global role; only owner, co-owners and admins manage access; delete and share are separate actions that only co-owners get | A co-owner can remove other people's access and delete the presentation, by design |
 | I: enumerating colleagues' accounts through the share dialog | Search only for roles that can share, ≥ 3 characters, ≤ 8 results with only name and e-mail, per-user rate limit shared with grants, disabled accounts hidden, `sharing.user_search: exact` to switch suggestions off | Anyone who can share can confirm that a colleague's address has an account; see [SECURITY.md](SECURITY.md#sharing-presentations) |
@@ -112,6 +115,9 @@ flowchart LR
 | D: presence connections exhausting the server | 50 members per presentation, `server.max_streams`, WebSocket per-IP limit, heartbeat timeout | – |
 | E: publishing to the gallery without permission, or rbac config used to escalate | `template.publish` checked on the route plus share access to the source; only `template.publish` is grantable via `rbac.grants` (others refused at startup); denials audited | Anyone with `template.publish` can put content in front of the whole organisation; admins can unpublish, and publishing is audited |
 | I: data leaking through templates | Snapshots contain slides and settings only; results, participants, grants and the join code are never copied; tested | Slide text itself (e.g. names typed into a question) is published as written |
+| E: unit admin escalating beyond their units (promoting someone to admin, managing a peer school, a wider unit admin or an administrator) | One decision, `auth.CanAdminUser`, for every user action; role ceiling `presenter`/`analyst`; targets with an admin scope outside the actor's are off limits; no password setting or deletion; units and unit-admin appointments only by global admins; out-of-scope objects answer `404`; an exhaustive actor × target × action test | A unit admin can disable or re-role every non-admin user in their subtree, by design; audit entries record each change |
+| I: unit admin reading presentations outside their scope, or editing in scope | `UnitScope` in `auth.Subject` only grants `read` and `results`, and only for owners whose home unit is in scope | A unit admin can read every presentation and result of their units, by design |
+| E: group sharing used to escalate | Group grants go through the same `auth.Allowed` decision; the strongest grant wins but is capped by the member's global role; only owner, co-owners and admins manage group access | Adding a user to a group gives them that group's grants; group membership is managed by global and unit admins only, and audited |
 
 ### OIDC (B3)
 
@@ -122,6 +128,9 @@ flowchart LR
 | Privilege via claims | Roles come only from `role_mapping` entries the admin configured; re-evaluated on every login | IdP group administration becomes part of the trust base |
 | **Account linking by e-mail** | First SSO login links to an existing local account with the same e-mail, unless that account is bound to another subject; `email_verified=false` is refused; `allowed_domains` | If the IdP lets users choose unverified e-mail addresses *and* omits `email_verified`, a user could take over a not-yet-linked local account with that address. Mitigation: use an IdP that verifies e-mail, set `allowed_domains`, or set `auth.oidc.link_by_email: false` to refuse linking. |
 | IdP outage | Lazy discovery; local login can remain enabled as a break-glass path | – |
+| Participant sign-in (exam mode) turned into operator access | Separate state cookie and flow; the callback is routed by that cookie and never creates an account or operator session; the participant cookie is a different signed purpose and only accepted on participant routes of one presentation | – |
+| Participant de-anonymisation in exam mode | Only an HMAC pseudonym per presentation and the admission result are stored; identity claims are dropped after the check; exports are pseudonymous | With the secret key and the IdP's subject list, pseudonyms can be recomputed; see [SECURITY.md](SECURITY.md#exam-mode-participant-sign-in) |
+| Exam-mode bypass (joining without signing in, reusing another presentation's cookie) | The join and every participant route check a signed cookie bound to the presentation and to the participant ID; missing or foreign cookies give `403 sso_required` | Someone can let another person sign in for them; exam mode proves the account, not the person at the keyboard |
 
 ### AI providers (B4)
 
@@ -134,6 +143,32 @@ flowchart LR
 | D: a slow or hostile provider | Timeout per provider, bounded response read, failover to the next provider, then the built-in result | – |
 | SSRF through `base_url` | Only administrators set it in the configuration file; it is validated at startup | – |
 
+### SAML (B3)
+
+| Threat | Mitigation | Residual risk |
+|---|---|---|
+| Forged or modified assertion | Response or Assertion signature required (RSA/ECDSA, SHA-256+); SHA-1, DSA and unknown transforms refused; only certificates from the IdP metadata are trusted | Whoever controls the metadata file or the IdP's TLS endpoint controls login: metadata signatures and `validUntil` are not checked |
+| XML signature wrapping (XSW) | Claims are read only from the element goxmldsig returns after verification; exactly one Assertion, as a direct child of the Response; unique IDs; at most one signature per element | – |
+| Comment truncation (`a@corp<!---->.evil`) | Text nodes with comments or child elements are refused | – |
+| XXE, billion laughs, parser DoS | DOCTYPE, entities, directives and processing instructions refused; 256 KiB, depth and element limits; login rate limit on the ACS | – |
+| Replay of a captured response | Single-use stored request ID bound to a signed cookie and RelayState; assertion ID replay cache until expiry; Destination, Recipient, InResponseTo, audience and time checks | – |
+| Unsolicited / IdP-initiated injection, login CSRF | IdP-initiated responses are refused; the ACS requires the browser's own state cookie | – |
+| Assertion for another SP | Every AudienceRestriction must contain Plenum's entity ID | – |
+| Encrypted-assertion oracles | RSA-OAEP only (no PKCS#1 v1.5); AES-CBC only inside a signed Response; the decrypted assertion must be covered by a signature | – |
+| Account linking by e-mail | Same as OIDC: `allowed_domains`, `link_by_email`, an account bound to another subject is never relinked | Same as OIDC |
+| Weak IdP authentication | `require_authn_context`; `mfa_authn_contexts` decides whether IdP MFA counts | IdP-asserted AuthnContext is trusted as stated |
+| Metadata URL outage or tampering | Fetched only at startup and on refresh (size/time/redirect limits, https only); last good copy kept; status in the admin overview | – |
+
+### SCIM provisioning (B5)
+
+| Threat | Mitigation | Residual risk |
+|---|---|---|
+| Token theft or guessing | ≥ 32-character tokens from files, hashed in memory, constant-time comparison; failed attempts audited and limited per IP; per-token rate limit | A stolen token can create and disable operator accounts until it is rotated (restart with a new token file) |
+| Privilege escalation through provisioning | Roles only via the admin-configured `group_role_mapping` and `default_role`; `roles` is read-only; last-admin guard | Whoever administers the mapped IdP groups is part of the trust base |
+| Filter injection / DoS | Own filter parser with length, depth and term limits, evaluated in memory (no SQL); 1 MiB bodies; page size ≤ 200 | – |
+| Leaver keeps access | Deactivation deletes sessions and e-mail links at once and blocks remote links | Open live presenter connections end only at their next reconnect |
+| Cross-site requests | Bearer token only, no cookies | – |
+
 ### Database (B2)
 
 | Threat | Mitigation |
@@ -142,6 +177,19 @@ flowchart LR
 | Credential leak | `dsn_file` and credentials; no DSN in logs or `config print` |
 | Data leak through backups | Sessions stored only as hashes, passwords as Argon2id; participant data minimised and pseudonymous; retention purge |
 | Unavailability | `/readyz` reports it; the live engine keeps serving from memory while writes queue (`busy` once the queue is full) |
+
+### Audit log and compliance
+
+| Threat | Mitigation | Residual risk |
+|---|---|---|
+| T: an attacker with database access edits or deletes single audit rows | SHA-256 hash chain over a canonical encoding; **Admin → Audit integrity** and `plenum audit verify` report the first broken link | – |
+| T: rewriting the whole chain consistently, or deleting its oldest part | Signed exports (Ed25519, key outside the database); the chain head logged at INFO every `anchor_interval` to an external store | Retention purges the oldest entries by design, so a chain that starts later looks the same as a deleted prefix. Only anchors or exports kept outside Plenum, and a signing key the attacker cannot read, detect this |
+| R: an admin denies deleting a user or erasing results | Every step is audited (`approval.*`, `user.delete`, `results.erase`, with the request ID); optional four-eyes approval with a second admin | Two colluding admins can still approve each other's requests |
+| T: deleting evidence under investigation | Legal hold blocks delete, erase, trash purge and retention for the target (409), and stops the audit purge before entries about it | A DB-level admin bypasses the application; restore from backups |
+| I: a data export reveals other people's data | DSAR exports keep only IDs and roles of other people, redact e-mail addresses in audit details, show actor and IP only for the subject's own actions, leave out participant answers and legal-hold entries | Free-text content the subject wrote (slides, titles) is exported as written, even if it names others |
+| I/S: a stolen participant token used to download someone's answers | The token is HMAC-signed and bound to the presentation; export rate-limited per IP | Whoever has the device has the answers, as in the live session |
+| D: repeated large exports | Per-account (DSAR) and per-IP (participant) rate limits, size cap, audit-export rate limit | – |
+| E: a requester approves their own deletion | The approve update requires `requested_by <> approver`; 403 `four_eyes` | – |
 
 ### Reverse proxy (B1)
 
@@ -180,7 +228,12 @@ flowchart LR
 | AB16 | A presenter uses "Present in Plenum" to scan the internal network | Only allow-listed hosts, public addresses and port 443 are reachable; errors do not reveal response contents; attempts are audited and rate-limited |
 | AB17 | A co-editor keeps the soft lock on a slide to stop others | Leases are hints only and expire 20 s after the last heartbeat; others can still edit and save |
 | AB18 | Spam or offensive templates in the organisation gallery | Only `template.publish` holders publish (admins by default); every publish is audited with the publisher; admins unpublish with one click; at most 500 templates |
+| AB19 | An IdP group owner adds themselves to the admin group | Roles come from `role_mapping`/`group_role_mapping`; SCIM role changes are audited (`scim.user.role`). Keep IdP group ownership as tight as Plenum admin rights |
+| AB20 | A student answers an exam twice from two phones | Exam mode: the participant ID is the per-presentation pseudonym of the IdP account, so both phones share one answer set |
+| AB21 | A school's unit admin promotes a friend to admin or edits another school's users | Refused by the role ceiling (`403`, audited) and the scope check (`404`) |
+| AB22 | An admin deletes a colleague's account or results to hide something | Optional four-eyes approval and soft delete with a restorable trash; legal hold blocks it entirely; every step is in the hash-chained audit log |
+| AB23 | Someone floods a person with data exports, or uses them to scrape | Exports are rate-limited per account and capped in size, and each one is audited |
 
 ## Review cadence
 
-Review this model when any of the following is added: an integration (PowerPoint or Teams add-ins), a new AI provider kind or AI feature, multi-tenancy, or horizontal scaling.
+Review this model when any of the following is added: IdP-initiated SAML or single logout, SCIM bulk operations, an integration (PowerPoint or Teams add-ins), a new AI provider kind or AI feature, multi-tenancy, or horizontal scaling.

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import RetentionCard from '../components/RetentionCard.svelte';
+  import { deleteOutcome } from '../lib/compliance';
   import { untrack } from 'svelte';
   import { api } from '../lib/api';
   import type { PresPermissions, Presentation, QuestionView, Results as R, Slide } from '../lib/types';
@@ -36,8 +38,8 @@
   async function erase() {
     if (!confirm(t('results.eraseConfirm'))) return;
     try {
-      await api.del(`/api/v1/presentations/${id}/results`);
-      toast(t('common.saved'));
+      const out = deleteOutcome(await api.del(`/api/v1/presentations/${id}/results`));
+      toast(out.kind === 'pending' ? t('approvals.requested') : t('common.saved'));
       load();
     } catch (e) {
       toast(errorText(e, t('common.error')), 'error');
@@ -135,6 +137,7 @@
       </section>
     {/if}
     {#if canErase}
+      <div class="retention"><RetentionCard {id} /></div>
       <div class="danger-zone">
         <button class="btn danger" onclick={erase}><Icon name="trash" size={18} />{t('results.erase')}</button>
       </div>
@@ -162,5 +165,6 @@
   .chart { height: 360px; display: flex; }
   .qa { margin-top: 1rem; }
   .qa h2 { display: flex; gap: 0.4rem; align-items: center; font-size: 1.15rem; }
+  .retention { margin-top: 1rem; }
   .danger-zone { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--border); }
 </style>

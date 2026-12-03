@@ -240,4 +240,12 @@ var migrations = [][]string{
 	// Collaborative editing (presentation revisions) and the organisation
 	// template gallery.
 	collabMigration,
+	// SAML login state and SCIM provisioning (users, groups).
+	samlSCIMMigration,
+	// Organisational units, groups, delegated administration, group grants
+	// and participant sign-in records (exam mode). See units.go.
+	unitsMigration,
+	// Compliance: audit hash chain, legal holds, per-presentation
+	// retention, trash (soft delete) and four-eyes deletion requests.
+	complianceMigration,
 }

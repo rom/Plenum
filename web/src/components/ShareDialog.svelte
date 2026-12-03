@@ -6,6 +6,7 @@
   import { t } from '../state/i18n.svelte';
   import Modal from './Modal.svelte';
   import Icon from './Icon.svelte';
+  import ShareGroups from './ShareGroups.svelte';
 
   let { open = $bindable(false), presentationId, title }: { open?: boolean; presentationId: string; title: string } = $props();
 
@@ -215,6 +216,7 @@
         <li class="muted">{t('share.nobody')}</li>
       {/each}
     </ul>
+    <ShareGroups {base} grants={access.groups ?? []} reload={load} />
   {/if}
   <p class="sr-only" role="status" aria-live="polite">{status}</p>
   {#if status}<p class="muted small" aria-hidden="true">{status}</p>{/if}

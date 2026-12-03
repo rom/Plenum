@@ -26,6 +26,7 @@
   import ImageOptionsEditor from '../components/ImageOptionsEditor.svelte';
   import SliderEditor from '../components/SliderEditor.svelte';
   import VideoEditor from '../components/VideoEditor.svelte';
+  import ParticipantAccessEditor from '../components/ParticipantAccessEditor.svelte';
   import { isSelfPaced, pruneBranches } from '../lib/branching';
   import { aiStatus } from '../lib/ai';
   import Icon from '../components/Icon.svelte';
@@ -934,6 +935,7 @@
             {#if aiEnabled || pres.settings.ai_opt_out}<label class="check"><input type="checkbox" checked={!!pres.settings.ai_opt_out} onchange={(e) => setSetting('ai_opt_out', (e.currentTarget as HTMLInputElement).checked)} />{t('ai.optOut')}</label>{/if}
             <label class="check"><input type="checkbox" checked={pres.settings.nicknames} onchange={(e) => setSetting('nicknames', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.nicknames')}</label>
             {#if pres.settings.teams?.enabled || pres.slides.some((x) => x.type === 'quiz')}<TeamsEditor settings={pres.settings} {changed} />{/if}
+            <ParticipantAccessEditor settings={pres.settings} changed={() => changed('settings')} />
             <label class="field"><span>{t('editor.profanity')}</span>
               <select value={pres.settings.profanity || 'inherit'} onchange={(e) => setSetting('profanity', (e.currentTarget as HTMLSelectElement).value)}>
                 {#each ['inherit', 'mask', 'block', 'off'] as p (p)}<option value={p}>{t('editor.profanity.' + p)}</option>{/each}

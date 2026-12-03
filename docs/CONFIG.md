@@ -55,6 +55,8 @@ Each of these keys reads its value from a file. The file content is trimmed, may
 | `metrics.token_file` | `metrics.token` |
 | `ai.providers[].api_key_file` | `ai.providers[].api_key` |
 
+`compliance.audit.signing_key_file` is also a file, but it holds an Ed25519 key, not text that overrides another key.
+
 This works well with systemd `LoadCredential=`, Docker/Kubernetes secrets and Vault agent templates.
 
 ---
@@ -127,7 +129,7 @@ Migrations run automatically at startup, and can also be run explicitly with `pl
 | `session_ttl` | duration | `12h` | > 0. Lifetime of an operator session. |
 | `remote_ttl` | duration | `12h` | 5m–168h. Lifetime of a phone remote-control link. |
 | `cookie_secure` | bool | `false` | Set to `true` in production (HTTPS) so cookies get the `Secure` flag. |
-| `local_enabled` | bool | `true` | E-mail and password login. At least one of `local_enabled` and `oidc.enabled` must be true. |
+| `local_enabled` | bool | `true` | E-mail and password login. At least one of `local_enabled`, `oidc.enabled` and `saml.enabled` must be true. |
 | `password_min_length` | int | `12` | 8–128 (counted in characters/runes). |
 | `require_mfa_roles` | []string | `[]` | Roles that must use TOTP MFA (`admin`, `presenter`, `analyst`). Users in these roles are forced to enrol at their next login. |
 | `mfa_issuer` | string | `Plenum` | The issuer name shown in authenticator apps. |
@@ -155,6 +157,10 @@ Migrations run automatically at startup, and can also be run explicitly with `pl
 | `allowed_domains` | []string | `[]` | If set, only e-mail addresses in these domains may sign in. |
 | `link_by_email` | bool | `true` | Link a first-time SSO login to an existing account with the same e-mail (for example one an administrator pre-created). Set to `false` when the IdP does not guarantee verified e-mail addresses; such logins are then refused instead of linked. |
 | `trust_mfa_claim` | bool | `false` | If true, an `amr` claim containing `mfa`, `otp`, `hwk`, `swk`, `fido`, `sms` or `totp` satisfies Plenum's MFA requirement. |
+| `participant_groups_claim` | string | empty | Exam mode only: the claim matched against a presentation's `access_groups`. Empty uses `role_claim`, then `groups`. |
+| `participant_ttl` | duration | `8h` | Exam mode only: how long a participant sign-in stays valid for one presentation. `0` (default) or 5m–168h. |
+
+Exam mode (`participant_access: sso` on a presentation, see [USAGE.md](USAGE.md#exam-mode-participant-sign-in)) uses the same client and `redirect_url`; no extra registration at the IdP is needed. `role_mapping`, `default_role` and `allowed_domains` apply to operators only, never to participants.
 
 ```yaml
 auth:
@@ -174,6 +180,50 @@ auth:
     default_role: analyst
     allowed_domains: [example.se]
     trust_mfa_claim: true
+```
+
+### `auth.saml`
+
+SAML 2.0 single sign-on as a service provider (SP-initiated; HTTP-Redirect request, HTTP-POST response). Requires an `https` `server.public_url` (plain `http` is allowed only for `localhost`). The endpoints are `<public_url>/api/v1/auth/saml/metadata` (SP metadata, also the default entity ID), `/start` and `/acs`. Recipes for Entra ID, Okta and Keycloak: [USAGE.md](USAGE.md#saml-single-sign-on). Security details: [SECURITY.md](SECURITY.md#saml-20).
+
+| Key | Type | Default | Validation / notes |
+|---|---|---|---|
+| `enabled` | bool | `false` | Satisfies "at least one login method" on its own. |
+| `name` | string | `Single sign-on (SAML)` | The label on the login button. |
+| `entity_id` | string | empty | SP entity ID. Empty means `<public_url>/api/v1/auth/saml/metadata`. |
+| `idp_metadata_file` | path | empty | IdP metadata XML (max 1 MiB). Exactly one of `idp_metadata_file` and `idp_metadata_url` is required. A missing or invalid file stops startup. Re-read every `metadata_refresh`; the file is added to the Landlock read-only paths. |
+| `idp_metadata_url` | URL | empty | `https` only. Fetched at startup and every `metadata_refresh` (10 s timeout, 1 MiB, ≤ 3 https redirects). If it fails, login answers `sso_unavailable` and retries at most once a minute; a later failed refresh keeps the last good copy. |
+| `metadata_refresh` | duration | `24h` | 1h–168h. |
+| `sp_cert_file` / `sp_key_file` | path | empty | Optional PEM certificate and matching RSA key (PKCS#1 or PKCS#8, at least 2048 bits). Both or neither. Needed for `sign_requests` and for encrypted assertions. The certificate is published in the SP metadata. |
+| `sign_requests` | bool | `false` | Sign AuthnRequests (RSA-SHA256 redirect-binding signature) and set `AuthnRequestsSigned` in the metadata. |
+| `name_id_format` | string | empty | `persistent`, `emailAddress`, `unspecified`, `transient`, or empty (IdP default). Prefer `persistent`; with `transient` users are keyed by e-mail. |
+| `email_attribute` | string | empty | Attribute holding the e-mail (matched against `Name` and `FriendlyName`, case-insensitive). Empty tries `email`, `mail`, `emailaddress`, the Microsoft claim URI and `urn:oid:0.9.2342.19200300.100.1.3`, then an e-mail-shaped NameID. Required at login. |
+| `name_attribute` | string | empty | Display name. Empty tries `displayName`, `name`, `cn`, the Microsoft claim URIs, then given name + surname. |
+| `groups_attribute` | string | empty | Values matched against `role_mapping`. Empty tries `groups`, `memberOf`, `role`, `roles`, the Microsoft group and role claim URIs and `eduPersonEntitlement`. |
+| `role_mapping` | map[string]role | `{}` | Group value → role; the most privileged match wins. Re-evaluated on every login. |
+| `default_role` | role | `presenter` | Used when nothing maps. Empty refuses such logins. |
+| `allowed_domains` | []string | `[]` | Only e-mail addresses in these domains may sign in. |
+| `link_by_email` | bool | `true` | As for `auth.oidc`. |
+| `require_authn_context` | []string | `[]` | Refuse logins whose `AuthnContextClassRef` is not listed, and ask the IdP for one of them. |
+| `mfa_authn_contexts` | []string | `[]` | `AuthnContextClassRef` values that satisfy `require_mfa_roles` (for example `http://schemas.microsoft.com/claims/multipleauthn`). Otherwise Plenum asks for its own TOTP code. |
+| `clock_skew` | duration | `2m` | 0–5m. Tolerance for `NotBefore`/`NotOnOrAfter`. |
+
+```yaml
+server:
+  public_url: https://plenum.example.se
+auth:
+  cookie_secure: true
+  saml:
+    enabled: true
+    name: Sign in with Entra ID
+    idp_metadata_url: https://login.microsoftonline.com/<tenant-id>/federationmetadata/2007-06/federationmetadata.xml?appid=<app-id>
+    name_id_format: persistent
+    groups_attribute: http://schemas.microsoft.com/ws/2008/06/identity/claims/groups
+    role_mapping:
+      "a1b2c3-admins-group-id": admin
+    default_role: presenter
+    allowed_domains: [example.se]
+    mfa_authn_contexts: [http://schemas.microsoft.com/claims/multipleauthn]
 ```
 
 ## `live`
@@ -407,8 +457,53 @@ rbac:
   grants:
     presenter: [template.publish]   # presenters may publish to the organisation gallery
 ```
+## `compliance`
+
+Retention overrides, deletion workflows, audit-log integrity and data exports (see [SECURITY.md](SECURITY.md#compliance-gdpr-legal-hold-and-audit-integrity)). The defaults keep the behaviour of earlier versions: deletes are immediate and need no approval. Audit entries are always hash-chained.
+
+| Key | Type | Default | Validation / notes |
+|---|---|---|---|
+| `retention.allow_override` | bool | `true` | Lets owners set a retention for one presentation on its results page. When `false`, every presentation uses `privacy.retention_days` and stored overrides are ignored. |
+| `retention.min_days` / `retention.max_days` | int | `0` / `0` | ≥ 0, `min_days` ≤ `max_days`. `0` means no bound. An override outside the bounds is refused with 400. If the bounds change later, stored overrides are clamped into them. `privacy.retention_days` must lie within the bounds when they are set. |
+| `retention.allow_keep_forever` | bool | `true` | Allows "keep until the presentation is deleted". When `false`, a stored "forever" counts as `max_days` (or the global value if there is no maximum). |
+| `deletion.soft_delete` | bool | `false` | Deleting a presentation or a user moves it to the **trash**, where it can be restored for `trash_days`. After that the maintenance job deletes it for good. A trashed user is signed out and cannot sign in. |
+| `deletion.trash_days` | int | `30` | 1–3650 when `soft_delete` is on. |
+| `deletion.four_eyes.user_delete` | bool | `false` | Deleting a user account creates a request that a **second** administrator must approve. The request answers 202. |
+| `deletion.four_eyes.results_erase` | bool | `false` | The same for erasing a presentation's results. |
+| `deletion.four_eyes.expiry` | duration | `72h` | 1h–720h. Requests that are not approved in time expire. |
+| `audit.signing_key_file` | path | empty | Ed25519 private key (PEM PKCS#8 or a base64 32-byte seed) that signs audit exports. Without it, exports are still hash-chained but unsigned. |
+| `audit.generate_signing_key` | bool | `false` | Creates `signing_key_file` (mode 0600) and `<file>.pub` on the first start if the file does not exist. Needs `signing_key_file`. |
+| `audit.anchor_interval` | duration | `24h` | `0` (off) or ≥ 1m. Logs the audit chain head (`audit anchor`, with `seq` and `head_hash`) at INFO this often. Ship these lines to an external log store so a truncated or rewritten chain can be detected. |
+| `dsar.max_bytes` | int | `52428800` (50 MiB) | 1 MiB – 1 GiB. Largest "my data" export. A larger export fails with 413. |
+| `dsar.per_user_per_hour` | int | `5` | 1–1000. Data exports each account may request per hour (its own export, or an admin exporting other accounts). |
+
+Legal holds have no settings: anyone with the `legal.hold` permission (the `admin` role by default) can place them.
 
 ---
+
+## `scim`
+
+SCIM 2.0 provisioning at `<public_url>/scim/v2`. See [API.md](API.md#scim-20-provisioning) for the endpoints and [SECURITY.md](SECURITY.md#scim-provisioning) for the security model.
+
+| Key | Type | Default | Validation / notes |
+|---|---|---|---|
+| `enabled` | bool | `false` | |
+| `tokens` | list | `[]` | At least one when enabled. Each entry has `name` (unique; no spaces or `:`; used in the audit actor `scim:<name>`) and `token` or `token_file` (at least 32 characters; surrounding whitespace in the file is trimmed). Rotate by adding a second token, switching the IdP, then removing the old one. |
+| `delete_mode` | string | `deactivate` | `deactivate`: `DELETE /Users/{id}` disables the account (it stays visible with `active: false`). `delete`: the account is removed exactly like **Admin → Users → Delete** (sessions, links, folders and SCIM data go with it). |
+| `default_role` | role | `presenter` | Role of new users, and of users in no mapped group. |
+| `group_role_mapping` | map[string]role | `{}` | SCIM group `displayName` (case-insensitive) → role; the most privileged wins. When set, SCIM is authoritative for the roles of the users it provisioned, and SSO logins keep that role. |
+| `requests_per_minute` | float | `600` | > 0. Per token. |
+
+```yaml
+scim:
+  enabled: true
+  tokens:
+    - name: entra
+      token_file: /run/credentials/plenum.service/scim_entra
+  group_role_mapping:
+    Plenum Admins: admin
+    Plenum Analysts: analyst
+```
 
 ## Complete production example
 

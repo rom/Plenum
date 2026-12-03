@@ -33,16 +33,17 @@ type userInput struct {
 	// language.
 	Invite   bool   `json:"invite,omitempty"`
 	Language string `json:"language,omitempty"`
+	// UnitID is the home unit (required for unit admins, see org.go).
+	UnitID string `json:"unit_id,omitempty"`
 }
 
+// handleListUsers lists the accounts the caller may manage: everyone for
+// admins, the accounts in their units for unit admins.
 func (s *Server) handleListUsers(w http.ResponseWriter, r *http.Request) {
-	users, err := s.store.ListUsers(r.Context())
+	users, err := s.scopedUsers(r.Context(), actorFrom(r.Context()))
 	if err != nil {
 		s.fail(w, r, err)
 		return
-	}
-	if users == nil {
-		users = []*store.User{}
 	}
 	writeJSON(w, http.StatusOK, users)
 }
@@ -103,6 +104,15 @@ func (s *Server) handleCreateUser(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	actor := actorFrom(r.Context())
+	if auth.ValidRole(in.Role) && !auth.CanAssignRole(actor, in.Role) {
+		writeErr(w, http.StatusForbidden, "forbidden", "you cannot give that role")
+		return
+	}
+	if err := s.checkUnitForUser(r.Context(), actor, in.UnitID); err != nil {
+		s.fail(w, r, err)
+		return
+	}
 	if in.Invite {
 		if !s.passwordResetEnabled() {
 			writeErr(w, http.StatusConflict, "mail_disabled", "e-mail is not configured, so invitations cannot be sent")
@@ -118,7 +128,13 @@ func (s *Server) handleCreateUser(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	s.audit(r.Context(), r, "", "user.create", "user", u.ID, "success", map[string]any{"email": u.Email, "role": u.Role, "invite": in.Invite})
+	if in.UnitID != "" {
+		if err := s.store.SetUserUnit(r.Context(), u.ID, in.UnitID); err != nil {
+			s.fail(w, r, err)
+			return
+		}
+	}
+	s.audit(r.Context(), r, "", "user.create", "user", u.ID, "success", map[string]any{"email": u.Email, "role": u.Role, "invite": in.Invite, "unit_id": in.UnitID})
 	if in.Invite {
 		if err := s.sendInvite(r.Context(), r, u, in.Language); err != nil {
 			s.log.Error("invitation failed", "err", err)
@@ -126,16 +142,15 @@ func (s *Server) handleCreateUser(w http.ResponseWriter, r *http.Request) {
 			s.audit(r.Context(), r, "", "user.invite", "user", u.ID, "success", map[string]any{"email": u.Email})
 		}
 	}
-	writeJSON(w, http.StatusCreated, u)
+	writeJSON(w, http.StatusCreated, adminUser{User: u, UnitID: in.UnitID, AdminUnits: []string{}})
 }
 
 func (s *Server) handleUpdateUser(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
-	u, err := s.store.GetUser(r.Context(), id)
-	if err != nil {
-		s.fail(w, r, err)
+	u, ok := s.scopedUser(w, r, auth.UserUpdate)
+	if !ok {
 		return
 	}
+	var err error
 	var in userInput
 	if err := decode(w, r, 4096, &in); err != nil {
 		s.fail(w, r, err)
@@ -144,6 +159,13 @@ func (s *Server) handleUpdateUser(w http.ResponseWriter, r *http.Request) {
 	if in.Role != "" && !auth.ValidRole(in.Role) {
 		s.fail(w, r, &model.ValidationError{Field: "role", Message: "unknown role"})
 		return
+	}
+	if actor := actorFrom(r.Context()); !actor.Global() {
+		if in.Role != "" && in.Role != u.Role && !auth.CanAssignRole(actor, in.Role) || in.Password != "" {
+			s.audit(r.Context(), r, "", "access.denied", "user", u.ID, "denied", map[string]any{"role": in.Role, "password": in.Password != ""})
+			writeErr(w, http.StatusForbidden, "forbidden", "you cannot give that role or set passwords")
+			return
+		}
 	}
 	me := principalFrom(r.Context()).user
 	demoting := u.Role == auth.RoleAdmin && ((in.Role != "" && in.Role != auth.RoleAdmin) || in.Disabled)
@@ -189,9 +211,8 @@ func (s *Server) handleUpdateUser(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleResetMFA(w http.ResponseWriter, r *http.Request) {
-	u, err := s.store.GetUser(r.Context(), r.PathValue("id"))
-	if err != nil {
-		s.fail(w, r, err)
+	u, ok := s.scopedUser(w, r, auth.UserResetMFA)
+	if !ok {
 		return
 	}
 	u.MFAEnabled, u.TOTPSecret, u.TOTPLast = false, "", 0
@@ -221,6 +242,9 @@ func (s *Server) handleDeleteUser(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, http.StatusConflict, "last_admin", "at least one administrator must remain")
 			return
 		}
+	}
+	if s.interceptUserDelete(w, r, u) {
+		return
 	}
 	if err := s.store.DeleteUser(r.Context(), id); err != nil {
 		s.fail(w, r, err)
@@ -300,6 +324,7 @@ func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
 			"retention_days": cfg.Privacy.RetentionDays, "audit_retention_days": cfg.Privacy.AuditRetentionDays,
 			"profanity_filter": cfg.Moderation.ProfanityFilter, "oidc": cfg.Auth.OIDC.Enabled, "local_login": cfg.Auth.LocalEnabled,
 			"require_mfa_roles": cfg.Auth.RequireMFARoles, "rate_limit": cfg.RateLimit.Enabled},
+		"sso": s.ssoStatus(),
 	})
 }
 
@@ -314,7 +339,7 @@ func (s *Server) handleInfo(w http.ResponseWriter, r *http.Request) {
 		"product_name": b.ProductName, "logo_url": b.LogoURL, "primary_color": b.PrimaryColor, "accent_color": b.AccentColor,
 		"default_theme": b.DefaultTheme, "default_font": b.DefaultFont, "background_image": b.BackgroundImage,
 		"support_url": b.SupportURL, "privacy_url": b.PrivacyURL, "public_url": s.cfg.Server.PublicURL,
-		"local_login": s.cfg.Auth.LocalEnabled, "oidc": oidcName, "version": s.version,
+		"local_login": s.cfg.Auth.LocalEnabled, "oidc": oidcName, "saml": s.samlName(), "version": s.version,
 		"themes": theme.Names(), "fonts": model.Fonts, "frames": model.Frames, "layouts": model.Layouts,
 		"languages": model.Langs, "slide_types": model.SlideTypes, "data_region": s.cfg.Privacy.DataRegion,
 		"mail": s.mailer.enabled, "password_reset": s.passwordResetEnabled(),

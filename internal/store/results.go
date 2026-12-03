@@ -300,6 +300,7 @@ func (s *Store) PurgeBefore(ctx context.Context, cutoff int64) (int64, error) {
 		`DELETE FROM participants WHERE created_at<?`,
 		// Sessions that ended before the cutoff have no answers left.
 		`DELETE FROM presentation_sessions WHERE ended_at>0 AND ended_at<?`,
+		`DELETE FROM participant_sso WHERE created_at<?`,
 	}
 	if s.d.name == "mysql" {
 		// MySQL cannot delete from a table using a subquery on a table it

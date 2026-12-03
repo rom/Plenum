@@ -1,6 +1,7 @@
 <script lang="ts">
   import { api } from '../lib/api';
-  import type { AuditEvent, User } from '../lib/types';
+  import type { AuditEvent, User, UnitsView } from '../lib/types';
+  import { unitOptions } from '../lib/org';
   import { app, can, errorText, toast } from '../state/app.svelte';
   import { t, lang } from '../state/i18n.svelte';
   import { formatDateTime, formatNumber } from '../lib/format';
@@ -8,20 +9,42 @@
   import Modal from '../components/Modal.svelte';
   import Icon from '../components/Icon.svelte';
   import AdminIntegrations from '../components/AdminIntegrations.svelte';
+  import AdminUnits from '../components/AdminUnits.svelte';
+  import AdminGroups from '../components/AdminGroups.svelte';
+  import HoldsPanel from '../components/admin/HoldsPanel.svelte';
+  import TrashPanel from '../components/admin/TrashPanel.svelte';
+  import ApprovalsPanel from '../components/admin/ApprovalsPanel.svelte';
+  import IntegrityPanel from '../components/admin/IntegrityPanel.svelte';
+  import { deleteOutcome, download } from '../lib/compliance';
 
-  let tab = $state<'users' | 'audit' | 'overview' | 'integrations'>(can('users.manage') ? 'users' : 'audit');
+  // Global admins have users.manage; unit admins users.manage.unit (their
+  // units only, enforced by the server).
+  const manages = can('users.manage') || can('users.manage.unit');
+  let tab = $state<'users' | 'units' | 'groups' | 'audit' | 'overview' | 'integrations' | 'holds' | 'trash' | 'approvals' | 'integrity'>(manages ? 'users' : 'audit');
+  let unitsView = $state<UnitsView | null>(null);
+  const unitOpts = $derived(unitOptions(unitsView?.units ?? []));
   let users = $state<User[]>([]);
   let audit = $state<AuditEvent[]>([]);
   let actionFilter = $state('');
   let overview = $state<Record<string, any> | null>(null);
   let adding = $state(false);
-  let form = $state({ email: '', name: '', role: 'presenter', password: '', invite: false });
+  let form = $state({ email: '', name: '', role: 'presenter', password: '', invite: false, unit_id: '' });
   const canInvite = $derived(!!app.info?.mail && app.info?.local_login !== false);
   let formError = $state('');
-  const roles = ['admin', 'presenter', 'analyst'];
+  const roles = $derived(unitsView?.roles ?? ['admin', 'presenter', 'analyst']);
 
   async function loadUsers() {
     users = await api.get<User[]>('/api/v1/admin/users').catch(() => []);
+    unitsView = await api.get<UnitsView>('/api/v1/admin/units').catch(() => null);
+    if (!unitsView?.global && !form.unit_id && unitOpts.length) form.unit_id = unitOpts[0].id;
+  }
+  async function setUnit(u: User, unit: string) {
+    try {
+      await api.put('/api/v1/admin/users/' + u.id + '/unit', { unit_id: unit });
+    } catch (err) {
+      toast(errorText(err, t('common.error')), 'error');
+    }
+    loadUsers();
   }
   async function loadAudit(more = false) {
     const before = more && audit.length ? audit[audit.length - 1].ts : 0;
@@ -44,11 +67,13 @@
     e.preventDefault();
     formError = '';
     try {
-      const body = form.invite ? { email: form.email, name: form.name, role: form.role, invite: true, language: lang() } : { email: form.email, name: form.name, role: form.role, password: form.password };
+      const body = form.invite
+        ? { email: form.email, name: form.name, role: form.role, invite: true, language: lang(), unit_id: form.unit_id }
+        : { email: form.email, name: form.name, role: form.role, password: form.password, unit_id: form.unit_id };
       await api.post('/api/v1/admin/users', body);
       if (form.invite) toast(t('admin.inviteSent', { email: form.email }));
       adding = false;
-      form = { email: '', name: '', role: 'presenter', password: '', invite: false };
+      form = { email: '', name: '', role: 'presenter', password: '', invite: false, unit_id: form.unit_id };
       loadUsers();
     } catch (err) {
       formError = errorText(err, t('common.error'));
@@ -79,8 +104,17 @@
   async function remove(u: User) {
     if (!confirm(t('admin.confirmDeleteUser', { email: u.email }))) return;
     try {
-      await api.del('/api/v1/admin/users/' + u.id);
+      const out = deleteOutcome(await api.del('/api/v1/admin/users/' + u.id));
+      if (out.kind === 'pending') toast(t('approvals.requested'));
+      else if (out.kind === 'trashed') toast(t('trash.moved', { name: u.email }));
       loadUsers();
+    } catch (err) {
+      toast(errorText(err, t('common.error')), 'error');
+    }
+  }
+  async function exportUser(u: User) {
+    try {
+      await download('/api/v1/admin/users/' + u.id + '/export', 'plenum-user-data.zip');
     } catch (err) {
       toast(errorText(err, t('common.error')), 'error');
     }
@@ -95,10 +129,18 @@
 <Shell>
   <h1>{t('nav.admin')}</h1>
   <div class="tabs" role="tablist">
-    {#if can('users.manage')}<button role="tab" aria-selected={tab === 'users'} onclick={() => (tab = 'users')}><Icon name="users" size={18} />{t('admin.users')}</button>{/if}
+    {#if manages}
+      <button role="tab" aria-selected={tab === 'users'} onclick={() => (tab = 'users')}><Icon name="users" size={18} />{t('admin.users')}</button>
+      <button role="tab" aria-selected={tab === 'units'} onclick={() => (tab = 'units')}><Icon name="folder" size={18} />{t('org.units')}</button>
+      <button role="tab" aria-selected={tab === 'groups'} onclick={() => (tab = 'groups')}><Icon name="users" size={18} />{t('org.groups')}</button>
+    {/if}
     {#if can('audit.read')}<button role="tab" aria-selected={tab === 'audit'} onclick={() => (tab = 'audit')}><Icon name="log" size={18} />{t('admin.audit')}</button>{/if}
     {#if can('system.overview')}<button role="tab" aria-selected={tab === 'overview'} onclick={() => (tab = 'overview')}><Icon name="activity" size={18} />{t('admin.overview')}</button>{/if}
     {#if can('system.overview')}<button role="tab" aria-selected={tab === 'integrations'} onclick={() => (tab = 'integrations')}><Icon name="link" size={18} />{t('integrations.title')}</button>{/if}
+    {#if can('legal.hold')}<button role="tab" aria-selected={tab === 'holds'} onclick={() => (tab = 'holds')}><Icon name="lock" size={18} />{t('admin.holds')}</button>{/if}
+    {#if can('users.manage')}<button role="tab" aria-selected={tab === 'trash'} onclick={() => (tab = 'trash')}><Icon name="trash" size={18} />{t('admin.trash')}</button>{/if}
+    {#if can('users.manage')}<button role="tab" aria-selected={tab === 'approvals'} onclick={() => (tab = 'approvals')}><Icon name="check" size={18} />{t('admin.approvals')}</button>{/if}
+    {#if can('audit.read')}<button role="tab" aria-selected={tab === 'integrity'} onclick={() => (tab = 'integrity')}><Icon name="shield" size={18} />{t('admin.integrity')}</button>{/if}
   </div>
 
   <div role="tabpanel" class="panel">
@@ -106,12 +148,19 @@
       <div class="row"><span class="spacer"></span><button class="btn primary" onclick={() => (adding = true)}><Icon name="plus" size={18} />{t('admin.addUser')}</button></div>
       <div class="table-wrap card">
         <table class="data">
-          <thead><tr><th>{t('login.email')}</th><th>{t('admin.name')}</th><th>{t('admin.role')}</th><th>{t('admin.mfa')}</th><th>{t('admin.lastLogin')}</th><th>{t('admin.status')}</th><th><span class="sr-only">{t('admin.action')}</span></th></tr></thead>
+          <thead><tr><th>{t('login.email')}</th><th>{t('admin.name')}</th><th>{t('org.unit')}</th><th>{t('admin.role')}</th><th>{t('admin.mfa')}</th><th>{t('admin.lastLogin')}</th><th>{t('admin.status')}</th><th><span class="sr-only">{t('admin.action')}</span></th></tr></thead>
           <tbody>
             {#each users as u (u.id)}
               <tr>
                 <td><strong>{u.email}</strong>{#if u.oidc_subject}<br /><small class="muted">SSO</small>{/if}</td>
                 <td>{u.name}</td>
+                <td>
+                  <label class="sr-only" for="unit-{u.id}">{t('org.unit')} {u.email}</label>
+                  <select id="unit-{u.id}" value={u.unit_id ?? ''} onchange={(e) => setUnit(u, (e.currentTarget as HTMLSelectElement).value)} disabled={u.id === app.me?.user.id}>
+                    {#if unitsView?.global || !u.unit_id}<option value="">—</option>{/if}
+                    {#each unitOpts as o (o.id)}<option value={o.id}>{o.label}</option>{/each}
+                  </select>
+                </td>
                 <td>
                   <label class="sr-only" for="role-{u.id}">{t('admin.role')} {u.email}</label>
                   <select id="role-{u.id}" value={u.role} onchange={(e) => update(u, { role: (e.currentTarget as HTMLSelectElement).value })} disabled={u.id === app.me?.user.id}>
@@ -125,8 +174,9 @@
                   {#if u.id !== app.me?.user.id}
                     <button class="btn sm" onclick={() => update(u, { disabled: !u.disabled })}>{u.disabled ? t('admin.enable') : t('admin.disable')}</button>
                     {#if u.mfa_enabled}<button class="btn sm" onclick={() => resetMFA(u)}>{t('admin.resetMfa')}</button>{/if}
+                    <button class="btn sm" onclick={() => exportUser(u)}><Icon name="download" size={16} />{t('dsar.exportUser')}<span class="sr-only"> {u.email}</span></button>
                     {#if canInvite && !u.disabled && !u.oidc_subject}<button class="btn sm" onclick={() => invite(u)}><Icon name="mail" size={16} />{t('admin.resendInvite')}</button>{/if}
-                    <button class="btn sm ghost icon" aria-label="{t('common.delete')} {u.email}" onclick={() => remove(u)}><Icon name="trash" size={16} /></button>
+                    {#if can('users.manage')}<button class="btn sm ghost icon" aria-label="{t('common.delete')} {u.email}" onclick={() => remove(u)}><Icon name="trash" size={16} /></button>{/if}
                   {/if}
                 </td>
               </tr>
@@ -134,11 +184,15 @@
           </tbody>
         </table>
       </div>
+    {:else if tab === 'units'}
+      <AdminUnits />
+    {:else if tab === 'groups'}
+      <AdminGroups />
     {:else if tab === 'audit'}
       <form class="row" onsubmit={(e) => { e.preventDefault(); loadAudit(); }}>
         <label class="sr-only" for="af">{t('admin.filterAction')}</label>
         <input id="af" bind:value={actionFilter} placeholder={t('admin.filterAction') + ' (auth.login, presentation.update…)'} style="max-width: 24rem" />
-        <button class="btn" type="submit"><Icon name="search" size={18} /></button>
+        <button class="btn" type="submit" aria-label={t('admin.filterAction')}><Icon name="search" size={18} /></button>
       </form>
       <div class="table-wrap card">
         <table class="data">
@@ -161,6 +215,14 @@
       {#if audit.length >= 100}<button class="btn" onclick={() => loadAudit(true)}>{t('admin.loadMore')}</button>{/if}
     {:else if tab === 'integrations'}
       <AdminIntegrations />
+    {:else if tab === 'holds'}
+      <HoldsPanel />
+    {:else if tab === 'trash'}
+      <TrashPanel scope="all" />
+    {:else if tab === 'approvals'}
+      <ApprovalsPanel />
+    {:else if tab === 'integrity'}
+      <IntegrityPanel />
     {:else if overview}
       {@const o = overview}
       <div class="tiles">
@@ -187,6 +249,28 @@
             {#if o.hardening.warnings?.length}<ul class="warn">{#each o.hardening.warnings as w (w)}<li>{w}</li>{/each}</ul>{/if}
           {:else}<p class="muted">—</p>{/if}
         </section>
+        {#if o.sso}
+          <section class="card">
+            <h2><Icon name="shield" /> {t('admin.sso')}</h2>
+            {#if o.sso.saml?.enabled}
+              <dl class="kv">
+                {#if o.sso.saml.entity_id}<dt>{t('admin.ssoEntityId')}</dt><dd class="detail">{o.sso.saml.entity_id}</dd>{/if}
+                {#if o.sso.saml.acs_url}<dt>{t('admin.ssoAcs')}</dt><dd class="detail">{o.sso.saml.acs_url}</dd>{/if}
+                {#if o.sso.saml.metadata_url}<dt>{t('admin.ssoMetadata')}</dt><dd class="detail"><a href={o.sso.saml.metadata_url}>{o.sso.saml.metadata_url}</a></dd>{/if}
+                <dt>{t('admin.ssoIdp')}</dt><dd class="detail">{o.sso.saml.idp_entity_id || '—'}</dd>
+                {#if o.sso.saml.metadata_refreshed}<dt>{t('admin.ssoRefreshed')}</dt><dd>{formatDateTime(o.sso.saml.metadata_refreshed, lang())}</dd>{/if}
+              </dl>
+              {#if o.sso.saml.last_error}<p class="error-text" role="status">{t('admin.ssoLastError')}: {o.sso.saml.last_error}</p>{/if}
+            {:else}<p class="muted">{t('admin.ssoNotConfigured')}</p>{/if}
+            <h3>{t('admin.scim')}</h3>
+            {#if o.sso.scim?.enabled}
+              <dl class="kv">
+                <dt>{t('admin.scimBaseUrl')}</dt><dd class="detail">{o.sso.scim.base_url}</dd>
+                <dt>{t('admin.scimTokens')}</dt><dd>{(o.sso.scim.tokens ?? []).join(', ')}</dd>
+              </dl>
+            {:else}<p class="muted">{t('admin.ssoNotConfigured')}</p>{/if}
+          </section>
+        {/if}
         <section class="card">
           <h2><Icon name="log" /> {t('admin.counts')}</h2>
           <dl class="kv">{#each Object.entries(o.counts) as [k, v] (k)}<dt>{k}</dt><dd>{formatNumber(v as number, lang())}</dd>{/each}</dl>
@@ -221,6 +305,10 @@
     <label class="field"><span>{t('login.email')}</span><input type="email" bind:value={form.email} required /></label>
     <label class="field"><span>{t('admin.name')}</span><input bind:value={form.name} /></label>
     <label class="field"><span>{t('admin.role')}</span><select bind:value={form.role}>{#each roles as r (r)}<option value={r}>{t('admin.role.' + r)}</option>{/each}</select></label>
+    <label class="field"><span>{t('org.unit')}</span><select bind:value={form.unit_id}>
+      {#if unitsView?.global}<option value="">—</option>{/if}
+      {#each unitOpts as o (o.id)}<option value={o.id}>{o.label}</option>{/each}
+    </select></label>
     {#if canInvite}<label class="check"><input type="checkbox" bind:checked={form.invite} />{t('admin.invite')}</label>{/if}
     {#if !form.invite}<label class="field"><span>{t('admin.initialPassword')}</span><input type="password" bind:value={form.password} autocomplete="new-password" /></label>{/if}
     {#if formError}<p class="error-text" role="alert">{formError}</p>{/if}

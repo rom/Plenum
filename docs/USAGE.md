@@ -195,7 +195,7 @@ Click **Phone remote** in the presenter console and scan the QR code with your p
 
 Participant details:
 
-* **Anonymity:** participants are anonymous by default. A random identifier is stored in the browser so that a reload or a flaky connection does not lose your vote, and so you cannot vote twice.
+* **Anonymity:** participants are anonymous by default (presentations in [exam mode](#exam-mode-participant-sign-in) ask you to sign in first and then use a pseudonym). A random identifier is stored in the browser so that a reload or a flaky connection does not lose your vote, and so you cannot vote twice.
 * **Changing your answer:** you can change multiple-choice, image choice, scale, ranking, points, number, slider, matrix, pin and form answers until the presenter locks voting (number guesses and sliders with a target also close when the answer is revealed). Quiz answers are final.
 * **Bad connections:** on poor Wi-Fi the page reconnects automatically, and **no answer is lost**. Every answer, question, upvote and nickname is first saved on the phone (in the browser's IndexedDB) and then sent.
   * While an answer waits, the phone shows **"Saved on your phone"** and "It will be sent when you're back online". A small counter next to the connection indicator shows how many answers are waiting. When the server confirms, the screen changes to **"Your vote is registered"**.
@@ -388,6 +388,7 @@ In YAML, give slides an `id` and refer to it:
 * **Erase results** permanently deletes all participant data of a presentation.
 * The presentation itself (not its results) can be downloaded from the editor's settings as YAML, JSON or [Markdown](#markdown), and imported again with **Import file**.
 * Participant data is also deleted automatically after `privacy.retention_days` (default 180).
+* **Data retention** on the results page sets how long this presentation's results are kept: the organisation default, a number of days, or until the presentation is deleted. Your administrator decides whether you may change it and within which range (`compliance.retention`). A presentation under legal hold shows that nothing is deleted.
 
 ---
 
@@ -696,6 +697,8 @@ Open **Share** on a presentation (dashboard or editor) to give colleagues with a
 | **Editor** | Viewer, plus edit and present |
 | **Co-owner** | Editor, plus share with others, erase results and delete the presentation |
 
+You can also share with a **group** (for example "Maths teachers"): type at least two letters of its name under **Groups with access**, pick it and choose a role. Every member then has that role; if someone has both a personal and a group grant, the stronger one applies.
+
 Tick **Let them know by e-mail** to send them a short message with a link (when e-mail is configured). You can change a role or remove someone at any time; people can also leave a presentation that was shared with them (**Remove from my list**). Presentations shared with you are under **Shared with me** on the dashboard, with the owner's name and your role.
 
 A grant never gives more than your colleague's own role: analysts can only be viewers. Administrators can manage access to every presentation.
@@ -708,7 +711,7 @@ Administrators manage users in **Admin → Users**.
 
 | Role | Can |
 |---|---|
-| `admin` | Everything: all presentations, users, audit log, system overview |
+| `admin` | Everything: all presentations, users, audit log, system overview, legal holds |
 | `presenter` | Create, edit and present their own presentations; upload images; see and export their own results |
 | `analyst` | Read and export results of all presentations; cannot edit or present |
 
@@ -721,11 +724,114 @@ Administrators can also publish, feature and unpublish organisation templates. P
 * **Forgotten passwords:** with e-mail configured and password login on, the login page offers **Forgot password?**. The user enters their address and receives a link that works once within 30 minutes (`auth.password_reset_ttl`). Setting a new password signs them out everywhere; MFA still applies at the next sign-in. The page always says the same thing, whether or not the address has an account.
 * **MFA:** each user can enable TOTP (any authenticator app) under **Account → Security**. Roles listed in `auth.require_mfa_roles` must enrol at their next login.
 * **Single sign-on (OIDC):** for Entra ID, Google Workspace, Keycloak, Okta and others. Roles are mapped from a group claim. See [CONFIG.md](CONFIG.md#authoidc).
+* **Single sign-on (SAML 2.0) and SCIM provisioning:** see [below](#saml-single-sign-on).
 * **Audit log:** **Admin → Audit** lists logins, MFA events, user changes, presentation changes, exports, erasures, live control and moderation actions.
+
+### SAML single sign-on
+
+Plenum can act as a SAML 2.0 service provider ([CONFIG.md](CONFIG.md#authsaml)). Users click the SAML button on the login page and are sent to the IdP; IdP-initiated login from an app portal tile is not supported (configure the tile to open `<public_url>/api/v1/auth/saml/start`). Every IdP needs these values:
+
+| IdP field | Value |
+|---|---|
+| Identifier / Entity ID / Audience | `<public_url>/api/v1/auth/saml/metadata` (or your `auth.saml.entity_id`) |
+| Reply URL / ACS URL / Single sign-on URL | `<public_url>/api/v1/auth/saml/acs` (HTTP-POST) |
+| Sign-on URL / Start URL | `<public_url>/api/v1/auth/saml/start` |
+| Signing | Sign the assertion or the response (or both) with SHA-256 |
+
+Many IdPs can import `<public_url>/api/v1/auth/saml/metadata` directly. After setup, **Admin → Overview → SAML single sign-on** shows the IdP that was loaded, when its metadata was refreshed, and the last error. Failed logins are in **Admin → Audit** (`auth.login`, method `saml`) with the precise reason.
+
+**Microsoft Entra ID.** **Enterprise applications → New application → Create your own application** (non-gallery) → **Single sign-on → SAML**:
+
+1. *Basic SAML Configuration*: set Identifier, Reply URL and Sign-on URL as above.
+2. *Attributes & Claims*: keep `emailaddress` and the name claims. **Add a group claim** (security groups, "Group ID") to map roles by group object ID. The default NameID (`user.userprincipalname`, emailAddress format) works; for stable keys choose *Persistent*.
+3. *SAML Certificates*: the signing option "Sign SAML assertion" with SHA-256 (the default) works. Copy the **App Federation Metadata Url**.
+4. Assign users or groups under *Users and groups*.
+
+```yaml
+auth:
+  saml:
+    enabled: true
+    name: Sign in with Microsoft
+    idp_metadata_url: https://login.microsoftonline.com/<tenant-id>/federationmetadata/2007-06/federationmetadata.xml?appid=<app-id>
+    role_mapping: {"<admins-group-object-id>": admin, "<analysts-group-object-id>": analyst}
+    mfa_authn_contexts: [http://schemas.microsoft.com/claims/multipleauthn]
+```
+
+**Okta.** **Applications → Create App Integration → SAML 2.0**:
+
+1. *Single sign-on URL*: the ACS URL ("Use this for Recipient URL and Destination URL" checked). *Audience URI*: the entity ID. *Name ID format*: `EmailAddress` or `Persistent`.
+2. *Attribute statements*: `email` → `user.email`, `displayName` → `user.displayName`. *Group attribute statements*: `groups`, filter "Matches regex" `Plenum.*`.
+3. Copy the **Metadata URL** from the *Sign On* tab.
+
+```yaml
+auth:
+  saml:
+    enabled: true
+    name: Sign in with Okta
+    idp_metadata_url: https://<org>.okta.com/app/<app-id>/sso/saml/metadata
+    role_mapping: {Plenum Admins: admin, Plenum Analysts: analyst}
+```
+
+**Keycloak.** **Clients → Create client → SAML**:
+
+1. *Client ID*: the entity ID. *Valid redirect URIs* and *Assertion Consumer Service POST Binding URL*: the ACS URL. *Name ID format*: `email` or `persistent`.
+2. *Keys*: turn **Client signature required** off unless you set `sp_cert_file`/`sp_key_file` with `sign_requests: true` and import the SP certificate. Keep **Sign assertions** or **Sign documents** on, with RSA_SHA256.
+3. *Client scopes → dedicated scope → Add mapper*: "User Property" `email` → SAML attribute `email`; "Group list" → `groups` (turn **Full group path** off to map by plain name).
+
+```yaml
+auth:
+  saml:
+    enabled: true
+    name: Sign in with Keycloak
+    idp_metadata_url: https://sso.example.se/realms/<realm>/protocol/saml/descriptor
+    role_mapping: {plenum-admins: admin}
+```
+
+For an IdP that is not reachable from the server, save its metadata XML and use `idp_metadata_file`. When the IdP rolls over its signing certificate, Plenum picks up the new metadata (with both certificates) at the next `metadata_refresh`, from the URL or the file; restart Plenum to load it at once. The metadata file is added to the Landlock read-only paths automatically.
+
+### User provisioning (SCIM)
+
+With `scim.enabled` ([CONFIG.md](CONFIG.md#scim)), the IdP creates and updates operator accounts before their first login, and disables them as soon as people leave. A disabled user is signed out at once. Generate a token with `openssl rand -hex 32`, store it in a file, list it in `scim.tokens`, and restart.
+
+* **Entra ID:** in the same enterprise application, **Provisioning → Automatic**. *Tenant URL*: `<public_url>/scim/v2`; *Secret Token*: the token. **Test Connection**, then keep the default mappings (`userPrincipalName` → `userName`, `mail` → `emails[type eq "work"].value`, `Switch([IsSoftDeleted]…)` → `active`) and provision the groups that appear in `scim.group_role_mapping`.
+* **Okta:** in the app's *General* tab enable **SCIM provisioning**, then *Provisioning → Integration*: *SCIM connector base URL* `<public_url>/scim/v2`, *Unique identifier field* `userName`, actions **Push New Users**, **Push Profile Updates** and **Push Groups**, *Authentication Mode* **HTTP Header** with the token. Enable *Create*, *Update* and *Deactivate Users* under *To App*.
+* **Keycloak** has no built-in SCIM client; use a SCIM extension and point it at the same base URL and token.
+
+Group names in `scim.group_role_mapping` decide roles (`Plenum Admins: admin`); users in no mapped group get `scim.default_role`. Users provisioned by SCIM can sign in with SAML or OIDC: their account is linked by e-mail at the first login. If you configure group mapping, SCIM stays in charge of their role.
+### Units, groups and unit admins
+
+For organisations with many schools or departments, administrators can delegate user administration.
+
+* **Units:** **Admin → Units** shows the organisation as a tree (for example *Municipality → District North → Oak School*), at most 5 levels deep. Use the arrow keys, Home and End to move through it, and Enter or Space to select. Administrators add top-level units and sub-units, rename and move them, and delete empty ones. Every user can belong to one unit (the **Unit** column under **Users**); their presentations belong to that unit.
+* **Unit admins:** select a unit and add a colleague under **Unit admins**. A unit admin manages that unit and all units below it:
+  * sees only the users of those units under **Admin → Users**, and can add and invite users, disable them, reset MFA, move them between those units and make them presenter or analyst (never admin);
+  * cannot set passwords (use invitations), delete accounts, change the unit tree or appoint other unit admins;
+  * manages groups in those units;
+  * sees the presentations of those units read-only (**Presentations (read only)** in the Units tab), including their results.
+* **Groups:** **Admin → Groups** lists groups with their unit and member count. Add members by e-mail address. A group belongs to a unit, or (administrators only) to the whole organisation. Deleting a group removes its access to everything shared with it.
+
+### Exam mode (participant sign-in)
+
+By default nobody needs an account to take part. For an exam or a binding vote where each person may answer only once, a presentation can require participants to sign in with the organisation's single sign-on (it needs OIDC to be configured, see [CONFIG.md](CONFIG.md#authoidc)).
+
+1. In the editor, under **Who can take part**, choose **Only people who sign in with the organisation's account (exam mode)**.
+2. Optionally list **allowed e-mail domains** (for example `elev.school.se`) and/or **identity provider groups** (one per line, for example a class group ID). If you set both, both must match.
+3. Participants scan the QR code as usual. The join page tells them why they must sign in, what is shared and what is not stored, and offers **Continue with …**. After signing in they come back to the presentation and answer as usual.
+
+Plenum stores neither their name nor their e-mail address, only a pseudonym that is the same for one person in this presentation and different in every other one. Signing in on another phone continues the same answers. Results and exports look like any other poll. People outside the allowed domains or groups see "Your account is not allowed to take part". Switching back to **Anyone with the code** removes all restrictions. See [SECURITY.md](SECURITY.md#exam-mode-participant-sign-in) for the privacy details to put in your record of processing.
+### Compliance
+
+Configured under `compliance` ([CONFIG.md](CONFIG.md#compliance)); see [SECURITY.md](SECURITY.md#compliance-gdpr-legal-hold-and-audit-integrity) for the guarantees.
+
+* **Your data:** **Account → Your data** downloads a ZIP with everything Plenum stores about your account: profile, sessions, presentations, sharing, folders, images and the audit entries about you, as JSON plus a readable summary. Administrators export any account with **Export data** in **Admin → Users**; that export is audited. Participants can tap **Download my answers** on the participant page to get what they answered, as long as the join code still works.
+* **Legal holds (Admin → Legal holds):** place a hold on a presentation (by its ID, the last part of the editor address) or on an account, with a reason and a case reference. While the hold is active, nothing it covers can be deleted, erased or purged by retention, and attempts are refused. A hold on an account also covers that person's presentations. Release it with a reason; released holds stay listed.
+* **Trash (Admin → Trash):** with `deletion.soft_delete`, deleted presentations and accounts wait here for `trash_days` before they are removed for good. **Restore** brings them back; **Delete now** removes them at once. Presenters see their own deleted presentations on their **Account** page and can restore them.
+* **Approvals (Admin → Approvals):** with `deletion.four_eyes`, deleting an account or erasing results is sent for approval instead of happening at once. Another administrator approves or rejects it; you can withdraw your own request. Unanswered requests expire.
+* **Audit integrity (Admin → Audit integrity):** checks that the hash chain of the audit log is intact, and shows the first broken link if not. **Export signed audit log** downloads the log with a signed manifest; check it offline with `plenum audit verify`.
 
 ### Monitoring
 
-* **System overview:** **Admin → Overview** shows version, uptime, database, live sessions and participants, the write queue, memory, and the sandbox status (Landlock and seccomp).
+* **System overview:** **Admin → Overview** shows version, uptime, database, live sessions and participants, the write queue, memory, the sandbox status (Landlock and seccomp), and the SAML and SCIM status.
 * **Health and metrics endpoints:** `/healthz` (liveness), `/readyz` (database), `/metrics` (Prometheus).
 
 ---
@@ -738,6 +844,8 @@ plenum [serve] [-config FILE] [-dev] [LISTEN FLAGS]
 plenum user add -email E -role R [-name N] [-password-file F]
 plenum user list
 plenum migrate                         apply database migrations and exit
+plenum audit verify FILE [-pubkey KEY] verify a signed audit export (hash chain + Ed25519 signature)
+plenum audit keygen -out FILE          create an Ed25519 audit signing key (FILE.pub holds the public key)
 plenum config check [LISTEN FLAGS]     validate the configuration and exit
 plenum config print [LISTEN FLAGS]     print the effective configuration (secrets redacted)
 plenum healthcheck [-url URL] [-address HOST] [-port N]
@@ -746,7 +854,8 @@ plenum version
 ```
 
 * **`user add`:** reads the password from `-password-file`, or from the `PLENUM_PASSWORD` environment variable. If neither is given, it generates a password and prints it once.
-* **`-config`:** every command except `healthcheck` and `version` accepts `-config`, and otherwise uses `$PLENUM_CONFIG` or `./plenum.yaml`.
+* **`-config`:** every command except `audit`, `healthcheck` and `version` accepts `-config`, and otherwise uses `$PLENUM_CONFIG` or `./plenum.yaml`.
+* **`audit verify`:** prints the number of entries, the sequence range and whether the signature is valid, or the first broken link (exit status 1). Without `-pubkey`, the key in the manifest is used and the output says the key is not pinned. It also accepts a bare `audit.jsonl` (chain only). `audit keygen` refuses to overwrite an existing file.
 * **`healthcheck`:** the `-url` default is `http://127.0.0.1:8080/healthz`. `-address` and `-port` replace the host and port in that URL, e.g. `plenum healthcheck -port 9000`.
 
 ### Listen address and port

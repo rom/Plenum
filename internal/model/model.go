@@ -180,6 +180,11 @@ type Settings struct {
 	// AIOptOut keeps this presentation's answers away from AI features
 	// even when the server has AI enabled.
 	AIOptOut bool `json:"ai_opt_out,omitempty" yaml:"ai_opt_out,omitempty"`
+	// ParticipantAccess is "open" (default, stored as "") or "sso" (exam
+	// mode, see access.go) with optional allowed domains and IdP groups.
+	ParticipantAccess string   `json:"participant_access,omitempty" yaml:"participant_access,omitempty"`
+	AccessDomains     []string `json:"access_domains,omitempty" yaml:"access_domains,omitempty"`
+	AccessGroups      []string `json:"access_groups,omitempty" yaml:"access_groups,omitempty"`
 }
 
 // Presentation is an editable deck of slides.
@@ -371,7 +376,7 @@ func NormalizeSettings(s *Settings) error {
 	if s.ProjectorScale < ProjectorScaleMin || s.ProjectorScale > ProjectorScaleMax {
 		return verr("settings.projector_scale", "must be between %d and %d", ProjectorScaleMin, ProjectorScaleMax)
 	}
-	return nil
+	return normalizeAccess(s)
 }
 
 func normalizeOptions(field string, opts []Option, min, max int) ([]Option, error) {
