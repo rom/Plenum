@@ -119,6 +119,16 @@ Tick **Hide this slide** in the editor to keep a slide in the deck without showi
 * **Tags:** in the same dialog, enter up to 10 comma-separated tags (letters, digits, spaces, `-`, `_` and `.`, at most 32 characters each). Tags are stored in lower case and belong to the presentation.
 * **Filter and search:** click a folder (or *No folder*) and a tag to narrow the list; the search box matches titles, join codes and tags. Duplicating a presentation keeps its tags and folder.
 
+### Editing together
+
+Several people can have the same presentation open in the editor at once: the owner, editors and co-owners edit, viewers follow along read-only.
+
+* **Who is here:** the round initials next to the title show everyone else who has the presentation open. Click them for a list with each person's name and the slide they are on; editing and view-only people are marked in words, not only by colour. Screen readers announce politely when someone joins or leaves.
+* **Saving merges:** every save sends only what you changed (slides, their order, and settings) together with the version you started from. Changes to different slides are combined automatically, and slides you have not touched are refreshed with your colleagues' edits as soon as they save.
+* **Conflicts:** only when you and someone else changed *the same slide* (or both changed the presentation settings) does a dialog appear: *"Ann changed this slide"*, showing both versions. Choose **Keep mine** or **Take theirs** per slide. Either choice is one step in undo history, so you can undo it.
+* **"X is editing this slide":** while you work on a slide, others see a pencil badge on it in the slide list and a note in its properties. This is a *soft lock*: a reminder, never a block. It lasts while the editor is open and active, and expires on its own about 20 seconds after the person moves on, closes the tab or loses their connection.
+* **Viewers** see the editor read-only, with live updates as others save, and can switch slides to read them.
+
 ### Side by side with PowerPoint, Teams or Zoom
 
 * **In the room:** put the big-screen window on the projector (press `F` for full screen). Switch between it and PowerPoint with Alt-Tab or Cmd-Tab. Keep the presenter console on your laptop screen.
@@ -627,6 +637,15 @@ Each style template uses the theme of the same name and its suggested font and f
 
 You can import any YAML or JSON presentation document, and export a presentation as YAML to version it or share it.
 
+### Organisation templates
+
+Besides the built-in templates, your organisation can share its own. Open **Templates** on the dashboard and switch to the **Organisation** tab: search by title, description or publisher, and filter by category and language. Featured templates are listed first. **Use** creates a new presentation of your own from the template.
+
+* **Publishing:** in the editor, **Publish as template** (shown when you may publish and may share the presentation) asks for a title, description, category and language. The gallery stores a snapshot: later edits to your presentation do not change the template, and you can publish again. Each template gets a generated preview card from its theme, first slide and question types.
+* **Who may publish:** administrators by default. An administrator can let presenters publish with `rbac.grants` in the configuration (see [CONFIG.md](CONFIG.md#rbac)).
+* **Managing:** administrators can feature, unfeature and unpublish any template; publishers can unpublish their own.
+* **What is copied:** a template contains only the slides and settings. No results, answers, participants, sharing or join code are copied; a new presentation gets its own code. Images are referenced, not duplicated, so a template whose images have been deleted cannot be published.
+
 ---
 
 ## Branding, themes and layouts
@@ -692,6 +711,8 @@ Administrators manage users in **Admin → Users**.
 | `admin` | Everything: all presentations, users, audit log, system overview |
 | `presenter` | Create, edit and present their own presentations; upload images; see and export their own results |
 | `analyst` | Read and export results of all presentations; cannot edit or present |
+
+Administrators can also publish, feature and unpublish organisation templates. Presenters can be allowed to publish with `rbac.grants` (see [CONFIG.md](CONFIG.md#rbac)).
 
 ### Users and security settings
 

@@ -172,6 +172,21 @@ sequenceDiagram
 * **Skip logic** (`model/branching.go`) is stateless: a participant's path through a self-paced survey is a pure function of the deck and their own current-round answers (`model.SurveyPath`). The session recomputes it under the mutex for each answer and refuses slides off the path (`not_on_path`), so an edited deck or a changed earlier answer takes effect at once and nothing extra is stored. Targets must lie after their slide, so every walk moves forward and ends; the walk also ignores invalid targets at run time. `web/src/lib/branching.ts` runs the identical walk so the phone can move on while its answers wait in the offline queue.
 * **Team play** (`live/teams.go`): team assignments live in the persisted presenter `State` (no schema change) and are never sent to presenters or participants; only per-team sizes and standings are. On load, assignments of participants that no longer exist (erased results) are dropped. Team sizes are kept incrementally, so balancing a join costs O(teams). Team standings are computed from the same per-participant quiz scores as the individual leaderboard.
 
+## Collaborative editing
+
+`internal/collab` holds the merge logic and the presence hub; `internal/server/collab.go` wires them to HTTP.
+
+* **Revisions and compare-and-swap.** `presentations.revision` is bumped by every save. The editor's saves go through `store.UpdatePresentationRev`, an `UPDATE … WHERE id=? AND revision=?` that fails with `ErrStale` when someone else saved in between; the handler then re-reads and re-merges (at most 4 attempts). Saves of one presentation are also serialised in-process by a striped lock, so the retry is only needed across processes.
+* **Three-way merge without history.** Instead of keeping old versions, the document carries `collab`: for every slide, for the settings and for the order, the revision and user of its last change. A patch lists the parts the client changed and the revision of each part it started from. A part with a newer stamp than its base was changed by someone else: that is a conflict; everything else applies. `collab.Stamp` compares the old and new document per part (as JSON) after normalisation and stamps exactly what changed, so a no-op save writes nothing.
+* **Order merge.** The client's order wins for the slides it knows; slides it did not know (added by others) keep their position relative to their previous neighbour; new slides go last. Skip-logic jumps that end up pointing backwards are pruned before validation.
+* **The web client** keeps a *base* (the server's version of each part and its revision), sends `makePatch(base, local)`, and on every answer or "presentation updated" event rebases: parts the user has not touched take the server version, touched parts stay. The same rebase is applied to every undo/redo step, so undo never brings back an overwritten colleague's edit. Conflicted slides are pinned until the user picks *keep mine* (re-sent with the new base) or *take theirs*, each recorded as an undo step.
+* **Presence hub.** One in-memory room per presentation: members (one per open editor connection), soft leases and the last update. Every change publishes a full snapshot frame to one-slot subscriber channels (the same latest-frame-wins pattern as live sessions), so a slow client never blocks the hub. Heartbeats keep a member (90 s) and a lease (20 s) alive; a sweeper goroutine, started only while rooms exist, removes expired ones and closes their streams with `bye`. A room holds at most 50 members. Presence is per process, like live sessions (see [Scaling](#scaling)).
+* **Access.** Joining needs read access; edit mode, leases and patches need write access. Streams re-check access every 20 s, so revoking a grant ends the presence stream.
+
+## Organisation template gallery
+
+`org_templates` stores published snapshots (slides and settings only) with metadata. Publishing needs the `template.publish` permission and share access to the source; using a template goes through the normal `createPresentation` path, so a used template is an ordinary new presentation with a fresh code, revision 1 and no results, grants or participants. Images are copied by reference (`/media/<id>`); publish checks that they exist. `auth.Policy` layers configured grants (`rbac.grants`) on top of the fixed role table; only `template.publish` is grantable.
+
 ## Why Server-Sent Events, not WebSockets
 
 * **Traffic is mostly one-way.** The server pushes snapshots; participants send rare, small answers. Answers use plain `POST`, which is idempotent per participant, retried by the client, and easy to rate-limit and observe.
@@ -234,7 +249,7 @@ Every timestamp is a `BIGINT` of Unix milliseconds. Documents are stored as JSON
 | `schema_migrations` | – | Applied version |
 | `users` | `id`; unique `email` | Role, Argon2id hash, TOTP secret and last step, MFA flag, OIDC subject, lockout counters |
 | `auth_sessions` | `id` = SHA-256 of the cookie token | User, expiry, MFA passed, CSRF token, user agent |
-| `presentations` | `id`; unique `code` | Owner, title, `doc` (settings + slides JSON, including `hidden` and `timer` per slide), archived |
+| `presentations` | `id`; unique `code` | Owner, title, `doc` (settings + slides JSON, including `hidden` and `timer` per slide, and the `collab` change stamps), archived, `revision` |
 | `folders` | `id`; unique (`owner_id`, `name_key`) | A user's dashboard folders (flat). `name_key` is a SHA-256 of the case-folded name, so the unique index has a fixed width on every database. |
 | `presentation_folders` | (`user_id`, `presentation_id`) | Which of the user's folders a presentation is filed in. Per user, so it stays correct once presentations can be shared. |
 | `presentation_tags` | (`presentation_id`, `tag`) | Normalised tags of a presentation |
@@ -248,6 +263,7 @@ Every timestamp is a `BIGINT` of Unix milliseconds. Documents are stored as JSON
 | `presentation_access` | (`presentation_id`, `user_id`), indexed by `user_id` | Share grants: role (viewer, editor, co-owner), granted by, created |
 | `presentation_sessions` | `id`; unique (`presentation_id`, `seq`) | Sessions (runs) of a presentation: sequence number, label, cohort, started/ended time, closed flag |
 | `user_tokens` | `id` (the selector), indexed by `user_id` | Password-reset and invitation links: purpose, SHA-256 of the verifier, expiry, used time |
+| `org_templates` | `id`, indexed by `created_at` | Organisation gallery: source presentation, publisher, title, description, category, language, featured flag, `doc` snapshot |
 
 Reset creates a new **round** instead of deleting data, so results history is preserved and exports stay consistent.
 
@@ -292,6 +308,7 @@ A single node handles thousands of concurrent participants per presentation. The
 Current limits:
 
 * **The live state lives in one process.** Run one instance, or pin each presentation to one instance with sticky routing by join code.
+* **Editor presence and soft locks live in one process too.** With several instances, editors of one presentation on different instances do not see each other, but saves still merge correctly through the revision check in the database.
 * **SQLite** serialises writes. The batched writer makes this fine for a single node, but use PostgreSQL or MariaDB for larger installations.
 
 Horizontal scaling plan ([ROADMAP](ROADMAP.md)):

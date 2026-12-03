@@ -74,6 +74,8 @@ func TestResults_ReportExports(t *testing.T) {
 	p.Settings.Logo = m["url"].(string)
 	if r := e.admin.do("PUT", "/api/v1/presentations/"+p.ID, p); r.code != 200 {
 		t.Fatalf("update: %d %s", r.code, r.body)
+	} else {
+		r.json(t, p) // the next save is based on the new revision
 	}
 	if r := e.admin.do("GET", base+"pdf", nil); !bytes.Contains(r.body, []byte("/Subtype /Image")) {
 		t.Fatal("logo not in pdf")

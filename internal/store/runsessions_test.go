@@ -162,7 +162,18 @@ func TestRunSessions_RegressionMigrationBackfill(t *testing.T) {
 	old := migrations
 	defer func() { migrations = old }()
 	dsn := "file:" + filepath.Join(t.TempDir(), "m.db")
-	migrations = old[:len(old)-1]
+	// Stop just before the analytics migration; later migrations (for
+	// example the revision column) do not exist yet either.
+	at := -1
+	for i, m := range old {
+		if len(m) > 0 && len(runSessionsMigration) > 0 && &m[0] == &runSessionsMigration[0] {
+			at = i
+		}
+	}
+	if at < 0 {
+		t.Fatal("runSessionsMigration not registered")
+	}
+	migrations = old[:at]
 	s, err := Open(ctx, "sqlite", dsn, Options{})
 	if err != nil {
 		t.Fatal(err)
@@ -172,8 +183,10 @@ func TestRunSessions_RegressionMigrationBackfill(t *testing.T) {
 		t.Fatal(err)
 	}
 	mk := func(title string) *model.Presentation {
+		// Raw insert with the columns of that schema version.
 		p := &model.Presentation{ID: model.NewID(), OwnerID: u.ID, Title: title}
-		if err := s.CreatePresentation(ctx, p, 6); err != nil {
+		if _, err := s.exec(ctx, `INSERT INTO presentations (id,owner_id,title,code,doc,created_at,updated_at,archived) VALUES (?,?,?,?,?,?,?,?)`,
+			p.ID, p.OwnerID, title, "c"+p.ID[:6], "{}", 1, 1, 0); err != nil {
 			t.Fatal(err)
 		}
 		return p

@@ -43,6 +43,7 @@ type Config struct {
 	AI         AI         `yaml:"ai"`
 	// Integrations: embed links, add-ins and meeting apps.
 	Integrations Integrations `yaml:"integrations"`
+	RBAC         RBAC         `yaml:"rbac"`
 }
 
 // Server holds HTTP listener settings.
@@ -629,6 +630,7 @@ func (c *Config) finalize() error {
 	c.finalizeAI(add)
 	c.finalizeVideo(add)
 	c.finalizeIntegrations(add)
+	c.validateRBAC(add)
 	return errors.Join(errs...)
 }
 

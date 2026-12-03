@@ -480,11 +480,13 @@ The *Permission* column refers to [RBAC](SECURITY.md#rbac). For per-presentation
 | `POST /api/v1/presentations` | `presentation.create` | `{title?, language?, template?}` → `201 Presentation`. Without a template, creates one starter multiple-choice question. |
 | `POST /api/v1/presentations/import[?format=md]` | `presentation.create` | Body: a presentation document as JSON, YAML or [Plenum Markdown](USAGE.md#markdown) (≤ 2 MiB). Markdown is selected by `Content-Type: text/markdown` (or `text/x-markdown`) or `?format=md`; it must be UTF-8 (a BOM is fine). → `201` |
 | `GET /api/v1/presentations/{id}` | read | `Presentation` |
-| `PUT /api/v1/presentations/{id}` | write | `Presentation` fields plus optional `expect_updated_at` (optimistic lock → `409 stale`). Fully normalised and validated. Live sessions pick up changes immediately. |
+| `PUT /api/v1/presentations/{id}` | write | `Presentation` fields plus optional `revision` (or the older `expect_updated_at`): when it is not the stored revision, `409 stale` with the current document in `presentation`. Without either, the save overwrites. Fully normalised and validated. Live sessions pick up changes immediately. See [collaborative editing](#collaborative-editing). |
+| `PATCH /api/v1/presentations/{id}` | write | A slide-level patch against a base revision; merges with other people's edits. → `200 {presentation, conflicts:[]}` or `409 conflict`. See [collaborative editing](#collaborative-editing). |
 | `DELETE /api/v1/presentations/{id}` | delete | Deletes the presentation, all its results and its access list. `204` |
 | `POST /api/v1/presentations/{id}/duplicate` | `presentation.create` + read | `201` with a "Copy of …" title and a new code |
 | `GET /api/v1/presentations/{id}/document[?format=json\|md]` | read | Download as YAML (default), JSON or Markdown (`format=md` or `markdown`, `text/markdown; charset=utf-8`). All three round-trip through import. |
 | `GET /api/v1/templates` | logged in | `[{id, presentation}]`: the built-in templates from `examples/presentations` |
+| `GET /api/v1/gallery`, `POST /api/v1/presentations/{id}/publish`, … | | Organisation templates: see [template gallery](#organisation-template-gallery) |
 | `POST /api/v1/convert/slides?language=&title=&include_content=1&qa=0&rating=0` | `presentation.create` | Body: a `.pptx` file (detected by its ZIP signature, ≤ 50 MiB) or a Markdown/plain-text outline. → `{source:[{title,bullets,notes,image}], presentation, images:{found,stored,skipped}}` (a draft; not saved). Speaker notes become slide notes. With `include_content=1`, each slide's main picture is validated, re-encoded and stored as your media (`media.upload`), then shown on the content slide; see [pictures from PowerPoint](#pictures-from-powerpoint). |
 | `POST /api/v1/convert/questions?format=&language=&title=` | `presentation.create` | Preview an import of a question file (≤ 10 MiB). `format`: `csv`, `kahoot`, `mentimeter` or `markdown`. Body: the raw file (CSV text or `.xlsx`). → `{presentation, errors:[{row,sheet,column,message}], warnings:[…], encoding}` (a draft; nothing is stored). Save it with `POST /presentations/import`. `422 unsupported` when the file cannot be read or yields no questions; see [question files](#question-files). |
 | `POST /api/v1/convert/transcript` | `presentation.create` | `{title, text, language}` → `{themes:[{term,count,example}], presentation}` (draft) |
@@ -550,6 +552,69 @@ Grant:
 curl -b cj -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' \
      -d '{"email":"ann@example.se","role":"editor","notify":true}' $B/api/v1/presentations/$ID/access
 ```
+
+### Collaborative editing
+
+Every presentation has a `revision`, bumped by every save (`PUT`, `PATCH`, settings changes and imports). The document also carries `collab`, which records for each slide, for the settings and for the slide order the revision and user of their last change (`{"slides":{"<id>":{"rev":7,"by":"<user id>"}},"settings":{…},"order":{…}}`); clients treat it as read-only.
+
+**Patch** (`PATCH /api/v1/presentations/{id}`, write access):
+
+```json
+{ "revision": 7,
+  "settings": { "base": 5, "title": "…", "settings": { "...Settings": "" }, "archived": false },
+  "slides":   [ { "base": 6, "slide": { "...Slide": "" } }, { "base": 0, "slide": { "id": "new…" } } ],
+  "deleted":  [ { "id": "…", "base": 4 } ],
+  "order":    { "base": 3, "ids": ["…", "…"] } }
+```
+
+Each part says which revision of that part the client last saw (`base`; `0` for a new slide). A part merges when nobody else changed it after its base; otherwise it is a conflict. Slide order merges too: the client's order is kept, slides it did not know about are placed after their previous neighbour, and new slides go last. Skip-logic jumps that no longer point forward are removed. Limits: at most 200 changed and 200 deleted slides, ids unique, and the merged document must validate.
+
+* `200 {presentation, conflicts: []}`: everything merged and was saved (nothing is written for an empty patch).
+* `409 {error: {code: "conflict"}, presentation, conflicts}`: the parts that merged **are saved**; each conflict names the part, and `presentation` is the saved document (so "theirs" is in it):
+
+```json
+{ "kind": "slide", "slide_id": "…", "reason": "edited", "by": "<user id>", "by_name": "Ann", "rev": 8, "theirs": { "...Slide": "" } }
+```
+
+`reason` is `edited` (both changed it), `deleted` (you edited a slide someone deleted) or `edited_deleted` (you deleted a slide someone edited); `kind: "settings"` covers title, settings and the archived flag. To resolve, send a new patch with `base` set to the conflict's `rev` (keep mine) or adopt `theirs`.
+
+**Presence** (read access; editors join in `edit` mode, everyone else in `view` mode):
+
+| Method & path | Description |
+|---|---|
+| `GET /api/v1/presentations/{id}/presence/stream` | SSE. First frame `{"type":"hello","you":"<connection id>","mode":"edit"\|"view","colors":8}`, then a `PresenceFrame` whenever someone joins, leaves, moves, takes a lease or saves; `{"type":"ping"}` every 20 s. Access is re-checked at every ping: revoked access ends the stream. A connection that sent no heartbeat for 90 s is dropped with `event: bye`. At most 50 people per presentation (`503 full`); counts towards `server.max_streams`. |
+| `GET /api/v1/presentations/{id}/presence/ws` | The same frames over a [WebSocket](#websocket-transport), with the same Origin and per-IP checks. |
+| `GET /api/v1/presentations/{id}/presence` | The current `PresenceFrame` (polling fallback). |
+| `POST /api/v1/presentations/{id}/presence` | Heartbeat (every ≤ 60 s): `{conn, slide, editing}` → `{lease}`. `editing: true` asks for, or renews, the soft lock on `slide` (edit mode only). `lease` is the lease on that slide (yours or someone else's) or `null`. `409 not_connected` when the connection is gone: reconnect. |
+
+```json
+{ "type": "presence", "revision": 9,
+  "members": [ { "id": "<conn>", "user_id": "…", "name": "Ann", "initials": "A", "color": 3, "mode": "edit", "slide": "…", "since": 0 } ],
+  "leases":  [ { "slide_id": "…", "conn_id": "…", "user_id": "…", "name": "Ann", "expires": 0 } ],
+  "last":    { "revision": 9, "by": "…", "by_name": "Ann", "slides": ["…"], "deleted": [], "settings": false, "order": false, "at": 0 } }
+```
+
+A lease lasts 20 s from the last heartbeat and is only advisory: saves are never refused because of one. The first editor on a slide keeps the lease until it expires; one person can hold one lease per connection. `last` describes the most recent save, so other editors can refresh the slides they have not changed.
+
+### Organisation template gallery
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /api/v1/gallery[?q=][&category=][&language=]` | `presentation.create` | `{templates:[GalleryTemplate], categories, languages, can_publish, can_manage}`. Featured first, then newest. `q` matches title, description and publisher (≤ 100 characters). |
+| `POST /api/v1/presentations/{id}/publish` | `template.publish` + share | `{title?, description?, category, language?}` → `201 GalleryTemplate`. A snapshot of the slides and settings. `category` is one of `education`, `event`, `meeting`, `other`, `quiz`, `retrospective`, `survey`, `training`, `workshop`; `language` defaults to the presentation's. Description ≤ 1000 characters. `400` for an empty presentation or an image that no longer exists; `409 limit` at 500 templates; `403 forbidden` without the permission (audited as `access.denied`). |
+| `POST /api/v1/gallery/{tid}/use` | `presentation.create` | `{title?}` → `201 Presentation`: a new presentation of yours with a new code. No results, participants or grants are copied; images are referenced. |
+| `PUT /api/v1/gallery/{tid}` | `template.manage` | `{featured}` → `GalleryTemplate` |
+| `DELETE /api/v1/gallery/{tid}` | `template.manage`, or `template.publish` for your own | `204`. Other people's templates answer `404`. |
+
+GalleryTemplate:
+
+```json
+{ "id": "…", "title": "Sprint retro", "description": "…", "category": "retrospective", "language": "en",
+  "featured": false, "publisher_name": "Ann", "mine": true, "created_at": 0,
+  "slides": 6, "theme": "light", "font": "", "first_slide": "How did the sprint go?", "types": ["word_cloud", "rating"] }
+```
+
+`theme`, `font`, `first_slide` and `types` are what the web app draws its preview card from.
 
 ### Content slide charts (`data_chart`)
 
@@ -863,6 +928,8 @@ All four need a signed-in operator; the `POST`s need the CSRF token. Presentatio
   "settings": { "...Settings": "" }, "slides": [ { "...Slide": "" } ],
   "created_at": 0, "updated_at": 0, "archived": false }
 ```
+
+Also `revision` (bumped by every save) and `collab` (per-part change stamps); see [collaborative editing](#collaborative-editing). Neither is part of YAML exports.
 
 ### Settings
 

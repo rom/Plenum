@@ -202,6 +202,9 @@ export interface Presentation {
   created_at: number;
   updated_at: number;
   archived: boolean;
+  /** Increases with every saved change (collaborative editing). */
+  revision?: number;
+  collab?: import('./collab').CollabMeta;
 }
 
 export interface PresentationSummary {
@@ -646,4 +649,30 @@ export interface UserMatch {
   id: string;
   email: string;
   name: string;
+}
+
+/** A template in the organisation's gallery (GET /api/v1/gallery). */
+export interface GalleryTemplate {
+  id: string;
+  title: string;
+  description: string;
+  category: string;
+  language: string;
+  featured: boolean;
+  publisher_name: string;
+  mine: boolean;
+  created_at: number;
+  slides: number;
+  theme: string;
+  font: string;
+  first_slide: string;
+  types: SlideType[];
+}
+
+export interface GalleryList {
+  templates: GalleryTemplate[];
+  categories: string[];
+  languages: string[];
+  can_publish: boolean;
+  can_manage: boolean;
 }

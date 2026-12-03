@@ -396,6 +396,18 @@ integrations:
     allowed_hosts: [docs.google.com, "*.googleusercontent.com", contoso.sharepoint.com]
 ```
 
+## `rbac`
+
+| Key | Type | Default | Validation / notes |
+|---|---|---|---|
+| `grants` | map role → list | `{}` | Extra permissions per role on top of the built-in table ([SECURITY.md](SECURITY.md#rbac)). Only `template.publish` can be granted; roles must be `admin`, `presenter` or `analyst`. Anything else is a configuration error. |
+
+```yaml
+rbac:
+  grants:
+    presenter: [template.publish]   # presenters may publish to the organisation gallery
+```
+
 ---
 
 ## Complete production example

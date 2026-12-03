@@ -237,4 +237,7 @@ var migrations = [][]string{
 	},
 	// Presentation sessions (runs) for analytics over time.
 	runSessionsMigration,
+	// Collaborative editing (presentation revisions) and the organisation
+	// template gallery.
+	collabMigration,
 }

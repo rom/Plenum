@@ -153,10 +153,13 @@ Permissions are defined in `internal/auth/rbac.go`:
 | `users.manage` | ✓ | | |
 | `audit.read` | ✓ | | |
 | `system.overview` | ✓ | | |
+| `template.publish` | ✓ | configurable | |
+| `template.manage` | ✓ | | |
 
 * `CanOnPresentation` grants an action when the role has the `.any` permission, or when the user owns the presentation and the role has the `.own` permission.
 * Access to someone else's presentation returns `404`, not `403`, so presentation IDs cannot be enumerated.
 * Dashboard folders are strictly personal, for every role: another user's folder answers `404`, and filing into a foreign folder is refused like an unknown one. Filing needs read access to the presentation; tags need write access. Tag listings only cover presentations the caller may list.
+* `template.publish` (publish to the organisation gallery) can additionally be granted to other roles with `rbac.grants` in the configuration ([CONFIG.md](CONFIG.md#rbac)). It is the only grantable permission: the configuration is refused for anything else, so a copied snippet cannot hand out administration rights. `template.manage` (feature and unpublish anyone's template) stays admin-only.
 * Route-level permission denials are audited as `access.denied`.
 * Admin safety rules: you cannot demote, disable or delete yourself, and the last enabled admin cannot be removed.
 
@@ -177,6 +180,15 @@ A presentation can be shared with individual colleagues (accounts on the same in
   * an unknown address and a disabled account give the same `404 no_user`.
 
   Operators who consider the staff directory sensitive should use `exact`.
+
+### Collaborative editing and the template gallery
+
+* **Same decision, same answers.** Patches need write access, presence needs read access, both through `loadPres`; a user without access gets `404` on `PATCH`, the presence snapshot, the heartbeat and both presence streams. Viewers join presence in view mode and cannot take leases or patch. `PATCH` and the heartbeat are CSRF-protected like every other state-changing route; the presence WebSocket checks `Origin`.
+* **Revocation.** Presence streams re-check access every 20 s and close when it was revoked; heartbeats are checked on every call. Members and leases expire on their own (90 s / 20 s).
+* **What presence reveals.** Only to people who can already read the presentation: the display names of others who have it open, which slide they are on and whether they are editing. No e-mail addresses or roles.
+* **Soft locks never block.** A lease is advisory, so a stuck or malicious lease cannot lock anyone out; conflicts are detected by revision, never by lease.
+* **Bounded.** Patches are limited like documents (2 MiB, 200 slides), heartbeats to 1 KiB, rooms to 50 members, and presence streams count towards `server.max_streams` and the WebSocket per-IP limit.
+* **Gallery.** Publishing needs `template.publish` and share access to the source (so a viewer cannot publish someone else's deck); denials are audited. Templates are snapshots of slides and settings only: results, participants, grants, folders, tags and the join code are never copied, and using a template creates a presentation through the normal create path. Images are referenced, and only `/media/<id>` images that exist can be published. Other people's templates cannot be unpublished (`404`) without `template.manage`. At most 500 templates.
 
 ## Sessions, CSRF and headers
 
@@ -285,6 +297,8 @@ Audit events are written to `audit_log` (append-only for the application) and mi
 | Sharing | `share.grant`, `share.update` (user, e-mail, new role, role before), `share.revoke` (user, role, `self` when someone left on their own) |
 | Presentations | `presentation.create`, `.update`, `.delete`, `.duplicate`, `.import`, `.present_from` |
 | Integrations | `embed.create` (expiry), `embed.revoke`, `present_from.fetch` (host, outcome, reason) |
+| Presentations | `presentation.create`, `.update` (with `mode: patch`, the revision and the number of changed, deleted and conflicting slides for merged saves), `.delete`, `.duplicate`, `.import` |
+| Template gallery | `template.publish`, `template.unpublish`, `template.feature`, `template.unfeature`, `template.use` |
 | Results | `results.export` (format), `results.erase` |
 | Analytics | `analytics.export` (format), `analytics.session_start` (explicit new session), `analytics.session_update` (label or cohort changed) |
 | Live | `live.start`, `live.stop`, `live.reset`, `live.reset_all`, `live.entry_status`, `live.question_status`, `live.question_delete`, `live.hide_word`, `live.show_word` |

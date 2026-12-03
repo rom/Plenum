@@ -73,6 +73,12 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/v1/presentations/import", p(auth.PermPresentationCreate, s.handleImport))
 	mux.HandleFunc("GET /api/v1/presentations/{id}", full(s.handleGetPresentation))
 	mux.HandleFunc("PUT /api/v1/presentations/{id}", full(s.handleUpdatePresentation))
+	mux.HandleFunc("PATCH /api/v1/presentations/{id}", full(s.handlePatchPresentation))
+	mux.HandleFunc("GET /api/v1/presentations/{id}/presence", full(s.handlePresenceSnapshot))
+	mux.HandleFunc("POST /api/v1/presentations/{id}/presence", full(s.handlePresenceBeat))
+	mux.HandleFunc("GET /api/v1/presentations/{id}/presence/stream", full(s.handlePresenceStream))
+	mux.HandleFunc("GET /api/v1/presentations/{id}/presence/ws", full(s.handlePresenceWS))
+	mux.HandleFunc("POST /api/v1/presentations/{id}/publish", full(s.handlePublishTemplate))
 	mux.HandleFunc("DELETE /api/v1/presentations/{id}", full(s.handleDeletePresentation))
 	mux.HandleFunc("POST /api/v1/presentations/{id}/duplicate", p(auth.PermPresentationCreate, s.handleDuplicate))
 	mux.HandleFunc("GET /api/v1/presentations/{id}/document", full(s.handleExportDocument))
@@ -106,6 +112,10 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("DELETE /api/v1/presentations/{id}/access/{user}", full(s.handleRevokeAccess))
 	mux.HandleFunc("GET /api/v1/users/search", p(auth.PermPresentationWriteOwn, s.handleUserSearch))
 	mux.HandleFunc("GET /api/v1/templates", full(s.handleTemplates))
+	mux.HandleFunc("GET /api/v1/gallery", p(auth.PermPresentationCreate, s.handleListGallery))
+	mux.HandleFunc("POST /api/v1/gallery/{tid}/use", p(auth.PermPresentationCreate, s.handleUseTemplate))
+	mux.HandleFunc("PUT /api/v1/gallery/{tid}", p(auth.PermTemplateManage, s.handleFeatureTemplate))
+	mux.HandleFunc("DELETE /api/v1/gallery/{tid}", full(s.handleUnpublishTemplate))
 
 	// Dashboard organisation (personal folders, tags).
 	mux.HandleFunc("GET /api/v1/folders", p(auth.PermPresentationReadOwn, s.handleListFolders))

@@ -220,44 +220,6 @@ func (s *Server) handleGetPresentation(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, p)
 }
 
-func (s *Server) handleUpdatePresentation(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.loadPres(w, r, auth.ActWrite)
-	if !ok {
-		return
-	}
-	var in struct {
-		model.Presentation
-		ExpectUpdated int64 `json:"expect_updated_at"`
-	}
-	if err := decode(w, r, MaxDocumentBytes, &in); err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	old := &model.Presentation{Slides: p.Slides}
-	p.Title, p.Settings, p.Slides, p.Archived = in.Title, in.Settings, in.Slides, in.Archived
-	if p.Slides == nil {
-		p.Slides = []model.Slide{}
-	}
-	if err := model.Normalize(p); err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	if err := s.checkVideoPolicy(p, old); err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	if err := s.store.UpdatePresentation(r.Context(), p, in.ExpectUpdated); err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	if sess := s.live.Loaded(p.ID); sess != nil {
-		cp := *p
-		sess.UpdatePresentation(&cp)
-	}
-	s.audit(r.Context(), r, "", "presentation.update", "presentation", p.ID, "success", map[string]any{"slides": len(p.Slides)})
-	writeJSON(w, http.StatusOK, p)
-}
-
 func (s *Server) handleDeletePresentation(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.loadPres(w, r, auth.ActDelete)
 	if !ok {
