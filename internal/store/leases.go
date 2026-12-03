@@ -107,12 +107,19 @@ func (s *Store) AcquireLease(ctx context.Context, presID, node, addr string, ttl
 	return l, false, nil
 }
 
-// RenewLeases extends every unexpired lease of node to now+ttl in one
+// RenewLeases extends every lease node still holds to now+ttl in one
 // statement and returns the presentations node still holds.
+//
+// A lease that expired but was not taken over (the row still names node
+// and was not released, expires_at 0) is renewed too: every takeover writes
+// the new holder's node_id, so an unchanged node_id proves nobody else held
+// the lease in between, and the database serialises a takeover racing this
+// renewal. Without this, a database hiccup longer than the TTL would drop
+// every session of a node although no other node took any of them over.
 func (s *Store) RenewLeases(ctx context.Context, node, addr string, ttl time.Duration) ([]string, error) {
 	now := s.ms()
-	if _, err := s.exec(ctx, `UPDATE live_leases SET expires_at=?, addr=? WHERE node_id=? AND expires_at>?`,
-		now+ttl.Milliseconds(), addr, node, now); err != nil {
+	if _, err := s.exec(ctx, `UPDATE live_leases SET expires_at=?, addr=? WHERE node_id=? AND expires_at>0`,
+		now+ttl.Milliseconds(), addr, node); err != nil {
 		return nil, err
 	}
 	rows, err := s.query(ctx, `SELECT presentation_id FROM live_leases WHERE node_id=? AND expires_at>?`, node, now)

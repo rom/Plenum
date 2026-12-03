@@ -54,6 +54,18 @@ func TestLeases(t *testing.T) {
 		if l, _ := s.GetLease(ctx, "p1"); l.Addr != "http://a2:8080" {
 			t.Fatalf("renew did not update addr: %+v", l)
 		}
+		// An expired lease nobody took over is recovered by its holder's
+		// next renewal (a database hiccup must not drop the session), with
+		// the same epoch.
+		before, _ := s.GetLease(ctx, "p1")
+		advance(11 * time.Second)
+		held, err = s.RenewLeases(ctx, "a", "http://a2:8080", ttl)
+		if err != nil || len(held) != 1 || held[0] != "p1" {
+			t.Fatalf("renew after a missed interval: %v %v", held, err)
+		}
+		if l, _ := s.GetLease(ctx, "p1"); l.Epoch != before.Epoch || !l.Live(time.UnixMilli(clock.Load())) {
+			t.Fatalf("recovered lease: %+v (was %+v)", l, before)
+		}
 		// Expiry: b takes over and the epoch increases.
 		advance(11 * time.Second)
 		l, ok, err = s.AcquireLease(ctx, "p1", "b", "http://b:8080", ttl)
@@ -75,10 +87,14 @@ func TestLeases(t *testing.T) {
 		if err != nil || len(leases) != 1 || leases[0].NodeID != "b" {
 			t.Fatalf("live leases: %+v %v", leases, err)
 		}
-		// Release by the holder frees it at once; a takes it with a new epoch.
+		// A released lease is never renewed, not even by its last holder.
 		if err := s.ReleaseLease(ctx, "p1", "b"); err != nil {
 			t.Fatal(err)
 		}
+		if held, err := s.RenewLeases(ctx, "b", "http://b:8080", ttl); err != nil || len(held) != 0 {
+			t.Fatalf("renewed a released lease: %v %v", held, err)
+		}
+		// Released by the holder, it is free at once; a takes it with a new epoch.
 		if leases, _ := s.LiveLeases(ctx); len(leases) != 0 {
 			t.Fatalf("released lease still listed: %+v", leases)
 		}
