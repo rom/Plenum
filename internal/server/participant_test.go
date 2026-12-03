@@ -269,6 +269,10 @@ func TestParticipant_RespondRateLimit(t *testing.T) {
 		if r := a.do("POST", "/api/v1/live/"+p.Code+"/nickname", map[string]string{"nickname": "n"}); r.code == 429 {
 			got["nick"] = true
 		}
+	}
+	// Reactions have a burst of 20 and refill at 2/s; send them in a tight
+	// loop so that slower durable answers above cannot refill the bucket.
+	for i := 0; i < 40 && !got["react"]; i++ {
 		if r := a.do("POST", "/api/v1/live/"+p.Code+"/react", map[string]string{"kind": "like"}); r.code == 429 {
 			got["react"] = true
 		}
