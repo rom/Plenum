@@ -9,6 +9,8 @@ coverage.out
 coverage.html
 /web/node_modules/
 /web/coverage/
+/web/a11y-report.json
+/web/a11y-shots/
 /plenum
 .DS_Store
 *.test

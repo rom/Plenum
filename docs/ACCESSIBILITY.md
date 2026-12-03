@@ -1,0 +1,216 @@
+# Accessibility
+
+Plenum is built to be used by everyone in the room: participants on their own phones (often with screen readers, zoom or switch access), presenters at a keyboard or a clicker, and people reading the big screen from the back row. This page states what Plenum aims for, how that is checked, what is known not to work yet, and gives a statement template that public-sector operators can fill in.
+
+- [Conformance target](#conformance-target)
+- [What is covered](#what-is-covered)
+- [How it is tested](#how-it-is-tested)
+- [Known limitations](#known-limitations)
+- [Operator responsibilities](#operator-responsibilities)
+- [Accessibility statement template (Swedish)](#tillgänglighetsredogörelse-mall-på-svenska)
+- [Accessibility statement template (English)](#accessibility-statement-template-english)
+
+## Conformance target
+
+* **WCAG 2.1 level AA** for every view: participant, join and login pages, editor, presenter console, big screen, results, account and administration.
+* **EN 301 549 v3.2.1**, chapter 9 (web content, which incorporates WCAG 2.1 AA) and the applicable parts of chapters 5 (generic requirements) and 11 (software, for the installable web app).
+* This is the level required of public-sector websites and apps by the **EU Web Accessibility Directive** (Directive (EU) 2016/2102) and, in Sweden, by the **DOS law** (*lag (2018:1937) om tillgänglighet till digital offentlig service*), supervised by Myndigheten för digital förvaltning (**DIGG**). Norway (*likestillings- og diskrimineringsloven* with *forskrift om universell utforming av IKT-løsninger*, supervised by Digdir/Uutilsynet), Denmark (*webtilgængelighedsloven*, Digitaliseringsstyrelsen) and Finland (*laki digitaalisten palvelujen tarjoamisesta* 306/2019, see saavutettavuusvaatimukset.fi) implement the same directive with the same technical standard.
+
+The status today is **partially compliant**: automated tests pass with no serious or critical violations, the design follows WCAG 2.1 AA ([DESIGN.md](DESIGN.md#accessibility-wcag-21-aa)), and an external audit is planned ([ROADMAP.md](ROADMAP.md), v0.2). The [known limitations](#known-limitations) are listed below.
+
+## What is covered
+
+The rules Plenum follows are described in [DESIGN.md](DESIGN.md#accessibility-wcag-21-aa). In short:
+
+* semantic landmarks (`header`, `main`, `nav`, `footer`), headings in order, and a label for every control;
+* full keyboard operation with a visible focus ring, including drag-free alternatives: arrow keys move pins and matrix items, rankings have up and down buttons;
+* `aria-live` announcements for confirmations, new slides and result updates (throttled), and results as tables for screen readers;
+* touch targets of at least 44 × 44 px and layouts from 320 px phones to 4K projectors, usable at 200 % zoom and 400 % reflow;
+* every theme checked for 4.5:1 text contrast and 3:1 non-text contrast (`web/tests/color.test.ts`), plus a high-contrast theme and the Atkinson Hyperlegible font;
+* `prefers-reduced-motion` honoured, `lang` set for the UI and for presentation content, specific error messages linked to their fields;
+* the UI in English, Swedish, Norwegian, Danish and Finnish.
+
+## How it is tested
+
+### Automated: axe-core in a real browser
+
+`web/a11y/run.mjs` starts a real Plenum server with the built web app, drives it with Playwright (Chromium) and runs [axe-core](https://github.com/dequelabs/axe-core) with the WCAG 2.0/2.1 A and AA rule sets on:
+
+| Area | Views checked |
+|---|---|
+| Public | join page (empty and with an error), login |
+| Operator | dashboard and its *Templates*, *Slides → questions* and *Import file* dialogs; editor (poll, form and quiz slides selected); presenter console (first and last slide); results; account; administration |
+| Big screen | multiple choice, word cloud, scale, quiz and Q&A slides |
+| Participant (phone viewport, touch) | the nickname dialog, then every slide type: content, multiple choice (single and multi-select), word cloud, open text, scale, ranking, 100 points, number, 2 × 2 matrix, pin on image, form (all nine field kinds), quiz, leaderboard and Q&A — plus the *answered* state for multiple choice, quiz, word cloud, open text and Q&A |
+
+Every view is checked in the light and (with `A11Y_THEME=dark`) the dark UI theme. Violations with impact **serious** or **critical** fail the run; *moderate* and *minor* ones are printed as warnings (`A11Y_FAIL_ON=moderate` makes those fail too).
+
+```bash
+cd web
+npm run a11y                       # build the app and server, check every view (light theme)
+A11Y_THEME=dark npm run a11y       # light and dark
+A11Y_SCREENSHOTS=/tmp/shots npm run a11y:only   # reuse the last build, save a screenshot per view
+A11Y_REPORT=a11y.json npm run a11y:only         # machine-readable report
+PLENUM_URL=https://plenum.example.org PLENUM_EMAIL=… PLENUM_PASSWORD=… npm run a11y:only  # a running server
+```
+
+It needs Go (to build the server) and Chromium for Playwright (`npx playwright install --with-deps chromium`). The CI job *Accessibility* runs it on every push and uploads the JSON report ([TESTS.md](TESTS.md#accessibility-tests)).
+
+The first run found and fixed these issues: keyboard focus could reach the hidden big-screen preview in the editor; the participant nickname dialog did not keep focus inside it; the Q&A upvote button's accessible name did not contain its visible count; dimmed wrong answers in quiz and number results fell below 4.5:1 contrast; the "Live" and "Active" badges were slightly below 4.5:1; and the presenter console lacked a `main` landmark.
+
+Automated tools find roughly a third of accessibility problems. They complement, and do not replace, the manual checks below.
+
+### Manual checks before each release
+
+* **Keyboard only**: join, answer every question type, ask and upvote a question; present a whole deck with the keyboard and a clicker (see the shortcuts in [USAGE.md](USAGE.md#keyboard-shortcuts-presenter-console-and-big-screen)); build a deck in the editor.
+* **Screen readers**: VoiceOver on iOS (Safari) and TalkBack on Android (Chrome) for participants; NVDA with Firefox and VoiceOver on macOS for the operator views. Check that new slides, confirmations and "voting closed" are announced once.
+* **Zoom and reflow**: 200 % browser zoom and a 320 CSS px wide viewport without horizontal scrolling; text spacing overrides (WCAG 1.4.12).
+* **Contrast and motion**: Windows high-contrast/forced colours, `prefers-reduced-motion`, each custom brand colour an operator configures.
+
+## Known limitations
+
+| Limitation | WCAG | Workaround / plan |
+|---|---|---|
+| Slide and option pictures have no text alternative field; they are treated as decorative (`alt=""`). A picture that carries information is therefore not available to screen-reader users. | 1.1.1 | Describe the picture in the slide text. A per-image alternative text field is planned. |
+| *Pin on image* asks where on a picture something is. Pins can be placed and moved with the keyboard, but the task itself depends on seeing the picture. | 1.1.1, 1.3.3 | Offer the same question as multiple choice when the audience may include blind participants. |
+| Quiz questions have a time limit set by the presenter (5–300 s). Live quizzes fall under WCAG's real-time exception, but short limits can exclude participants who need more time. | 2.2.1 | Use a generous time limit, or a multiple-choice slide with *reveal* instead of a timed quiz. |
+| The word cloud on the big screen is a visual layout. | 1.3.1 | Screen-reader users get the words and counts as a table; the presenter can also show results as a list. |
+| Operators can set any brand colours and background images, and Plenum cannot check every combination. | 1.4.3, 1.4.11 | Check custom colours (see [operator responsibilities](#operator-responsibilities)); the built-in themes are tested. |
+| Results exports (XLSX, CSV) and documents generated from them have not been audited for accessibility. | – | Planned together with the external audit. |
+| Imported content (PowerPoint, spreadsheets, Markdown) keeps whatever structure the author gave it; Plenum cannot add missing alternative texts or fix unclear wording. | 1.1.1, 2.4.6 | Review imported slides in the editor before presenting. |
+| No external audit yet. | all | Planned for v0.2 ([ROADMAP.md](ROADMAP.md)). |
+
+Report problems via your operator's contact address or as an issue in the Plenum repository; please include the view, the device, the browser and the assistive technology you use.
+
+## Operator responsibilities
+
+Accessibility of a Plenum installation also depends on how it is run and what is presented:
+
+* Keep the built-in themes, or check that custom `primary_color`, `accent_color` and background images keep 4.5:1 contrast for text.
+* Write meaningful slide titles and options; describe information-carrying pictures in the slide text.
+* Prefer generous quiz time limits, and enable Q&A so participants can ask in writing.
+* Publish an accessibility statement for your installation (below) and link it from your privacy or support page (`branding.support_url`).
+
+## Tillgänglighetsredogörelse (mall på svenska)
+
+Mallen följer DIGG:s rekommenderade struktur och EU-kommissionens förlaga (genomförandebeslut (EU) 2018/1523). Ersätt allt inom [hakparentes]. Publicera redogörelsen på en tillgänglig webbsida och länka till den från tjänsten.
+
+---
+
+### Tillgänglighetsredogörelse för [tjänstens namn, t.ex. Plenum på plenum.exempel.se]
+
+[Organisationens namn] står bakom den här tjänsten. Vi vill att så många som möjligt ska kunna använda den. Det här dokumentet beskriver hur [tjänstens namn] uppfyller lagen om tillgänglighet till digital offentlig service, eventuella kända tillgänglighetsproblem och hur du kan rapportera brister till oss så att vi kan åtgärda dem.
+
+#### Hur tillgänglig är tjänsten?
+
+Vi vet att vissa delar av tjänsten inte är helt tillgängliga. Se avsnittet om innehåll som inte är tillgängligt nedan.
+
+#### Vad kan du göra om du inte kan använda delar av tjänsten?
+
+Om du behöver innehåll från [tjänstens namn] i ett alternativt format, till exempel frågorna i förväg som text, kan du kontakta oss:
+
+* e-post: [tillganglighet@exempel.se]
+* telefon: [000-000 00 00]
+
+Vi svarar normalt inom [antal] arbetsdagar.
+
+#### Rapportera brister i tjänstens tillgänglighet
+
+Vi strävar hela tiden efter att förbättra tjänstens tillgänglighet. Om du upptäcker problem som inte beskrivs här, eller om du anser att vi inte uppfyller lagens krav, kontakta oss på [e-post eller formulär] så att vi får veta att problemet finns.
+
+#### Tillsyn
+
+Myndigheten för digital förvaltning (DIGG) har ansvaret för tillsyn av lagen om tillgänglighet till digital offentlig service. Om du inte är nöjd med hur vi hanterar dina synpunkter kan du kontakta DIGG och påtala det: [digg.se/tdosanmalan](https://www.digg.se/tdosanmalan).
+
+#### Teknisk information om tjänstens tillgänglighet
+
+Tjänsten är delvis förenlig med lagen om tillgänglighet till digital offentlig service, på grund av de brister som beskrivs nedan.
+
+#### Innehåll som inte är tillgängligt
+
+Det innehåll som beskrivs nedan är på ett eller annat sätt inte helt tillgängligt.
+
+**Bristande förenlighet med lagkraven**
+
+* Bilder på bilder och svarsalternativ saknar textalternativ och behandlas som dekoration. Information som bara finns i en bild når därför inte den som använder skärmläsare (WCAG 1.1.1). [Beskriv hur ni hanterar det, t.ex. att bildens innehåll alltid beskrivs i texten.]
+* Frågetypen ”pin på bild” förutsätter att man kan se bilden, även om nålar kan placeras med tangentbordet (WCAG 1.1.1, 1.3.3).
+* Tidsbegränsade quizfrågor kan vara svåra för den som behöver mer tid. Tidsgränsen sätts av presentatören (WCAG 2.2.1).
+* Exporterade resultatfiler (Excel, CSV) har inte granskats för tillgänglighet.
+* [Lägg till brister som gäller er installation, t.ex. egna färger, logotyper eller innehåll.]
+
+**Oskäligt betungande anpassning**
+
+[Ange här om ni åberopar undantaget för oskäligt betungande anpassning för något innehåll, och motivera det. Ta annars bort avsnittet.]
+
+**Innehållet omfattas inte av lagstiftningen**
+
+* Direktsända presentationer som inte sparas, och innehåll som deltagare själva skickar in (fritextsvar och frågor), omfattas inte av lagen. [Anpassa efter er bedömning.]
+* [Tredjepartsinnehåll som ni inte finansierar, utvecklar eller kontrollerar.]
+
+#### Hur vi testat tjänsten
+
+Leverantören av programvaran testar varje version automatiskt med axe-core mot WCAG 2.1 nivå AA i alla vyer, både med ljust och mörkt tema, och manuellt med tangentbord, skärmläsare och förstoring. [Vi har själva granskat installationen den [datum] genom [egen granskning / extern granskning av organisation].]
+
+Senaste bedömningen gjordes den [datum].
+
+Redogörelsen uppdaterades senast den [datum].
+
+---
+
+## Accessibility statement template (English)
+
+This template follows the model accessibility statement of the European Commission (Implementing Decision (EU) 2018/1523). Replace everything in [square brackets]. In Sweden, publish the Swedish version above; elsewhere, adapt the enforcement section to your national supervisory body.
+
+---
+
+### Accessibility statement for [service name, e.g. Plenum at plenum.example.org]
+
+[Organisation name] is committed to making [service name] accessible, in accordance with [national legislation transposing Directive (EU) 2016/2102, e.g. the Swedish Act (2018:1937) on accessibility to digital public services].
+
+This accessibility statement applies to [service name and address].
+
+#### Compliance status
+
+[Service name] is **partially compliant** with EN 301 549 v3.2.1 and WCAG 2.1 level AA, due to the non-compliances listed below.
+
+#### Non-accessible content
+
+The content listed below is non-accessible for the following reasons.
+
+**Non-compliance with the accessibility regulations**
+
+* Pictures on slides and answer options have no text alternative and are treated as decorative, so information shown only in a picture is not available to screen-reader users (WCAG 1.1.1). [Describe your mitigation, e.g. picture content is always described in the slide text.]
+* The "pin on image" question type depends on seeing the picture, although pins can be placed with the keyboard (WCAG 1.1.1, 1.3.3).
+* Timed quiz questions can be hard for people who need more time; the presenter sets the limit (WCAG 2.2.1).
+* Exported results files (Excel, CSV) have not been evaluated for accessibility.
+* [Add issues specific to your installation, e.g. custom colours, logos or content.]
+
+**Disproportionate burden**
+
+[State any content for which you claim disproportionate burden, with your justification, or remove this section.]
+
+**Content that is not within the scope of the applicable legislation**
+
+* Live presentations that are not recorded, and content submitted by participants (free-text answers and questions). [Adapt to your assessment.]
+* [Third-party content that is neither funded, developed nor controlled by you.]
+
+#### Preparation of this accessibility statement
+
+This statement was prepared on [date]. It was last reviewed on [date].
+
+The software supplier tests every release automatically with axe-core against WCAG 2.1 AA on all views, in light and dark themes, and manually with keyboard, screen readers and magnification. [This installation was evaluated on [date] by [self-assessment / an external audit by organisation].]
+
+#### Feedback and contact information
+
+If you need content from [service name] in an accessible format, or notice accessibility problems, contact us:
+
+* e-mail: [accessibility@example.org]
+* phone: [+00 000 000 000]
+
+We usually respond within [number] working days.
+
+#### Enforcement procedure
+
+If you are not satisfied with our response, you can contact the enforcement body: [in Sweden: Myndigheten för digital förvaltning (DIGG), www.digg.se/tdosanmalan; in Norway: Uutilsynet (Digdir); in Denmark: Digitaliseringsstyrelsen; in Finland: the national accessibility supervisor, see www.saavutettavuusvaatimukset.fi].
+
+---

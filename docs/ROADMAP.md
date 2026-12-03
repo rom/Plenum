@@ -8,13 +8,13 @@ See [MVP.md](MVP.md).
 
 ## v0.2 — Polish and pilot feedback
 
-* Accessibility audit by an external party against WCAG 2.1 AA / EN 301 549. Publish an accessibility statement template (*tillgänglighetsredogörelse*).
+* Accessibility audit by an external party against WCAG 2.1 AA / EN 301 549. ~~Publish an accessibility statement template (*tillgänglighetsredogörelse*).~~ **Done:** statement templates in Swedish and English, automated axe-core checks of every view in CI (see [ACCESSIBILITY.md](ACCESSIBILITY.md)). Still open: the external audit.
 * Projector mode: automatic contrast boost and a font-size slider on the big screen.
 * ~~Offline answer queue for participants in IndexedDB, with a "will send when back online" state.~~ **Done:** a durable offline queue with server-side idempotency keys (see [ARCHITECTURE.md](ARCHITECTURE.md#offline-answer-queue)). Still open: an installable PWA with an offline app shell.
 * WebSocket transport as an option (same snapshot frames) for environments with SSE-hostile proxies.
 * Presenter remote control from a phone, with next/previous and moderation.
-* Better slide conversion: speaker notes from PPTX, image extraction, Keynote and ODP via an export guide.
-* More import formats: CSV of questions, and Mentimeter/Kahoot export files (data only).
+* ~~Better slide conversion: speaker notes from PPTX, image extraction, Keynote and ODP via an export guide.~~ **Done** (see [USAGE.md](USAGE.md#slides--questions)).
+* ~~More import formats: CSV of questions, and Mentimeter/Kahoot export files (data only).~~ **Done**, plus Markdown import and export of whole presentations (see [USAGE.md](USAGE.md#importing-questions)).
 
 ## v0.3 — Integrations and teams
 

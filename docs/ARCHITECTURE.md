@@ -51,7 +51,7 @@ flowchart LR
 | `internal/textutil` | Sanitising untrusted text (invisible and bidi characters, whitespace, length) |
 | `internal/ratelimit` | Sharded token buckets with bounded memory |
 | `internal/export` | CSV and a dependency-free XLSX writer, result sheets |
-| `internal/convert` | PPTX and outline parsing, question suggestion, theme extraction, recaps |
+| `internal/convert` | PPTX and outline parsing (speaker notes, pictures), question suggestion, theme extraction, recaps, question-file import (CSV, XLSX, Kahoot, Mentimeter), Plenum Markdown |
 | `internal/theme` | 22 colour themes, WCAG contrast checks, CSS generation |
 | `internal/qrcode` | SVG QR codes |
 | `internal/metrics` | Minimal Prometheus registry |
