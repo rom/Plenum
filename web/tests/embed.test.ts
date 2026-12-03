@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { iframeSnippet, INTEGRATION_IDS, isEmbedToken, linkHost, presentFromLink, registerWhere, takeEmbedToken } from '../src/lib/embed';
+import { createEmbedLink, iframeSnippet, INTEGRATION_IDS, isEmbedToken, linkHost, needsEmbedLink, presentFromLink, registerWhere, revokeEmbedLinks, takeEmbedToken } from '../src/lib/embed';
 
 const tok = 'e1:abcdefgh23456789:userid1234567890:1767225600:AbC-dEf_GhIjKlMn.' + 'x'.repeat(32);
 
@@ -49,5 +49,32 @@ describe('integrations', () => {
   it('knows where to register each one', () => {
     for (const id of INTEGRATION_IDS) expect(registerWhere(id)).toMatch(/^https:\/\//);
     expect(registerWhere('slack')).toBe('');
+  });
+});
+
+describe('embed link helpers', () => {
+  it('asks for a new link when none exists or it is about to expire', () => {
+    const now = 1_000_000;
+    expect(needsEmbedLink(null, now)).toBe(true);
+    expect(needsEmbedLink({ expires_at: now + 30_000 }, now)).toBe(true);
+    expect(needsEmbedLink({ expires_at: now - 1 }, now)).toBe(true);
+    expect(needsEmbedLink({ expires_at: now + 60_000 }, now)).toBe(false);
+    expect(needsEmbedLink({ expires_at: now + 86_400_000 }, now)).toBe(false);
+  });
+  it('creates and revokes through the presentation embed endpoint', async () => {
+    const calls: string[] = [];
+    const api = {
+      post: async <T>(path: string, body: unknown) => {
+        calls.push('POST ' + path + ' ' + JSON.stringify(body));
+        return { url: 'u' } as T;
+      },
+      del: async (path: string) => {
+        calls.push('DELETE ' + path);
+        return null;
+      },
+    };
+    expect(await createEmbedLink<{ url: string }>(api, 'a/b')).toEqual({ url: 'u' });
+    await revokeEmbedLinks(api, 'p1');
+    expect(calls).toEqual(['POST /api/v1/presentations/a%2Fb/embed {}', 'DELETE /api/v1/presentations/p1/embed']);
   });
 });

@@ -50,16 +50,39 @@
     return out;
   }
 
+  // showStage checks the embed link before showing the big screen, so an
+  // expired or revoked link, embedding switched off or an unreachable
+  // server get a clear message instead of an empty frame.
   function showStage() {
     if (!state.embed) return showSettings();
+    return P.embedInfo(state.embed).then(function (f) {
+      $('settings').hidden = true;
+      $('notice').hidden = true;
+      P.frame($('stage'), P.embedURL(state.embed), 'Plenum');
+      var running = !!(f && f.state && f.state.active);
+      $('banner').textContent = running ? '' : P.t('notRunning');
+      $('banner').hidden = running;
+      $('toolbar').hidden = false;
+    }, function (err) {
+      showNotice(P.problem(err));
+    });
+  }
+
+  function showNotice(kind) {
+    $('stage').hidden = true;
+    $('toolbar').hidden = true;
     $('settings').hidden = true;
-    P.frame($('stage'), P.embedURL(state.embed), 'Plenum');
-    $('toolbar').hidden = false;
+    $('notice').hidden = false;
+    $('notice-text').textContent = P.t(kind);
+    // An expired link needs a new one, not another try.
+    $('retry').hidden = kind === 'expired';
+    (kind === 'expired' ? $('notice-settings') : $('retry')).focus();
   }
 
   function showSettings() {
     $('stage').hidden = true;
     $('toolbar').hidden = true;
+    $('notice').hidden = true;
     $('settings').hidden = false;
     $('embed').value = state.embed ? P.embedURL(state.embed) : '';
     $('remote').value = state.remote ? location.origin + '/remote#' + state.remote : '';
@@ -152,8 +175,9 @@
         $('status').textContent = P.t('saved');
         loadSlides().then(renderRows);
       });
-    }, function () {
-      $('embed-error').textContent = P.t('invalidLink');
+    }, function (err) {
+      var kind = P.problem(err);
+      $('embed-error').textContent = P.t(kind === 'expired' ? 'invalidLink' : kind);
       $('embed').focus();
     });
   }
@@ -189,6 +213,8 @@
     $('add-row').addEventListener('click', function () { addRow({ ppt: '', slide: '' }, $('rows').children.length); });
     $('show').addEventListener('click', showStage);
     $('open-settings').addEventListener('click', showSettings);
+    $('notice-settings').addEventListener('click', showSettings);
+    $('retry').addEventListener('click', showStage);
     loadSlides().then(function () {
       if (state.embed) showStage();
       else showSettings();

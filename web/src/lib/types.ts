@@ -933,6 +933,8 @@ export interface Info {
   answer_durability?: Durability;
   /** LMS integration (LTI 1.3) is enabled. */
   lti?: boolean;
+  /** Which integrations are on (add-ins, apps, Google import). */
+  integrations?: import('./integrations').IntegrationFlags;
 }
 
 /** Answer receipt mode: "durable" receipts say "saved" only after the database commit. */

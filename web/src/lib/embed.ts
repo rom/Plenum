@@ -59,6 +59,27 @@ export function linkHost(link: string): string {
   }
 }
 
+/** The part of the API client the embed link helpers use. */
+export interface EmbedAPI {
+  post<T>(path: string, body: unknown): Promise<T>;
+  del(path: string): Promise<unknown>;
+}
+
+/** Whether a dialog should create a (new) embed link before showing it. */
+export function needsEmbedLink(link: { expires_at: number } | null, now: number): boolean {
+  return !link || link.expires_at < now + 60_000;
+}
+
+/** Creates an embed link (shared by the embed dialog and the "Use in…" panel). */
+export function createEmbedLink<T>(api: EmbedAPI, presentationID: string): Promise<T> {
+  return api.post<T>('/api/v1/presentations/' + encodeURIComponent(presentationID) + '/embed', {});
+}
+
+/** Revokes every embed link of a presentation. */
+export function revokeEmbedLinks(api: EmbedAPI, presentationID: string): Promise<unknown> {
+  return api.del('/api/v1/presentations/' + encodeURIComponent(presentationID) + '/embed');
+}
+
 /** Integration ids as returned by GET /api/v1/admin/integrations. */
 export const INTEGRATION_IDS = ['powerpoint', 'google-slides', 'teams', 'zoom'] as const;
 export type IntegrationId = (typeof INTEGRATION_IDS)[number];
