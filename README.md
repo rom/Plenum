@@ -42,6 +42,8 @@ Plenum is a single Go binary with an embedded Svelte app. It runs on your own se
 * **Editing:** undo and redo, voting timers on every question, hidden slides that next/previous skips, personal folders and tags.
 * **Sharing:** give colleagues viewer, editor or co-owner access. Optional e-mail for forgotten passwords, invitations and share notifications.
 * **Projector mode** (high contrast, larger text), a **phone remote** for the presenter, an installable participant app (PWA), and an optional WebSocket transport.
+* **Integrations:** embed links, a PowerPoint add-in, a Google Slides add-on, Microsoft Teams and Zoom meeting apps.
+* **Co-editing** with presence and conflict-free merging of edits to different slides, and an **organisation template gallery**.
 * **Three views:** an editor with live phone and big-screen preview, the presenter console, and the participant view.
 * **Real-time engine:** votes are aggregated on the server and broadcast as snapshots every 250 ms over Server-Sent Events. It handles thousands of people voting at once and reconnects automatically on bad Wi-Fi; answers are saved on the phone until the server confirms them, so none are lost when the connection drops.
 * **Anonymous, with double-vote protection:** a signed participant token, one answer per person, and rate limits.
@@ -111,6 +113,7 @@ Create a presentation (it starts with a question ready to edit) and click **Pres
 | [TESTS.md](docs/TESTS.md) | Test strategy, categories, coverage, load testing |
 | [MVP.md](docs/MVP.md) | MVP scope and acceptance criteria |
 | [ROADMAP.md](docs/ROADMAP.md) | What comes next |
+| [INTEGRATIONS.md](docs/INTEGRATIONS.md) | PowerPoint, Google Slides, Teams and Zoom setup |
 | [CHANGELOG.md](docs/CHANGELOG.md) | What changed in each release |
 
 Examples of use (all-hands, classroom, workshop, remote meeting, quiz, survey, town hall and 17 style templates) are in [`examples/`](examples). Deployment files (systemd, AppArmor, SELinux, Docker) are in [`deploy/`](deploy).
