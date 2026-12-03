@@ -11,7 +11,8 @@
   import { formatDateTime } from '../lib/format';
   import { inFrame, isShareToken, shareProblem, type ShareProblem, type SharedResults } from '../lib/resultshare';
   import { app } from '../state/app.svelte';
-  import { lang, overrideLang, t } from '../state/i18n.svelte';
+  import { overrideLang } from '../state/i18n.svelte';
+  import { audienceLang, audienceT, provideAudience } from '../state/audience.svelte';
   import { decorationOf, loadThemes } from '../state/themes.svelte';
   import ShareBlocks from '../components/ShareBlocks.svelte';
   import Icon from '../components/Icon.svelte';
@@ -24,6 +25,10 @@
   let problem = $state<ShareProblem | null>(isShareToken(token) ? null : 'invalid');
   let busy = $state(false);
   let dlError = $state('');
+  // The recipients are the audience: the page is in the presentation's language.
+  provideAudience(() => data?.doc.lang);
+  const ta = audienceT();
+  const alang = audienceLang();
 
   // Never indexed (the server also sends X-Robots-Tag and no-referrer).
   const meta = document.createElement('meta');
@@ -51,12 +56,15 @@
       }
       if (d.doc.lang) overrideLang(d.doc.lang);
       data = d;
-      document.title = `${d.doc.title} – ${t('rshare.pageTitle')}`;
     } catch (e) {
       problem = e instanceof ApiError ? shareProblem(e.status, e.code) : 'error';
     }
   }
   if (isShareToken(token)) load();
+  // Re-run when the audience language's texts arrive (they load on demand).
+  $effect(() => {
+    if (data) document.title = `${data.doc.title} – ${ta('rshare.pageTitle')}`;
+  });
 
   async function pdf() {
     busy = true;
@@ -76,7 +84,7 @@
       if (e instanceof ApiError && (e.status === 404 || e.status === 410)) {
         data = null;
         problem = shareProblem(e.status, e.code);
-      } else dlError = t('common.error');
+      } else dlError = ta('common.error');
     } finally {
       busy = false;
     }
@@ -101,48 +109,48 @@
     {#if problem}
       <div class="msg card" data-problem={problem}>
         <Icon name="lock" size={40} />
-        <h1>{t(problemTitle[problem])}</h1>
-        <p>{t(problemTitle[problem].replace('Title', 'Text'))}</p>
+        <h1>{ta(problemTitle[problem])}</h1>
+        <p>{ta(problemTitle[problem].replace('Title', 'Text'))}</p>
       </div>
     {:else if !data}
-      <div class="msg" aria-busy="true"><span class="spinner"></span><span class="sr-only">{t('common.loading')}</span></div>
+      <div class="msg" aria-busy="true"><span class="spinner"></span><span class="sr-only">{ta('common.loading')}</span></div>
     {:else}
       {@const d = data.doc}
       <header class="top">
         <div>
-          <p class="kicker">{t('rshare.kicker')}</p>
+          <p class="kicker">{ta('rshare.kicker')}</p>
           <h1>{d.title}</h1>
           <p class="muted">
-            {data.mode === 'frozen' ? t('rshare.asOf', { time: formatDateTime(d.generated_at, lang()) }) : t('rshare.liveAsOf', { time: formatDateTime(d.generated_at, lang()) })}
-            {#if data.expires_at}· {t('rshare.validUntil', { time: formatDateTime(data.expires_at, lang()) })}{/if}
+            {data.mode === 'frozen' ? ta('rshare.asOf', { time: formatDateTime(d.generated_at, alang()) }) : ta('rshare.liveAsOf', { time: formatDateTime(d.generated_at, alang()) })}
+            {#if data.expires_at}· {ta('rshare.validUntil', { time: formatDateTime(data.expires_at, alang()) })}{/if}
           </p>
           {#if data.code}
-            <p class="join">{t('rshare.joinWith')} <strong>{data.code}</strong>{#if data.join_url}{' · '}<span class="url">{data.join_url}</span>{/if}</p>
+            <p class="join">{ta('rshare.joinWith')} <strong>{data.code}</strong>{#if data.join_url}{' · '}<span class="url">{data.join_url}</span>{/if}</p>
           {/if}
         </div>
         <div class="actions">
-          <button class="btn primary" type="button" onclick={pdf} disabled={busy}><Icon name="download" size={18} />{t('rshare.downloadPdf')}</button>
-          <button class="btn" type="button" onclick={() => window.print()}><Icon name="file" size={18} />{t('rshare.print')}</button>
+          <button class="btn primary" type="button" onclick={pdf} disabled={busy}><Icon name="download" size={18} />{ta('rshare.downloadPdf')}</button>
+          <button class="btn" type="button" onclick={() => window.print()}><Icon name="file" size={18} />{ta('rshare.print')}</button>
         </div>
       </header>
       {#if dlError}<p class="error-text" role="alert">{dlError}</p>{/if}
-      <p class="sr-only" role="status" aria-live="polite">{busy ? t('common.loading') : ''}</p>
+      <p class="sr-only" role="status" aria-live="polite">{busy ? ta('common.loading') : ''}</p>
       {#if !d.sections.length}
-        <p class="muted card">{t('rshare.empty')}</p>
+        <p class="muted card">{ta('rshare.empty')}</p>
       {/if}
       {#each d.sections as sec, si (si)}
         <section class="sec" aria-labelledby="sec-{si}">
-          <h2 id="sec-{si}">{sec.session ? t('rshare.session', { name: sec.session }) : t('rshare.results')}</h2>
-          <p class="muted">{t('results.participants', { count: sec.participants })}</p>
-          {#if !sec.slides.length && !sec.qa?.length}<p class="muted">{t('rshare.empty')}</p>{/if}
+          <h2 id="sec-{si}">{sec.session ? ta('rshare.session', { name: sec.session }) : ta('rshare.results')}</h2>
+          <p class="muted">{ta('results.participants', { count: sec.participants })}</p>
+          {#if !sec.slides.length && !sec.qa?.length}<p class="muted">{ta('rshare.empty')}</p>{/if}
           {#each sec.slides as sl, k (k)}
             <article class="card slide">
               <h3>{#if sl.number}<span class="n">{sl.number}</span>{/if}{sl.title}</h3>
-              {#if sl.show_count}<p class="muted count">{t('screen.votes', { count: sl.respondents ?? 0 })}</p>{/if}
+              {#if sl.show_count}<p class="muted count">{ta('screen.votes', { count: sl.respondents ?? 0 })}</p>{/if}
               {#if sl.suppressed}
-                <p class="note"><Icon name="shield" size={16} />{t('rshare.suppressed', { n: d.min_group })}</p>
+                <p class="note"><Icon name="shield" size={16} />{ta('rshare.suppressed', { n: d.min_group })}</p>
               {:else if !sl.blocks.length}
-                <p class="muted">{t('results.none')}</p>
+                <p class="muted">{ta('results.none')}</p>
               {:else}
                 <ShareBlocks blocks={sl.blocks} />
               {/if}
@@ -150,12 +158,12 @@
           {/each}
           {#if sec.qa?.length}
             <article class="card slide">
-              <h3>{t('type.qa')}</h3>
+              <h3>{ta('type.qa')}</h3>
               <ol class="qa">
                 {#each sec.qa as q, k (k)}
                   <li>
-                    <p class="q">{q.body} <span class="muted">· {t('rshare.votes', { count: q.votes })}{#if q.answered} · {t('rshare.answered')}{/if}</span></p>
-                    {#each q.replies ?? [] as a, j (j)}<p class="a"><span class="sr-only">{t('rshare.reply')}: </span>{a}</p>{/each}
+                    <p class="q">{q.body} <span class="muted">· {ta('rshare.votes', { count: q.votes })}{#if q.answered} · {ta('rshare.answered')}{/if}</span></p>
+                    {#each q.replies ?? [] as a, j (j)}<p class="a"><span class="sr-only">{ta('rshare.reply')}: </span>{a}</p>{/each}
                   </li>
                 {/each}
               </ol>
@@ -163,7 +171,7 @@
           {/if}
         </section>
       {/each}
-      <footer class="muted foot">{t('rshare.footer')}</footer>
+      <footer class="muted foot">{ta('rshare.footer')}</footer>
     {/if}
   </main>
 </div>

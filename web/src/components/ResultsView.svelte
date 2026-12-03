@@ -16,7 +16,8 @@
   import QuestionResults from './QuestionResults.svelte';
   import ExerciseResults from './ExerciseResults.svelte';
   import ConfidenceResults from './ConfidenceResults.svelte';
-  import { t } from '../state/i18n.svelte';
+  import { audienceT } from '../state/audience.svelte';
+  const ta = audienceT();
 
   let {
     slide,
@@ -79,7 +80,7 @@
     <ConfidenceResults result={results.confidence} options={results.options} {size} {lang} />
   {/if}
   {#if slide.type === 'quiz' && revealed && slide.explanation}
-    <aside class="explanation" class:lg={size === 'lg'}><strong>{t('quiz.explanation')}</strong> {slide.explanation}</aside>
+    <aside class="explanation" class:lg={size === 'lg'}><strong>{ta('quiz.explanation')}</strong> {slide.explanation}</aside>
   {/if}
 {/if}
 

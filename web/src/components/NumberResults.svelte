@@ -2,8 +2,9 @@
   import type { NumberResult } from '../lib/types';
   import { histogramShares } from '../lib/chart';
   import { binIndexOf, binLabel, formatValue, stepDecimals } from '../lib/interactive';
-  import { t } from '../state/i18n.svelte';
+  import { audienceT } from '../state/audience.svelte';
   import Icon from './Icon.svelte';
+  const ta = audienceT();
 
   let {
     result,
@@ -25,13 +26,13 @@
 
 <div class="num {size}">
   <dl class="stats">
-    <div><dt>{t('results.answers')}</dt><dd>{result.count}</dd></div>
-    <div><dt>{t('results.mean')}</dt><dd>{result.count ? fmt(result.mean, 1) : '–'}</dd></div>
-    <div><dt>{t('results.median')}</dt><dd>{result.count ? fmt(result.median, 1) : '–'}</dd></div>
-    <div><dt>{t('results.range')}</dt><dd>{result.count ? `${formatValue(result.min, lang, '', dec)}–${fmt(result.max)}` : '–'}</dd></div>
+    <div><dt>{ta('results.answers')}</dt><dd>{result.count}</dd></div>
+    <div><dt>{ta('results.mean')}</dt><dd>{result.count ? fmt(result.mean, 1) : '–'}</dd></div>
+    <div><dt>{ta('results.median')}</dt><dd>{result.count ? fmt(result.median, 1) : '–'}</dd></div>
+    <div><dt>{ta('results.range')}</dt><dd>{result.count ? `${formatValue(result.min, lang, '', dec)}–${fmt(result.max)}` : '–'}</dd></div>
   </dl>
   {#if correct !== undefined}
-    <p class="correct"><Icon name="check" size={20} />{t('results.correctValue', { value: fmt(correct) })}</p>
+    <p class="correct"><Icon name="check" size={20} />{ta('results.correctValue', { value: fmt(correct) })}</p>
   {/if}
   <div class="hist" aria-hidden="true">
     {#each result.bins as b, i (i)}
@@ -44,8 +45,8 @@
     {/each}
   </div>
   <table class="sr-only">
-    <caption>{t('a11y.resultsTable')}</caption>
-    <thead><tr><th>{t('results.value')}</th><th>{t('a11y.count')}</th></tr></thead>
+    <caption>{ta('a11y.resultsTable')}</caption>
+    <thead><tr><th>{ta('results.value')}</th><th>{ta('a11y.count')}</th></tr></thead>
     <tbody>{#each result.bins as b, i (i)}<tr><td>{binLabel(b, lang, dec)}</td><td>{b.count}</td></tr>{/each}</tbody>
   </table>
 </div>

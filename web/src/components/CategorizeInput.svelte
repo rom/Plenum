@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Answer, Option, Slide } from '../lib/types';
-  import { t } from '../state/i18n.svelte';
+  import { audienceT } from '../state/audience.svelte';
+  const ta = audienceT();
 
   // Sorting items into categories (categorise polls and quizzes) and
   // matching pairs: every left-hand item is a radio group of targets, which
@@ -41,7 +42,7 @@
 </script>
 
 <div class="sort">
-  <p class="hint">{t(matching ? 'part.matchHint' : 'part.sortHint')}</p>
+  <p class="hint">{ta(matching ? 'part.matchHint' : 'part.sortHint')}</p>
   {#each items as o (o.id)}
     <fieldset>
       <legend>{#if o.image}<img src={o.image} alt={o.label ? '' : o.alt} />{/if}{o.label}</legend>
@@ -52,14 +53,14 @@
             <input type="radio" name="sort-{slide.id}-{o.id}" value={c.id} checked={buckets[o.id] === c.id} onchange={() => set(o.id, c.id)} {disabled} />
             {#if c.image}<img src={c.image} alt={c.label ? '' : c.alt} />{/if}
             {#if c.label}<span>{c.label}</span>{/if}
-            {#if other}<span class="sr-only">({t('part.matchTaken', { item: other.label || other.alt || '' })})</span>{/if}
+            {#if other}<span class="sr-only">({ta('part.matchTaken', { item: other.label || other.alt || '' })})</span>{/if}
           </label>
         {/each}
       </div>
     </fieldset>
   {/each}
-  <p class="meta" aria-live="polite">{t('part.sortProgress', { done, total: items.length })}</p>
-  <button class="btn primary xl" type="button" disabled={done === 0 || busy || disabled} onclick={() => onsubmit({ buckets: { ...buckets } })}>{busy ? t('part.sending') : t('part.submit')}</button>
+  <p class="meta" aria-live="polite">{ta('part.sortProgress', { done, total: items.length })}</p>
+  <button class="btn primary xl" type="button" disabled={done === 0 || busy || disabled} onclick={() => onsubmit({ buckets: { ...buckets } })}>{busy ? ta('part.sending') : ta('part.submit')}</button>
 </div>
 
 <style>

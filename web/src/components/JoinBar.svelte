@@ -1,8 +1,9 @@
 <script lang="ts">
   import { displayHost, displayURL, formatCode } from '../lib/code';
   import type { JoinView } from '../lib/types';
-  import { t } from '../state/i18n.svelte';
+  import { audienceT } from '../state/audience.svelte';
   import JoinQRImage from './JoinQRImage.svelte';
+  const ta = audienceT();
 
   let { code, publicURL, qr = true, compact = false, join }: { code: string; publicURL: string; qr?: boolean; compact?: boolean; join?: JoinView } = $props();
   // QR-only presentations: no typeable code, the QR code and its link
@@ -13,16 +14,16 @@
 <div class="joinbar" class:compact class:qronly={qrOnly}>
   {#if qrOnly}
     <div class="txt">
-      <strong>{t('joincode.scan')}</strong>
-      <span>{t('joincode.orOpen')}</span>
+      <strong>{ta('joincode.scan')}</strong>
+      <span>{ta('joincode.orOpen')}</span>
       <span class="link">{displayURL(join!.url!)}</span>
     </div>
     <JoinQRImage url={join!.url!} size={compact ? 44 : 150} cls="qr" />
   {:else}
     <div class="txt">
-      <span>{t('screen.joinAt')}</span>
+      <span>{ta('screen.joinAt')}</span>
       <strong class="host">{displayHost(publicURL)}</strong>
-      <span>{t('screen.useCode')}</span>
+      <span>{ta('screen.useCode')}</span>
       <strong class="code">{formatCode(code)}</strong>
     </div>
     {#if qr}

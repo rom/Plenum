@@ -1,8 +1,9 @@
 <script lang="ts">
   import type { Answer, Slide } from '../lib/types';
   import { pointsTotal, setPoints } from '../lib/interactive';
-  import { t } from '../state/i18n.svelte';
+  import { audienceT } from '../state/audience.svelte';
   import Icon from './Icon.svelte';
+  const ta = audienceT();
 
   let { slide, previous, busy = false, disabled = false, onsubmit }: { slide: Slide; previous?: Answer; busy?: boolean; disabled?: boolean; onsubmit: (a: Answer) => void } = $props();
 
@@ -21,23 +22,23 @@
 </script>
 
 <div class="points">
-  <p class="hint">{t('part.pointsHint', { budget })}</p>
+  <p class="hint">{ta('part.pointsHint', { budget })}</p>
   <div class="meter" aria-hidden="true"><span style:width="{(used / budget) * 100}%"></span></div>
-  <p class="left" class:none={left === 0} aria-live="polite">{t('part.pointsLeft', { count: left })}</p>
+  <p class="left" class:none={left === 0} aria-live="polite">{ta('part.pointsLeft', { count: left })}</p>
   {#each opts as o, i (o.id)}
     {@const v = points[o.id] ?? 0}
     <div class="item">
       <label for="pt-{o.id}" class="lbl"><span class="dot" style:background="var(--chart-{(i % 6) + 1})"></span>{o.label}</label>
       <div class="ctl">
-        <button type="button" class="btn icon" aria-label={t('part.pointsLess', { item: o.label })} disabled={disabled || v === 0} onclick={() => set(o.id, v - stepSize)}><Icon name="minus" /></button>
+        <button type="button" class="btn icon" aria-label={ta('part.pointsLess', { item: o.label })} disabled={disabled || v === 0} onclick={() => set(o.id, v - stepSize)}><Icon name="minus" /></button>
         <input id="pt-{o.id}" type="number" inputmode="numeric" min="0" max={budget} step="1" value={v} {disabled}
           oninput={(e) => set(o.id, parseInt((e.currentTarget as HTMLInputElement).value || '0', 10))} />
-        <button type="button" class="btn icon" aria-label={t('part.pointsMore', { item: o.label })} disabled={disabled || left === 0} onclick={() => set(o.id, v + stepSize)}><Icon name="plus" /></button>
+        <button type="button" class="btn icon" aria-label={ta('part.pointsMore', { item: o.label })} disabled={disabled || left === 0} onclick={() => set(o.id, v + stepSize)}><Icon name="plus" /></button>
       </div>
       <div class="bar" aria-hidden="true"><span style:width="{(v / budget) * 100}%" style:background="var(--chart-{(i % 6) + 1})"></span></div>
     </div>
   {/each}
-  <button class="btn primary xl" type="button" disabled={used === 0 || busy || disabled} onclick={() => onsubmit({ points })}>{busy ? t('part.sending') : t('part.submit')}</button>
+  <button class="btn primary xl" type="button" disabled={used === 0 || busy || disabled} onclick={() => onsubmit({ points })}>{busy ? ta('part.sending') : ta('part.submit')}</button>
 </div>
 
 <style>

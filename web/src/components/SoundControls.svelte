@@ -6,7 +6,7 @@
   // that is playing. variant "screen" also shows the big screen's
   // click-to-enable overlay.
   import type { SoundDirector } from '../state/sound.svelte';
-  import { t } from '../state/i18n.svelte';
+  import { audienceT } from '../state/audience.svelte';
   import Icon from './Icon.svelte';
 
   let {
@@ -16,6 +16,9 @@
     idle = false,
   }: { sound: SoundDirector; variant?: 'phone' | 'screen' | 'console'; idPrefix?: string; idle?: boolean } = $props();
 
+  // In audience views this is the presentation's language (the room sees
+  // the big screen); in the presenter console, the interface language.
+  const ta = audienceT();
   let dismissed = $state(false);
   let enableBtn = $state<HTMLButtonElement | null>(null);
   const gated = $derived(variant === 'screen' && sound.on && sound.blocked && !dismissed && !sound.remoteMuted);
@@ -33,44 +36,44 @@
     if (gated) enableBtn?.focus();
   });
   const status = $derived(
-    !sound.on ? t('sound.statusOff') : sound.remoteMuted ? t('sound.remoteMuted') : sound.blocked ? t('sound.statusBlocked') : sound.muted ? t('sound.statusMuted') : t('sound.statusOn'),
+    !sound.on ? ta('sound.statusOff') : sound.remoteMuted ? ta('sound.remoteMuted') : sound.blocked ? ta('sound.statusBlocked') : sound.muted ? ta('sound.statusMuted') : ta('sound.statusOn'),
   );
 </script>
 
 {#if gated}
   <div class="gate" role="dialog" aria-modal="false" aria-labelledby="{idPrefix}-gate-h" tabindex="-1" onkeydown={keep}>
-    <h2 id="{idPrefix}-gate-h"><Icon name="volume" size={28} />{t('sound.gateTitle')}</h2>
-    <p>{t('sound.gateText')}</p>
+    <h2 id="{idPrefix}-gate-h"><Icon name="volume" size={28} />{ta('sound.gateTitle')}</h2>
+    <p>{ta('sound.gateText')}</p>
     <div class="row">
-      <button class="btn primary" type="button" bind:this={enableBtn} onclick={() => sound.unlock()}>{t('sound.enable')}</button>
-      <button class="btn" type="button" onclick={() => (dismissed = true)}>{t('sound.withoutSound')}</button>
+      <button class="btn primary" type="button" bind:this={enableBtn} onclick={() => sound.unlock()}>{ta('sound.enable')}</button>
+      <button class="btn" type="button" onclick={() => (dismissed = true)}>{ta('sound.withoutSound')}</button>
     </div>
   </div>
 {/if}
 
-<div class="snd {variant}" class:idle role="group" aria-label={t('sound.controls')} bind:this={box}>
+<div class="snd {variant}" class:idle role="group" aria-label={ta('sound.controls')} bind:this={box}>
   {#if !sound.on}
-    <button class="btn sm" type="button" onclick={() => sound.setOn(true)}><Icon name="volume" size={16} />{t('sound.turnOn')}</button>
+    <button class="btn sm" type="button" onclick={() => sound.setOn(true)}><Icon name="volume" size={16} />{ta('sound.turnOn')}</button>
   {:else if sound.blocked && !sound.remoteMuted}
-    <button class="btn sm primary" type="button" onclick={() => sound.unlock()}><Icon name="volume" size={16} />{t('sound.enable')}</button>
+    <button class="btn sm primary" type="button" onclick={() => sound.unlock()}><Icon name="volume" size={16} />{ta('sound.enable')}</button>
   {:else}
-    <button class="btn sm icon" type="button" aria-pressed={sound.muted} aria-label={t('sound.mute')} title={t('sound.mute')} onclick={() => sound.setMuted(!sound.muted)}>
+    <button class="btn sm icon" type="button" aria-pressed={sound.muted} aria-label={ta('sound.mute')} title={ta('sound.mute')} onclick={() => sound.setMuted(!sound.muted)}>
       <Icon name={sound.muted || sound.remoteMuted ? 'volume-off' : 'volume'} size={18} />
     </button>
     <label class="vol">
-      <span class="sr-only">{t('sound.volume')}</span>
+      <span class="sr-only">{ta('sound.volume')}</span>
       <input type="range" min="0" max="100" step="5" value={sound.volume} aria-valuetext="{sound.volume} %" oninput={(e) => sound.setVolume(Number((e.currentTarget as HTMLInputElement).value))} />
     </label>
     {#if variant === 'phone'}
-      <button class="btn sm ghost" type="button" onclick={() => sound.setOn(false)}>{t('sound.turnOff')}</button>
+      <button class="btn sm ghost" type="button" onclick={() => sound.setOn(false)}>{ta('sound.turnOff')}</button>
     {/if}
   {/if}
   <span class="sr-only" role="status">{status}</span>
-  {#if sound.remoteMuted && sound.on}<span class="note">{t('sound.remoteMuted')}</span>{/if}
+  {#if sound.remoteMuted && sound.on}<span class="note">{ta('sound.remoteMuted')}</span>{/if}
   {#if sound.track && (sound.track.title || sound.track.transcript)}
     <details class="tr">
-      <summary><Icon name="music" size={16} />{sound.track.title || t('sound.track')}</summary>
-      {#if sound.track.transcript}<p class="transcript">{sound.track.transcript}</p>{:else}<p class="muted">{t('sound.noTranscript')}</p>{/if}
+      <summary><Icon name="music" size={16} />{sound.track.title || ta('sound.track')}</summary>
+      {#if sound.track.transcript}<p class="transcript">{sound.track.transcript}</p>{:else}<p class="muted">{ta('sound.noTranscript')}</p>{/if}
     </details>
   {/if}
 </div>

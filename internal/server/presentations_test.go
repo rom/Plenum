@@ -19,14 +19,43 @@ import (
 	"github.com/rom/plenum/internal/store"
 )
 
+// The starter title and options reach the audience if kept, so they are in
+// the presentation's language (English when none or an unknown one).
+func TestPresentations_StarterInAudienceLanguage(t *testing.T) {
+	e := newEnv(t)
+	var p model.Presentation
+	r := e.admin.do("POST", "/api/v1/presentations", map[string]string{"language": "fi"})
+	r.json(t, &p)
+	if r.code != 201 || p.Title != "Nimetön esitys" || p.Slides[0].Options[1].Label != "Vaihtoehto 2" || p.Slides[0].Title != starterQuestion["fi"] {
+		t.Fatalf("fi starter: %d %+v", r.code, p)
+	}
+	for _, l := range model.Langs {
+		if untitledPresentation[l] == "" || starterOption[l] == "" || starterQuestion[l] == "" {
+			t.Fatalf("missing starter text for %s", l)
+		}
+	}
+	r = e.admin.do("POST", "/api/v1/presentations", map[string]string{"title": "T"})
+	r.json(t, &p)
+	if r.code != 201 || p.Settings.Language != "en" || p.Slides[0].Options[0].Label != "Option 1" || p.Slides[0].Title != starterQuestion["en"] {
+		t.Fatalf("default language starter: %d %+v", r.code, p)
+	}
+	if inLang(starterOption, "de") != "Option %d" {
+		t.Fatal("unknown language falls back to English")
+	}
+}
+
 func TestPresentations_CRUD(t *testing.T) {
 	e := newEnv(t)
 	c := e.admin
 	var p model.Presentation
 	r := c.do("POST", "/api/v1/presentations", map[string]string{"title": "  ", "language": "sv"})
 	r.json(t, &p)
-	if r.code != 201 || p.Title != "Untitled presentation" || len(p.Slides) != 1 || p.Slides[0].Title != starterQuestion["sv"] || len(p.Code) != 6 {
+	// The starter texts are in the audience language, not English.
+	if r.code != 201 || p.Title != "Namnlös presentation" || len(p.Slides) != 1 || p.Slides[0].Title != starterQuestion["sv"] || len(p.Code) != 6 {
 		t.Fatalf("%d %+v", r.code, p)
+	}
+	if o := p.Slides[0].Options; len(o) != 3 || o[0].Label != "Alternativ 1" || o[2].Label != "Alternativ 3" {
+		t.Fatalf("starter options: %+v", o)
 	}
 	r = c.do("POST", "/api/v1/presentations", map[string]string{"title": "X", "language": "xx"})
 	r.json(t, &p)

@@ -6,7 +6,7 @@
   import { createScreenZoom, ZOOM_CONTEXT, type ZoomSlot } from '../lib/zoom';
   import ZoomControls from '../components/ZoomControls.svelte';
   import { app } from '../state/app.svelte';
-  import { lang, t } from '../state/i18n.svelte';
+  import { audienceLang, audienceT, provideAudience, tPresenter } from '../state/audience.svelte';
   import { presenterLive } from '../state/presenter.svelte';
   import SlideStage from '../components/SlideStage.svelte';
   import QAList from '../components/QAList.svelte';
@@ -32,6 +32,11 @@
   let idle = $state(false);
   let idleTimer: ReturnType<typeof setTimeout> | undefined;
   const f = $derived(live.frame);
+  // What the projector shows is in the audience's language; the hover
+  // tools (full screen, zoom) are the presenter's and stay in theirs.
+  provideAudience(() => f?.settings.language);
+  const ta = audienceT();
+  const audience = audienceLang();
   // The progress meter, when the presenter also wants it on the big screen
   // (presenter pace; the server sends no position for self-paced surveys).
   const progSet = $derived(progressSettings(f?.settings.progress));
@@ -129,17 +134,17 @@
   style={scaleStyle(zoom)}
 >
   {#if live.error}
-    <div class="msg"><p>{rid ? t('rehearsal.gone') : live.error}</p></div>
+    <div class="msg"><p>{rid ? ta('rehearsal.gone') : live.error}</p></div>
   {:else if !f}
     <div class="msg"><span class="spinner"></span></div>
   {:else if qaWall}
-    <div class="stage qa-wall" data-theme={f.settings.theme} data-font={f.settings.font}>
-      <h1>{t('screen.qaTitle')}</h1>
+    <div class="stage qa-wall" lang={audience()} data-theme={f.settings.theme} data-font={f.settings.font}>
+      <h1>{ta('screen.qaTitle')}</h1>
       <QAList questions={f.questions.filter((q) => q.status === 'visible' || q.status === 'answered')} size="lg" max={10} />
     </div>
   {:else if f.overlay?.kind === 'breakdown'}
-    <div class="stage overlay" data-theme={f.settings.theme} data-font={f.settings.font}>
-      <BreakdownBoard bd={f.overlay.data as Breakdown} lang={f.settings.language || lang()} />
+    <div class="stage overlay" lang={audience()} data-theme={f.settings.theme} data-font={f.settings.font}>
+      <BreakdownBoard bd={f.overlay.data as Breakdown} lang={audience()} />
     </div>
   {:else}
     <SlideStage
@@ -165,23 +170,23 @@
   {/if}
   {#if f && meter && progSet}
     {@const ss = screenSettings(f.settings)}
-    <div class="smeter" data-theme={ss.theme} data-font={ss.font} data-decoration={decorationOf(ss.theme)} style={styleString(brandingVars(ss.primary_color, ss.accent_color))}>
-      <ProgressMeter progress={meter} design={progSet.design} lang={f.settings.language || lang()} size="screen" />
+    <div class="smeter" lang={audience()} data-theme={ss.theme} data-font={ss.font} data-decoration={decorationOf(ss.theme)} style={styleString(brandingVars(ss.primary_color, ss.accent_color))}>
+      <ProgressMeter progress={meter} design={progSet.design} lang={audience()} size="screen" />
     </div>
   {/if}
   {#if f?.rehearsal}<RehearsalBanner mode={f.rehearsal.mode} variant="screen" />{/if}
   <div class="tools">
-    <button class="btn icon" onclick={fullscreen} aria-label={t('shortcut.fullscreen')}><Icon name="fullscreen" /></button>
+    <button class="btn icon" onclick={fullscreen} aria-label={tPresenter('shortcut.fullscreen')}><Icon name="fullscreen" /></button>
     {#if f}
       <ZoomControls
         zoom={zoom}
         min={SCALE_MIN}
         max={SCALE_MAX}
-        label={t('projector.zoomControls')}
-        inLabel={t('projector.bigger')}
-        outLabel={t('projector.smaller')}
-        resetLabel={t('projector.resetHere')}
-        nowLabel={t('projector.zoomNow', { zoom })}
+        label={tPresenter('projector.zoomControls')}
+        inLabel={tPresenter('projector.bigger')}
+        outLabel={tPresenter('projector.smaller')}
+        resetLabel={tPresenter('projector.resetHere')}
+        nowLabel={tPresenter('projector.zoomNow', { zoom })}
         canReset={zc.isLocal(shared)}
         onstep={(d) => zc.step(shared, d)}
         onreset={() => zc.reset()}

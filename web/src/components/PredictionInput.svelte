@@ -2,9 +2,10 @@
   import type { Answer, Slide } from '../lib/types';
   import { charCount } from '../lib/format';
   import { formatValue } from '../lib/interactive';
-  import { t } from '../state/i18n.svelte';
+  import { audienceT } from '../state/audience.svelte';
   import Icon from './Icon.svelte';
   import NumberInput from './NumberInput.svelte';
+  const ta = audienceT();
 
   // Prediction → reveal → reflection. Before the presenter reveals the
   // answer participants predict ({choices} or {number}); afterwards they
@@ -42,7 +43,7 @@
 </script>
 
 {#if !reflecting}
-  <p class="phase"><Icon name="forecast" size={18} />{t('part.predictHint')}</p>
+  <p class="phase"><Icon name="forecast" size={18} />{ta('part.predictHint')}</p>
   {#if slide.format === 'number'}
     <NumberInput {slide} {previous} {busy} {disabled} {onsubmit} />
   {:else}
@@ -56,18 +57,18 @@
   {/if}
 {:else}
   <div class="reveal" role="status">
-    <p><strong>{t('part.actualAnswer')}</strong> {actual}</p>
-    <p>{mine ? t('part.yourPrediction', { answer: mine }) : t('part.noPrediction')}</p>
+    <p><strong>{ta('part.actualAnswer')}</strong> {actual}</p>
+    <p>{mine ? ta('part.yourPrediction', { answer: mine }) : ta('part.noPrediction')}</p>
     {#if slide.explanation}<p class="expl">{slide.explanation}</p>{/if}
   </div>
   <form class="textform" onsubmit={reflect}>
-    <label for="refl-{slide.id}" class="hint">{t('part.reflectHint')}</label>
+    <label for="refl-{slide.id}" class="hint">{ta('part.reflectHint')}</label>
     <textarea id="refl-{slide.id}" class="big-input" bind:value={text} rows="4" {disabled}></textarea>
     <div class="meta">
-      <span class:over={left < 0} aria-live="polite">{t('part.charsLeft', { count: left })}</span>
-      {#if remaining !== undefined}<span>{t('part.answersLeft', { count: remaining })}</span>{/if}
+      <span class:over={left < 0} aria-live="polite">{ta('part.charsLeft', { count: left })}</span>
+      {#if remaining !== undefined}<span>{ta('part.answersLeft', { count: remaining })}</span>{/if}
     </div>
-    <button class="btn primary xl" type="submit" disabled={!text.trim() || left < 0 || busy || disabled}><Icon name="send" />{busy ? t('part.sending') : t('part.submit')}</button>
+    <button class="btn primary xl" type="submit" disabled={!text.trim() || left < 0 || busy || disabled}><Icon name="send" />{busy ? ta('part.sending') : ta('part.submit')}</button>
   </form>
 {/if}
 

@@ -3,7 +3,8 @@
   import type { RankResult } from '../lib/types';
   import { barFraction } from '../lib/chart';
   import { formatNumber } from '../lib/format';
-  import { t } from '../state/i18n.svelte';
+  import { audienceT } from '../state/audience.svelte';
+  const ta = audienceT();
 
   let { ranking, lang = 'en', size = 'md' }: { ranking: RankResult[]; lang?: string; size?: string } = $props();
   const max = $derived(Math.max(0.0001, ...ranking.map((r) => r.score)));
@@ -17,7 +18,7 @@
         <div class="lbl">{r.label}</div>
         <div class="track"><div class="fill" style:width="{barFraction(r.score, max) * 100}%" style:background="var(--chart-{(i % 6) + 1})"></div></div>
       </div>
-      <span class="sc" title={t('results.score')}>{formatNumber(r.score, lang, 1)}</span>
+      <span class="sc" title={ta('results.score')}>{formatNumber(r.score, lang, 1)}</span>
     </li>
   {/each}
 </ol>

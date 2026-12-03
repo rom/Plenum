@@ -1,8 +1,9 @@
 <script lang="ts">
   import type { Answer, Slide } from '../lib/types';
   import { charCount } from '../lib/format';
-  import { t } from '../state/i18n.svelte';
+  import { audienceT } from '../state/audience.svelte';
   import Icon from './Icon.svelte';
+  const ta = audienceT();
 
   // Quadrant brainstorming: pick one of the four named areas and write a
   // note. Each note is sent as {area, text}; notes are moderated like
@@ -26,7 +27,7 @@
 
 <form class="qn" onsubmit={submit}>
   <fieldset>
-    <legend>{t('part.chooseArea')}</legend>
+    <legend>{ta('part.chooseArea')}</legend>
     <div class="areas">
       {#each areas as a, i (a.id)}
         <label class="area a{i}" class:sel={area === a.id}>
@@ -36,13 +37,13 @@
       {/each}
     </div>
   </fieldset>
-  <label class="sr-only" for="qn-{slide.id}">{t('part.yourNote')}</label>
-  <textarea id="qn-{slide.id}" class="big-input" bind:value={text} rows="3" placeholder={t('part.yourNote')} {disabled}></textarea>
+  <label class="sr-only" for="qn-{slide.id}">{ta('part.yourNote')}</label>
+  <textarea id="qn-{slide.id}" class="big-input" bind:value={text} rows="3" placeholder={ta('part.yourNote')} {disabled}></textarea>
   <div class="meta">
-    <span class:over={left < 0} aria-live="polite">{t('part.charsLeft', { count: left })}</span>
-    {#if remaining !== undefined}<span>{t('part.notesLeft', { count: remaining })}</span>{/if}
+    <span class:over={left < 0} aria-live="polite">{ta('part.charsLeft', { count: left })}</span>
+    {#if remaining !== undefined}<span>{ta('part.notesLeft', { count: remaining })}</span>{/if}
   </div>
-  <button class="btn primary xl" type="submit" disabled={!text.trim() || !area || left < 0 || busy || disabled}><Icon name="send" />{busy ? t('part.sending') : t('part.submit')}</button>
+  <button class="btn primary xl" type="submit" disabled={!text.trim() || !area || left < 0 || busy || disabled}><Icon name="send" />{busy ? ta('part.sending') : ta('part.submit')}</button>
 </form>
 
 <style>

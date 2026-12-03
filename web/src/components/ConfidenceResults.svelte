@@ -1,7 +1,8 @@
 <script lang="ts">
   import type { ConfidenceResult, OptionResult } from '../lib/types';
   import { formatNumber } from '../lib/format';
-  import { t } from '../state/i18n.svelte';
+  import { audienceT } from '../state/audience.svelte';
+  const ta = audienceT();
 
   // Confidence paired with the answer: correct/incorrect × confident/unsure
   // (once the answer is known) and the mean confidence per option.
@@ -15,22 +16,22 @@
 </script>
 
 <div class="conf {size}">
-  <p class="summary">{t('results.confidenceRated', { count: result.rated })}</p>
+  <p class="summary">{ta('results.confidenceRated', { count: result.rated })}</p>
   {#if g}
     <table class="grid">
-      <caption>{t('results.confidenceGrid')}</caption>
-      <thead><tr><td></td><th scope="col">{t('results.confident')}</th><th scope="col">{t('results.unsure')}</th></tr></thead>
+      <caption>{ta('results.confidenceGrid')}</caption>
+      <thead><tr><td></td><th scope="col">{ta('results.confident')}</th><th scope="col">{ta('results.unsure')}</th></tr></thead>
       <tbody>
-        <tr><th scope="row">{t('results.correct')}</th><td class="good">{g.confident_right}</td><td>{g.unsure_right}</td></tr>
-        <tr><th scope="row">{t('results.incorrect')}</th><td class="warn">{g.confident_wrong}</td><td>{g.unsure_wrong}</td></tr>
+        <tr><th scope="row">{ta('results.correct')}</th><td class="good">{g.confident_right}</td><td>{g.unsure_right}</td></tr>
+        <tr><th scope="row">{ta('results.incorrect')}</th><td class="warn">{g.confident_wrong}</td><td>{g.unsure_wrong}</td></tr>
       </tbody>
     </table>
-    {#if g.confident_wrong > 0}<p class="note">{t('results.confidentWrongHint', { count: g.confident_wrong })}</p>{/if}
+    {#if g.confident_wrong > 0}<p class="note">{ta('results.confidentWrongHint', { count: g.confident_wrong })}</p>{/if}
   {/if}
   {#if result.options?.length && size !== 'sm'}
     <table class="data">
-      <caption>{t('results.confidencePerOption')}</caption>
-      <thead><tr><th scope="col">{t('a11y.option')}</th><th scope="col" class="num">{t('a11y.count')}</th><th scope="col" class="num">{t('results.meanConfidence')}</th></tr></thead>
+      <caption>{ta('results.confidencePerOption')}</caption>
+      <thead><tr><th scope="col">{ta('a11y.option')}</th><th scope="col" class="num">{ta('a11y.count')}</th><th scope="col" class="num">{ta('results.meanConfidence')}</th></tr></thead>
       <tbody>
         {#each result.options as o (o.id)}
           <tr><th scope="row">{label(o.id)}</th><td class="num">{o.count}</td><td class="num">{formatNumber(o.mean, lang, 1)} / 4</td></tr>

@@ -1,7 +1,8 @@
 <script lang="ts">
   import type { Answer, Slide } from '../lib/types';
   import { clozeParts } from '../lib/slides';
-  import { t } from '../state/i18n.svelte';
+  import { audienceT } from '../state/audience.svelte';
+  const ta = audienceT();
 
   // Fill in the blanks: the cloze text with one labelled input per blank,
   // inline so the sentence reads naturally.
@@ -22,17 +23,17 @@
 </script>
 
 <form class="blanks" onsubmit={submit}>
-  <p class="hint">{t('part.blanksHint', { count: n })}</p>
+  <p class="hint">{ta('part.blanksHint', { count: n })}</p>
   <p class="cloze">
     {#each parts as part, i (i)}
       <span>{part}</span>
       {#if i < n}
-        <label class="sr-only" for="blank-{slide.id}-{i}">{t('part.blankN', { n: i + 1 })}</label>
+        <label class="sr-only" for="blank-{slide.id}-{i}">{ta('part.blankN', { n: i + 1 })}</label>
         <input id="blank-{slide.id}-{i}" class="blank" bind:value={blanks[i]} maxlength={max} autocomplete="off" size={Math.min(14, max)} {disabled} />
       {/if}
     {/each}
   </p>
-  <button class="btn primary xl" type="submit" disabled={!filled || busy || disabled}>{busy ? t('part.sending') : t('part.submit')}</button>
+  <button class="btn primary xl" type="submit" disabled={!filled || busy || disabled}>{busy ? ta('part.sending') : ta('part.submit')}</button>
 </form>
 
 <style>

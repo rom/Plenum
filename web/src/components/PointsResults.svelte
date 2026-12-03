@@ -3,7 +3,8 @@
   import type { PointsResult } from '../lib/types';
   import { barFraction } from '../lib/chart';
   import { formatNumber } from '../lib/format';
-  import { t } from '../state/i18n.svelte';
+  import { audienceT } from '../state/audience.svelte';
+  const ta = audienceT();
 
   let { points, budget = 100, lang = 'en', size = 'md' }: { points: PointsResult[]; budget?: number; lang?: string; size?: string } = $props();
   const max = $derived(Math.max(0.0001, ...points.map((p) => p.average)));
@@ -18,10 +19,10 @@
       </li>
     {/each}
   </ol>
-  <p class="note">{t('results.pointsNote', { budget })}</p>
+  <p class="note">{ta('results.pointsNote', { budget })}</p>
   <table class="sr-only">
-    <caption>{t('a11y.resultsTable')}</caption>
-    <thead><tr><th>{t('a11y.option')}</th><th>{t('results.avgPoints')}</th><th>{t('results.totalPoints')}</th></tr></thead>
+    <caption>{ta('a11y.resultsTable')}</caption>
+    <thead><tr><th>{ta('a11y.option')}</th><th>{ta('results.avgPoints')}</th><th>{ta('results.totalPoints')}</th></tr></thead>
     <tbody>{#each points as p (p.id)}<tr><td>{p.label}</td><td>{p.average}</td><td>{p.total}</td></tr>{/each}</tbody>
   </table>
 </div>
