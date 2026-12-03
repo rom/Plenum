@@ -79,6 +79,7 @@ export interface Slide {
   quadrants?: string[];
   max_pins?: number;
   data_chart?: DataChart;
+  merge_words?: boolean;
 }
 
 /** A presenter-authored chart on a content slide (see internal/model/datachart.go). */
@@ -155,9 +156,21 @@ export interface OptionResult {
   percent: number;
   correct?: boolean;
 }
+export interface WordVariant {
+  text: string;
+  count: number;
+}
 export interface WordCount {
   text: string;
   count: number;
+  /** Spellings merged into this word (presenter views, merging on). */
+  variants?: WordVariant[];
+}
+export interface TextTheme {
+  label: string;
+  keywords?: string[];
+  count: number;
+  ids: string[];
 }
 export interface EntryView {
   id: string;
@@ -240,6 +253,8 @@ export interface Results {
   heat?: number[];
   fields?: FieldResult[];
   moderated?: boolean;
+  merged?: boolean;
+  themes?: TextTheme[];
 }
 
 export interface QuestionView {
@@ -307,6 +322,8 @@ export interface PresenterFrame {
   quiz?: QuizView;
   reactions?: Record<string, number>;
   hidden_words?: string[];
+  merge_words?: boolean;
+  unmerged_words?: string[];
 }
 
 export type Frame = ParticipantFrame | PresenterFrame | { type: 'ping' } | { type: 'error' };

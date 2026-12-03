@@ -50,7 +50,9 @@ flowchart LR
 | `internal/moderation` | Multilingual profanity filter |
 | `internal/textutil` | Sanitising untrusted text (invisible and bidi characters, whitespace, length) |
 | `internal/ratelimit` | Sharded token buckets with bounded memory |
-| `internal/export` | CSV and a dependency-free XLSX writer, result sheets |
+| `internal/export` | CSV and a dependency-free XLSX writer, result sheets; results reports (one layout engine drawing PDF and PowerPoint pages, plus Markdown) |
+| `internal/pdf` | Small PDF 1.4 writer: vector shapes, standard Helvetica text (WinAnsi), PNG/JPEG images |
+| `internal/wordgroup` | Deterministic merging of similar words (folding, plural stemming, typo distance) and keyword themes for open text |
 | `internal/convert` | PPTX and outline parsing, question suggestion, theme extraction, recaps |
 | `internal/theme` | 22 colour themes, WCAG contrast checks, CSS generation |
 | `internal/qrcode` | SVG QR codes |

@@ -27,6 +27,9 @@ See [MVP.md](MVP.md).
 
 ## v0.4 — Insight and AI (privacy-preserving)
 
+* ~~Results reports~~ **Done:** PDF, PowerPoint and Markdown reports of a session's results, generated in pure Go.
+* ~~Smarter word clouds~~ **Done (without AI):** merging of similar words with presenter undo, and keyword themes for open-text answers.
+
 * **AI provider interface** with pluggable backends:
   * local models (llama.cpp / Ollama)
   * EU-hosted APIs

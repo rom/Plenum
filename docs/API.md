@@ -356,7 +356,8 @@ Sent on the presenter stream (presenter console and big screen):
   "questions": [ { "...QuestionView": "" } ],
   "quiz": { "...QuizView": "" },
   "reactions": { "clap": 3 },
-  "hidden_words": ["…"]
+  "hidden_words": ["…"],
+  "merge_words": true, "unmerged_words": ["…"]
 }
 ```
 
@@ -523,7 +524,9 @@ curl -b cj -H "X-CSRF-Token: $CSRF" --data-binary @deck.pptx \
 | `reset` | `target?` (slide ID) | Start a new round for the slide (current slide by default). Old answers are kept in the database but excluded from results and export. |
 | `reset_all` | – | New round for every slide |
 | `entry_status` | `target` (entry ID), `status` (`visible`/`hidden`/`pending`) | Moderate an open-text or word-cloud entry |
-| `hide_word` / `show_word` | `word` | Remove a word from, or restore it to, the current word cloud |
+| `hide_word` / `show_word` | `word` | Remove a word from, or restore it to, the current word cloud. With merging on, hiding a word hides every spelling merged with it. |
+| `merge_words` | `status` (`on`/`off`) | Merge similar words on the current word cloud (overrides the slide's `merge_words`) |
+| `split_word` / `join_word` | `word` | Keep a spelling out of merging, or merge it again (at most 200 per slide; cleared by `reset`) |
 | `question_status` | `target` (question ID), `status` (`visible`/`hidden`/`pending`/`answered`) | Moderate a Q&A question |
 | `question_delete` | `target` | Delete a question and its votes |
 
@@ -549,6 +552,9 @@ curl -b cj -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' \
 | `GET /api/v1/presentations/{id}/results` | results | `{presentation, slides:[{slide, results}], questions, participants}` |
 | `GET /api/v1/presentations/{id}/results/export/csv` | results | CSV (UTF-8 BOM). Sections: Summary, Responses, Text answers, Q&A. |
 | `GET /api/v1/presentations/{id}/results/export/xlsx` | results | Excel workbook with the same four sheets |
+| `GET /api/v1/presentations/{id}/results/export/pdf` | results | Results report as PDF (A4 landscape) |
+| `GET /api/v1/presentations/{id}/results/export/pptx` | results | Results report as PowerPoint (16:9) |
+| `GET /api/v1/presentations/{id}/results/export/md` | results | Results report as Markdown (`text/markdown`) |
 | `DELETE /api/v1/presentations/{id}/results` | write | Erases all participant data of the presentation (GDPR). `204` |
 
 Exports have these properties:
@@ -557,6 +563,8 @@ Exports have these properties:
 * Participants appear only as pseudonyms (`P-1a2b3c4d`, a hash of the presentation and participant IDs).
 * Cells that start with `= + - @ | %`, tab or CR are prefixed with `'` to prevent formula injection. Plain numbers are left alone.
 * Every export is audited (`results.export`).
+
+The PDF, PowerPoint and Markdown **reports** contain a title page (title, date, participant count, theme colours and the logo when it is an uploaded PNG or JPEG; remote logos are never fetched) and a page per slide with results: bars for choice, quiz, points, ranking and scale slides, a histogram and statistics for number slides, the word cloud, themes and the newest visible answers for open text, matrix and pin plots, form field summaries, data charts of content slides, the leaderboard, and the top Q&A questions by votes. They are pseudonymous: no participant IDs, tokens, e-mail answers or Q&A author names, and hidden or pending answers are left out. Sizes are bounded: at most 200 slides, 30 bars, 60 words, 15 answers (280 characters each), 20 questions and 500 pins are drawn ("+ n more" marks the rest). PDF text uses the standard Helvetica fonts (Windows-1252: English and the Nordic languages); characters outside that set, such as emoji, print as `?`. PowerPoint and Markdown keep all characters. In Markdown, user text is escaped so it cannot create links, images, HTML or table cells, and URLs and e-mail addresses are defanged (`https[:]//`, `www[.]`, `[at]`). Labels follow the presentation language.
 
 ---
 
@@ -648,6 +656,7 @@ The audit actions are listed in [SECURITY.md](SECURITY.md#audit-trail).
 | `min_value`, `max_value`, `step`, `unit`, `correct_value` | number | finite, \|v\| ≤ 10¹²; `min_value` < `max_value` (default 0–100); `step` > 0 and ≤ the range (default 1), at most 10⁷ steps; `unit` ≤ 32 characters; optional `correct_value` within the range |
 | `x_label`, `y_label`, `quadrants` | matrix | axis labels; `quadrants` is empty or exactly 4 labels: top left, top right, bottom left, bottom right |
 | `max_pins` | pin | 1–10 (default 1); the pin image is `image` (optional: without one, participants pin on a blank grid) |
+| `merge_words` | bool | word cloud: merge similar words by default (the presenter can toggle it live) |
 | `fields` | form | 1–30 `FormField`s (below) |
 | `layout` | any | free-form hint for the UI (for example `cards` for open text) |
 
@@ -690,7 +699,7 @@ The audit actions are listed in [SECURITY.md](SECURITY.md#audit-trail).
 {
   "slide_id": "…", "type": "multiple_choice", "round": 0, "respondents": 37,
   "options":    [ { "id": "a", "label": "Yes", "image": "", "count": 20, "percent": 54.1, "correct": false } ],
-  "words":      [ { "text": "fika", "count": 12 } ],
+  "words":      [ { "text": "fika", "count": 12, "variants": [ { "text": "fika", "count": 10 }, { "text": "fikat", "count": 2 } ] } ],
   "entries":    [ { "id": "…", "body": "…", "status": "visible", "created_at": 0 } ],
   "statements": [ { "id": "s1", "label": "Content", "count": 30, "average": 4.2, "histogram": [0, 1, 3, 10, 16] } ],
   "ranking":    [ { "id": "a", "label": "Planning", "score": 3.4, "avg_position": 1.8, "count": 25 } ],
@@ -703,12 +712,15 @@ The audit actions are listed in [SECURITY.md](SECURITY.md#audit-trail).
   "heat":       [ 0, 0, 3, "… 400 cells, 20 × 20, row by row from the top" ],
   "fields":     [ { "id": "team", "label": "Team", "kind": "single_choice", "count": 22,
                     "options": [ … ], "stats": { "min": 1, "max": 5, "average": 3.8 }, "texts": [ "…" ], "hidden": false } ],
-  "moderated":  false
+  "moderated":  false,
+  "merged":     true,
+  "themes":     [ { "label": "climate", "keywords": ["goals"], "count": 3, "ids": ["…"] } ]
 }
 ```
 
 * `percent` is relative to `respondents`, so it can sum to more than 100 % for multi-select.
-* `words`: at most 120, most frequent first. Hidden, pending and masked words are excluded.
+* `words`: at most 120, most frequent first. Hidden, pending and masked words are excluded. With `merged` (merge similar words on), similar spellings are counted together under the most frequent one; presenters also get `variants`.
+* `themes` (open text, presenter views only): answers grouped by a shared keyword, largest first, at most 8; see [Smarter word clouds](USAGE.md#smarter-word-clouds-and-themes).
 * `entries`: at most 300, newest first. Participants see `visible` entries only, and `status` is omitted for them.
 * Ranking `score` is the average Borda points per response (n points for first place).
 * Points: `average` is total points / respondents (people who gave an option nothing count as 0), sorted by total.

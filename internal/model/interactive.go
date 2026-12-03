@@ -228,6 +228,9 @@ func clearInteractive(s *Slide) {
 	if s.Type != Pin {
 		s.MaxPins = 0
 	}
+	if s.Type != WordCloud {
+		s.MergeWords = false
+	}
 }
 
 func normalizeNumberSlide(s *Slide, f func(string) string) error {

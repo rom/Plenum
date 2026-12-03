@@ -147,6 +147,10 @@ type PresenterFrame struct {
 	Quiz         *QuizView      `json:"quiz,omitempty"`
 	Reactions    map[string]int `json:"reactions,omitempty"`
 	HiddenWords  []string       `json:"hidden_words,omitempty"`
+	// MergeWords and UnmergedWords describe word merging on the current
+	// word cloud slide.
+	MergeWords    bool     `json:"merge_words,omitempty"`
+	UnmergedWords []string `json:"unmerged_words,omitempty"`
 }
 
 // MaxQuestionsInFeed bounds Q&A items sent to participants.
@@ -221,6 +225,7 @@ func (s *Session) presenterFrame() *PresenterFrame {
 		Respondents: map[string]int{}, Questions: s.sortedQuestions(false),
 	}
 	f.State.Rounds, f.State.HiddenWords = nil, nil
+	f.State.MergeWords, f.State.Unmerged = nil, nil
 	for i := range s.pres.Slides {
 		sl := &s.pres.Slides[i]
 		if d, ok := s.slides[sl.ID]; ok && d.round == s.state.Rounds[sl.ID] {
@@ -233,6 +238,10 @@ func (s *Session) presenterFrame() *PresenterFrame {
 		f.Results = s.results(cur, false)
 		f.Quiz = s.quizView(cur)
 		f.HiddenWords = s.state.HiddenWords[cur.ID]
+		if cur.Type == model.WordCloud {
+			f.MergeWords = s.mergeEnabled(cur)
+			f.UnmergedWords = s.state.Unmerged[cur.ID]
+		}
 		if s.state.SlideIndex+1 < len(s.pres.Slides) {
 			n := s.pres.Slides[s.state.SlideIndex+1]
 			f.Next = &n

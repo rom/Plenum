@@ -444,6 +444,7 @@ func (s *Session) Control(c Control) error {
 		}
 		s.state.Rounds[id]++
 		delete(s.state.HiddenWords, id)
+		delete(s.state.Unmerged, id)
 		delete(s.slides, id)
 		if cur.ID == id {
 			s.enterSlide(s.state.SlideIndex)
@@ -453,6 +454,7 @@ func (s *Session) Control(c Control) error {
 			s.state.Rounds[sl.ID]++
 		}
 		s.state.HiddenWords = map[string][]string{}
+		s.state.Unmerged = map[string][]string{}
 		s.slides = map[string]*slideData{}
 		s.enterSlide(s.state.SlideIndex)
 	case "entry_status":
@@ -474,6 +476,8 @@ func (s *Session) Control(c Control) error {
 			out = append(out, w)
 		}
 		s.state.HiddenWords[cur.ID] = out
+	case "merge_words", "split_word", "join_word":
+		return s.controlMerge(c)
 	case "question_status":
 		return s.setQuestionStatus(c.Target, c.Status)
 	case "question_delete":

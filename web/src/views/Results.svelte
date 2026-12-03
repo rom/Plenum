@@ -9,6 +9,8 @@
   import ResultsView from '../components/ResultsView.svelte';
   import QAList from '../components/QAList.svelte';
   import Icon from '../components/Icon.svelte';
+  import TextThemes from '../components/TextThemes.svelte';
+  import { exportURL, mergedGroups, reportFormats } from '../lib/wordgroups';
 
   let props: { id: string } = $props();
   const id = untrack(() => props.id);
@@ -64,8 +66,11 @@
         <p class="muted">{t('results.participants', { count: data.participants })}</p>
       </div>
       <span class="spacer"></span>
-      <a class="btn" href="/api/v1/presentations/{id}/results/export/csv" download><Icon name="download" size={18} />{t('results.exportCSV')}</a>
-      <a class="btn primary" href="/api/v1/presentations/{id}/results/export/xlsx" download><Icon name="download" size={18} />{t('results.exportXLSX')}</a>
+      <div class="downloads" role="group" aria-label={t('results.downloads')}>
+        {#each reportFormats as f, i (f.format)}
+          <a class="btn" class:primary={i === 0} href={exportURL(id, f.format)} download><Icon name="download" size={18} />{t(f.label)}</a>
+        {/each}
+      </div>
     </div>
     <div class="card recap">
       <div><h2><Icon name="wand" /> {t('results.recap')}</h2><p class="muted">{t('results.recapHint')}</p></div>
@@ -86,6 +91,18 @@
               <div class="res" class:cloud={s.slide.type === 'word_cloud'}>
                 <ResultsView slide={s.slide} results={s.results} lang={lang()} revealed audience={false} />
               </div>
+              {#if s.slide.type === 'open_text'}
+                <TextThemes themes={s.results.themes} entries={s.results.entries} />
+              {:else if s.slide.type === 'word_cloud' && mergedGroups(s.results.words).length}
+                <details class="merged">
+                  <summary>{t('results.mergedFrom')}</summary>
+                  <ul>
+                    {#each mergedGroups(s.results.words) as g (g.text)}
+                      <li><strong>{g.text}</strong> ← {g.others.map((o) => `${o.text} (${o.count})`).join(', ')}</li>
+                    {/each}
+                  </ul>
+                </details>
+              {/if}
             {:else}
               <p class="muted">{t('results.none')}</p>
             {/if}
@@ -118,6 +135,10 @@
   .list h2 { font-size: 1.15rem; margin: 0; }
   .n { width: 1.8rem; height: 1.8rem; border-radius: 50%; display: grid; place-items: center; background: var(--surface-3); font-weight: 800; font-size: 0.85rem; }
   .res.cloud { height: 320px; }
+  .downloads { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+  .merged { margin-top: 0.75rem; }
+  .merged summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 700; }
+  .merged ul { margin: 0.25rem 0 0; padding-left: 1.2rem; }
   .qa { margin-top: 1rem; }
   .qa h2 { display: flex; gap: 0.4rem; align-items: center; font-size: 1.15rem; }
   .danger-zone { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--border); }

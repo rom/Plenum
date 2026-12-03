@@ -72,6 +72,8 @@ go test ./internal/model -fuzz=FuzzNormalizeInteractiveAnswer -fuzztime=30s
 go test ./internal/textutil -fuzz=FuzzFold -fuzztime=30s
 go test ./internal/auth -fuzz=FuzzVerify -fuzztime=30s
 go test ./internal/export -fuzz=FuzzSafeCell -fuzztime=30s
+go test ./internal/export -fuzz=FuzzMDText -fuzztime=30s
+go test ./internal/wordgroup -fuzz=FuzzKey -fuzztime=30s
 ```
 
 The invariants checked include: output is valid UTF-8, contains no invisible characters and respects the length limit; parsing never panics; normalisation is idempotent. Crashers are committed under `testdata/fuzz/` and become regression tests.

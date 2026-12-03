@@ -6,6 +6,7 @@ import (
 
 	"github.com/rom/plenum/internal/model"
 	"github.com/rom/plenum/internal/store"
+	"github.com/rom/plenum/internal/wordgroup"
 )
 
 // OptionResult is the tally of one choice.
@@ -22,6 +23,8 @@ type OptionResult struct {
 type WordCount struct {
 	Text  string `json:"text"`
 	Count int    `json:"count"`
+	// Variants lists the merged spellings (presenter views only).
+	Variants []wordgroup.Variant `json:"variants,omitempty"`
 }
 
 // EntryView is an open text answer as shown to an audience.
@@ -78,6 +81,11 @@ type Results struct {
 	// Moderated is set on form results when text moderation is on: free
 	// text answers are then kept off public displays.
 	Moderated bool `json:"moderated,omitempty"`
+	// Merged is set on word cloud results when similar words are merged.
+	Merged bool `json:"merged,omitempty"`
+	// Themes groups open text answers by shared keywords (presenter
+	// views only).
+	Themes []wordgroup.Theme `json:"themes,omitempty"`
 }
 
 // MaxWords bounds the number of distinct words sent to clients.
