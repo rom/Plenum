@@ -369,7 +369,7 @@ A single node handles thousands of concurrent participants per presentation. The
 Beyond one node, see [Scale-out](#scale-out). Other limits:
 
 * **SQLite** serialises writes. The batched writer makes this fine for a single node, but use PostgreSQL or MariaDB for larger installations (and for scale-out).
-* **Rate limits are per node.** Shared limits in Redis are planned ([ROADMAP](ROADMAP.md)).
+* **Rate limits are per node** unless `rate_limit.shared` is on (see [Shared rate limits](#shared-rate-limits)).
 
 ## Scale-out
 
@@ -400,4 +400,14 @@ With `cluster.enabled` ([CONFIG.md](CONFIG.md#cluster)), several nodes run behin
 * A frame must fit the bus (NATS `max_payload`, 1 MiB by default). Bus traffic is signed, not encrypted: use `rediss://`/`tls://` on untrusted networks.
 * Editor presence follows the lease owner, so it is reset when a session moves.
 * After a lease loss, a few queued answer writes of the old owner may still reach the database.
-* Rate limits stay per node (`rate_limit` buckets are local).
+* Rate limits are per node unless `rate_limit.shared` is on ([Shared rate limits](#shared-rate-limits)); the per-IP WebSocket connection cap is always per node.
+
+### Shared rate limits
+
+With `rate_limit.shared` ([CONFIG.md](CONFIG.md#shared-rate-limits-rate_limitshared)) every limiter (login, join, code misses, respond, Q&A, upvotes, reactions, API, search, password reset, AI, DSAR and exports, SCIM, "Present in Plenum") keeps its token buckets in Redis, so all nodes share one budget per key. It does not need cluster mode, and it uses the bus's connection pool when `rate_limit.redis` is not set separately.
+
+* **Keys:** `plenum:rl:<limiter>:<hash>`, where the hash is HMAC-SHA256 of the limiter name and the key (IP address, participant id, user id, e-mail address) under a key derived from `auth.secret_key`, truncated to 128 bits. Redis never sees the clear-text key.
+* **Bucket:** a hash (`tokens`, `ts`) updated atomically by one Lua script (`EVALSHA`, falling back to `EVAL` after a Redis restart or `SCRIPT FLUSH`). It refills exactly like the in-memory limiter (rate per minute, burst, start full) and takes its time from the Redis server (`TIME`), so node clocks do not matter. The hash expires (`PEXPIRE`) when it would have refilled completely, so idle keys cost nothing. "Is this key exhausted" checks (the join-code miss budget) are read-only.
+* **Failure policy: fail to local.** Each call has a 100 ms timeout. When Redis is unreachable, slow or returns an error, the limiter decides with its node-local in-memory bucket, so limits stay in force per node: never open (no limit), never closed (everything refused). After an error the node stays local for 1 s, so an outage adds no latency to requests, and then tries Redis again: recovery is automatic. One warning is logged per minute at most, and one line on recovery. `/readyz` does not depend on this Redis.
+* **Metrics:** `plenum_ratelimit_shared_requests_total`, `plenum_ratelimit_shared_errors_total`, `plenum_ratelimit_shared_fallbacks_total` (decisions made locally) and `plenum_ratelimit_shared_up` (0 after an error until the next success). Alert on `rate(plenum_ratelimit_shared_fallbacks_total[5m]) > 0`.
+* **Not shared:** the per-IP WebSocket connection counter. It bounds the sockets a client holds on one node (memory, file descriptors), which is the right unit, and a shared counter would leak slots when a node dies with connections open. Account lockout is in the database and was always shared.

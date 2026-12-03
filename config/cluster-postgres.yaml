@@ -35,6 +35,11 @@ cluster:
     # For NATS instead:
     #   kind: nats
     #   url: nats://nats.internal:4222
+rate_limit:
+  # Token buckets in Redis (here: the cluster.bus connection), shared by
+  # all nodes. Set rate_limit.redis.url to use another Redis (required
+  # with a NATS bus).
+  shared: true
 privacy:
   retention_days: 180
   data_region: EU

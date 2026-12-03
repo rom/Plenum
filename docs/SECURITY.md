@@ -417,6 +417,14 @@ Only relevant with `cluster.enabled` ([ARCHITECTURE.md](ARCHITECTURE.md#scale-ou
 * **Node-to-node HTTP** uses the `advertise_url`; prefer a private network. With `https`, `cluster.ca_file` pins the CA. Proxied requests ignore `HTTP(S)_PROXY`.
 * **Leases and fencing** keep one writer per session: a node that cannot renew its lease stops serving the session before the lease can expire for others. Node clocks must be synchronised.
 
+### Shared rate limits
+
+With `rate_limit.shared` the rate-limit buckets live in Redis ([ARCHITECTURE.md](ARCHITECTURE.md#shared-rate-limits)).
+
+* **No personal data in clear text.** Keys are `plenum:rl:<limiter>:<HMAC-SHA256(derived key, limiter, key)>` truncated to 128 bits; the key is derived from `auth.secret_key`. IP addresses, e-mail addresses, participant and user ids are not stored in Redis, and someone who reads Redis cannot test guesses without the secret. Values are only a token count and a timestamp, and they expire once the bucket has refilled.
+* **Fail to local, never open.** If Redis is unreachable or slow (100 ms per call), each node falls back to its own in-memory buckets: an attacker who takes Redis down gets at most the per-node budgets (N times the limit with N nodes), the same as without `shared`, and never unlimited requests. Legitimate users are not locked out either. Fallbacks are counted in `plenum_ratelimit_shared_fallbacks_total`.
+* **Redis access** is a denial-of-service position, as for the bus: someone who can write to `plenum:rl:*` can empty or refill buckets. Use credentials (an ACL user limited to `~plenum:rl:*` and `EVALSHA`/`EVAL`/`PING`), `rediss://` on untrusted networks, and do not expose Redis.
+
 ## Privacy and GDPR
 
 Plenum is designed for **data minimisation**:

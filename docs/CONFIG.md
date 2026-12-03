@@ -256,6 +256,40 @@ Token buckets, keyed by client IP (`*_per_ip`) or by participant ID (the others)
 
 All values must be > 0. Reactions have a fixed limit of 120 per minute per participant.
 
+### Shared rate limits (`rate_limit.shared`)
+
+By default every node keeps its own token buckets, so with N nodes behind a
+load balancer a client gets up to N times each budget. With
+`shared: true` the buckets live in Redis and all nodes share them. This
+works with or without `cluster.enabled` (any set of nodes behind any load
+balancer). How it works and what happens when Redis is down:
+[ARCHITECTURE.md](ARCHITECTURE.md#shared-rate-limits).
+
+| Key | Type | Default | Validation / notes |
+|---|---|---|---|
+| `shared` | bool | `false` | Needs Redis: `rate_limit.redis.url`, or `cluster.bus` with `kind: redis`. Needs `auth.secret_key` / `secret_key_file`, identical on every node (the Redis keys are keyed hashes). Ignored when `enabled` is false. |
+| `redis.url` | URL | empty | `redis://host[:port][/db]` or `rediss://` (TLS). Empty: the `cluster.bus` connection (URL, user, password, CA) is used when its kind is `redis`, and the nodes reuse the bus's connection pool. |
+| `redis.username` | string | empty | Redis ACL user. Only with `redis.url`. |
+| `redis.password` / `password_file` | string | empty | Redis `AUTH` password. Only with `redis.url`. Redacted by `config print`. |
+| `redis.ca_file` | path | empty | CA bundle for `rediss://`. Only with `redis.url`. |
+
+An ACL user for the rate limits needs `EVALSHA`, `EVAL` and `PING` and the
+key pattern `plenum:rl:*` (for example `+evalsha +eval +ping ~plenum:rl:*`).
+
+```yaml
+auth:
+  secret_key_file: /run/credentials/plenum.service/secret_key
+rate_limit:
+  shared: true
+  redis:
+    url: rediss://redis.internal:6380/1
+    username: plenum-rl
+    password_file: /run/credentials/plenum.service/redis_rl_password
+```
+
+The per-IP WebSocket connection cap (`server.websocket.max_per_ip`) always
+counts per node: it bounds the sockets one client holds on that node.
+
 ## `moderation`
 
 | Key | Type | Default | Notes |
