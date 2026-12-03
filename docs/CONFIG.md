@@ -276,6 +276,33 @@ rehearsal:
   starts_per_hour: 30
 ```
 
+## `scheduler`
+
+[Scheduled and recurring sessions](USAGE.md#scheduled-and-recurring-sessions). Every node runs the scheduler, with no leader: starts are created with a unique key and opened and closed with conditional updates in the database, so any number of nodes and restarts open each start exactly once ([how](ARCHITECTURE.md#scheduled-sessions)).
+
+| Key | Type | Default | Validation / notes |
+|---|---|---|---|
+| `enabled` | bool | `true` | `false` stops this node's scheduler. Schedules can still be edited; with every node off, nothing opens or closes by itself and the schedule dialog says so. |
+| `interval` | duration | `15s` | 1s – 5m. How often the scheduler looks for starts, ends and reminders; a start opens up to this late (a save runs it at once). In a cluster, every node polls, so the load on the database is one small indexed query per node and interval. |
+| `catch_up` | string | `skip` | `skip` or `late`. What happens to a start that passed by more than `grace` while no node was running (or the schedule was paused): `skip` records it as *missed*; `late` opens the latest such start of each schedule if its answering window has not ended (older ones are missed). A schedule can override it. |
+| `grace` | duration | `5m` | 0 – 1h. How late a start may still open as normal. |
+| `catch_up_window` | duration | `24h` | 1m – 720h. How far back missed starts are looked for after downtime; starts further back are not created at all. |
+| `lookahead` | duration | `192h` (8 days) | 1h – 2160h. How far ahead starts are created in the database (so they can be listed, skipped and reminded of). Reminders set further ahead than this are sent when the start is created. |
+| `mails_per_minute` | int | `120` | 1 – 10000. Invitation, reminder and presenter e-mails per node and minute, queued (at most 5000 waiting) and handed to the normal mail outbox. Nothing is sent unless [`mail`](#mail) is configured. |
+
+```yaml
+scheduler:
+  enabled: true
+  interval: 15s
+  catch_up: skip
+  grace: 5m
+  catch_up_window: 24h
+  lookahead: 192h
+  mails_per_minute: 120
+```
+
+Time zones come from the operating system's database, with a copy built into the binary as a fallback, so schedules work on minimal container images without `/usr/share/zoneinfo`.
+
 ## `rate_limit`
 
 Token buckets, keyed by client IP (`*_per_ip`) or by participant ID (the others). The burst sizes are derived from the rates (see `server.New`).
@@ -421,7 +448,7 @@ Linux only. On macOS everything is skipped, and `required` fails (see [SECURITY.
 
 ## `mail`
 
-Outgoing e-mail is optional. Without `host`, nothing is sent and the features that need e-mail are switched off: "Forgot password?" on the login page, invitations from the admin page, and notifications when a presentation is shared with you. Everything else works the same.
+Outgoing e-mail is optional. Without `host`, nothing is sent and the features that need e-mail are switched off: "Forgot password?" on the login page, invitations from the admin page, notifications when a presentation is shared with you, and invitations and reminders of [scheduled sessions](USAGE.md#scheduled-and-recurring-sessions) (schedules still open and close). Everything else works the same.
 
 | Key | Type | Default | Validation / notes |
 |---|---|---|---|
@@ -433,7 +460,7 @@ Outgoing e-mail is optional. Without `host`, nothing is sent and the features th
 | `security` | string | `starttls` | `starttls`: plain connection upgraded with STARTTLS, which is **required** (a server that does not offer it is refused, never silently downgraded). `tls`: implicit TLS from the first byte. `none`: unencrypted, only for a relay on the same host; with a `username` it is only accepted for `localhost`/`127.0.0.1`/`::1`. TLS certificates are always verified against the system trust store, with TLS 1.2 or newer. |
 | `timeout` | duration | `15s` | 1s–2m. Covers connecting and the whole SMTP conversation. Sending never blocks a request: e-mails are delivered in the background with up to 3 attempts. |
 
-E-mails are plain text with a simple HTML alternative, in the user's language (English, Swedish, Norwegian, Danish or Finnish). They contain no images, tracking pixels or remote resources; the only link points to `server.public_url`, so set that to the address people use. Delivery failures are logged with the recipient's domain only, never the address or the link.
+E-mails are plain text with a simple HTML alternative, in the user's language (English, Swedish, Norwegian, Danish or Finnish). They contain no images, tracking pixels or remote resources; links point only to `server.public_url`, so set that to the address people use. Delivery failures are logged with the recipient's domain only, never the address or the link.
 
 ## `sharing`
 

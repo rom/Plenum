@@ -107,6 +107,10 @@ See [MVP.md](MVP.md).
 * ~~LMS integration with LTI 1.3 (LTI Advantage)~~ **Done:** platform registration in the admin view and API (with presets and Dynamic Registration), tool keys with rotation and a JWKS, OIDC login and launch with full id_token validation and replay protection, teachers in the presenter with just-in-time accounts, learners as pseudonymous participants inside the course iframe, deep linking with a gradebook column, grade passback (AGS) with retries and a per-learner status, and an opt-in course roster (NRPS). See [INTEGRATIONS.md](INTEGRATIONS.md#lms-lti-13).
 * Still open: 1EdTech conformance certification (not started); the LTI client-side `postMessage` storage for browsers that block partitioned cookies (a new-window relogin is used instead); picking from the organisation template gallery in deep linking; LTI 1.1 and Submission Review.
 
+### Scheduling
+
+* ~~Scheduled and recurring sessions.~~ **Done:** timed starts at a date and time (with a time zone) or relative to saving, to another schedule's starts or to the end of another presentation's session; daily, weekly and monthly recurrence with interval, weekdays, count or until, correct across daylight saving changes; answering windows; pause, resume, skip and restore; a countdown waiting page; one session per start, so results, reports, breakdowns, result links and trend analytics work per start; invitations, reminders and ICS calendars for e-mail recipients stored apart from answers. Exactly-once creation and opening on any number of nodes without a leader (see [USAGE.md](USAGE.md#scheduled-and-recurring-sessions) and [ARCHITECTURE.md](ARCHITECTURE.md#scheduled-sessions)). Still open: scheduled reports; occurrences are not yet purged by retention.
+
 ### Releases and operations
 
 * ~~Signed releases, SBOMs, verifiable binaries, and upgrade and rollback procedures.~~ **Done:** reproducible static binaries for five platforms, cosign-signed checksums and image, SLSA provenance and SBOM attestations, SPDX and CycloneDX SBOMs ([RELEASES.md](RELEASES.md)); an upgrade and rollback guide for systemd, Docker, Helm and cluster mode, with migrations serialised across nodes ([UPGRADING.md](UPGRADING.md)).
@@ -114,7 +118,6 @@ See [MVP.md](MVP.md).
 ### In progress
 
 * Integrations finished from the user's side: PowerPoint, Google Slides, signed-in Google import, Teams and Zoom set-up checks.
-* Scheduled and recurring sessions.
 * Precise documentation of default behaviour and optional modes (no absolute claims).
 
 ## v1.0 — Platform

@@ -166,6 +166,24 @@ rehearsal:
   # Runs one user may start per hour (0: no limit).
   starts_per_hour: 30
 
+# Scheduled and recurring sessions. Every node runs the scheduler; the
+# database makes sure each start is created, opened and closed once.
+scheduler:
+  enabled: true
+  # How often to look for starts, ends and reminders.
+  interval: 15s
+  # A start missed by more than `grace` while no node was running:
+  # skip (record it as missed) or late (open the latest one if its window
+  # is still open). Schedules can override it.
+  catch_up: skip
+  grace: 5m
+  # How far back missed starts are looked for, and how far ahead starts
+  # are created (reminders further ahead are sent once they exist).
+  catch_up_window: 24h
+  lookahead: 192h
+  # Invitation and reminder e-mails per node and minute (needs `mail`).
+  mails_per_minute: 120
+
 rate_limit:
   enabled: true
   # Generous: a whole school or conference may share one NAT address.

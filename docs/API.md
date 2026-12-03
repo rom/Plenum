@@ -219,6 +219,8 @@ Response `200`:
 
 Archived presentations and unknown codes return `404`. For the 12-digit code of a [rehearsal or demo run](#rehearsal-and-demo-runs) the response also has `"rehearsal": "rehearsal"` (or `"demo"`); phones then show that answers are not kept.
 
+When the presentation has a [schedule](#scheduled-sessions) with a current or next start, the response also has `"schedule": {"status": "upcoming"|"open", "starts_at", "ends_at"?, "server_time"}` (Unix milliseconds); phones show a countdown before the start. `GET /api/v1/live/{code}/schedule` (participant token) returns `{"schedule": … | null}` to refresh it. Never set for rehearsal runs.
+
 ### Exam mode (`participant_access: sso`)
 
 For presentations with `settings.participant_access: "sso"`, `POST /join` and every `/live/{code}/…` route answer `403 sso_required` (or `403 sso_unavailable` when OIDC is not configured) unless the request carries the signed participant cookie `plenum_psso_<presentation id>` and, after joining, the participant token belongs to the same pseudonym. Open presentations are unaffected.
@@ -532,7 +534,7 @@ The *Permission* column refers to [RBAC](SECURITY.md#rbac). For per-presentation
 
 | Method & path | Permission | Description |
 |---|---|---|
-| `GET /api/v1/presentations[?scope=all\|shared][&folder=][&tag=][&q=]` | `presentation.read.own` | Summaries of your presentations. `scope=all` needs `presentation.read.any`. `scope=shared` lists presentations other people shared with you; those items also carry `access` (`viewer`, `moderator`, `editor`, `co-owner`), `owner_email` and `owner_name`. Optional filters: `folder` (one of your folder IDs, or `none` for unfiled), `tag` (normalised like stored tags; invalid → `400`), `q` (title, join code or tag substring). |
+| `GET /api/v1/presentations[?scope=all\|shared][&folder=][&tag=][&q=]` | `presentation.read.own` | Summaries of your presentations. `scope=all` needs `presentation.read.any`. `scope=shared` lists presentations other people shared with you; those items also carry `access` (`viewer`, `moderator`, `editor`, `co-owner`), `owner_email` and `owner_name`. Scheduled presentations carry `next: {starts_at, ends_at?, status: "upcoming"|"open"}` with the current or next start. Optional filters: `folder` (one of your folder IDs, or `none` for unfiled), `tag` (normalised like stored tags; invalid → `400`), `q` (title, join code or tag substring). |
 | `POST /api/v1/presentations` | `presentation.create` | `{title?, language?, template?}` → `201 Presentation`. Without a template, creates one starter multiple-choice question. |
 | `POST /api/v1/presentations/import[?format=md]` | `presentation.create` | Body: a presentation document as JSON, YAML or [Plenum Markdown](USAGE.md#markdown) (≤ 2 MiB). Markdown is selected by `Content-Type: text/markdown` (or `text/x-markdown`) or `?format=md`; it must be UTF-8 (a BOM is fine). → `201` |
 | `GET /api/v1/presentations/{id}` | read | `Presentation` |
@@ -967,6 +969,70 @@ A run is a private, unsaved copy of a presentation with a simulated audience (se
 | `PUT /api/v1/admin/rehearsal/settings` | `users.manage`, CSRF. `{demo_enabled: bool}`. Audited as `rehearsal.settings`. |
 
 Phones join a run with its code through the normal [participant API](#participant-api) when `allow_join` was set; their answers go to the run only. Participant data exports (`/api/v1/live/{code}/export`) answer `404 rehearsal` for a run. In a cluster, requests for `/api/v1/rehearsals/{rid}` and for a run's join code are forwarded to the node that holds the run (the owner of the presentation's lease).
+
+### Scheduled sessions
+
+Timed and recurring starts (see [USAGE.md](USAGE.md#scheduled-and-recurring-sessions) and [ARCHITECTURE.md](ARCHITECTURE.md#scheduled-sessions)). A presentation has at most one schedule. Reading needs *read*; every change needs *present* (others get `404`, viewers get `can_edit: false`). Writes need CSRF. Times in responses are Unix milliseconds; local times in the definition are `YYYY-MM-DDTHH:MM` in `timezone`.
+
+**Definition** (`PUT` body, ≤ 8 KiB):
+
+```json
+{
+  "timezone": "Europe/Stockholm",
+  "start": { "kind": "absolute", "at": "2027-01-11T09:00" },
+  "recurrence": { "freq": "weekly", "interval": 1, "weekdays": ["MO", "WE"], "count": 20 },
+  "duration_minutes": 60,
+  "auto_start": false,
+  "reminder_minutes": 30,
+  "catch_up": "late",
+  "label": "Check-in"
+}
+```
+
+| Field | Rules |
+|---|---|
+| `timezone` | Required IANA name (`UTC`, `Europe/Oslo`…); `Local` and unknown names are refused. |
+| `start.kind` | `absolute` with `at`, or `relative` with `anchor`, `offset_minutes` and (for the last two anchors) `presentation`. |
+| `start.anchor` | `saved`: `offset_minutes` (0–527 040) after saving, rounded up to the minute and stored as an absolute start. `occurrence`: `offset_minutes` (±10 080) after every start of `presentation`'s schedule, which must be absolute. `session_end`: `offset_minutes` (0–10 080) after the next session of `presentation` ends, once per saved version. The caller must be allowed to present `presentation`, which must be another presentation. Relative anchors other than `saved` cannot repeat or have `end_at`. |
+| `recurrence` | `freq` `daily`, `weekly` or `monthly`; `interval` 1–99; `weekdays` (`MO`…`SU`, weekly only; default the start's weekday); `count` 1–1000 **or** `until` (`YYYY-MM-DD`, inclusive). Monthly starts on a day a month lacks are skipped. Times in a daylight-saving gap move forward by the gap; ambiguous times use the first one (RFC 5545). |
+| `duration_minutes` / `end_at` | At most one. Answering closes this long (1–10 080 min) after each start, or at `end_at` (a single absolute start only; after the start). Without either, a start stays open until the presenter ends the session. |
+| `auto_start` | Presenter-paced presentations start their first slide at the start (self-paced ones always open). |
+| `reminder_minutes` | 0–10 080: e-mail recipients this long before each start. |
+| `catch_up` | `skip` or `late`; empty uses `scheduler.catch_up`. |
+| `label` | ≤ 80 characters, put before the date in each start's session label. |
+
+A single absolute start more than a minute in the past and a recurrence with no future start are refused (`400 validation` with `field`).
+
+**Response** (`GET`, `PUT`, `DELETE`, pause, resume, skip, restore):
+
+```json
+{
+  "schedule": { "id": "…", "version": 3, "paused": false, "updated_at": 1767900000000, "spec": { … } },
+  "occurrences": [ { "key": 1768118400000, "starts_at": 1768118400000, "ends_at": 1768122000000,
+                     "status": "closed", "session_id": "…", "opened_at": …, "closed_at": … },
+                   { "key": 1768291200000, "starts_at": 1768291200000, "status": "scheduled", "planned": true } ],
+  "recipients": 12, "mail": true, "can_edit": true,
+  "catch_up_default": "skip", "scheduler_enabled": true, "server_time": 1767900000000
+}
+```
+
+`schedule` is `null` without a schedule. `occurrences` holds the latest past starts and the next ones; `planned` ones are expanded from the rule and not stored yet. Statuses: `scheduled`, `opening`, `open`, `closed`, `skipped`, `missed`. `session_id` is the start's [session](#analytics-over-time) (equal to the occurrence id). `key` identifies a start within the schedule: the nominal start time for absolute schedules, the parent's key for `occurrence` anchors.
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /api/v1/presentations/{id}/schedule` | read | The response above. |
+| `PUT /api/v1/presentations/{id}/schedule` | present | Creates or replaces the definition. Each save is a new `version`: planned starts of earlier versions are deleted, starts that opened are kept. Audited as `schedule.save` (version, kind, anchor, repeats, time zone). |
+| `DELETE /api/v1/presentations/{id}/schedule` | present | Removes the schedule, its planned starts and its recipients; sessions that ran stay. Audited as `schedule.delete`. |
+| `POST /api/v1/presentations/{id}/schedule/pause`, `…/resume` | present | Nothing opens while paused. Audited as `schedule.pause` / `schedule.resume`. |
+| `POST /api/v1/presentations/{id}/schedule/occurrences/{key}/skip`, `…/restore` | present | Skips a planned start (stored or not yet stored) or restores a skipped future one. `404` for an unknown key, `409 status` for a start that already opened or passed. Audited as `schedule.skip` / `schedule.restore`. |
+| `GET /api/v1/presentations/{id}/schedule/calendar.ics[?occurrence={key}]` | read | `text/calendar` for the series (the stored and planned starts) or one start; skipped and missed starts are `STATUS:CANCELLED`. |
+| `GET /api/v1/presentations/{id}/schedule/recipients` | present | `{recipients: [{id, email, lang, created_at, invited_at?}], mail, max}`. |
+| `POST /api/v1/presentations/{id}/schedule/recipients` | present | `{emails: [1–100 addresses], lang?}`. Addresses are checked and lower-cased; duplicates are ignored. New ones get an invitation when e-mail is configured (invitations are rate-limited per user; addresses over the limit are added without one). `409 limit` above 500 per schedule. Returns the list. Audited as `schedule.recipients_add` with the count only. |
+| `DELETE /api/v1/presentations/{id}/schedule/recipients/{rid}` | present | Removes one address. Audited as `schedule.recipient_remove` without the address. |
+| `GET /api/v1/schedule/calendar.ics?t=…` | none | The calendar link in recipients' e-mails (an HMAC-signed recipient id). `404` for removed recipients or a bad token; rate-limited per address; `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex`. |
+| `POST /api/v1/schedule/unsubscribe` | none (same origin) | `{token}` from the `/unsubscribe#t=…` link: deletes the recipient. `200 {unsubscribed: true}`, `404` for an unknown or used link, `403 csrf` from another origin, `429` when rate-limited. Audited as `schedule.unsubscribe` without the address. |
+
+The scheduler itself records `schedule.open`, `schedule.close` (reason `window_end`, `session_end` or `next_occurrence`) and `schedule.missed` in the audit log, with the actor `scheduler`.
 
 ---
 

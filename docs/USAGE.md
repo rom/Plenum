@@ -6,6 +6,7 @@ Plenum lets you run live polls, word clouds, quizzes, scales, rankings, surveys 
 - [Your first presentation in under a minute](#your-first-presentation-in-under-a-minute)
 - [The three views](#the-three-views)
 - [Presenting](#presenting)
+- [Scheduled and recurring sessions](#scheduled-and-recurring-sessions)
 - [Rehearsal and demo mode](#rehearsal-and-demo-mode)
 - [Participating](#participating)
 - [Question types](#question-types)
@@ -309,6 +310,56 @@ sequenceDiagram
 </p>
 
 *The phone remote: slide controls, speaker notes and Q&A moderation on the presenter's phone.*
+
+---
+
+## Scheduled and recurring sessions
+
+A presentation, quiz or survey can open by itself at a set time, once or repeatedly. Press **Schedule** in the editor toolbar or on a presentation card on the dashboard (you need the right to present it).
+
+**When it starts.** Choose one of:
+
+* **At a date and time**, in a time zone you pick (the browser's zone is preselected). Times are local: a weekly 09:00 start stays at 09:00 across daylight saving changes.
+* **In a number of minutes** after you save. The start is fixed when you save; saving again later does not move it.
+* **Relative to another schedule:** a number of minutes after (or, with a negative number, before) *each* start of another presentation's schedule, for example a feedback survey 50 minutes after every lecture. The other schedule must itself start at a date and time (no chains).
+* **After another presentation ends:** a number of minutes after the next session of another presentation ends, once. Use it for "open the evaluation 5 minutes after the workshop".
+
+You can only choose presentations you may present yourself.
+
+**Repeating.** A start at a date and time (or in a number of minutes) can repeat every day, every week on chosen weekdays, or every month on the same day, with an interval ("every 2 weeks") and an end: never, after a number of times (up to 1000), or on a last date. A monthly start on the 31st skips months without one.
+
+**Answering window.** By default a session stays open until you stop it. Choose **Close after a duration** (1 minute to 7 days after each start) or, for a single start, **Close at a date and time**. At the end, answering closes and the session ends, as if you had pressed **End**.
+
+**What happens at the start.** Each start becomes a new session of the presentation (see [Analytics over time](#analytics-over-time)): earlier answers move to the history, as when you press **New session**, and the presentation goes back to its first slide.
+
+* A **self-paced** presentation (audience pace) opens at once: participants can answer until the window ends.
+* A **presenter-paced** presentation opens its waiting room and the owner gets an e-mail (when e-mail is configured), so it can be started from the presenter view. Tick **Start the first slide automatically** to show the first slide by itself instead.
+* A presentation in the trash or archived does not open; the start is recorded as *missed*.
+
+**Before the start**, participants who open the join link see the title, the start time and a countdown in the presentation's language, and cannot answer yet. Screen readers hear the countdown at a few points (a day, an hour, 30, 10, 5, 2 and 1 minutes, 30 and 10 seconds, and at the start), not every second. The same join code and link work for every start of a series: they always lead to the current or next one.
+
+**Upcoming starts.** The dialog lists the next starts (the latest past starts and the next ones) with their status: *Planned*, *Opening*, *Open*, *Closed*, *Skipped* or *Missed*. You can:
+
+* **Skip** a single planned start, and **Restore** it while it is still in the future;
+* **Pause** the whole schedule (nothing opens while it is paused; starts that pass meanwhile are handled like starts missed while the server was down, below) and **Resume** it;
+* download a calendar file (ICS) for one start or for the whole series;
+* open **Analyse** for a start that ran, which shows that session in the analytics page, compared with the one before.
+
+Editing a schedule replaces the planned starts; sessions that already ran are kept. **Remove schedule** stops all future starts. The dashboard lists the next starts under **Upcoming starts** and shows *Next start* on each card.
+
+**If the server was down.** A start missed by more than a few minutes (`scheduler.grace`) is recorded as *missed* by default. With **If the server was down at a start → open late**, the latest missed start still opens if its window has not ended. Administrators set the default (`scheduler.catch_up`, see [CONFIG.md](CONFIG.md#scheduler)).
+
+**Invitations and reminders.** Under **Invitations and reminders** you can add e-mail addresses (up to 100 at a time, 500 per schedule). Each new address gets an invitation with the next start and a calendar link, in your interface language; with **Reminder (minutes before)** set, everyone gets a reminder before each start. Every e-mail has an unsubscribe link; unsubscribing needs a click on a button on the page, so mail scanners that open links do not unsubscribe anyone. Nothing is sent when e-mail is not configured on the server, and the dialog says so.
+
+The addresses are stored with the schedule only, **separately from answers**: they are not participants, are not linked to anything a participant sends, and do not appear in results, exports or analytics. Participants still join anonymously with the code. Removing an address, unsubscribing, removing the schedule or deleting the presentation deletes it.
+
+**Analysing occurrences.** Every start is its own session, labelled with the date and time (and the schedule's **Session label**, if set). Results, reports, breakdowns and result sharing links can pick it like any session, and the trend view in analytics compares starts with each other.
+
+**Notes.**
+
+* Rehearsals are never scheduled: a rehearsal is always started by hand and does not affect the schedule.
+* A presentation linked to a course (LTI) can be scheduled; grades are sent to the learning platform when each start closes, as when you end a session.
+* A scheduled start takes over the presentation: if you are presenting it by hand at that moment, your session ends and the scheduled one starts. Pause the schedule or skip the start first if you need it.
 
 ---
 

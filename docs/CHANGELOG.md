@@ -10,6 +10,16 @@ All notable changes to Plenum are listed here. The format follows
 Work towards v0.2. Items are added here as each pull request is merged.
 
 ### Added
+- **Scheduled and recurring sessions (v0.7):** a presentation, quiz or survey can open by itself (**Schedule** in the editor and on the dashboard):
+  - start at a date and time in an IANA time zone, a number of minutes after saving, relative to every start of another presentation's schedule (± minutes), or after another presentation's next session ends
+  - daily, weekly (chosen weekdays) or monthly recurrence with an interval and a count or last date, at the same local time across daylight saving changes (RFC 5545 rules for gaps and ambiguous times); an answering window per start (a duration or an end time)
+  - at the start, self-paced presentations open; presenter-paced ones open their waiting room and e-mail the owner, or start their first slide with *Start automatically*; answering closes at the end of the window
+  - each start is its own session (labelled with its local time), so results, reports, breakdowns, result sharing links and trend analytics work per start; **Analyse** opens the analytics for one start compared with the one before; LTI grades are sent when a start closes
+  - the start list in the dialog with *Skip*, *Restore*, *Pause* and *Resume*, ICS downloads for one start or the series, *Upcoming starts* on the dashboard and *Next start* on cards
+  - phones show the start time and a countdown in the presentation's language before the start, announced to screen readers only at a few milestones; the join link always leads to the current or next start
+  - optional invitation and reminder e-mails with calendar and unsubscribe links (confirmation page at `/unsubscribe`); recipients are stored separately from answers, capped and rate-limited; nothing is sent without `mail`
+  - a scheduler on every node with no leader: starts are created once (unique key, `INSERT … ON CONFLICT DO NOTHING` / `INSERT IGNORE`) and opened and closed with compare-and-set updates; tested with concurrent schedulers, two cluster nodes, a restart mid-open, downtime catch-up and DST
+  - new `scheduler:` configuration (`interval`, `catch_up` skip/late, `grace`, `catch_up_window`, `lookahead`, `mails_per_minute`); database migration 17 (`schedules`, `schedule_occurrences`, `schedule_recipients`); endpoints under `/api/v1/presentations/{id}/schedule` and `/api/v1/schedule/*`; all five languages; threat model AB80–AB87
 - **Rehearsal and demo mode (v0.7):** **Rehearse** on the dashboard and in the editor starts a private, unsaved copy of a presentation with a simulated audience:
   - 5–500 simulated participants (default 30) that answer every question type, including all v0.7 types, ask and upvote Q&A questions, react, and write word-cloud and open-text answers in the presentation's language (all five UI languages); realistic join and answer timing, non-responders and changed answers; quiz correctness from an *audience skill* setting; reproducible with a seed
   - the presenter console, big screen and phones show a persistent **Rehearsal** or **Demo** banner; the console has *Pause audience*, *Speed* (0.5–8×) and **End rehearsal**, which discards everything and shows a summary (time per slide, busiest slides) to the presenter only
