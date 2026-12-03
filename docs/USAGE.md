@@ -122,7 +122,7 @@ Tick **Hide this slide** in the editor to keep a slide in the deck without showi
 
 * **In the room:** put the big-screen window on the projector (press `F` for full screen). Switch between it and PowerPoint with Alt-Tab or Cmd-Tab. Keep the presenter console on your laptop screen.
 * **Remote (Teams, Zoom, Meet):** share only the big-screen *window*. Participants answer on their phones or in another browser tab. The join code and QR code are always visible on the shared screen.
-* **Embedding:** to show Plenum inside another web app (for example a Teams tab), add that origin to `server.frame_ancestors`.
+* **Embedding:** **Embed link** in the presenter console gives a read-only big screen for iframes, and Plenum has a PowerPoint add-in, a Google Slides add-on and Teams and Zoom meeting apps; see [INTEGRATIONS.md](INTEGRATIONS.md).
 
 ---
 

@@ -92,6 +92,11 @@ flowchart LR
 | I: learning which addresses have accounts from "Forgot password?" | Identical `202` for every address, with the lookup and e-mail in a background job so timing does not differ; audit records the real outcome | – |
 | D: mail bombing a colleague or exhausting the mail relay | Per-IP and per-address limits (3 per 15 min), bounded background jobs and outbox (dropped and logged when full) | Many IPs can still send one reset each to many addresses |
 | T: SMTP downgrade or credential sniffing | STARTTLS mandatory in `starttls` mode, certificate verification, implicit TLS available, no AUTH without TLS except on loopback; header fields checked for CR/LF | `security: none` to a remote relay without credentials sends mail in clear text; use it only for a local relay |
+| I: a leaked embed link (pasted in a public page, chat or recording) | Read-only and redacted (what the projector shows); expires (`integrations.embed_ttl`); "Revoke all embed links" rotates a persisted generation; re-checked against the creator's account and rights on every request; token in the fragment, not in logs or `Referer` | Until revoked, anyone with the link sees the big screen, including results the presenter shows |
+| T: clickjacking through embed and integration pages | `frame-ancestors 'none'` everywhere else; embed pages allow only `'self'` and the configured vendor hosts and contain no controls that change state | An allow-listed vendor domain (or a tenant on a wildcard like `*.sharepoint.com`) can frame the read-only big screen |
+| E: third-party scripts on integration pages (Office.js, Teams JS, Zoom SDK) | Only on their vendor's pages and only there in `script-src`; Teams JS pinned with SRI; Zoom SDK self-hosted; those pages hold no session cookie and use only the embed or remote token | Office.js cannot be pinned; a compromised Microsoft CDN could read the remote link entered in the PowerPoint add-in |
+| I: phone-remote link stored by the PowerPoint add-in | Kept in the computer's local storage, never in the document; the embed link (read-only) is what is saved in the deck | Anyone using that computer's browser profile can drive the presentation until the link expires or is revoked |
+| E/I: SSRF through "Present in Plenum" | https/443 only, host allow-list (also for redirects), every resolved address must be public, connection pinned to the checked address, no proxies, size and time limits, PowerPoint-only parsing, no echo of the response, per-user rate limit, audit | An allow-listed host can still be made to serve arbitrary (bounded) data; keep the list short |
 | D: expensive endpoints (PPTX conversion, exports) | Require login plus `presentation.create`; size and decompression limits; per-IP API limit | A valid presenter can still create load |
 | E: presenter → admin | RBAC matrix; role changes only via `users.manage`; last-admin and self-demotion guards | – |
 
@@ -145,6 +150,8 @@ flowchart LR
 | AB10 | A formula in an open answer (`=HYPERLINK(...)`) | Neutralised in CSV and XLSX exports |
 | AB11 | A presenter shares a presentation with a hundred people to spam them with notifications | Notifications are opt-in per grant, can be switched off (`sharing.notify`), share attempts are rate-limited per user, and an access list holds at most 200 people |
 | AB12 | A leaver keeps access through a shared presentation | Disabling an account blocks sign-in and invalidates its e-mail links; deleting it removes its grants |
+| AB13 | An embed link in a recorded Teams meeting or a public slide deck keeps working | Links expire (30 days by default, shorter with `integrations.embed_ttl`); revoke them after the event; disabling the creator stops them |
+| AB14 | A presenter uses "Present in Plenum" to scan the internal network | Only allow-listed hosts, public addresses and port 443 are reachable; errors do not reveal response contents; attempts are audited and rate-limited |
 
 ## Review cadence
 

@@ -21,9 +21,9 @@ server:
   max_body_bytes: 65536
   # Reverse proxies whose X-Forwarded-For is trusted (CIDR). Empty = none.
   trusted_proxies: []
-  # Who may embed Plenum in an iframe (CSP frame-ancestors), e.g.
-  # ["'self'", "https://teams.microsoft.com"].
-  frame_ancestors: ["'self'"]
+  # Who may put the app in an iframe (CSP frame-ancestors). Embed links and
+  # integration pages use integrations.frame_ancestors instead.
+  frame_ancestors: ["'none'"]
   # Built-in TLS (optional; usually terminated by the proxy).
   tls:
     cert_file: ""
@@ -213,3 +213,21 @@ sharing:
   user_search: prefix
   # Offer to e-mail people when something is shared with them.
   notify: true
+
+integrations:
+  # Who may frame /embed and /integrations/ pages, besides 'self'
+  # (default: Office, Teams, Google and Zoom hosts; see INTEGRATIONS.md).
+  # frame_ancestors: ["https://teams.microsoft.com", "https://*.teams.microsoft.com"]
+  # Lifetime of embed links (1h-8784h).
+  embed_ttl: 720h
+  embed: { enabled: true }
+  powerpoint: { enabled: true }
+  google_slides: { enabled: true }
+  teams: { enabled: true }
+  zoom: { enabled: true }
+  present_from:
+    # "Present in Plenum": download decks from these hosts only.
+    enabled: true
+    allowed_hosts: [docs.google.com, "*.googleusercontent.com"]
+    max_bytes: 52428800
+    timeout: 30s

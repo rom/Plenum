@@ -56,7 +56,9 @@ flowchart LR
 | `internal/wordgroup` | Deterministic merging of similar words (folding, plural stemming, typo distance) and keyword themes for open text |
 | `internal/convert` | PPTX and outline parsing (speaker notes, pictures), question suggestion, theme extraction, recaps, question-file import (CSV, XLSX, Kahoot, Mentimeter), Plenum Markdown |
 | `internal/theme` | 22 colour themes, WCAG contrast checks, CSS generation |
-| `internal/qrcode` | SVG QR codes |
+| `internal/qrcode` | SVG and PNG QR codes |
+| `internal/integrations` | SSRF-safe downloader for "Present in Plenum"; manifest templating, packaging (Teams and Google Slides zips) and validation |
+| `integrations` | Embedded sources of the PowerPoint add-in, Teams and Zoom apps and Google Slides add-on (`integrations/embed.go`); `cmd/plenum-integrations` builds the packages offline |
 | `internal/metrics` | Minimal Prometheus registry |
 | `internal/harden` | Linux sandbox (no_new_privs, capabilities, Landlock, seccomp); no-op elsewhere |
 | `examples` | Embedded example presentations, which double as templates |
@@ -180,6 +182,10 @@ For environments that need it there is an optional **WebSocket transport** (`int
 ## Phone remote
 
 A presenter's phone drives a presentation through a signed link instead of a login (`internal/server/remote.go`). The token binds presentation, user, expiry and a random **remote generation** kept in the persisted live state (`State.RemoteKey`, stripped from frames); revoking rotates it. Each request re-verifies the user and their right to present, then calls the same `Session.Control` as the console, restricted to a non-destructive allow-list, and is audited.
+
+## Embed links and integrations
+
+Embed links (`internal/server/embed.go`) reuse the remote design with a separate signer purpose and generation (`State.EmbedKey`). They subscribe to a third audience, `live.AudienceScreen`, whose frame the session builds once per tick like the participant and presenter frames: a presenter frame redacted for the big screen. The PowerPoint add-in, the Teams and Zoom apps and the Google Slides add-on are static files embedded from `integrations/` and served under `/integrations/` with the server's address filled in (`internal/integrations`); they show `/embed` and the participant view in an iframe and drive slides through the remote API. Each of these routes gets its own CSP (`deriveCSP` in `internal/server/integrations.go`). See [INTEGRATIONS.md](INTEGRATIONS.md).
 
 ## Projector mode
 

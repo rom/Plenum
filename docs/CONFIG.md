@@ -70,7 +70,7 @@ This works well with systemd `LoadCredential=`, Docker/Kubernetes secrets and Va
 | `shutdown_timeout` | duration | `15s` | > 0. How long a graceful shutdown waits. |
 | `max_body_bytes` | int | `65536` | 1 KiB – 16 MiB. The limit for participant answers. Other endpoints have their own fixed limits (see [API.md](API.md#limits)). |
 | `trusted_proxies` | []CIDR | `[]` | Each entry must parse as a CIDR. `X-Forwarded-For` is honoured only when the connection comes from one of these, and the right-most untrusted hop becomes the client IP. |
-| `frame_ancestors` | []string | `["'self'"]` | CSP `frame-ancestors` sources. Entries must be non-empty and contain no `;`, `,` or newlines. Add `https://teams.microsoft.com` and similar to embed Plenum. |
+| `frame_ancestors` | []string | `["'none'"]` | CSP `frame-ancestors` sources for every route except the embed and integration pages (those use `integrations.frame_ancestors`). Entries must be non-empty and contain no `;`, `,` or newlines. Before v0.3 the default was `'self'`; to put the whole app in a frame of your own, add `'self'` or your intranet's origin. |
 | `tls.cert_file` / `tls.key_file` | string | empty | Optional built-in TLS (minimum TLS 1.2, h2). Both or neither. Usually TLS is terminated at a reverse proxy instead. |
 | `hsts` | bool | `false` | Sends `Strict-Transport-Security: max-age=63072000; includeSubDomains`. Enable only behind HTTPS. |
 | `max_streams` | int | `20000` | ≥ 1. Maximum concurrent realtime streams (SSE and WebSocket together). Beyond it, clients get `503` with `Retry-After: 5`. |
@@ -293,6 +293,36 @@ E-mails are plain text with a simple HTML alternative, in the user's language (E
 | `user_search` | string | `prefix` | How the share dialog finds colleagues. `prefix`: suggestions for e-mail addresses or names that start with what was typed (at least 3 characters, at most 8 suggestions). `exact`: only a complete e-mail address finds a colleague. See [SECURITY.md](SECURITY.md#sharing-presentations) for the enumeration trade-off. |
 | `notify` | bool | `true` | Offer to e-mail people when a presentation is shared with them (needs `mail`). The sharer can untick it per share. |
 
+## `integrations`
+
+Embed links, the PowerPoint add-in, the Google Slides add-on, the Teams and Zoom meeting apps and "Present in Plenum". See [INTEGRATIONS.md](INTEGRATIONS.md) for how to register each one.
+
+| Key | Type | Default | Validation / notes |
+|---|---|---|---|
+| `frame_ancestors` | []string | Office, Teams, Google and Zoom hosts (see [INTEGRATIONS.md](INTEGRATIONS.md#who-may-frame-plenum)) | Who may frame the embed routes (`/embed`, `/embed/…`) and the integration pages (`/integrations/…`), in addition to `'self'`. Each entry is `'self'` or `https://host[:port]`, optionally `https://*.host`. An empty list allows only `'self'`. |
+| `embed_ttl` | duration | `720h` | Lifetime of embed links, 1h–8784h. Revoking is always possible before that. |
+| `embed.enabled` | bool | `true` | Embed links. When off, `/embed` and the embed API answer `404` and existing links stop working. |
+| `powerpoint.enabled` | bool | `true` | Serve the PowerPoint add-in under `/integrations/powerpoint/`. |
+| `powerpoint.addin_id` | string | derived from `server.public_url` | GUID of the add-in manifest. Pin it if the address may change. |
+| `google_slides.enabled` | bool | `true` | Serve the Google Slides add-on package. |
+| `teams.enabled` | bool | `true` | Serve the Teams meeting app. |
+| `teams.app_id` | string | derived from `server.public_url` | GUID of the Teams app manifest. |
+| `teams.entra_app_id` | string | empty | Client id of a Microsoft Entra app registration; adds `webApplicationInfo` to the Teams manifest (needed by some tenants for "Share to stage"). |
+| `zoom.enabled` | bool | `true` | Serve the Zoom App under `/integrations/zoom/`. |
+| `present_from.enabled` | bool | `true` | `/present-from` and `POST /api/v1/present-from`. |
+| `present_from.allowed_hosts` | []string | `[docs.google.com, "*.googleusercontent.com"]` | Hosts Plenum may download decks from, including every redirect target. DNS names only (no IP addresses); `*.name` matches sub-domains of `name`. Addresses that resolve to private, loopback, link-local or other reserved ranges are always refused. |
+| `present_from.max_bytes` | int | `52428800` (50 MiB) | 1 MiB–200 MiB; never more than the PowerPoint import limit (50 MiB). |
+| `present_from.timeout` | duration | `30s` | 1s–5m, for the whole download including redirects. |
+
+```yaml
+integrations:
+  frame_ancestors: ["https://*.teams.microsoft.com", "https://teams.microsoft.com", "https://intranet.example.se"]
+  embed_ttl: 168h
+  google_slides: { enabled: false }
+  present_from:
+    allowed_hosts: [docs.google.com, "*.googleusercontent.com", contoso.sharepoint.com]
+```
+
 ---
 
 ## Complete production example
@@ -303,7 +333,7 @@ server:
   public_url: https://plenum.example.se
   trusted_proxies: [127.0.0.1/32, ::1/128]
   hsts: true
-  frame_ancestors: ["'self'", "https://teams.microsoft.com"]
+  frame_ancestors: ["'none'"]
 database:
   driver: postgres
   dsn_file: /run/credentials/plenum.service/db_dsn

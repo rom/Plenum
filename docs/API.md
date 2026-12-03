@@ -318,6 +318,8 @@ Response: `{ "votes": 12, "on": true }`. Idempotent. Only `visible` or `answered
 
 An SVG QR code for `<public_url>/j/<code>`: black on white with a quiet zone, which scans best on projectors. Cached for one day.
 
+`GET /api/v1/qr/{code}.png` returns the same code as a PNG, for tools that cannot insert SVG (the Google Slides add-on).
+
 ### Example: vote from the command line
 
 ```bash
@@ -700,7 +702,30 @@ Send the token in the `X-Remote-Token` header. It carries no ambient credentials
 | `GET /api/v1/remote` | Current `PresenterFrame` (`Cache-Control: no-store`) |
 | `GET /api/v1/remote/stream?t=` | SSE stream of `PresenterFrame` |
 | `GET /api/v1/remote/ws?t=` | The same over WebSocket |
+| `GET /api/v1/remote/slides` | The slides in order without content, `[{index, id, type, title, hidden?}]`, for mapping PowerPoint slides to Plenum slides (`Cache-Control: no-store`) |
 | `POST /api/v1/remote/control` | A `Control`, limited to `start`, `stop`, `next`, `prev`, `goto`, `show_results`, `hide_results`, `lock`, `unlock`, `reveal`, `restart_timer` and `question_status` with `visible`, `hidden` or `answered`. Other actions: `403 forbidden` (audited as `remote.denied`). Every action is audited as `live.<action>` with `"via": "remote"`. |
+
+### Embed links
+
+An embed link is `<public_url>/embed#<token>`: the big screen of one presentation, read-only, for iframes (see [INTEGRATIONS.md](INTEGRATIONS.md#embed-links)). The token is HMAC-signed (purpose `embed`) and names the presentation, the user who created it, its expiry (`integrations.embed_ttl`, default 720 h) and the presentation's embed generation, which is separate from the remote generation. Every request re-checks the user and `auth.Allowed`, like remote links; any failure is `401 embed_invalid`. All embed endpoints answer `404` when `integrations.embed.enabled` is false.
+
+| Method & path | Description |
+|---|---|
+| `POST /api/v1/presentations/{id}/embed` | Present permission, CSRF. `201 {url, token, expires_at, code, participant_url}` (`Cache-Control: no-store`). Audited as `embed.create`. |
+| `DELETE /api/v1/presentations/{id}/embed` | Present permission, CSRF. Revokes every embed link of the presentation. `204`, audited as `embed.revoke`. |
+| `GET /api/v1/embed` | The current screen frame (`X-Embed-Token` header) |
+| `GET /api/v1/embed/stream?t=` | SSE stream of screen frames |
+| `GET /api/v1/embed/ws?t=` | The same over WebSocket |
+
+The screen frame is a `PresenterFrame` redacted for the big screen: speaker notes, the next slide, hidden and unmerged words, hidden slides, team sizes and the remote and embed generations are removed; results are included only while the presenter shows them (or on a leaderboard), correct answers only after they are revealed, and Q&A only visible or answered questions.
+
+### Integrations
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /integrations/{vendor}/{file}` | none | Add-in and app pages and manifests (`powerpoint`, `teams`, `zoom`, `google-slides`, `shared`), with the server's address filled in. `404` when the integration is disabled. Each vendor directory has its own CSP (see [SECURITY.md](SECURITY.md#content-security-policy-per-route)). `/integrations/teams/plenum-teams.zip` and `/integrations/google-slides/plenum-google-slides.zip` are the generated packages. |
+| `POST /api/v1/present-from` | `presentation.create` | `{url, language?}` → `201 Presentation`. Downloads a Google Slides deck (exported as PowerPoint) or a `.pptx` link from `integrations.present_from.allowed_hosts` and imports it. Errors: `400 bad_url`, `403 host_not_allowed` (host not allowed, private address or not https), `413 too_large`, `422 unsupported` (not a PowerPoint file), `502 fetch_failed`, `429 rate_limited` (6 per minute per user), `404` when disabled. Audited as `present_from.fetch` (host and outcome) and `presentation.present_from`. |
+| `GET /api/v1/admin/integrations` | `system.overview` | `{public_url, host, https, hsts, embed, embed_ttl_hours, frame_ancestors, present_from, allowed_hosts, integrations: [{id, enabled, valid, error?, app_id?, files: [{name, url}]}]}` |
 
 ---
 
