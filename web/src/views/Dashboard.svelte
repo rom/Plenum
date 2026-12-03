@@ -387,6 +387,7 @@
       <button class="tile" onclick={() => { resetModals(); showConvert = true; }}><span class="ti"><Icon name="wand" size={24} /></span><strong>{t('dash.convert')}</strong></button>
       <button class="tile" onclick={() => { resetModals(); showTranscript = true; }}><span class="ti"><Icon name="chat" size={24} /></span><strong>{t('dash.transcript')}</strong></button>
       <button class="tile" onclick={() => { resetModals(); showImport = true; }}><span class="ti"><Icon name="upload" size={24} /></span><strong>{t('dash.import')}</strong></button>
+      <a class="tile" href="/catalogue"><span class="ti"><Icon name="folder" size={24} /></span><strong>{t('catalogue.title')}</strong><small>{t('catalogue.tileHint')}</small></a>
     </section>
   {/if}
 
@@ -639,7 +640,8 @@
   .ai-live { min-height: 1.5em; display: flex; gap: 0.4rem; align-items: center; font-size: 0.9rem; }
   .head h1 { margin: 0; }
   .seg { display: flex; gap: 0.3rem; }
-  .create { display: grid; grid-template-columns: 1.6fr repeat(4, 1fr); gap: 0.8rem; margin-bottom: 1.6rem; }
+  .create { display: grid; grid-template-columns: 1.6fr repeat(5, 1fr); gap: 0.8rem; margin-bottom: 1.6rem; }
+  a.tile { text-decoration: none; }
   .tile { display: grid; justify-items: start; align-content: start; gap: 0.3rem; text-align: start; padding: 1rem 1.1rem; min-height: 112px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; cursor: pointer; box-shadow: var(--shadow); transition: transform 0.15s var(--ease), border-color 0.2s; }
   .tile:hover { transform: translateY(-2px); border-color: var(--primary); }
   .tile small { color: var(--muted); }

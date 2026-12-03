@@ -134,8 +134,14 @@ export async function aiSummary(api: Api, id: string, slide?: string): Promise<A
   return normalizeSummary(await api.post<unknown>(`/api/v1/presentations/${encodeURIComponent(id)}/ai/summary${q}`));
 }
 
-export async function aiFollowUps(api: Api, id: string): Promise<AIFollowUps> {
-  return normalizeFollowUps(await api.post<unknown>(`/api/v1/presentations/${encodeURIComponent(id)}/ai/followups`));
+/**
+ * Suggests follow-up questions. With a slide, suggestions follow up on that
+ * question only (open text and multiple choice), optionally also using the
+ * visible Q&A questions.
+ */
+export async function aiFollowUps(api: Api, id: string, focus?: { slide: string; qa?: boolean }): Promise<AIFollowUps> {
+  const q = focus ? '?slide=' + encodeURIComponent(focus.slide) + (focus.qa ? '&qa=1' : '') : '';
+  return normalizeFollowUps(await api.post<unknown>(`/api/v1/presentations/${encodeURIComponent(id)}/ai/followups${q}`));
 }
 
 /** Drafts questions from a PowerPoint file or outline text with AI. */

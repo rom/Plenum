@@ -405,7 +405,7 @@ func TestAnalytics_ResilienceDatabaseDown(t *testing.T) {
 	}
 	e.st.Close()
 	// Tracking failures are logged, never fatal.
-	e.srv.trackRun(context.Background(), p, sess, "start")
+	e.srv.trackRun(context.Background(), nil, p, sess, "start")
 	if !strings.Contains(e.logText(), "session tracking failed") {
 		t.Fatal("tracking failure not logged")
 	}
@@ -439,7 +439,7 @@ func TestAnalytics_ConcurrencyStarts(t *testing.T) {
 	done := make(chan struct{})
 	for i := 0; i < 10; i++ {
 		go func() {
-			e.srv.trackRun(context.Background(), p, sess, "start")
+			e.srv.trackRun(context.Background(), nil, p, sess, "start")
 			done <- struct{}{}
 		}()
 	}
@@ -450,7 +450,7 @@ func TestAnalytics_ConcurrencyStarts(t *testing.T) {
 		t.Fatalf("concurrent starts opened %d sessions", len(l))
 	}
 	// Commands other than start, stop and reset_all are ignored.
-	e.srv.trackRun(context.Background(), p, sess, "next")
+	e.srv.trackRun(context.Background(), nil, p, sess, "next")
 	if l, _ := e.st.ListRunSessions(context.Background(), p.ID); len(l) != 1 {
 		t.Fatal(fmt.Sprint(l))
 	}

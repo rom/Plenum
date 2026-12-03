@@ -537,6 +537,7 @@ The *Permission* column refers to [RBAC](SECURITY.md#rbac). For per-presentation
 | `GET /api/v1/presentations/{id}/document[?format=json\|md]` | read | Download as YAML (default), JSON or Markdown (`format=md` or `markdown`, `text/markdown; charset=utf-8`). All three round-trip through import. |
 | `GET /api/v1/templates` | logged in | `[{id, presentation}]`: the built-in templates from `examples/presentations` |
 | `GET /api/v1/gallery`, `POST /api/v1/presentations/{id}/publish`, … | | Organisation templates: see [template gallery](#organisation-template-gallery) |
+| `GET /api/v1/catalogue`, `POST /api/v1/presentations/{id}/catalogue`, … | | Reusable questions, slides, quiz sets and templates: see [content catalogue](#content-catalogue) |
 | `POST /api/v1/convert/slides?language=&title=&include_content=1&qa=0&rating=0` | `presentation.create` | Body: a `.pptx` file (detected by its ZIP signature, ≤ 50 MiB) or a Markdown/plain-text outline. → `{source:[{title,bullets,notes,image}], presentation, images:{found,stored,skipped}}` (a draft; not saved). Speaker notes become slide notes. With `include_content=1`, each slide's main picture is validated, re-encoded and stored as your media (`media.upload`), then shown on the content slide; see [pictures from PowerPoint](#pictures-from-powerpoint). |
 | `POST /api/v1/convert/questions?format=&language=&title=` | `presentation.create` | Preview an import of a question file (≤ 10 MiB). `format`: `csv`, `kahoot`, `mentimeter` or `markdown`. Body: the raw file (CSV text or `.xlsx`). → `{presentation, errors:[{row,sheet,column,message}], warnings:[…], encoding}` (a draft; nothing is stored). Save it with `POST /presentations/import`. `422 unsupported` when the file cannot be read or yields no questions; see [question files](#question-files). |
 | `POST /api/v1/convert/transcript` | `presentation.create` | `{title, text, language}` → `{themes:[{term,count,example}], presentation}` (draft) |
@@ -652,10 +653,10 @@ Each part says which revision of that part the client last saw (`base`; `0` for 
 { "type": "presence", "revision": 9,
   "members": [ { "id": "<conn>", "user_id": "…", "name": "Ann", "initials": "A", "color": 3, "mode": "edit", "slide": "…", "since": 0 } ],
   "leases":  [ { "slide_id": "…", "conn_id": "…", "user_id": "…", "name": "Ann", "expires": 0 } ],
-  "last":    { "revision": 9, "by": "…", "by_name": "Ann", "slides": ["…"], "deleted": [], "settings": false, "order": false, "at": 0 } }
+  "last":    { "revision": 9, "by": "…", "by_name": "Ann", "slides": ["…"], "deleted": [], "settings": false, "order": false, "at": 0, "followup": "…" } }
 ```
 
-A lease lasts 20 s from the last heartbeat and is only advisory: saves are never refused because of one. The first editor on a slide keeps the lease until it expires; one person can hold one lease per connection. `last` describes the most recent save, so other editors can refresh the slides they have not changed.
+A lease lasts 20 s from the last heartbeat and is only advisory: saves are never refused because of one. The first editor on a slide keeps the lease until it expires; one person can hold one lease per connection. `last` describes the most recent save, so other editors can refresh the slides they have not changed. `followup` (optional) names a slide inserted from the presenter console with [Ask a follow-up](#ask-a-follow-up).
 
 ### Organisation template gallery
 
@@ -676,6 +677,49 @@ GalleryTemplate:
 ```
 
 `theme`, `font`, `first_slide` and `types` are what the web app draws its preview card from.
+
+The gallery is a view over the [content catalogue](#content-catalogue): published templates are catalogue items of kind `template`, scope `org` and status `approved`, and the ids are the same in both APIs.
+
+### Content catalogue
+
+Reusable questions, slides, quiz sets and templates with scopes, versions and review (see [USAGE.md](USAGE.md#content-catalogue)). Every endpoint needs `presentation.create`; access to each item is then decided by its scope:
+
+* **See:** the people who manage it (below), reviewers while it is in review, and, once a version is approved and the item is not retired, everyone it is shared with (`org`: everyone signed in; `unit`: members of the unit or a sub-unit, and the unit's admins). Items you may not see answer `404`, exactly like unknown ids.
+* **Manage** (edit, submit, withdraw, retire, delete): `personal` the owner; `unit` unit admins of the unit or an ancestor, and global administrators; `org` people with `template.manage`, and people with `template.publish` for their own items. Otherwise `403 forbidden`, audited as `access.denied`.
+* **Publish to a scope** (create, import, move): `personal` anyone; `unit` unit admins of that unit and global administrators; `org` `template.publish`.
+* **Review** (approve, send back): `catalogue.review` (administrators by default, grantable with `rbac.grants`), and unit admins for the items of their units.
+
+| Method & path | Description |
+|---|---|
+| `GET /api/v1/catalogue` | Search. Query: `q` (≤ 200 characters; words match title, option texts, explanations, description, topic, objective and tags by prefix), `kind`, `slide_type`, `quiz_kind`, `language`, `topic`, `objective`, `difficulty` (1–5), `status`, `scope`, `unit`, `owner` (`me` or a user id), `tags` (comma separated, all must match), `featured=1`, `usable=1` (only approved items when the organisation requires it), `sort` (`relevance` default with `q`, otherwise `recent`; also `used`, `title`, `featured`), `limit` (1–50, default 20), `offset`. → `{items:[CatalogueItem], total, limit, offset, approved_only, kinds, statuses, scopes, slide_types, quiz_kinds, languages, categories, can:{publish_org, review, units:[Unit], settings}}` |
+| `GET /api/v1/catalogue/{cid}` | `{item, doc?, versions:[Version], unit_name?}`. `doc` (`{title, settings, slides}`) is the version the caller reads: the latest for managers and reviewers, otherwise the approved one. `versions` only for managers and reviewers. |
+| `GET /api/v1/catalogue/{cid}/versions/{v}` | `{version, doc}`; other than the approved version only for managers and reviewers (`404` otherwise). |
+| `PUT /api/v1/catalogue/{cid}` | Manage. `{title, description?, language?, category?, topic?, objective?, difficulty?, tags?, scope?, unit_id?, slides?, submit?}`. Changing `scope`/`unit_id` needs publish rights for the new scope. With `slides`, new content: it replaces a draft or review version in place, or adds a new draft version when the latest is approved or retired. → `CatalogueItem` |
+| `DELETE /api/v1/catalogue/{cid}` | Manage. `204`. Slides already inserted in presentations stay. |
+| `POST /api/v1/catalogue/{cid}/status` | `{action, version?, note?}`. `action`: `submit` (draft → review) and `withdraw` (review → draft) need manage rights; `approve` (review → approved) and `reject` (review → draft, `note` required, ≤ 500 characters) need review rights; `retire` (any → retired) needs either. Only the latest version moves (`version` defaults to it; another value answers `409 status`, as does a status that changed meanwhile). Every change is audited as `catalogue.<action>`; approvals and rejections record whether the reviewer is the owner or author (`own`). → `CatalogueItem` |
+| `GET /api/v1/catalogue/{cid}/stats[?index=]` | Aggregated statistics of slide `index` (default 0) over the presentations that used the item (newest 200): `{stats:{uses, responses, correct_share?, avg_time_ms?, discrimination?, upper_share?, lower_share?, options:[{id, label, count, share, correct?, upper}], flags, suppressed?, min_responses}, index, slides:[title]}`. `flags`: `small_sample` (< 30 answers), `too_easy` (> 90 % correct), `too_hard` (< 30 %), `ambiguous` (the top 27 % prefer a wrong option), `low_discrimination` (< 0.2). With fewer answers than `privacy.min_group_size` only counts are returned (`suppressed`). No individual answers or names. |
+| `POST /api/v1/catalogue/{cid}/use` | Template items: `201 Presentation`, a new presentation of yours from the usable version, with provenance on every slide. `409 not_template` for other kinds. |
+| `GET /api/v1/catalogue/export?ids=a,b[&format=json]` | 1–500 items you can see, as a `plenum-catalogue` file (YAML by default) with the version you read. Audited. |
+| `POST /api/v1/catalogue/import[?format=csv][&scope=][&unit=][&language=]` | Body (≤ 2 MiB): a catalogue file, a presentation document (one item per slide) or, with `format=csv`, a question CSV with the extra columns `tags`, `difficulty` (1–5 or easy/medium/hard in the five languages), `topic` and `objective`. Items are created as drafts in `scope` (default `personal`; publish rights needed, else `403`). ≤ 500 items. → `{created:[CatalogueItem], errors:[{row, message}], warnings}`. Audited. |
+| `POST /api/v1/presentations/{id}/catalogue` | Read access to the presentation for a personal item, share access for the unit and organisation scopes (as for publishing to the gallery). Save to the catalogue: `{kind, slide_ids, title?, description?, language?, category?, topic?, objective?, difficulty?, tags?, scope?, unit_id?, submit?}` → `201 CatalogueItem`; or `{item_id, slide_ids, submit?}` → `200`: new content for an item you manage. `question` takes one interactive slide, `slide` one slide, `quiz` 1–50 quiz slides, `template` the whole presentation. Skip logic, hidden flags and provenance are dropped. |
+| `POST /api/v1/presentations/{id}/catalogue/insert` | Write access. `{items:[{id, index?, slide_id?}]}` (1–50) → `{slides:[Slide]}`: the usable version's slides with new ids (or `slide_id`, to update a slide in place) and `source` set. The client inserts them and saves; the use is recorded for statistics. `403 not_approved` when the item has no usable version (retired, or a draft while insertion is restricted to approved items). |
+| `GET /api/v1/presentations/{id}/catalogue/updates` | Read access. `{updates:[{slide_id, item_id, title, index, version, approved_version}]}`: slides whose item has a newer approved version. |
+| `POST /api/v1/presentations/{id}/draw` | Write access. Draws the questions now (for the open session, if any) → `{draw, presentation}`. `400` when `settings.draw` is off or nothing matches. Draws also happen automatically when a session starts. |
+| `GET /api/v1/presentations/{id}/draws` | Read access. `{draws:[{id, run_id, items:[{item_id, version, index, slide_id, title}], created_at}]}`, oldest first (the newest 200 are kept). |
+| `GET`, `PUT /api/v1/admin/catalogue/settings` | `users.manage`. `{approved_only}`: only approved items can be inserted or drawn. Audited as `catalogue.settings`. |
+
+CatalogueItem:
+
+```json
+{ "id": "…", "kind": "question", "scope": "unit", "unit_id": "…", "owner_id": "…", "owner_name": "Ann",
+  "status": "draft", "version": 3, "approved_version": 2, "title": "Capital of Norway?", "description": "",
+  "slide_type": "quiz", "quiz_kind": "", "language": "en", "category": "", "topic": "Geography",
+  "objective": "Name the Nordic capitals", "difficulty": 2, "tags": ["geography"], "featured": false,
+  "uses": 14, "slides": 1, "created_at": 0, "updated_at": 0,
+  "mine": true, "can_manage": true, "can_review": false, "can_use": true, "visible_version": 3 }
+```
+
+Limits: 50 000 items in total, 2 000 personal items per person, 10 000 versions per item, 50 slides per quiz set, 64-character topics, 200-character objectives, 1 000-character descriptions; tags as for presentations.
 
 ### Content slide charts (`data_chart`)
 
@@ -761,6 +805,42 @@ curl -b cj -H "X-CSRF-Token: $CSRF" --data-binary @deck.pptx \
 | `POST /api/v1/presentations/{id}/projector` | present | Big screen display: `{"enabled": bool?, "scale": 80–160?}` (omitted fields keep their value; at least one is required). Saved in `settings.projector_mode` / `settings.projector_scale`, audited as `live.projector`. Returns the new `PresenterFrame`. |
 | `POST /api/v1/presentations/{id}/remote` | present | Create a phone remote link. `201` with `{"url", "token", "expires_at" (ms), "qr" (data: URI of an SVG QR code)}`, `Cache-Control: no-store`. Audited. |
 | `DELETE /api/v1/presentations/{id}/remote` | present | Revoke every remote link of the presentation. `204`. Audited. |
+| `POST /api/v1/presentations/{id}/live/followup` | write **and** present | [Ask a follow-up](#ask-a-follow-up): insert a question after a slide and optionally show it. |
+
+### Ask a follow-up
+
+`POST /api/v1/presentations/{id}/live/followup` inserts one new open-text or multiple choice question into the presentation and the running session, without saving the whole document (see [ARCHITECTURE](ARCHITECTURE.md#follow-up-inserts-from-the-console)). The caller needs both write and present access (owner, co-owner, editor, or an admin); viewers and moderators get `404`, a caller who may edit but not present `403 forbidden`. CSRF token required. Body (at most 16 KiB, unknown fields refused):
+
+```json
+{ "request_id": "fu3k9…", "after": "<slide id>", "after_index": 2,
+  "type": "multiple_choice", "title": "Which should we fix first?", "options": ["Docs", "Mentors"], "multi_select": false,
+  "activate": true,
+  "ai": { "source": "ai", "provider": "eu", "edited": true } }
+```
+
+| Field | Rules |
+|---|---|
+| `request_id` | Required, 1–32 characters `[A-Za-z0-9_-]`. The idempotency key: the same user sending the same id again gets the first result with `replayed: true` and nothing changes, also after a restart (the slide id is derived from presentation, user and request id). |
+| `after` | The slide to insert after (normally the current slide). Empty: the session's current slide. |
+| `after_index` | Optional: where the client last saw `after`; only used to report `anchor: "moved"`. |
+| `type` | `multiple_choice` or `open_text` (`400 invalid` otherwise). |
+| `title` | Required, at most 300 characters. |
+| `options` | Multiple choice: 2–8 non-empty, distinct (case-insensitive) labels of at most 200 characters. Not allowed for open text. |
+| `multi_select` | Multiple choice: participants may pick several options. |
+| `max_entries` | Open text: answers per participant, 1–10 (default 3). |
+| `activate` | Go to the new slide and open voting (starts the session when it is not running). |
+| `ai` | Optional provenance when the question started as a suggestion: `source` `ai` or `fallback`, `provider`, `edited` (whether the presenter changed it). `source: "ai"` adds the "Suggested by AI" speaker note. |
+
+`200`:
+
+```json
+{ "slide_id": "…", "index": 3, "anchor": "found", "replayed": false, "activated": true, "revision": 12,
+  "slide": { "...Slide": "" }, "presentation": { "...Presentation": "" }, "live": { "...PresenterFrame": "" } }
+```
+
+`anchor` is `found`, `moved` (a co-editor moved `after`; the question follows it at its new position) or `missing` (`after` was deleted; the question went last). On a replay `anchor` is omitted and `index` is the slide's current position, or `-1` when it has been deleted since: the live session remembers recent request ids (the last 4096 keyed actions per session) and does not insert it again. Only after a restart, a retry of a request whose slide was deleted in the meantime would insert it once more. Errors: `400 invalid` (validation, or the presentation already has 200 slides), `413 too_large`, `503 moved`/`busy` as for other presenter actions. In cluster mode the request is routed to the node that owns the session like every presenter action.
+
+Editors with the presentation open receive the change as a normal saved revision; the presence frame's `last` carries `"followup": "<slide id>"`. Every insert is audited as `presentation.followup` with `slide`, `type`, `index`, `anchor`, `revision`, `activated` and `via` (`console` or `remote`); AI-assisted inserts add `assisted_by: "ai"`, `ai_source`, `ai_provider` and `ai_edited`. Replays are not audited again.
 
 `Control`:
 
@@ -835,6 +915,8 @@ Send the token in the `X-Remote-Token` header. It carries no ambient credentials
 | `GET /api/v1/remote/stream?t=` | SSE stream of `PresenterFrame` |
 | `GET /api/v1/remote/ws?t=` | The same over WebSocket |
 | `GET /api/v1/remote/slides` | The slides in order without content, `[{index, id, type, title, hidden?}]`, for mapping PowerPoint slides to Plenum slides (`Cache-Control: no-store`) |
+| `GET /api/v1/remote/followup` | `{"allowed": bool}`: whether the link may [ask a follow-up](#ask-a-follow-up) (the presenter behind it may edit the presentation as well as present it; re-checked on every request). |
+| `POST /api/v1/remote/followup` | The same body and answer as `POST /presentations/{id}/live/followup`. `403 forbidden` (audited as `remote.denied`) when the presenter may not edit the presentation. Audited with `"via": "remote"`. |
 | `POST /api/v1/remote/control` | A `Control`, limited to `start`, `stop`, `next`, `prev`, `goto`, `show_results`, `hide_results`, `lock`, `unlock`, `reveal`, `restart_timer` and `question_status` with `visible`, `hidden` or `answered`. Other actions: `403 forbidden` (audited as `remote.denied`). Every action is audited as `live.<action>` with `"via": "remote"`. |
 
 ### Embed links
@@ -965,6 +1047,48 @@ References (`ref`): `session:<id>`, `round:<id>:<k>` (1 ≤ k ≤ 1000) or `coho
 * No output contains participant ids, pseudonyms, nicknames or free-text answers.
 * The Markdown report (`results/export/md`) ends with a **trend section** when a presentation has two or more sessions: the 8 latest sessions and up to 12 main figures per question (`–` marks hidden or missing figures).
 
+### Breakdowns (crosstabs)
+
+"Break down by…": the answers to a **target** question split by the answer to a single-choice **source** question, within one session. Answers are joined per participant on the server, each participant counting once with their final answer to each question; no participant identifier appears in any output.
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /api/v1/presentations/{id}/breakdown/options` | results | `{sources:[Q], targets:[Q + {kind, statements?}], sessions:[{id, seq, label, started_at}], min_group, org_min_group, can_edit, can_present}`. Sources are multiple choice without multi-select, and yes/no. Targets are choice questions (multiple and image choice, yes/no, choice and true/false quizzes; `kind: "choice"`) and scale, slider, number and NPS (`kind: "scale"`, with `statements` for multi-statement scales). |
+| `GET /api/v1/presentations/{id}/breakdown?source=&target=[&statement=][&session=]` | results | A **Breakdown** of the latest session (or `session`). `400` for malformed ids, `404 no_session` before any answers, `404` for an unknown session, `422 unsupported` for a source or target of the wrong type or the same question twice. |
+| `GET /api/v1/presentations/{id}/breakdown/export/{csv\|xlsx}?…` | results | The same table as CSV or Excel (one sheet), formula-safe. Audited (`results.export`, `kind: breakdown`). |
+| `POST /api/v1/presentations/{id}/live/breakdown` | present | `{source, target, statement?}` (≤ 1 KiB): shows a snapshot of the latest session's breakdown on the big screen (and embeds) over the current slide, as `overlay` in the presenter frame, until it is hidden or the slide changes. `413 too_large` above 256 KiB. Not persisted. Audited (`live.breakdown_show`). |
+| `DELETE /api/v1/presentations/{id}/live/breakdown` | present | Hides it. Audited (`live.breakdown_hide`). |
+
+* **Breakdown:** `{session_id, session_label, source: Q, target: Q, statement?, statement_label?, kind, min_group, columns:[{id, label, correct?}], rows:[Row], total: Row, source_only, target_only, suppressed?}`. Columns are the target's options, or for scales its values (numbers and sliders with more than 11 steps: 10 equal ranges labelled `a–b`).
+* **Row:** `{key, label, kind: group|no_answer|other|total, n, counts, row_pct, col_pct, mean?, median?, nps?, merged?}`. `row_pct` is the share of the row's participants (choice targets with several answers per participant can add up to more than 100), `col_pct` the share of the column's total. Scale rows add `mean`, `median` and, for NPS, `nps`. `no_answer` holds participants who answered the target but not the source; `source_only` counts those who answered only the source.
+* **Small-group suppression:** `min_group` = max(`privacy.breakdown_min_group_size`, `settings.breakdown_min_group`); it is never taken from the request. Groups (including *No answer*) with fewer participants are merged into one `other` row whose `merged` lists their labels (`""` is *No answer*); if that row is still smaller than `min_group`, the smallest visible groups are moved into it until it is not. If fewer than `min_group` participants answered the target, `suppressed` is `true` and `rows` is empty, `total.n` is 0. Every output (JSON, exports, reports, big screen) uses the same suppressed table. See [THREATMODEL](THREATMODEL.md#breakdowns-and-differencing-attacks).
+
+### Session insights
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /api/v1/presentations/{id}/insights[?session=]` | results | `{session_id, session_label, min_group, participants, joined, questions:[QuestionQuality], bucket_ms, timeline:[{at, joins, answers}], qa: QAStats}` for the latest session or `session`. |
+| `GET /api/v1/presentations/{id}/insights/export/{csv\|xlsx}[?session=]` | results | The sheets *Question quality*, *Timeline* and *Q&A*. Audited (`analytics.export`, `kind: insights`). |
+
+* **QuestionQuality:** `{slide_id, number, title, type, respondents, response_rate, retention, drop_off, median_seconds?, difficulty?, discrimination?}`. Rates are percentages of the session's answering participants (`participants`); `retention` is relative to the first question; `drop_off` is in percentage points against the previous question. `median_seconds` runs from the first answer to the question in a round to each participant's final answer. `difficulty` is the share of fully correct quiz answers; `discrimination` the corrected point-biserial correlation with the score on the other quiz questions (needs two quiz questions). The optional figures are omitted for fewer than `privacy.min_group_size` respondents.
+* **Timeline:** joins (participants created) and answers per bucket of `bucket_ms` (1 minute to 1 week, at most 120 buckets).
+* **QAStats:** `{questions, answered, answered_rate, pending, hidden, upvotes, mean_upvotes, askers, voters, top:[{body, votes, status}], per_bucket:[{at, questions}]}`. `top` holds at most 5 visible or answered questions, without authors. Q&A is assigned to sessions by time like answers.
+
+### Report builder
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `POST /api/v1/presentations/{id}/reports/build` | results | Body: a **ReportSpec** (≤ 8 KiB). Returns the file (`Content-Disposition: attachment`). Audited (`results.export`, `kind: report`, with format and sections). |
+| `GET /api/v1/presentations/{id}/reports` | results | `{reports:[SavedReport], can_edit, sections, ai}` |
+| `POST /api/v1/presentations/{id}/reports` | write | `{name, spec: ReportSpec}` → `201 SavedReport`. At most 50 per presentation (`409`). Audited (`report.save`). |
+| `PUT /api/v1/presentations/{id}/reports/{rid}` | write | `{name, spec}` → `200 SavedReport`. Audited (`report.save`). |
+| `DELETE /api/v1/presentations/{id}/reports/{rid}` | write | `204`. Audited (`report.delete`). |
+| `GET /api/v1/presentations/{id}/reports/{rid}/download` | results | Builds the saved report from the current data. |
+
+* **ReportSpec:** `{format: pdf|pptx|xlsx|csv|md, sections:[summary|questions|breakdowns|quiz|qa|themes|insights|ai], sessions:["current" or session ids] (≤ 10, default current), breakdowns:[{source, target, statement?}] (≤ 10), data_tables}`. Unknown sections, formats or sessions and unsupported breakdowns are `400`. `ai` is skipped when AI is disabled or the presentation opted out; it falls back to the built-in summary like the AI panel.
+* **SavedReport:** `{id, name, created_by, created_at, updated_at, spec}`. Names are cleaned single lines of at most 120 characters.
+* PDF, PowerPoint and Markdown are built from the presentation's theme colours and logo; with `data_tables` every chart is followed by a table of its figures. The PDF sets `/Lang` and shows its title, but it is not a tagged PDF. XLSX and CSV contain the aggregate sheets only (no Responses or Text answers sheets with pseudonyms).
+
 ---
 
 ## Media
@@ -1029,7 +1153,7 @@ Optional and off by default ([CONFIG](CONFIG.md#ai)). Every AI endpoint also wor
 | `GET /api/v1/ai` | signed in | `{enabled, providers:[{name, kind, residency}], residency:[…], features:["questions","summary","followups"], max_input_chars}`. Clients show the AI buttons only when `enabled` is true. |
 | `POST /api/v1/ai/questions` | `presentation.create` | Same body and query parameters as `POST /api/v1/convert/slides` (a `.pptx` file or outline text; `title`, `language`, `include_content`, `qa`, `rating`). → `{ai, presentation, source}` where `source` is the parsed source slides. AI drafts replace the generated questions (the optional Q&A and rating slides are kept); on fallback the response equals `/convert/slides` (with `images`). Nothing is stored. |
 | `POST /api/v1/presentations/{id}/ai/summary[?slide=<id>]` | results | Themes of the open answers, word-cloud words, free-text form answers and visible Q&A (one slide with `slide`; unknown slide `404`). → `{ai, overview, themes:[{title, summary, quotes:[…], count}], items}`. On fallback `themes` are the keyword themes with one example each. |
-| `POST /api/v1/presentations/{id}/ai/followups` | results | → `{ai, suggestions:[{slide, rationale}]}`: up to 5 validated slide drafts (`multiple_choice`, `word_cloud`, `open_text`, `scale`, `ranking`). On fallback: the follow-up questions of the recap generator, without rationale. |
+| `POST /api/v1/presentations/{id}/ai/followups[?slide=<id>[&qa=1]]` | results | → `{ai, suggestions:[{slide, rationale}]}`: up to 5 validated slide drafts (`multiple_choice`, `word_cloud`, `open_text`, `scale`, `ranking`). On fallback: the follow-up questions of the recap generator, without rationale. With `slide` (used by [Ask a follow-up](#ask-a-follow-up)) only that question, its aggregated results and its visible answers are sent, plus the visible Q&A questions with `qa=1`, and only `multiple_choice` and `open_text` drafts are returned; unknown slide `404`. Suggestions are never stored. |
 
 All four need a signed-in operator; the `POST`s need the CSRF token. Presentation endpoints answer `404` for presentations the caller may not see results of. Each AI attempt (success or fallback, but not while AI is off) is audited as `ai.questions`, `ai.summary` or `ai.followups` with `provider`, `kind`, `model`, `residency`, `attempts`, `input_chars`, `output_chars`, `items`, `duration_ms` and `reason`; never content.
 
@@ -1083,6 +1207,13 @@ curl -H "Authorization: Bearer $T" -H 'Content-Type: application/scim+json' -X P
      -d '{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[{"op":"replace","path":"active","value":false}]}' \
      $B/scim/v2/Users/<id>
 ```
+### Usage dashboard
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /api/v1/admin/usage?from=YYYY-MM-DD&to=YYYY-MM-DD&interval=day\|week\|month[&unit=]` | `users.manage` or `users.manage.unit` | `{from, to, interval, periods, units:[{id, name}], rows:[{unit_id, unit, period, sessions, participants, presenters}], totals:[…per period]}`. Defaults: the last year by month; at most 731 days (`400` otherwise). Sessions are runs started in the range, attributed to the owner's unit; participants are joins per presentation by UTC day; presenters are distinct session owners. Unit admins see only their units (an out-of-scope `unit` is `404`); global admins also see owners without a unit (`unit_id: ""`). Periods are UTC dates, ISO weeks (`2026-W07`) or months. |
+| `GET /api/v1/admin/usage/export/{csv\|xlsx}?…` | same | The same figures as CSV or Excel. Audited (`admin.usage_export` with the range and scope). |
+
 ### Units, groups and unit admins
 
 The user routes above (all except `DELETE`) also accept **unit admins** (`users.manage.unit` in `/auth/me` permissions): they see and change only users of their units and sub-units, may give the roles `presenter` and `analyst` only (`403` otherwise), cannot set passwords, and must give new users a `unit_id` in their scope. Users, units and groups outside the caller's scope answer `404`. Callers who administer nothing get `403`.
@@ -1212,6 +1343,8 @@ Also `revision` (bumped by every save) and `collab` (per-part change stamps); se
 | `participant_access` | string | `open` (default, stored as empty) or `sso` (exam mode: participants sign in, see [USAGE.md](USAGE.md#exam-mode-participant-sign-in)) |
 | `access_domains` | []string | `sso` only: allowed e-mail domains, ≤ 20, lower-cased; cleared for `open` |
 | `access_groups` | []string | `sso` only: allowed IdP group claim values, ≤ 20 of ≤ 200 characters; cleared for `open` |
+| `draw` | `Draw` | optional random questions from the [catalogue](#content-catalogue) for every session: `{enabled, source?, tags?, difficulty?, quiz_only?, count}`. `source` is a quiz set item id (draw from its questions); without it, question items matching all `tags` (≤ 5) and `difficulty` (0 = any). `count` 1–50, default 5. Drawn slides get the ids `dr_<item>_<index>` |
+| `shuffle_questions` | bool | self-paced: each participant sees the questions in their own order (content slides stay in place). The web app ignores it when any slide has skip logic |
 
 `PublicSettings` (sent to participants) is the subset `theme, font, background, frame, layout, logo, primary_color, accent_color, pace, results_on_phones, qa_enabled, qa_opens_at, qa_closes_at, qa_publish_followup, language, nicknames, reactions`, plus `teams` when team play is enabled.
 
@@ -1268,6 +1401,7 @@ Teams lock when the quiz starts: a quiz slide is open in a running session, or a
 | `branching` | self-paced types (all interactive types except quiz) | skip logic, see below |
 | `hidden` | any | `true` skips the slide when presenting (see [Hidden slides](#hidden-slides)) |
 | `timer` | interactive types except quiz | voting timer in seconds, 10–1800, or 0/absent for none; out of range → `400`; dropped on other types (see [Voting timers](#voting-timers)) |
+| `source` | any | catalogue provenance `{item, version, index?, draw?}`: set by the server when slides are inserted or drawn from the [content catalogue](#content-catalogue), kept on save; `item` a valid id, `version` 1–10000, `index` 0–199 |
 
 `PublicSlide` omits `notes` and `hidden`, and includes `correct` only after a quiz is revealed and `correct_value` (and a slider's `tolerance`) only after a number or slider slide is revealed. It includes `video` only when `video.on_phones` is true. It adds `round`.
 
@@ -1337,7 +1471,7 @@ Unknown options, statements or fields are rejected, so deleting them requires re
 | `quiz` (`number`) | `number` | as for `number` |
 | `quiz` (`match`) | `buckets` | `{"buckets":{"sweden":"<right id>"}}` (left option id → the id of a right-hand item from `PublicSlide.right`; each right-hand item at most once) |
 
-`grade` on an answer is set by the server only (an answer sent with a `grade` has it removed). Participants see their own grade in `GET …/me` after the reveal.
+`grade` and `elapsed_ms` (milliseconds from the start of a quiz question to the answer, used for catalogue statistics) are set by the server only (an answer sent with them has them removed). Participants see their own grade in `GET …/me` after the reveal.
 | `ranking` | `order` | `{"order":["c","a","b"]}` (1..n unique IDs, best first) |
 | `scale` | `scores` | `{"scores":{"s1":4,"s2":2}}` (at least one statement, values within the scale range) |
 | `word_cloud` | `words` | `{"words":["fika","focus"]}` (≤ `max_entries`, each ≤ `max_length`; normalised to lower case; duplicates dropped) |

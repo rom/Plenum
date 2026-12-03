@@ -2,7 +2,7 @@
 // Automated accessibility check: starts a real Plenum server with the built
 // web app, drives it with Playwright (Chromium) and runs axe-core against
 // every main view — join, login, dashboard (with its dialogs), editor,
-// presenter, big screen, results, account, admin, and the participant view
+// content catalogue, presenter, big screen, results, account, admin, and the participant view
 // for every answer type. Violations of WCAG 2.0/2.1 A and AA rules with
 // impact "serious" or "critical" fail the run; "moderate" and "minor" ones
 // are reported as warnings.
@@ -257,6 +257,13 @@ async function main() {
       const pres = await api(op, srv.url, 'POST', '/api/v1/presentations/import', deck(media.url, clip.url));
       // An organisation template, so the gallery tab has content.
       await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/publish`, { category: 'survey', description: 'Checked by the accessibility run' });
+      // Content catalogue: an approved organisation question, one in
+      // review and a personal quiz set, so lists, review and stats render.
+      const slideId = (title) => pres.slides.find((s) => s.title === title).id;
+      const approved = await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/catalogue`, { slide_ids: [slideId('What is 2 + 2?')], scope: 'org', tags: ['maths'], difficulty: 1, topic: 'Arithmetic', submit: true });
+      await api(op, srv.url, 'POST', `/api/v1/catalogue/${approved.id}/status`, { action: 'approve' });
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/catalogue`, { slide_ids: [slideId('The sun is a star.')], scope: 'org', tags: ['space'], submit: true });
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/catalogue`, { kind: 'quiz', title: 'Mixed quiz', slide_ids: [slideId('Capital of Norway?'), slideId('Order the numbers')] });
 
       await page.goto(srv.url + '/dashboard');
       await page.waitForSelector('.pcard');
@@ -304,6 +311,52 @@ async function main() {
       await page.waitForSelector('dialog[open]');
       await check(page, 'editor: publish as template dialog');
       await page.keyboard.press('Escape');
+      await page.waitForSelector('dialog[open]', { state: 'detached' }).catch(() => {});
+
+      // Content catalogue in the editor: insert panel (with a preview) and
+      // the save dialog.
+      await page.getByRole('button', { name: 'From catalogue' }).click();
+      await page.waitForSelector('dialog[open] .results .item');
+      await check(page, 'editor: catalogue panel');
+      await page.locator('dialog[open] .results .item .open').first().click();
+      await page.waitForSelector('dialog[open] .preview');
+      await page.locator('dialog[open] .results .item input[type=checkbox]').first().check();
+      await check(page, 'editor: catalogue panel with preview and selection');
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('dialog[open]', { state: 'detached' }).catch(() => {});
+      await page.getByRole('button', { name: 'Save to catalogue' }).click();
+      await page.waitForSelector('dialog[open] #cat-save-form');
+      await check(page, 'editor: save to catalogue dialog');
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('dialog[open]', { state: 'detached' }).catch(() => {});
+      await page.getByRole('tab', { name: 'Settings' }).click();
+      await page.waitForSelector('fieldset.draw');
+      await check(page, 'editor: settings with random questions');
+      await page.getByRole('tab', { name: 'Content' }).click();
+
+      // The catalogue page: list, details with review and statistics,
+      // the import dialog.
+      await page.goto(srv.url + '/catalogue');
+      await page.waitForSelector('.results .item');
+      await check(page, 'catalogue', { settle: 600 });
+      await page.locator('.results .item .open', { hasText: 'The sun is a star.' }).click();
+      await page.waitForSelector('.review textarea');
+      await check(page, 'catalogue: item in review');
+      await page.locator('.results .item .open', { hasText: 'What is 2 + 2?' }).click();
+      await page.getByRole('button', { name: 'Show statistics' }).click();
+      await page.waitForSelector('.stats dl');
+      await check(page, 'catalogue: details and statistics');
+      await page.getByRole('button', { name: 'Edit details' }).click();
+      await page.waitForSelector('dialog[open] #cat-edit-form');
+      await check(page, 'catalogue: edit details dialog');
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('dialog[open]', { state: 'detached' }).catch(() => {});
+      await page.locator('.head').getByRole('button', { name: 'Import' }).click();
+      await page.waitForSelector('dialog[open] #cat-import-form');
+      await check(page, 'catalogue: import dialog');
+      await page.keyboard.press('Escape');
+      await page.goto(srv.url + '/edit/' + pres.id);
+      await page.waitForSelector('main');
 
       await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'start' });
       await page.goto(srv.url + '/present/' + pres.id);
@@ -472,6 +525,49 @@ async function main() {
       }
       await check(page, 'presenter (last slide)');
 
+      // "Ask follow-up": the dialog, its validation errors, open text, and
+      // an insert (without activation, so the current slide stays).
+      await page.locator('main button', { hasText: 'Ask follow-up' }).click();
+      await page.waitForSelector('dialog[open] form.fu');
+      await check(page, 'presenter: ask follow-up dialog');
+      const suggestBtn = page.locator('dialog[open] button', { hasText: 'Suggest' });
+      if (await suggestBtn.count()) {
+        await suggestBtn.click();
+        await page.waitForSelector('dialog[open] .sug .note', { timeout: 15000 });
+        await check(page, 'presenter: ask follow-up dialog (suggestions)');
+        const useBtn = page.locator('dialog[open] .sug .list button').first();
+        if (await useBtn.count()) {
+          await useBtn.click();
+          await check(page, 'presenter: ask follow-up dialog (suggestion used)');
+          await page.locator('dialog[open] input[type=text]').first().fill('');
+        }
+      }
+      await page.locator('dialog[open] button[type=submit]').click();
+      await page.waitForSelector('dialog[open] [aria-invalid=true]');
+      await check(page, 'presenter: ask follow-up dialog (errors)');
+      await page.locator('dialog[open] input[type=radio][value=open_text]').check();
+      await check(page, 'presenter: ask follow-up dialog (open text)');
+      await page.locator('dialog[open] input[type=radio][value=multiple_choice]').check();
+      await page.locator('dialog[open] input[type=text]').first().fill('Which session did you like most?');
+      await page.locator('dialog[open] ol input[type=text]').nth(0).fill('Morning');
+      await page.locator('dialog[open] ol input[type=text]').nth(1).fill('Afternoon');
+      await page.locator('dialog[open] label', { hasText: 'Show it now' }).locator('input').uncheck();
+      await page.locator('dialog[open] button[type=submit]').click();
+      await page.waitForSelector('dialog[open]', { state: 'detached' });
+      await check(page, 'presenter: follow-up inserted', { settle: 600 });
+
+      // The phone remote, and its follow-up dialog.
+      const rl = await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/remote`, {});
+      const remote = await op.newPage();
+      await remote.setViewportSize({ width: 412, height: 915 });
+      await remote.goto(rl.url);
+      await remote.waitForSelector('.rhead');
+      await check(remote, 'phone remote', { settle: 600 });
+      await remote.locator('button', { hasText: 'Ask follow-up' }).click();
+      await remote.waitForSelector('dialog[open] form.fu');
+      await check(remote, 'phone remote: ask follow-up dialog');
+      await remote.close();
+
       // Q&A moderation: a label, an assignment, a public answer and a private
       // note, then the moderator view, its tabs and the speaker view.
       const qa = `/api/v1/presentations/${pres.id}/qa`;
@@ -535,16 +631,61 @@ async function main() {
       await check(offPhone, 'participant: Q&A outside the session, answered', { settle: 800 });
       await offCtx.close();
       await api(op, srv.url, 'DELETE', `/api/v1/presentations/${hours.id}`);
+      // "Break down by…" needs enough participants per group: twelve more
+      // join over the API and answer the day and coffee questions.
+      // Re-read the deck: the follow-up checks above inserted a slide, so
+      // the positions in `created` are stale.
+      const current = await api(op, srv.url, 'GET', `/api/v1/presentations/${pres.id}`);
+      const dayIdx = current.slides.findIndex((x) => x.type === 'multiple_choice' && !x.multi_select);
+      const coffeeIdx = current.slides.findIndex((x) => x.type === 'yes_no');
+      const crowd = [];
+      for (let i = 0; i < 12; i++) {
+        const j = await fetch(srv.url + '/api/v1/join', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: created.code }) }).then((r) => r.json());
+        crowd.push(j.token);
+      }
+      for (const [idx, answer] of [
+        [dayIdx, (i) => ({ choices: [i % 2 ? 'o0' : 'o1'] })],
+        [coffeeIdx, (i) => ({ choices: [i % 3 ? 'yes' : 'no'] })],
+      ]) {
+        await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'goto', index: idx });
+        for (let i = 0; i < crowd.length; i++) {
+          await fetch(`${srv.url}/api/v1/live/${created.code}/respond`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Participant': crowd[i] },
+            body: JSON.stringify({ slide_id: current.slides[idx].id, answer: answer(i) }),
+          });
+        }
+      }
+      // The compact breakdown in the presenter console, then on the big screen.
+      const coffeeLabel = `${coffeeIdx + 1}. ${current.slides[coffeeIdx].title}`;
+      await page.goto(srv.url + '/present/' + pres.id);
+      await page.waitForSelector('.bd.compact select');
+      await page.locator('.bd.compact select').nth(1).selectOption({ label: coffeeLabel });
+      await page.waitForSelector('.bd.compact table');
+      await check(page, 'presenter: breakdown', { settle: 600 });
+      await page.locator('.bd.compact').getByRole('button', { name: 'Show on big screen' }).click();
+      await screen.waitForSelector('.overlay table', { timeout: 10000 });
+      await check(screen, 'screen: breakdown overlay', { settle: 600 });
+      await check(page, 'presenter: breakdown on big screen', { settle: 400 });
+      await page.locator('.bd.compact').getByRole('button', { name: 'Hide from big screen' }).click();
 
       await page.goto(srv.url + '/results/' + pres.id);
       await page.waitForSelector('main');
+      await page.waitForSelector('.bd select');
+      await page.locator('.bd select').nth(1).selectOption({ label: coffeeLabel });
+      await page.waitForSelector('.bd figure svg');
       await check(page, 'results', { settle: 1000 });
+      await page.locator('.bd').getByRole('radio', { name: 'Column %' }).check();
+      await page.locator('.rb').getByRole('checkbox', { name: 'Breakdowns' }).check();
+      await page.waitForSelector('.rb .pairs select');
+      await check(page, 'results: breakdown (column %) and report builder', { settle: 400 });
       await page.getByRole('button', { name: /Summarise answers/ }).click();
       await page.getByRole('button', { name: /Suggest follow-up questions/ }).click();
       await page.waitForSelector('.ai .result');
       await check(page, 'results (AI panel, fallback)', { settle: 1500 });
       await page.goto(srv.url + '/analytics/' + pres.id);
       await page.waitForSelector('#h-sessions');
+      await page.waitForSelector('.si table');
       await check(page, 'analytics', { settle: 1000 });
       await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/sessions`, { label: 'Second run', cohort: 'Spring' });
       await page.goto(srv.url + '/analytics/' + pres.id);
@@ -562,6 +703,9 @@ async function main() {
       await page.getByRole('tab', { name: 'Integrations' }).click();
       await page.waitForSelector('[role=tabpanel] table');
       await check(page, 'admin: integrations', { settle: 400 });
+      await page.getByRole('tab', { name: 'Usage' }).click();
+      await page.waitForSelector('[role=tabpanel] table');
+      await check(page, 'admin: usage', { settle: 400 });
       // Units (ARIA tree), groups, and the participant sign-in page of an
       // exam-mode presentation (no IdP here, so its "unavailable" variant).
       const district = await api(op, srv.url, 'POST', '/api/v1/admin/units', { name: 'District' });

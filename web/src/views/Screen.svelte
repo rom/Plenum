@@ -3,11 +3,13 @@
   import { shortcutFor } from '../lib/keys';
   import { scaleStyle, screenSettings, stepScale } from '../lib/projector';
   import { app } from '../state/app.svelte';
-  import { t } from '../state/i18n.svelte';
+  import { lang, t } from '../state/i18n.svelte';
   import { presenterLive } from '../state/presenter.svelte';
   import SlideStage from '../components/SlideStage.svelte';
   import QAList from '../components/QAList.svelte';
   import Icon from '../components/Icon.svelte';
+  import BreakdownBoard from '../components/BreakdownBoard.svelte';
+  import type { Breakdown } from '../lib/breakdown';
 
   // The audience screen: what the projector shows. It follows the presenter
   // stream but only reveals results when the presenter has made them visible.
@@ -81,6 +83,10 @@
       <h1>{t('screen.qaTitle')}</h1>
       <QAList questions={f.questions.filter((q) => q.status === 'visible' || q.status === 'answered')} size="lg" max={10} />
     </div>
+  {:else if f.overlay?.kind === 'breakdown'}
+    <div class="stage overlay" data-theme={f.settings.theme} data-font={f.settings.font}>
+      <BreakdownBoard bd={f.overlay.data as Breakdown} lang={f.settings.language || lang()} />
+    </div>
   {:else}
     <SlideStage
       slide={f.slide}
@@ -111,5 +117,6 @@
   .fs { position: fixed; left: 1rem; bottom: 1rem; opacity: 0.0; transition: opacity 0.3s; z-index: 50; }
   .screen-root:not(.idle) .fs, .fs:focus-visible { opacity: 0.85; }
   .qa-wall { height: 100%; padding: 4vh 5vw; display: grid; align-content: start; gap: 3vh; overflow: hidden; background: var(--bg-gradient); }
+  .overlay { height: 100%; }
   .qa-wall h1 { font-size: clamp(1.5rem, 4vw, 5rem); margin: 0; }
 </style>
