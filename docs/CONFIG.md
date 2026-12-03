@@ -93,6 +93,8 @@ This works well with systemd `LoadCredential=`, Docker/Kubernetes secrets and Va
 | `max_idle_conns` | int | `5` | ≥ 0 |
 | `conn_max_lifetime` | duration | `30m` | > 0 |
 
+The schema is created and migrated automatically at startup (or with `plenum migrate`). Migrations are forward only, and a binary refuses to start against a schema newer than it knows. Back up before upgrading: see [UPGRADING.md](UPGRADING.md#database-migrations).
+
 ### DSN examples
 
 **SQLite** ([modernc.org/sqlite](https://pkg.go.dev/modernc.org/sqlite), pure Go, no cgo). Plenum adds `journal_mode(WAL)`, `busy_timeout(10000)`, `foreign_keys(1)` and `synchronous(NORMAL)` pragmas unless you set them yourself. The database directory is created if it is missing.

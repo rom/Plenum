@@ -106,6 +106,8 @@ Create a presentation (it starts with a question ready to edit) and click **Pres
 | [USAGE.md](docs/USAGE.md) | Getting started, presenting, question types, export, admin, CLI |
 | [CONFIG.md](docs/CONFIG.md) | Every configuration key; sample files in [`config/`](config) |
 | [KUBERNETES.md](docs/KUBERNETES.md) | Helm chart, kustomize manifests, seccomp and AppArmor profiles for Kubernetes |
+| [UPGRADING.md](docs/UPGRADING.md) | Backups, database migrations, upgrade and rollback for systemd, Docker, Helm and cluster mode |
+| [RELEASES.md](docs/RELEASES.md) | Verifying signed releases (cosign, checksums, provenance), SBOMs, reproducible builds, versioning and support |
 | [API.md](docs/API.md) | HTTP API and realtime protocol |
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Components, data flow, persistence, scaling |
 | [ASR.md](docs/ASR.md) | Architecturally significant requirements |

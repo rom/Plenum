@@ -558,6 +558,21 @@ The dependency set is deliberately small and well known:
 
 There are no web frameworks, ORMs or Excel libraries; Plenum includes its own XLSX writer and metrics registry. Run `govulncheck ./...` in CI and when updating dependencies. Frontend dependencies are pinned in `web/package-lock.json` and audited with `npm audit`.
 
+## Supply chain
+
+How a release gets from source to a running server, and what an operator can check (details and commands in [RELEASES.md](RELEASES.md)):
+
+* **Source:** release tags `v*` should be restricted to maintainers with a tag ruleset, and are cut from commits that passed CI. The release workflow builds from the tagged commit, and the signing certificate names that tag.
+* **Build:** GitHub-hosted runners, every third-party action pinned by full commit SHA, `permissions: {}` by default and the least each job needs. Only the signing job gets `id-token: write` (and `attestations: write`, `packages: write`); it never sees source code, only the built files. The build job has read-only access.
+* **Reproducible binaries:** `CGO_ENABLED=0`, `-trimpath`, `-buildvcs`, an empty build ID and the commit time as build date. Each release rebuilds everything in a second directory with an empty cache and fails on any difference; CI checks linux/amd64 on every push (`scripts/repro-check.sh`). Anyone can rebuild a tag with `scripts/release-build.sh` and compare the hashes.
+* **Signatures without long-lived keys:** `SHA256SUMS` (covering the binaries and SBOMs) and the container image are signed with Sigstore cosign keyless. The certificate is bound to `https://github.com/rom/Plenum/.github/workflows/release.yml@refs/tags/v…` and the issuer `https://token.actions.githubusercontent.com`, and the signature is recorded in the Rekor transparency log. There is no signing key to steal or rotate.
+* **Provenance and SBOMs:** SLSA build provenance for every binary, SBOM and the image (`actions/attest-build-provenance`), SPDX SBOM attestations, and SPDX and CycloneDX SBOMs for the Go binary and the npm web build. The image contains the exact release binary, so its hash matches `SHA256SUMS`.
+* **Runtime identification:** `plenum version` and the `plenum_build_info` metric report the version and source commit of every running node.
+* **Dependencies:** `govulncheck` and `npm audit` in CI (see [Dependencies](#dependencies)); the SBOMs let operators re-scan a deployed release when new advisories appear (`grype`, `osv-scanner`, `govulncheck -mode binary`).
+* **Upgrades:** the database schema is versioned, migrations are forward only and serialised across nodes, and a binary refuses to run against a schema newer than it knows, so a mistaken downgrade cannot corrupt data (see [UPGRADING.md](UPGRADING.md)).
+
+Known gaps: the distroless base image is referenced by tag, not digest, and the web bundle is taken from the committed `web/dist` rather than rebuilt and compared in the release job (CI builds it on every push).
+
 ## Reporting vulnerabilities
 
 See [SECURITY.md](../SECURITY.md) in the repository root.

@@ -73,12 +73,17 @@ See [MVP.md](MVP.md).
 * ~~Vertical words in word and tag clouds~~ **Done:** a per-slide word direction (horizontal, mixed, vertical) on the screen and in PDF and PowerPoint reports, with rotated-box collision detection and the same words vertical everywhere.
 * Still open: a pin-on-image quiz (a correct area on the image).
 
+## v0.7
+
+* ~~Signed releases, SBOMs, verifiable binaries, and upgrade and rollback procedures.~~ **Done:** reproducible static binaries for five platforms, cosign-signed checksums and image, SLSA provenance and SBOM attestations, SPDX and CycloneDX SBOMs ([RELEASES.md](RELEASES.md)); an upgrade and rollback guide for systemd, Docker, Helm and cluster mode, with migrations serialised across nodes ([UPGRADING.md](UPGRADING.md)).
+
 ## v1.0 — Platform
 
 * **Multi-tenancy:** tenant isolation, a **custom domain per tenant** with automatic TLS, and branding per tenant.
 * A public API with personal access tokens and webhooks (results ready, session ended).
 * Plugin system for custom question types (sandboxed web components).
-* Long-term support releases, SBOM, reproducible builds and signed releases (Sigstore).
+* ~~SBOM, reproducible builds and signed releases (Sigstore).~~ **Done in v0.7:** the release workflow builds reproducible static binaries, publishes SPDX and CycloneDX SBOMs, signs the checksums and the image with cosign keyless, and attaches SLSA provenance; see [RELEASES.md](RELEASES.md).
+* Long-term support releases. The policy is drafted as a proposal in [RELEASES.md](RELEASES.md#support-and-lts-policy-proposal); to be adopted with 1.0.
 
 ## Continuous
 

@@ -157,8 +157,18 @@ Work towards v0.2. Items are added here as each pull request is merged.
   - group commit with a bounded wait (`live.commit_delay`, default 10 ms; `live.commit_timeout`, default 5 s, then `202` and the phone asks again); a failed write answers `503 not_saved`
   - `live.durability: durable|fast` (default `durable`); exam mode and the new per-presentation setting `durable_answers` (binding votes) always use `durable`. The mode is shown in the admin overview, `/api/v1/info` and `/metrics` (`plenum_answer_durability_mode`, `plenum_answer_commit_wait_seconds`, `plenum_answer_receipts_total`)
   - crash tests kill a real server process with SIGKILL around the commit, on SQLite and PostgreSQL
+- **Signed, reproducible releases** (v0.7): a release workflow for `v*` tags ([RELEASES.md](RELEASES.md)):
+  - static binaries for Linux, macOS (amd64, arm64) and Windows (amd64), rebuilt in a second directory on every release to prove they are byte-identical; `make repro-check` and a CI job do the same for linux/amd64
+  - `SHA256SUMS` signed with Sigstore cosign (keyless, GitHub OIDC), SLSA build provenance and SBOM attestations
+  - SBOMs in SPDX and CycloneDX JSON for the Go binary and the npm web build, plus an SPDX SBOM of the image
+  - a signed multi-arch image `ghcr.io/rom/plenum` that contains the release binary itself (`deploy/docker/Dockerfile.release`)
+  - verification steps, the versioning and deprecation policy and a proposed support/LTS policy in [RELEASES.md](RELEASES.md)
+- **Upgrade and rollback guide** (v0.7): [UPGRADING.md](UPGRADING.md) covers backups (SQLite online and offline, `pg_dump`, `mysqldump`), how migrations behave, upgrades for systemd, Docker, Helm and cluster mode (mixed versions during a rolling upgrade), rollback and post-upgrade checks.
+- **`plenum version`** (v0.7) also prints the source commit, the build date (the commit time, `SOURCE_DATE_EPOCH`) and the Go toolchain; `-json` for scripts. The first line is unchanged.
+- **`plenum_build_info`** metric (v0.7) with `version`, `commit` and `goversion` labels, to see the versions of all nodes during a rolling upgrade.
 
 ### Changed
+- **Builds** (v0.7): `make build`, the Dockerfile and the release builds clear the Go build ID and stamp the commit and its time, so a build no longer depends on when or where it ran. The Dockerfile takes `COMMIT` and `SOURCE_DATE_EPOCH` build arguments (`make docker` passes them).
 - **Framing** (v0.3): `server.frame_ancestors` now defaults to `'none'`. Only embed and integration pages can be framed, by `'self'` and the hosts in `integrations.frame_ancestors`. If you frame the whole app elsewhere, set `server.frame_ancestors` explicitly.
 - **Go version** (#4): Go 1.26.11 is now required. It fixes standard-library vulnerabilities in `net/http` and `crypto/x509` that the code reaches (GO-2026-6859, GO-2026-6809, GO-2026-6617 and others).
 - **Dependencies** (#7): `github.com/go-jose/go-jose/v4` updated (Dependabot).
@@ -167,6 +177,8 @@ Work towards v0.2. Items are added here as each pull request is merged.
 ### Fixed
 - **CI checkout** (#3, #6): repository checkout works with SHA-256 object IDs, and jobs that start after a PR is merged no longer fail at checkout.
 - **Lost answers after a crash** (v0.7): before, a crash could lose up to about 0.5 s of answers that phones had already shown as registered. After a restart, a session whose saved state is older than its stored answers now adopts the newer round instead of hiding them.
+- **Concurrent migrations** (v0.7): cluster nodes that start together against a PostgreSQL or MySQL/MariaDB database that needs migrating no longer fail with duplicate-object errors and restart. Migrations now run under a database lock (`pg_advisory_lock`, `GET_LOCK`), so one node applies them and the others wait.
+- **Newer schema** (v0.7): starting an older binary against a database migrated by a newer release still fails, now with an error that names both schema versions and the way out (run the newer release or restore the backup).
 
 ### Security
 - **Join-code enumeration** (#3): unknown join codes on any audience endpoint now spend a per-IP miss budget (`rate_limit.code_misses_per_minute_per_ip`, default 30). Before this, all codes could be swept without throttling.

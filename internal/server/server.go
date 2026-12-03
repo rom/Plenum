@@ -22,6 +22,7 @@ import (
 
 	"github.com/rom/plenum/internal/ai"
 	"github.com/rom/plenum/internal/auth"
+	"github.com/rom/plenum/internal/buildinfo"
 	"github.com/rom/plenum/internal/collab"
 	"github.com/rom/plenum/internal/config"
 	"github.com/rom/plenum/internal/harden"
@@ -411,6 +412,11 @@ func (s *Server) registerCollectors() {
 		emit("plenum_uptime_seconds", "Process uptime.", "gauge", time.Since(s.started).Seconds())
 		emit("plenum_streams_open", "Open SSE and WebSocket connections on this node (all kinds, relayed ones included).", "gauge", float64(s.streams.Load()))
 		emit("plenum_goroutines", "Goroutines.", "gauge", float64(runtime.NumGoroutine()))
+		// One series per node: during a rolling upgrade
+		// count by (version) (plenum_build_info) shows the mix of versions.
+		bi := buildinfo.Get(s.version)
+		emit("plenum_build_info", "Version, source commit and Go toolchain of the running binary.", "gauge", 1,
+			"version", bi.Version, "commit", bi.Commit, "goversion", bi.GoVersion)
 		if s.live.Clustered() {
 			cs := s.live.ClusterStats()
 			emit("plenum_cluster_leases", "Session leases held by this node.", "gauge", float64(cs.Leases))

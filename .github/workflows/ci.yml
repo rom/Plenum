@@ -325,6 +325,39 @@ jobs:
           CGO_ENABLED=0 go build -o "$RUNNER_TEMP/plenum" ./cmd/plenum
           PLENUM="$RUNNER_TEMP/plenum" scripts/k8s-validate.sh
 
+  reproducible:
+    name: Reproducible build (linux/amd64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # This repository uses SHA-256 object IDs. actions/checkout initialises a
+      # SHA-1 repository and then fails to fetch ("couldn't find remote ref"),
+      # so clone with plain git, which detects the object format.
+      - name: Checkout (SHA-256 repository)
+        shell: bash
+        working-directory: .
+        env:
+          TOKEN: ${{ github.token }}
+          REF: ${{ github.ref }}
+          SHA: ${{ github.sha }}
+        run: |
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')"
+          git -c http.extraheader="$auth" clone --quiet --no-checkout --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" .
+          if ! git -c http.extraheader="$auth" fetch --quiet --depth 1 origin "$SHA" 2>/dev/null; then
+            git -c http.extraheader="$auth" fetch --quiet --depth 1 origin "$REF"
+          fi
+          git checkout --quiet --detach FETCH_HEAD
+          git log -1 --format='checked out %H (%s)'
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      # Builds the release binary twice (separate clones, Go caches, umasks
+      # and times) with the release flags and compares the hashes. The
+      # release workflow does the same for every platform.
+      - name: Build twice and compare (scripts/repro-check.sh)
+        run: scripts/repro-check.sh
+
   security:
     name: govulncheck
     runs-on: ubuntu-latest

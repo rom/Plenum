@@ -12,12 +12,18 @@ RUN npm run build
 
 FROM golang:${GO_VERSION}-alpine AS build
 ARG VERSION=dev
+# Source commit and its time (SOURCE_DATE_EPOCH), shown by "plenum version".
+# .git is not in the build context, so they are passed in (Makefile, CI).
+ARG COMMIT=
+ARG SOURCE_DATE_EPOCH=
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 COPY --from=web /src/web/dist ./web/dist
-RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /out/plenum ./cmd/plenum \
+RUN CGO_ENABLED=0 go build -trimpath -buildvcs=false \
+      -ldflags "-s -w -buildid= -X main.version=${VERSION} -X github.com/rom/plenum/internal/buildinfo.Commit=${COMMIT} -X github.com/rom/plenum/internal/buildinfo.Date=${SOURCE_DATE_EPOCH}" \
+      -o /out/plenum ./cmd/plenum \
  && mkdir -p /out/data
 
 # Distroless static: CA certificates and tzdata, no shell, nonroot (65532).

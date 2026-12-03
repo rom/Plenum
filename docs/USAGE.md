@@ -1174,12 +1174,14 @@ plenum config check [LISTEN FLAGS]     validate the configuration and exit
 plenum config print [LISTEN FLAGS]     print the effective configuration (secrets redacted)
 plenum healthcheck [-url URL] [-address HOST] [-port N]
                                        exit 0 if /healthz answers (for container health checks)
-plenum version
+plenum version [-json]                 version, source commit, build date and Go toolchain
 ```
 
 * **`user add`:** reads the password from `-password-file`, or from the `PLENUM_PASSWORD` environment variable. If neither is given, it generates a password and prints it once.
 * **`-config`:** every command except `audit`, `healthcheck` and `version` accepts `-config`, and otherwise uses `$PLENUM_CONFIG` or `./plenum.yaml`.
 * **`audit verify`:** prints the number of entries, the sequence range and whether the signature is valid, or the first broken link (exit status 1). Without `-pubkey`, the key in the manifest is used and the output says the key is not pinned. It also accepts a bare `audit.jsonl` (chain only). `audit keygen` refuses to overwrite an existing file.
+* **`version`:** the first line is `plenum <version>`; then the source commit (with `(modified)` for a build from a dirty tree), the build date (the commit time) and the Go version and platform. Compare the commit with the release tag after an upgrade; see [RELEASES.md](RELEASES.md#verify-a-download) and [UPGRADING.md](UPGRADING.md).
+* **`migrate`:** applies pending migrations and prints the schema version. A binary refuses to run against a schema newer than it knows (after a downgrade); see [UPGRADING.md](UPGRADING.md#database-migrations).
 * **`healthcheck`:** the `-url` default is `http://127.0.0.1:8080/healthz`. `-address` and `-port` replace the host and port in that URL, e.g. `plenum healthcheck -port 9000`.
 
 ### Listen address and port
