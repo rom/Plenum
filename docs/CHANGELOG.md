@@ -137,14 +137,22 @@ Work towards v0.2. Items are added here as each pull request is merged.
   - Ingress with SSE/WebSocket-friendly ingress-nginx settings, NetworkPolicy, PodDisruptionBudget, HorizontalPodAutoscaler, ServiceMonitor, `helm test`
   - non-root, read-only root filesystem, no capabilities, `Localhost` seccomp and AppArmor profiles (or `RuntimeDefault`)
 - **Kubernetes manifests** (v0.6) in `deploy/kubernetes`: a kustomize base and a three-replica PostgreSQL + Redis overlay, a seccomp allow-list generated from the systemd unit's `SystemCallFilter` and the sandbox deny-list, a container AppArmor profile, and a DaemonSet or security-profiles-operator objects to install them on nodes. CI lints and renders them and validates them with `kubeconform -strict`. See [KUBERNETES.md](KUBERNETES.md).
+- **Durable answer receipts** (v0.7): "your answer is saved" now means the answer is in the database.
+  - the phone keeps an answer until the server confirms the commit; it shows *waiting for connection*, *sent* and *saved*, announced to screen readers in all five languages; only *saved* has the green tick
+  - each answer is stored with its idempotency key in one transaction (new table `answer_keys`, migration for SQLite, PostgreSQL and MySQL/MariaDB), so resends after a crash are counted once
+  - group commit with a bounded wait (`live.commit_delay`, default 10 ms; `live.commit_timeout`, default 5 s, then `202` and the phone asks again); a failed write answers `503 not_saved`
+  - `live.durability: durable|fast` (default `durable`); exam mode and the new per-presentation setting `durable_answers` (binding votes) always use `durable`. The mode is shown in the admin overview, `/api/v1/info` and `/metrics` (`plenum_answer_durability_mode`, `plenum_answer_commit_wait_seconds`, `plenum_answer_receipts_total`)
+  - crash tests kill a real server process with SIGKILL around the commit, on SQLite and PostgreSQL
 
 ### Changed
 - **Framing** (v0.3): `server.frame_ancestors` now defaults to `'none'`. Only embed and integration pages can be framed, by `'self'` and the hosts in `integrations.frame_ancestors`. If you frame the whole app elsewhere, set `server.frame_ancestors` explicitly.
 - **Go version** (#4): Go 1.26.11 is now required. It fixes standard-library vulnerabilities in `net/http` and `crypto/x509` that the code reaches (GO-2026-6859, GO-2026-6809, GO-2026-6617 and others).
 - **Dependencies** (#7): `github.com/go-jose/go-jose/v4` updated (Dependabot).
+- **Answer latency** (v0.7): with the default `live.durability: durable`, answer requests wait for the database commit, about 10–15 ms more per answer in the load test. Set `live.durability: fast` for the old behaviour, which now says *sent*, not *saved*. SQLite runs with `synchronous=FULL` in durable mode.
 
 ### Fixed
 - **CI checkout** (#3, #6): repository checkout works with SHA-256 object IDs, and jobs that start after a PR is merged no longer fail at checkout.
+- **Lost answers after a crash** (v0.7): before, a crash could lose up to about 0.5 s of answers that phones had already shown as registered. After a restart, a session whose saved state is older than its stored answers now adopts the newer round instead of hiding them.
 
 ### Security
 - **Join-code enumeration** (#3): unknown join codes on any audience endpoint now spend a per-IP miss budget (`rate_limit.code_misses_per_minute_per_ip`, default 30). Before this, all codes could be swept without throttling.

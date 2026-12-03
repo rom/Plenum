@@ -250,4 +250,6 @@ var migrations = [][]string{
 	complianceMigration,
 	// Cluster mode: one lease per running presentation (see leases.go).
 	leasesMigration,
+	// Durable answer receipts: idempotency keys of stored answers.
+	answerKeysMigration,
 }

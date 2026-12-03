@@ -277,6 +277,51 @@ describe('Outbox', () => {
     expect(sent[2].attempts).toBe(3);
   });
 
+  it('keeps an accepted but unsaved answer first in line and asks again until it is saved', async () => {
+    const accepted: string[] = [];
+    const pending = { durability: 'durable', saved: false };
+    const { o, sent, acked, timers } = makeOutbox({
+      responses: [pending, pending, { durability: 'durable', saved: true }, {}],
+      settled: (_a, r) => (r as { saved?: boolean }).saved !== false,
+      onAccept: (a) => accepted.push(a.id),
+    });
+    const a = o.enqueue('respond', '/respond', { v: 1 }, { slot: 'respond:s1' })!;
+    const b = o.enqueue('respond', '/respond', { w: 'x' })!;
+    await settle(o);
+    // Accepted, not saved: still queued (marked), nothing after it sent yet.
+    expect(sent.map((s) => s.id)).toEqual([a.id]);
+    expect(o.items[0].accepted).toBe(true);
+    expect(o.accepted.map((x) => x.id)).toEqual([a.id]);
+    expect(accepted).toEqual([a.id]);
+    expect(acked).toEqual([]);
+    expect(timers.delays()).toEqual([500]); // confirm backoff: 1000 * 0.5
+    // A newer answer in the same slot does not replace an accepted one.
+    const c = o.enqueue('respond', '/respond', { v: 2 }, { slot: 'respond:s1' })!;
+    await settle(o); // the enqueue flushes: asks again, still not saved
+    expect(o.items.map((x) => x.id)).toEqual([a.id, b.id, c.id]);
+    expect(accepted).toEqual([a.id]); // announced once
+    expect(timers.delays()).toEqual([1000]); // 2000 * 0.5
+    timers.runAll();
+    await settle(o);
+    expect(acked).toEqual([a.id, b.id, c.id]);
+    expect(sent.map((s) => s.id)).toEqual([a.id, a.id, a.id, b.id, c.id]);
+    expect(o.size).toBe(0);
+  });
+
+  it('remembers accepted answers across a reload', async () => {
+    const kv = mapKV();
+    const store = new KVQueueStore(kv);
+    const timers = manualTimers();
+    const o = new Outbox({ store, key: 'k', newId: ids, timers, rand: () => 0.5, send: async () => ({ saved: false }), settled: () => false });
+    o.enqueue('respond', '/respond', { v: 1 });
+    await settle(o);
+    o.stop();
+    const o2 = new Outbox({ store, key: 'k', send: async () => ({}) });
+    await o2.load();
+    expect(o2.items[0].accepted).toBe(true);
+    expect(sanitize([{ ...o2.items[0], accepted: 'yes' }])[0].accepted).toBeUndefined();
+  });
+
   it('respects Retry-After on 429', async () => {
     const { o, timers, sent } = makeOutbox({ responses: [err(429, 'rate_limited', 7000)] });
     o.enqueue('respond', '/respond', {});

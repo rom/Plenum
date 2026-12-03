@@ -367,6 +367,27 @@ async function main() {
           await check(screen, `screen: ${s.type}`);
         }
       }
+      // Answer receipt states on the phone: waiting (offline) and sent
+      // (accepted, not yet saved); "saved" is checked above.
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'goto', index: created.slides.findIndex((x) => x.type === 'multiple_choice' && !x.multi_select) });
+      await phone.waitForTimeout(700);
+      try {
+        await participant.setOffline(true);
+        const change = phone.locator('main .confirm button').first();
+        if (await change.count()) await change.click();
+        await phone.locator('main button.choice').last().click();
+        await phone.waitForSelector('[data-receipt=waiting]', { timeout: 5000 });
+        await check(phone, 'participant: answer waiting for connection (offline)', { settle: 600 });
+        await phone.route('**/respond', (route) => route.fulfill({ status: 202, contentType: 'application/json', body: JSON.stringify({ slide_id: 'x', round: 0, remaining: 0, durability: 'durable', saved: false }) }));
+        await participant.setOffline(false);
+        await phone.evaluate(() => window.dispatchEvent(new Event('online')));
+        await phone.waitForSelector('[data-receipt=sent]', { timeout: 10000 });
+        await check(phone, 'participant: answer sent, not yet saved', { settle: 600 });
+        await phone.unroute('**/respond');
+      } catch (e) {
+        console.log(`   receipt states: ${e.message.split('\n')[0]}`);
+        throw e;
+      }
       await check(page, 'presenter (last slide)');
       await participant.close();
 
@@ -390,6 +411,9 @@ async function main() {
       await page.goto(srv.url + '/admin');
       await page.waitForSelector('main');
       await check(page, 'admin', { settle: 800 });
+      await page.getByRole('tab', { name: 'Overview' }).click();
+      await page.waitForSelector('[data-testid=durability]');
+      await check(page, 'admin: overview (answer receipts)', { settle: 400 });
       await page.getByRole('tab', { name: 'Integrations' }).click();
       await page.waitForSelector('[role=tabpanel] table');
       await check(page, 'admin: integrations', { settle: 400 });

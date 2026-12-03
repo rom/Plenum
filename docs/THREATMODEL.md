@@ -181,7 +181,9 @@ flowchart LR
 | SQL injection | Every query is parameterised; table and column names are constants |
 | Credential leak | `dsn_file` and credentials; no DSN in logs or `config print` |
 | Data leak through backups | Sessions stored only as hashes, passwords as Argon2id; participant data minimised and pseudonymous; retention purge |
-| Unavailability | `/readyz` reports it; the live engine keeps serving from memory while writes queue (`busy` once the queue is full) |
+| Unavailability | `/readyz` reports it; the live engine keeps serving from memory while writes queue (`busy` once the queue is full). In durable mode answers are confirmed as saved only after the commit: a slow database gives `202` (not saved yet), a failed write `503 not_saved`, and the phone keeps the answer and resends it with the same key |
+| Repudiation of a binding vote ("the app said it was saved, but it is not counted") | Durable receipts: *saved* only after commit; the idempotency key is stored in the same transaction (`answer_keys`), so a resend is counted once; crash tests kill the server with SIGKILL around the commit. Answer keys are deleted with the presentation's results, by erase requests and by the retention purge |
+| Crash injection | The failpoints used by the crash tests (`internal/failpoint`) can only be armed from Go code; there is no config key, flag, environment variable or route for them in the product |
 
 ### Audit log and compliance
 

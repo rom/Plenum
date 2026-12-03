@@ -31,6 +31,11 @@ type Options struct {
 	MaxOpenConns    int
 	MaxIdleConns    int
 	ConnMaxLifetime time.Duration
+	// SyncFull makes SQLite sync its write-ahead log on every commit
+	// (synchronous=FULL), so a committed transaction also survives a power
+	// loss, not only a crash of the process. Durable answer receipts need
+	// it. PostgreSQL and MySQL are durable at commit by default.
+	SyncFull bool
 }
 
 // Store is a handle to the database. It is safe for concurrent use.
@@ -57,7 +62,7 @@ func driverName(driver string) (string, error) {
 
 // sqliteDSN adds pragmas for safe concurrent use if the operator did not
 // specify them.
-func sqliteDSN(dsn string) string {
+func sqliteDSN(dsn string, syncFull bool) string {
 	add := func(p string) {
 		if !strings.Contains(dsn, p[:strings.Index(p, "(")]) {
 			if strings.Contains(dsn, "?") {
@@ -70,7 +75,11 @@ func sqliteDSN(dsn string) string {
 	add("_pragma=journal_mode(WAL)")
 	add("_pragma=busy_timeout(10000)")
 	add("_pragma=foreign_keys(1)")
-	add("_pragma=synchronous(NORMAL)")
+	if syncFull {
+		add("_pragma=synchronous(FULL)")
+	} else {
+		add("_pragma=synchronous(NORMAL)")
+	}
 	return dsn
 }
 
@@ -81,7 +90,7 @@ func Open(ctx context.Context, driver, dsn string, opts Options) (*Store, error)
 		return nil, err
 	}
 	if driver == "sqlite" {
-		dsn = sqliteDSN(dsn)
+		dsn = sqliteDSN(dsn, opts.SyncFull)
 	}
 	db, err := sql.Open(name, dsn)
 	if err != nil {

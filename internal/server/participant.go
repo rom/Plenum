@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/rom/plenum/internal/failpoint"
 	"github.com/rom/plenum/internal/live"
 	"github.com/rom/plenum/internal/model"
 	"github.com/rom/plenum/internal/qrcode"
@@ -274,7 +275,7 @@ func (s *Server) handleRespond(w http.ResponseWriter, r *http.Request, sess *liv
 		s.fail(w, r, err)
 		return
 	}
-	rc, replayed, err := sess.RespondKeyed(pid, key, in.SlideID, in.Answer)
+	rc, replayed, c, err := sess.RespondDurable(pid, key, in.SlideID, in.Answer)
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -282,7 +283,44 @@ func (s *Server) handleRespond(w http.ResponseWriter, r *http.Request, sess *liv
 	if replayed {
 		w.Header().Set(replayedHeader, "true")
 	}
-	writeJSON(w, http.StatusOK, rc)
+	s.writeReceipt(w, r, rc, c)
+}
+
+// writeReceipt answers an accepted answer. In durable mode (c != nil) it
+// waits for the answer's commit, at most live.commit_timeout: 200 with
+// "saved": true once committed; 202 ("accepted, not saved yet") when the
+// time ran out, so the phone keeps the answer and asks again with the same
+// key; 503 when the write failed, so the phone retries (the retry writes
+// the answer again). In fast mode it answers 200 at once, never "saved".
+func (s *Server) writeReceipt(w http.ResponseWriter, r *http.Request, rc *live.Receipt, c *live.Commit) {
+	const receipts = "plenum_answer_receipts_total"
+	const receiptsHelp = "Answer receipts by state: saved (committed), accepted (durable mode, not committed within commit_timeout), failed (write failed), sent (fast mode)."
+	if c == nil {
+		s.metrics.Add(receipts, receiptsHelp, 1, "state", "sent")
+		writeJSON(w, http.StatusOK, rc)
+		return
+	}
+	wait := s.cfg.Live.CommitTimeout
+	if wait <= 0 {
+		wait = live.DefaultCommitTimeout
+	}
+	start := time.Now()
+	done, err := c.Wait(r.Context(), wait)
+	s.metrics.Observe("plenum_answer_commit_wait_seconds", "How long answer requests waited for their database commit (durable mode).", time.Since(start).Seconds())
+	failpoint.Hit(failpoint.ReceiptBeforeWrite)
+	switch {
+	case done && err == nil:
+		s.metrics.Add(receipts, receiptsHelp, 1, "state", "saved")
+		rc.Saved = true
+		writeJSON(w, http.StatusOK, rc)
+	case done:
+		s.metrics.Add(receipts, receiptsHelp, 1, "state", "failed")
+		w.Header().Set("Retry-After", "1")
+		writeErr(w, http.StatusServiceUnavailable, "not_saved", "your answer could not be saved yet, retrying")
+	default:
+		s.metrics.Add(receipts, receiptsHelp, 1, "state", "accepted")
+		writeJSON(w, http.StatusAccepted, rc)
+	}
 }
 
 func (s *Server) handleMine(w http.ResponseWriter, r *http.Request, sess *live.Session, pid string) {
