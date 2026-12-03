@@ -1167,6 +1167,26 @@ References (`ref`): `session:<id>`, `round:<id>:<k>` (1 ≤ k ≤ 1000) or `coho
 * **SavedReport:** `{id, name, created_by, created_at, updated_at, spec}`. Names are cleaned single lines of at most 120 characters.
 * PDF, PowerPoint and Markdown are built from the presentation's theme colours and logo; with `data_tables` every chart is followed by a table of its figures. The PDF sets `/Lang` and shows its title, but it is not a tagged PDF. XLSX and CSV contain the aggregate sheets only (no Responses or Text answers sheets with pseudonyms).
 
+### Result sharing links
+
+Read-only links to approved aggregate results for people without an account (see [USAGE.md](USAGE.md#sharing-results)). They are separate from embed links (the live big screen) and from sharing with colleagues. The permission `share_results` (in `GET …/permissions` → `actions`) is held by the owner, co-owners, editors, and accounts with `results.read.any` (analysts, admins); viewers and moderators do not have it and get `404` like any presentation they cannot reach.
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /api/v1/presentations/{id}/result-links` | share_results | `{links:[ResultLink], embed_enabled, max_expiry_days, max_leaderboard, min_group}`, newest first, including revoked and expired links for 90 days. |
+| `POST /api/v1/presentations/{id}/result-links` | share_results, CSRF | Body: **ShareInput** (≤ 8 KiB). → `201 {link: ResultLink, url, token}` with `Cache-Control: no-store`. The token is returned **only here**; the server keeps its SHA-256. At most 50 active links per presentation (`409 limit`); a frozen snapshot over 4 MiB is `413 too_large`; an unknown session is `404`. Audited (`result_share.create`, with mode, sessions and sections). |
+| `DELETE /api/v1/presentations/{id}/result-links/{sid}` | share_results, CSRF | Revokes at once and drops the snapshot. `204`; audited (`result_share.revoke`). |
+| `GET /api/v1/shared/results` | token | The recipients' document. Token in the `X-Share-Token` header (never in the query string). → **SharedResults**. The first view is audited (`result_share.first_view`, actor `result-link`); every view updates `last_viewed_at` and `view_count`. |
+| `GET /api/v1/shared/results/pdf` | token | The same document as a PDF (the report builder's PDF writer with data tables), `Content-Disposition: attachment`. |
+| `GET /s/{token}` | token | The recipients' page (the web app). Sent with `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex`, `Cache-Control: no-store`; the path is written as `/s/[redacted]` in the access log. |
+
+* **ShareInput:** `{label (1–120 chars), mode: live|frozen, expires_in_days (0 = never, ≤ 365), sessions: ["latest" and/or session ids] (1–10), questions, open_text, qa, leaderboard: hidden|top|anonymous, leaderboard_size (1–10, required unless hidden), breakdowns: [{source, target}] (≤ 10, same rules as the report builder), show_code, embed}`. At least one of `questions`, `open_text`, `qa`, a leaderboard or a breakdown is required (`400`). The leaderboard is shown only for `latest`. `embed` is ignored unless `integrations.embed.enabled`.
+* **ResultLink:** `{id, presentation_id, label, mode, spec, state: active|revoked|expired|erased, created_by, created_by_name, created_at, expires_at?, revoked_at?, revoked_by?, erased_at?, first_viewed_at?, last_viewed_at?, view_count}`.
+* **SharedResults:** `{mode, created_at, expires_at?, embed, code?, join_url?, theme, font?, primary_color?, accent_color?, doc}` where `doc` is `{title, lang?, generated_at, min_group, sections:[{session, participants, slides:[{number?, type?, kind: question|leaderboard|chart|breakdown, title, respondents?, show_count?, suppressed?, blocks:[Block]}], qa?:[{body, votes, answered?, replies?}]}]}` and a Block is a report block (`bars`, `columns`, `words`, `list`, `plot`, `table`, `stats`). The label, presentation id, creator and session ids are not included. `code` and `join_url` only with `show_code`.
+* **Errors of the token endpoints:** `404 share_invalid` (malformed or unknown token, or a token of a deleted presentation), `410 share_revoked`, `410 share_expired`, `410 share_erased` (a frozen snapshot whose results were erased), `410 share_unavailable` (the presentation is archived, or its creator is disabled, deleted or no longer has `share_results`), `429 rate_limited` (60 views a minute per address, burst 20, when rate limiting is on).
+* **Framing:** the page's `frame-ancestors` is the embed policy (`integrations.frame_ancestors`) only for links created with `embed` while embedding is enabled; otherwise the server's normal `frame-ancestors` (default `'none'`), and the page refuses to render inside a frame.
+* **Live links** are rebuilt at most every 5 seconds per link (an in-memory cache, dropped on revoke and erasure). In a cluster the token endpoints of a live link are served by the node that holds the presentation's live lease.
+
 ---
 
 ## Media

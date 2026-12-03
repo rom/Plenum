@@ -734,6 +734,105 @@ async function main() {
       await page.getByRole('button', { name: /Suggest follow-up questions/ }).click();
       await page.waitForSelector('.ai .result');
       await check(page, 'results (AI panel, fallback)', { settle: 1500 });
+      // Result sharing links: the list and the create dialog on the results
+      // page, and the recipients' page (live, frozen, revoked, expired,
+      // invalid), in all five languages.
+      const rlBase = `/api/v1/presentations/${pres.id}/result-links`;
+      const rlLive = await api(op, srv.url, 'POST', rlBase, {
+        label: 'Board summary', mode: 'live', expires_in_days: 30, sessions: ['latest'],
+        questions: true, open_text: true, qa: true, leaderboard: 'anonymous', leaderboard_size: 3, show_code: true,
+      });
+      const rlFrozen = await api(op, srv.url, 'POST', rlBase, { label: 'Frozen copy', mode: 'frozen', sessions: ['latest'], questions: true });
+      const rlGone = await api(op, srv.url, 'POST', rlBase, { label: 'Withdrawn', mode: 'live', sessions: ['latest'], questions: true });
+      await api(op, srv.url, 'DELETE', `${rlBase}/${rlGone.link.id}`);
+      for (const lng of ['en', 'sv', 'nb', 'da', 'fi']) {
+        await page.evaluate((l) => localStorage.setItem('plenum:lang', l), lng);
+        await page.goto(srv.url + '/results/' + pres.id);
+        await page.waitForSelector('.rs table');
+        await check(page, `results: result links list (${lng})`, { settle: 800 });
+        await page.locator('.rs .top .btn').click();
+        await page.waitForSelector('#rs-label');
+        await page.waitForSelector('dialog[open] fieldset input[type=checkbox]');
+        await check(page, `results: create result link dialog (${lng})`, { settle: 500 });
+        if (lng === 'en') {
+          await page.fill('#rs-label', 'From the dialog');
+          await page.locator('dialog[open] input[name=rs-lb][value=top]').check();
+          await page.locator('dialog[open] button[type=submit]').click();
+          await page.waitForSelector('#rs-url');
+          await check(page, 'results: result link created (en)', { settle: 400 });
+        }
+        await page.keyboard.press('Escape');
+        await page.waitForSelector('dialog[open]', { state: 'detached' }).catch(() => {});
+        // The recipients' page follows the presentation's language, so each
+        // language gets a small presentation of its own with answers.
+        const lp = await api(op, srv.url, 'POST', '/api/v1/presentations/import', {
+          title: `Shared results (${lng})`,
+          settings: { language: lng, qa_enabled: true },
+          slides: [
+            { type: 'multiple_choice', title: 'Which day suits you?', options: [{ id: 'o0', label: 'Monday' }, { id: 'o1', label: 'Friday' }] },
+            { type: 'word_cloud', title: 'One word about autumn' },
+            { type: 'quiz', title: 'What is 2 + 2?', options: [{ id: 'o0', label: '3' }, { id: 'o1', label: '4' }], correct: ['o1'] },
+          ],
+        });
+        await api(op, srv.url, 'POST', `/api/v1/presentations/${lp.id}/live`, { action: 'start' });
+        Object.assign(lp, await api(op, srv.url, 'GET', `/api/v1/presentations/${lp.id}`));
+        const lpCrowd = [];
+        for (let i = 0; i < 6; i++) {
+          const j = await fetch(srv.url + '/api/v1/join', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: lp.code }) }).then((r) => r.json());
+          lpCrowd.push(j.token);
+        }
+        const lpAnswers = [(i) => ({ choices: [i % 3 ? 'o0' : 'o1'] }), (i) => ({ words: [['leaves', 'rain', 'leaves'][i % 3]] }), (i) => ({ choices: [i % 2 ? 'o1' : 'o0'] })];
+        for (let idx = 0; idx < lp.slides.length; idx++) {
+          await api(op, srv.url, 'POST', `/api/v1/presentations/${lp.id}/live`, { action: 'goto', index: idx });
+          for (let i = 0; i < lpCrowd.length; i++) {
+            await fetch(`${srv.url}/api/v1/live/${lp.code}/respond`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'X-Participant': lpCrowd[i] },
+              body: JSON.stringify({ slide_id: lp.slides[idx].id, answer: lpAnswers[idx](i) }),
+            });
+          }
+        }
+        await api(op, srv.url, 'POST', `/api/v1/presentations/${lp.id}/live`, { action: 'reveal' }).catch(() => {});
+        const lpBase = `/api/v1/presentations/${lp.id}/result-links`;
+        const lpLive = await api(op, srv.url, 'POST', lpBase, { label: 'Live', mode: 'live', sessions: ['latest'], questions: true, open_text: true, qa: true, leaderboard: 'anonymous', leaderboard_size: 3, show_code: true });
+        const lpFrozen = await api(op, srv.url, 'POST', lpBase, { label: 'Frozen', mode: 'frozen', expires_in_days: 7, sessions: ['latest'], questions: true, open_text: true });
+        const rc = await browser.newContext({ ...ctxOpts, locale: lng });
+        const rp = await rc.newPage();
+        rp.on('pageerror', (e) => console.log('   page error:', e.message));
+        await rp.goto(srv.url + '/s/' + lpLive.token);
+        await rp.waitForSelector('.shared .top h1');
+        await check(rp, `recipient: shared results, live (${lng})`, { settle: 800 });
+        await rp.goto(srv.url + '/s/' + lpFrozen.token);
+        await rp.waitForSelector('.shared .top h1');
+        await check(rp, `recipient: shared results, frozen (${lng})`, { settle: 600 });
+        if (lng === 'en') {
+          // The big presentation: every question type the report renders.
+          await rp.goto(srv.url + '/s/' + rlLive.token);
+          await rp.waitForSelector('.shared .top h1');
+          await check(rp, 'recipient: shared results, all question types (en)', { settle: 800 });
+          await rp.goto(srv.url + '/s/' + rlFrozen.token);
+          await rp.waitForSelector('.shared .top h1');
+          await check(rp, 'recipient: shared results, all question types, frozen (en)', { settle: 600 });
+        }
+        await rp.goto(srv.url + '/s/' + rlGone.token);
+        await rp.waitForSelector('[data-problem=revoked]');
+        await check(rp, `recipient: revoked link (${lng})`);
+        await rp.goto(srv.url + '/s/r1_not-a-real-token');
+        await rp.waitForSelector('[data-problem=invalid]');
+        await check(rp, `recipient: invalid link (${lng})`);
+        // Expiry cannot be waited out here: the API answer is stubbed with
+        // the server's real expired-link response.
+        await rp.route('**/api/v1/shared/results', (r) =>
+          r.fulfill({ status: 410, contentType: 'application/json', body: JSON.stringify({ error: { code: 'share_expired', message: 'This link has expired.' } }) }),
+        );
+        await rp.goto(srv.url + '/s/' + rlLive.token);
+        await rp.waitForSelector('[data-problem=expired]');
+        await check(rp, `recipient: expired link (${lng})`);
+        await rc.close();
+        await api(op, srv.url, 'POST', `/api/v1/presentations/${lp.id}/live`, { action: 'stop' });
+        await api(op, srv.url, 'DELETE', `/api/v1/presentations/${lp.id}`);
+      }
+      await page.evaluate(() => localStorage.setItem('plenum:lang', 'en'));
       await page.goto(srv.url + '/analytics/' + pres.id);
       await page.waitForSelector('#h-sessions');
       await page.waitForSelector('.si table');

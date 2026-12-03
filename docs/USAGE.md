@@ -740,6 +740,37 @@ Reports contain only aggregates: no participant ids, pseudonyms, names or e-mail
 
 **Accessibility of the PDF:** the PDF declares its language and title and, with data tables on, has every chart's figures as text. It is **not a tagged PDF**, so screen readers get no structure. Use Markdown, Excel or PowerPoint when you need fully accessible output.
 
+### Sharing results
+
+**Share results** on the results page creates a read-only link to the approved, aggregate results for people **without a Plenum account**, for example a board, a parents' newsletter or the participants afterwards. It is one of three different ways to show things to others:
+
+| | Who it is for | What they see | Account needed |
+|---|---|---|---|
+| **Result link** (this section) | Anyone you send the link to | Approved aggregates you choose, read-only, with a PDF download | No |
+| **Embed link** (presenter console) | A web page or meeting app that frames the live big screen | Exactly what the big screen shows, while you present | No |
+| **Sharing with colleagues** (Share dialog) | Named colleagues and groups | The presentation itself and all its results, with a role | Yes |
+
+Who can create links: the owner, co-owners, editors, analysts and administrators (everyone who may read the results and is not only a viewer). Viewers and moderators cannot create or see result links.
+
+When you create a link you choose:
+
+* **Label:** your own name for the link, shown in the list and as nothing else to recipients.
+* **Live** or **frozen snapshot.** A live link always shows the current approved aggregates (moderation you do later is reflected within a few seconds). A frozen snapshot is taken when you create the link and never changes.
+* **Sessions:** the latest session (the live results), stored sessions, or several (up to 10); each gets its own part.
+* **What to include:** charts of the questions, open text and word clouds (approved or visible entries only), Q&A (visible and answered questions only, with their published answers, never who asked), the **quiz leaderboard** (hidden, top places with nicknames or top places anonymised, 1–10 places; latest session only) and up to 10 **breakdowns**.
+* **Expiry:** never, or after 1, 7, 30, 90 or 365 days.
+* **Show the join code** (off by default) and, when your administrator has enabled embedding, **Allow embedding in other sites** (uses the same allowed sites as embed links).
+
+The link is shown **once** after you create it (Plenum stores only a fingerprint of it), so copy it then.
+
+**What recipients never see:** individual answers, participant ids, pseudonyms or nicknames (except on a leaderboard you chose to show with nicknames), pending, hidden or merged Q&A questions, private notes, assignees, labels, pending open text, form answers and pin positions, presentation controls, editor access, other sessions, and the join code unless you allowed it. Questions answered by fewer people than the small-group limit show "Hidden: fewer than N participants answered", as in reports.
+
+**Revoking and the list:** the results page lists every link with who created it, when, its expiry, when it was last viewed, its view count and its status. **Revoke** stops a link immediately. Recipients of a revoked, expired or erased link see a short explanation instead of results; a link also stops working when the person who created it loses access to the results, is disabled or is deleted. Revoked and expired links stay in the list for 90 days and are then deleted.
+
+**Erasure and retention:** a frozen snapshot is a copy of results, so it is **erased together with them**: when you erase the results, when an approved erasure runs, and when the retention period removes the answers it was built from (a legal hold on the presentation keeps it, like the answers). An erased link shows "These results were erased". Live links always show what is left.
+
+**The recipients' page** is read-only and accessible, follows the presentation's theme and language, can be printed, and has **Download PDF** (the same report builder, restricted to the parts you chose). It is not indexed by search engines and sends no referrer. Creating, revoking and the first view of a link are recorded in the audit log.
+
 ---
 
 ## Analytics over time

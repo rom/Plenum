@@ -67,6 +67,8 @@ type limiters struct {
 	codeMiss                                     *ratelimit.Limiter // nil when disabled
 	forgot, search                               *ratelimit.Limiter // nil when disabled
 	forgotAddr                                   *ratelimit.Limiter // always on
+	// shareView limits views of result sharing links per address.
+	shareView *ratelimit.Limiter // nil when disabled
 }
 
 // Server implements http.Handler.
@@ -125,6 +127,8 @@ type Server struct {
 	// limits how often a user starts runs.
 	reh    rehearsalState
 	rehLim *ratelimit.Limiter
+	// shares caches the documents of live result links for a few seconds.
+	shares shareCache
 }
 
 // New builds a server.
@@ -170,6 +174,7 @@ func New(d Deps) *Server {
 		}
 		s.lim.forgot = s.rl.New("forgot", rl.LoginPerMinutePerIP, int(rl.LoginPerMinutePerIP/2)+2, keys)
 		s.lim.search = s.rl.New("search", 60, 30, keys)
+		s.lim.shareView = s.rl.New("share_view", 60, 20, keys)
 	}
 	if n := cfg.Rehearsal.StartsPerHour; n > 0 {
 		s.rehLim = s.rl.New("rehearsal", float64(n)/60, max(1, n/4), 10000)
@@ -264,7 +269,8 @@ func newRequestID() string {
 
 // middleware wraps every request: panic recovery, security headers,
 // request id, access log (path only, never query strings, which may carry
-// participant tokens) and metrics.
+// participant tokens; result link tokens are redacted from paths) and
+// metrics.
 func (s *Server) middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
@@ -286,7 +292,7 @@ func (s *Server) middleware(next http.Handler) http.Handler {
 		}
 		defer func() {
 			if rec := recover(); rec != nil {
-				s.log.Error("panic", "path", r.URL.Path, "panic", rec, "stack", string(debug.Stack()), "request_id", rid)
+				s.log.Error("panic", "path", redactPath(r.URL.Path), "panic", rec, "stack", string(debug.Stack()), "request_id", rid)
 				if sw.status == 0 {
 					writeErr(sw, http.StatusInternalServerError, "internal", "internal error")
 				}
@@ -301,7 +307,7 @@ func (s *Server) middleware(next http.Handler) http.Handler {
 			if sw.status >= 500 {
 				lvl = slog.LevelError
 			}
-			s.log.Log(r.Context(), lvl, "http", "method", r.Method, "path", r.URL.Path, "status", sw.status,
+			s.log.Log(r.Context(), lvl, "http", "method", r.Method, "path", redactPath(r.URL.Path), "status", sw.status,
 				"bytes", sw.bytes, "duration_ms", d.Milliseconds(), "request_id", rid)
 		}()
 		// A request forwarded by another node was limited there already.
@@ -492,6 +498,11 @@ func (s *Server) purge(ctx context.Context) {
 	s.purgeTokens(ctx)
 	s.purgeSSO(ctx)
 	s.purgeLTI(ctx)
+	if n, err := s.store.PurgeResultShares(ctx, now); err != nil {
+		s.log.Error("purging result links failed", "err", err)
+	} else if n > 0 {
+		s.log.Info("purged result links", "rows", n)
+	}
 	if d := s.cfg.Privacy.AuditRetentionDays; d > 0 {
 		if _, err := s.store.PurgeAuditBefore(ctx, now-int64(d)*day); err != nil {
 			s.log.Error("audit purge failed", "err", err)

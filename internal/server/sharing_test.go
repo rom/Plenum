@@ -190,7 +190,7 @@ func TestPermissions_Endpoint(t *testing.T) {
 		t.Fatalf("editor: %+v", got)
 	}
 	owner.do("GET", "/api/v1/presentations/"+p.ID+"/permissions", nil).json(t, &got)
-	if got.Access != "owner" || !got.Actions["share"] || !got.Actions["moderate"] || len(got.Actions) != 7 {
+	if got.Access != "owner" || !got.Actions["share"] || !got.Actions["moderate"] || !got.Actions["share_results"] || len(got.Actions) != 8 {
 		t.Fatalf("owner: %+v", got)
 	}
 	ana.do("GET", "/api/v1/presentations/"+p.ID+"/permissions", nil).json(t, &got)
