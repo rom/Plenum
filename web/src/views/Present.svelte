@@ -17,6 +17,7 @@
   import MergedWords from '../components/MergedWords.svelte';
   import Modal from '../components/Modal.svelte';
   import Icon from '../components/Icon.svelte';
+  import VideoControls from '../components/VideoControls.svelte';
 
   let props: { id: string } = $props();
   const id = untrack(() => props.id);
@@ -225,6 +226,7 @@
             revealed={st.revealed}
             quiz={f.quiz}
             timer={f.timer}
+            video={f.video}
             serverTime={f.server_time}
             code={f.code}
             {publicURL}
@@ -251,10 +253,13 @@
               {#if !st.revealed}<button class="btn" onclick={() => act('reveal')}><Icon name="sparkles" />{t('present.reveal')}</button>{/if}
               <button class="btn" onclick={() => act('restart_timer')}><Icon name="timer" />{t('present.restartTimer')}</button>
             {/if}
-            {#if slide.type === 'number' && slide.correct_value !== undefined && !st.revealed}
+            {#if (slide.type === 'number' || slide.type === 'slider') && slide.correct_value !== undefined && !st.revealed}
               <button class="btn" onclick={() => act('reveal')}><Icon name="sparkles" />{t('present.reveal')}</button>
             {/if}
             <button class="btn danger" onclick={() => confirm(t('present.resetConfirm')) && act('reset')}><Icon name="reset" />{t('present.reset')}</button>
+          {/if}
+          {#if f.video && st.active}
+            <VideoControls view={f.video} serverTime={f.server_time} {act} />
           {/if}
           {#if tm && st.active}
             <div class="timer-ctl" role="group" aria-label={t('timer.controls')}>

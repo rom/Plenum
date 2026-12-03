@@ -11,6 +11,8 @@
   import MatrixResults from './MatrixResults.svelte';
   import PinResults from './PinResults.svelte';
   import FormResults from './FormResults.svelte';
+  import ImageChoiceResults from './ImageChoiceResults.svelte';
+  import SliderResults from './SliderResults.svelte';
 
   let {
     slide,
@@ -40,6 +42,10 @@
 {#if results}
   {#if (slide.type === 'multiple_choice' || slide.type === 'quiz') && results.options}
     <ChoiceChart options={results.options} chart={slide.type === 'quiz' ? 'bars' : slide.chart || 'bars'} {size} {lang} showCorrect={slide.type === 'quiz' && revealed} />
+  {:else if slide.type === 'image_choice' && results.options}
+    <ImageChoiceResults options={results.options} chart={slide.chart === 'columns' ? 'columns' : 'bars'} {size} {lang} />
+  {:else if slide.type === 'slider' && results.number}
+    <SliderResults result={results.number} min={slide.min_value} max={slide.max_value} unit={slide.unit} step={slide.step} minLabel={slide.min_label} maxLabel={slide.max_label} {lang} {size} showCorrect={revealed} />
   {:else if slide.type === 'word_cloud'}
     <WordCloud words={results.words ?? []} {onword} maxFont={size === 'sm' ? 40 : undefined} />
   {:else if slide.type === 'scale' && results.statements}

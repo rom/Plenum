@@ -1,19 +1,24 @@
 // Editor helpers for slides.
 import type { FieldKind, FormField, Option, Slide, SlideType } from './types';
 import { chartProblems } from './datachart';
+import { mediaProblems } from './media';
 
-export const slideTypes: SlideType[] = ['multiple_choice', 'word_cloud', 'open_text', 'scale', 'ranking', 'points', 'number', 'matrix', 'pin', 'form', 'quiz', 'leaderboard', 'qa', 'content'];
+export const slideTypes: SlideType[] = [
+  'multiple_choice', 'image_choice', 'word_cloud', 'open_text', 'scale', 'ranking', 'points', 'number', 'slider', 'matrix', 'pin', 'form', 'quiz', 'leaderboard', 'qa', 'content',
+];
 
 export const fieldKinds: FieldKind[] = ['short_text', 'long_text', 'number', 'email', 'single_choice', 'multi_choice', 'checkbox', 'date', 'rating'];
 
 export const typeIcon: Record<SlideType, string> = {
   multiple_choice: 'bars',
+  image_choice: 'image',
   word_cloud: 'cloud',
   open_text: 'chat',
   scale: 'sliders',
   ranking: 'list',
   points: 'coins',
   number: 'hash',
+  slider: 'slider',
   matrix: 'grid',
   pin: 'pin',
   form: 'clipboard',
@@ -26,7 +31,7 @@ export const typeIcon: Record<SlideType, string> = {
 export function isInteractive(t: SlideType | undefined): boolean {
   return (
     t === 'multiple_choice' || t === 'word_cloud' || t === 'open_text' || t === 'scale' || t === 'ranking' || t === 'quiz' ||
-    t === 'points' || t === 'number' || t === 'matrix' || t === 'pin' || t === 'form'
+    t === 'points' || t === 'number' || t === 'matrix' || t === 'pin' || t === 'form' || t === 'image_choice' || t === 'slider'
   );
 }
 
@@ -87,6 +92,18 @@ export function newSlide(type: SlideType, t: (k: string) => string): Slide {
       return { ...base, title: t('editor.default.points'), options: opt(4), budget: 100 };
     case 'number':
       return { ...base, title: t('editor.default.number'), min_value: 0, max_value: 100, step: 1 };
+    case 'image_choice':
+      return { ...base, title: t('editor.default.imageChoice'), options: [1, 2].map(() => ({ id: localID('o'), label: '', alt: '' })), chart: 'bars' };
+    case 'slider':
+      return {
+        ...base,
+        title: t('editor.default.slider'),
+        min_value: 0,
+        max_value: 100,
+        step: 1,
+        min_label: t('editor.default.sliderMin'),
+        max_label: t('editor.default.sliderMax'),
+      };
     case 'matrix':
       return {
         ...base,
@@ -124,7 +141,9 @@ export function move<T>(list: T[], from: number, to: number): T[] {
 export function convertSlide(s: Slide, type: SlideType, t: (k: string) => string): Slide {
   const fresh = newSlide(type, t);
   const keepOptions = s.options && s.options.length > 0 && fresh.options !== undefined;
-  const out: Slide = { ...fresh, id: s.id, title: s.title || fresh.title, image: s.image, notes: s.notes };
+  const out: Slide = { ...fresh, id: s.id, title: s.title || fresh.title, image: s.image, notes: s.notes, video: s.video };
+  const numeric = (x: SlideType) => x === 'number' || x === 'slider';
+  if (numeric(s.type) && numeric(type)) Object.assign(out, { min_value: s.min_value, max_value: s.max_value, step: s.step, unit: s.unit, correct_value: s.correct_value });
   if (keepOptions) out.options = s.options!.map((o) => ({ ...o }));
   if (type === 'quiz' && out.options && out.options.length > 0) out.correct = [out.options[0].id];
   if (type === 'quiz' && out.options && out.options.length < 2) out.options.push({ id: localID('o'), label: t('editor.option') + ' 2' });
@@ -149,6 +168,7 @@ export function slideProblems(s: Slide): string[] {
     if (!(hi > lo) || !((s.step ?? 1) > 0) || (s.step ?? 1) > hi - lo) p.push('editor.problem.range');
     else if (s.correct_value !== undefined && (s.correct_value < lo || s.correct_value > hi)) p.push('editor.problem.correctValue');
   }
+  p.push(...mediaProblems(s));
   if (s.type === 'form') {
     const fields = s.fields ?? [];
     if (fields.length === 0) p.push('editor.problem.fields');
