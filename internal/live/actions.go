@@ -209,6 +209,8 @@ func (s *Session) respond(pid, slideID string, raw model.Answer, key string) (*R
 				return nil, w, ErrTimeUp
 			}
 			score = quizScore(sl, ans, elapsed)
+			// Time to answer feeds the catalogue statistics (aggregates only).
+			ans.Elapsed = max(elapsed, 1)
 			if sl.QuizKind == model.QuizGraded && score > 0 {
 				// Matches an accepted answer: graded automatically.
 				ans.Grade = &model.Grade{Status: model.GradeCorrect, Points: score, Auto: true}

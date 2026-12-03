@@ -174,15 +174,28 @@ Work towards v0.2. Items are added here as each pull request is merged.
 - **Upgrade and rollback guide** (v0.7): [UPGRADING.md](UPGRADING.md) covers backups (SQLite online and offline, `pg_dump`, `mysqldump`), how migrations behave, upgrades for systemd, Docker, Helm and cluster mode (mixed versions during a rolling upgrade), rollback and post-upgrade checks.
 - **`plenum version`** (v0.7) also prints the source commit, the build date (the commit time, `SOURCE_DATE_EPOCH`) and the Go toolchain; `-json` for scripts. The first line is unchanged.
 - **`plenum_build_info`** metric (v0.7) with `version`, `commit` and `goversion` labels, to see the versions of all nodes during a rolling upgrade.
+- **Content catalogue** (v0.7): reusable questions, slides, quiz sets and templates, see [USAGE](USAGE.md#content-catalogue):
+  - a **Catalogue** page (also from the dashboard) and an editor panel to search, preview, multi-select and insert items after the current slide; **Save to catalogue** on any slide, for a selection of quiz questions and for whole presentations
+  - full-text search over titles, options, explanations and tags with filters for kind, slide type, quiz kind, language, topic, objective, difficulty, status, scope, owner and tags, sorted by relevance, recency or use; indexed and paged the same way on SQLite, PostgreSQL and MySQL/MariaDB
+  - scopes **personal**, **unit** (unit admins publish) and **organisation** (`template.publish`), enforced on the server
+  - versions with a **draft → review → approved → retired** flow; the new grantable permission `catalogue.review` approves (administrators by default, unit admins for their units); every status change is audited; editing approved content makes a new draft version
+  - provenance on inserted slides and a one-click **update to the newer approved version** in the editor
+  - an administrator switch to allow only approved items in presentations
+  - per-question **statistics**: uses, answers, share correct, average time to answer (measured on the server), option distribution, discrimination index (top vs bottom 27 %) and flags (too easy, too hard, possibly ambiguous, low discrimination, small sample), aggregates only and withheld below `privacy.min_group_size`
+  - **random questions** drawn from a quiz set or by tags and difficulty when a session starts, fixed and recorded per session; **shuffled question order** per participant in self-paced presentations
+  - import and export as YAML or JSON (`plenum-catalogue` files, or one item per slide of any presentation), and CSV import with `tags`, `difficulty`, `topic` and `objective`
+  - new tables `catalogue_items`, `catalogue_versions`, `catalogue_terms`, `catalogue_usage`, `catalogue_draws` and `app_settings` (migration 12 for SQLite, PostgreSQL and MySQL/MariaDB)
 
 ### Changed
 - **Builds** (v0.7): `make build`, the Dockerfile and the release builds clear the Go build ID and stamp the commit and its time, so a build no longer depends on when or where it ran. The Dockerfile takes `COMMIT` and `SOURCE_DATE_EPOCH` build arguments (`make docker` passes them).
+- **Organisation templates** (v0.7) are now content catalogue items (kind `template`, organisation scope, approved). Migration 12 moves the existing templates and drops `org_templates`; the gallery API and UI are unchanged.
 - **Framing** (v0.3): `server.frame_ancestors` now defaults to `'none'`. Only embed and integration pages can be framed, by `'self'` and the hosts in `integrations.frame_ancestors`. If you frame the whole app elsewhere, set `server.frame_ancestors` explicitly.
 - **Go version** (#4): Go 1.26.11 is now required. It fixes standard-library vulnerabilities in `net/http` and `crypto/x509` that the code reaches (GO-2026-6859, GO-2026-6809, GO-2026-6617 and others).
 - **Dependencies** (#7): `github.com/go-jose/go-jose/v4` updated (Dependabot).
 - **Answer latency** (v0.7): with the default `live.durability: durable`, answer requests wait for the database commit, about 10–15 ms more per answer in the load test. Set `live.durability: fast` for the old behaviour, which now says *sent*, not *saved*. SQLite runs with `synchronous=FULL` in durable mode.
 
 ### Fixed
+- **CSV import** (v0.7): the `explanation` column is now also read for plain choice quizzes, and tags may be separated by `;` or `,` as well as `|`.
 - **CI checkout** (#3, #6): repository checkout works with SHA-256 object IDs, and jobs that start after a PR is merged no longer fail at checkout.
 - **Lost answers after a crash** (v0.7): before, a crash could lose up to about 0.5 s of answers that phones had already shown as registered. After a restart, a session whose saved state is older than its stored answers now adopts the newer round instead of hiding them.
 - **Concurrent migrations** (v0.7): cluster nodes that start together against a PostgreSQL or MySQL/MariaDB database that needs migrating no longer fail with duplicate-object errors and restart. Migrations now run under a database lock (`pg_advisory_lock`, `GET_LOCK`), so one node applies them and the others wait.

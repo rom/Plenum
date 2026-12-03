@@ -79,13 +79,21 @@ See [MVP.md](MVP.md).
 
 * ~~Q&A as a complete moderator tool: written replies, labels, assigning questions to speakers, merging duplicates, a moderator role, opening hours outside the live session and a follow-up list.~~ **Done:** public answers and private notes, labels with accessible colours, assignment with a speaker view, merging with distinct-voter counts and undo, the `moderator` share role with its own view, `qa_opens_at` / `qa_closes_at`, and a follow-up list exported as CSV, Excel and in the PDF report (see [USAGE.md](USAGE.md#moderating-qa-as-a-team) and [API.md](API.md#qa-moderation)).
 
+### Content catalogue
+
+* ~~A shared content catalogue for questions, slides, quiz sets and templates, with search and filters~~ **Done:** indexed full-text search and filters on all three databases, personal, unit and organisation scopes (see [USAGE](USAGE.md#content-catalogue)).
+* ~~Review and versions~~ **Done:** draft → review → approved → retired with an audited reviewer permission (`catalogue.review`), new draft versions for edits of approved items, provenance on slides with one-click updates, and an organisation switch for approved-only use.
+* ~~Question statistics~~ **Done:** share correct, time to answer, option distribution, discrimination index and quality flags, aggregates only and respecting the privacy minimum and retention.
+* ~~Random questions~~ **Done:** draws from a quiz set or by tags and difficulty at session start, recorded per session; per-participant question order in self-paced mode.
+* ~~Import and export~~ **Done:** YAML/JSON catalogue files and CSV with tags, difficulty and explanation.
+* Still open: versioned metadata (only content is versioned), statistics per session rather than per presentation, and a review queue with notifications.
+
 ### Releases and operations
 
 * ~~Signed releases, SBOMs, verifiable binaries, and upgrade and rollback procedures.~~ **Done:** reproducible static binaries for five platforms, cosign-signed checksums and image, SLSA provenance and SBOM attestations, SPDX and CycloneDX SBOMs ([RELEASES.md](RELEASES.md)); an upgrade and rollback guide for systemd, Docker, Helm and cluster mode, with migrations serialised across nodes ([UPGRADING.md](UPGRADING.md)).
 
 ### In progress
 
-* A content catalogue (question bank) for questions, slides, quizzes and templates, with review status, versions, per-question statistics and randomisation.
 * Analysis and reporting for moderators and administrators, including "Break down by…" with small-group suppression.
 * "Ask follow-up" from the presenter console, with reviewed AI suggestions.
 * LMS integration with LTI 1.3.

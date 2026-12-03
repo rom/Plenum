@@ -2,7 +2,7 @@
 // Automated accessibility check: starts a real Plenum server with the built
 // web app, drives it with Playwright (Chromium) and runs axe-core against
 // every main view — join, login, dashboard (with its dialogs), editor,
-// presenter, big screen, results, account, admin, and the participant view
+// content catalogue, presenter, big screen, results, account, admin, and the participant view
 // for every answer type. Violations of WCAG 2.0/2.1 A and AA rules with
 // impact "serious" or "critical" fail the run; "moderate" and "minor" ones
 // are reported as warnings.
@@ -257,6 +257,13 @@ async function main() {
       const pres = await api(op, srv.url, 'POST', '/api/v1/presentations/import', deck(media.url, clip.url));
       // An organisation template, so the gallery tab has content.
       await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/publish`, { category: 'survey', description: 'Checked by the accessibility run' });
+      // Content catalogue: an approved organisation question, one in
+      // review and a personal quiz set, so lists, review and stats render.
+      const slideId = (title) => pres.slides.find((s) => s.title === title).id;
+      const approved = await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/catalogue`, { slide_ids: [slideId('What is 2 + 2?')], scope: 'org', tags: ['maths'], difficulty: 1, topic: 'Arithmetic', submit: true });
+      await api(op, srv.url, 'POST', `/api/v1/catalogue/${approved.id}/status`, { action: 'approve' });
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/catalogue`, { slide_ids: [slideId('The sun is a star.')], scope: 'org', tags: ['space'], submit: true });
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/catalogue`, { kind: 'quiz', title: 'Mixed quiz', slide_ids: [slideId('Capital of Norway?'), slideId('Order the numbers')] });
 
       await page.goto(srv.url + '/dashboard');
       await page.waitForSelector('.pcard');
@@ -304,6 +311,52 @@ async function main() {
       await page.waitForSelector('dialog[open]');
       await check(page, 'editor: publish as template dialog');
       await page.keyboard.press('Escape');
+      await page.waitForSelector('dialog[open]', { state: 'detached' }).catch(() => {});
+
+      // Content catalogue in the editor: insert panel (with a preview) and
+      // the save dialog.
+      await page.getByRole('button', { name: 'From catalogue' }).click();
+      await page.waitForSelector('dialog[open] .results .item');
+      await check(page, 'editor: catalogue panel');
+      await page.locator('dialog[open] .results .item .open').first().click();
+      await page.waitForSelector('dialog[open] .preview');
+      await page.locator('dialog[open] .results .item input[type=checkbox]').first().check();
+      await check(page, 'editor: catalogue panel with preview and selection');
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('dialog[open]', { state: 'detached' }).catch(() => {});
+      await page.getByRole('button', { name: 'Save to catalogue' }).click();
+      await page.waitForSelector('dialog[open] #cat-save-form');
+      await check(page, 'editor: save to catalogue dialog');
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('dialog[open]', { state: 'detached' }).catch(() => {});
+      await page.getByRole('tab', { name: 'Settings' }).click();
+      await page.waitForSelector('fieldset.draw');
+      await check(page, 'editor: settings with random questions');
+      await page.getByRole('tab', { name: 'Content' }).click();
+
+      // The catalogue page: list, details with review and statistics,
+      // the import dialog.
+      await page.goto(srv.url + '/catalogue');
+      await page.waitForSelector('.results .item');
+      await check(page, 'catalogue', { settle: 600 });
+      await page.locator('.results .item .open', { hasText: 'The sun is a star.' }).click();
+      await page.waitForSelector('.review textarea');
+      await check(page, 'catalogue: item in review');
+      await page.locator('.results .item .open', { hasText: 'What is 2 + 2?' }).click();
+      await page.getByRole('button', { name: 'Show statistics' }).click();
+      await page.waitForSelector('.stats dl');
+      await check(page, 'catalogue: details and statistics');
+      await page.getByRole('button', { name: 'Edit details' }).click();
+      await page.waitForSelector('dialog[open] #cat-edit-form');
+      await check(page, 'catalogue: edit details dialog');
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('dialog[open]', { state: 'detached' }).catch(() => {});
+      await page.locator('.head').getByRole('button', { name: 'Import' }).click();
+      await page.waitForSelector('dialog[open] #cat-import-form');
+      await check(page, 'catalogue: import dialog');
+      await page.keyboard.press('Escape');
+      await page.goto(srv.url + '/edit/' + pres.id);
+      await page.waitForSelector('main');
 
       await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'start' });
       await page.goto(srv.url + '/present/' + pres.id);

@@ -105,6 +105,7 @@
       </select>
     </label>
   </div>
+  <p class="catlink"><a href="/catalogue"><Icon name="folder" size={16} />{t('catalogue.browseTemplates')}</a></p>
   {#if error}<p class="error-text" role="alert">{error}</p>{/if}
   {#if data === null && !error}
     <div class="center"><span class="spinner"></span></div>
@@ -135,6 +136,8 @@
 
 <style>
   .src { margin-bottom: 0.8rem; display: inline-flex; gap: 0.3rem; }
+  .catlink { margin: -0.4rem 0 0.8rem; font-size: 0.9rem; }
+  .catlink a { display: inline-flex; gap: 0.3rem; align-items: center; }
   .filters { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 0.6rem; margin-bottom: 1rem; align-items: center; }
   .filters .field { margin: 0; }
   .search { display: flex; align-items: center; gap: 0.5rem; padding: 0 0.8rem; border: 1.5px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--muted); }

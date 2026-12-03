@@ -496,12 +496,12 @@ integrations:
 
 | Key | Type | Default | Validation / notes |
 |---|---|---|---|
-| `grants` | map role → list | `{}` | Extra permissions per role on top of the built-in table ([SECURITY.md](SECURITY.md#rbac)). Only `template.publish` can be granted; roles must be `admin`, `presenter` or `analyst`. Anything else is a configuration error. |
+| `grants` | map role → list | `{}` | Extra permissions per role on top of the built-in table ([SECURITY.md](SECURITY.md#rbac)). Only `template.publish` and `catalogue.review` (approve items in the [content catalogue](USAGE.md#content-catalogue)) can be granted; roles must be `admin`, `presenter` or `analyst`. Anything else is a configuration error. |
 
 ```yaml
 rbac:
   grants:
-    presenter: [template.publish]   # presenters may publish to the organisation gallery
+    presenter: [template.publish, catalogue.review]   # presenters may publish templates and approve catalogue items
 ```
 ## `compliance`
 

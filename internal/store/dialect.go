@@ -255,4 +255,7 @@ var migrations = [][]string{
 	// Q&A moderation: replies, labels, assignment, follow-up status and
 	// merged duplicates (see qa.go).
 	qaModerationMigration,
+	// Content catalogue (migration 12): items, versions, search terms,
+	// provenance, random draws and runtime settings; moves org_templates.
+	catalogueMigration,
 }
