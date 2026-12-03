@@ -48,8 +48,14 @@ func run(args ...string) (int, string, string) {
 }
 
 func TestMain_Basics(t *testing.T) {
-	if code, out, _ := run("version"); code != 0 || out != "plenum 1.2.3\n" {
+	if code, out, _ := run("version"); code != 0 || !strings.HasPrefix(out, "plenum 1.2.3\ncommit: ") || !strings.Contains(out, "\nbuilt:  ") {
 		t.Fatal(code, out)
+	}
+	if code, out, _ := run("version", "-json"); code != 0 || !strings.Contains(out, `"version": "1.2.3"`) || !strings.Contains(out, `"platform": "`) {
+		t.Fatal(code, out)
+	}
+	if code, _, _ := run("version", "-bogus"); code != 1 {
+		t.Fatal(code)
 	}
 	if code, out, _ := run("--help"); code != 0 || !strings.Contains(out, "Usage:") {
 		t.Fatal(code)

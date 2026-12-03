@@ -5,6 +5,7 @@ package app
 import (
 	"context"
 	"crypto/tls"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -25,6 +26,7 @@ import (
 	integrationsrc "github.com/rom/plenum/integrations"
 	"github.com/rom/plenum/internal/auditchain"
 	"github.com/rom/plenum/internal/auth"
+	"github.com/rom/plenum/internal/buildinfo"
 	"github.com/rom/plenum/internal/cluster/bus"
 	"github.com/rom/plenum/internal/config"
 	"github.com/rom/plenum/internal/harden"
@@ -51,7 +53,7 @@ Usage:
   plenum config print  [listen flags]    print the effective configuration (secrets redacted)
   plenum healthcheck [-url URL] [-address HOST] [-port N]
                                          exit 0 if the server answers /healthz
-  plenum version
+  plenum version [-json]                 print version, source commit, build date and Go toolchain
 
 Listen flags override server.listen and server.public_url from the config
 file: -listen 0.0.0.0:8080, or -address 0.0.0.0 and/or -port 9000. When only
@@ -87,7 +89,7 @@ func Main(args []string, version string, stdout, stderr io.Writer) int {
 	case "healthcheck":
 		err = cmdHealthcheck(args, stdout, stderr)
 	case "version":
-		fmt.Fprintln(stdout, "plenum", version)
+		err = cmdVersion(args, version, stdout, stderr)
 	case "help", "h":
 		fmt.Fprint(stdout, usage)
 	default:
@@ -496,6 +498,23 @@ func Serve(ctx context.Context, rt *Runtime, ln net.Listener) error {
 		rt.Log.Warn("graceful shutdown incomplete", "err", err)
 	}
 	return nil
+}
+
+func cmdVersion(args []string, version string, stdout, stderr io.Writer) error {
+	fs := flag.NewFlagSet("version", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	asJSON := fs.Bool("json", false, "print JSON")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	in := buildinfo.Get(version)
+	if *asJSON {
+		enc := json.NewEncoder(stdout)
+		enc.SetIndent("", "  ")
+		return enc.Encode(in)
+	}
+	_, err := fmt.Fprint(stdout, in.String())
+	return err
 }
 
 func cmdMigrate(args []string, stdout, stderr io.Writer) error {
