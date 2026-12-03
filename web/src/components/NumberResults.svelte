@@ -64,7 +64,8 @@
   .num.lg .stats { font-size: 0.75em; }
   .num.lg .stats dd { font-size: 1.3em; }
   .hist { display: flex; align-items: stretch; gap: 0.3em; height: 9em; }
-  .num.lg .hist { flex: 1; height: auto; min-height: 6em; }
+  /* A small minimum so the plot shrinks instead of running into the vote count below it on the big screen. */
+  .num.lg .hist { flex: 1; height: auto; min-height: 3.5em; }
   .col { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: center; transition: opacity 0.4s; }
   .col.dim { opacity: 0.7; filter: grayscale(0.85); }
   .area { flex: 1; position: relative; }

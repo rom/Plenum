@@ -591,7 +591,7 @@ async function run(srv, browser) {
   await phone.waitForSelector('main input[type=range]');
   await phone.locator('main input[type=range]').first().focus();
   for (let k = 0; k < 14; k++) await phone.keyboard.press('ArrowRight');
-  for (let i = 0; i < crowdTokens.length; i++) await answer(url, code, crowdTokens[i], 'coffee', { number: 40 + ((i * 37) % 19) * 5 });
+  for (let i = 0; i < crowdTokens.length; i++) await answer(url, code, crowdTokens[i], 'coffee', { number: 60 + ((i * 37) % 28) * 5 });
   await live('reveal');
   await shot(screen, 'screen-slider-revealed', { settle: 1500 });
 

@@ -370,7 +370,7 @@ Image choice and the slider are not quiz questions (the quiz already supports im
 
 *A slider with a hidden target: set the target and tolerance under *Target (optional)*.*
 
-![The big screen after Reveal answer on the slider question: tiles for 23 answers, mean 88.3 cups, median 90 cups, target 120 cups, average error 34.3 cups and 39.1 percent within plus or minus 15 cups; a badge Target: 120 cups; and a histogram with a highlighted tolerance band and markers for the mean and the target.](screenshots/usage/screen-slider-revealed.png)
+![The big screen after Reveal answer on the slider question: tiles for 23 answers, mean 128.9 cups, median 130 cups, target 120 cups, average error 36.7 cups and 21.7 percent within plus or minus 15 cups; a badge Target: 120 cups; and a histogram with a highlighted tolerance band and markers for the mean and the target.](screenshots/usage/screen-slider-revealed.png)
 
 *After **Reveal answer** the big screen shows the target, the tolerance band and how close the audience came.*
 
