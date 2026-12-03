@@ -16,6 +16,7 @@
   import TextThemes from '../components/TextThemes.svelte';
   import MergedWords from '../components/MergedWords.svelte';
   import AIInsights from '../components/AIInsights.svelte';
+  import Breakdown from '../components/Breakdown.svelte';
   import Modal from '../components/Modal.svelte';
   import EmbedDialog from '../components/EmbedDialog.svelte';
   import Icon from '../components/Icon.svelte';
@@ -322,6 +323,7 @@
           {#if slide?.notes}<p class="notes-text">{slide.notes}</p>{:else}<p class="muted">{t('present.noNotes')}</p>{/if}
         </section>
         <AIInsights {id} optOut={!!pres?.settings.ai_opt_out} />
+        <Breakdown {id} compact onScreen={f.overlay?.kind === 'breakdown'} />
         <nav class="card strip" aria-label={t('a11y.slideList')}>
           <h2>{t('editor.slides')}</h2>
           <ol>

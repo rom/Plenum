@@ -473,15 +473,58 @@ async function main() {
       await check(page, 'presenter (last slide)');
       await participant.close();
 
+      // "Break down by…" needs enough participants per group: twelve more
+      // join over the API and answer the day and coffee questions.
+      const dayIdx = created.slides.findIndex((x) => x.type === 'multiple_choice' && !x.multi_select);
+      const coffeeIdx = created.slides.findIndex((x) => x.type === 'yes_no');
+      const crowd = [];
+      for (let i = 0; i < 12; i++) {
+        const j = await fetch(srv.url + '/api/v1/join', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: created.code }) }).then((r) => r.json());
+        crowd.push(j.token);
+      }
+      for (const [idx, answer] of [
+        [dayIdx, (i) => ({ choices: [i % 2 ? 'o0' : 'o1'] })],
+        [coffeeIdx, (i) => ({ choices: [i % 3 ? 'yes' : 'no'] })],
+      ]) {
+        await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'goto', index: idx });
+        for (let i = 0; i < crowd.length; i++) {
+          await fetch(`${srv.url}/api/v1/live/${created.code}/respond`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Participant': crowd[i] },
+            body: JSON.stringify({ slide_id: created.slides[idx].id, answer: answer(i) }),
+          });
+        }
+      }
+      // The compact breakdown in the presenter console, then on the big screen.
+      const coffeeLabel = `${coffeeIdx + 1}. ${created.slides[coffeeIdx].title}`;
+      await page.goto(srv.url + '/present/' + pres.id);
+      await page.waitForSelector('.bd.compact select');
+      await page.locator('.bd.compact select').nth(1).selectOption({ label: coffeeLabel });
+      await page.waitForSelector('.bd.compact table');
+      await check(page, 'presenter: breakdown', { settle: 600 });
+      await page.locator('.bd.compact').getByRole('button', { name: 'Show on big screen' }).click();
+      await screen.waitForSelector('.overlay table', { timeout: 10000 });
+      await check(screen, 'screen: breakdown overlay', { settle: 600 });
+      await check(page, 'presenter: breakdown on big screen', { settle: 400 });
+      await page.locator('.bd.compact').getByRole('button', { name: 'Hide from big screen' }).click();
+
       await page.goto(srv.url + '/results/' + pres.id);
       await page.waitForSelector('main');
+      await page.waitForSelector('.bd select');
+      await page.locator('.bd select').nth(1).selectOption({ label: coffeeLabel });
+      await page.waitForSelector('.bd figure svg');
       await check(page, 'results', { settle: 1000 });
+      await page.locator('.bd').getByRole('radio', { name: 'Column %' }).check();
+      await page.locator('.rb').getByRole('checkbox', { name: 'Breakdowns' }).check();
+      await page.waitForSelector('.rb .pairs select');
+      await check(page, 'results: breakdown (column %) and report builder', { settle: 400 });
       await page.getByRole('button', { name: /Summarise answers/ }).click();
       await page.getByRole('button', { name: /Suggest follow-up questions/ }).click();
       await page.waitForSelector('.ai .result');
       await check(page, 'results (AI panel, fallback)', { settle: 1500 });
       await page.goto(srv.url + '/analytics/' + pres.id);
       await page.waitForSelector('#h-sessions');
+      await page.waitForSelector('.si table');
       await check(page, 'analytics', { settle: 1000 });
       await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/sessions`, { label: 'Second run', cohort: 'Spring' });
       await page.goto(srv.url + '/analytics/' + pres.id);
@@ -499,6 +542,9 @@ async function main() {
       await page.getByRole('tab', { name: 'Integrations' }).click();
       await page.waitForSelector('[role=tabpanel] table');
       await check(page, 'admin: integrations', { settle: 400 });
+      await page.getByRole('tab', { name: 'Usage' }).click();
+      await page.waitForSelector('[role=tabpanel] table');
+      await check(page, 'admin: usage', { settle: 400 });
       // Units (ARIA tree), groups, and the participant sign-in page of an
       // exam-mode presentation (no IdP here, so its "unavailable" variant).
       const district = await api(op, srv.url, 'POST', '/api/v1/admin/units', { name: 'District' });

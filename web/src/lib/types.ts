@@ -227,6 +227,8 @@ export interface Settings {
   projector_scale?: number;
   /** Keep this presentation's answers away from AI features. */
   ai_opt_out?: boolean;
+  /** Smallest group a breakdown shows on its own; can only raise the organisation's minimum (0: use it). */
+  breakdown_min_group?: number;
   /** Exam mode: "sso" requires participant sign-in ("open"/absent: no login). */
   participant_access?: 'open' | 'sso' | '';
   access_domains?: string[];
@@ -541,6 +543,8 @@ export interface PresenterFrame {
   /** Indexes of hidden slides (skipped by next/previous). */
   hidden_slides?: number[];
   video?: VideoView;
+  /** A snapshot the presenter chose to show over the current slide on the big screen. */
+  overlay?: { kind: 'breakdown'; slide: number; data: unknown };
 }
 
 export type Frame = ParticipantFrame | PresenterFrame | { type: 'ping' } | { type: 'error' };

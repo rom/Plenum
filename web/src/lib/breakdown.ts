@@ -336,3 +336,8 @@ export function unitTotals(rows: UsageRow[]): { unit_id: string; unit: string; s
   }
   return [...m.values()].sort((a, b) => b.sessions - a.sessions || a.unit.localeCompare(b.unit));
 }
+
+/** A session's name in lists: "#2 Spring run", or "#2" without a label. */
+export function sessionName(s: Pick<SessionRef, 'seq' | 'label'>): string {
+  return s.label ? `#${s.seq} ${s.label}` : `#${s.seq}`;
+}

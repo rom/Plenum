@@ -14,6 +14,7 @@ import {
   mergedNames,
   reportSections,
   rowLabel,
+  sessionName,
   specProblems,
   timelinePath,
   toggle,
@@ -132,5 +133,12 @@ describe('insights and usage', () => {
       ['B', 3, 1],
       ['A', 2, 10],
     ]);
+  });
+});
+
+describe('session names', () => {
+  it('falls back to the number', () => {
+    expect(sessionName({ seq: 2, label: '' })).toBe('#2');
+    expect(sessionName({ seq: 3, label: 'Spring' })).toBe('#3 Spring');
   });
 });

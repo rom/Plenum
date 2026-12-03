@@ -6,6 +6,7 @@
   import { formatDateTime } from '../lib/format';
   import Shell from '../components/Shell.svelte';
   import Icon from '../components/Icon.svelte';
+  import SessionInsights from '../components/SessionInsights.svelte';
   import {
     analyticsExportURL,
     arrows,
@@ -216,6 +217,8 @@
     </section>
 
     {#if data.sessions.length}
+      <SessionInsights {id} sessions={data.sessions.map((s) => ({ id: s.id, seq: s.seq, label: s.label ? `#${s.seq} ${s.label}` : `#${s.seq}`, started_at: s.started_at }))} />
+
       <section class="card" aria-labelledby="h-compare">
         <h2 id="h-compare"><Icon name="activity" /> {t('analytics.compare')}</h2>
         <p class="hint">{t('analytics.compareHint')}</p>
