@@ -280,7 +280,12 @@ func (s *Server) handleImport(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	p, err := parseDocument(r.Header.Get("Content-Type"), body)
+	var p *model.Presentation
+	if isMarkdown(r) {
+		p, err = parseMarkdownDocument(body)
+	} else {
+		p, err = parseDocument(r.Header.Get("Content-Type"), body)
+	}
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -294,6 +299,12 @@ func (s *Server) handleExportDocument(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name := safeFilename(p.Title)
+	if f := r.URL.Query().Get("format"); f == "md" || f == "markdown" {
+		w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
+		w.Header().Set("Content-Disposition", `attachment; filename="`+name+`.md"`)
+		_, _ = w.Write(convert.MarshalMarkdown(p))
+		return
+	}
 	if r.URL.Query().Get("format") == "json" {
 		w.Header().Set("Content-Disposition", `attachment; filename="`+name+`.json"`)
 		writeJSON(w, http.StatusOK, p)

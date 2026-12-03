@@ -2,13 +2,78 @@ package server
 
 import (
 	"crypto/sha256"
+	"errors"
+	"fmt"
+	"mime"
 	"net/http"
+	"strings"
+	"unicode/utf8"
 
 	"github.com/rom/plenum/internal/auth"
 	"github.com/rom/plenum/internal/convert"
 	"github.com/rom/plenum/internal/model"
 	"github.com/rom/plenum/internal/store"
+	"github.com/rom/plenum/internal/textutil"
 )
+
+// MaxQuestionFileBytes bounds an uploaded question file (CSV, XLSX or
+// Markdown).
+const MaxQuestionFileBytes = convert.MaxXLSXBytes
+
+// handleConvertQuestions previews an import of a question file: the
+// draft presentation plus row-level errors and warnings. Nothing is
+// stored; the client saves the draft with POST /presentations/import.
+func (s *Server) handleConvertQuestions(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	format := q.Get("format")
+	known := false
+	for _, f := range convert.ImportFormats {
+		known = known || f == format
+	}
+	if !known {
+		writeErr(w, http.StatusBadRequest, "bad_request", "format must be one of csv, kahoot, mentimeter or markdown")
+		return
+	}
+	lang := q.Get("language")
+	if !validLang(lang) {
+		lang = "en"
+	}
+	body, err := readBody(w, r, MaxQuestionFileBytes)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	res, err := convert.ImportQuestions(format, body, textutil.Line(q.Get("title"), 120), lang)
+	if errors.Is(err, convert.ErrInvalid) {
+		writeErr(w, http.StatusUnprocessableEntity, "unsupported", err.Error())
+		return
+	}
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
+}
+
+// isMarkdown reports whether an import body is Plenum Markdown.
+func isMarkdown(r *http.Request) bool {
+	mt, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	f := r.URL.Query().Get("format")
+	return mt == "text/markdown" || mt == "text/x-markdown" || f == "md" || f == "markdown"
+}
+
+// parseMarkdownDocument reads a Plenum Markdown import body.
+func parseMarkdownDocument(body []byte) (*model.Presentation, error) {
+	text := strings.TrimPrefix(string(body), "\uFEFF")
+	if !utf8.ValidString(text) {
+		return nil, fmt.Errorf("%w: Markdown must be UTF-8 text", errBadJSON)
+	}
+	p, err := convert.ParseMarkdown(text)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %s", errBadJSON, strings.TrimPrefix(err.Error(), convert.ErrInvalid.Error()+": "))
+	}
+	return p, nil
+}
 
 // imageReport tells the client what happened to pictures found in a
 // converted PowerPoint file.
