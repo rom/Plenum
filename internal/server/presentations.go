@@ -407,6 +407,10 @@ func (s *Server) handleControl(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.trackRun(r.Context(), r, p, sess, c.Action)
+	if c.Action == "stop" {
+		// Ending the session sends quiz grades to linked LMS courses.
+		s.ltiAutoGrades(r, p, sess)
+	}
 	if auditedControls[c.Action] {
 		details := map[string]any{"target": textutil.Line(c.Target, 64), "status": textutil.Line(c.Status, 16)}
 		if c.Action == "grade" {
@@ -523,6 +527,7 @@ func (s *Server) handleEraseResults(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	s.shares.drop(p.ID)
 	s.audit(r.Context(), r, "", "results.erase", "presentation", p.ID, "success", nil)
 	w.WriteHeader(http.StatusNoContent)
 }

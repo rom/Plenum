@@ -234,8 +234,10 @@ export interface Settings {
   projector_scale?: number;
   /** Keep this presentation's answers away from AI features. */
   ai_opt_out?: boolean;
+  /** Smallest group a breakdown shows on its own; can only raise the organisation's minimum (0: use it). */
+  breakdown_min_group?: number;
   /** Exam mode: "sso" requires participant sign-in ("open"/absent: no login). */
-  participant_access?: 'open' | 'sso' | '';
+  participant_access?: 'open' | 'sso' | 'lti' | '';
   access_domains?: string[];
   access_groups?: string[];
   /** Answer receipts wait until the answer is stored (binding votes; implied by exam mode). */
@@ -552,6 +554,8 @@ export interface ParticipantFrame {
   questions?: QuestionView[];
   teams_locked?: boolean;
   timer?: TimerView;
+  /** Set in a rehearsal or demo run: answers are not kept. */
+  rehearsal?: RehearsalMode;
 }
 
 export interface LiveState {
@@ -594,6 +598,25 @@ export interface PresenterFrame {
   /** Q&A labels of the presentation (moderators). */
   labels?: LabelView[];
   video?: VideoView;
+  /** A snapshot the presenter chose to show over the current slide on the big screen. */
+  overlay?: { kind: 'breakdown'; slide: number; data: unknown };
+  /** Set in a rehearsal or demo run (simulated audience, nothing kept). */
+  rehearsal?: RehearsalView;
+}
+
+export type RehearsalMode = 'rehearsal' | 'demo';
+
+export interface RehearsalView {
+  mode: RehearsalMode;
+  id: string;
+  synthetic: number;
+  joined: number;
+  paused: boolean;
+  speed: number;
+  skill: number;
+  allow_join: boolean;
+  expires_at: number;
+  presentation_id?: string;
 }
 
 export type Frame = ParticipantFrame | PresenterFrame | { type: 'ping' } | { type: 'error' };
@@ -646,6 +669,7 @@ export interface JoinResponse {
   title: string;
   settings: Settings;
   mine: MyAnswers;
+  rehearsal?: RehearsalMode;
 }
 
 export interface Receipt {
@@ -716,6 +740,8 @@ export interface Info {
   embed?: boolean;
   /** Server-wide answer receipt mode (live.durability). */
   answer_durability?: Durability;
+  /** LMS integration (LTI 1.3) is enabled. */
+  lti?: boolean;
 }
 
 /** Answer receipt mode: "durable" receipts say "saved" only after the database commit. */
@@ -822,7 +848,7 @@ export interface AccessList {
 export interface PresPermissions {
   presentation_id: string;
   access: 'owner' | 'role' | 'viewer' | 'editor' | 'co-owner';
-  actions: Record<'read' | 'write' | 'present' | 'results' | 'delete' | 'share', boolean>;
+  actions: Record<'read' | 'write' | 'present' | 'results' | 'delete' | 'share', boolean> & Partial<Record<'moderate' | 'share_results', boolean>>;
 }
 
 export interface UserMatch {
@@ -909,7 +935,7 @@ export interface GroupGrant {
 
 /** What the join page shows before a participant signs in (exam mode). */
 export interface ParticipantAccessInfo {
-  participant_access: 'open' | 'sso';
+  participant_access: 'open' | 'sso' | 'lti';
   title?: string;
   provider?: string;
   available: boolean;

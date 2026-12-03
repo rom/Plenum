@@ -32,10 +32,11 @@
   import { fromLocalInput, toLocalInput } from '../lib/qa';
   import { aiStatus } from '../lib/ai';
   import Icon from '../components/Icon.svelte';
+  import RehearseDialog from '../components/RehearseDialog.svelte';
   import ShareDialog from '../components/ShareDialog.svelte';
   import type { PresPermissions } from '../lib/types';
   import { untrack } from 'svelte';
-  import { baseFrom, isEditing, isEmpty, leaseOf, makePatch, rebase, sentBase, takeTheirs, conflictPin, type Base, type BasePart, type Conflict, type Doc, type Lease, type Member, type PresenceFrame, type ServerDoc } from '../lib/collab';
+  import { baseFrom, historyRemote, isEditing, isEmpty, leaseOf, makePatch, rebase, sentBase, takeTheirs, conflictPin, type Base, type BasePart, type Conflict, type Doc, type Lease, type Member, type PresenceFrame, type ServerDoc } from '../lib/collab';
   import { LiveStream, realtimeOptions } from '../lib/sse';
   import PresenceBar from '../components/PresenceBar.svelte';
   import ConflictDialog from '../components/ConflictDialog.svelte';
@@ -306,9 +307,13 @@
   // here are refreshed, dirty ones are kept (see lib/collab.ts). Every undo
   // step is merged the same way, so undo never reverts somebody else's work.
 
-  function merge(oldBase: Base, remote: ServerDoc, pins: Map<string, BasePart | null> = new Map()) {
+  function merge(oldBase: Base, remote: ServerDoc, pins: Map<string, BasePart | null> = new Map(), ownFollowUp = '') {
     if (!pres) return;
     const before = docString();
+    // A follow-up question this user inserted from the presenter console
+    // becomes an undo step of its own (see historyRemote); undo removes it
+    // and saves that like any edit.
+    const hist = historyRemote(remote, ownFollowUp, pres.slides.map((s) => s.id));
     const r = rebase(oldBase, docOf(), remote, pins);
     const changedHere = docJSON(r.doc) !== before;
     if (changedHere) applyDoc(r.doc);
@@ -318,14 +323,17 @@
     pres.code = rp.code;
     pres.revision = remote.revision;
     pres.collab = remote.collab;
-    history?.map((snap) => ({ doc: docJSON(rebase(oldBase, JSON.parse(snap.doc) as Doc, remote, pins).doc), sel: snap.sel }));
+    history?.map((snap) => ({ doc: docJSON(rebase(oldBase, JSON.parse(snap.doc) as Doc, hist.remote, pins).doc), sel: snap.sel }));
+    if (hist.undoable) history?.record({ doc: docString(), sel }, 'followUp');
     syncHistory();
     // Sub-editors with local drafts re-read the slide only when it changed.
     if (changedHere) restored++;
   }
 
-  async function refresh() {
+  let pendingFollowUp = '';
+  async function refresh(ownFollowUp = '') {
     pendingRefresh = false;
+    if (ownFollowUp) pendingFollowUp = ownFollowUp;
     if (!pres || !base) return;
     if (inflight || conflicts.length) {
       pendingRefresh = true;
@@ -342,7 +350,9 @@
       return;
     }
     if ((remote.revision ?? 0) <= (pres.revision ?? 0)) return;
-    merge(base, remote as ServerDoc);
+    const fu = pendingFollowUp;
+    pendingFollowUp = '';
+    merge(base, remote as ServerDoc, new Map(), fu);
   }
 
   function startPresence() {
@@ -360,9 +370,12 @@
         members = f.members ?? [];
         leases = f.leases ?? [];
         if (pres && (f.revision ?? 0) > (pres.revision ?? 0)) {
-          const by = f.last && f.last.by !== app.me?.user.id ? f.last.by_name : '';
-          refresh().then(() => {
-            if (by) say(t('collab.refreshed', { name: by }));
+          const mine = !!f.last && f.last.by === app.me?.user.id;
+          const by = f.last && !mine ? f.last.by_name : '';
+          const fu = f.last?.followup ?? '';
+          refresh(mine ? fu : '').then(() => {
+            if (fu) say(mine ? t('followup.editorMine') : t('followup.editorInserted', { name: by }));
+            else if (by) say(t('collab.refreshed', { name: by }));
           });
         }
       },
@@ -587,6 +600,9 @@
   const statusText = $derived(
     { saved: t('editor.saved'), saving: t('editor.saving'), dirty: t('editor.saving'), error: saveError || t('editor.saveError'), conflict: t('editor.conflict') }[status],
   );
+
+  // "Rehearse with simulated audience" (a private, unsaved run).
+  let rehearseOpen = $state(false);
 </script>
 
 <svelte:window
@@ -629,8 +645,10 @@
       <a class="btn sm ghost" href="/api/v1/presentations/{pres.id}/document?format=yaml" download><Icon name="download" size={16} />YAML</a>
       <a class="btn sm" href="/results/{pres.id}" onclick={flush}><Icon name="bars" size={16} />{t('dash.results')}</a>
       {#if perms?.actions.share}<button class="btn sm" onclick={() => (shareOpen = true)}><Icon name="share" size={16} />{t('share.button')}</button>{/if}
+      {#if perms?.actions.present !== false}<button class="btn sm" onclick={() => { flush(); rehearseOpen = true; }}><Icon name="users" size={16} />{t('rehearsal.short')}</button>{/if}
       {#if perms?.actions.present !== false}<a class="btn sm primary" href="/present/{pres.id}" onclick={flush}><Icon name="play" size={16} />{t('dash.present')}</a>{/if}
     </div>
+    {#if perms?.actions.present !== false}<RehearseDialog bind:open={rehearseOpen} id={pres.id} />{/if}
     <ShareDialog bind:open={shareOpen} presentationId={pres.id} title={pres.title} />
     {#if catOpen}<CataloguePanel bind:open={catOpen} presentationId={pres.id} position={sel} oninsert={insertFromCatalogue} />{/if}
     {#if catSaveOpen}<SaveToCatalogueDialog bind:open={catSaveOpen} {pres} {sel} mode={catSaveMode} />{/if}
@@ -1016,6 +1034,10 @@
             <label class="check"><input type="checkbox" checked={!!pres.settings.text_moderation} onchange={(e) => setSetting('text_moderation', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.textModeration')}</label>
             <label class="check"><input type="checkbox" checked={pres.settings.reactions} onchange={(e) => setSetting('reactions', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.reactions')}</label>
             {#if aiEnabled || pres.settings.ai_opt_out}<label class="check"><input type="checkbox" checked={!!pres.settings.ai_opt_out} onchange={(e) => setSetting('ai_opt_out', (e.currentTarget as HTMLInputElement).checked)} />{t('ai.optOut')}</label>{/if}
+            <label class="field small"><span>{t('editor.breakdownMin')}</span>
+              <input type="number" min="0" max="1000" value={pres.settings.breakdown_min_group || ''} aria-describedby="bd-min-hint" oninput={(e) => setSetting('breakdown_min_group', Math.max(0, Math.min(1000, Math.round(Number((e.currentTarget as HTMLInputElement).value) || 0))))} />
+              <span class="hint" id="bd-min-hint">{t('editor.breakdownMinHint')}</span>
+            </label>
             <label class="check"><input type="checkbox" checked={pres.settings.nicknames} onchange={(e) => setSetting('nicknames', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.nicknames')}</label>
             {#if pres.settings.teams?.enabled || pres.slides.some((x) => x.type === 'quiz')}<TeamsEditor settings={pres.settings} {changed} />{/if}
             <ParticipantAccessEditor settings={pres.settings} changed={() => changed('settings')} />

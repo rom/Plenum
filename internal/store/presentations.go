@@ -180,22 +180,33 @@ func (s *Store) DeletePresentation(ctx context.Context, id string) error {
 	if err := s.forgetCatalogueUse(ctx, id); err != nil {
 		return err
 	}
+	if err := s.deleteReportDefinitions(ctx, id); err != nil {
+		return err
+	}
+	if err := s.deleteResultShares(ctx, id); err != nil {
+		return err
+	}
 	return affected(s.exec(ctx, `DELETE FROM presentations WHERE id=?`, id))
 }
 
 // DeleteResults removes all participant data of a presentation (responses,
 // text entries, Q&A, participants) and its session history — used for
-// "erase results" and GDPR.
+// "erase results" and GDPR. Frozen result sharing snapshots are copies of
+// that data and are erased in the same transaction.
 func (s *Store) DeleteResults(ctx context.Context, id string) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
-	for _, t := range []string{"responses", "answer_keys", "text_entries", "qa_votes", "qa_replies", "qa_question_labels", "qa_questions", "participants", "presentation_sessions", "participant_sso"} {
+	for _, t := range []string{"responses", "answer_keys", "text_entries", "qa_votes", "qa_replies", "qa_question_labels", "qa_questions", "participants", "presentation_sessions", "participant_sso", "lti_learners"} {
 		if _, err := tx.ExecContext(ctx, s.d.rebind(`DELETE FROM `+t+` WHERE presentation_id=?`), id); err != nil {
 			tx.Rollback()
 			return err
 		}
+	}
+	if _, err := tx.ExecContext(ctx, s.d.rebind(eraseSnapshotsSQL+` AND presentation_id=?`), "", s.ms(), id); err != nil {
+		tx.Rollback()
+		return err
 	}
 	return tx.Commit()
 }

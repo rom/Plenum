@@ -175,6 +175,12 @@ type Session struct {
 	teamSize     map[string]int
 	labels       []store.QALabel // Q&A labels (see qa.go)
 	qaWindowSeen int             // last Q&A opening-hours state + 2
+	// overlay is an aggregate the presenter put on the big screen (see
+	// overlay.go); never persisted.
+	overlay *Overlay
+	// rehearsal marks a sandbox session (rehearsal.go); nil for real
+	// sessions.
+	rehearsal *RehearsalView
 
 	// Cluster mode (see cluster.go). leaseUntil is the local fencing
 	// deadline (Unix ns): no state is persisted and no request served

@@ -1,4 +1,4 @@
-# Integrations: PowerPoint, Google Slides, Teams and Zoom
+# Integrations: PowerPoint, Google Slides, Teams, Zoom and learning platforms (LTI)
 
 Plenum ships everything needed to use it from presentation tools and meeting apps, but it cannot publish to the vendors' stores for you. This guide covers what is built into the server, how to configure it, and the registration steps for each vendor.
 
@@ -10,6 +10,7 @@ Plenum ships everything needed to use it from presentation tools and meeting app
 | **Present in Plenum** | `/present-from?url=<Google Slides or .pptx link>` imports a deck from an allow-listed host | `internal/integrations/fetch.go`, `web/src/views/PresentFrom.svelte` | `/present-from` |
 | **Microsoft Teams meeting app** | Side panel with the participant view (joined automatically), meeting stage with the big screen | `integrations/teams/` | `/integrations/teams/plenum-teams.zip` |
 | **Zoom App** | Participant view or big screen inside a Zoom meeting | `integrations/zoom/` | `/integrations/zoom/index.html` |
+| **LMS (LTI 1.3)** | Moodle, Canvas and other LTI 1.3 platforms: course activities, deep linking, grade passback (AGS), course roster (NRPS) | `internal/lti/`, `internal/server/lti*.go`, `web/src/views/LtiLaunch.svelte` | `/lti/login`, `/lti/launch`, `/lti/jwks`, `/embed/lti` |
 
 **Admin → Integrations** lists every integration with its status (enabled in the configuration, manifest valid), the download links of the packages with your server's address filled in, the domain to register and where to register it.
 
@@ -131,11 +132,152 @@ Zoom requires the OWASP secure headers on every page of a Zoom App. Plenum sends
 4. *Scopes*: none beyond what the SDK APIs above add automatically.
 5. Local test: "Add app now" installs it for your account. For the organisation: publish it as a private (unlisted) app in your Zoom account, or submit it for Marketplace review.
 
+## LMS (LTI 1.3)
+
+Plenum is an **LTI 1.3 tool** with the LTI Advantage services. A teacher adds a Plenum activity to a course in Moodle, Canvas, Brightspace, Blackboard or any other LTI 1.3 platform; learners open it from the course page and join the presentation inside the course, without a code and without a Plenum account; their quiz scores go to the course gradebook.
+
+> **Certification.** Plenum implements the 1EdTech (IMS Global) LTI 1.3 Core, Deep Linking 2.0, Assignment and Grade Services 2.0, Names and Role Provisioning Services 2.0 and Dynamic Registration 1.0 specifications and is tested against a simulated platform in its test suite. It has **not** been through 1EdTech conformance certification and is not listed as certified. Platforms that only accept certified tools need an exception from their administrator.
+
+| Message or service | What Plenum does |
+|---|---|
+| Resource link launch | Teachers (Instructor, Teaching Assistant, Content Developer and Administrator roles of the course) get the presenter; learners join the presentation linked to the activity |
+| Deep linking 2.0 | The teacher picks one of their presentations; Plenum returns a signed `ltiResourceLink` with a line item (gradebook column) |
+| Assignment and Grade Services 2.0 | Finds or creates the line item and posts a score per learner at the end of the session or on **Send grades to LMS** |
+| Names and Role Provisioning 2.0 | Course roster in the results (opt-in per platform) |
+| Dynamic Registration 1.0 | One-time registration link for Moodle 4.x and other platforms that support it |
+
+### Set up
+
+1. Turn the integration on in the configuration: `lti.enabled: true` (see [CONFIG.md](CONFIG.md#lti)). `server.public_url` must be https.
+2. In Plenum, open **Admin → LMS (LTI)**. It shows the values to paste into the platform:
+
+   | Value | URL |
+   |---|---|
+   | Login initiation URL (OIDC login) | `https://<host>/lti/login` |
+   | Launch / redirect URL (target link URI) | `https://<host>/lti/launch` |
+   | Deep linking URL (content selection) | `https://<host>/lti/launch` |
+   | Public keyset URL (JWKS) | `https://<host>/lti/jwks` (also `https://<host>/.well-known/jwks.json`) |
+   | Domain | `<host>` |
+
+   plus a **JSON configuration** (the IMS dynamic registration client metadata) and a **Canvas developer key** JSON.
+3. Register the tool in the platform (below), then **Register a platform** in Plenum with the values the platform shows: issuer (platform ID), client ID, deployment ID(s), authorization URL, platform keyset URL and access token URL. The form can prefill the endpoints of Moodle, Canvas, Brightspace and Blackboard. Choose the **unit** new teacher accounts belong to and what the course's teachers may do with a presentation linked to their course (**edit and present**, **view**, or **owner only**).
+4. Leave **Store names and e-mail addresses** and **Link teachers to existing accounts by e-mail** off unless you need them (see *Accounts and privacy*).
+
+The same API is available for automation: [API.md](API.md#lms-lti-13).
+
+#### Moodle (4.x)
+
+*With dynamic registration* (recommended): in Plenum, **Admin → LMS (LTI) → Create registration link**. In Moodle, **Site administration → Plugins → Activity modules → External tool → Manage tools**, paste the link into **Tool URL** and choose **Add LTI Advantage**. Moodle registers Plenum, Plenum stores the platform, and the tool shows as *pending* in Moodle until you activate it. If Moodle did not send a deployment id, the platform is stored disabled with the deployment `pending`: copy the **Deployment ID** from Moodle's tool details into the platform in Plenum and enable it.
+
+*Manually*: **Manage tools → configure a tool manually**:
+
+* **Tool URL**: the launch URL; **LTI version**: LTI 1.3; **Public key type**: Keyset URL; **Public keyset**: the JWKS URL; **Initiate login URL**: the login URL; **Redirection URI(s)**: the launch URL.
+* **Supports Deep Linking (Content-Item Message)**: on; **Content Selection URL**: the deep linking URL.
+* **Services**: *IMS LTI Assignment and Grade Services*: "Use this service for grade sync and column management"; *IMS LTI Names and Role Provisioning*: "Use this service to retrieve members' information as per privacy settings" (only if you enable the roster in Plenum).
+* **Privacy**: *Share launcher's name with tool* and *Share launcher's email with tool*: "Never", unless you turn on **Store names** in Plenum.
+* **Default launch container**: *Embed, without blocks* (or *New window*).
+
+Save, open **View configuration details** (the list icon) and copy *Platform ID* (the issuer, your Moodle address), *Client ID*, *Deployment ID*, *Public keyset URL*, *Access token URL* and *Authentication request URL* into **Register a platform** in Plenum (the *Moodle* preset fills the endpoints from your Moodle address).
+
+Teachers add the activity with **Add an activity or resource → External tool**, choose Plenum, **Select content** (deep linking), pick a presentation and save.
+
+#### Canvas
+
+1. **Admin → Developer Keys → + Developer Key → + LTI Key**. **Method**: *Paste JSON*; paste the **Canvas developer key** JSON from Plenum; **Redirect URIs**: the launch URL. Save and switch the key **ON**. The number in the *Details* column is the **client ID**.
+2. **Admin → Settings → Apps → View App Configurations → + App**, **Configuration Type**: *By Client ID*, enter the client ID and install. The app's settings (gear) show the **Deployment Id**.
+3. In Plenum, **Register a platform** with the *Canvas* preset (issuer `https://canvas.instructure.com`, endpoints on `sso.canvaslms.com`; *Canvas (test)* for test and beta instances), the client ID and the deployment id. Add your Canvas address (for example `https://school.instructure.com`) under **Additional frame origins** so that Canvas may show Plenum in its iframe.
+
+The JSON uses `privacy_level: anonymous`: Canvas sends only an opaque user id. Change it to `public` in the developer key only if you also enable **Store names** in Plenum. Teachers add Plenum to a module (**+ → External Tool → Plenum**) or as an assignment (**Submission type: External Tool → Find**); both open Plenum's picker (deep linking), and assignments get their gradebook column from the deep linking response.
+
+#### Other platforms
+
+Brightspace (D2L) and Blackboard Learn work the same way: register the tool with the URLs above, then the platform in Plenum (the presets fill the documented endpoints; Brightspace also needs the *token audience* `https://api.brightspace.com/auth/token`). Any LTI 1.3 platform that publishes a JWKS and an OAuth 2 token endpoint should work.
+
+### What teachers and learners see
+
+* **Teachers** who open an activity land in Plenum inside the course page. The first launch creates a presenter account in the platform's unit (or links an existing one, see *Accounts and privacy*). An activity that is not linked to a presentation yet shows a picker of the teacher's presentations; afterwards the activity opens its presentation. Presenting and editing open in a **new window** (**Open the presenter**): a third-party iframe cannot keep a Plenum session cookie (it is `SameSite=Strict`), so a single-use hand-off ticket signs the teacher in there. The course's other teachers get the access chosen in the registration.
+* **Learners** go straight to the participant view of the linked presentation, inside the course page. Their participant id is a pseudonym derived from the presentation, the platform and the platform's user id, so rejoining keeps one answer set per learner, as in exam mode, and their answers always get durable receipts. A learner who opens an activity whose teacher has not picked a presentation yet sees "not set up yet".
+* A presentation whose **Who can take part** is *Only learners who open it from a course* (`participant_access: lti`) refuses the join code: participants must come through the LMS.
+
+### Grades
+
+Grades measure **correctness, not speed**: each visible quiz question is worth its points, an answer earns its credit (partial credit where the question type allows it) times the points, and the leaderboard's speed bonus is left out, so the maximum is reachable. The maximum is the sum of the points of the visible quiz questions.
+
+* At the **end of a session** (Stop), Plenum queues the grade of every learner who answered, for every gradable link (an activity added by deep linking with a gradebook column, or marked gradable by the teacher).
+* **Results → Grades in the learning platform → Send grades to LMS** queues them again at any time, for example after grading free-text answers.
+* Graded free-text answers that are not graded yet are sent with `gradingProgress: PendingManual` (the gradebook shows "needs grading"); once they are graded, the next send replaces the score with a `FullyGraded` one.
+* A background worker sends queued grades with an OAuth token from the platform (client credentials with a signed JWT assertion) and creates the line item if the link has none. Failures are retried with exponential backoff (15 s, doubling up to 1 h, with jitter) up to `lti.grade_max_attempts`; 4xx answers other than 401 and 429 fail at once. The panel shows each learner's status (*Sending*, *In the gradebook*, *Not delivered* with the platform's error). In a cluster each grade is claimed by one node.
+
+### Embedding and cookies
+
+`/embed/lti` (the launch view) and `/embed/j/<code>` (the learner view) may be framed by the **issuer, authorization URL and additional frame origins** of every enabled platform, besides `integrations.frame_ancestors` when embed links are enabled. Every other page keeps `frame-ancestors 'none'`. `form-action` allows the registered platforms so that the deep linking response can be posted back.
+
+The OIDC login state is bound to the browser with a short-lived cookie `plenum_lti_state` (`SameSite=None; Secure; HttpOnly; Partitioned`, path `/lti/`). Browsers that block third-party cookies even when partitioned do not send it back into the iframe; Plenum then shows **Continue in a new window**, which repeats the login at the platform in a top-level window where the cookie works. (The LTI client-side storage extension, which replaces the cookie with `postMessage` storage in the platform's frame, is not implemented.) Learner and teacher views inside the iframe need no cookie: they authenticate with tokens in request headers.
+
+```mermaid
+sequenceDiagram
+  accTitle: LTI 1.3 resource link launch
+  accDescr: The learning platform starts a third-party login at Plenum, Plenum stores state and nonce, sets a state cookie and redirects to the platform's authorization endpoint, the platform posts a signed id token to the launch URL, Plenum validates it, records the nonce and redirects to the launch view with a one-time ticket, which the view exchanges for a participant token or a teacher context.
+  participant B as Browser (course iframe)
+  participant L as Learning platform
+  participant P as Plenum
+  B->>L: open the activity
+  L-->>B: login initiation: iss, login_hint, target_link_uri, lti_message_hint
+  B->>P: GET or POST /lti/login
+  P->>P: check platform, deployment and target URL, store state and nonce
+  P-->>B: Set-Cookie plenum_lti_state, redirect to the authorization URL
+  B->>L: OIDC authentication request (state, nonce, prompt=none, form_post)
+  L-->>B: auto-submitted form with id_token and state
+  B->>P: POST /lti/launch
+  P->>P: cookie matches state, state used once
+  P->>L: GET platform JWKS (cached, refetched on an unknown kid)
+  P->>P: verify signature, iss, aud, azp, exp, iat, nonce, deployment, version, message type, record nonce once
+  P-->>B: 303 to /embed/lti#t=one-time ticket
+  B->>P: POST /api/v1/lti/session with the ticket
+  P-->>B: learner: participant token, teacher: context token
+```
+
+```mermaid
+sequenceDiagram
+  accTitle: Deep linking and grade passback
+  accDescr: A teacher launches deep linking and picks a presentation; Plenum signs a deep linking response that the browser posts back to the platform, which creates the activity and its gradebook column. After the session Plenum gets an access token with a signed client assertion and posts each learner's score to the line item.
+  participant T as Teacher's browser
+  participant L as Learning platform
+  participant P as Plenum
+  T->>P: deep linking launch (as above)
+  T->>P: GET /api/v1/lti/presentations (X-LTI-Context)
+  T->>P: POST /api/v1/lti/deeplink with presentation and gradable
+  P-->>T: LtiDeepLinkingResponse JWT (ltiResourceLink and lineItem), signed with the tool key
+  T->>L: POST JWT to deep_link_return_url
+  L->>L: create the activity and its gradebook column
+  Note over P: session ends, or Send grades to LMS
+  P->>L: token URL: client_credentials with a JWT client assertion
+  L-->>P: access token with the AGS scopes
+  P->>L: find or create the line item
+  P->>L: POST scores: userId, scoreGiven, scoreMaximum, activityProgress, gradingProgress
+```
+
+### Accounts and privacy
+
+* **Minimal claims.** Plenum asks for `iss` and `sub` only and uses the platform's user id to derive pseudonyms. Names and e-mail addresses are stored only if the platform sends them **and** the admin enables **Store names and e-mail addresses** for that platform. Otherwise learners are listed under their generated nickname, and teacher accounts get a generic name and a non-deliverable address (`…@lti.invalid`).
+* **Accounts.** A teacher's LMS identity is linked to one Plenum account (the platform plus a keyed hash of the platform user id). A first launch never takes over an existing account by e-mail address alone: it links to an account with the same address only if both the registration (**Link teachers … by e-mail**) and the single sign-on rules (`auth.oidc.link_by_email`) allow it, and never to an administrator or a disabled account; otherwise it stops with "account exists". If MFA is required for presenters, a teacher who opens the presenter window is asked to set it up like any other user.
+* **Roster.** The course roster is fetched from the platform when a teacher opens it, only if the admin enabled it for that platform, and is not stored.
+* **Retention and erasure.** Learner records (`lti_learners`: pseudonym, platform user id, grade status, and names only with Store names) follow the results: **Erase results**, `privacy.retention`, the compliance purge and deleting the presentation remove them. Deleting a user removes their LMS account links; deleting a platform registration removes its course links, learner records and account links.
+* **Audit.** Platform registration, update and deletion (dynamic registration included), key rotation, every teacher launch and every failed launch, account creation and linking decisions, deep linking, grade queueing and sending, and roster reads.
+
+### Security notes
+
+* id_token validation uses go-oidc with the platform's JWKS (cached; an unknown `kid` triggers at most one refetch per 30 s) and accepts only asymmetric algorithms (RS256/384/512, PS256, ES256/384), so `alg: none` and HS256 signed with the public key are rejected. The tests cover bad signatures, a wrong audience, expiry, replayed form posts and nonces, unknown deployments, `alg: none` and HS256 confusion.
+* The tool's RSA key pair is generated on first use and stored sealed with AES-GCM under a key derived from the master secret, so every node of a cluster signs with the same key. **Rotate key** activates a new key at once; the previous one stays in the JWKS for `lti.key_overlap`.
+* The launch ticket, the teacher context token and the hand-off ticket are HMAC-signed and short-lived (5 minutes, 2 hours and 2 minutes); launch and hand-off tickets are single-use. The custom parameter that binds a deep-linked activity to a presentation is signed and bound to the platform.
+* Login initiation, launches and the LTI API are rate-limited per client address (`lti.launches_per_minute_per_ip`).
+
 ## Security summary
 
 * Embed links: HMAC-signed (purpose `embed`, distinct from remote and participant tokens), expiring, revocable per presentation, re-checked on every request against the user and `auth.Allowed`; read-only redacted frames.
 * Advance together: through the existing remote link (expiry, revocation, allow-listed actions, same-origin check for `POST`).
 * CSP: `frame-ancestors 'none'` on every non-embed route; third-party script origins only on the vendor's own pages; Google Slides sources and packages are served as sandboxed downloads.
+* LMS (LTI 1.3): platform-signed id tokens validated against the platform's keys with nonce and state replay protection; frame-ancestors only for registered platforms on the LTI views; tool keys sealed at rest; minimal claims; see the section above.
 * Present in Plenum: authenticated and CSRF-protected (`POST /api/v1/present-from` needs `presentation.create`), SSRF-safe downloader, rate-limited, audited.
 
 See [SECURITY.md](SECURITY.md) and [THREATMODEL.md](THREATMODEL.md) for the threat analysis and [API.md](API.md#integrations) for the endpoints.

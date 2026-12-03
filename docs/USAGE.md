@@ -6,6 +6,7 @@ Plenum lets you run live polls, word clouds, quizzes, scales, rankings, surveys 
 - [Your first presentation in under a minute](#your-first-presentation-in-under-a-minute)
 - [The three views](#the-three-views)
 - [Presenting](#presenting)
+- [Rehearsal and demo mode](#rehearsal-and-demo-mode)
 - [Participating](#participating)
 - [Question types](#question-types)
 - [Quiz](#quiz)
@@ -185,6 +186,17 @@ Several people can have the same presentation open in the editor at once: the ow
 * **Remote (Teams, Zoom, Meet):** share only the big-screen *window*. Participants answer on their phones or in another browser tab. The join code and QR code are always visible on the shared screen.
 * **Embedding:** **Embed link** in the presenter console gives a read-only big screen for iframes, and Plenum has a PowerPoint add-in, a Google Slides add-on and Teams and Zoom meeting apps; see [INTEGRATIONS.md](INTEGRATIONS.md).
 
+### From a course in Moodle, Canvas or another LMS
+
+If your administrator has connected your learning platform (LTI 1.3, see [INTEGRATIONS.md](INTEGRATIONS.md#lms-lti-13)), you can put a presentation into a course:
+
+1. In the course, add an activity (Moodle: **Add an activity or resource → External tool → Plenum**; Canvas: a module item or an assignment with **External Tool → Plenum**). Plenum opens inside the course and lists your presentations.
+2. Choose one and keep **Send quiz scores to the course gradebook** on if the quiz should count. The activity is added to the course with a gradebook column worth the presentation's quiz points.
+3. When you open the activity yourself, **Open the presenter** starts Plenum in a new window, signed in. Students who open the activity join directly, without a code, under a pseudonym that stays the same for them; if you set **Who can take part** to *Only learners who open it from a course*, the join code does not work at all.
+4. When you stop the session, the scores are sent to the gradebook. **Results → Grades in the learning platform** shows every learner's status; **Send grades to LMS** sends them again, for example after you have graded free-text answers (until then those learners show as *needs grading* in the gradebook).
+
+Scores count correct answers and partial credit, without the speed bonus of the live leaderboard. Your first launch from a course creates a Plenum account for you (or uses your existing one if your administrator allowed linking); colleagues teaching the same course get the access the administrator chose.
+
 ---
 
 ## Presenting
@@ -201,6 +213,27 @@ Presenter controls:
 ![The presenter console during a multiple-choice question: the header shows the join code, 24 joined with the team sizes, and the buttons Edit slides, Open audience screen, Phone remote and Embed link. The main area shows the live bar chart (Wednesday 50 percent) with a voting timer at 56 seconds, and the buttons Previous, Hide results, Close voting and Reset answers. On the right: the Big screen card with Projector mode and text size, Up next, Speaker notes and the slide list with response counts.](screenshots/usage/presenter-live-results.png)
 
 *The presenter console with live results, a running voting timer, speaker notes and what comes next.*
+
+### Ask a follow-up
+
+When an answer surprises you, ask about it straight away without leaving the console. Click **Ask follow-up** (next to the slide controls) and fill in the small dialog:
+
+* **Question type:** *Multiple choice* (2–8 options, optionally **Allow several choices**) or *Open answers* (1–10 answers per participant).
+* **Show it now and open voting** (on by default): the console goes to the new question and voting opens at once. If the session was not started yet, starting it is part of this. Untick it to insert the question for later.
+* The question is inserted **after the slide you are on** and becomes part of the running session immediately: participants keep their place, nobody has to rejoin, and the results, exports and analytics include it like any other slide.
+
+The dialog is fully keyboard operable: focus starts in the question field, `Enter` inserts, `Esc` cancels, and errors are announced next to the field they concern. After inserting, the console announces where the question went (for example "Follow-up question inserted as slide 4. It is showing now and voting is open.").
+
+**Suggestions.** When the [AI assistant](#ai-assistant-optional) is on and the presentation has not opted out, the dialog has a **Suggest** button. It proposes up to five open-text or multiple-choice follow-ups based on the current question and its results so far (vote counts, averages, visible answers); tick **Also use Q&A questions** to include the visible audience questions. A suggestion only fills in the form: you review and edit it, and nothing is inserted until you click **Insert**. The same privacy rules as for the other AI features apply (nothing is sent for opted-out presentations, never names, participant ids, e-mail answers or hidden entries). Questions that started as a suggestion get the speaker note "Suggested by AI — review before presenting." and are marked as AI-assisted in the audit log.
+
+**Editing at the same time.** The insert is a single "insert this slide after that one" change on the server, not a save of the whole presentation, so it never overwrites what co-editors do:
+
+* Someone who has the presentation open in the editor sees the new slide appear at once (with an announcement), and their own unsaved changes are kept and saved as usual.
+* If a co-editor **moved** the slide you are on, the question goes after it at its new position. If they **deleted** it, the question is added at the end and the console tells you so.
+* Clicking twice, or a retry after a network hiccup, inserts the question only once.
+* If you have the editor open yourself, the inserted question is one step in your undo history: **Undo** removes it again. Other people's follow-ups are never undone by your undo.
+
+You need the right to edit the presentation *and* to present it (owner, co-owner or editor). Viewers and Q&A moderators do not see the button. The **phone remote** offers **Ask follow-up** too (without the Suggest button) when the presenter who created the link may edit the presentation.
 
 ![The big screen: a join bar at the top says Join at live.example.org and use the code, followed by the six-digit code and a QR code. Below, the question Which day suits the next workshop? with a countdown ring and large bars for Monday 21 percent, Wednesday 50 percent and Friday 29 percent, and 24 votes.](screenshots/usage/screen-results.png)
 
@@ -241,7 +274,7 @@ Both are saved with the presentation and reach every open big screen at once. On
 
 ### Phone remote
 
-Click **Phone remote** in the presenter console and scan the QR code with your phone. The phone shows big **Previous / Next** buttons, start/stop, show/hide results, close voting, reveal and restart timer for quizzes, the slide title, your speaker notes, the next slide, the number of participants online, and the audience questions with **Approve**, **Mark answered** and **Hide**. Destructive actions (reset, delete) stay in the console.
+Click **Phone remote** in the presenter console and scan the QR code with your phone. The phone shows big **Previous / Next** buttons, start/stop, show/hide results, close voting, reveal and restart timer for quizzes, the slide title, your speaker notes, the next slide, the number of participants online, and the audience questions with **Approve**, **Mark answered** and **Hide**. Destructive actions (reset, delete) stay in the console. If you may also edit the presentation, the phone has **Ask follow-up** as well ([without suggestions](#ask-a-follow-up)).
 
 * The link is personal: it acts as you, for this one presentation only, and is valid for 12 hours (`auth.remote_ttl`). If your account is disabled or loses the right to present, the link stops working at once.
 * **Revoke all remote links** in the same dialog invalidates every remote link of the presentation immediately (also after a server restart). Create a new one afterwards.
@@ -276,6 +309,36 @@ sequenceDiagram
 </p>
 
 *The phone remote: slide controls, speaker notes and Q&A moderation on the presenter's phone.*
+
+---
+
+## Rehearsal and demo mode
+
+Try a presentation before the real audience is there. **Rehearse** on the dashboard card, or in the editor header, starts a private copy of the presentation with a *simulated audience*. The presenter console opens (and the big screen too, unless you untick it), and the simulated participants join over the first seconds and answer like a room would.
+
+In the dialog you choose:
+
+| Setting | What it does |
+|---|---|
+| **Kind of run** | *Rehearsal* (practise on your own) or *Demo* (show the product to others). Both work the same; a demo is labelled **Demo** everywhere instead of **Rehearsal**. The choice only appears when your organisation allows demos. |
+| **Simulated participants** | 5 to 500 (default 30; the administrator can lower the maximum). |
+| **Audience skill** | Low, medium or high: how many quiz answers a typical participant gets right. Individual participants vary around it. |
+| **Let real phones join** | Gives the run its own 12-digit join code, so you can check the phone view with a real phone. Real joiners see a banner: *This is a rehearsal. Your answers are not kept.* Untick it for a run nobody else can join. |
+
+What the simulated audience does:
+
+* It answers **every interactive type** — multiple and image choice, word clouds, open text, scales, rankings, points, numbers, sliders, matrices, pins, forms, yes/no, NPS, fill in the blanks, categorise, and quizzes of every kind (including type-answer, order, number, matching and categorise) — with words and sentences in the presentation's language (English, Swedish, Norwegian, Danish or Finnish).
+* It asks Q&A questions (more on Q&A slides), upvotes them and sends reactions.
+* Timing looks real: people join over the first seconds, some answer quickly and some slowly, 5–20 % of them skip a question, and a few change their answer.
+* Runs are reproducible: the same presentation and seed give the same audience (the seed can be set through the [API](API.md#rehearsal-and-demo-runs)).
+
+The console works as usual — next and previous, results, lock, reveal, timers, Q&A moderation, projector mode — on the copy. A coloured **Rehearsal** (or **Demo**) bar sits under the header with the number of simulated participants who have joined, real phones, and the controls **Pause audience** / **Resume audience** and **Speed** (0.5× to 8×). The big screen shows a **Rehearsal** badge in the corner; the join bar is hidden if phones may not join.
+
+**End rehearsal** discards everything and shows a summary only to you: how long the run took, time per slide, the busiest slides, and how many answers, questions and reactions there were. The summary is not saved. A run you forget ends by itself after `rehearsal.max_duration` (4 hours by default).
+
+Nothing from a rehearsal or demo reaches results, exports (CSV, Excel, PDF, PowerPoint), analytics, insights, breakdowns, catalogue statistics, the usage dashboard, data-subject exports, webhooks, e-mails or LMS grade passback, and it does not count against quotas. The audit log records that the run started and ended (who, which presentation, mode, size and duration) — but nothing the audience did. A rehearsal can run at the same time as the real session of the same presentation.
+
+Who can use it: anyone who may present the presentation (owners, editors and people it is shared with as presenter). Viewers and Q&A moderators cannot. Only the person who started a run can see or drive it. An administrator can turn **demo** runs off for the organisation under **Admin → Usage → Rehearsal and demo mode**; rehearsals stay available. The server operator can turn the feature off entirely and set its limits in the [configuration](CONFIG.md#rehearsal).
 
 ---
 
@@ -649,6 +712,65 @@ In YAML, give slides an `id` and refer to it:
 
 *The results page with exports, a chart per question and the word cloud.*
 
+### Break down by…
+
+**Break down by…** on the results page shows how different groups answered: pick a single-choice question to split participants by (multiple choice with one answer, or yes/no, for example *Which department are you in?*) and a question to compare (for example *Which option do you prefer?*).
+
+* **Choice questions** (multiple choice, image choice, yes/no, choice and true/false quizzes) give a table with one row per group and one column per option. Switch between **Count**, **Row %** (how each group split) and **Column %** (where each option's votes came from). A grouped bar chart shows the row percentages; the table above it lists the same figures, and the legend names the colours.
+* **Scale questions** (scale, slider, number and NPS) give each group's distribution, **mean** and **median**, and the NPS per group. Pick the **statement** of a scale with several statements. Numbers and sliders with more than 11 steps are put into 10 equal ranges.
+* Each participant counts once, with their **final answer** to each question. Answers are joined per participant on the server; participant ids never leave it.
+* **No answer** is the group of participants who answered the compared question but not the breakdown question. Below the table you see how many answered only the breakdown question.
+* By default you see the latest session; pick an earlier **session** in the list. Breakdowns are never computed across several sessions at once.
+* **Download CSV** and **Download Excel** export exactly the table you see.
+
+**Small groups are protected.** A group with fewer than 5 participants (`privacy.breakdown_min_group_size`; a presentation may raise it under **Settings → Minimum group size for breakdowns**, never lower it) is not shown on its own: it is merged into **Other (small groups)**, which lists the groups it contains. If *Other* would itself be smaller than the minimum, the smallest visible groups are added to it until it is large enough, so a small group can never be worked out as "the total minus the others". When fewer participants than the minimum answered at all, the whole table is hidden. The same rule applies on the big screen, in exports, in reports and in the API. See [THREATMODEL](THREATMODEL.md#breakdowns-and-differencing-attacks) for what this protects against and what it does not.
+
+**In the presenter console**, the side panel has a compact **Break down by…** with the latest answers (press **Refresh** for new ones). Nothing appears on the big screen until you press **Show on big screen**; the screen then shows a snapshot of the table over the current slide until you press **Hide from big screen** or change slides. Showing and hiding are audited.
+
+### Report builder
+
+The **Report builder** on the results page puts together a report from the parts you choose:
+
+* **Sections:** summary, results per question, breakdowns (choose up to 10 pairs), quiz and leaderboard, Q&A, open-text themes, session insights and, when AI is enabled for the presentation, AI insights (labelled as AI-generated, or as the built-in summary when the AI service is unavailable).
+* **Sessions:** the current results and/or up to 10 earlier sessions; each stored session gets its own part.
+* **Format:** PDF, PowerPoint, Excel, CSV or Markdown. PDF and PowerPoint use the presentation's theme colours and logo. **Add a data table after every chart** (on by default) puts the figures of each chart in a table next to it.
+* **Save report** stores the choices as a named report definition on the presentation (up to 50) for anyone who may edit it; everyone who may see the results can download a saved report, which is built from the current data every time. Scheduled reports are not supported.
+
+Reports contain only aggregates: no participant ids, pseudonyms, names or e-mail answers, and small groups are suppressed as above. Every report download is audited.
+
+**Accessibility of the PDF:** the PDF declares its language and title and, with data tables on, has every chart's figures as text. It is **not a tagged PDF**, so screen readers get no structure. Use Markdown, Excel or PowerPoint when you need fully accessible output.
+
+### Sharing results
+
+**Share results** on the results page creates a read-only link to the approved, aggregate results for people **without a Plenum account**, for example a board, a parents' newsletter or the participants afterwards. It is one of three different ways to show things to others:
+
+| | Who it is for | What they see | Account needed |
+|---|---|---|---|
+| **Result link** (this section) | Anyone you send the link to | Approved aggregates you choose, read-only, with a PDF download | No |
+| **Embed link** (presenter console) | A web page or meeting app that frames the live big screen | Exactly what the big screen shows, while you present | No |
+| **Sharing with colleagues** (Share dialog) | Named colleagues and groups | The presentation itself and all its results, with a role | Yes |
+
+Who can create links: the owner, co-owners, editors, analysts and administrators (everyone who may read the results and is not only a viewer). Viewers and moderators cannot create or see result links.
+
+When you create a link you choose:
+
+* **Label:** your own name for the link, shown in the list and as nothing else to recipients.
+* **Live** or **frozen snapshot.** A live link always shows the current approved aggregates (moderation you do later is reflected within a few seconds). A frozen snapshot is taken when you create the link and never changes.
+* **Sessions:** the latest session (the live results), stored sessions, or several (up to 10); each gets its own part.
+* **What to include:** charts of the questions, open text and word clouds (approved or visible entries only), Q&A (visible and answered questions only, with their published answers, never who asked), the **quiz leaderboard** (hidden, top places with nicknames or top places anonymised, 1–10 places; latest session only) and up to 10 **breakdowns**.
+* **Expiry:** never, or after 1, 7, 30, 90 or 365 days.
+* **Show the join code** (off by default) and, when your administrator has enabled embedding, **Allow embedding in other sites** (uses the same allowed sites as embed links).
+
+The link is shown **once** after you create it (Plenum stores only a fingerprint of it), so copy it then.
+
+**What recipients never see:** individual answers, participant ids, pseudonyms or nicknames (except on a leaderboard you chose to show with nicknames), pending, hidden or merged Q&A questions, private notes, assignees, labels, pending open text, form answers and pin positions, presentation controls, editor access, other sessions, and the join code unless you allowed it. Questions answered by fewer people than the small-group limit show "Hidden: fewer than N participants answered", as in reports.
+
+**Revoking and the list:** the results page lists every link with who created it, when, its expiry, when it was last viewed, its view count and its status. **Revoke** stops a link immediately. Recipients of a revoked, expired or erased link see a short explanation instead of results; a link also stops working when the person who created it loses access to the results, is disabled or is deleted. Revoked and expired links stay in the list for 90 days and are then deleted.
+
+**Erasure and retention:** a frozen snapshot is a copy of results, so it is **erased together with them**: when you erase the results, when an approved erasure runs, and when the retention period removes the answers it was built from (a legal hold on the presentation keeps it, like the answers). An erased link shows "These results were erased". Live links always show what is left.
+
+**The recipients' page** is read-only and accessible, follows the presentation's theme and language, can be printed, and has **Download PDF** (the same report builder, restricted to the parts you chose). It is not indexed by search engines and sends no referrer. Creating, revoking and the first view of a link are recorded in the audit log.
+
 ---
 
 ## Analytics over time
@@ -657,6 +779,14 @@ Open **Results → Analytics over time** to see how the answers to the same pres
 
 * **Sessions, rounds and cohorts.** Every run of a presentation is a **session**. The first time you start presenting, session 1 begins. Stopping and starting again continues the same session. A new session begins when you start presenting after **Reset all** (or immediately, if you reset all while presenting), or when you press **Start new session** on the analytics page, which resets the current results for the new run. Resetting a *single* question within a session starts a new **round** of that question in the same session, exactly as before. Give sessions a **label** ("Course run spring 2027") and a **cohort**; sessions with the same cohort are combined when you compare cohorts. Results from before this feature existed form session 1 of each presentation.
 * **Compare** two sessions, two rounds of a session, two cohorts, or any mix. Each question shows its figures side by side with the change (B − A): choice shares, quiz correctness and mean score, scale means with their distribution, ranking scores, mean points and numbers, the top words of a word cloud, and participation. Changes are shown with an arrow and a sign, so they do not depend on colour. **Download CSV** or **Download Excel** exports the comparison together with all sessions and the trend of every figure.
+* **Session insights** shows, for one session at a time, how well each question worked:
+  * **response rate** (share of the session's participants who answered), **of first question** (the funnel: share of the first question's respondents still answering) and **drop-off** (percentage points lost against the previous question);
+  * **median time** to answer, counted from the first answer to the question in the session (the moment a slide was shown is not stored, so this slightly understates the time);
+  * for quizzes, **correct** (the share of fully correct answers, the item difficulty) and **discrimination**: the correlation, from −1 to 1, between getting the question right and the score on the other quiz questions. Low values mean the question does not separate strong from weak participants; a negative value usually means the answer key is wrong. It needs at least two quiz questions;
+  * a **participation timeline** of joins and answers (its figures are also listed in a table);
+  * **Q&A analytics:** the number of questions, how many were answered, waiting for moderation or hidden, upvotes per question, how many people asked and voted, and the most upvoted visible questions (without authors). The time to answer a question is not available because Plenum does not record when a question was marked answered.
+
+  Figures for fewer than `privacy.min_group_size` participants are shown as "–". **Download CSV** or **Download Excel** exports the three tables.
 * **Trend** plots one figure of one question (for example the share of an option, a mean, participation or the quiz score) across all sessions or cohorts as columns. The same values are listed in a table below the chart, and every control is a normal, keyboard-accessible select.
 * **Privacy.** Analytics never show who answered. Sessions, rounds and cohorts with fewer than `privacy.min_group_size` participants (default 5) only show how many took part; their breakdowns are hidden and marked *small group*. The Markdown report adds a short trend section when there are two or more sessions.
 * **Who can do what.** Everyone who may see a presentation's results (owner, viewer/editor/co-owner, analysts and admins) can open the analytics. Labels and cohorts are set by people who may edit; **Start new session** needs the right to present. **Erase results** and the retention purge also delete the session history.
@@ -748,13 +878,14 @@ All of the above runs locally on your server with deterministic heuristics. No t
 
 ## AI assistant (optional)
 
-Administrators can connect Plenum to an AI model ([CONFIG](CONFIG.md#ai)): a local model (Ollama, llama.cpp, vLLM), an EU-hosted API, or an explicitly configured commercial API. **It is off by default.** When it is on, three buttons appear; when it is off they are not shown and everything above works as before.
+Administrators can connect Plenum to an AI model ([CONFIG](CONFIG.md#ai)): a local model (Ollama, llama.cpp, vLLM), an EU-hosted API, or an explicitly configured commercial API. **It is off by default.** When it is on, these buttons appear; when it is off they are not shown and everything above works as before.
 
 | Where | Button | What it does |
 |---|---|---|
 | Dashboard → **Slides → questions** | **Suggest with AI** | Drafts 3–12 varied questions (multiple choice, word cloud, open text, scale, ranking, quiz) from the slides, speaker notes or outline, in the chosen language. Every draft is validated like a hand-made slide; invalid ones are dropped. Each generated slide gets the speaker note "Suggested by AI — review before presenting." The optional Q&A and rating slides are added as usual. Pictures and content slides are only produced by **Suggest questions**. |
 | Results page and presenter console → **AI assistant** | **Summarise answers** | Groups open-text answers, word-cloud words, free-text form answers and visible Q&A questions into up to 8 themes, each with a short summary, a count and up to 3 quotes. Quotes are checked against the actual answers: anything the model did not copy word for word is dropped. |
 | Results page and presenter console → **AI assistant** | **Suggest follow-up questions** | Suggests up to 5 next questions from the results so far (vote counts, averages, words and answers), each with a one-line rationale. |
+| Presenter console → **Ask follow-up** | **Suggest** | Suggests open-text and multiple choice follow-ups to the current question from its results (and the visible Q&A questions if you tick it). A suggestion only fills in the dialog; you review it and insert it yourself ([Ask a follow-up](#ask-a-follow-up)). |
 
 Every result is labelled **AI-generated** together with where it was processed (the provider's *residency*, for example `local` or `EU`). If AI is not available (switched off, the presentation opted out, the hourly limit reached, a timeout, an unusable answer) you get the built-in result instead, with a short explanation.
 
@@ -1221,6 +1352,14 @@ For organisations with many schools or departments, administrators can delegate 
 
 *The unit tree with a selected unit and its unit admin.*
 
+### Usage dashboard
+
+**Admin → Usage** shows how much Plenum is used: the number of **sessions** (runs of presentations), **participants** who joined and **active presenters** (people who started at least one session) per unit and per day, week or month, with a column chart, a table per period, a table per unit and a detailed table per unit and period. Pick the dates (at most two years), the interval and a unit (the unit includes all units below it).
+
+* Global administrators see every unit, including presentations whose owner has no unit (*No unit*). **Unit admins** see only their own units.
+* Only totals are shown: no names, presentations or answers. Participants are counted per presentation they joined, so someone joining two presentations counts twice, and only for as long as results are kept (`privacy.retention_days`, retention per presentation).
+* **Download CSV** or **Download Excel** exports the same figures; each export is audited (`admin.usage_export`) with the date range and scope.
+
 ### Exam mode (participant sign-in)
 
 By default nobody needs an account to take part. For an exam or a binding vote where each person may answer only once, a presentation can require participants to sign in with the organisation's single sign-on (it needs OIDC to be configured, see [CONFIG.md](CONFIG.md#authoidc)).
@@ -1260,6 +1399,10 @@ sequenceDiagram
 </p>
 
 *What participants see before they sign in to an exam-mode presentation.*
+
+### Learning platforms (LTI 1.3)
+
+With `lti.enabled: true`, **Admin → LMS (LTI)** connects Moodle, Canvas, Brightspace, Blackboard and other LTI 1.3 platforms: it shows the URLs and JSON to paste into the platform, creates one-time dynamic registration links, rotates the signing key and lists the registered platforms. For each platform you choose the unit for new teacher accounts, what the course's teachers may do with linked presentations, whether names and e-mail addresses are stored, whether teachers may be linked to existing accounts by e-mail and whether teachers may see the course roster. Step-by-step instructions for Moodle and Canvas are in [INTEGRATIONS.md](INTEGRATIONS.md#lms-lti-13). Plenum is not 1EdTech-certified.
 
 ### Compliance
 

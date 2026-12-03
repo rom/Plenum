@@ -370,6 +370,11 @@ func (s *Server) handleParticipantExport(w http.ResponseWriter, r *http.Request,
 		writeErr(w, http.StatusTooManyRequests, "rate_limited", "please wait a moment")
 		return
 	}
+	if sess.Rehearsal() != "" {
+		// Nothing of a rehearsal is kept, so there is nothing to export.
+		writeErr(w, http.StatusNotFound, "rehearsal", "answers in a rehearsal are not kept")
+		return
+	}
 	s.live.Flush()
 	p := sess.Presentation()
 	d, err := s.store.LoadParticipantData(r.Context(), p.ID, pid)

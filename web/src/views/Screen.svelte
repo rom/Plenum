@@ -3,17 +3,21 @@
   import { shortcutFor } from '../lib/keys';
   import { scaleStyle, screenSettings, stepScale } from '../lib/projector';
   import { app } from '../state/app.svelte';
-  import { t } from '../state/i18n.svelte';
+  import { lang, t } from '../state/i18n.svelte';
   import { presenterLive } from '../state/presenter.svelte';
   import SlideStage from '../components/SlideStage.svelte';
   import QAList from '../components/QAList.svelte';
   import Icon from '../components/Icon.svelte';
+  import BreakdownBoard from '../components/BreakdownBoard.svelte';
+  import type { Breakdown } from '../lib/breakdown';
+  import RehearsalBanner from '../components/RehearsalBanner.svelte';
 
   // The audience screen: what the projector shows. It follows the presenter
   // stream but only reveals results when the presenter has made them visible.
-  let props: { id: string } = $props();
-  const id = untrack(() => props.id);
-  const live = presenterLive(id);
+  // With rid set it shows a rehearsal or demo run, always with its banner.
+  let props: { id?: string; rid?: string } = $props();
+  const rid = untrack(() => props.rid ?? '');
+  const live = presenterLive(rid || untrack(() => props.id ?? ''), { rehearsal: rid !== '' });
   let qaWall = $state(false);
   let idle = $state(false);
   let idleTimer: ReturnType<typeof setTimeout> | undefined;
@@ -73,13 +77,17 @@
   style={scaleStyle(f?.settings.projector_scale)}
 >
   {#if live.error}
-    <div class="msg"><p>{live.error}</p></div>
+    <div class="msg"><p>{rid ? t('rehearsal.gone') : live.error}</p></div>
   {:else if !f}
     <div class="msg"><span class="spinner"></span></div>
   {:else if qaWall}
     <div class="stage qa-wall" data-theme={f.settings.theme} data-font={f.settings.font}>
       <h1>{t('screen.qaTitle')}</h1>
       <QAList questions={f.questions.filter((q) => q.status === 'visible' || q.status === 'answered')} size="lg" max={10} />
+    </div>
+  {:else if f.overlay?.kind === 'breakdown'}
+    <div class="stage overlay" data-theme={f.settings.theme} data-font={f.settings.font}>
+      <BreakdownBoard bd={f.overlay.data as Breakdown} lang={f.settings.language || lang()} />
     </div>
   {:else}
     <SlideStage
@@ -92,7 +100,7 @@
       timer={f.timer}
       video={f.video}
       serverTime={f.server_time}
-      code={f.code}
+      code={f.rehearsal && !f.rehearsal.allow_join ? '' : f.code}
       publicURL={app.info?.public_url ?? location.origin}
       questions={f.questions}
       reactions={f.reactions}
@@ -101,6 +109,7 @@
       title={f.title}
     />
   {/if}
+  {#if f?.rehearsal}<RehearsalBanner mode={f.rehearsal.mode} variant="screen" />{/if}
   <button class="fs btn icon" onclick={fullscreen} aria-label={t('shortcut.fullscreen')}><Icon name="fullscreen" /></button>
 </div>
 
@@ -111,5 +120,6 @@
   .fs { position: fixed; left: 1rem; bottom: 1rem; opacity: 0.0; transition: opacity 0.3s; z-index: 50; }
   .screen-root:not(.idle) .fs, .fs:focus-visible { opacity: 0.85; }
   .qa-wall { height: 100%; padding: 4vh 5vw; display: grid; align-content: start; gap: 3vh; overflow: hidden; background: var(--bg-gradient); }
+  .overlay { height: 100%; }
   .qa-wall h1 { font-size: clamp(1.5rem, 4vw, 5rem); margin: 0; }
 </style>

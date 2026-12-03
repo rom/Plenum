@@ -8,7 +8,7 @@ import (
 // TestAllowed_Matrix spells out the full decision table by hand (not by
 // calling the implementation) for every role × relation × action.
 func TestAllowed_Matrix(t *testing.T) {
-	all := "read write present results delete share moderate"
+	all := "read write present results delete share moderate share_results"
 	cases := []struct {
 		name  string
 		sub   Subject
@@ -21,21 +21,21 @@ func TestAllowed_Matrix(t *testing.T) {
 		{"presenter unrelated", Subject{RolePresenter, "u", "o", "", false}, ""},
 		{"presenter viewer", Subject{RolePresenter, "u", "o", ShareViewer, false}, "read results"},
 		{"presenter moderator", Subject{RolePresenter, "u", "o", ShareModerator, false}, "read results moderate"},
-		{"presenter editor", Subject{RolePresenter, "u", "o", ShareEditor, false}, "read write present results moderate"},
+		{"presenter editor", Subject{RolePresenter, "u", "o", ShareEditor, false}, "read write present results moderate share_results"},
 		{"presenter co-owner", Subject{RolePresenter, "u", "o", ShareCoOwner, false}, all},
 		{"presenter bogus share", Subject{RolePresenter, "u", "o", "owner", false}, ""},
-		{"analyst owner", Subject{RoleAnalyst, "u", "u", "", false}, "read results"},
-		{"analyst unrelated", Subject{RoleAnalyst, "u", "o", "", false}, "read results"},
-		{"analyst editor (capped)", Subject{RoleAnalyst, "u", "o", ShareEditor, false}, "read results"},
-		{"analyst co-owner (capped)", Subject{RoleAnalyst, "u", "o", ShareCoOwner, false}, "read results"},
+		{"analyst owner", Subject{RoleAnalyst, "u", "u", "", false}, "read results share_results"},
+		{"analyst unrelated", Subject{RoleAnalyst, "u", "o", "", false}, "read results share_results"},
+		{"analyst editor (capped)", Subject{RoleAnalyst, "u", "o", ShareEditor, false}, "read results share_results"},
+		{"analyst co-owner (capped)", Subject{RoleAnalyst, "u", "o", ShareCoOwner, false}, "read results share_results"},
 		{"unknown role with grant", Subject{"root", "u", "o", ShareCoOwner, false}, ""},
 		{"anonymous", Subject{RolePresenter, "", "", ShareCoOwner, false}, ""},
 		{"anonymous vs ownerless", Subject{RolePresenter, "", "o", "", false}, ""},
 		{"presenter unit admin", Subject{RolePresenter, "u", "o", "", true}, "read results"},
-		{"presenter unit admin + editor", Subject{RolePresenter, "u", "o", ShareEditor, true}, "read write present results moderate"},
-		{"analyst moderator (capped)", Subject{RoleAnalyst, "u", "o", ShareModerator, false}, "read results"},
+		{"presenter unit admin + editor", Subject{RolePresenter, "u", "o", ShareEditor, true}, "read write present results moderate share_results"},
+		{"analyst moderator (capped)", Subject{RoleAnalyst, "u", "o", ShareModerator, false}, "read results share_results"},
 		{"presenter unit admin + moderator", Subject{RolePresenter, "u", "o", ShareModerator, true}, "read results moderate"},
-		{"analyst unit admin", Subject{RoleAnalyst, "u", "o", "", true}, "read results"},
+		{"analyst unit admin", Subject{RoleAnalyst, "u", "o", "", true}, "read results share_results"},
 		{"unknown role unit admin", Subject{"root", "u", "o", "", true}, ""},
 		{"anonymous unit scope", Subject{RolePresenter, "", "o", "", true}, ""},
 	}

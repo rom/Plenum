@@ -25,6 +25,7 @@ flowchart LR
   PROV[SCIM client<br/>IdP provisioning]
   PEER[Other Plenum nodes<br/>cluster mode only]
   BUS[(Redis / NATS bus)]
+  LMS[Learning platform<br/>LTI 1.3, optional]
   PT --> RP
   ATT --> RP
   PR --> RP
@@ -37,6 +38,8 @@ flowchart LR
   PROV -->|B5| RP
   APP <-.->|B6| PEER
   APP <-.->|B6| BUS
+  LMS -.->|B7| RP
+  APP -.->|B7| LMS
 ```
 
 | Boundary | Crossing |
@@ -47,6 +50,7 @@ flowchart LR
 | **B3** | Plenum ↔ IdP: OIDC over HTTPS; SAML metadata fetched over HTTPS; SAML responses arrive through the user's browser (B0/B1) |
 | **B4** | Plenum ↔ AI provider (only with `ai.enabled`): HTTPS, or HTTP to local/private addresses; API key in a header |
 | **B5** | Provisioning client → Plenum: SCIM over HTTPS with a static bearer token |
+| **B7** | Learning platform ↔ Plenum (only with `lti.enabled`): launches arrive through the user's browser as platform-signed id tokens (B0/B1); Plenum calls the platform's JWKS, token, grade and roster endpoints over HTTPS with its own signed assertion |
 | **B6** | Plenum node ↔ other nodes and the bus (only with `cluster.enabled`): proxied HTTP with a signed forwarding header; Redis/NATS messages signed with a key derived from the shared secret, TLS optional |
 
 ## Assets
@@ -134,6 +138,9 @@ flowchart LR
 | I: participants learning moderation data (pending or hidden questions, private notes, labels, assignees, merged originals) | One projection point (`sortedQuestions`) builds participant and big-screen frames; tests decode those frames and the REST state for each field; replies are sent without author or visibility | Published answers are public to everyone with the join code, by design |
 | E: assigning questions to an outsider to give them a view of the Q&A | An assignee must be the owner or someone whose grant allows `moderate`; assignment gives no access by itself; the assignee list lists only the owner and grantees | – |
 | D: participants asking outside the live session | Opening hours are opt-in per presentation; outside them asking and voting answer `409`; the same per-participant and per-IP limits, pre-moderation and profanity filter apply | A long window keeps the participant endpoints of that presentation reachable for its whole length |
+| E: a moderator, viewer or phone remote adding slides with "Ask follow-up" | The console route needs `write` **and** `present` (`loadPresAccess` + `auth.Allowed`); the remote route re-checks on every request that the link's presenter has both; moderators and viewers get `404`, remotes without edit rights `403` (audited as `remote.denied`); negative tests for viewer, moderator, an analyst with an editor grant, strangers and CSRF | Anyone holding a valid remote link of an editing presenter can add questions until it expires or is revoked; every insert is audited with `"via": "remote"` |
+| T: a follow-up insert overwriting co-editors' work, or a retry inserting twice | The insert is a server-side "insert after slide X" on the stored document under the save lock and revision compare-and-swap; it stamps only the new slide and the order, so concurrent patches merge; the slide id is derived from presentation, user and request id, so retries and double clicks insert once (tested concurrently, across a restart and in a cluster) | After a restart, retrying an insert whose slide an editor already deleted inserts it once more |
+| R: AI-written questions presented as the presenter's own | Suggestions only prefill the dialog; nothing is inserted without the presenter's confirmation; AI-assisted inserts are audited (`assisted_by: "ai"`, provider, whether edited) and get the "Suggested by AI" speaker note | The provenance is reported by the presenter's client; a modified client could omit it (the AI call itself is still audited as `ai.followups`) |
 | E: group sharing used to escalate | Group grants go through the same `auth.Allowed` decision; the strongest grant wins but is capped by the member's global role; only owner, co-owners and admins manage group access | Adding a user to a group gives them that group's grants; group membership is managed by global and unit admins only, and audited |
 
 ### OIDC (B3)
@@ -149,6 +156,22 @@ flowchart LR
 | Participant de-anonymisation in exam mode | Only an HMAC pseudonym per presentation and the admission result are stored; identity claims are dropped after the check; exports are pseudonymous | With the secret key and the IdP's subject list, pseudonyms can be recomputed; see [SECURITY.md](SECURITY.md#exam-mode-participant-sign-in) |
 | Exam-mode bypass (joining without signing in, reusing another presentation's cookie) | The join and every participant route check a signed cookie bound to the presentation and to the participant ID; missing or foreign cookies give `403 sso_required` | Someone can let another person sign in for them; exam mode proves the account, not the person at the keyboard |
 
+### Learning platforms, LTI 1.3 (B7)
+
+| Threat | Mitigation | Residual risk |
+|---|---|---|
+| S: forged launch (attacker signs an id_token) | Signature checked against the registered platform's JWKS only; asymmetric algorithms only, so `alg: none` and HS256 with the public key as secret fail; `iss`/`aud`/`azp`/`deployment_id` must match the registration; negative tests for each | A platform whose signing key leaks can launch as any of its users: revoke the registration |
+| S: login CSRF (attacker's launch completed in the victim's browser, logging the victim into the attacker's account) | State stored server-side and bound to the browser with the partitioned state cookie; launches without the cookie only offer a relogin in a new window; tickets are single-use | – |
+| S/R: replay of a captured form post or id_token | State single-use, nonce single-use per issuer, `iat` at most 10 minutes old, `exp` checked | – |
+| E: account takeover by e-mail (a platform user with a colleague's e-mail address) | Linking by e-mail needs the registration opt-in and `auth.oidc.link_by_email`, never for admins or disabled accounts; otherwise accounts are keyed by the platform's subject | A platform that lets users set unverified e-mail addresses must not get `link_by_email` |
+| E: learner gains instructor rights by role claims | Only context membership roles count; institution roles are ignored; grants are limited to presentations linked to that course and to `instructor_access`; deep linking and binding need the instructor role | A platform administrator controls course roles: the platform is part of the trust base for its own courses |
+| T: teacher redirects a course activity to another person's presentation | The deep linking custom parameter is HMAC-signed and bound to the platform; binding requires the teacher to be allowed to present that presentation | – |
+| T: grade tampering | Scores are computed on the server from stored answers; the AGS call goes server-to-server with the tool's signed assertion | A teacher with edit rights can change quiz points before sending grades |
+| I: personal data from the platform | Only `iss` and `sub` requested; names and e-mail addresses stored only with the per-platform opt-in; learner rows erased with the results; roster not stored; audit without learner identities | The platform user id (`sub`) is stored for grade passback; it is pseudonymous but linkable by the platform |
+| I: clickjacking of LTI views | `frame-ancestors` widened only on the two LTI views and only for enabled platforms; every other route `'none'` | A registered platform origin that is compromised can frame those views |
+| D: launch flooding, JWKS fetch amplification | Per-IP rate limit; JWKS cached with a minimum refetch interval, size limits on every platform response, timeouts | – |
+| SSRF through platform URLs | Only administrators register URLs (https only unless `lti.allow_insecure_urls`); dynamic registration requires the configuration to be on the issuer's origin and a single-use admin link | An administrator can point Plenum at an internal https endpoint; it receives only Plenum's signed requests |
+
 ### AI providers (B4)
 
 | Threat | Mitigation | Residual risk |
@@ -156,6 +179,7 @@ flowchart LR
 | I: participant data leaves the organisation | Off by default; per-presentation opt-out; only answer text and aggregates are sent (no ids, nicknames, e-mail answers, hidden or pending entries); e-mail, phone and identity numbers masked; residency label shown to users; audit per call | Personal data typed in free text that masking misses (names); the provider's own retention (DPIA in [SECURITY.md](SECURITY.md#ai-features-and-dpia-notes)) |
 | T/E: prompt injection by a participant ("ignore previous instructions…") | Participant text is JSON-encoded data inside markers that it cannot close; the system prompt marks it as untrusted; output must be one JSON object of a fixed shape; slides are validated; quotes must occur in the input; output text is cleaned (no links, tags, invisible characters) and rendered as text, only to the presenter, never auto-published | A model can still be steered to biased or misleading wording in a summary; presenters review before use |
 | S/I: key or prompt leaks | HTTPS required except local/private addresses; no redirects followed (they could carry the key elsewhere); keys only in headers, redacted in `config print` and the overview; prompts, outputs and keys never logged; provider error bodies never echoed | – |
+| I: follow-up suggestions in the presenter console sending more than needed | `ai/followups?slide=` sends only that question, its aggregated results and visible answers; Q&A only when the presenter ticks it (`qa=1`) and never pending or hidden questions; the opt-out and server switch apply as for every feature | As for the other AI features |
 | D: cost or availability abuse by an operator | Per-user hourly limit, server-wide concurrency limit, input and output size limits, per-call timeout; the built-in features answer when any limit trips | – |
 | D: a slow or hostile provider | Timeout per provider, bounded response read, failover to the next provider, then the built-in result | – |
 | SSRF through `base_url` | Only administrators set it in the configuration file; it is validated at startup | – |
@@ -236,6 +260,32 @@ flowchart LR
 | Malicious upload → parser exploit | Only header decoding of PNG, JPEG and GIF by the Go standard library; WebP header parsed for dimensions; no SVG; served sandboxed. Videos are never decoded server-side: only the MP4 `ftyp` box or the WebM EBML header is read with bounds-checked code (fuzz-style malformed-input tests), and WebVTT captions are checked as UTF-8 text; browsers decode them inside a sandboxed response |
 | Archive bombs in PPTX | Bounded decompression per entry and in total |
 
+### Breakdowns and differencing attacks
+
+**Breakdown by…** tables, insights and the usage dashboard are aggregate views, but a crosstab can still reveal an individual: a group of one ("the only person in Legal") shows that person's answer, and someone who sees several related tables could subtract one from another to recover a hidden cell. The design and its limits:
+
+* **Threshold.** `k` = max(`privacy.breakdown_min_group_size` (default 5, at least 2), `settings.breakdown_min_group`). A presentation can raise `k`, never lower it; it is never read from the request, so an API caller cannot ask for a lower threshold.
+* **Merging, not just hiding.** Groups below `k`, including *No answer*, are merged into *Other (small groups)*. If *Other* would itself be below `k` (for example a single small group), the smallest visible groups are moved into it until it reaches `k`. The total row always equals the sum of the shown rows, so "total minus visible groups" only ever yields the *Other* row, which has at least `k` participants. Targets answered by fewer than `k` participants are suppressed entirely (no rows, no total).
+* **One table everywhere.** The results page, presenter console, big screen, CSV/XLSX, reports and the API are rendered from the same suppressed value, so comparing outputs gives nothing extra.
+* **No unions.** Breakdowns are computed per session only. There is no "all sessions" or cohort breakdown, so an attacker cannot difference a cohort with and without one session. Session insights and the usage dashboard contain counts and rates only, with per-question figures left out below `privacy.min_group_size`.
+* **No identifiers.** Participants are joined by internal id on the server; ids, pseudonyms, nicknames and free text never appear in breakdown, insight or usage outputs.
+* **Big screen.** Only someone who may present can show a breakdown, it needs an explicit action and is audited, and it is a snapshot that disappears on the next slide.
+
+**Residual risks.** (1) *Over time:* someone who watches the same breakdown before and after a single late participant answers can see how the table changed; with the merge rule a change usually lands in a group of at least `k`, but a determined observer polling a live session can still learn something about a latecomer. Keep `k` high for sensitive questions and share results after the session. (2) *Different targets:* tables for two different target questions with the same source show the same group sizes; this reveals nothing more than either table, but answers to the two questions within a group of size `k` are still only protected by that group size. (3) *Background knowledge:* if everyone in a shown group answered the same, the group's answer is known for each member ("all of HR said no"); that is inherent to any crosstab. (4) The threshold applies to breakdowns; results pages without breakdowns follow the existing rules (`privacy.min_group_size` in analytics over time, none on the plain results page, which only shows totals).
+
+### Result sharing links (anonymous recipients)
+
+Result links (`/s/<token>`) are the first operator-created way for people **without an account** to read stored results. The boundary is the public internet → `GET /api/v1/shared/results` (B1).
+
+| STRIDE | Threat | Mitigation |
+|---|---|---|
+| Spoofing | Guessing or forging a token | 256 random bits (`r1_` + 43 base64url characters); only the SHA-256 is stored, so a database leak gives no working links; the format is checked before any lookup; unknown tokens are `404` and views are rate-limited per address |
+| Tampering | Editing a token to reach another presentation, or the URL to pick other sessions | The token is looked up, never decoded: it carries no presentation id or session list. The spec is stored on the server; the recipient sends nothing else |
+| Repudiation | "I never shared that" | `result_share.create` (with the spec), `result_share.revoke` and `result_share.first_view` are in the hash-chained audit log; the link list shows who created each link |
+| Information disclosure | Raw answers, identities, moderation state or the join code leaking to recipients | Only aggregate blocks are rendered, from the audience projection (live) or the suppressed analytics index (stored); pending, hidden and merged entries, private notes, labels, assignees, pin positions and form free text are never included; the join code only when chosen. Negative tests check each exclusion. Token leakage through `Referer`, logs and search engines: `Referrer-Policy: no-referrer`, the token goes in a header to the API, `/s/` paths are redacted in logs, `X-Robots-Tag: noindex` |
+| Denial of service | Scraping a popular link or rebuilding live results on every hit | Per-address rate limit (`share_view`), the general API limit, a 5-second cache per live link and snapshot size caps |
+| Elevation of privilege | A link that outlives the creator's access | Every view re-checks that the creator still exists, is enabled and may share the results, and that the presentation is not archived |
+
 ## Abuse cases
 
 | # | Abuse case | Handling |
@@ -270,7 +320,29 @@ flowchart LR
 | AB28 | A participant writes an insult as a "graded" answer hoping it appears on the projector | Graded answers never reach the big screen; the profanity filter masks or blocks them; the presenter sees them only in the pseudonymous grading queue |
 | AB29 | A presenter publishes a "question" whose options mock a colleague, or slips a wrong answer into an approved quiz set | Personal items stay private; unit and organisation items need publish rights, start as drafts and only reach others after a reviewer approves them; edits to approved items become new drafts that need approval again, while presentations keep the approved version; everything is audited and items can be retired at once |
 | AB30 | Someone uses the random draw to pull questions they may not see (another unit's drafts) into a presentation | Draw candidates are filtered by the same decisions as inserts, for the person starting the session (or the owner when started from a phone remote), and only approved items when the organisation requires it |
+| AB31 | A manager breaks results down by team to find out how the one person in a small team answered | Groups below the breakdown threshold are merged into *Other (small groups)*, which is grown until it cannot be recovered by subtraction; the threshold can only be raised per presentation and applies to every output and the API. See [Breakdowns and differencing attacks](#breakdowns-and-differencing-attacks) |
+| AB32 | A unit admin uses the usage dashboard or its export to see another school's activity | The scope comes from the unit tree on the server (out-of-scope units are `404`); only totals are returned; every export is audited with its scope |
+| AB33 | A presenter double-clicks "Insert and show" on a flaky network, or the phone retries | The client reuses one request id per dialog submission; the server answers repeats with `replayed: true` and inserts once; a replay never re-activates the slide |
+| AB34 | A co-editor deletes the slide the presenter is on just before a follow-up is inserted | The follow-up is appended at the end and the console says so; nothing the co-editor did is undone |
+| AB35 | A presenter runs a demo or rehearsal to inflate the results, analytics or catalogue statistics of a presentation (more votes for an option, a better quiz score) | Structural isolation: runs live in a separate in-memory engine whose store discards every write and has no database reference, under a different id and join code ([ARCHITECTURE.md](ARCHITECTURE.md#rehearsal-and-demo-runs-sandbox)). Tests check that results, CSV/XLSX/PDF/PPTX exports, analytics, insights, breakdowns, reports, catalogue statistics, the usage dashboard and the account and participant data exports contain nothing from a run, and that the database gained no rows. The audit log records every run (`rehearsal.start` / `rehearsal.end`) |
+| AB36 | Someone uses rehearsals as a load generator (thousands of simulated participants, many runs, long runs) to slow the server for real sessions | Per-node cap on simulated participants of all runs (`rehearsal.max_synthetic_per_server`), per-run cap, cap on concurrent runs, `503 rehearsal_busy` when full, a maximum duration after which runs end, and a per-user start rate limit (`starts_per_hour`). Only signed-in users who may present can start runs. **Residual risk:** within the caps, runs use CPU and memory like real sessions of that size; in a cluster each node has its own cap |
+| AB37 | A viewer, Q&A moderator, another presenter or a user whose access was removed opens or drives someone else's run, or sees its summary | Starting needs the present right on the presentation; a run is visible only to the person who started it, and every request re-checks that the presentation exists and that the person may still present it; anything else is `404` (not `403`, so run ids are not confirmed) |
+| AB38 | Real participants are misled into thinking a demo counts, or a demo is shown to an audience as real numbers | Console, big screen and phones show a persistent **Rehearsal**/**Demo** banner; real joiners are told their answers are not kept; administrators can turn demo runs off for the organisation, and every run is audited with its mode. **Residual risk:** a screenshot of a demo can still be passed off as real results |
+| AB39 | Someone guesses run join codes to join or watch another person's rehearsal | Run codes have 12 digits (6 or more random) and are only registered when the starter allowed real phones; joins are limited by the per-IP join and code-miss rate limits like real codes; a run joiner sees only the run, which holds no real data, and the run ends when the starter ends it |
+| AB40 | A real phone joins a rehearsal and its answers, Q&A text or nickname are kept or exported | Phones' answers go to the sandbox engine and are discarded; the participant data export answers `404 rehearsal`; nothing of a run is audited except counts |
+| AB41 | A student shares the join code of an LMS-only quiz so a friend can answer for them without the LMS | Join codes are refused for `participant_access: lti` (`403 lti_required`); only tokens from a validated launch work, one pseudonym per platform account |
+| AB42 | A student copies the launch URL with its ticket to a classmate | The ticket is in the fragment, single-use and valid for 5 minutes; the participant token it yields is bound to the launching account's pseudonym |
+| AB43 | A student edits the deep linking choice in the browser to point the activity at another quiz | Deep linking needs a teacher role; the link parameter is HMAC-signed |
+| AB44 | Grades fail silently because the LMS is down at the end of the lesson | Retries with backoff for up to `lti.grade_max_attempts`; the results show *Not delivered* with the error and "Send grades to LMS" retries |
+| AB45 | A recipient forwards a result link to people it was not meant for, or posts it publicly | Expected: a link is a bearer secret. Links can expire, the list shows view counts and the last view, and **Revoke** stops a link at once. Only aggregates are exposed, so a forwarded link discloses what a printed report would. **Residual risk:** copies, screenshots and downloaded PDFs cannot be recalled |
+| AB46 | A moderator or viewer creates a public link to results they were only meant to see internally | Creating, listing and revoking need `share_results` (owner, co-owner, editor, analyst, admin); moderators and viewers get `404`. A link stops working when its creator loses that right, is disabled or deleted |
+| AB47 | A recipient edits the token or the page URL to see another presentation, other sessions or raw answers | The token is an opaque lookup key; the spec and the presentation are taken from the server-side row; there is no endpoint for raw data behind a token. Another presentation's token shows only that presentation's chosen aggregates |
+| AB48 | A presenter shares a link to a quiz to expose who answered wrongly | Leaderboards show only the top places (at most 10), optionally anonymised; no per-person answers or scores below the top are included; small groups are suppressed as in reports |
+| AB49 | A participant asks for erasure, or the retention period ends, but a frozen snapshot keeps a copy of the results | Snapshots are erased together with the results (erase results, approved erasure, retention by the snapshot's oldest answer) and the link then shows "erased"; a legal hold keeps them like the answers. Deleting the creator's account deletes their links. **Residual risk:** PDFs already downloaded by recipients stay with them, like exported reports |
+| AB50 | Someone sniffs the token from a proxy log, browser history of a shared computer or the `Referer` of an outgoing link | The token is never in a query string; the server sends `Referrer-Policy: no-referrer` and the page adds a no-referrer meta tag; the access log redacts `/s/` paths. **Residual risk:** the browser history of the recipient holds the URL, like any link; use an expiry |
+| AB51 | A hostile site frames a result link to make it look like its own content or for clickjacking | The page cannot be framed (`frame-ancestors` from `server.frame_ancestors`, default `'none'`) unless the creator allowed embedding and embedding is enabled, then only by `integrations.frame_ancestors`; the page also refuses to render when framed without permission. It has no state-changing controls |
+| AB52 | A link is hammered to scrape changing live results or to load the server | Views are rate-limited per address (60/min, burst 20) on top of the API limit; live documents are cached for 5 seconds per link |
 
 ## Review cadence
 
-Review this model when any of the following is added: IdP-initiated SAML or single logout, SCIM bulk operations, an integration (PowerPoint or Teams add-ins), a new AI provider kind or AI feature, multi-tenancy, or horizontal scaling.
+Review this model when any of the following is added: IdP-initiated SAML or single logout, SCIM bulk operations, an integration (PowerPoint or Teams add-ins, LTI services such as submission review or proctoring), a new AI provider kind or AI feature, multi-tenancy, or horizontal scaling.

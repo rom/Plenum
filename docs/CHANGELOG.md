@@ -10,6 +10,34 @@ All notable changes to Plenum are listed here. The format follows
 Work towards v0.2. Items are added here as each pull request is merged.
 
 ### Added
+- **Rehearsal and demo mode (v0.7):** **Rehearse** on the dashboard and in the editor starts a private, unsaved copy of a presentation with a simulated audience:
+  - 5–500 simulated participants (default 30) that answer every question type, including all v0.7 types, ask and upvote Q&A questions, react, and write word-cloud and open-text answers in the presentation's language (all five UI languages); realistic join and answer timing, non-responders and changed answers; quiz correctness from an *audience skill* setting; reproducible with a seed
+  - the presenter console, big screen and phones show a persistent **Rehearsal** or **Demo** banner; the console has *Pause audience*, *Speed* (0.5–8×) and **End rehearsal**, which discards everything and shows a summary (time per slide, busiest slides) to the presenter only
+  - real phones can join with a separate 12-digit code and are told that answers are not kept
+  - isolation by construction: runs live in a separate in-memory engine (`live.Sandbox`) whose store discards every write, so nothing reaches results, exports, analytics, insights, breakdowns, catalogue statistics, the usage dashboard or data exports (tested end to end, including a real session running at the same time); `rehearsal.start` / `rehearsal.end` are audited
+  - only people who may present can start runs, and only the starter can see or drive one; administrators can turn demo runs off for the organisation (`/api/v1/admin/rehearsal/settings`)
+  - new `rehearsal:` configuration (per-server and per-run caps on simulated participants, concurrent runs, maximum duration, real joiners, starts per hour); runs are node-local and routed to the presentation's owner node in cluster mode; endpoints under `/api/v1/rehearsals`; metric `plenum_rehearsals_started_total`; no migration
+- **Result sharing links (v0.7):** read-only links to approved aggregate results for people without an account, separate from embed links and from sharing with colleagues:
+  - created from the results page by owners, co-owners, editors, analysts and admins (new `share_results` action; not viewers or moderators), with a label, the latest and/or stored sessions (up to 10), live or frozen snapshot, an optional expiry, and what to include: question charts, approved open text and word clouds, visible and answered Q&A with published answers, a quiz leaderboard (hidden, top N or anonymised) and breakdowns, all with small-group suppression
+  - a list with creator, creation time, expiry, last view, view count and status, and immediate revocation; revoked, expired and erased links show a friendly page
+  - an accessible, printable recipients' page at `/s/<token>` in the presentation's theme and language, with a PDF download built by the report builder; `noindex`, `no-referrer`, not frameable unless the link allows embedding (embed `frame-ancestors`), rate-limited per address
+  - 256-bit tokens stored only as a hash, sent in a header (never a query string) and redacted from the access log; every view re-checks the link, the presentation and the creator's access; create, revoke and first view are audited
+  - frozen snapshots are erased with the results (erase results, approved erasures, retention, respecting legal holds); links are deleted with the presentation and the creator's account. Database migration 15 (`result_shares`)
+  - API: `GET|POST /api/v1/presentations/{id}/result-links`, `DELETE …/result-links/{sid}`, `GET /api/v1/shared/results` and `/pdf`; all five languages; threat model AB45–AB52
+- **Ask a follow-up from the presenter console (v0.7):** a small dialog creates an open-text or multiple choice question (2–8 options, several choices allowed or not, answers per participant), inserts it after the current slide and can show it at once with voting open, all without the editor:
+  - an atomic server-side "insert slide after X" (`POST /api/v1/presentations/{id}/live/followup`) that merges with concurrent editor changes instead of saving the whole deck; co-editors see the slide appear live and keep their unsaved edits; a moved current slide is followed, a deleted one puts the question last with a message
+  - idempotent per client request id (double clicks and retries insert once, also after a restart), routed to the owner node in cluster mode, and the running session takes the slide without restarting
+  - needs edit *and* present rights; moderators and viewers cannot insert (negative tests); the phone remote has the same action (`/api/v1/remote/followup`) when its presenter may edit
+  - **Suggest** proposes follow-ups from the current question's results (and Q&A if ticked) through the existing AI privacy rules (`ai/followups?slide=…&qa=1`); suggestions only prefill the form, and AI-assisted inserts are audited as such
+  - the user's own insert is an undo step in their editor; keyboard and screen-reader support with announcements; all five languages
+- **Learning platforms (LTI 1.3, v0.7):** Plenum is an LTI 1.3 tool for Moodle, Canvas, Brightspace, Blackboard and other platforms (not 1EdTech-certified):
+  - **Admin → LMS (LTI)** and `/api/v1/admin/lti/*`: the tool's URLs and JSON configuration (also as a Canvas developer key), platform registration with presets, dynamic registration links, signing keys with rotation (`/lti/jwks`, `/.well-known/jwks.json`)
+  - OIDC login and launch (`/lti/login`, `/lti/launch`) with signature, issuer, audience, `azp`, expiry, nonce, deployment, version and message-type checks, single-use state and nonce, a partitioned state cookie and a new-window relogin when it is blocked
+  - teachers open Plenum from the course with a just-in-time presenter account in the platform's unit (linking by e-mail only when allowed), bind a presentation and open the presenter in a new window; learners join inside the course under a stable pseudonym; new `participant_access: lti`
+  - deep linking returns a signed `ltiResourceLink` with a gradebook column
+  - grade passback (AGS) at the end of a session or with **Send grades to LMS**: correctness scores without the speed bonus, `PendingManual` for ungraded free text, retries with backoff, a per-learner status in the results; optional course roster (NRPS)
+  - minimal claims, names and e-mail addresses only with a per-platform opt-in, learner data erased with the results, audit of registrations, launches and grade delivery, rate limits; new `lti:` configuration keys
+  - migration 14 adds `lti_platforms`, `lti_keys`, `lti_once`, `lti_states`, `lti_accounts`, `lti_links` and `lti_learners`
 - **Q&A moderation (v0.7):** a complete moderator tool, during the event and after it:
   - written replies under questions: public answers participants see, or private notes for moderators
   - labels per presentation (fixed palette, each colour ≥ 4.5:1 contrast), assigning questions to a speaker or panelist, filters by label, assignee, status and follow-up, and a speaker view of "my questions" (`/speaker/{id}`)
@@ -185,6 +213,14 @@ Work towards v0.2. Items are added here as each pull request is merged.
   - **random questions** drawn from a quiz set or by tags and difficulty when a session starts, fixed and recorded per session; **shuffled question order** per participant in self-paced presentations
   - import and export as YAML or JSON (`plenum-catalogue` files, or one item per slide of any presentation), and CSV import with `tags`, `difficulty`, `topic` and `objective`
   - new tables `catalogue_items`, `catalogue_versions`, `catalogue_terms`, `catalogue_usage`, `catalogue_draws` and `app_settings` (migration 12 for SQLite, PostgreSQL and MySQL/MariaDB)
+- **Break down by…** (v0.7), see [USAGE](USAGE.md#break-down-by):
+  - crosstabs of a choice, scale, slider, number or NPS question by a single-choice or yes/no question, per session, using each participant's final answer; counts, row and column percentages, or distribution, mean, median and NPS per group; *No answer* and answered-only-one counts
+  - results page (picker, table, grouped bar chart with legend and the table as its text alternative, CSV/XLSX), a compact version in the presenter console, and a snapshot on the big screen only after **Show on big screen** (audited)
+  - small groups are merged into *Other (small groups)*, which is grown until it cannot be recovered by subtraction; new `privacy.breakdown_min_group_size` (default 5) and per-presentation `settings.breakdown_min_group`, which can only raise it; one suppressed table for every output, see [THREATMODEL](THREATMODEL.md#breakdowns-and-differencing-attacks)
+- **Session insights** (v0.7) on the analytics page: response rate, funnel and drop-off per question, median time to answer, quiz difficulty and discrimination, a participation timeline and Q&A analytics, with CSV/XLSX export (audited)
+- **Report builder** (v0.7) on the results page: choose sections (summary, per-question results, breakdowns, quiz, Q&A, open-text themes, session insights, AI insights), sessions and a format (PDF, PowerPoint, Excel, CSV, Markdown), with a data table after every chart; save the choice as a named report definition per presentation (new table `report_definitions`, migration 13)
+- **Usage dashboard** (v0.7) under **Admin → Usage**: sessions, participants and active presenters per unit and day, week or month, aggregated only, scoped to a unit admin's units, with audited CSV/XLSX export
+- **PDF reports** declare their language (`/Lang`) and display their title; they are still not tagged PDFs
 
 ### Changed
 - **Builds** (v0.7): `make build`, the Dockerfile and the release builds clear the Go build ID and stamp the commit and its time, so a build no longer depends on when or where it ran. The Dockerfile takes `COMMIT` and `SOURCE_DATE_EPOCH` build arguments (`make docker` passes them).

@@ -79,11 +79,12 @@ func (c Config) CommitWait() time.Duration {
 }
 
 // DurabilityOf returns the receipt mode of a presentation on a server
-// whose default is def. Exam mode (participant sign-in) and presentations
-// that ask for it (Settings.DurableAnswers, e.g. binding votes) are always
-// durable; nothing can make them fast.
+// whose default is def. Exam mode (participant sign-in), LMS launches
+// (graded answers go to the gradebook) and presentations that ask for it
+// (Settings.DurableAnswers, e.g. binding votes) are always durable;
+// nothing can make them fast.
 func DurabilityOf(def Durability, st model.Settings) Durability {
-	if st.AccessSSORequired() || st.DurableAnswers {
+	if st.AccessSSORequired() || st.AccessLTIRequired() || st.DurableAnswers {
 		return DurabilityDurable
 	}
 	if def == DurabilityFast {

@@ -19,6 +19,9 @@ export const routes: Route[] = [
   { name: 'edit', pattern: '/edit/:id' },
   { name: 'present', pattern: '/present/:id' },
   { name: 'screen', pattern: '/screen/:id' },
+  // Rehearsal and demo runs (simulated audience, nothing kept).
+  { name: 'rehearse', pattern: '/rehearse/:rid' },
+  { name: 'rehearsescreen', pattern: '/rehearse/:rid/screen' },
   { name: 'results', pattern: '/results/:id' },
   // Q&A moderator view (moderator role) and the speaker's "my questions".
   { name: 'moderate', pattern: '/moderate/:id' },
@@ -32,7 +35,11 @@ export const routes: Route[] = [
   // Frameable views for integrations (CSP frame-ancestors from config).
   { name: 'embed', pattern: '/embed' },
   { name: 'join', pattern: '/embed/j/:code' },
+  // LMS launches (LTI 1.3): learner, instructor and deep linking views.
+  { name: 'lti', pattern: '/embed/lti' },
   { name: 'presentfrom', pattern: '/present-from' },
+  // Result sharing links: read-only aggregate results, no account.
+  { name: 'sharedresults', pattern: '/s/:token' },
 ];
 
 export function match(path: string, table: Route[] = routes): Match {
@@ -67,5 +74,5 @@ export function match(path: string, table: Route[] = routes): Match {
 
 /** Operator views require a signed-in user. */
 export function needsAuth(name: string): boolean {
-  return ['dashboard', 'catalogue', 'edit', 'present', 'screen', 'results', 'analytics', 'admin', 'account', 'presentfrom', 'moderate', 'speaker'].includes(name);
+  return ['dashboard', 'catalogue', 'edit', 'present', 'screen', 'results', 'analytics', 'admin', 'account', 'presentfrom', 'moderate', 'speaker', 'rehearse', 'rehearsescreen'].includes(name);
 }

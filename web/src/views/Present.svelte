@@ -6,7 +6,10 @@
   import { clampScale, stepScale, SCALE_MAX, SCALE_MIN } from '../lib/projector';
   import { isInteractive, typeIcon } from '../lib/slides';
   import { visibleStep } from '../lib/timer';
-  import type { Presentation } from '../lib/types';
+  import type { PresPermissions, Presentation } from '../lib/types';
+  import { aiStatus } from '../lib/ai';
+  import { consolePath, resultMessage, sendFollowUp, type FollowUpResult } from '../lib/followup';
+  import FollowUpDialog from '../components/FollowUpDialog.svelte';
   import { app, errorText, toast, uiTheme } from '../state/app.svelte';
   import { t, lang } from '../state/i18n.svelte';
   import { presenterLive } from '../state/presenter.svelte';
@@ -17,19 +20,34 @@
   import TextThemes from '../components/TextThemes.svelte';
   import MergedWords from '../components/MergedWords.svelte';
   import AIInsights from '../components/AIInsights.svelte';
+  import Breakdown from '../components/Breakdown.svelte';
   import Modal from '../components/Modal.svelte';
   import EmbedDialog from '../components/EmbedDialog.svelte';
   import Icon from '../components/Icon.svelte';
   import VideoControls from '../components/VideoControls.svelte';
   import GradingQueue from '../components/GradingQueue.svelte';
+  import RehearsalBar from '../components/RehearsalBar.svelte';
+  import { screenURL, type RehearsalSummary } from '../lib/rehearsal';
 
-  let props: { id: string } = $props();
-  const id = untrack(() => props.id);
-  const live = presenterLive(id);
+  // With rid set this is the console of a rehearsal or demo run: the same
+  // controls drive a private, unsaved copy with a simulated audience.
+  let props: { id?: string; rid?: string } = $props();
+  const rid = untrack(() => props.rid ?? '');
+  const rehearsing = rid !== '';
+  const live = presenterLive(rehearsing ? rid : untrack(() => props.id ?? ''), { rehearsal: rehearsing });
   onDestroy(() => live.stop());
+  let summary = $state<RehearsalSummary | null>(null);
+  $effect(() => {
+    if (summary) live.stop();
+  });
 
   let pres = $state<Presentation | null>(null);
-  api.get<Presentation>('/api/v1/presentations/' + id).then((p) => (pres = p)).catch(() => {});
+  // The real presentation (slide list): known from the frame in a rehearsal.
+  const realId = untrack(() => props.id ?? '');
+  const id = $derived(rehearsing ? (live.frame?.rehearsal?.presentation_id ?? '') : realId);
+  $effect(() => {
+    if (id && !untrack(() => pres)) api.get<Presentation>('/api/v1/presentations/' + id).then((p) => (pres = p)).catch(() => {});
+  });
 
   let help = $state(false);
   let tab = $state<'qa' | 'entries' | 'words' | 'grading'>('qa');
@@ -61,7 +79,8 @@
   }
 
   function openScreen() {
-    window.open('/screen/' + id, 'plenum-screen-' + id, 'popup,width=1280,height=720');
+    if (rehearsing) window.open(screenURL(rid), 'plenum-rehearsal-screen', 'popup,width=1280,height=720');
+    else window.open('/screen/' + id, 'plenum-screen-' + id, 'popup,width=1280,height=720');
   }
 
   async function copyLink() {
@@ -168,19 +187,46 @@
   }
   const expiresText = $derived(remote ? new Intl.DateTimeFormat(lang(), { dateStyle: 'medium', timeStyle: 'short' }).format(remote.expires_at) : '');
 
+  // "Ask follow-up": insert a question after the current slide without the
+  // editor. Offered to people who may edit the presentation and present it.
+  // Not offered in a rehearsal: the run is a throwaway copy.
+  let perms = $state<PresPermissions | null>(null);
+  let aiOn = $state(false);
+  if (!rehearsing) {
+    api.get<PresPermissions>(`/api/v1/presentations/${realId}/permissions`).then((p) => (perms = p)).catch(() => {});
+    aiStatus(api).then((s) => (aiOn = s.enabled));
+  }
+  const canFollowUp = $derived(!!perms?.actions.write && !!perms?.actions.present);
+  let fuOpen = $state(false);
+  const fuCurrent = $derived(slide && st ? { id: slide.id, index: st.slide_index, title: slide.title } : null);
+  function followUpDone(r: FollowUpResult) {
+    if (r.presentation) pres = r.presentation;
+    const m = resultMessage(r);
+    // toast() also announces it (aria-live).
+    toast(t(m.key, m.params), r.anchor === 'missing' || (r.replayed && r.index < 0) ? 'error' : 'ok');
+  }
+  // The slide list follows structural changes made elsewhere (an editor, or
+  // a follow-up inserted from the phone remote).
+  $effect(() => {
+    const n = f?.slide_count;
+    if (n !== undefined && pres && id && n !== pres.slides.length) {
+      api.get<Presentation>('/api/v1/presentations/' + id).then((p) => (pres = p)).catch(() => {});
+    }
+  });
+
   // People questions can be assigned to (names for the Q&A panel).
   let people = $state<Person[]>([]);
-  api.get<Person[]>(`/api/v1/presentations/${id}/qa/assignees`).then((p) => (people = p)).catch(() => {});
+  if (!rehearsing) api.get<Person[]>(`/api/v1/presentations/${realId}/qa/assignees`).then((p) => (people = p)).catch(() => {});
 </script>
 
 <svelte:window onkeydown={onKey} />
 
 <div class="present" data-theme={uiTheme()}>
   <header class="bar">
-    <a class="btn ghost icon" href="/dashboard" aria-label={t('common.back')}><Icon name="chevron-left" /></a>
+    {#if !rehearsing}<a class="btn ghost icon" href="/dashboard" aria-label={t('common.back')}><Icon name="chevron-left" /></a>{/if}
     <div class="ttl">
       <h1>{f?.title ?? pres?.title ?? ''}</h1>
-      {#if f}
+      {#if f && (!f.rehearsal || f.rehearsal.allow_join)}
         <button class="code" onclick={copyLink} title={t('present.copyLink')}>{formatCode(f.code)} <Icon name={copied ? 'check' : 'link'} size={16} /><span class="sr-only">{copied ? t('present.copied') : t('present.copyLink')}</span></button>
       {/if}
     </div>
@@ -195,10 +241,12 @@
       {/if}
       <span class="conn {live.conn}" title={live.conn}><span class="dot"></span>{live.conn === 'open' ? t('conn.live') : t('conn.reconnecting')}</span>
     {/if}
-    <a class="btn sm ghost" href="/edit/{id}"><Icon name="edit" size={16} />{t('present.edit')}</a>
+    {#if !rehearsing}<a class="btn sm ghost" href="/edit/{id}"><Icon name="edit" size={16} />{t('present.edit')}</a>{/if}
     <button class="btn sm" onclick={openScreen}><Icon name="screen" size={16} />{t('present.openScreen')}</button>
-    <button class="btn sm ghost" onclick={openRemote}><Icon name="phone" size={16} />{t('remote.open')}</button>
-    {#if app.info?.embed !== false}<button class="btn sm ghost" onclick={() => (embedOpen = true)}><Icon name="link" size={16} />{t('embed.open')}</button>{/if}
+    {#if !rehearsing}
+      <button class="btn sm ghost" onclick={openRemote}><Icon name="phone" size={16} />{t('remote.open')}</button>
+      {#if app.info?.embed !== false}<button class="btn sm ghost" onclick={() => (embedOpen = true)}><Icon name="link" size={16} />{t('embed.open')}</button>{/if}
+    {/if}
     <button class="btn sm ghost icon" aria-label={t('present.shortcuts')} title={t('present.shortcuts')} onclick={() => (help = true)}><Icon name="keyboard" size={18} /></button>
     {#if st}
       {#if st.active}
@@ -208,10 +256,15 @@
       {/if}
     {/if}
   </header>
+  {#if f?.rehearsal}
+    <RehearsalBar view={f.rehearsal} participants={f.participants} bind:summary />
+  {/if}
 
   <main id="main" tabindex="-1" class="pmain">
-  {#if live.error}
-    <div class="center pad"><p class="error-text">{live.error}</p><a class="btn" href="/dashboard">{t('common.back')}</a></div>
+  {#if summary}
+    <div class="center pad"><p>{t('rehearsal.ended')}</p><a class="btn" href="/dashboard">{t('common.back')}</a></div>
+  {:else if live.error}
+    <div class="center pad"><p class="error-text">{rehearsing ? t('rehearsal.gone') : live.error}</p><a class="btn" href="/dashboard">{t('common.back')}</a></div>
   {:else if !f || !st}
     <div class="center pad"><span class="spinner"></span></div>
   {:else}
@@ -283,6 +336,9 @@
               {/if}
             </div>
           {/if}
+          {#if canFollowUp}
+            <button class="btn" onclick={() => (fuOpen = true)}><Icon name="plus" />{t('followup.ask')}</button>
+          {/if}
           <span class="spacer"></span>
           <span class="resp">{t('present.responses', { count: respondents })}</span>
           <button class="btn big primary" disabled={!canNext} onclick={() => act('next')}>{t('present.next')}<Icon name="chevron-right" /></button>
@@ -321,7 +377,10 @@
           <h2>{t('present.notes')}</h2>
           {#if slide?.notes}<p class="notes-text">{slide.notes}</p>{:else}<p class="muted">{t('present.noNotes')}</p>{/if}
         </section>
-        <AIInsights {id} optOut={!!pres?.settings.ai_opt_out} />
+        {#if !rehearsing}
+          <AIInsights {id} optOut={!!pres?.settings.ai_opt_out} />
+          <Breakdown {id} compact onScreen={f.overlay?.kind === 'breakdown'} />
+        {/if}
         <nav class="card strip" aria-label={t('a11y.slideList')}>
           <h2>{t('editor.slides')}</h2>
           <ol>
@@ -350,7 +409,7 @@
           <div class="mbody" role="tabpanel">
             {#if tab === 'qa'}
               {#if !f.settings.qa_enabled}<p class="muted">{t('editor.qaEnabled')}: {t('account.mfaOff')}</p>{/if}
-              <p class="small"><a href="/moderate/{id}" target="_blank" rel="noopener"><Icon name="users" size={14} /> {t('qa.openModeratorView')}</a></p>
+              {#if !rehearsing}<p class="small"><a href="/moderate/{id}" target="_blank" rel="noopener"><Icon name="users" size={14} /> {t('qa.openModeratorView')}</a></p>{/if}
               <QAModerator compact questions={f.questions} labels={f.labels ?? []} {people} me={app.me?.user.id ?? ''} send={live.qa} />
             {:else if tab === 'entries' && slide?.type === 'open_text'}
               {#if (f.results?.entries ?? []).length === 0}<p class="muted">{t('present.noEntries')}</p>{/if}
@@ -398,7 +457,17 @@
   {/if}
 </Modal>
 
-<EmbedDialog bind:open={embedOpen} {id} title={f?.title ?? pres?.title ?? ''} />
+{#if canFollowUp}
+  <FollowUpDialog
+    bind:open={fuOpen}
+    current={fuCurrent}
+    ai={aiOn ? { presId: id, optOut: !!pres?.settings.ai_opt_out } : null}
+    send={(body) => sendFollowUp(api, consolePath(id), body)}
+    oninserted={followUpDone}
+  />
+{/if}
+
+{#if !rehearsing}<EmbedDialog bind:open={embedOpen} {id} title={f?.title ?? pres?.title ?? ''} />{/if}
 
 <Modal bind:open={help} title={t('present.shortcuts')}>
   <dl class="keys">

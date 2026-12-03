@@ -99,6 +99,13 @@ func (s *Server) ssoParticipant(r *http.Request, presID string) (string, bool) {
 // its pseudonym is the participant id; with requireMatch the request's
 // token must belong to that same pseudonym.
 func (s *Server) ssoGate(w http.ResponseWriter, r *http.Request, p model.Presentation, pid string, requireMatch bool) (string, bool) {
+	if p.Settings.AccessLTIRequired() {
+		tok := r.Header.Get(participantHeader)
+		if tok == "" {
+			tok = r.URL.Query().Get("t")
+		}
+		return pid, s.ltiGate(w, tok, p.ID, pid)
+	}
 	if !p.Settings.AccessSSORequired() {
 		return pid, true
 	}
@@ -135,6 +142,10 @@ func (s *Server) handleParticipantAccess(w http.ResponseWriter, r *http.Request)
 	}
 	p := sess.Presentation()
 	info := accessInfo{ParticipantAccess: model.AccessOpen, Domains: []string{}}
+	if p.Settings.AccessLTIRequired() {
+		info = accessInfo{ParticipantAccess: model.AccessLTI, Title: p.Title, Available: s.lti != nil, Domains: []string{},
+			PrivacyURL: s.cfg.Branding.PrivacyURL}
+	}
 	if p.Settings.AccessSSORequired() {
 		_, signed := s.ssoParticipant(r, p.ID)
 		info = accessInfo{ParticipantAccess: model.AccessSSO, Title: p.Title, Available: s.oidc != nil,

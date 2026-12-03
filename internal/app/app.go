@@ -390,6 +390,7 @@ func openSharedRateLimits(ctx context.Context, cfg *config.Config, bs bus.Bus, s
 // Close releases resources (flushing pending writes first).
 func (rt *Runtime) Close() {
 	rt.Server.FlushMail(10 * time.Second)
+	rt.Server.CloseRehearsals()
 	rt.Live.Close()
 	if rt.Bus != nil {
 		rt.Bus.Close()

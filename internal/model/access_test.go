@@ -79,3 +79,13 @@ func TestAccess_Boundary(t *testing.T) {
 		t.Fatal("over-long domain")
 	}
 }
+
+func TestAccess_LTI(t *testing.T) {
+	s := Settings{ParticipantAccess: "lti", AccessDomains: []string{"x.se"}, AccessGroups: []string{"g"}}
+	if err := NormalizeSettings(&s); err != nil {
+		t.Fatal(err)
+	}
+	if !s.AccessLTIRequired() || s.AccessSSORequired() || s.AccessDomains != nil || s.AccessGroups != nil {
+		t.Fatalf("%+v", s)
+	}
+}

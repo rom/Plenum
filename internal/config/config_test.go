@@ -274,3 +274,20 @@ func TestParse_LiveDurability(t *testing.T) {
 		t.Fatal(c.Live, err)
 	}
 }
+
+func TestValidate_BoundaryBreakdownMinGroupSize(t *testing.T) {
+	if Default().Privacy.BreakdownMinGroupSize != 5 {
+		t.Fatal("default breakdown_min_group_size must be 5")
+	}
+	for v, ok := range map[int]bool{0: false, 1: false, 2: true, 5: true, 1000: true, 1001: false} {
+		c := Default()
+		c.Privacy.BreakdownMinGroupSize = v
+		if err := c.finalize(); (err == nil) != ok {
+			t.Errorf("breakdown_min_group_size %d: %v", v, err)
+		}
+	}
+	c, err := parse(t, "privacy:\n  breakdown_min_group_size: 12\n")
+	if err != nil || c.Privacy.BreakdownMinGroupSize != 12 {
+		t.Fatalf("parse: %v", err)
+	}
+}

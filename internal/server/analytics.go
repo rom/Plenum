@@ -98,11 +98,27 @@ func (s *Server) closeRun(ctx context.Context, last *store.RunSession, now int64
 // answers but no session yet (answers given before sessions were tracked,
 // or after its results were erased while presenting) gets one.
 func (s *Server) analyticsIndex(ctx context.Context, p *model.Presentation) (*analytics.Index, error) {
+	ix, _, err := s.analyticsData(ctx, p)
+	return ix, err
+}
+
+// analyticsData is analyticsIndex that also returns the loaded results.
+func (s *Server) analyticsData(ctx context.Context, p *model.Presentation) (*analytics.Index, *store.Results, error) {
 	s.live.Flush()
 	res, err := s.store.LoadResults(ctx, p.ID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
+	list, err := s.runSessions(ctx, p, res)
+	if err != nil {
+		return nil, nil, err
+	}
+	return analytics.NewIndex(p, list, res, s.cfg.Privacy.MinGroupSize), res, nil
+}
+
+// runSessions lists the sessions of p, creating the first one when there
+// are answers in res but no session yet.
+func (s *Server) runSessions(ctx context.Context, p *model.Presentation, res *store.Results) ([]store.RunSession, error) {
 	runMu.Lock()
 	defer runMu.Unlock()
 	list, err := s.store.ListRunSessions(ctx, p.ID)
@@ -132,7 +148,7 @@ func (s *Server) analyticsIndex(ctx context.Context, p *model.Presentation) (*an
 		}
 		list = []store.RunSession{rs}
 	}
-	return analytics.NewIndex(p, list, res, s.cfg.Privacy.MinGroupSize), nil
+	return list, nil
 }
 
 type analyticsQuestion struct {

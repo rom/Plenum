@@ -84,6 +84,10 @@ async function startServer() {
       '  level: warn',
       // AI on, with a local provider that is never reachable: the AI
       // buttons render and their fallback results are checked too.
+      // LMS integration on (plain HTTP is allowed only for this check).
+      'lti:',
+      '  enabled: true',
+      '  allow_insecure_urls: true',
       'ai:',
       '  enabled: true',
       '  timeout: 2s',
@@ -527,6 +531,49 @@ async function main() {
       }
       await check(page, 'presenter (last slide)');
 
+      // "Ask follow-up": the dialog, its validation errors, open text, and
+      // an insert (without activation, so the current slide stays).
+      await page.locator('main button', { hasText: 'Ask follow-up' }).click();
+      await page.waitForSelector('dialog[open] form.fu');
+      await check(page, 'presenter: ask follow-up dialog');
+      const suggestBtn = page.locator('dialog[open] button', { hasText: 'Suggest' });
+      if (await suggestBtn.count()) {
+        await suggestBtn.click();
+        await page.waitForSelector('dialog[open] .sug .note', { timeout: 15000 });
+        await check(page, 'presenter: ask follow-up dialog (suggestions)');
+        const useBtn = page.locator('dialog[open] .sug .list button').first();
+        if (await useBtn.count()) {
+          await useBtn.click();
+          await check(page, 'presenter: ask follow-up dialog (suggestion used)');
+          await page.locator('dialog[open] input[type=text]').first().fill('');
+        }
+      }
+      await page.locator('dialog[open] button[type=submit]').click();
+      await page.waitForSelector('dialog[open] [aria-invalid=true]');
+      await check(page, 'presenter: ask follow-up dialog (errors)');
+      await page.locator('dialog[open] input[type=radio][value=open_text]').check();
+      await check(page, 'presenter: ask follow-up dialog (open text)');
+      await page.locator('dialog[open] input[type=radio][value=multiple_choice]').check();
+      await page.locator('dialog[open] input[type=text]').first().fill('Which session did you like most?');
+      await page.locator('dialog[open] ol input[type=text]').nth(0).fill('Morning');
+      await page.locator('dialog[open] ol input[type=text]').nth(1).fill('Afternoon');
+      await page.locator('dialog[open] label', { hasText: 'Show it now' }).locator('input').uncheck();
+      await page.locator('dialog[open] button[type=submit]').click();
+      await page.waitForSelector('dialog[open]', { state: 'detached' });
+      await check(page, 'presenter: follow-up inserted', { settle: 600 });
+
+      // The phone remote, and its follow-up dialog.
+      const rl = await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/remote`, {});
+      const remote = await op.newPage();
+      await remote.setViewportSize({ width: 412, height: 915 });
+      await remote.goto(rl.url);
+      await remote.waitForSelector('.rhead');
+      await check(remote, 'phone remote', { settle: 600 });
+      await remote.locator('button', { hasText: 'Ask follow-up' }).click();
+      await remote.waitForSelector('dialog[open] form.fu');
+      await check(remote, 'phone remote: ask follow-up dialog');
+      await remote.close();
+
       // Q&A moderation: a label, an assignment, a public answer and a private
       // note, then the moderator view, its tabs and the speaker view.
       const qa = `/api/v1/presentations/${pres.id}/qa`;
@@ -590,16 +637,207 @@ async function main() {
       await check(offPhone, 'participant: Q&A outside the session, answered', { settle: 800 });
       await offCtx.close();
       await api(op, srv.url, 'DELETE', `/api/v1/presentations/${hours.id}`);
+      // "Break down by…" needs enough participants per group: twelve more
+      // join over the API and answer the day and coffee questions.
+      // Re-read the deck: the follow-up checks above inserted a slide, so
+      // the positions in `created` are stale.
+      const current = await api(op, srv.url, 'GET', `/api/v1/presentations/${pres.id}`);
+      const dayIdx = current.slides.findIndex((x) => x.type === 'multiple_choice' && !x.multi_select);
+      const coffeeIdx = current.slides.findIndex((x) => x.type === 'yes_no');
+      const crowd = [];
+      for (let i = 0; i < 12; i++) {
+        const j = await fetch(srv.url + '/api/v1/join', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: created.code }) }).then((r) => r.json());
+        crowd.push(j.token);
+      }
+      for (const [idx, answer] of [
+        [dayIdx, (i) => ({ choices: [i % 2 ? 'o0' : 'o1'] })],
+        [coffeeIdx, (i) => ({ choices: [i % 3 ? 'yes' : 'no'] })],
+      ]) {
+        await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'goto', index: idx });
+        for (let i = 0; i < crowd.length; i++) {
+          await fetch(`${srv.url}/api/v1/live/${created.code}/respond`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Participant': crowd[i] },
+            body: JSON.stringify({ slide_id: current.slides[idx].id, answer: answer(i) }),
+          });
+        }
+      }
+      // The compact breakdown in the presenter console, then on the big screen.
+      const coffeeLabel = `${coffeeIdx + 1}. ${current.slides[coffeeIdx].title}`;
+      await page.goto(srv.url + '/present/' + pres.id);
+      await page.waitForSelector('.bd.compact select');
+      await page.locator('.bd.compact select').nth(1).selectOption({ label: coffeeLabel });
+      await page.waitForSelector('.bd.compact table');
+      await check(page, 'presenter: breakdown', { settle: 600 });
+      await page.locator('.bd.compact').getByRole('button', { name: 'Show on big screen' }).click();
+      await screen.waitForSelector('.overlay table', { timeout: 10000 });
+      await check(screen, 'screen: breakdown overlay', { settle: 600 });
+      await check(page, 'presenter: breakdown on big screen', { settle: 400 });
+      await page.locator('.bd.compact').getByRole('button', { name: 'Hide from big screen' }).click();
+
+      // Rehearsal mode: the start dialog, the console with its banner and
+      // audience controls, the big screen and a real phone (both with the
+      // banner), and the summary after "End rehearsal".
+      await page.goto(srv.url + '/dashboard');
+      await page.getByRole('button', { name: /^Rehearse/ }).first().click();
+      await page.waitForSelector('dialog[open] input[type=number]');
+      await check(page, 'rehearsal: start dialog', { settle: 400 });
+      await page.locator('dialog[open]').getByRole('checkbox', { name: 'Open the big screen too' }).uncheck();
+      await page.locator('dialog[open] input[type=number]').fill('40');
+      await page.locator('dialog[open]').getByRole('button', { name: 'Start' }).click();
+      await page.waitForURL(/\/rehearse\//);
+      await page.waitForSelector('.rbar');
+      const rid = decodeURIComponent(new URL(page.url()).pathname.split('/')[2]);
+      const runBase = '/api/v1/rehearsals/' + encodeURIComponent(rid);
+      const runDeck = await api(op, srv.url, 'GET', `/api/v1/presentations/${pres.id}`);
+      const runQuiz = runDeck.slides.findIndex((x) => x.type === 'multiple_choice' && !x.multi_select);
+      await api(op, srv.url, 'POST', runBase + '/live', { action: 'goto', index: runQuiz });
+      await api(op, srv.url, 'POST', runBase + '/live', { action: 'show_results' });
+      await check(page, 'rehearsal: presenter console', { settle: 2500 });
+      const run = (await api(op, srv.url, 'GET', '/api/v1/rehearsals')).find((r) => r.id === rid);
+      const runScreen = await op.newPage();
+      await runScreen.goto(srv.url + '/rehearse/' + encodeURIComponent(rid) + '/screen');
+      await runScreen.waitForSelector('.rb.screen');
+      await check(runScreen, 'rehearsal: big screen', { settle: 800 });
+      await runScreen.close();
+      const runCtx = await browser.newContext({ ...ctxOpts, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+      const runPhone = await runCtx.newPage();
+      await runPhone.goto(srv.url + '/j/' + run.code);
+      await runPhone.waitForSelector('.rb.phone');
+      const runNick = runPhone.locator('[role=dialog][aria-modal=true]');
+      if (await runNick.count()) {
+        await runNick.locator('input').first().fill('Grace');
+        await runNick.locator('button.primary').first().click();
+        await runPhone.waitForSelector('[role=dialog][aria-modal=true]', { state: 'detached' }).catch(() => {});
+      }
+      await check(runPhone, 'rehearsal: participant banner', { settle: 800 });
+      await runCtx.close();
+      await page.getByRole('button', { name: 'Pause audience' }).click();
+      await page.waitForSelector('button:has-text("Resume audience")');
+      await check(page, 'rehearsal: audience paused', { settle: 400 });
+      page.once('dialog', (d) => d.accept());
+      await page.getByRole('button', { name: 'End rehearsal' }).click();
+      await page.waitForSelector('dialog[open] table');
+      await check(page, 'rehearsal: summary', { settle: 400 });
+      await page.locator('dialog[open]').getByRole('button', { name: 'Done' }).click();
+      await page.waitForURL(/\/dashboard/);
 
       await page.goto(srv.url + '/results/' + pres.id);
       await page.waitForSelector('main');
+      await page.waitForSelector('.bd select');
+      await page.locator('.bd select').nth(1).selectOption({ label: coffeeLabel });
+      await page.waitForSelector('.bd figure svg');
       await check(page, 'results', { settle: 1000 });
+      await page.locator('.bd').getByRole('radio', { name: 'Column %' }).check();
+      await page.locator('.rb').getByRole('checkbox', { name: 'Breakdowns' }).check();
+      await page.waitForSelector('.rb .pairs select');
+      await check(page, 'results: breakdown (column %) and report builder', { settle: 400 });
       await page.getByRole('button', { name: /Summarise answers/ }).click();
       await page.getByRole('button', { name: /Suggest follow-up questions/ }).click();
       await page.waitForSelector('.ai .result');
       await check(page, 'results (AI panel, fallback)', { settle: 1500 });
+      // Result sharing links: the list and the create dialog on the results
+      // page, and the recipients' page (live, frozen, revoked, expired,
+      // invalid), in all five languages.
+      const rlBase = `/api/v1/presentations/${pres.id}/result-links`;
+      const rlLive = await api(op, srv.url, 'POST', rlBase, {
+        label: 'Board summary', mode: 'live', expires_in_days: 30, sessions: ['latest'],
+        questions: true, open_text: true, qa: true, leaderboard: 'anonymous', leaderboard_size: 3, show_code: true,
+      });
+      const rlFrozen = await api(op, srv.url, 'POST', rlBase, { label: 'Frozen copy', mode: 'frozen', sessions: ['latest'], questions: true });
+      const rlGone = await api(op, srv.url, 'POST', rlBase, { label: 'Withdrawn', mode: 'live', sessions: ['latest'], questions: true });
+      await api(op, srv.url, 'DELETE', `${rlBase}/${rlGone.link.id}`);
+      for (const lng of ['en', 'sv', 'nb', 'da', 'fi']) {
+        await page.evaluate((l) => localStorage.setItem('plenum:lang', l), lng);
+        await page.goto(srv.url + '/results/' + pres.id);
+        await page.waitForSelector('.rs table');
+        await check(page, `results: result links list (${lng})`, { settle: 800 });
+        await page.locator('.rs .top .btn').click();
+        await page.waitForSelector('#rs-label');
+        await page.waitForSelector('dialog[open] fieldset input[type=checkbox]');
+        await check(page, `results: create result link dialog (${lng})`, { settle: 500 });
+        if (lng === 'en') {
+          await page.fill('#rs-label', 'From the dialog');
+          await page.locator('dialog[open] input[name=rs-lb][value=top]').check();
+          await page.locator('dialog[open] button[type=submit]').click();
+          await page.waitForSelector('#rs-url');
+          await check(page, 'results: result link created (en)', { settle: 400 });
+        }
+        await page.keyboard.press('Escape');
+        await page.waitForSelector('dialog[open]', { state: 'detached' }).catch(() => {});
+        // The recipients' page follows the presentation's language, so each
+        // language gets a small presentation of its own with answers.
+        const lp = await api(op, srv.url, 'POST', '/api/v1/presentations/import', {
+          title: `Shared results (${lng})`,
+          settings: { language: lng, qa_enabled: true },
+          slides: [
+            { type: 'multiple_choice', title: 'Which day suits you?', options: [{ id: 'o0', label: 'Monday' }, { id: 'o1', label: 'Friday' }] },
+            { type: 'word_cloud', title: 'One word about autumn' },
+            { type: 'quiz', title: 'What is 2 + 2?', options: [{ id: 'o0', label: '3' }, { id: 'o1', label: '4' }], correct: ['o1'] },
+          ],
+        });
+        await api(op, srv.url, 'POST', `/api/v1/presentations/${lp.id}/live`, { action: 'start' });
+        Object.assign(lp, await api(op, srv.url, 'GET', `/api/v1/presentations/${lp.id}`));
+        const lpCrowd = [];
+        for (let i = 0; i < 6; i++) {
+          const j = await fetch(srv.url + '/api/v1/join', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: lp.code }) }).then((r) => r.json());
+          lpCrowd.push(j.token);
+        }
+        const lpAnswers = [(i) => ({ choices: [i % 3 ? 'o0' : 'o1'] }), (i) => ({ words: [['leaves', 'rain', 'leaves'][i % 3]] }), (i) => ({ choices: [i % 2 ? 'o1' : 'o0'] })];
+        for (let idx = 0; idx < lp.slides.length; idx++) {
+          await api(op, srv.url, 'POST', `/api/v1/presentations/${lp.id}/live`, { action: 'goto', index: idx });
+          for (let i = 0; i < lpCrowd.length; i++) {
+            await fetch(`${srv.url}/api/v1/live/${lp.code}/respond`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'X-Participant': lpCrowd[i] },
+              body: JSON.stringify({ slide_id: lp.slides[idx].id, answer: lpAnswers[idx](i) }),
+            });
+          }
+        }
+        await api(op, srv.url, 'POST', `/api/v1/presentations/${lp.id}/live`, { action: 'reveal' }).catch(() => {});
+        const lpBase = `/api/v1/presentations/${lp.id}/result-links`;
+        const lpLive = await api(op, srv.url, 'POST', lpBase, { label: 'Live', mode: 'live', sessions: ['latest'], questions: true, open_text: true, qa: true, leaderboard: 'anonymous', leaderboard_size: 3, show_code: true });
+        const lpFrozen = await api(op, srv.url, 'POST', lpBase, { label: 'Frozen', mode: 'frozen', expires_in_days: 7, sessions: ['latest'], questions: true, open_text: true });
+        const rc = await browser.newContext({ ...ctxOpts, locale: lng });
+        const rp = await rc.newPage();
+        rp.on('pageerror', (e) => console.log('   page error:', e.message));
+        await rp.goto(srv.url + '/s/' + lpLive.token);
+        await rp.waitForSelector('.shared .top h1');
+        await check(rp, `recipient: shared results, live (${lng})`, { settle: 800 });
+        await rp.goto(srv.url + '/s/' + lpFrozen.token);
+        await rp.waitForSelector('.shared .top h1');
+        await check(rp, `recipient: shared results, frozen (${lng})`, { settle: 600 });
+        if (lng === 'en') {
+          // The big presentation: every question type the report renders.
+          await rp.goto(srv.url + '/s/' + rlLive.token);
+          await rp.waitForSelector('.shared .top h1');
+          await check(rp, 'recipient: shared results, all question types (en)', { settle: 800 });
+          await rp.goto(srv.url + '/s/' + rlFrozen.token);
+          await rp.waitForSelector('.shared .top h1');
+          await check(rp, 'recipient: shared results, all question types, frozen (en)', { settle: 600 });
+        }
+        await rp.goto(srv.url + '/s/' + rlGone.token);
+        await rp.waitForSelector('[data-problem=revoked]');
+        await check(rp, `recipient: revoked link (${lng})`);
+        await rp.goto(srv.url + '/s/r1_not-a-real-token');
+        await rp.waitForSelector('[data-problem=invalid]');
+        await check(rp, `recipient: invalid link (${lng})`);
+        // Expiry cannot be waited out here: the API answer is stubbed with
+        // the server's real expired-link response.
+        await rp.route('**/api/v1/shared/results', (r) =>
+          r.fulfill({ status: 410, contentType: 'application/json', body: JSON.stringify({ error: { code: 'share_expired', message: 'This link has expired.' } }) }),
+        );
+        await rp.goto(srv.url + '/s/' + rlLive.token);
+        await rp.waitForSelector('[data-problem=expired]');
+        await check(rp, `recipient: expired link (${lng})`);
+        await rc.close();
+        await api(op, srv.url, 'POST', `/api/v1/presentations/${lp.id}/live`, { action: 'stop' });
+        await api(op, srv.url, 'DELETE', `/api/v1/presentations/${lp.id}`);
+      }
+      await page.evaluate(() => localStorage.setItem('plenum:lang', 'en'));
       await page.goto(srv.url + '/analytics/' + pres.id);
       await page.waitForSelector('#h-sessions');
+      await page.waitForSelector('.si table');
       await check(page, 'analytics', { settle: 1000 });
       await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/sessions`, { label: 'Second run', cohort: 'Spring' });
       await page.goto(srv.url + '/analytics/' + pres.id);
@@ -617,6 +855,9 @@ async function main() {
       await page.getByRole('tab', { name: 'Integrations' }).click();
       await page.waitForSelector('[role=tabpanel] table');
       await check(page, 'admin: integrations', { settle: 400 });
+      await page.getByRole('tab', { name: 'Usage' }).click();
+      await page.waitForSelector('[role=tabpanel] table');
+      await check(page, 'admin: usage', { settle: 400 });
       // Units (ARIA tree), groups, and the participant sign-in page of an
       // exam-mode presentation (no IdP here, so its "unavailable" variant).
       const district = await api(op, srv.url, 'POST', '/api/v1/admin/units', { name: 'District' });
@@ -629,6 +870,71 @@ async function main() {
       await page.click('role=tab[name="Groups"]');
       await page.waitForSelector('table');
       await check(page, 'admin: groups', { settle: 500 });
+      // LMS integration (LTI 1.3): the admin tab with a registered platform
+      // and its form, the launch view in its states (the server's answers
+      // are mocked: a real launch needs a learning platform), the grades
+      // panel of the results and the participant page of an LMS-only
+      // presentation.
+      await api(op, srv.url, 'POST', '/api/v1/admin/lti/platforms', {
+        name: 'Moodle', issuer: 'https://moodle.school.example', client_id: 'plenum', deployments: ['1'],
+        auth_url: 'https://moodle.school.example/mod/lti/auth.php', jwks_url: 'https://moodle.school.example/mod/lti/certs.php',
+        token_url: 'https://moodle.school.example/mod/lti/token.php', nrps: true,
+        // The setup runs once per theme against the same server: the
+        // second pass finds the platform already registered.
+      }).catch((e) => { if (!String(e).includes(': 409 ')) throw e; });
+      await page.goto(srv.url + '/admin');
+      await page.click('role=tab[name="LMS (LTI)"]');
+      await page.waitForSelector('#lti-plat-h');
+      await check(page, 'admin: LMS (LTI)', { settle: 500 });
+      await page.getByRole('button', { name: 'Create registration link' }).click();
+      await page.waitForSelector('#lti-reg-h ~ p[role=status]');
+      await page.getByRole('button', { name: 'Register a platform' }).click();
+      await page.waitForSelector('dialog[open] #lti-platform');
+      await check(page, 'admin: LMS platform form', { settle: 400 });
+      await page.keyboard.press('Escape');
+      const lms = await op.newPage();
+      const ref = { id: pres.id, title: pres.title, code: pres.code, quiz: 3, max_points: 3000 };
+      const json = (body) => (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+      await lms.route('**/api/v1/lti/presentations', json([ref, { ...ref, id: 'other', title: 'Second lesson', quiz: 0, max_points: 0 }]));
+      for (const [name, hash, session] of [
+        ['LMS launch: error', '#error=not_ready', null],
+        ['LMS launch: cookie blocked, continue in a new window', '#relogin=x', null],
+        ['LMS launch: deep linking picker', '#t=x', { role: 'deeplink', platform: 'Moodle', presentation: null, context: 'c', accept_lineitem: true }],
+        ['LMS launch: instructor, link not set up', '#t=x', { role: 'instructor', platform: 'Moodle', presentation: null, context: 'c' }],
+        ['LMS launch: instructor', '#t=x', { role: 'instructor', platform: 'Moodle', presentation: ref, context: 'c' }],
+      ]) {
+        await lms.unroute('**/api/v1/lti/session');
+        if (session) await lms.route('**/api/v1/lti/session', json(session));
+        await lms.goto(srv.url + '/embed/lti' + hash);
+        await lms.waitForSelector('main#main section');
+        await check(lms, name, { settle: 400 });
+      }
+      await lms.route(`**/api/v1/presentations/${pres.id}/lti`, json({
+        enabled: true, max: 3000, questions: 3, counts: { sent: 1, pending: 1, failed: 1 },
+        links: [{ id: 'l1', platform: 'Moodle', title: 'Week 1 quiz', context_title: 'Biology 1', gradable: true, can_grade: true, line_item: true, roster: true }],
+        learners: [
+          { link_id: 'l1', participant: 'p1', nickname: 'Brave Otter', status: 'sent', grade: { score_given: 2000, score_maximum: 3000, attempts: 1, sent_at: Date.now() }, answered: 3, pending_manual: 1, score: 2000, last_launch: Date.now() },
+          { link_id: 'l1', participant: 'p2', nickname: 'Quiet Lynx', status: 'pending', grade: { attempts: 1, last_error: 'HTTP 503' }, answered: 2, pending_manual: 0, score: 1000, last_launch: Date.now() },
+          { link_id: 'l1', participant: 'p3', nickname: 'Swift Heron', status: 'failed', grade: { attempts: 8, last_error: 'HTTP 404' }, answered: 1, pending_manual: 0, score: 0, last_launch: Date.now() },
+        ],
+      }));
+      await lms.route(`**/api/v1/presentations/${pres.id}/lti/roster*`, json([
+        { name: 'Ada Lovelace', learner: true, participated: true }, { learner: true, participated: false }, { name: 'Teacher', learner: false, participated: false },
+      ]));
+      await lms.goto(srv.url + '/results/' + pres.id);
+      await lms.waitForSelector('#lti-grades-h');
+      await lms.getByRole('button', { name: 'Course roster' }).click();
+      await lms.waitForSelector('caption:not(.sr-only)');
+      await check(lms, 'results: grades in the LMS', { settle: 600 });
+      await lms.close();
+      const ltiPres = await api(op, srv.url, 'POST', '/api/v1/presentations/import', { ...deck(media.url, clip.url), settings: { participant_access: 'lti' } });
+      const ltiCtx = await browser.newContext({ ...ctxOpts, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+      const ltiPhone = await ltiCtx.newPage();
+      await ltiPhone.goto(srv.url + '/j/' + ltiPres.code);
+      await ltiPhone.waitForSelector('.signin');
+      await check(ltiPhone, 'participant: open from the course (LMS only)');
+      await ltiCtx.close();
+      await api(op, srv.url, 'DELETE', `/api/v1/presentations/${ltiPres.id}`);
       const exam = await api(op, srv.url, 'POST', '/api/v1/presentations/import', { ...deck(media.url, clip.url), settings: { participant_access: 'sso' } });
       const examCtx = await browser.newContext({ ...ctxOpts, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
       const examPhone = await examCtx.newPage();

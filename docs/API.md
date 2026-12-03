@@ -217,14 +217,18 @@ Response `200`:
 }
 ```
 
-Archived presentations and unknown codes return `404`.
+Archived presentations and unknown codes return `404`. For the 12-digit code of a [rehearsal or demo run](#rehearsal-and-demo-runs) the response also has `"rehearsal": "rehearsal"` (or `"demo"`); phones then show that answers are not kept.
 
 ### Exam mode (`participant_access: sso`)
 
 For presentations with `settings.participant_access: "sso"`, `POST /join` and every `/live/{code}/…` route answer `403 sso_required` (or `403 sso_unavailable` when OIDC is not configured) unless the request carries the signed participant cookie `plenum_psso_<presentation id>` and, after joining, the participant token belongs to the same pseudonym. Open presentations are unaffected.
 
-* `GET /api/v1/access/{code}` → `{participant_access, title?, provider?, available, domains, groups_required, signed_in, privacy_url?}`: what the join page shows before sign-in (`participant_access` is `open` or `sso`; title, provider and domains only for `sso`).
+* `GET /api/v1/access/{code}` → `{participant_access, title?, provider?, available, domains, groups_required, signed_in, privacy_url?}`: what the join page shows before sign-in (`participant_access` is `open`, `sso` or `lti`; title, provider and domains only for `sso`; for `lti`, `available` says whether the LMS integration is enabled).
 * `GET /api/v1/participant/sso/start?code=` → `302` to the identity provider (or back to `/j/<code>` for open presentations, and to `/j/<code>?sso=failed` when sign-in is unavailable). The IdP returns to `/api/v1/auth/oidc/callback`, which sets the participant cookie and redirects to `/j/<code>?sso=ok`, `?sso=denied` (domain or group not allowed) or `?sso=failed`. Uses the join rate limit and the code-miss budget.
+
+### LMS-only presentations (`participant_access: lti`)
+
+For presentations with `settings.participant_access: "lti"`, `POST /join` and every `/live/{code}/…` route answer `403 lti_required` unless the participant token was issued by an LMS launch (see [LMS (LTI 1.3)](#lms-lti-13)): `POST /join` takes it in `token` and answers with a participant token that keeps the LTI binding; later requests send it in `X-Participant` as usual (or `?t=` for the stream). The participant id is a pseudonym of the platform's user id. Ordinary participant tokens for the same id are refused.
 
 ### `GET /api/v1/live/{code}/stream`
 
@@ -297,7 +301,7 @@ Semantics:
 
 #### Answer receipts
 
-The server's receipt mode is `live.durability` ([CONFIG.md](CONFIG.md#live)). Presentations in exam mode (`participant_access: sso`) or with `settings.durable_answers: true` always use `durable`.
+The server's receipt mode is `live.durability` ([CONFIG.md](CONFIG.md#live)). Presentations in exam mode (`participant_access: sso`), LMS-only presentations (`participant_access: lti`) or with `settings.durable_answers: true` always use `durable`.
 
 | Status | Body | Meaning | What a client should do |
 |---|---|---|---|
@@ -425,6 +429,7 @@ For networks whose proxies buffer or cut SSE, every stream also exists as a WebS
 * `questions` is included when Q&A is enabled: only `visible` and `answered` questions, at most 100, sorted unanswered first, then by votes, then by age. Questions merged into another are left out. Each question carries its public `replies` (`{id, body, created_at}`), and its `followup` status only when `qa_publish_followup` is on and the session is not live. Labels, assignees, private notes and merged originals are never sent to participants or the big screen.
 * When `active` is false but Q&A is offered outside the session (within the opening hours, or a published follow-up list), `questions` is sent too.
 * Use `server_time` together with `quiz.deadline` (or `timer.deadline`) to show a countdown that does not depend on the phone's clock.
+* `rehearsal` (`"rehearsal"` or `"demo"`) is set in a [rehearsal or demo run](#rehearsal-and-demo-runs).
 
 ### `PresenterFrame` (`type: "presenter"`)
 
@@ -460,6 +465,7 @@ Sent on the presenter stream (presenter console and big screen):
 * `reactions` count the reactions received since the previous frame, for the floating animation.
 * `online` is the number of connected participant streams. `participants` is everyone who has joined.
 * `team_sizes` (team play only) counts the members of each team. Participant ids and team assignments are never sent.
+* `rehearsal` is present in a [rehearsal or demo run](#rehearsal-and-demo-runs): `{mode, id, synthetic, joined, paused, speed, skill, allow_join, expires_at, presentation_id}` — the run id, the size of the simulated audience and how many of it have joined, the audience controls, whether real phones may join, when the run ends (ms), and the real presentation (console only; the big screen's copy leaves it out). `participants` then counts simulated and real participants together.
 * `video` (`{playing, position, seq}`) is present when the current slide has a video: whether the big screen should be playing, the position in seconds as of `server_time` (add the time since `server_time` while playing), and a counter that changes on every restart or seek. Screens follow it; it starts paused on every slide. `state` carries the same as `video_slide`, `video_playing`, `video_pos`, `video_at`, `video_seq`.
 
 ---
@@ -653,10 +659,10 @@ Each part says which revision of that part the client last saw (`base`; `0` for 
 { "type": "presence", "revision": 9,
   "members": [ { "id": "<conn>", "user_id": "…", "name": "Ann", "initials": "A", "color": 3, "mode": "edit", "slide": "…", "since": 0 } ],
   "leases":  [ { "slide_id": "…", "conn_id": "…", "user_id": "…", "name": "Ann", "expires": 0 } ],
-  "last":    { "revision": 9, "by": "…", "by_name": "Ann", "slides": ["…"], "deleted": [], "settings": false, "order": false, "at": 0 } }
+  "last":    { "revision": 9, "by": "…", "by_name": "Ann", "slides": ["…"], "deleted": [], "settings": false, "order": false, "at": 0, "followup": "…" } }
 ```
 
-A lease lasts 20 s from the last heartbeat and is only advisory: saves are never refused because of one. The first editor on a slide keeps the lease until it expires; one person can hold one lease per connection. `last` describes the most recent save, so other editors can refresh the slides they have not changed.
+A lease lasts 20 s from the last heartbeat and is only advisory: saves are never refused because of one. The first editor on a slide keeps the lease until it expires; one person can hold one lease per connection. `last` describes the most recent save, so other editors can refresh the slides they have not changed. `followup` (optional) names a slide inserted from the presenter console with [Ask a follow-up](#ask-a-follow-up).
 
 ### Organisation template gallery
 
@@ -805,6 +811,42 @@ curl -b cj -H "X-CSRF-Token: $CSRF" --data-binary @deck.pptx \
 | `POST /api/v1/presentations/{id}/projector` | present | Big screen display: `{"enabled": bool?, "scale": 80–160?}` (omitted fields keep their value; at least one is required). Saved in `settings.projector_mode` / `settings.projector_scale`, audited as `live.projector`. Returns the new `PresenterFrame`. |
 | `POST /api/v1/presentations/{id}/remote` | present | Create a phone remote link. `201` with `{"url", "token", "expires_at" (ms), "qr" (data: URI of an SVG QR code)}`, `Cache-Control: no-store`. Audited. |
 | `DELETE /api/v1/presentations/{id}/remote` | present | Revoke every remote link of the presentation. `204`. Audited. |
+| `POST /api/v1/presentations/{id}/live/followup` | write **and** present | [Ask a follow-up](#ask-a-follow-up): insert a question after a slide and optionally show it. |
+
+### Ask a follow-up
+
+`POST /api/v1/presentations/{id}/live/followup` inserts one new open-text or multiple choice question into the presentation and the running session, without saving the whole document (see [ARCHITECTURE](ARCHITECTURE.md#follow-up-inserts-from-the-console)). The caller needs both write and present access (owner, co-owner, editor, or an admin); viewers and moderators get `404`, a caller who may edit but not present `403 forbidden`. CSRF token required. Body (at most 16 KiB, unknown fields refused):
+
+```json
+{ "request_id": "fu3k9…", "after": "<slide id>", "after_index": 2,
+  "type": "multiple_choice", "title": "Which should we fix first?", "options": ["Docs", "Mentors"], "multi_select": false,
+  "activate": true,
+  "ai": { "source": "ai", "provider": "eu", "edited": true } }
+```
+
+| Field | Rules |
+|---|---|
+| `request_id` | Required, 1–32 characters `[A-Za-z0-9_-]`. The idempotency key: the same user sending the same id again gets the first result with `replayed: true` and nothing changes, also after a restart (the slide id is derived from presentation, user and request id). |
+| `after` | The slide to insert after (normally the current slide). Empty: the session's current slide. |
+| `after_index` | Optional: where the client last saw `after`; only used to report `anchor: "moved"`. |
+| `type` | `multiple_choice` or `open_text` (`400 invalid` otherwise). |
+| `title` | Required, at most 300 characters. |
+| `options` | Multiple choice: 2–8 non-empty, distinct (case-insensitive) labels of at most 200 characters. Not allowed for open text. |
+| `multi_select` | Multiple choice: participants may pick several options. |
+| `max_entries` | Open text: answers per participant, 1–10 (default 3). |
+| `activate` | Go to the new slide and open voting (starts the session when it is not running). |
+| `ai` | Optional provenance when the question started as a suggestion: `source` `ai` or `fallback`, `provider`, `edited` (whether the presenter changed it). `source: "ai"` adds the "Suggested by AI" speaker note. |
+
+`200`:
+
+```json
+{ "slide_id": "…", "index": 3, "anchor": "found", "replayed": false, "activated": true, "revision": 12,
+  "slide": { "...Slide": "" }, "presentation": { "...Presentation": "" }, "live": { "...PresenterFrame": "" } }
+```
+
+`anchor` is `found`, `moved` (a co-editor moved `after`; the question follows it at its new position) or `missing` (`after` was deleted; the question went last). On a replay `anchor` is omitted and `index` is the slide's current position, or `-1` when it has been deleted since: the live session remembers recent request ids (the last 4096 keyed actions per session) and does not insert it again. Only after a restart, a retry of a request whose slide was deleted in the meantime would insert it once more. Errors: `400 invalid` (validation, or the presentation already has 200 slides), `413 too_large`, `503 moved`/`busy` as for other presenter actions. In cluster mode the request is routed to the node that owns the session like every presenter action.
+
+Editors with the presentation open receive the change as a normal saved revision; the presence frame's `last` carries `"followup": "<slide id>"`. Every insert is audited as `presentation.followup` with `slide`, `type`, `index`, `anchor`, `revision`, `activated` and `via` (`console` or `remote`); AI-assisted inserts add `assisted_by: "ai"`, `ai_source`, `ai_provider` and `ai_edited`. Replays are not audited again.
 
 `Control`:
 
@@ -879,6 +921,8 @@ Send the token in the `X-Remote-Token` header. It carries no ambient credentials
 | `GET /api/v1/remote/stream?t=` | SSE stream of `PresenterFrame` |
 | `GET /api/v1/remote/ws?t=` | The same over WebSocket |
 | `GET /api/v1/remote/slides` | The slides in order without content, `[{index, id, type, title, hidden?}]`, for mapping PowerPoint slides to Plenum slides (`Cache-Control: no-store`) |
+| `GET /api/v1/remote/followup` | `{"allowed": bool}`: whether the link may [ask a follow-up](#ask-a-follow-up) (the presenter behind it may edit the presentation as well as present it; re-checked on every request). |
+| `POST /api/v1/remote/followup` | The same body and answer as `POST /presentations/{id}/live/followup`. `403 forbidden` (audited as `remote.denied`) when the presenter may not edit the presentation. Audited with `"via": "remote"`. |
 | `POST /api/v1/remote/control` | A `Control`, limited to `start`, `stop`, `next`, `prev`, `goto`, `show_results`, `hide_results`, `lock`, `unlock`, `reveal`, `restart_timer` and `question_status` with `visible`, `hidden` or `answered`. Other actions: `403 forbidden` (audited as `remote.denied`). Every action is audited as `live.<action>` with `"via": "remote"`. |
 
 ### Embed links
@@ -902,6 +946,78 @@ The screen frame is a `PresenterFrame` redacted for the big screen: speaker note
 | `GET /integrations/{vendor}/{file}` | none | Add-in and app pages and manifests (`powerpoint`, `teams`, `zoom`, `google-slides`, `shared`), with the server's address filled in. `404` when the integration is disabled. Each vendor directory has its own CSP (see [SECURITY.md](SECURITY.md#content-security-policy-per-route)). `/integrations/teams/plenum-teams.zip` and `/integrations/google-slides/plenum-google-slides.zip` are the generated packages. |
 | `POST /api/v1/present-from` | `presentation.create` | `{url, language?}` → `201 Presentation`. Downloads a Google Slides deck (exported as PowerPoint) or a `.pptx` link from `integrations.present_from.allowed_hosts` and imports it. Errors: `400 bad_url`, `403 host_not_allowed` (host not allowed, private address or not https), `413 too_large`, `422 unsupported` (not a PowerPoint file), `502 fetch_failed`, `429 rate_limited` (6 per minute per user), `404` when disabled. Audited as `present_from.fetch` (host and outcome) and `presentation.present_from`. |
 | `GET /api/v1/admin/integrations` | `system.overview` | `{public_url, host, https, hsts, embed, embed_ttl_hours, frame_ancestors, present_from, allowed_hosts, integrations: [{id, enabled, valid, error?, app_id?, files: [{name, url}]}]}` |
+
+### Rehearsal and demo runs
+
+A run is a private, unsaved copy of a presentation with a simulated audience (see [USAGE.md](USAGE.md#rehearsal-and-demo-mode) and [ARCHITECTURE.md](ARCHITECTURE.md#rehearsal-and-demo-runs-sandbox)). It lives in memory on one server and is never written to the database. All endpoints need a signed-in user and CSRF on writes; a run is only visible to the person who started it, who must still be allowed to present the presentation (re-checked on every request). Anyone else, an ended run, or a run on a presentation that was deleted gets `404`.
+
+| Method & path | Description |
+|---|---|
+| `GET /api/v1/rehearsal` | `{enabled, demo_enabled, max_participants, default_participants, default_skill, real_joiners}`: what the start dialog may offer. |
+| `POST /api/v1/presentations/{id}/rehearsals` | Present permission (viewers and moderators get `404`). Body `{mode?: "rehearsal"\|"demo", participants?: 0…max (default 30), skill?: 0…1 (default 0.6), speed?: 0.5…8 (default 1), seed?: uint64, allow_join?: bool (default true)}`. `201 {id, presentation_id, title, code, mode, allow_join, participants, started_at, expires_at}`. The run id is `<presentation id>-<random>`; `code` is a 12-digit join code different from every real code. Errors: `403 rehearsal_disabled` (`rehearsal.enabled: false`), `403 demo_disabled` (turned off for the organisation), `400 validation`, `429 rate_limited` (`rehearsal.starts_per_hour` per user), `503 rehearsal_busy` (the server's synthetic-participant or run cap is reached; `Retry-After`). Audited as `rehearsal.start` (run id, mode, size, `allow_join`). |
+| `GET /api/v1/rehearsals` | The caller's runs on this server, `[{id, …}]` as above. |
+| `GET /api/v1/rehearsals/{rid}/live` | The run's `PresenterFrame` (with `rehearsal`). |
+| `GET /api/v1/rehearsals/{rid}/live/stream`, `…/live/ws` | The same as SSE or WebSocket. |
+| `POST /api/v1/rehearsals/{rid}/live` | A `Control`, as for `/presentations/{id}/live`; applied to the copy. Not audited per command. |
+| `POST /api/v1/rehearsals/{rid}/projector` | `{enabled?, scale?}`: projector mode and text size of the copy (the real presentation is not changed). |
+| `POST /api/v1/rehearsals/{rid}/qa` | Q&A moderation as for `/presentations/{id}/qa`, except `assign` (`400 bad_action`). |
+| `POST /api/v1/rehearsals/{rid}/sim` | `{paused?: bool, speed?: 0.5…8}`: pause, resume or speed up the simulated audience. Returns the frame. |
+| `DELETE /api/v1/rehearsals/{rid}` | Ends the run and discards everything. `200 {mode, seconds, synthetic, real_participants, stats: {joined, answers, changed, questions, upvotes, reactions, refused}, slides: [{index, id, title, type, seconds, responses, interactions}], busiest: [slide id…]}`; the summary is not stored. Audited as `rehearsal.end` (duration and counts only). A run that reaches `rehearsal.max_duration` ends by itself, audited as `rehearsal.end` with `"reason": "expired"` by `system`. |
+| `GET /api/v1/admin/rehearsal/settings` | `users.manage`. `{demo_enabled}`. |
+| `PUT /api/v1/admin/rehearsal/settings` | `users.manage`, CSRF. `{demo_enabled: bool}`. Audited as `rehearsal.settings`. |
+
+Phones join a run with its code through the normal [participant API](#participant-api) when `allow_join` was set; their answers go to the run only. Participant data exports (`/api/v1/live/{code}/export`) answer `404 rehearsal` for a run. In a cluster, requests for `/api/v1/rehearsals/{rid}` and for a run's join code are forwarded to the node that holds the run (the owner of the presentation's lease).
+
+---
+
+## LMS (LTI 1.3)
+
+Plenum as an LTI 1.3 tool: setup and flows are in [INTEGRATIONS.md](INTEGRATIONS.md#lms-lti-13). Every endpoint below answers `404 disabled` (JSON) or a plain `404` (platform-facing) when `lti.enabled` is false, except `GET /api/v1/admin/lti` (`{enabled: false}`) and `GET /api/v1/presentations/{id}/lti` (empty status). Platform-facing endpoints and the launch API share the rate limit `lti.launches_per_minute_per_ip` (`429 rate_limited`).
+
+### Platform-facing endpoints
+
+| Method & path | Description |
+|---|---|
+| `GET` or `POST /lti/login` | OIDC third-party login initiation: `iss`, `login_hint`, `target_link_uri` (must be on this server), optional `client_id`, `lti_message_hint`, `lti_deployment_id`. `302` to the platform's authorization URL with `state` and `nonce`; sets the state cookie `plenum_lti_state` (`SameSite=None; Secure; HttpOnly; Partitioned`, path `/lti/`, 10 minutes). Errors redirect to `/embed/lti#error=<code>` (`platform`, `deployment`, `login`). |
+| `POST /lti/launch` | Form post of `id_token` and `state` from the platform. On success `303` to `/embed/lti#t=<ticket>`; when the state cookie did not come back (third-party cookies blocked) `303` to `/embed/lti#relogin=<ticket>`; on failure `303` to `/embed/lti#error=<code>`: `state` (unknown, expired, used or another browser's state), `token` (signature, algorithm, `iss`, `aud`, `azp`, `exp`, `iat`, nonce, deployment, version, message type or required claims), `replay` (nonce used before), `platform`, `denied` (the platform sent `error`), `launch` (malformed), `role`, `unsupported`, `return_origin`, `not_ready`, `account_exists`, `account_disabled`. Failed validations are audited as `lti.launch` with outcome `failure`. |
+| `GET /lti/relogin?t=` | Restarts the login of a launch whose cookie was blocked, in a top-level window. The ticket is single-use. |
+| `GET /lti/jwks`, `GET /.well-known/jwks.json` | The tool's public keys (active key and keys retired within `lti.key_overlap`), `Access-Control-Allow-Origin: *`. |
+| `GET /lti/register?rt=&openid_configuration=&registration_token=` | LTI Dynamic Registration: reads the platform's OpenID configuration (it must be on the issuer's origin), registers the tool at its `registration_endpoint` and stores the platform. Answers an HTML page that may be framed by the platform and closes the dialog (`/lti/register.js` posts `org.imsglobal.lti.close`). The `rt` link is single-use and valid for 24 hours. |
+
+### Launch API (used by `/embed/lti`)
+
+The launch ticket is single-use and valid for 5 minutes. A teacher's context token (2 hours) goes in the `X-LTI-Context` header; it carries the account, platform, course link and (for deep linking) the return URL. No cookie or CSRF token is involved; the calls are made from the course iframe.
+
+| Method & path | Description |
+|---|---|
+| `POST /api/v1/lti/session` | `{ticket}` → `{role, platform, presentation, participant_token?, participant?, context?, user?, accept_lineitem?}`. `role` is `learner`, `instructor` or `deeplink`; `presentation` is `{id, title, code, quiz, max_points}` or `null` for an unlinked activity. Learners get a participant token for the presentation; teachers a context token. `401 lti_expired`. |
+| `GET /api/v1/lti/presentations` | Context. The teacher's presentations (own, shared with them and with their groups) as `[{id, title, code, quiz, max_points}]`. |
+| `POST /api/v1/lti/bind` | Context (resource link). `{presentation_id, gradable}` links the course activity to a presentation the teacher may present → `{context, presentation}`. Audited as `lti.link`. |
+| `POST /api/v1/lti/deeplink` | Context (deep linking). `{presentation_id, gradable, title?}` → `{return_url, jwt}`: the signed `LtiDeepLinkingResponse` with one `ltiResourceLink` (with a line item when `gradable` and the platform accepts one), to be form-posted as `JWT` to `return_url`. Audited as `lti.deeplink`. |
+| `POST /api/v1/lti/handoff` | Context. `{url}`: `/embed/lti#h=<ticket>` (single-use, 2 minutes) for a new window. |
+| `POST /api/v1/lti/signin` | `{ticket}` from a hand-off; same-origin check. Starts a normal session (cookie) and answers `{redirect}` (`/present/<id>` or `/dashboard`). `401 lti_expired`, `403 account_disabled`. Audited as `auth.login` with method `lti`. |
+
+Context errors: `401 lti_expired` (missing, forged or expired token), `403 account_disabled`, `403 platform_disabled`, `403 forbidden` (wrong role or message type).
+
+### Grades and roster (presenters)
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /api/v1/presentations/{id}/lti` | present | `{enabled, links: [{id, platform, title, context_title, gradable, can_grade, line_item, roster}], learners: [{link_id, participant, nickname, name?, email?, status, grade, answered, pending_manual, score, last_launch, next_at?}], max, questions, counts}`. `status` is `not_sent`, `no_answers`, `pending`, `sent` or `failed`; `grade` is `{score_given, score_maximum, activity_progress, grading_progress, attempts, last_error?, sent_at?, queued_at?}`. |
+| `POST /api/v1/presentations/{id}/lti/grades` | present, CSRF | "Send grades to LMS". `{link_id?, gradable?}`: all gradable links, or one link (`gradable: true` marks it gradable first). `202` with the status above. `409 no_quiz` when the presentation has no quiz points. Audited as `lti.grades_queue`; every delivery as `lti.grades_send`. |
+| `GET /api/v1/presentations/{id}/lti/roster?link=` | present | Course roster from the platform (NRPS), not stored: `[{name?, email?, learner, status?, participated}]`. `403 roster_disabled` unless the platform registration has `nrps`, `502 lms_unavailable`. Audited as `lti.roster`. |
+
+### Administration (`users.manage`)
+
+| Method & path | Description |
+|---|---|
+| `GET /api/v1/admin/lti` | Tool configuration: `{enabled, public_url, https, domain, login_url, launch_url, redirect_uris, deep_link_url, jwks_url, jwks_well_known, register_url, keys: [{kid, status, created_at, retired_at?}], tool_configuration, canvas_configuration}`. |
+| `GET /api/v1/admin/lti/platforms` | Registered platforms. |
+| `POST /api/v1/admin/lti/platforms` | `{name, issuer, client_id, deployments, auth_url, jwks_url, token_url?, token_audience?, unit_id?, frame_origins?, store_pii?, link_by_email?, nrps?, instructor_access?, enabled?}` → `201` platform with `effective_origins`. URLs must be https (unless `lti.allow_insecure_urls`), without credentials or fragments; `frame_origins` are origins; at most 50 deployment ids of up to 255 characters; `instructor_access` is `editor` (default), `viewer` or `none`. `400 invalid` with `field`, `409 conflict` for a second registration of the same issuer and client id. Audited as `lti.platform_create`. |
+| `PUT /api/v1/admin/lti/platforms/{pid}` | The same body; replaces the registration. Audited as `lti.platform_update`. |
+| `DELETE /api/v1/admin/lti/platforms/{pid}` | `204`; removes its course links, learner records and account links. Audited as `lti.platform_delete`. |
+| `POST /api/v1/admin/lti/keys/rotate` | New active signing key; the previous one is published for `lti.key_overlap`. Answers the tool configuration. Audited as `lti.key_rotate`. |
+| `POST /api/v1/admin/lti/registrations` | `{unit_id?}` → `201 {url, expires_at}`: a dynamic registration link. Audited as `lti.registration_link`. |
 
 ---
 
@@ -1009,6 +1125,68 @@ References (`ref`): `session:<id>`, `round:<id>:<k>` (1 ≤ k ≤ 1000) or `coho
 * No output contains participant ids, pseudonyms, nicknames or free-text answers.
 * The Markdown report (`results/export/md`) ends with a **trend section** when a presentation has two or more sessions: the 8 latest sessions and up to 12 main figures per question (`–` marks hidden or missing figures).
 
+### Breakdowns (crosstabs)
+
+"Break down by…": the answers to a **target** question split by the answer to a single-choice **source** question, within one session. Answers are joined per participant on the server, each participant counting once with their final answer to each question; no participant identifier appears in any output.
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /api/v1/presentations/{id}/breakdown/options` | results | `{sources:[Q], targets:[Q + {kind, statements?}], sessions:[{id, seq, label, started_at}], min_group, org_min_group, can_edit, can_present}`. Sources are multiple choice without multi-select, and yes/no. Targets are choice questions (multiple and image choice, yes/no, choice and true/false quizzes; `kind: "choice"`) and scale, slider, number and NPS (`kind: "scale"`, with `statements` for multi-statement scales). |
+| `GET /api/v1/presentations/{id}/breakdown?source=&target=[&statement=][&session=]` | results | A **Breakdown** of the latest session (or `session`). `400` for malformed ids, `404 no_session` before any answers, `404` for an unknown session, `422 unsupported` for a source or target of the wrong type or the same question twice. |
+| `GET /api/v1/presentations/{id}/breakdown/export/{csv\|xlsx}?…` | results | The same table as CSV or Excel (one sheet), formula-safe. Audited (`results.export`, `kind: breakdown`). |
+| `POST /api/v1/presentations/{id}/live/breakdown` | present | `{source, target, statement?}` (≤ 1 KiB): shows a snapshot of the latest session's breakdown on the big screen (and embeds) over the current slide, as `overlay` in the presenter frame, until it is hidden or the slide changes. `413 too_large` above 256 KiB. Not persisted. Audited (`live.breakdown_show`). |
+| `DELETE /api/v1/presentations/{id}/live/breakdown` | present | Hides it. Audited (`live.breakdown_hide`). |
+
+* **Breakdown:** `{session_id, session_label, source: Q, target: Q, statement?, statement_label?, kind, min_group, columns:[{id, label, correct?}], rows:[Row], total: Row, source_only, target_only, suppressed?}`. Columns are the target's options, or for scales its values (numbers and sliders with more than 11 steps: 10 equal ranges labelled `a–b`).
+* **Row:** `{key, label, kind: group|no_answer|other|total, n, counts, row_pct, col_pct, mean?, median?, nps?, merged?}`. `row_pct` is the share of the row's participants (choice targets with several answers per participant can add up to more than 100), `col_pct` the share of the column's total. Scale rows add `mean`, `median` and, for NPS, `nps`. `no_answer` holds participants who answered the target but not the source; `source_only` counts those who answered only the source.
+* **Small-group suppression:** `min_group` = max(`privacy.breakdown_min_group_size`, `settings.breakdown_min_group`); it is never taken from the request. Groups (including *No answer*) with fewer participants are merged into one `other` row whose `merged` lists their labels (`""` is *No answer*); if that row is still smaller than `min_group`, the smallest visible groups are moved into it until it is not. If fewer than `min_group` participants answered the target, `suppressed` is `true` and `rows` is empty, `total.n` is 0. Every output (JSON, exports, reports, big screen) uses the same suppressed table. See [THREATMODEL](THREATMODEL.md#breakdowns-and-differencing-attacks).
+
+### Session insights
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /api/v1/presentations/{id}/insights[?session=]` | results | `{session_id, session_label, min_group, participants, joined, questions:[QuestionQuality], bucket_ms, timeline:[{at, joins, answers}], qa: QAStats}` for the latest session or `session`. |
+| `GET /api/v1/presentations/{id}/insights/export/{csv\|xlsx}[?session=]` | results | The sheets *Question quality*, *Timeline* and *Q&A*. Audited (`analytics.export`, `kind: insights`). |
+
+* **QuestionQuality:** `{slide_id, number, title, type, respondents, response_rate, retention, drop_off, median_seconds?, difficulty?, discrimination?}`. Rates are percentages of the session's answering participants (`participants`); `retention` is relative to the first question; `drop_off` is in percentage points against the previous question. `median_seconds` runs from the first answer to the question in a round to each participant's final answer. `difficulty` is the share of fully correct quiz answers; `discrimination` the corrected point-biserial correlation with the score on the other quiz questions (needs two quiz questions). The optional figures are omitted for fewer than `privacy.min_group_size` respondents.
+* **Timeline:** joins (participants created) and answers per bucket of `bucket_ms` (1 minute to 1 week, at most 120 buckets).
+* **QAStats:** `{questions, answered, answered_rate, pending, hidden, upvotes, mean_upvotes, askers, voters, top:[{body, votes, status}], per_bucket:[{at, questions}]}`. `top` holds at most 5 visible or answered questions, without authors. Q&A is assigned to sessions by time like answers.
+
+### Report builder
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `POST /api/v1/presentations/{id}/reports/build` | results | Body: a **ReportSpec** (≤ 8 KiB). Returns the file (`Content-Disposition: attachment`). Audited (`results.export`, `kind: report`, with format and sections). |
+| `GET /api/v1/presentations/{id}/reports` | results | `{reports:[SavedReport], can_edit, sections, ai}` |
+| `POST /api/v1/presentations/{id}/reports` | write | `{name, spec: ReportSpec}` → `201 SavedReport`. At most 50 per presentation (`409`). Audited (`report.save`). |
+| `PUT /api/v1/presentations/{id}/reports/{rid}` | write | `{name, spec}` → `200 SavedReport`. Audited (`report.save`). |
+| `DELETE /api/v1/presentations/{id}/reports/{rid}` | write | `204`. Audited (`report.delete`). |
+| `GET /api/v1/presentations/{id}/reports/{rid}/download` | results | Builds the saved report from the current data. |
+
+* **ReportSpec:** `{format: pdf|pptx|xlsx|csv|md, sections:[summary|questions|breakdowns|quiz|qa|themes|insights|ai], sessions:["current" or session ids] (≤ 10, default current), breakdowns:[{source, target, statement?}] (≤ 10), data_tables}`. Unknown sections, formats or sessions and unsupported breakdowns are `400`. `ai` is skipped when AI is disabled or the presentation opted out; it falls back to the built-in summary like the AI panel.
+* **SavedReport:** `{id, name, created_by, created_at, updated_at, spec}`. Names are cleaned single lines of at most 120 characters.
+* PDF, PowerPoint and Markdown are built from the presentation's theme colours and logo; with `data_tables` every chart is followed by a table of its figures. The PDF sets `/Lang` and shows its title, but it is not a tagged PDF. XLSX and CSV contain the aggregate sheets only (no Responses or Text answers sheets with pseudonyms).
+
+### Result sharing links
+
+Read-only links to approved aggregate results for people without an account (see [USAGE.md](USAGE.md#sharing-results)). They are separate from embed links (the live big screen) and from sharing with colleagues. The permission `share_results` (in `GET …/permissions` → `actions`) is held by the owner, co-owners, editors, and accounts with `results.read.any` (analysts, admins); viewers and moderators do not have it and get `404` like any presentation they cannot reach.
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /api/v1/presentations/{id}/result-links` | share_results | `{links:[ResultLink], embed_enabled, max_expiry_days, max_leaderboard, min_group}`, newest first, including revoked and expired links for 90 days. |
+| `POST /api/v1/presentations/{id}/result-links` | share_results, CSRF | Body: **ShareInput** (≤ 8 KiB). → `201 {link: ResultLink, url, token}` with `Cache-Control: no-store`. The token is returned **only here**; the server keeps its SHA-256. At most 50 active links per presentation (`409 limit`); a frozen snapshot over 4 MiB is `413 too_large`; an unknown session is `404`. Audited (`result_share.create`, with mode, sessions and sections). |
+| `DELETE /api/v1/presentations/{id}/result-links/{sid}` | share_results, CSRF | Revokes at once and drops the snapshot. `204`; audited (`result_share.revoke`). |
+| `GET /api/v1/shared/results` | token | The recipients' document. Token in the `X-Share-Token` header (never in the query string). → **SharedResults**. The first view is audited (`result_share.first_view`, actor `result-link`); every view updates `last_viewed_at` and `view_count`. |
+| `GET /api/v1/shared/results/pdf` | token | The same document as a PDF (the report builder's PDF writer with data tables), `Content-Disposition: attachment`. |
+| `GET /s/{token}` | token | The recipients' page (the web app). Sent with `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex`, `Cache-Control: no-store`; the path is written as `/s/[redacted]` in the access log. |
+
+* **ShareInput:** `{label (1–120 chars), mode: live|frozen, expires_in_days (0 = never, ≤ 365), sessions: ["latest" and/or session ids] (1–10), questions, open_text, qa, leaderboard: hidden|top|anonymous, leaderboard_size (1–10, required unless hidden), breakdowns: [{source, target}] (≤ 10, same rules as the report builder), show_code, embed}`. At least one of `questions`, `open_text`, `qa`, a leaderboard or a breakdown is required (`400`). The leaderboard is shown only for `latest`. `embed` is ignored unless `integrations.embed.enabled`.
+* **ResultLink:** `{id, presentation_id, label, mode, spec, state: active|revoked|expired|erased, created_by, created_by_name, created_at, expires_at?, revoked_at?, revoked_by?, erased_at?, first_viewed_at?, last_viewed_at?, view_count}`.
+* **SharedResults:** `{mode, created_at, expires_at?, embed, code?, join_url?, theme, font?, primary_color?, accent_color?, doc}` where `doc` is `{title, lang?, generated_at, min_group, sections:[{session, participants, slides:[{number?, type?, kind: question|leaderboard|chart|breakdown, title, respondents?, show_count?, suppressed?, blocks:[Block]}], qa?:[{body, votes, answered?, replies?}]}]}` and a Block is a report block (`bars`, `columns`, `words`, `list`, `plot`, `table`, `stats`). The label, presentation id, creator and session ids are not included. `code` and `join_url` only with `show_code`.
+* **Errors of the token endpoints:** `404 share_invalid` (malformed or unknown token, or a token of a deleted presentation), `410 share_revoked`, `410 share_expired`, `410 share_erased` (a frozen snapshot whose results were erased), `410 share_unavailable` (the presentation is archived, or its creator is disabled, deleted or no longer has `share_results`), `429 rate_limited` (60 views a minute per address, burst 20, when rate limiting is on).
+* **Framing:** the page's `frame-ancestors` is the embed policy (`integrations.frame_ancestors`) only for links created with `embed` while embedding is enabled; otherwise the server's normal `frame-ancestors` (default `'none'`), and the page refuses to render inside a frame.
+* **Live links** are rebuilt at most every 5 seconds per link (an in-memory cache, dropped on revoke and erasure). In a cluster the token endpoints of a live link are served by the node that holds the presentation's live lease.
+
 ---
 
 ## Media
@@ -1073,7 +1251,7 @@ Optional and off by default ([CONFIG](CONFIG.md#ai)). Every AI endpoint also wor
 | `GET /api/v1/ai` | signed in | `{enabled, providers:[{name, kind, residency}], residency:[…], features:["questions","summary","followups"], max_input_chars}`. Clients show the AI buttons only when `enabled` is true. |
 | `POST /api/v1/ai/questions` | `presentation.create` | Same body and query parameters as `POST /api/v1/convert/slides` (a `.pptx` file or outline text; `title`, `language`, `include_content`, `qa`, `rating`). → `{ai, presentation, source}` where `source` is the parsed source slides. AI drafts replace the generated questions (the optional Q&A and rating slides are kept); on fallback the response equals `/convert/slides` (with `images`). Nothing is stored. |
 | `POST /api/v1/presentations/{id}/ai/summary[?slide=<id>]` | results | Themes of the open answers, word-cloud words, free-text form answers and visible Q&A (one slide with `slide`; unknown slide `404`). → `{ai, overview, themes:[{title, summary, quotes:[…], count}], items}`. On fallback `themes` are the keyword themes with one example each. |
-| `POST /api/v1/presentations/{id}/ai/followups` | results | → `{ai, suggestions:[{slide, rationale}]}`: up to 5 validated slide drafts (`multiple_choice`, `word_cloud`, `open_text`, `scale`, `ranking`). On fallback: the follow-up questions of the recap generator, without rationale. |
+| `POST /api/v1/presentations/{id}/ai/followups[?slide=<id>[&qa=1]]` | results | → `{ai, suggestions:[{slide, rationale}]}`: up to 5 validated slide drafts (`multiple_choice`, `word_cloud`, `open_text`, `scale`, `ranking`). On fallback: the follow-up questions of the recap generator, without rationale. With `slide` (used by [Ask a follow-up](#ask-a-follow-up)) only that question, its aggregated results and its visible answers are sent, plus the visible Q&A questions with `qa=1`, and only `multiple_choice` and `open_text` drafts are returned; unknown slide `404`. Suggestions are never stored. |
 
 All four need a signed-in operator; the `POST`s need the CSRF token. Presentation endpoints answer `404` for presentations the caller may not see results of. Each AI attempt (success or fallback, but not while AI is off) is audited as `ai.questions`, `ai.summary` or `ai.followups` with `provider`, `kind`, `model`, `residency`, `attempts`, `input_chars`, `output_chars`, `items`, `duration_ms` and `reason`; never content.
 
@@ -1127,6 +1305,13 @@ curl -H "Authorization: Bearer $T" -H 'Content-Type: application/scim+json' -X P
      -d '{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[{"op":"replace","path":"active","value":false}]}' \
      $B/scim/v2/Users/<id>
 ```
+### Usage dashboard
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /api/v1/admin/usage?from=YYYY-MM-DD&to=YYYY-MM-DD&interval=day\|week\|month[&unit=]` | `users.manage` or `users.manage.unit` | `{from, to, interval, periods, units:[{id, name}], rows:[{unit_id, unit, period, sessions, participants, presenters}], totals:[…per period]}`. Defaults: the last year by month; at most 731 days (`400` otherwise). Sessions are runs started in the range, attributed to the owner's unit; participants are joins per presentation by UTC day; presenters are distinct session owners. Unit admins see only their units (an out-of-scope `unit` is `404`); global admins also see owners without a unit (`unit_id: ""`). Periods are UTC dates, ISO weeks (`2026-W07`) or months. |
+| `GET /api/v1/admin/usage/export/{csv\|xlsx}?…` | same | The same figures as CSV or Excel. Audited (`admin.usage_export` with the range and scope). |
+
 ### Units, groups and unit admins
 
 The user routes above (all except `DELETE`) also accept **unit admins** (`users.manage.unit` in `/auth/me` permissions): they see and change only users of their units and sub-units, may give the roles `presenter` and `analyst` only (`403` otherwise), cannot set passwords, and must give new users a `unit_id` in their scope. Users, units and groups outside the caller's scope answer `404`. Callers who administer nothing get `403`.
@@ -1253,7 +1438,7 @@ Also `revision` (bumped by every save) and `collab` (per-part change stamps); se
 | `projector_scale` | int | big screen text size in percent, 80–160, default 100 |
 | `ai_opt_out` | bool | never send this presentation's answers to the AI assistant (the AI endpoints return the built-in result with reason `opted_out`) |
 | `durable_answers` | bool | Binding vote: receipts say *saved* only after the database commit, even when the server runs `live.durability: fast`. Always on in exam mode |
-| `participant_access` | string | `open` (default, stored as empty) or `sso` (exam mode: participants sign in, see [USAGE.md](USAGE.md#exam-mode-participant-sign-in)) |
+| `participant_access` | string | `open` (default, stored as empty), `sso` (exam mode: participants sign in, see [USAGE.md](USAGE.md#exam-mode-participant-sign-in)) or `lti` (only learners launched from a course in a learning platform, see [INTEGRATIONS.md](INTEGRATIONS.md#lms-lti-13)); `lti` drops `access_domains` and `access_groups` |
 | `access_domains` | []string | `sso` only: allowed e-mail domains, ≤ 20, lower-cased; cleared for `open` |
 | `access_groups` | []string | `sso` only: allowed IdP group claim values, ≤ 20 of ≤ 200 characters; cleared for `open` |
 | `draw` | `Draw` | optional random questions from the [catalogue](#content-catalogue) for every session: `{enabled, source?, tags?, difficulty?, quiz_only?, count}`. `source` is a quiz set item id (draw from its questions); without it, question items matching all `tags` (≤ 5) and `difficulty` (0 = any). `count` 1–50, default 5. Drawn slides get the ids `dr_<item>_<index>` |

@@ -88,19 +88,33 @@ See [MVP.md](MVP.md).
 * ~~Import and export~~ **Done:** YAML/JSON catalogue files and CSV with tags, difficulty and explanation.
 * Still open: versioned metadata (only content is versioned), statistics per session rather than per presentation, and a review queue with notifications.
 
+### Analysis and reporting
+
+* ~~"Break down by…" crosstabs~~ **Done:** choice questions by a single-choice or yes/no question (counts, row and column %), and scale, slider, number and NPS by group (distribution, mean, median); results page, presenter console, big screen on request, CSV/XLSX and reports; small-group suppression that resists differencing (see [THREATMODEL](THREATMODEL.md#breakdowns-and-differencing-attacks)).
+* ~~Question quality metrics~~ **Done:** response rate, funnel and drop-off, time to answer, quiz difficulty and discrimination, participation timeline and Q&A analytics per session. Comparing sessions already existed (analytics over time).
+* ~~Organisation usage dashboard~~ **Done:** sessions, participants and active presenters per unit over time, scoped for unit admins, with export.
+* ~~Report builder~~ **Done:** sections, sessions and format (PDF, PowerPoint, Excel, CSV, Markdown) with data tables, theme branding and saved report definitions.
+* ~~Result sharing links with expiry, revocation and frozen snapshots~~ **Done:** read-only links to approved aggregates for people without an account, live or frozen, with chosen sessions and sections, PDF download, revocation, view counts and snapshots erased with the results (see [USAGE.md](USAGE.md#sharing-results)). Still open: a leaderboard for stored sessions, and per-link password or sign-in requirements.
+* Still open: tagged (PDF/UA) PDF reports; scheduled reports; breakdowns by a multi-select question or across several sessions (needs a differencing-safe design); time to answer measured from when a slide was shown, and the time to answer Q&A questions (needs new timestamps).
+
+### Presenting
+
+* ~~Ask a follow-up from the presenter console: insert an open-text or multiple choice question after the current slide and show it at once, with optional AI suggestions, safe with concurrent editors.~~ **Done:** an idempotent server-side insert that merges with co-editors' changes, live in the running session and on the phone remote, with reviewed AI suggestions (see [USAGE.md](USAGE.md#ask-a-follow-up) and [ARCHITECTURE.md](ARCHITECTURE.md#follow-up-inserts-from-the-console)).
+* ~~Rehearsal and demo mode with synthetic participants, kept out of real results.~~ **Done:** a simulated audience (5–500, seeded, with audience skill, pause and speed) that answers every question type, asks and upvotes Q&A and reacts in the presentation's language; a real phone can join with a separate code. Runs live in a separate in-memory engine that never writes to the database, are audited, capped per server and rate-limited, and show a Rehearsal or Demo banner everywhere; administrators can turn demos off (see [USAGE.md](USAGE.md#rehearsal-and-demo-mode) and [ARCHITECTURE.md](ARCHITECTURE.md#rehearsal-and-demo-runs-sandbox)).
+
+### Learning platforms
+
+* ~~LMS integration with LTI 1.3 (LTI Advantage)~~ **Done:** platform registration in the admin view and API (with presets and Dynamic Registration), tool keys with rotation and a JWKS, OIDC login and launch with full id_token validation and replay protection, teachers in the presenter with just-in-time accounts, learners as pseudonymous participants inside the course iframe, deep linking with a gradebook column, grade passback (AGS) with retries and a per-learner status, and an opt-in course roster (NRPS). See [INTEGRATIONS.md](INTEGRATIONS.md#lms-lti-13).
+* Still open: 1EdTech conformance certification (not started); the LTI client-side `postMessage` storage for browsers that block partitioned cookies (a new-window relogin is used instead); picking from the organisation template gallery in deep linking; LTI 1.1 and Submission Review.
+
 ### Releases and operations
 
 * ~~Signed releases, SBOMs, verifiable binaries, and upgrade and rollback procedures.~~ **Done:** reproducible static binaries for five platforms, cosign-signed checksums and image, SLSA provenance and SBOM attestations, SPDX and CycloneDX SBOMs ([RELEASES.md](RELEASES.md)); an upgrade and rollback guide for systemd, Docker, Helm and cluster mode, with migrations serialised across nodes ([UPGRADING.md](UPGRADING.md)).
 
 ### In progress
 
-* Analysis and reporting for moderators and administrators, including "Break down by…" with small-group suppression.
-* "Ask follow-up" from the presenter console, with reviewed AI suggestions.
-* LMS integration with LTI 1.3.
 * Integrations finished from the user's side: PowerPoint, Google Slides, signed-in Google import, Teams and Zoom set-up checks.
-* Rehearsal and demo mode with synthetic participants, kept out of real results.
 * Scheduled and recurring sessions.
-* Result sharing links with expiry, revocation and frozen snapshots.
 * Precise documentation of default behaviour and optional modes (no absolute claims).
 
 ## v1.0 — Platform

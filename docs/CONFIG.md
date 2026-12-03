@@ -251,6 +251,31 @@ auth:
 
 Exam mode (`participant_access: sso`) and presentations with **Confirm answers only once they are saved** (`settings.durable_answers`) always use `durable`. The mode is shown in the admin overview and in `/metrics` (`plenum_answer_durability_mode`, `plenum_answer_commit_wait_seconds`, `plenum_answer_receipts_total{state}`). In a cluster the receipt comes from the node that owns the session and is passed back through the proxying node unchanged.
 
+## `rehearsal`
+
+[Rehearsal and demo runs](USAGE.md#rehearsal-and-demo-mode): a private, unsaved copy of a presentation with a simulated audience, kept in memory on one node ([how it is isolated](ARCHITECTURE.md#rehearsal-and-demo-runs-sandbox)). The limits protect the server from being used as a load generator.
+
+| Key | Type | Default | Validation / notes |
+|---|---|---|---|
+| `enabled` | bool | `true` | `false` turns rehearsals and demos off on this server (`403 rehearsal_disabled`). Administrators can separately turn off only **demo** runs for the organisation in the admin UI (stored in the database, no restart). |
+| `max_synthetic_per_server` | int | `2000` | ≥ `max_synthetic_per_run`, ≤ 100000. Simulated participants of all runs on **one node** together. A start that would exceed it gets `503 rehearsal_busy`. In a cluster every node has its own cap, so the cluster-wide maximum is this times the number of nodes. |
+| `max_synthetic_per_run` | int | `500` | 1–10000. The largest audience one run may ask for (the dialog offers 5 up to this). |
+| `max_runs` | int | `20` | 1–1000. Concurrent runs on one node. |
+| `max_duration` | duration | `4h` | 5 min – 24 h. A run ends by itself after this long (audited as `rehearsal.end`, reason `expired`). |
+| `real_joiners` | int | `50` | 0–10000. Real phones that may join one run in addition to the simulated audience; `0` keeps every run closed to real phones. |
+| `starts_per_hour` | int | `30` | ≥ 0. Runs one user may start per hour (`429 rate_limited`); `0` means no limit. Applies even when `rate_limit.enabled` is false; uses the shared rate limiter when `rate_limit.shared` is configured. |
+
+```yaml
+rehearsal:
+  enabled: true
+  max_synthetic_per_server: 2000
+  max_synthetic_per_run: 500
+  max_runs: 20
+  max_duration: 4h
+  real_joiners: 50
+  starts_per_hour: 30
+```
+
 ## `rate_limit`
 
 Token buckets, keyed by client IP (`*_per_ip`) or by participant ID (the others). The burst sizes are derived from the rates (see `server.New`).
@@ -319,6 +344,7 @@ counts per node: it bounds the sockets one client holds on that node.
 | `purge_interval` | duration | `1h` | > 0. How often the retention job and expired-session cleanup run. |
 | `data_region` | string | `EU` | Informational. Shown in `/api/v1/info` and the admin overview so users can see where data is stored. |
 | `min_group_size` | int | `5` | 1–1000. Analytics over time hide the breakdowns (shares, means, distributions, words, quiz figures) of sessions, rounds, cohorts and questions with fewer participants than this, to protect anonymity; only participation counts are shown. `1` switches the suppression off. |
+| `breakdown_min_group_size` | int | `5` | 2–1000. The organisation minimum group size of **Break down by…** tables (results page, presenter console, big screen, CSV/XLSX, reports and the API). Groups with fewer participants are merged into *Other (small groups)*, and that merged row is grown until it has at least this many participants, so it cannot be recovered as the total minus the visible groups (the rule is in [THREATMODEL](THREATMODEL.md#breakdowns-and-differencing-attacks)). A presentation may raise it with `settings.breakdown_min_group` but never lower it. It cannot be switched off. |
 
 ## `media`
 
@@ -490,6 +516,26 @@ integrations:
   google_slides: { enabled: false }
   present_from:
     allowed_hosts: [docs.google.com, "*.googleusercontent.com", contoso.sharepoint.com]
+```
+
+## `lti`
+
+Plenum as an LTI 1.3 tool for learning platforms (Moodle, Canvas, Brightspace, Blackboard). The platforms themselves are registered by an administrator in **Admin → LMS (LTI)** or with the admin API, not in the configuration file. See [INTEGRATIONS.md](INTEGRATIONS.md#lms-lti-13).
+
+| Key | Type | Default | Validation / notes |
+|---|---|---|---|
+| `enabled` | bool | `false` | Serves `/lti/login`, `/lti/launch`, `/lti/jwks`, `/.well-known/jwks.json`, `/lti/register` and the LTI API. When off they answer `404`, and presentations with `participant_access: lti` cannot be joined. |
+| `key_overlap` | duration | `168h` | 1h–2160h. How long a rotated-out tool signing key stays in the JWKS so that platforms that cache keys can still verify messages signed before the rotation. |
+| `grade_max_attempts` | int | `8` | 1–30. Attempts per score before it is marked *not delivered* (exponential backoff from 15 s up to 1 h between attempts). |
+| `launches_per_minute_per_ip` | float | `120` | 1–100000. Login initiations, launches and LTI API calls per client address (when `rate_limit.enabled`). |
+| `allow_insecure_urls` | bool | `false` | Accepts `http://` platform URLs. **For local testing only.** |
+
+The tool's signing key is generated on first use and stored in the database sealed with a key derived from the master secret (`hardening` secret file); it needs no configuration. Changing the master secret makes the stored keys unreadable: rotate the key in the admin view afterwards and let the platforms refetch the JWKS.
+
+```yaml
+lti:
+  enabled: true
+  key_overlap: 336h
 ```
 
 ## `rbac`

@@ -16,7 +16,8 @@
   import { teamById } from '../lib/teams';
   import { nextBoundary, qaCanAsk, qaStatus } from '../lib/qa';
   import { signInURL, ssoResult } from '../lib/org';
-  import type { ParticipantAccessInfo, Answer, JoinResponse, MyAnswers, ParticipantFrame, QuestionView, Receipt, Slide } from '../lib/types';
+  import type { ParticipantAccessInfo, Answer, JoinResponse, MyAnswers, ParticipantFrame, QuestionView, Receipt, RehearsalMode, Slide } from '../lib/types';
+  import RehearsalBanner from '../components/RehearsalBanner.svelte';
   import { overrideLang, t, lang } from '../state/i18n.svelte';
   import { app, errorText } from '../state/app.svelte';
   import { download } from '../lib/compliance';
@@ -41,6 +42,9 @@
   let phase = $state<Phase>(code ? 'joining' : 'invalid');
   let token = '';
   let frame = $state<ParticipantFrame | null>(null);
+  // Rehearsal or demo run: the phone says answers are not kept.
+  let joinedRehearsal = $state<RehearsalMode | ''>('');
+  const rehearsal = $derived(frame?.rehearsal ?? joinedRehearsal);
   let mine = $state<MyAnswers>({ nickname: '', answers: {}, entries: {}, votes: [], score: 0 });
   let conn = $state<ConnState>('connecting');
   let tab = $state<'vote' | 'qa'>('vote');
@@ -100,6 +104,7 @@
       token = r.token;
       store.setToken(code, r.token);
       mine = r.mine;
+      joinedRehearsal = r.rehearsal ?? '';
       await queueReady;
       if (store.get('pid:' + code) !== r.participant) {
         store.set('pid:' + code, r.participant);
@@ -116,7 +121,7 @@
         phase = 'notfound';
         return;
       }
-      if (e instanceof ApiError && e.status === 403 && (e.code === 'sso_required' || e.code === 'sso_unavailable')) {
+      if (e instanceof ApiError && e.status === 403 && (e.code === 'sso_required' || e.code === 'sso_unavailable' || e.code === 'lti_required')) {
         access = await api.get<ParticipantAccessInfo>('/api/v1/access/' + encodeURIComponent(code)).catch(() => null);
         phase = 'signin';
         return;
@@ -594,6 +599,7 @@
     </div>
   </header>
 
+  {#if rehearsal}<RehearsalBanner mode={rehearsal} variant="phone" />{/if}
   {#if !online || retrying || (queueWaiting && queued.length)}
     <div class="banner" role="status" transition:fade>
       {!online ? t('part.offline') : queueWaiting && queued.length ? t('queue.waiting', { count: queued.length }) : t('part.retrying')}
@@ -618,8 +624,12 @@
     {:else if phase === 'signin'}
       <section class="state signin" aria-labelledby="signin-h">
         <div class="tick lock" aria-hidden="true"><Icon name="lock" size={40} /></div>
-        <h1 id="signin-h">{t('part.sso.title')}</h1>
+        <h1 id="signin-h">{access?.participant_access === 'lti' ? t('part.lti.title') : t('part.sso.title')}</h1>
         {#if access?.title}<p><strong>{access.title}</strong></p>{/if}
+        {#if access?.participant_access === 'lti'}
+          <p role="alert">{t('part.lti.required')}</p>
+          <p class="muted">{t('part.lti.help')}</p>
+        {:else}
         {#if ssoReturn === 'denied'}<p class="error-text" role="alert">{t('part.sso.denied')}</p>
         {:else if ssoReturn === 'failed'}<p class="error-text" role="alert">{t('part.sso.failed')}</p>{/if}
         {#if access && !access.available}
@@ -638,6 +648,7 @@
             {#if access?.privacy_url}<p><a href={access.privacy_url} target="_blank" rel="noopener noreferrer">{t('part.sso.privacy')}</a></p>{/if}
           </div>
           <a class="btn primary big" href={signInURL(code)}><Icon name="lock" size={20} />{t('part.sso.continue', { provider: access?.provider || 'SSO' })}</a>
+        {/if}
         {/if}
       </section>
     {:else if phase === 'error'}

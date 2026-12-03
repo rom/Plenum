@@ -85,6 +85,11 @@ func (s *Server) sessionByCode(ctx context.Context, code string) (*live.Session,
 		}
 		return s.live.Get(ctx, sess.ID())
 	}
+	// A rehearsal or demo run (memory only; its codes never belong to a
+	// real presentation).
+	if sess := s.rehearsalByCode(code); sess != nil {
+		return sess, nil
+	}
 	p, err := s.presByCode(ctx, code)
 	if err != nil {
 		return nil, err
@@ -108,6 +113,14 @@ func (s *Server) withParticipantSource(h func(http.ResponseWriter, *http.Request
 				s.lim.codeMiss.Allow(ip)
 			}
 			s.fail(w, r, err)
+		}
+		if sess := s.rehearsalByCode(r.PathValue("code")); sess != nil {
+			if _, ok := s.participantID(r, sess.ID(), true); !ok {
+				writeErr(w, http.StatusUnauthorized, "rejoin", "please join again")
+				return
+			}
+			h(w, r, sess)
+			return
 		}
 		p, err := s.presByCode(r.Context(), r.PathValue("code"))
 		if err != nil {
@@ -171,10 +184,12 @@ func (s *Server) participantID(r *http.Request, presID string, allowQuery bool) 
 	return s.verifyParticipant(tok, presID)
 }
 
+// verifyParticipant checks a participant token: an ordinary one, or one
+// issued to an LTI learner (see lti_launch.go).
 func (s *Server) verifyParticipant(tok, presID string) (string, bool) {
 	payload, err := s.partSigner.Verify(tok)
 	if err != nil {
-		return "", false
+		return s.verifyLTIParticipant(tok, presID)
 	}
 	pres, pid, ok := strings.Cut(payload, ":")
 	if !ok || pres != presID || !model.ValidID(pid) {
@@ -190,6 +205,9 @@ type joinResponse struct {
 	Title       string              `json:"title"`
 	Settings    live.PublicSettings `json:"settings"`
 	Mine        *live.MyAnswers     `json:"mine"`
+	// Rehearsal is set when the code belongs to a rehearsal or demo run:
+	// the phone says that answers are not kept.
+	Rehearsal live.Mode `json:"rehearsal,omitempty"`
 }
 
 func (s *Server) handleJoin(w http.ResponseWriter, r *http.Request) {
@@ -214,11 +232,20 @@ func (s *Server) handleJoin(w http.ResponseWriter, r *http.Request) {
 	if in.Token != "" {
 		pid, _ = s.verifyParticipant(in.Token, sess.ID())
 	}
-	// Exam mode (participant_access "sso"): the signed sign-in cookie is
-	// required and its pseudonym is the participant id.
-	pid, ok = s.ssoGate(w, r, sess.Presentation(), pid, false)
-	if !ok {
-		return
+	// LTI learners keep their LMS-derived token (and must have one when
+	// the presentation says participant_access "lti").
+	_, fromLTI := s.verifyLTIParticipant(in.Token, sess.ID())
+	if sess.Presentation().Settings.AccessLTIRequired() {
+		if !s.ltiGate(w, in.Token, sess.ID(), "") {
+			return
+		}
+	} else {
+		// Exam mode (participant_access "sso"): the signed sign-in cookie
+		// is required and its pseudonym is the participant id.
+		pid, ok = s.ssoGate(w, r, sess.Presentation(), pid, false)
+		if !ok {
+			return
+		}
 	}
 	pid, err := sess.Join(pid, model.NewID())
 	if err != nil {
@@ -231,9 +258,13 @@ func (s *Server) handleJoin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p := sess.Presentation()
+	signer := s.partSigner
+	if fromLTI {
+		signer = s.ltiPart
+	}
 	writeJSON(w, http.StatusOK, joinResponse{
-		Token: s.partSigner.Sign(p.ID + ":" + pid), Participant: pid, Code: p.Code, Title: p.Title,
-		Settings: live.PublicSettingsOf(p.Settings), Mine: mine,
+		Token: signer.Sign(p.ID + ":" + pid), Participant: pid, Code: p.Code, Title: p.Title,
+		Settings: live.PublicSettingsOf(p.Settings), Mine: mine, Rehearsal: sess.Rehearsal(),
 	})
 }
 
