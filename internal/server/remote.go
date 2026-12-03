@@ -204,6 +204,7 @@ func (s *Server) handleRemoteControl(w http.ResponseWriter, r *http.Request, rc 
 		s.fail(w, r, err)
 		return
 	}
+	s.trackRun(r.Context(), rc.pres, rc.sess, c.Action)
 	s.audit(r.Context(), r, "", "live."+c.Action, "presentation", rc.pres.ID, "success",
 		map[string]any{"via": "remote", "target": textutil.Line(c.Target, 64), "status": textutil.Line(c.Status, 16)})
 	writeJSON(w, http.StatusOK, rc.sess.Snapshot())
