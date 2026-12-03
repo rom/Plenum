@@ -322,8 +322,8 @@ func (c *cluster) lose(s *Session) {
 	s.mu.Lock()
 	s.discarded = true
 	s.mu.Unlock()
-	s.closeSubscribers(CloseRestart)
 	c.leasesLost.Add(1)
+	s.closeSubscribers(CloseRestart)
 	c.m.log.Warn("cluster: lost the lease of a session; dropped it without saving", "presentation", s.pres.ID)
 	c.publish(SubjectFrames(s.pres.ID), bus.KindGone, []byte{goneMoved})
 }
