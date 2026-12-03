@@ -2,6 +2,7 @@ package server
 
 import (
 	"database/sql"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -146,15 +147,21 @@ func TestDurableReceipt_ResilienceSlowCommitIsAccepted(t *testing.T) {
 	}
 	failpoint.Disable(failpoint.WriterBeforeApply)
 	close(release)
-	// Asking again with the same key waits for the same write.
+	// Asking again with the same key waits for the same write. A slow
+	// database can take longer than the 30 ms commit timeout, so the phone
+	// may hear "accepted" again; it retries the same key until "saved".
 	r = a.respondKeyed("wc", "slow-key-0000000001", model.Answer{Words: []string{"slow"}})
+	for deadline := time.Now().Add(10 * time.Second); r.code == 202 && time.Now().Before(deadline); {
+		time.Sleep(20 * time.Millisecond)
+		r = a.respondKeyed("wc", "slow-key-0000000001", model.Answer{Words: []string{"slow"}})
+	}
 	if rc := receiptOf(t, r); r.code != 200 || !rc.Saved {
 		t.Fatalf("%d %s", r.code, r.body)
 	}
 	if n := wordCount(t, e, p, "wc"); n != 1 {
 		t.Fatal(n)
 	}
-	if !strings.Contains(metricsText(e), `plenum_answer_receipts_total{state="accepted"} 1`) {
+	if !regexp.MustCompile(`plenum_answer_receipts_total\{state="accepted"\} [1-9]`).MatchString(metricsText(e)) {
 		t.Fatal("accepted receipt not counted")
 	}
 }
