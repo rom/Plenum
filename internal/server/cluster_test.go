@@ -513,10 +513,30 @@ func TestCluster_ConcurrentFirstRequests(t *testing.T) {
 		if owners != 1 {
 			t.Fatalf("%d nodes run the session", owners)
 		}
+		// After the race every node serves the session: the owner itself,
+		// the other through the owner. A 503 with Retry-After is the
+		// documented "retry" answer and may still come once: the test
+		// lease is short (600 ms), and under the race detector two nodes
+		// acquiring at once on SQLite can use up the owner's local lease
+		// deadline before its first renewal, so it answers "busy" until
+		// the renewal. Any other status fails at once.
 		for _, n := range c.nodes {
-			if r := c.client(n).do("GET", "/api/v1/presentations/"+p.ID+"/live", nil); r.code != 200 {
-				t.Fatalf("after the race, %s: %d", n.name, r.code)
+			eventuallyT(t, "node "+n.name+" serving the session", func() bool {
+				r := c.client(n).do("GET", "/api/v1/presentations/"+p.ID+"/live", nil)
+				if r.code != 200 && r.code != 503 {
+					t.Fatalf("after the race, %s: %d %s", n.name, r.code, r.body)
+				}
+				return r.code == 200
+			})
+		}
+		owners = 0
+		for _, n := range c.nodes {
+			if n.lm.Loaded(p.ID) != nil {
+				owners++
 			}
+		}
+		if owners != 1 {
+			t.Fatalf("%d nodes run the session after the retries", owners)
 		}
 	})
 }
