@@ -42,9 +42,9 @@ func (s *Server) initCompliance(d Deps) {
 	}
 	s.comp = &complianceState{
 		key:        d.AuditKey,
-		dsar:       ratelimit.New(float64(n)/60, n, 10000),
-		partExport: ratelimit.New(6, 3, 100000),
-		auditExp:   ratelimit.New(1, 5, 1000),
+		dsar:       s.rl.New("dsar", float64(n)/60, n, 10000),
+		partExport: s.rl.New("part_export", 6, 3, 100000),
+		auditExp:   s.rl.New("audit_export", 1, 5, 1000),
 	}
 }
 

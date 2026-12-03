@@ -46,8 +46,8 @@ func (s *Server) initSCIM() {
 		return
 	}
 	st := &scimState{groups: s.store,
-		lim:   ratelimit.New(c.RequestsPerMinute, int(c.RequestsPerMinute/4)+10, 1024),
-		fails: ratelimit.New(10, 10, 100000)}
+		lim:   s.rl.New("scim", c.RequestsPerMinute, int(c.RequestsPerMinute/4)+10, 1024),
+		fails: s.rl.New("scim_auth_fail", 10, 10, 100000)}
 	for _, t := range c.Tokens {
 		st.tokens = append(st.tokens, scimToken{name: t.Name, hash: sha256.Sum256([]byte(t.Token))})
 	}

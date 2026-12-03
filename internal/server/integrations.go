@@ -54,7 +54,7 @@ func (s *Server) initIntegrations(src fs.FS) {
 		cspDownload: "default-src 'none'; frame-ancestors 'none'; sandbox",
 	}
 	if s.cfg.RateLimit.Enabled {
-		s.integ.presentLim = ratelimit.New(6, 3, 10000)
+		s.integ.presentLim = s.rl.New("present", 6, 3, 10000)
 	}
 }
 

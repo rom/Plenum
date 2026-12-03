@@ -30,6 +30,8 @@ import (
 	"github.com/rom/plenum/internal/harden"
 	"github.com/rom/plenum/internal/live"
 	"github.com/rom/plenum/internal/moderation"
+	"github.com/rom/plenum/internal/ratelimit"
+	"github.com/rom/plenum/internal/redis"
 	"github.com/rom/plenum/internal/server"
 	"github.com/rom/plenum/internal/store"
 	"github.com/rom/plenum/web"
@@ -258,6 +260,11 @@ type Runtime struct {
 	Version string
 	// Bus connects the nodes in cluster mode (nil on a single node).
 	Bus bus.Bus
+	// RateLimits keeps rate-limit buckets in Redis (nil unless
+	// rate_limit.shared).
+	RateLimits *ratelimit.Shared
+	// rlRedis is the rate-limit Redis client when it is not the bus's.
+	rlRedis *redis.Client
 }
 
 // Build wires all components from a configuration.
@@ -306,6 +313,14 @@ func Build(ctx context.Context, cfg *config.Config, version string, logOut io.Wr
 			Key: bus.DeriveKey(secret)}
 		log.Info("cluster mode", "node", c.NodeID, "advertise_url", c.AdvertiseURL, "bus", c.Bus.Kind, "lease_ttl", c.LeaseTTL.String())
 	}
+	rls, rlRedis, err := openSharedRateLimits(ctx, cfg, bs, secret, log)
+	if err != nil {
+		if bs != nil {
+			bs.Close()
+		}
+		st.Close()
+		return nil, err
+	}
 	lm := live.NewManager(live.Config{
 		BroadcastInterval: cfg.Live.BroadcastInterval, HeartbeatInterval: cfg.Live.HeartbeatInterval,
 		PersistInterval: cfg.Live.PersistInterval, IdleUnloadAfter: cfg.Live.IdleUnloadAfter,
@@ -314,7 +329,7 @@ func Build(ctx context.Context, cfg *config.Config, version string, logOut io.Wr
 		Cluster: cl,
 	}, st, filter, log)
 	srv := server.New(server.Deps{Config: cfg, Store: st, Live: lm, Log: log, Secret: secret, Web: web.FS(), Templates: tpls, Version: version,
-		Integrations: integrationsrc.FS(), AuditKey: auditKey})
+		Integrations: integrationsrc.FS(), AuditKey: auditKey, RateLimits: rls})
 	err = srv.SSOError()
 	if err == nil {
 		err = srv.ClusterError()
@@ -324,10 +339,47 @@ func Build(ctx context.Context, cfg *config.Config, version string, logOut io.Wr
 		if bs != nil {
 			bs.Close()
 		}
+		if rlRedis != nil {
+			rlRedis.Close()
+		}
 		st.Close()
 		return nil, err
 	}
-	return &Runtime{Config: cfg, Store: st, Live: lm, Server: srv, Log: log, Version: version, Bus: bs}, nil
+	return &Runtime{Config: cfg, Store: st, Live: lm, Server: srv, Log: log, Version: version, Bus: bs,
+		RateLimits: rls, rlRedis: rlRedis}, nil
+}
+
+// openSharedRateLimits connects the shared rate limits (rate_limit.shared).
+// It reuses the cluster bus's Redis connection pool when the settings are
+// the same; otherwise it opens a client of its own (returned for Close).
+// An unreachable Redis is not fatal: the limiters use node-local buckets
+// until it answers.
+func openSharedRateLimits(ctx context.Context, cfg *config.Config, bs bus.Bus, secret []byte, log *slog.Logger) (*ratelimit.Shared, *redis.Client, error) {
+	if !cfg.RateLimit.Enabled || !cfg.RateLimit.Shared {
+		return nil, nil, nil
+	}
+	rc, fromBus := cfg.SharedRateLimitRedis()
+	b := cfg.Cluster.Bus
+	var c, owned *redis.Client
+	if rb, ok := bs.(*bus.Redis); ok && (fromBus || (rc.URL == b.URL && rc.Username == b.Username && rc.Password == b.Password && rc.CAFile == b.CAFile)) {
+		c = rb.Client()
+	} else {
+		var err error
+		owned, err = redis.New(redis.Options{URL: rc.URL, Username: rc.Username, Password: rc.Password, CAFile: rc.CAFile, PoolSize: 16})
+		if err != nil {
+			return nil, nil, fmt.Errorf("rate_limit.redis: %w", err)
+		}
+		c = owned
+	}
+	s := ratelimit.NewShared(ratelimit.SharedOptions{Client: c, Secret: secret, Log: log})
+	pctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	if err := s.Ping(pctx); err != nil {
+		log.Warn("shared rate limits: Redis not reachable yet; using node-local limits until it is", "err", err)
+	} else {
+		log.Info("shared rate limits", "redis", "up", "shared_with_bus", owned == nil)
+	}
+	return s, owned, nil
 }
 
 // Close releases resources (flushing pending writes first).
@@ -336,6 +388,9 @@ func (rt *Runtime) Close() {
 	rt.Live.Close()
 	if rt.Bus != nil {
 		rt.Bus.Close()
+	}
+	if rt.rlRedis != nil {
+		rt.rlRedis.Close()
 	}
 	rt.Store.Close()
 }
