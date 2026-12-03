@@ -67,7 +67,8 @@
   /* A small minimum so the plot shrinks instead of running into the vote count below it on the big screen. */
   .num.lg .hist { flex: 1; height: auto; min-height: 3.5em; }
   .col { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: center; transition: opacity 0.4s; }
-  .col.dim { opacity: 0.7; filter: grayscale(0.85); }
+  /* Dim the bars, not the axis labels, so the labels keep their contrast. */
+  .col.dim .area { opacity: 0.7; filter: grayscale(0.85); }
   .area { flex: 1; position: relative; }
   .bar { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 4px 4px 0 0; background: var(--chart-1); transition: height 0.8s var(--ease); }
   .cnt { position: absolute; left: 0; right: 0; bottom: 100%; font-size: 0.7em; font-weight: 750; color: var(--muted); font-variant-numeric: tabular-nums; }

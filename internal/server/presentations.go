@@ -385,7 +385,7 @@ func (s *Server) handleLiveSnapshot(w http.ResponseWriter, r *http.Request) {
 
 // auditedControls are presenter actions worth an audit record.
 var auditedControls = map[string]bool{"start": true, "stop": true, "reset": true, "reset_all": true,
-	"entry_status": true, "question_status": true, "question_delete": true, "hide_word": true, "show_word": true}
+	"entry_status": true, "question_status": true, "question_delete": true, "hide_word": true, "show_word": true, "grade": true}
 
 func (s *Server) handleControl(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.loadPres(w, r, auth.ActPresent)
@@ -408,8 +408,13 @@ func (s *Server) handleControl(w http.ResponseWriter, r *http.Request) {
 	}
 	s.trackRun(r.Context(), p, sess, c.Action)
 	if auditedControls[c.Action] {
-		s.audit(r.Context(), r, "", "live."+c.Action, "presentation", p.ID, "success",
-			map[string]any{"target": textutil.Line(c.Target, 64), "status": textutil.Line(c.Status, 16)})
+		details := map[string]any{"target": textutil.Line(c.Target, 64), "status": textutil.Line(c.Status, 16)}
+		if c.Action == "grade" {
+			// The comment is not logged: it may be personal feedback.
+			details["slide"] = textutil.Line(c.Slide, 64)
+			details["points"] = c.Points
+		}
+		s.audit(r.Context(), r, "", "live."+c.Action, "presentation", p.ID, "success", details)
 	}
 	writeJSON(w, http.StatusOK, sess.Snapshot())
 }

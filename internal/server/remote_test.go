@@ -106,7 +106,7 @@ func TestRemote_CreateAndControl(t *testing.T) {
 func TestRemote_DeniedActionsAndInput(t *testing.T) {
 	re := newRemoteEnv(t)
 	tok := re.link.Token
-	for _, a := range []string{"reset", "reset_all", "question_delete", "entry_status", "hide_word", "show_word", "", "drop_tables"} {
+	for _, a := range []string{"reset", "reset_all", "question_delete", "entry_status", "hide_word", "show_word", "grade", "", "drop_tables"} {
 		if r := re.remote("POST", "/api/v1/remote/control", tok, live.Control{Action: a}); r.code != 403 {
 			t.Errorf("%q: %d", a, r.code)
 		}

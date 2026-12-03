@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { estimateWidth, fontSize, hash, layoutCloud, sortWords } from '../src/lib/wordcloud';
+import { estimateWidth, fontSize, hash, isVertical, layoutCloud, sortWords, verticalShare } from '../src/lib/wordcloud';
 
 const words = (n: number) => Array.from({ length: n }, (_, i) => ({ text: 'word' + i, count: (n - i) * 2 }));
 
@@ -74,6 +74,53 @@ describe('word cloud layout', () => {
     const l = layoutCloud(words(30), { width: 900, height: 600, rotate: true, palette: 3, measure: (t, s) => t.length * s * 0.5 });
     expect(l.words.some((w) => w.rotate === 90)).toBe(true);
     expect(l.words.every((w) => w.color >= 0 && w.color < 3)).toBe(true);
+  });
+  it('picks vertical words like the Go exports (cross-language determinism)', () => {
+    // Same expectations as TestIsVerticalMatchesWeb in internal/export.
+    const ws = ['kaffe', 'te', 'öl', 'vatten', 'juice', 'mjölk', 'läsk', 'saft', '🎉', 'Ärlig'];
+    expect(ws.filter((w) => isVertical(w, 's1', '', false))).toEqual(['juice', '🎉']);
+    expect(ws.filter((w) => isVertical(w, 's1', 'mixed', false))).toEqual(['juice', '🎉']);
+    expect(ws.filter((w) => isVertical(w, 's1', 'vertical', false))).toEqual(['te', 'juice', 'saft', '🎉', 'Ärlig']);
+    expect(ws.filter((w) => isVertical(w, 's1', 'horizontal', false))).toEqual([]);
+    expect(isVertical('juice', 's1', 'vertical', true)).toBe(false);
+    expect([verticalShare('horizontal'), verticalShare(''), verticalShare('mixed'), verticalShare('vertical')]).toEqual([0, 3, 3, 6]);
+  });
+
+  for (const layout of ['horizontal', '', 'vertical']) {
+    it(`places rotated boxes without overlaps (${layout || 'mixed'})`, () => {
+      const input = Array.from({ length: 80 }, (_, i) => ({ text: `ord${i}${'x'.repeat(i % 9)}`, count: 1 + ((i * 7) % 23) }));
+      const opts = { width: 900, height: 500, layout, seed: 'slide-1', measure: (t: string, s: number) => t.length * s * 0.55 };
+      const l = layoutCloud(input, opts);
+      // Every word is either placed or reported as dropped.
+      expect(l.words.length + l.dropped.length).toBe(input.length);
+      expect(new Set([...l.words.map((w) => w.text), ...l.dropped]).size).toBe(input.length);
+      for (let i = 0; i < l.words.length; i++) {
+        const a = l.words[i];
+        // Rotated words take a tall box: the width is the line height.
+        if (a.rotate === 90) expect(a.height).toBeGreaterThan(a.width);
+        expect(a.x - a.width / 2).toBeGreaterThanOrEqual(0);
+        expect(a.y + a.height / 2).toBeLessThanOrEqual(500);
+        for (let j = i + 1; j < l.words.length; j++) expect(overlaps(a, l.words[j])).toBe(false);
+      }
+      const vertical = l.words.filter((w) => w.rotate === 90).length;
+      if (layout === 'horizontal') expect(vertical).toBe(0);
+      else expect(vertical).toBeGreaterThan(0);
+      if (layout === 'vertical') expect(vertical).toBeGreaterThan(l.words.length / 3);
+      expect(l.words[0].rotate).toBe(0);
+      // Deterministic with the same seed; another seed changes the choice.
+      expect(layoutCloud(input, opts)).toEqual(l);
+      if (layout !== 'horizontal') {
+        const other = layoutCloud(input, { ...opts, seed: 'slide-2' });
+        expect(other.words.map((w) => w.rotate)).not.toEqual(l.words.map((w) => w.rotate));
+      }
+    });
+  }
+  it('re-lays out a word whose orientation changed instead of reusing its spot', () => {
+    const input = words(12);
+    const a = layoutCloud(input, { width: 800, height: 400, layout: 'horizontal' });
+    const b = layoutCloud(input, { width: 800, height: 400, layout: 'vertical', seed: 'x', previous: a.words });
+    for (const w of b.words) expect([0, 90]).toContain(w.rotate);
+    expect(b.words.some((w) => w.rotate === 90)).toBe(true);
   });
   it('handles unicode words (encoding)', () => {
     const l = layoutCloud([{ text: 'smörgåsbord', count: 3 }, { text: '日本語', count: 2 }, { text: '🎉', count: 1 }], { width: 600, height: 300 });

@@ -8,7 +8,21 @@
     onword,
     hidden = [],
     maxFont,
-  }: { words: WordCount[]; onword?: (w: string) => void; hidden?: string[]; maxFont?: number } = $props();
+    layout = '',
+    seed = '',
+    label,
+  }: {
+    words: WordCount[];
+    onword?: (w: string) => void;
+    hidden?: string[];
+    maxFont?: number;
+    /** Word orientation: 'horizontal', '' (mixed) or 'vertical'. */
+    layout?: string;
+    /** Seeds the orientation of words (the slide id), as in the exports. */
+    seed?: string;
+    /** Caption of the accessible table (defaults to "Results table"). */
+    label?: string;
+  } = $props();
 
   let w = $state(0);
   let h = $state(0);
@@ -32,7 +46,7 @@
 
   const placed = $derived.by(() => {
     void fontsReady;
-    const size = `${Math.round(w / 40)}x${Math.round(h / 40)}`;
+    const size = `${Math.round(w / 40)}x${Math.round(h / 40)}:${layout}:${seed}`;
     if (size !== lastSize) {
       prev = new Map();
       lastSize = size;
@@ -40,7 +54,7 @@
     const all = [...words, ...hidden.map((x) => ({ text: x, count: 0 }))];
     const l = layoutCloud(
       all.filter((x) => x.count > 0),
-      { width: w, height: h, previous: prev, maxFont, rotate: false, measure },
+      { width: w, height: h, previous: prev, maxFont, layout, seed, measure },
     );
     prev = new Map(l.words.map((p) => [p.text, p]));
     return l.words;
@@ -52,14 +66,15 @@
     <!-- Outer element moves (CSS translate property), inner one is centred and pops in. -->
     <span class="slot" style:translate="{p.x}px {p.y}px">
       {#if onword}
-        <button type="button" class="word" style:font-size="{p.size}px" style:color="var(--chart-{p.color + 1})" title={p.text} onclick={() => onword?.(p.text)}>{p.text}</button>
+        <button type="button" class="word" class:up={p.rotate === 90} style:font-size="{p.size}px" style:color="var(--chart-{p.color + 1})" title={p.text} onclick={() => onword?.(p.text)}>{p.text}</button>
       {:else}
-        <span class="word" style:font-size="{p.size}px" style:color="var(--chart-{p.color + 1})">{p.text}</span>
+        <span class="word" class:up={p.rotate === 90} style:font-size="{p.size}px" style:color="var(--chart-{p.color + 1})">{p.text}</span>
       {/if}
     </span>
   {/each}
   <table class="sr-only">
-    <caption>{t('a11y.resultsTable')}</caption>
+    <!-- The table stays horizontal whatever the cloud layout. -->
+    <caption>{label ?? t('a11y.resultsTable')}</caption>
     <thead><tr><th>{t('a11y.word')}</th><th>{t('a11y.count')}</th></tr></thead>
     <tbody>{#each words as x (x.text)}<tr><td>{x.text}</td><td>{x.count}</td></tr>{/each}</tbody>
   </table>
@@ -75,6 +90,11 @@
     font-family: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: default;
   }
   @keyframes grow { 0% { scale: 0.4; opacity: 0; } 60% { scale: 1.08; opacity: 1; } 100% { scale: 1; opacity: 1; } }
+  /* Vertical words read bottom to top, rotated about their centre. */
+  .word.up { transform: translate(-50%, -50%) rotate(-90deg); }
   button.word { cursor: pointer; border-radius: 6px; }
+  @media (prefers-reduced-motion: reduce) {
+    .slot, .word { transition: none; animation: none; }
+  }
   button.word:hover { text-decoration: line-through; opacity: 0.7; }
 </style>

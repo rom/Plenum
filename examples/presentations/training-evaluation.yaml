@@ -7,6 +7,9 @@ settings:
   hide_results: true
   language: en
 slides:
+  - type: yes_no
+    title: Did the training meet your expectations?
+    dont_know: true
   - type: scale
     title: Rate the training
     scale_min: 1
@@ -18,12 +21,22 @@ slides:
       - label: Trainer
       - label: Materials
       - label: Pace
-  - type: multiple_choice
-    title: Would you recommend this training to a colleague?
+  - type: nps
+    title: How likely are you to recommend this training to a colleague?
+  - type: fill_blanks
+    title: Complete the sentence
+    cloze: The most useful part was ___, and I would like more ___.
+    cloud_layout: vertical
+  - type: categorize
+    title: Sort the topics for the next session
+    categories:
+      - label: More of this
+      - label: Less of this
     options:
-      - label: Yes
-      - label: Maybe
-      - label: No
+      - label: Exercises
+      - label: Theory
+      - label: Group work
+      - label: Breaks
   - type: open_text
     title: What should we change for next time?
   - type: ranking

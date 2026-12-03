@@ -64,6 +64,15 @@ See [MVP.md](MVP.md).
 
 * ~~Durable answer receipts: "your answer is saved" only after the database commit, exactly-once resends, group commit, `live.durability: durable|fast`, crash tests with SIGKILL.~~ **Done:** see [ARCHITECTURE.md](ARCHITECTURE.md#batched-persistence-and-durable-receipts) and [CONFIG.md](CONFIG.md#live).
 
+## v0.7 — More question and quiz types
+
+* ~~New poll types~~ **Done:** yes/no (with an optional "don't know"), Net Promoter Score, fill in the blanks (a cloud per blank) and categorise (see [USAGE](USAGE.md#question-types)). A 2×2 poll already exists as the matrix.
+* ~~New quiz types~~ **Done:** true or false, type the answer (accent- and case-insensitive, optional typo tolerance), correct order and matching pairs (keyboard accessible, optional partial credit), closest number, sort into groups (scored per item) and graded free text with automatic acceptance and a presenter grading queue (see [USAGE](USAGE.md#quiz-types)). All work with the reveal, speed bonus, teams, leaderboard, exports and analytics.
+* ~~An explanation on every quiz question~~ **Done:** shown after the reveal and included in every export.
+* ~~Per-participant option shuffling~~ **Done:** on multiple choice, image choice and choice quizzes; results keep the canonical options.
+* ~~Vertical words in word and tag clouds~~ **Done:** a per-slide word direction (horizontal, mixed, vertical) on the screen and in PDF and PowerPoint reports, with rotated-box collision detection and the same words vertical everywhere.
+* Still open: a pin-on-image quiz (a correct area on the image).
+
 ## v1.0 — Platform
 
 * **Multi-tenancy:** tenant isolation, a **custom domain per tenant** with automatic TLS, and branding per tenant.
