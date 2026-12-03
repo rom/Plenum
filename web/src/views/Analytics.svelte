@@ -8,6 +8,7 @@
   import Shell from '../components/Shell.svelte';
   import Icon from '../components/Icon.svelte';
   import SessionInsights from '../components/SessionInsights.svelte';
+  import { occurrencePair } from '../lib/schedule';
   import {
     analyticsExportURL,
     arrows,
@@ -52,7 +53,10 @@
       const d = await api.get<AnalyticsOverview>(`/api/v1/presentations/${id}/analytics`);
       edits = Object.fromEntries(d.sessions.map((s) => [s.id, { label: s.label, cohort: s.cohort }]));
       const refs = new Set(refOptions(d.sessions, d.cohorts, () => '').map((o) => o.value));
-      if (!refs.has(a) || !refs.has(b)) {
+      // ?session=<id> (a scheduled occurrence): compare it with the one before.
+      const focus = !data ? occurrencePair(d.sessions, new URLSearchParams(location.search).get('session') ?? '') : null;
+      if (focus) [a, b] = focus;
+      else if (!refs.has(a) || !refs.has(b)) {
         const pair = defaultPair(d.sessions);
         [a, b] = pair ?? ['', ''];
       }

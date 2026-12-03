@@ -267,4 +267,6 @@ var migrations = [][]string{
 	// Presenter-chosen join codes (quarantine holds) and QR join links
 	// (migration 16, see joincodes.go).
 	joinCodesMigration,
+	// Scheduled and recurring sessions (migration 17, see schedules.go).
+	schedulesMigration,
 }

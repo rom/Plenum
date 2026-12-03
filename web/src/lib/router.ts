@@ -42,6 +42,8 @@ export const routes: Route[] = [
   { name: 'presentfrom', pattern: '/present-from' },
   // Result sharing links: read-only aggregate results, no account.
   { name: 'sharedresults', pattern: '/s/:token' },
+  // Unsubscribe from schedule e-mails (token in the fragment).
+  { name: 'unsubscribe', pattern: '/unsubscribe' },
 ];
 
 export function match(path: string, table: Route[] = routes): Match {

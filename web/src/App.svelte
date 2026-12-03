@@ -31,6 +31,7 @@
     presentfrom: () => import('./views/PresentFrom.svelte'),
     sharedresults: () => import('./views/SharedResults.svelte'),
     qrjoin: () => import('./views/QRJoin.svelte'),
+    unsubscribe: () => import('./views/Unsubscribe.svelte'),
   };
 
   let authChecked = $state(false);

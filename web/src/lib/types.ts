@@ -286,6 +286,8 @@ export interface PresentationSummary {
   /** The caller's folder for this presentation (absent = unfiled). */
   folder_id?: string;
   tags?: string[];
+  /** The next scheduled start (or the open occurrence). */
+  next?: import('./schedule').NextStart;
 }
 
 /** A personal dashboard folder. */
@@ -697,6 +699,8 @@ export interface JoinResponse {
   settings: Settings;
   mine: MyAnswers;
   rehearsal?: RehearsalMode;
+  /** The current or next scheduled start (absent: none). */
+  schedule?: import('./schedule').ParticipantSchedule;
 }
 
 export interface Receipt {

@@ -30,6 +30,8 @@
   import Countdown from '../components/Countdown.svelte';
   import SlideTimer from '../components/SlideTimer.svelte';
   import Icon from '../components/Icon.svelte';
+  import ScheduleCountdown from '../components/ScheduleCountdown.svelte';
+  import type { ParticipantSchedule } from '../lib/schedule';
 
   let props: { code: string } = $props();
   // The view is keyed by code in App.svelte, so reading it once is correct.
@@ -44,6 +46,16 @@
   let frame = $state<ParticipantFrame | null>(null);
   // Rehearsal or demo run: the phone says answers are not kept.
   let joinedRehearsal = $state<RehearsalMode | ''>('');
+  // A scheduled start of this presentation (countdown on the waiting page).
+  let schedule = $state<ParticipantSchedule | null>(null);
+  // When a session stops (an occurrence closed), look for the next start.
+  const waiting = $derived(phase === 'ready' && !!frame && !frame.active);
+  $effect(() => {
+    if (!waiting || !token) return;
+    api
+      .get<{ schedule: ParticipantSchedule | null }>(`/api/v1/live/${encodeURIComponent(code)}/schedule`, headers())
+      .then((r) => (schedule = r.schedule), () => {});
+  });
   const rehearsal = $derived(frame?.rehearsal ?? joinedRehearsal);
   let mine = $state<MyAnswers>({ nickname: '', answers: {}, entries: {}, votes: [], score: 0 });
   let conn = $state<ConnState>('connecting');
@@ -105,6 +117,7 @@
       store.setToken(code, r.token);
       mine = r.mine;
       joinedRehearsal = r.rehearsal ?? '';
+      schedule = r.schedule ?? null;
       await queueReady;
       if (store.get('pid:' + code) !== r.participant) {
         store.set('pid:' + code, r.participant);
@@ -680,7 +693,11 @@
       <div class="state">
         <div class="pulse-ring" aria-hidden="true"></div>
         <h1>{frame.title}</h1>
-        <p class="waiting">{t('part.waitingStart')}</p>
+        {#if schedule?.status === 'upcoming'}
+          <ScheduleCountdown {code} {headers} initial={schedule} />
+        {:else}
+          <p class="waiting">{t('part.waitingStart')}</p>
+        {/if}
         {#if mine.nickname && settings?.nicknames}<p class="muted">{t('part.youAre', { name: mine.nickname })}</p>{/if}
         {#if qaOffline}
           {#if qaLine}<p class="qaline">{t(qaLine.key, qaLine.params)}</p>{/if}

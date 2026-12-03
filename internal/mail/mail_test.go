@@ -146,7 +146,7 @@ func TestRender_AllLanguages(t *testing.T) {
 		Minutes: 30, Hours: 72, Inviter: `Eve "<script>alert(1)</script>"`, Title: "Q3 <img src=x onerror=alert(1)>\r\nBcc: x@y", Role: "editor"}
 	seen := map[string]bool{}
 	for _, lang := range Languages {
-		for _, k := range []Kind{KindReset, KindInvite, KindShared} {
+		for _, k := range []Kind{KindReset, KindInvite, KindShared, KindScheduleInvite, KindScheduleReminder, KindScheduleStart} {
 			m := Render(k, lang, d)
 			if m.Subject == "" || strings.ContainsAny(m.Subject, "\r\n") {
 				t.Errorf("%s/%s subject %q", lang, k, m.Subject)
@@ -168,7 +168,7 @@ func TestRender_AllLanguages(t *testing.T) {
 			if !strings.Contains(m.HTML, `lang="`+lang+`"`) {
 				t.Errorf("%s/%s lang attribute", lang, k)
 			}
-			for _, ph := range []string{"{product}", "{email}", "{minutes}", "{hours}", "{inviter}", "{title}", "{role}"} {
+			for _, ph := range []string{"{product}", "{email}", "{minutes}", "{hours}", "{inviter}", "{title}", "{role}", "{when}"} {
 				if strings.Contains(m.Text+m.HTML+m.Subject, ph) {
 					t.Errorf("%s/%s unreplaced %s", lang, k, ph)
 				}
@@ -187,6 +187,16 @@ func TestRender_AllLanguages(t *testing.T) {
 					t.Errorf("%s shared %q / %q", lang, m.Subject, m.Text)
 				}
 			}
+		}
+	}
+	// Schedule e-mails carry the start, a calendar link and an
+	// unsubscribe link, escaped like everything else.
+	for _, lang := range Languages {
+		m := Render(KindScheduleReminder, lang, Data{Product: "Plenum", Title: "Retro", When: "2027-03-01 10:00 (Europe/Stockholm)",
+			Link: "https://p.example/j/123", Calendar: "https://p.example/api/v1/schedule-ics?t=a&b", Unsubscribe: "https://p.example/unsubscribe#t=x\"<"})
+		if !strings.Contains(m.Subject, "2027-03-01 10:00") || !strings.Contains(m.Text, "https://p.example/api/v1/schedule-ics?t=a&b") ||
+			!strings.Contains(m.HTML, "schedule-ics?t=a&amp;b") || !strings.Contains(m.HTML, "#t=x&#34;&lt;") || strings.Contains(m.HTML, `x"<`) {
+			t.Errorf("%s schedule reminder: %q\n%s", lang, m.Subject, m.HTML)
 		}
 	}
 	// Unknown language falls back to English; unknown role is shown as is.

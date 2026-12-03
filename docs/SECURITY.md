@@ -331,6 +331,15 @@ Result links (`/s/<token>`) give people without an account read-only access to t
 * **Framing:** not frameable unless the creator allowed embedding and `integrations.embed.enabled` is on, then with the embed `frame-ancestors`; the page also refuses to render in a frame otherwise.
 * **Limits:** 60 views a minute per address (burst 20) when rate limiting is on, 50 active links per presentation, an 8 KiB request and a 4 MiB snapshot.
 
+### Scheduled sessions
+
+Schedules ([USAGE.md](USAGE.md#scheduled-and-recurring-sessions)) open and close sessions without a request, and send e-mail to addresses that are not accounts. Design:
+
+* **Who can change them:** *present* on the presentation for every write (save, delete, pause, resume, skip, restore, recipients), with CSRF; *read* to see the schedule. A relative start also needs *present* on the presentation it depends on. All changes are audited; recipient changes with counts only.
+* **The scheduler** acts with no user: it only opens and closes the scheduled presentation itself, never one that is archived, in the trash or deleted, and records `schedule.open`, `schedule.close` and `schedule.missed`.
+* **Recipients** are stored separately from participants and answers (`schedule_recipients`) and are never part of results, exports or analytics. At most 500 per schedule and 100 per request; invitations are rate-limited per user and all schedule e-mail is paced per node. Nothing is sent without `mail`.
+* **Links in e-mails:** a calendar link and an unsubscribe link, each an HMAC over the recipient id with its own purpose. The unsubscribe token travels in the URL fragment and needs a same-origin `POST` from the page; the calendar endpoint sends `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex`. Both endpoints are rate-limited per address, and removing the recipient revokes both. The calendar token is in a query string (calendar apps need a plain URL), so it can appear in proxy logs; it reveals only the times, title and join link.
+
 ### Present in Plenum (server-side downloads)
 
 `POST /api/v1/present-from` is the only feature that makes the server fetch a URL a user supplies, so it is restricted against SSRF (`internal/integrations/fetch.go`): https on port 443 only, no IP literals or user info, the host and every redirect (at most 5) must be in `integrations.present_from.allowed_hosts`, every resolved address must be public unicast (loopback, private, link-local and cloud metadata, CGNAT, ULA, multicast, documentation and reserved ranges are refused), the connection goes to the checked address (no DNS rebinding), environment proxies are ignored, and size and time are bounded. The answer is parsed only as PowerPoint, never echoed. Requests need `presentation.create` and CSRF, are rate-limited per user and audited with the host and outcome.

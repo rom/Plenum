@@ -17,6 +17,7 @@ import (
 	"runtime/debug"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -133,6 +134,11 @@ type Server struct {
 	rehLim *ratelimit.Limiter
 	// shares caches the documents of live result links for a few seconds.
 	shares shareCache
+	// sched is the state of scheduled sessions (schedule.go); schedKick
+	// wakes the scheduler after an edit and schedMu serialises its ticks.
+	sched     scheduleState
+	schedKick chan struct{}
+	schedMu   sync.Mutex
 }
 
 // New builds a server.
@@ -193,6 +199,8 @@ func New(d Deps) *Server {
 	s.csp = buildCSP(cfg)
 	s.initIntegrations(d.Integrations)
 	s.initLTI(d.Secret)
+	s.schedKick = make(chan struct{}, 1)
+	s.initSchedule(d.Secret)
 	if cfg.Cluster.Enabled {
 		s.cl, s.clusterErr = newClusterState(cfg.Cluster, d.Secret)
 	}
@@ -483,6 +491,7 @@ func (s *Server) RunMaintenance(ctx context.Context) {
 	defer t.Stop()
 	go s.runSAMLRefresh(ctx)
 	go s.runLTIGrades(ctx)
+	go s.runScheduler(ctx)
 	s.purge(ctx)
 	for {
 		select {
