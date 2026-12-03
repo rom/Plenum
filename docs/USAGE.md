@@ -539,6 +539,7 @@ Self-paced surveys can send participants down different paths. In the editor, th
 * **Flow overview:** *Settings → Pace* shows the whole flow as a list, with a warning on questions no answer leads to.
 * Deleting or moving a question, option or form field removes the rules that no longer fit, and the editor says how many. The server refuses rules with unknown or backward targets.
 * Skip logic is ignored when the presenter controls the pace.
+* Skip logic and **Shuffle the question order for each participant** exclude each other (see [Random questions and shuffling](#random-questions-and-shuffling)).
 
 For example, the open-day survey in the screenshots below sends parents to their own question, people who are just looking around straight to the rating, and everyone else to the course ranking first. Only visitors who rate their visit 2 or lower are asked what to improve.
 
@@ -758,6 +759,10 @@ The first non-empty row is a header that names the columns. Column names are cas
 | `partial_credit` | | Order and matching quizzes: `yes` gives points for partly correct answers |
 | `fuzzy` | `typo_tolerance` | Type-the-answer and graded quizzes: `yes` accepts small typos |
 | `dont_know` | `don't_know` | Yes/No: `yes` adds *Don't know* |
+| `tags` | `tag` | [Catalogue](#content-catalogue) import: tags separated by `\|`, `;` or `,` |
+| `difficulty` | `level` | Catalogue import: `1`–`5`, or *easy*, *medium*, *hard* (also in Swedish, Norwegian, Danish and Finnish) |
+| `topic` | `subject` | Catalogue import: the topic |
+| `objective` | `learning_objective`, `goal` | Catalogue import: the learning objective |
 
 **New types in CSV.** Use these `type` values (other spellings in brackets):
 
@@ -909,6 +914,81 @@ Besides the built-in templates, your organisation can share its own. Open **Temp
 ![The Templates dialog on the Organisation tab: a search box, category and language filters, and four template cards with generated previews (Open day visitor survey marked Featured, Friday quiz, Team retrospective and Course feedback), each with category, language, number of slides, theme, publisher, and Feature or Remove from featured and Unpublish buttons.](screenshots/usage/templates-organisation.png)
 
 *The organisation template gallery. Administrators see Feature and Unpublish on every card.*
+
+The gallery shows the organisation's approved templates from the [content catalogue](#content-catalogue); the Organisation tab links to the catalogue for review, versions and the other kinds of items.
+
+---
+
+## Content catalogue
+
+The content catalogue keeps questions, slides, quiz sets and templates that you and your colleagues reuse. Open **Catalogue** in the top navigation or the **Content catalogue** tile on the dashboard. In the editor, **From catalogue** in the slide list inserts items, and **Save to catalogue** under each slide saves it.
+
+* **Kinds:** a *question* is one interactive slide (any question or quiz type), a *slide* is any single slide (content slides too), a *quiz set* is up to 50 quiz questions, and a *template* is a whole presentation. Organisation templates (above) are templates in the catalogue: what the gallery shows is the catalogue's approved organisation templates.
+* **Who sees an item (scope):**
+  * *Only me* (personal): your own items. Anyone who may create presentations can save personal items.
+  * *A unit*: shared with a unit and its sub-units. Unit admins publish to the units they administer, and global administrators to any unit.
+  * *The organisation*: shared with everyone signed in. People with the `template.publish` permission (administrators by default) publish here.
+
+  The server checks the scope on every request: people who may not see an item get *not found*, and people who may see but not change it get *forbidden*.
+* **Search and filters:** the search box looks in titles, option texts, explanations, descriptions, tags, topics and learning objectives (word prefixes match, so *capi* finds *capital*). Filter by kind, slide type, language, difficulty (1–5), status, scope, tags and *only mine*, and sort by relevance, recently changed, most used or title. Results are paged, 20 at a time.
+* **Preview and multi-select:** in the editor's panel, choose an item to preview its content (option texts with the correct ones marked, accepted answers and explanations), tick several items and press **Insert … after slide N**. The slides are copies with their own ids; editing them does not change the catalogue.
+* **Saving:** **Save to catalogue** saves the current slide as a question (or as a slide), **Save quiz set** saves the quiz questions you tick, and **Save as template in the catalogue** (in *Settings*) saves the whole presentation. Add a title, description, tags, difficulty, topic and learning objective, and choose the scope. Items start as drafts; tick *Submit for review now* to send them for review at once.
+
+### Review and versions
+
+Every item has numbered versions. The latest version moves through *draft → review → approved*, and an item can be *retired* at any time.
+
+```mermaid
+stateDiagram-v2
+  accTitle: Review flow of a catalogue item
+  accDescr: A new item starts as a draft. The author submits it for review. A reviewer approves it, or sends it back to draft with a note. The author can withdraw it from review back to draft. Editing an approved item creates a new draft version while the approved version stays in use. Any status can be retired, which hides the item from people who only use it.
+  [*] --> Draft: save to catalogue
+  Draft --> Review: submit
+  Review --> Draft: withdraw, or send back with a note
+  Review --> Approved: approve (logged)
+  Approved --> Draft: edit (new version)
+  Draft --> Retired: retire
+  Review --> Retired: retire
+  Approved --> Retired: retire
+  Retired --> [*]
+```
+
+* **Reviewers** have the `catalogue.review` permission (administrators by default; grant it to other roles with `rbac.grants`, see [CONFIG.md](CONFIG.md#rbac)). Unit admins also review the items of their units. Sending a version back needs a note that says what to change. Approvals and every other status change are written to the audit log; an approval of one's own item is marked as such.
+* **New versions:** editing the content of an approved item creates a new draft version. Presentations and people who only use the item keep getting the approved version until the new one is approved. Metadata (title, tags, scope …) is not versioned.
+* **Who sees what:** the people who manage an item (the owner of a personal item, unit admins for unit items, publishers of their own organisation items, administrators with `template.manage` for all organisation items) see every version; reviewers see items in review. Everyone else sees only the latest approved version of items shared with them, and nothing once an item is retired.
+* **Only approved items:** an administrator can turn on **Only approved items can be inserted into presentations** on the Catalogue page. Then nobody, not even the author of a draft, can insert or draw an unapproved item. The change is logged.
+
+### Provenance and updates
+
+Slides inserted from the catalogue remember the item and the version they came from (shown under the slide in the editor). When a newer version of the item is approved, the editor shows **Newer catalogue versions** with an **Update** button per slide: the slide is replaced in place, keeping its id, so earlier results stay with it.
+
+### Question statistics
+
+Open an item on the Catalogue page and press **Show statistics** (pick the question of a quiz set first). The numbers aggregate every presentation that used the item (the most recent 200 uses) and contain no names or individual answers:
+
+* times used and number of answers;
+* for quizzes, the share of correct answers and the average time to answer (measured by the server);
+* the distribution of answers over the options, with the correct options marked;
+* the **discrimination index**: the share correct among the top 27 % of the quiz's scorers minus that among the bottom 27 % (from −1 to 1; only presentations with at least 10 quiz participants count, and both groups must reach the privacy minimum);
+* flags: *too easy* (more than 90 % correct), *too hard* (fewer than 30 % correct), *possibly ambiguous* (the top scorers prefer a wrong option), *low discrimination* (index below 0.2).
+
+With fewer than 30 answers a *small sample* warning is shown. When fewer people answered than the privacy minimum (`privacy.min_group_size`), only the counts are shown. Results that have been deleted or expired under the retention rules are not counted, and deleting a presentation removes its uses.
+
+### Random questions and shuffling
+
+* **Random questions:** in the editor's *Settings*, **Random questions** draws questions from the catalogue for every session: from one quiz set, or from question items with given tags and difficulty (optionally only quiz questions). When a session starts, the server draws the number of questions you chose, puts them into the presentation where the previous draw was (or at the start), and records the draw with the session, so the questions stay the same for that session and results and exports refer to the questions that were asked. The same catalogue question always gets the same slide id, so results of different sessions line up. Questions from an earlier draw that were not drawn again are hidden, not deleted. The draw uses only what the person starting the session may use (only approved items when the organisation requires it). If nothing matches, the session starts anyway and the failed draw is logged.
+* **Shuffled question order:** in a self-paced presentation, **Shuffle the question order for each participant** gives every participant their own order of the questions; content slides stay where they are. The order is derived from the participant's id, so it survives a reload. It is not available together with skip logic, which depends on the order.
+* **Shuffled options** (per question, see [Quiz](#quiz)) give each participant their own option order; answers are always stored with the original option ids.
+
+### Import and export
+
+* **Export:** tick items on the Catalogue page and press **Export** (YAML, or JSON), or use the YAML link of one item. A catalogue file has `format: plenum-catalogue` and a list of items with their metadata and slides.
+* **Import:** **Import** on the Catalogue page reads a catalogue file, or any presentation document (each slide becomes one item), or a CSV question file (the columns of [Importing questions](#csv-columns), plus `tags`, `difficulty`, `topic` and `objective`). Imported items are drafts in the scope you choose; you need the right to publish to that scope. Up to 500 items per file; rows that fail are listed and skipped.
+
+```csv
+type,title,options,correct,explanation,tags,difficulty,topic,objective
+quiz,Capital of Norway?,Oslo | Bergen,Oslo,Oslo has been the capital since 1814.,geography; capitals,easy,Geography,Name the Nordic capitals
+```
 
 ---
 

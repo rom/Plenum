@@ -53,6 +53,7 @@ flowchart LR
 | `internal/moderation` | Multilingual profanity filter |
 | `internal/textutil` | Sanitising untrusted text (invisible and bidi characters, whitespace, length) |
 | `internal/ratelimit` | Sharded token buckets with bounded memory |
+| `internal/catalogue` | Content catalogue logic without I/O: question statistics (correct share, time, option distribution, discrimination index, flags, small-group suppression), the random draw (sampling, placing drawn slides into a deck), and the `plenum-catalogue` import/export format |
 | `internal/analytics` | Analytics over time: assigns stored answers to sessions, aggregates sessions, rounds and cohorts, comparisons with deltas, trends, small-group suppression, comparison sheets and the report trend section |
 | `internal/export` | CSV and a dependency-free XLSX writer, result sheets; results reports (one layout engine drawing PDF and PowerPoint pages, plus Markdown) |
 | `internal/pdf` | Small PDF 1.4 writer: vector shapes, standard Helvetica text (WinAnsi), PNG/JPEG images |
@@ -233,7 +234,19 @@ sequenceDiagram
 
 ## Organisation template gallery
 
-`org_templates` stores published snapshots (slides and settings only) with metadata. Publishing needs the `template.publish` permission and share access to the source; using a template goes through the normal `createPresentation` path, so a used template is an ordinary new presentation with a fresh code, revision 1 and no results, grants or participants. Images are copied by reference (`/media/<id>`); publish checks that they exist. `auth.Policy` layers configured grants (`rbac.grants`) on top of the fixed role table; only `template.publish` is grantable.
+Published templates are content catalogue items of kind `template`, scope `org` and status `approved` (migration 11 moved the old `org_templates` rows there and dropped the table); `store/gallery.go` is a view over them that keeps the gallery API unchanged. Publishing needs the `template.publish` permission and share access to the source; using a template goes through the normal `createPresentation` path, so a used template is an ordinary new presentation with a fresh code, revision 1 and no results, grants or participants. Images are copied by reference (`/media/<id>`); publish checks that they exist. `auth.Policy` layers configured grants (`rbac.grants`) on top of the fixed role table; only `template.publish` and `catalogue.review` are grantable.
+
+## Content catalogue
+
+Reusable questions, slides, quiz sets and templates live in `catalogue_items` (metadata, scope, status of the latest version, the approved version, a usage counter) with their content in `catalogue_versions` (one row per version, the document as JSON). The pieces:
+
+* **Access** is decided by pure functions in `internal/auth/catalogue.go` (`CanSeeCatalogue`, `CanManageCatalogue`, `CanPublishCatalogue`, `CanReviewCatalogue`, `CanUseCatalogue`) from the caller's role permissions, home unit path and administered units, and the item's scope, unit path, owner and status. Search pushes the same rules into SQL (`visibility()` in `store/catalogue.go`), so pages and totals only count what the caller may see.
+* **Versions and review:** saving content replaces a draft or review version in place and otherwise appends version n+1 as a draft. Status changes are compare-and-set on the latest version (`SetCatalogueStatus` with the expected statuses), so two reviewers cannot both act on a stale view. Approving sets `approved_version`, which is what consumers, inserts and draws use until a newer version is approved.
+* **Search** has to work the same on SQLite, PostgreSQL and MySQL without full-text extensions, so the store keeps its own term index: `catalogue_terms` (item, term, weight). Text is folded (case, accents, width) and split into words; non-ASCII letters that do not fold are hex-encoded so every term fits an ASCII `VARCHAR(64)` key. Title words weigh 3, tags, topic and objective 2, other text (options, explanations, description) 1, and tags are also stored as exact `#tag` terms. A query word matches by prefix with a range condition on the indexed `term` column (the hex spelling keeps byte order and every database's collation in agreement); relevance adds up, per query word, the best weight that matched. The index is rewritten in the same transaction as the item; each item records the index version it was built with, and items from an older version (or moved in by the migration) are re-indexed at start-up.
+* **Provenance:** inserted and drawn slides carry `source {item, version, index, draw}`. `catalogue_usage` (presentation, slide → item, version) records every use for statistics and the usage counter; deleting a presentation removes its rows, and deleting a user removes their personal items.
+* **Statistics** (`internal/catalogue/stats.go`) read the responses of the presentations that used an item (the newest 200) and aggregate them in memory: correct share, server-measured time to answer (`Answer.elapsed_ms`, set by the live engine for quiz answers), option distribution, and the discrimination index from each presentation's total quiz scores (top versus bottom 27 %). Nothing is cached, so deleted and expired results drop out immediately.
+* **Random draws:** when a session starts (`trackRun`, or an explicit new session) and the presentation has `settings.draw`, `drawQuestions` samples candidates the starting user may use, places them into the presentation under the editing lock (`catalogue.ApplyDraw`: deterministic ids `dr_<item>_<index>`, the block replaces the previous draw, earlier draws not drawn again are hidden), saves through the normal collaborative commit path, and records the draw in `catalogue_draws` with the session id. A failed draw is logged and audited but never blocks the session.
+* **Settings:** `app_settings` is a small key/value table for organisation-wide switches set in the UI; `catalogue.approved_only` restricts inserts and draws to approved versions.
 
 ## Why Server-Sent Events, not WebSockets
 
@@ -325,7 +338,12 @@ Every timestamp is a `BIGINT` of Unix milliseconds. Documents are stored as JSON
 | `presentation_access` | (`presentation_id`, `user_id`), indexed by `user_id` | Share grants: role (viewer, editor, co-owner), granted by, created |
 | `presentation_sessions` | `id`; unique (`presentation_id`, `seq`) | Sessions (runs) of a presentation: sequence number, label, cohort, started/ended time, closed flag |
 | `user_tokens` | `id` (the selector), indexed by `user_id` | Password-reset and invitation links: purpose, SHA-256 of the verifier, expiry, used time |
-| `org_templates` | `id`, indexed by `created_at` | Organisation gallery: source presentation, publisher, title, description, category, language, featured flag, `doc` snapshot |
+| `catalogue_items` | `id`, indexed by (`scope`, `unit_id`), `owner_id`, (`kind`, `status`), `updated_at`, `uses` | Content catalogue: kind, scope, unit, owner, status of the latest version, latest and approved version numbers, title, description, slide type, quiz kind, language, category, topic, objective, difficulty, tags, featured flag, use count. Organisation templates are rows of kind `template` |
+| `catalogue_versions` | (`item_id`, `version`) | Content (`doc`: title, settings, slides), status, review note, author, reviewer and times |
+| `catalogue_terms` | (`item_id`, `term`), indexed by (`term`, `item_id`) | Search index: folded words and `#tags` with weights |
+| `catalogue_usage` | (`presentation_id`, `slide_id`), indexed by (`item_id`, `created_at`) | Which slide of which presentation came from which item version |
+| `catalogue_draws` | `id`, indexed by `presentation_id` | Random draws: session id and the drawn items, versions and slide ids |
+| `app_settings` | `key` | Organisation-wide switches set in the UI (`catalogue.approved_only`), with who changed them and when |
 
 ### Audit hash chain
 

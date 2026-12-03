@@ -73,6 +73,15 @@ See [MVP.md](MVP.md).
 * ~~Vertical words in word and tag clouds~~ **Done:** a per-slide word direction (horizontal, mixed, vertical) on the screen and in PDF and PowerPoint reports, with rotated-box collision detection and the same words vertical everywhere.
 * Still open: a pin-on-image quiz (a correct area on the image).
 
+## v0.7 — Content catalogue
+
+* ~~A shared content catalogue for questions, slides, quiz sets and templates, with search and filters~~ **Done:** indexed full-text search and filters on all three databases, personal, unit and organisation scopes (see [USAGE](USAGE.md#content-catalogue)).
+* ~~Review and versions~~ **Done:** draft → review → approved → retired with an audited reviewer permission (`catalogue.review`), new draft versions for edits of approved items, provenance on slides with one-click updates, and an organisation switch for approved-only use.
+* ~~Question statistics~~ **Done:** share correct, time to answer, option distribution, discrimination index and quality flags, aggregates only and respecting the privacy minimum and retention.
+* ~~Random questions~~ **Done:** draws from a quiz set or by tags and difficulty at session start, recorded per session; per-participant question order in self-paced mode.
+* ~~Import and export~~ **Done:** YAML/JSON catalogue files and CSV with tags, difficulty and explanation.
+* Still open: versioned metadata (only content is versioned), statistics per session rather than per presentation, and a review queue with notifications.
+
 ## v1.0 — Platform
 
 * **Multi-tenancy:** tenant isolation, a **custom domain per tenant** with automatic TLS, and branding per tenant.

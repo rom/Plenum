@@ -214,12 +214,13 @@ Permissions are defined in `internal/auth/rbac.go`:
 | `system.overview` | ✓ | | |
 | `template.publish` | ✓ | configurable | |
 | `template.manage` | ✓ | | |
+| `catalogue.review` | ✓ | configurable | |
 | `legal.hold` | ✓ | | |
 
 * `CanOnPresentation` grants an action when the role has the `.any` permission, or when the user owns the presentation and the role has the `.own` permission.
 * Access to someone else's presentation returns `404`, not `403`, so presentation IDs cannot be enumerated.
 * Dashboard folders are strictly personal, for every role: another user's folder answers `404`, and filing into a foreign folder is refused like an unknown one. Filing needs read access to the presentation; tags need write access. Tag listings only cover presentations the caller may list.
-* `template.publish` (publish to the organisation gallery) can additionally be granted to other roles with `rbac.grants` in the configuration ([CONFIG.md](CONFIG.md#rbac)). It is the only grantable permission: the configuration is refused for anything else, so a copied snippet cannot hand out administration rights. `template.manage` (feature and unpublish anyone's template) stays admin-only.
+* `template.publish` (publish to the organisation gallery and the organisation scope of the content catalogue) and `catalogue.review` (approve catalogue items) can additionally be granted to other roles with `rbac.grants` in the configuration ([CONFIG.md](CONFIG.md#rbac)). They are the only grantable permissions: the configuration is refused for anything else, so a copied snippet cannot hand out administration rights. `template.manage` (feature and unpublish anyone's template, manage every organisation catalogue item) stays admin-only.
 * Route-level permission denials are audited as `access.denied`.
 * Admin safety rules: you cannot demote, disable or delete yourself, and the last enabled admin cannot be removed.
 
@@ -265,6 +266,7 @@ A presentation can be shared with individual colleagues (accounts on the same in
 * **Soft locks never block.** A lease is advisory, so a stuck or malicious lease cannot lock anyone out; conflicts are detected by revision, never by lease.
 * **Bounded.** Patches are limited like documents (2 MiB, 200 slides), heartbeats to 1 KiB, rooms to 50 members, and presence streams count towards `server.max_streams` and the WebSocket per-IP limit.
 * **Gallery.** Publishing needs `template.publish` and share access to the source (so a viewer cannot publish someone else's deck); denials are audited. Templates are snapshots of slides and settings only: results, participants, grants, folders, tags and the join code are never copied, and using a template creates a presentation through the normal create path. Images are referenced, and only `/media/<id>` images that exist can be published. Other people's templates cannot be unpublished (`404`) without `template.manage`. At most 500 templates.
+* **Content catalogue.** Every item has a scope (personal, unit or organisation) and the decisions live in pure functions (`internal/auth/catalogue.go`) with table tests: personal items belong to their owner; unit items are managed by unit admins of the unit or an ancestor and read by the unit's members and sub-units; organisation items are published with `template.publish` and managed with `template.manage`. Items a caller may not see answer `404`; seeing without managing answers `403` (audited). People who only use an item get its latest approved version, never drafts, and nothing once it is retired. Approvals need `catalogue.review` (or unit admin rights for unit items), only the latest version can change status (a stale version answers `409`), and every status change is audited, with self-approval marked. Administrators can restrict insertion and random draws to approved items. Saved content is cleaned like an import (no skip logic, hidden flags or provenance; images must exist), and search terms are matched against an index table with bound parameters. Statistics are aggregates over stored answers (no names, no individual answers), withheld below `privacy.min_group_size`, and follow retention: deleting a presentation or a user removes their usage records and personal items.
 
 ## Sessions, CSRF and headers
 
@@ -389,6 +391,7 @@ Audit events are written to `audit_log` (append-only for the application) and mi
 | Presentations | `presentation.create`, `.update` (with `mode: patch`, the revision and the number of changed, deleted and conflicting slides for merged saves), `.delete`, `.duplicate`, `.import`, `.present_from` |
 | Integrations | `embed.create` (expiry), `embed.revoke`, `present_from.fetch` (host, outcome, reason) |
 | Template gallery | `template.publish`, `template.unpublish`, `template.feature`, `template.unfeature`, `template.use` |
+| Content catalogue | `catalogue.create`, `catalogue.edit` (new content and version), `catalogue.update` (metadata; scope moves record the old scope), `catalogue.delete`, `catalogue.submit`, `catalogue.withdraw`, `catalogue.approve` and `catalogue.reject` (version, note, `own` when reviewing one's own item), `catalogue.retire`, `catalogue.insert`, `catalogue.draw` (session, number of questions, or failure), `catalogue.import`, `catalogue.export`, `catalogue.settings`; denials as `access.denied` |
 | Results | `results.export` (format), `results.erase` |
 | Analytics | `analytics.export` (format), `analytics.session_start` (explicit new session), `analytics.session_update` (label or cohort changed) |
 | Live | `live.start`, `live.stop`, `live.reset`, `live.reset_all`, `live.entry_status`, `live.question_status`, `live.question_delete`, `live.hide_word`, `live.show_word` |

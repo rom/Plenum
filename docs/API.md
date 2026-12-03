@@ -535,6 +535,7 @@ The *Permission* column refers to [RBAC](SECURITY.md#rbac). For per-presentation
 | `GET /api/v1/presentations/{id}/document[?format=json\|md]` | read | Download as YAML (default), JSON or Markdown (`format=md` or `markdown`, `text/markdown; charset=utf-8`). All three round-trip through import. |
 | `GET /api/v1/templates` | logged in | `[{id, presentation}]`: the built-in templates from `examples/presentations` |
 | `GET /api/v1/gallery`, `POST /api/v1/presentations/{id}/publish`, … | | Organisation templates: see [template gallery](#organisation-template-gallery) |
+| `GET /api/v1/catalogue`, `POST /api/v1/presentations/{id}/catalogue`, … | | Reusable questions, slides, quiz sets and templates: see [content catalogue](#content-catalogue) |
 | `POST /api/v1/convert/slides?language=&title=&include_content=1&qa=0&rating=0` | `presentation.create` | Body: a `.pptx` file (detected by its ZIP signature, ≤ 50 MiB) or a Markdown/plain-text outline. → `{source:[{title,bullets,notes,image}], presentation, images:{found,stored,skipped}}` (a draft; not saved). Speaker notes become slide notes. With `include_content=1`, each slide's main picture is validated, re-encoded and stored as your media (`media.upload`), then shown on the content slide; see [pictures from PowerPoint](#pictures-from-powerpoint). |
 | `POST /api/v1/convert/questions?format=&language=&title=` | `presentation.create` | Preview an import of a question file (≤ 10 MiB). `format`: `csv`, `kahoot`, `mentimeter` or `markdown`. Body: the raw file (CSV text or `.xlsx`). → `{presentation, errors:[{row,sheet,column,message}], warnings:[…], encoding}` (a draft; nothing is stored). Save it with `POST /presentations/import`. `422 unsupported` when the file cannot be read or yields no questions; see [question files](#question-files). |
 | `POST /api/v1/convert/transcript` | `presentation.create` | `{title, text, language}` → `{themes:[{term,count,example}], presentation}` (draft) |
@@ -674,6 +675,49 @@ GalleryTemplate:
 ```
 
 `theme`, `font`, `first_slide` and `types` are what the web app draws its preview card from.
+
+The gallery is a view over the [content catalogue](#content-catalogue): published templates are catalogue items of kind `template`, scope `org` and status `approved`, and the ids are the same in both APIs.
+
+### Content catalogue
+
+Reusable questions, slides, quiz sets and templates with scopes, versions and review (see [USAGE.md](USAGE.md#content-catalogue)). Every endpoint needs `presentation.create`; access to each item is then decided by its scope:
+
+* **See:** the people who manage it (below), reviewers while it is in review, and, once a version is approved and the item is not retired, everyone it is shared with (`org`: everyone signed in; `unit`: members of the unit or a sub-unit, and the unit's admins). Items you may not see answer `404`, exactly like unknown ids.
+* **Manage** (edit, submit, withdraw, retire, delete): `personal` the owner; `unit` unit admins of the unit or an ancestor, and global administrators; `org` people with `template.manage`, and people with `template.publish` for their own items. Otherwise `403 forbidden`, audited as `access.denied`.
+* **Publish to a scope** (create, import, move): `personal` anyone; `unit` unit admins of that unit and global administrators; `org` `template.publish`.
+* **Review** (approve, send back): `catalogue.review` (administrators by default, grantable with `rbac.grants`), and unit admins for the items of their units.
+
+| Method & path | Description |
+|---|---|
+| `GET /api/v1/catalogue` | Search. Query: `q` (≤ 200 characters; words match title, option texts, explanations, description, topic, objective and tags by prefix), `kind`, `slide_type`, `quiz_kind`, `language`, `topic`, `objective`, `difficulty` (1–5), `status`, `scope`, `unit`, `owner` (`me` or a user id), `tags` (comma separated, all must match), `featured=1`, `usable=1` (only approved items when the organisation requires it), `sort` (`relevance` default with `q`, otherwise `recent`; also `used`, `title`, `featured`), `limit` (1–50, default 20), `offset`. → `{items:[CatalogueItem], total, limit, offset, approved_only, kinds, statuses, scopes, slide_types, quiz_kinds, languages, categories, can:{publish_org, review, units:[Unit], settings}}` |
+| `GET /api/v1/catalogue/{cid}` | `{item, doc?, versions:[Version], unit_name?}`. `doc` (`{title, settings, slides}`) is the version the caller reads: the latest for managers and reviewers, otherwise the approved one. `versions` only for managers and reviewers. |
+| `GET /api/v1/catalogue/{cid}/versions/{v}` | `{version, doc}`; other than the approved version only for managers and reviewers (`404` otherwise). |
+| `PUT /api/v1/catalogue/{cid}` | Manage. `{title, description?, language?, category?, topic?, objective?, difficulty?, tags?, scope?, unit_id?, slides?, submit?}`. Changing `scope`/`unit_id` needs publish rights for the new scope. With `slides`, new content: it replaces a draft or review version in place, or adds a new draft version when the latest is approved or retired. → `CatalogueItem` |
+| `DELETE /api/v1/catalogue/{cid}` | Manage. `204`. Slides already inserted in presentations stay. |
+| `POST /api/v1/catalogue/{cid}/status` | `{action, version?, note?}`. `action`: `submit` (draft → review) and `withdraw` (review → draft) need manage rights; `approve` (review → approved) and `reject` (review → draft, `note` required, ≤ 500 characters) need review rights; `retire` (any → retired) needs either. Only the latest version moves (`version` defaults to it; another value answers `409 status`, as does a status that changed meanwhile). Every change is audited as `catalogue.<action>`; approvals and rejections record whether the reviewer is the owner or author (`own`). → `CatalogueItem` |
+| `GET /api/v1/catalogue/{cid}/stats[?index=]` | Aggregated statistics of slide `index` (default 0) over the presentations that used the item (newest 200): `{stats:{uses, responses, correct_share?, avg_time_ms?, discrimination?, upper_share?, lower_share?, options:[{id, label, count, share, correct?, upper}], flags, suppressed?, min_responses}, index, slides:[title]}`. `flags`: `small_sample` (< 30 answers), `too_easy` (> 90 % correct), `too_hard` (< 30 %), `ambiguous` (the top 27 % prefer a wrong option), `low_discrimination` (< 0.2). With fewer answers than `privacy.min_group_size` only counts are returned (`suppressed`). No individual answers or names. |
+| `POST /api/v1/catalogue/{cid}/use` | Template items: `201 Presentation`, a new presentation of yours from the usable version, with provenance on every slide. `409 not_template` for other kinds. |
+| `GET /api/v1/catalogue/export?ids=a,b[&format=json]` | 1–500 items you can see, as a `plenum-catalogue` file (YAML by default) with the version you read. Audited. |
+| `POST /api/v1/catalogue/import[?format=csv][&scope=][&unit=][&language=]` | Body (≤ 2 MiB): a catalogue file, a presentation document (one item per slide) or, with `format=csv`, a question CSV with the extra columns `tags`, `difficulty` (1–5 or easy/medium/hard in the five languages), `topic` and `objective`. Items are created as drafts in `scope` (default `personal`; publish rights needed, else `403`). ≤ 500 items. → `{created:[CatalogueItem], errors:[{row, message}], warnings}`. Audited. |
+| `POST /api/v1/presentations/{id}/catalogue` | Read access to the presentation. Save to the catalogue: `{kind, slide_ids, title?, description?, language?, category?, topic?, objective?, difficulty?, tags?, scope?, unit_id?, submit?}` → `201 CatalogueItem`; or `{item_id, slide_ids, submit?}` → `200`: new content for an item you manage. `question` takes one interactive slide, `slide` one slide, `quiz` 1–50 quiz slides, `template` the whole presentation. Skip logic, hidden flags and provenance are dropped. |
+| `POST /api/v1/presentations/{id}/catalogue/insert` | Write access. `{items:[{id, index?, slide_id?}]}` (1–50) → `{slides:[Slide]}`: the usable version's slides with new ids (or `slide_id`, to update a slide in place) and `source` set. The client inserts them and saves; the use is recorded for statistics. `403 not_approved` when the item has no usable version (retired, or a draft while insertion is restricted to approved items). |
+| `GET /api/v1/presentations/{id}/catalogue/updates` | Read access. `{updates:[{slide_id, item_id, title, index, version, approved_version}]}`: slides whose item has a newer approved version. |
+| `POST /api/v1/presentations/{id}/draw` | Write access. Draws the questions now (for the open session, if any) → `{draw, presentation}`. `400` when `settings.draw` is off or nothing matches. Draws also happen automatically when a session starts. |
+| `GET /api/v1/presentations/{id}/draws` | Read access. `{draws:[{id, run_id, items:[{item_id, version, index, slide_id, title}], created_at}]}`, oldest first (the newest 200 are kept). |
+| `GET`, `PUT /api/v1/admin/catalogue/settings` | `users.manage`. `{approved_only}`: only approved items can be inserted or drawn. Audited as `catalogue.settings`. |
+
+CatalogueItem:
+
+```json
+{ "id": "…", "kind": "question", "scope": "unit", "unit_id": "…", "owner_id": "…", "owner_name": "Ann",
+  "status": "draft", "version": 3, "approved_version": 2, "title": "Capital of Norway?", "description": "",
+  "slide_type": "quiz", "quiz_kind": "", "language": "en", "category": "", "topic": "Geography",
+  "objective": "Name the Nordic capitals", "difficulty": 2, "tags": ["geography"], "featured": false,
+  "uses": 14, "slides": 1, "created_at": 0, "updated_at": 0,
+  "mine": true, "can_manage": true, "can_review": false, "can_use": true, "visible_version": 3 }
+```
+
+Limits: 50 000 items in total, 2 000 personal items per person, 10 000 versions per item, 50 slides per quiz set, 64-character topics, 200-character objectives, 1 000-character descriptions; tags as for presentations.
 
 ### Content slide charts (`data_chart`)
 
@@ -1155,6 +1199,8 @@ Also `revision` (bumped by every save) and `collab` (per-part change stamps); se
 | `participant_access` | string | `open` (default, stored as empty) or `sso` (exam mode: participants sign in, see [USAGE.md](USAGE.md#exam-mode-participant-sign-in)) |
 | `access_domains` | []string | `sso` only: allowed e-mail domains, ≤ 20, lower-cased; cleared for `open` |
 | `access_groups` | []string | `sso` only: allowed IdP group claim values, ≤ 20 of ≤ 200 characters; cleared for `open` |
+| `draw` | `Draw` | optional random questions from the [catalogue](#content-catalogue) for every session: `{enabled, source?, tags?, difficulty?, quiz_only?, count}`. `source` is a quiz set item id (draw from its questions); without it, question items matching all `tags` (≤ 5) and `difficulty` (0 = any). `count` 1–50, default 5. Drawn slides get the ids `dr_<item>_<index>` |
+| `shuffle_questions` | bool | self-paced: each participant sees the questions in their own order (content slides stay in place). The web app ignores it when any slide has skip logic |
 
 `PublicSettings` (sent to participants) is the subset `theme, font, background, frame, layout, logo, primary_color, accent_color, pace, results_on_phones, qa_enabled, language, nicknames, reactions`, plus `teams` when team play is enabled.
 
@@ -1211,6 +1257,7 @@ Teams lock when the quiz starts: a quiz slide is open in a running session, or a
 | `branching` | self-paced types (all interactive types except quiz) | skip logic, see below |
 | `hidden` | any | `true` skips the slide when presenting (see [Hidden slides](#hidden-slides)) |
 | `timer` | interactive types except quiz | voting timer in seconds, 10–1800, or 0/absent for none; out of range → `400`; dropped on other types (see [Voting timers](#voting-timers)) |
+| `source` | any | catalogue provenance `{item, version, index?, draw?}`: set by the server when slides are inserted or drawn from the [content catalogue](#content-catalogue), kept on save; `item` a valid id, `version` 1–10000, `index` 0–199 |
 
 `PublicSlide` omits `notes` and `hidden`, and includes `correct` only after a quiz is revealed and `correct_value` (and a slider's `tolerance`) only after a number or slider slide is revealed. It includes `video` only when `video.on_phones` is true. It adds `round`.
 
@@ -1280,7 +1327,7 @@ Unknown options, statements or fields are rejected, so deleting them requires re
 | `quiz` (`number`) | `number` | as for `number` |
 | `quiz` (`match`) | `buckets` | `{"buckets":{"sweden":"<right id>"}}` (left option id → the id of a right-hand item from `PublicSlide.right`; each right-hand item at most once) |
 
-`grade` on an answer is set by the server only (an answer sent with a `grade` has it removed). Participants see their own grade in `GET …/me` after the reveal.
+`grade` and `elapsed_ms` (milliseconds from the start of a quiz question to the answer, used for catalogue statistics) are set by the server only (an answer sent with them has them removed). Participants see their own grade in `GET …/me` after the reveal.
 | `ranking` | `order` | `{"order":["c","a","b"]}` (1..n unique IDs, best first) |
 | `scale` | `scores` | `{"scores":{"s1":4,"s2":2}}` (at least one statement, values within the scale range) |
 | `word_cloud` | `words` | `{"words":["fika","focus"]}` (≤ `max_entries`, each ≤ `max_length`; normalised to lower case; duplicates dropped) |
