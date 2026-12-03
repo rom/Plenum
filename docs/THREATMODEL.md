@@ -94,6 +94,12 @@ flowchart LR
 | T: SMTP downgrade or credential sniffing | STARTTLS mandatory in `starttls` mode, certificate verification, implicit TLS available, no AUTH without TLS except on loopback; header fields checked for CR/LF | `security: none` to a remote relay without credentials sends mail in clear text; use it only for a local relay |
 | D: expensive endpoints (PPTX conversion, exports) | Require login plus `presentation.create`; size and decompression limits; per-IP API limit | A valid presenter can still create load |
 | E: presenter → admin | RBAC matrix; role changes only via `users.manage`; last-admin and self-demotion guards | – |
+| T: lost updates when two people edit at once | Revision compare-and-swap in the database; slide-level merge; conflicts on the same slide are shown to the user, never silently overwritten | Choosing "keep mine" deliberately replaces the colleague's version of that slide (undoable in the editor, and audited as an update) |
+| I: presence revealing who works on what | Presence only for people with read access (`404` otherwise); names and slide only; access re-checked every 20 s on open streams | Someone whose access was just revoked may see presence for up to 20 s |
+| D: soft locks used to block colleagues | Leases are advisory and expire after 20 s without heartbeats; saves never check them | – |
+| D: presence connections exhausting the server | 50 members per presentation, `server.max_streams`, WebSocket per-IP limit, heartbeat timeout | – |
+| E: publishing to the gallery without permission, or rbac config used to escalate | `template.publish` checked on the route plus share access to the source; only `template.publish` is grantable via `rbac.grants` (others refused at startup); denials audited | Anyone with `template.publish` can put content in front of the whole organisation; admins can unpublish, and publishing is audited |
+| I: data leaking through templates | Snapshots contain slides and settings only; results, participants, grants and the join code are never copied; tested | Slide text itself (e.g. names typed into a question) is published as written |
 
 ### OIDC (B3)
 
@@ -145,6 +151,8 @@ flowchart LR
 | AB10 | A formula in an open answer (`=HYPERLINK(...)`) | Neutralised in CSV and XLSX exports |
 | AB11 | A presenter shares a presentation with a hundred people to spam them with notifications | Notifications are opt-in per grant, can be switched off (`sharing.notify`), share attempts are rate-limited per user, and an access list holds at most 200 people |
 | AB12 | A leaver keeps access through a shared presentation | Disabling an account blocks sign-in and invalidates its e-mail links; deleting it removes its grants |
+| AB13 | A co-editor keeps the soft lock on a slide to stop others | Leases are hints only and expire 20 s after the last heartbeat; others can still edit and save |
+| AB14 | Spam or offensive templates in the organisation gallery | Only `template.publish` holders publish (admins by default); every publish is audited with the publisher; admins unpublish with one click; at most 500 templates |
 
 ## Review cadence
 

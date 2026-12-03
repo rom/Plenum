@@ -293,6 +293,18 @@ E-mails are plain text with a simple HTML alternative, in the user's language (E
 | `user_search` | string | `prefix` | How the share dialog finds colleagues. `prefix`: suggestions for e-mail addresses or names that start with what was typed (at least 3 characters, at most 8 suggestions). `exact`: only a complete e-mail address finds a colleague. See [SECURITY.md](SECURITY.md#sharing-presentations) for the enumeration trade-off. |
 | `notify` | bool | `true` | Offer to e-mail people when a presentation is shared with them (needs `mail`). The sharer can untick it per share. |
 
+## `rbac`
+
+| Key | Type | Default | Validation / notes |
+|---|---|---|---|
+| `grants` | map role → list | `{}` | Extra permissions per role on top of the built-in table ([SECURITY.md](SECURITY.md#rbac)). Only `template.publish` can be granted; roles must be `admin`, `presenter` or `analyst`. Anything else is a configuration error. |
+
+```yaml
+rbac:
+  grants:
+    presenter: [template.publish]   # presenters may publish to the organisation gallery
+```
+
 ---
 
 ## Complete production example

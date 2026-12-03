@@ -87,6 +87,13 @@ The invariants checked include: output is valid UTF-8, contains no invisible cha
 
 E-mail is tested without a network: `internal/mail/smtp_test.go` runs a fake SMTP server (with a self-signed certificate for STARTTLS and implicit TLS, authentication and failure cases), and the server tests inject the in-memory `mail.Memory` sender to read the links that were sent. `internal/server/accountmail_test.go` covers token reuse, expiry, replacement by a newer link, parallel use of one link, enumeration (identical answers for known and unknown addresses), rate limits and disabled states.
 
+### Collaborative editing and the gallery
+
+* `internal/collab/merge_test.go` pins the merge rules (`TestMerge_Logic…`: conflicts per reason, order merge, stamping, malformed patches) and `hub_test.go` presence: join, leave, heartbeat, member and lease expiry with an injected clock, room limits and the publish/subscribe semantics (`TestHub_Concurrency…` under `-race`).
+* `internal/server/collab_test.go` covers revisions and `409 stale`, patch merge and conflict, two editors racing saves (`TestPatchPresentation_ConcurrencyRacingEditors`, run with `-race`: no edit is lost), RBAC and CSRF (a viewer cannot patch, a user without access gets `404` on every presence route), presence over SSE and WebSocket, revoked access ending the stream, expiry with `bye`, and stream limits.
+* `internal/server/gallery_test.go` covers publish, list, filter and use (the copy has a new code and no answers, participants or Q&A), permissions including configured publishers, feature and unpublish, unexpected input (unknown category or language, missing images) and the template limit.
+* `web/tests/collab.test.ts` tests the client side: building patches, rebasing local edits and undo history onto remote changes, conflict pins, *keep mine* / *take theirs*, and the presence helpers.
+
 ### Fault injection
 
 `internal/server/faults_test.go` makes specific database operations fail mid-flight (SQLite triggers that `RAISE(FAIL)` on chosen tables, or dropped tables) and checks that every affected endpoint answers with a clean `5xx` envelope, never leaks SQL details, and that audit-log failures never block the user's action.

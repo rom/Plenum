@@ -4,6 +4,8 @@
 import { backoffDelay, retryAfterMs, type BackoffOptions } from './backoff';
 
 export class ApiError extends Error {
+  /** The decoded error response (e.g. the current document of a 409). */
+  data?: unknown;
   constructor(
     public status: number,
     public code: string,
@@ -67,6 +69,9 @@ export class Api {
   put<T>(path: string, body: unknown) {
     return this.request<T>(path, { method: 'PUT', body });
   }
+  patch<T>(path: string, body: unknown) {
+    return this.request<T>(path, { method: 'PATCH', body });
+  }
   del<T>(path: string) {
     return this.request<T>(path, { method: 'DELETE' });
   }
@@ -89,6 +94,7 @@ export async function parseResponse<T>(res: Response): Promise<T> {
     const err = (data as { error?: { code?: string; message?: string; field?: string } } | null)?.error;
     const e = new ApiError(res.status, err?.code ?? 'http_' + res.status, err?.message ?? res.statusText ?? 'error', err?.field);
     (e as ApiError & { retryAfter?: number | null }).retryAfter = retryAfterMs(res.headers.get('Retry-After'));
+    e.data = data;
     throw e;
   }
   return data as T;

@@ -216,6 +216,8 @@ async function main() {
 
       const media = await api(op, srv.url, 'POST', '/api/v1/media', null, PNG);
       const pres = await api(op, srv.url, 'POST', '/api/v1/presentations/import', deck(media.url));
+      // An organisation template, so the gallery tab has content.
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/publish`, { category: 'survey', description: 'Checked by the accessibility run' });
 
       await page.goto(srv.url + '/dashboard');
       await page.waitForSelector('.pcard');
@@ -228,6 +230,11 @@ async function main() {
         await page.click(`.create .tile:nth-child(${tile})`);
         await page.waitForSelector('dialog[open]');
         await check(page, name);
+        if (tile === 2) {
+          await page.getByRole('button', { name: /Organisation/ }).click();
+          await page.waitForSelector('dialog[open] .item');
+          await check(page, 'dashboard: organisation templates');
+        }
         await page.keyboard.press('Escape');
         await page.waitForSelector('dialog[open]', { state: 'detached' }).catch(() => {});
       }
@@ -242,6 +249,18 @@ async function main() {
           await check(page, `editor: ${label}`);
         }
       }
+
+      // A second editor (another tab) makes the presence list appear.
+      const other = await op.newPage();
+      await other.goto(srv.url + '/edit/' + pres.id);
+      await page.waitForSelector('details.presence', { timeout: 10000 });
+      await page.click('details.presence summary');
+      await check(page, 'editor: people in the presentation');
+      await other.close();
+      await page.getByRole('button', { name: 'Publish as template' }).click();
+      await page.waitForSelector('dialog[open]');
+      await check(page, 'editor: publish as template dialog');
+      await page.keyboard.press('Escape');
 
       await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'start' });
       await page.goto(srv.url + '/present/' + pres.id);

@@ -15,6 +15,7 @@
   import Modal from '../components/Modal.svelte';
   import Icon from '../components/Icon.svelte';
   import ShareDialog from '../components/ShareDialog.svelte';
+  import TemplatePicker from '../components/TemplatePicker.svelte';
   import { personLabel, shareAllows } from '../lib/sharing';
 
   let list = $state<PresentationSummary[] | null>(null);
@@ -497,6 +498,7 @@
 {#if shareTarget}<ShareDialog bind:open={shareOpen} presentationId={shareTarget.id} title={shareTarget.title} />{/if}
 
 <Modal bind:open={showTemplates} title={t('dash.fromTemplate')} wide>
+  <TemplatePicker>
   <label class="search tsearch"><Icon name="search" size={18} /><span class="sr-only">{t('dash.searchTemplates')}</span><input type="search" bind:value={tplQuery} placeholder={t('dash.searchTemplates')} /></label>
   <ul class="templates" aria-live="polite">
     {#each shownTemplates as tp (tp.id)}
@@ -513,6 +515,7 @@
       {#if templates.length}<li class="muted">{t('dash.noTemplates')}</li>{/if}
     {/each}
   </ul>
+  </TemplatePicker>
 </Modal>
 
 <Modal bind:open={showImport} title={t('dash.import')} wide>
