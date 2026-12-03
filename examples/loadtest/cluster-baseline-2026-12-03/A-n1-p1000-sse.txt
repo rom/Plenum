@@ -1,0 +1,30 @@
+
+Results (342204, shards 0/1, sse, join same, vote random)
+  joined            1000 / 1000
+  join latency      n=1000 p50=1ms p95=2ms p99=6.5ms max=14.8ms
+  vote POST         n=5000 p50=700µs p95=1.8ms p99=7.4ms max=16.5ms
+  vote round trip   n=5000 p50=133.6ms p95=246.8ms p99=256.7ms max=267ms
+  slide propagation n=15000 p50=153.4ms p95=241.9ms p99=244ms max=244ms
+  votes             5000 sent, 5000 accepted, 0 never seen in the stream
+  frames received   145929 (973/s), 0 stale, 0 reconnects
+  errors            none
+  tally             0 lost, 0 extra (results API vs accepted answers)
+  node http://127.0.0.1:18080
+    participants 1000, streams peak 1000, frames 145929, reconnects 0, errors none
+    propagation n=15000 p50=153.4ms p95=241.9ms p99=244ms max=244ms
+    vote rtt    n=5000 p50=133.6ms p95=246.8ms p99=256.7ms max=267ms
+    server peak  goroutines=2020 live_active_sessions=1 live_participants=1000 live_sessions=1 live_subscribers=1000 ratelimit_shared_up=1 streams_open=1000
+    server delta  http_requests_total=7051 live_broadcasts_total=200 live_responses_total=5000 live_writes_total=6000 ratelimit_shared_requests_total=14022
+  generator vm: 4 CPUs, 6.6 CPU s, max RSS 74 MiB, peak fds 1018 (limit 20000)
+  criteria
+    PASS joined                                 1000/1000 (limit >= 100.0%)
+    PASS p95 slide propagation                  241.9ms (limit < 1s)
+    PASS p99 vote round trip                    256.7ms (limit < 2s)
+    PASS error rate                             0.0000% (0/7000) (limit < 0.100%)
+    PASS answers missing from the stream        0 (limit 0)
+    PASS lost votes (results API vs accepted)   0 lost, 0 extra (limit 0 lost)
+  verdict: PASS
+  database          5000 answers stored, 5000 accepted: 0 lost, 0 extra
+  gen-12527    cpu     6.5 s over   156 s (avg 0.04 cores, busiest 2 s 0.22 cores), peak RSS     75 MiB
+  host         cpu   150.8 s over   156 s (avg 0.97 cores, busiest 2 s 1.42 cores) (all processes)
+  node-0       cpu     6.6 s over   156 s (avg 0.04 cores, busiest 2 s 0.23 cores), peak RSS     84 MiB

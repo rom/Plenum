@@ -56,6 +56,9 @@ type counters struct {
 	// VoteRTTMissing counts accepted votes whose frame never reached the
 	// voter's stream (older than 5 s when the run ended).
 	VoteRTTMissing int64 `json:"vote_rtt_missing"`
+	// PropagationEarly counts slide changes that reached the stream before
+	// the presenter's control request returned (recorded as 0).
+	PropagationEarly int64 `json:"propagation_early"`
 }
 
 func (c *counters) merge(o *counters) {
@@ -69,6 +72,7 @@ func (c *counters) merge(o *counters) {
 	c.VotesSent += o.VotesSent
 	c.VotesAccepted += o.VotesAccepted
 	c.VoteRTTMissing += o.VoteRTTMissing
+	c.PropagationEarly += o.PropagationEarly
 }
 
 // nodeServer is what a node's /metrics said.
@@ -377,7 +381,7 @@ func printReport(w io.Writer, s *summary) {
 	fmt.Fprintf(w, "  join latency      %s\n", &s.Latency.Join)
 	fmt.Fprintf(w, "  vote POST         %s\n", &s.Latency.VotePost)
 	fmt.Fprintf(w, "  vote round trip   %s\n", &s.Latency.VoteRTT)
-	fmt.Fprintf(w, "  slide propagation %s\n", &s.Latency.Propagation)
+	fmt.Fprintf(w, "  slide propagation %s (%d before the control response)\n", &s.Latency.Propagation, s.Counters.PropagationEarly)
 	fmt.Fprintf(w, "  votes             %d sent, %d accepted, %d never seen in the stream\n", s.Counters.VotesSent, s.Counters.VotesAccepted, s.Counters.VoteRTTMissing)
 	el := s.Seconds
 	if el <= 0 {
@@ -496,7 +500,7 @@ type liveNode struct {
 	lat                                      latencies
 	errs                                     errCounter
 	participants, joined, requests           atomic.Int64
-	frames, stale, reconnects                atomic.Int64
+	frames, stale, reconnects, early         atomic.Int64
 	streams, streamsPeak                     atomic.Int64
 	votesSent, votesAccepted, voteRTTMissing atomic.Int64
 }
@@ -515,5 +519,5 @@ func (n *liveNode) counters() counters {
 	return counters{Participants: n.participants.Load(), Joined: n.joined.Load(), Requests: n.requests.Load(),
 		Frames: n.frames.Load(), FramesStale: n.stale.Load(), Reconnects: n.reconnects.Load(),
 		StreamsPeak: n.streamsPeak.Load(), VotesSent: n.votesSent.Load(), VotesAccepted: n.votesAccepted.Load(),
-		VoteRTTMissing: n.voteRTTMissing.Load()}
+		VoteRTTMissing: n.voteRTTMissing.Load(), PropagationEarly: n.early.Load()}
 }

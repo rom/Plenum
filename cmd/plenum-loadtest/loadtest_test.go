@@ -556,6 +556,42 @@ func TestParticipant_VoteRoundTripBookkeeping(t *testing.T) {
 	}
 }
 
+// Regression: slides wrap around, so a frame that beat the presenter's
+// control response used to be measured against the previous visit of the
+// same slide (one full cycle, ~41 s in a 15 000-participant run).
+func TestMarks_FrameBeforeControlResponse(t *testing.T) {
+	m := &marks{at: map[string]time.Time{}}
+	t0 := time.Now()
+	m.set("s1", t0)
+	if d, ok := m.propagation("s1", t0.Add(80*time.Millisecond)); !ok || d != 80*time.Millisecond {
+		t.Fatal(d, ok)
+	}
+	if _, ok := m.propagation("s9", t0); ok {
+		t.Fatal("unknown slide measured")
+	}
+	if _, ok := m.propagation("s1", t0.Add(-time.Second)); ok {
+		t.Fatal("frame before the mark measured")
+	}
+	// Next cycle: the control for s1 is in flight when its frame arrives.
+	t1 := t0.Add(40 * time.Second)
+	m.begin(t1)
+	if d, ok := m.propagation("s1", t1.Add(5*time.Millisecond)); !ok || d != 0 {
+		t.Fatalf("early frame: %v %v", d, ok)
+	}
+	if d, ok := m.propagation("s2", t1.Add(5*time.Millisecond)); !ok || d != 0 {
+		t.Fatalf("early frame of a new slide: %v %v", d, ok)
+	}
+	m.set("s1", t1.Add(10*time.Millisecond))
+	if d, ok := m.propagation("s1", t1.Add(30*time.Millisecond)); !ok || d != 20*time.Millisecond {
+		t.Fatal(d, ok)
+	}
+	m.begin(t1.Add(time.Second))
+	m.set("", time.Time{}) // failed control: nothing in flight any more
+	if _, ok := m.propagation("s3", t1.Add(2*time.Second)); ok {
+		t.Fatal("failed control left a request in flight")
+	}
+}
+
 func TestAnswer_AllTypes(t *testing.T) {
 	r := rand.New(rand.NewPCG(3, 4))
 	opts := []option{{ID: "a"}, {ID: "b"}}

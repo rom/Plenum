@@ -1,0 +1,32 @@
+
+Results (229296, shards 0/2 1/2, sse, join same, vote random)
+  joined            10000 / 10000
+  join latency      n=10000 p50=1ms p95=54.8ms p99=91.7ms max=152.9ms
+  vote POST         n=49860 p50=7.4ms p95=114ms p99=162.8ms max=240ms
+  vote round trip   n=49860 p50=183.4ms p95=319.2ms p99=374ms max=473.5ms
+  slide propagation n=75000 p50=228ms p95=313ms p99=366.7ms max=370.3ms
+  votes             50000 sent, 49860 accepted, 0 never seen in the stream
+  frames received   2155816 (11967/s), 0 stale, 0 reconnects
+  errors            vote_409=140
+  tally             0 lost, 0 extra (results API vs accepted answers)
+  node http://127.0.0.1:18080
+    participants 10000, streams peak 10000, frames 2155816, reconnects 0, errors vote_409=140
+    propagation n=75000 p50=228ms p95=313ms p99=366.7ms max=370.3ms
+    vote rtt    n=49860 p50=183.4ms p95=319.2ms p99=374ms max=473.5ms
+    server peak  goroutines=20764 live_active_sessions=1 live_participants=10000 live_sessions=1 live_subscribers=10000 live_write_queue_depth=293 ratelimit_shared_up=1 streams_open=10000
+    server delta  http_requests_total=70057 live_broadcasts_total=339 live_responses_total=49860 live_writes_total=59860 ratelimit_shared_requests_total=140021
+  generator vm: 4 CPUs, 32.6 CPU s, max RSS 350 MiB, peak fds 5423 (limit 20000)
+  generator vm: 4 CPUs, 32.5 CPU s, max RSS 342 MiB, peak fds 5341 (limit 20000)
+  criteria
+    PASS joined                                 10000/10000 (limit >= 100.0%)
+    PASS p95 slide propagation                  313ms (limit < 1s)
+    PASS p99 vote round trip                    374ms (limit < 2s)
+    PASS error rate                             0.0000% (0/70000) (limit < 0.100%)
+    PASS answers missing from the stream        0 (limit 0)
+    PASS lost votes (results API vs accepted)   0 lost, 0 extra (limit 0 lost)
+  verdict: PASS
+  database          49860 answers stored, 49860 accepted: 0 lost, 0 extra
+  gen-15734    cpu    32.5 s over   185 s (avg 0.18 cores, busiest 2 s 0.74 cores), peak RSS    351 MiB
+  gen-15735    cpu    32.3 s over   181 s (avg 0.18 cores, busiest 2 s 0.76 cores), peak RSS    343 MiB
+  host         cpu   279.1 s over   185 s (avg 1.51 cores, busiest 2 s 3.52 cores) (all processes)
+  node-0       cpu    56.7 s over   185 s (avg 0.31 cores, busiest 2 s 1.27 cores), peak RSS    638 MiB

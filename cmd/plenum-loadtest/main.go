@@ -126,15 +126,28 @@ func sleepCtx(ctx context.Context, d time.Duration) bool {
 }
 
 // marks records when the presenter's slide changes completed, keyed by the
-// new slide id (generator clock).
+// new slide id (generator clock), and when the control request in flight
+// started.
 type marks struct {
-	mu sync.Mutex
-	at map[string]time.Time
+	mu       sync.Mutex
+	at       map[string]time.Time
+	inflight time.Time // start of the control request in flight, or zero
 }
 
+// begin is called before a control request.
+func (m *marks) begin(t time.Time) {
+	m.mu.Lock()
+	m.inflight = t
+	m.mu.Unlock()
+}
+
+// set records a completed slide change (and ends the request in flight).
 func (m *marks) set(id string, t time.Time) {
 	m.mu.Lock()
-	m.at[id] = t
+	if id != "" {
+		m.at[id] = t
+	}
+	m.inflight = time.Time{}
 	m.mu.Unlock()
 }
 
@@ -143,6 +156,23 @@ func (m *marks) get(id string) (time.Time, bool) {
 	defer m.mu.Unlock()
 	t, ok := m.at[id]
 	return t, ok
+}
+
+// propagation returns the delay of a frame that shows slide id at now, and
+// whether it can be attributed to a slide change. A frame can beat the
+// control response; it then belongs to the request in flight, not to the
+// previous visit of the same slide (slides wrap around), and counts as 0.
+func (m *marks) propagation(id string, now time.Time) (time.Duration, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	t, ok := m.at[id]
+	if !m.inflight.IsZero() && now.After(m.inflight) && (!ok || t.Before(m.inflight)) {
+		return 0, true
+	}
+	if !ok || now.Before(t) {
+		return 0, false
+	}
+	return now.Sub(t), true
 }
 
 // runner holds what all participants of this process share.
@@ -349,8 +379,11 @@ func (p *participant) handle(data []byte) {
 		if f.Slide.ID != p.lastSlide {
 			// A live slide change (not the first frame of a connection).
 			if !first && p.lastSlide != "" {
-				if t, ok := p.r.marks.get(f.Slide.ID); ok && now.After(t) && now.Sub(t) < p.r.c.advance+p.r.c.duration {
-					p.node.lat.Propagation.add(now.Sub(t))
+				if d, ok := p.r.marks.propagation(f.Slide.ID, now); ok {
+					if d == 0 {
+						p.node.early.Add(1)
+					}
+					p.node.lat.Propagation.add(d)
 				}
 			}
 			p.lastSlide = f.Slide.ID
@@ -547,12 +580,14 @@ func (pr *presenter) run(ctx context.Context) {
 		if !sleepCtx(ctx, advanceJitter(pr.c.advance, rng)) {
 			return
 		}
+		pr.marks.begin(time.Now())
 		id, err := pr.control(ctx, map[string]string{"action": "next"})
 		if err != nil && ctx.Err() == nil {
 			// Last slide: wrap around to keep the load going.
 			id, err = pr.control(ctx, map[string]any{"action": "goto", "index": 0})
 		}
 		if err != nil {
+			pr.marks.set("", time.Time{})
 			if ctx.Err() == nil {
 				pr.errs.add("presenter_control")
 			}
@@ -560,9 +595,7 @@ func (pr *presenter) run(ctx context.Context) {
 		}
 		// Measured from the completed control request: the change is
 		// applied then, and only the generator's clock is used.
-		if id != "" {
-			pr.marks.set(id, time.Now())
-		}
+		pr.marks.set(id, time.Now())
 	}
 }
 
