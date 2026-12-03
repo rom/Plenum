@@ -73,6 +73,8 @@ type Server struct {
 	handler    http.Handler
 	csp        string
 	now        func() time.Time
+	wsConns    connCounter
+	remote     *auth.Signer
 }
 
 // New builds a server.
@@ -82,6 +84,7 @@ func New(d Deps) *Server {
 		cfg: cfg, store: d.Store, live: d.Live, log: d.Log,
 		partSigner: auth.NewSigner(d.Secret, "participant"),
 		oidcSigner: auth.NewSigner(d.Secret, "oidc-state"),
+		remote:     auth.NewSigner(d.Secret, "remote"),
 		metrics:    metrics.New(), web: d.Web, templates: d.Templates, version: d.Version,
 		started: time.Now(), now: time.Now,
 	}

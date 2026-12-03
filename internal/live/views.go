@@ -221,6 +221,7 @@ func (s *Session) presenterFrame() *PresenterFrame {
 		Respondents: map[string]int{}, Questions: s.sortedQuestions(false),
 	}
 	f.State.Rounds, f.State.HiddenWords = nil, nil
+	f.State.RemoteKey = ""
 	for i := range s.pres.Slides {
 		sl := &s.pres.Slides[i]
 		if d, ok := s.slides[sl.ID]; ok && d.round == s.state.Rounds[sl.ID] {

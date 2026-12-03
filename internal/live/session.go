@@ -24,6 +24,9 @@ type State struct {
 	QuizSlide      string              `json:"quiz_slide,omitempty"`
 	QuizStart      int64               `json:"quiz_start,omitempty"`
 	StartedAt      int64               `json:"started_at,omitempty"`
+	// RemoteKey is the secret generation of phone remote links; rotating
+	// it revokes every link issued before. Never sent to clients.
+	RemoteKey string `json:"remote_key,omitempty"`
 }
 
 func (st *State) normalize(slides int) {

@@ -294,6 +294,7 @@ func (s *Server) handleInfo(w http.ResponseWriter, r *http.Request) {
 		"local_login": s.cfg.Auth.LocalEnabled, "oidc": oidcName, "version": s.version,
 		"themes": theme.Names(), "fonts": model.Fonts, "frames": model.Frames, "layouts": model.Layouts,
 		"languages": model.Langs, "slide_types": model.SlideTypes, "data_region": s.cfg.Privacy.DataRegion,
+		"realtime": s.realtimeInfo(),
 	})
 }
 

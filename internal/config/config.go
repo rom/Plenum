@@ -54,6 +54,20 @@ type Server struct {
 	TLS             TLS           `yaml:"tls"`
 	HSTS            bool          `yaml:"hsts"`
 	MaxStreams      int           `yaml:"max_streams"`
+	WebSocket       WebSocket     `yaml:"websocket"`
+}
+
+// WebSocket configures the optional WebSocket realtime transport. It
+// carries the same snapshot frames as Server-Sent Events for networks whose
+// proxies buffer or cut SSE.
+type WebSocket struct {
+	Enabled bool `yaml:"enabled"`
+	// Prefer makes clients try WebSocket before SSE.
+	Prefer bool `yaml:"prefer"`
+	// MaxPerIP bounds concurrent WebSocket connections from one client
+	// address (schools often share one public address: keep it generous).
+	MaxPerIP     int           `yaml:"max_per_ip"`
+	PingInterval time.Duration `yaml:"ping_interval"`
 }
 
 // TLS configures optional built-in TLS termination.
@@ -85,6 +99,8 @@ type Auth struct {
 	OIDC              OIDC           `yaml:"oidc"`
 	SecretKey         string         `yaml:"secret_key"`
 	SecretKeyFile     string         `yaml:"secret_key_file"`
+	// RemoteTTL is the lifetime of phone remote-control links.
+	RemoteTTL time.Duration `yaml:"remote_ttl"`
 }
 
 // BootstrapAdmin creates the first administrator when the user table is empty.
@@ -218,6 +234,7 @@ func Default() *Config {
 			MaxBodyBytes:    64 << 10,
 			FrameAncestors:  []string{"'self'"},
 			MaxStreams:      20000,
+			WebSocket:       WebSocket{Enabled: true, MaxPerIP: 2000, PingInterval: 25 * time.Second},
 		},
 		Database: Database{
 			Driver:          "sqlite",
@@ -232,6 +249,7 @@ func Default() *Config {
 			LocalEnabled:      true,
 			PasswordMinLength: 12,
 			MFAIssuer:         "Plenum",
+			RemoteTTL:         12 * time.Hour,
 			OIDC: OIDC{
 				Name:        "Single sign-on",
 				Scopes:      []string{"openid", "email", "profile"},
@@ -410,6 +428,15 @@ func (c *Config) finalize() error {
 	}
 	if c.Server.MaxStreams < 1 {
 		add("server.max_streams: must be positive")
+	}
+	if c.Server.WebSocket.MaxPerIP < 1 {
+		add("server.websocket.max_per_ip: must be positive")
+	}
+	if d := c.Server.WebSocket.PingInterval; d < time.Second || d > 5*time.Minute {
+		add("server.websocket.ping_interval: must be between 1s and 5m")
+	}
+	if d := c.Auth.RemoteTTL; d < 5*time.Minute || d > 7*24*time.Hour {
+		add("auth.remote_ttl: must be between 5m and 168h")
 	}
 	positive := map[string]time.Duration{
 		"server.read_timeout":        c.Server.ReadTimeout,
