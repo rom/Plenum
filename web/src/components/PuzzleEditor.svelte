@@ -1,10 +1,11 @@
 <script lang="ts">
   import type { BingoMode, BingoWin, Slide } from '../lib/types';
   import { localID, parseNumber } from '../lib/slides';
-  import { BINGO_SIZES, bingoCells, MAX_BINGO_RUNES, MAX_BINGO_TERMS, MAX_CROSSWORD_WORDS, puzzleLetters } from '../lib/puzzles';
+  import { BINGO_SIZES, bingoCells, MAX_BINGO_RUNES, MAX_BINGO_TERMS, MAX_CROSSWORD_WORDS, MAX_SEARCH_WORDS, MAX_WORD_GRID, MIN_WORD_GRID, puzzleLetters } from '../lib/puzzles';
   import { t } from '../state/i18n.svelte';
   import Icon from './Icon.svelte';
   import CrosswordBoard from './CrosswordBoard.svelte';
+  import WordGridBoard from './WordGridBoard.svelte';
 
   // Settings of the puzzle types: a crossword's clues and answers (with a
   // preview of the grid the server laid out), a bingo's terms, card and
@@ -44,7 +45,7 @@
   let termText = $state((slide.options ?? []).map((o) => o.label).join('\n'));
   function setTerms(text: string) {
     termText = text;
-    const lines = text.split('\n').map((l) => l.trim()).filter((l) => l).slice(0, MAX_BINGO_TERMS);
+    const lines = text.split('\n').map((l) => l.trim()).filter((l) => l).slice(0, slide.type === 'word_search' ? MAX_SEARCH_WORDS : MAX_BINGO_TERMS);
     const old = slide.options ?? [];
     slide.options = lines.map((label, i) => ({ id: old[i]?.id ?? localID('o'), label: label.slice(0, MAX_BINGO_RUNES) }));
     changed();
@@ -60,6 +61,18 @@
     if (n % 2 === 0) slide.free_center = false;
     changed();
   }
+  // ---------- word search ----------
+  const wordGridFresh = $derived.by(() => {
+    const g = slide.word_grid;
+    const opts = slide.options ?? [];
+    if (!g || g.size !== (slide.grid_size ?? 10) || (g.words ?? []).length !== opts.length) return false;
+    return opts.every((o) => (g.words ?? []).some((w) => w.id === o.id));
+  });
+  const setGrid = (e: Event) => {
+    const v = parseNumber(val(e));
+    slide.grid_size = v === undefined ? undefined : Math.round(v);
+    changed();
+  };
   const share = (e: Event) => {
     const v = parseNumber(val(e));
     slide.solve_share = v === undefined ? 0 : Math.round(v);
@@ -95,6 +108,37 @@
       <div class="board"><CrosswordBoard grid={slide.crossword} label={t('crossword.gridLabel', { across: slide.crossword.width, down: slide.crossword.height })} /></div>
     {:else}
       <p class="hint">{t('crossword.previewPending')}</p>
+    {/if}
+  </div>
+{:else if slide.type === 'word_search'}
+  <label class="field"><span>{t('wordSearch.pool')}</span>
+    <select value={slide.pool_from ?? ''} onchange={(e) => { slide.pool_from = val(e) || undefined; changed(); }} aria-describedby="wpool-{slide.id}">
+      <option value="">{t('wordSearch.poolOwn')}</option>
+      {#each pools as p (p.id)}<option value={p.id}>{t('bingo.poolFrom', { title: p.title || t('type.' + p.type) })}</option>{/each}
+    </select>
+    <small class="hint" id="wpool-{slide.id}">{pools.length ? t('wordSearch.poolHint') : t('bingo.poolNone')}</small>
+  </label>
+  <label class="field"><span>{slide.pool_from ? t('wordSearch.wordsExtra') : t('wordSearch.words')}</span>
+    <textarea rows="7" value={termText} oninput={(e) => setTerms(val(e))} aria-describedby="words-{slide.id}"></textarea>
+    <small class="hint" id="words-{slide.id}">{t('wordSearch.wordsHint', { count: termCount, max: MAX_SEARCH_WORDS })}</small>
+  </label>
+  <div class="grid2">
+    <label class="field"><span>{t('wordSearch.gridSize')}</span>
+      <input type="number" min={MIN_WORD_GRID} max={MAX_WORD_GRID} value={slide.grid_size ?? 10} oninput={setGrid} aria-describedby="gs-{slide.id}" />
+      <small class="hint" id="gs-{slide.id}">{t('wordSearch.gridSizeHint', { min: MIN_WORD_GRID, max: MAX_WORD_GRID })}</small>
+    </label>
+    <label class="field"><span>{t('puzzle.solveShare')}</span>
+      <input type="number" min="0" max="100" value={slide.solve_share ?? 0} oninput={share} aria-describedby="wshare-{slide.id}" />
+      <small class="hint" id="wshare-{slide.id}">{t('wordSearch.solveShareHint')}</small>
+    </label>
+  </div>
+  <label class="check"><input type="checkbox" checked={!!slide.backwards} onchange={(e) => { slide.backwards = (e.currentTarget as HTMLInputElement).checked; changed(); }} />{t('wordSearch.backwards')}</label>
+  <div class="preview">
+    <span class="label">{t('crossword.preview')}</span>
+    {#if slide.word_grid && wordGridFresh}
+      <div class="board"><WordGridBoard grid={slide.word_grid} places={slide.word_grid.words} label={t('wordSearch.gridLabel', { size: slide.word_grid.size })} /></div>
+    {:else}
+      <p class="hint">{slide.pool_from && !(slide.options ?? []).length ? t('wordSearch.previewPool') : t('crossword.previewPending')}</p>
     {/if}
   </div>
 {:else if slide.type === 'bingo'}

@@ -18,7 +18,7 @@
   }
 </script>
 
-{#if slide.type === 'crossword'}
+{#if slide.type === 'crossword' || slide.type === 'word_search'}
   <button class="btn" class:on={!!result?.revealed} aria-pressed={!!result?.revealed} onclick={() => act('puzzle_reveal', { status: result?.revealed ? 'off' : 'on' })}>
     <Icon name={result?.revealed ? 'eye-off' : 'sparkles'} />{result?.revealed ? t('puzzle.hideSolution') : t('puzzle.reveal')}
   </button>

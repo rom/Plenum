@@ -253,6 +253,7 @@ function deck(image, video) {
       // Puzzle types.
       { type: 'crossword', title: 'Nordic capitals', options: [{ label: 'Capital of Norway', match: 'Oslo' }, { label: 'Capital of Sweden', match: 'Stockholm' }, { label: 'Capital of Finland', match: 'Helsinki' }] },
       { type: 'bingo', title: 'Meeting bingo', card_size: 3, options: opt('Synergy', 'Agile', 'Pivot', 'Scale', 'Cloud', 'Lean', 'Disrupt', 'Growth', 'Impact') },
+      { type: 'word_search', title: 'Find the fruit', grid_size: 8, options: opt('Apple', 'Pear', 'Plum', 'Kiwi', 'Lime') },
       { type: 'quiz', title: 'Capital of Denmark?', options: opt('Aarhus', 'Copenhagen'), correct: ['o1'], confidence: true },
       { type: 'leaderboard', title: '' },
       { type: 'qa', title: 'Questions' },
@@ -752,6 +753,20 @@ async function main() {
             await phone.locator('main .cw input').nth(1).fill('stokholm');
             await phone.locator('main .cw input').nth(1).press('Enter');
           },
+          word_search: async () => {
+            // Keyboard: mark the first letter, move, try a line, then the typed alternative.
+            const cell = phone.locator('main .ws [role=gridcell]').first();
+            await cell.focus();
+            await phone.keyboard.press('Enter');
+            await phone.keyboard.press('ArrowRight');
+            await check(phone, 'participant: word_search with a first letter marked');
+            await phone.keyboard.press('Enter');
+            await phone.locator('main .ws details summary').click();
+            await phone.locator('main .ws details input').first().fill('kiwi');
+            await phone.locator('main .ws details input[type=number]').first().fill('1');
+            await phone.locator('main .ws details input[type=number]').last().fill('1');
+            await phone.locator('main .ws details button[type=submit]').click();
+          },
           bingo: async () => {
             await phone.locator('main .card button.sq').first().click();
             await phone.locator('main .card button.sq').nth(1).focus();
@@ -865,6 +880,13 @@ async function main() {
           await phone.waitForTimeout(1200);
           await check(phone, 'participant: crossword revealed');
           await check(screen, 'screen: crossword revealed');
+        } else if (s.type === 'word_search') {
+          await check(screen, 'screen: word_search');
+          await check(page, 'presenter: word_search');
+          await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'puzzle_reveal', status: 'on' });
+          await phone.waitForTimeout(1200);
+          await check(phone, 'participant: word_search revealed');
+          await check(screen, 'screen: word_search revealed');
         } else if (s.type === 'bingo') {
           await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'bingo_call' });
           await phone.waitForTimeout(1200);

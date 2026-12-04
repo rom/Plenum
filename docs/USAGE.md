@@ -575,6 +575,7 @@ Accessibility: every design is a progress bar for screen readers with its value 
 | **Fill in the blanks** | Completes a sentence: one labelled text box per blank, inline in the sentence | One word cloud per blank (horizontal, mixed or vertical words), with an accessible table each | `cloze`: the sentence, with `___` (three or more underscores) for each of 1–10 blanks; `max_length` per blank 1–100 (default 40) |
 | **Categorise** | Puts each item into one of the groups (a radio group per item: works with arrow keys, screen readers and touch) | A table: for each item, the share of people who put it in each group | 2–6 groups (`categories`), 2–20 items (`options`) |
 | **Crossword** | Types an answer per numbered clue (a small grid shows their letters when it fits); solved clues get a tick | A grid that fills in as words are solved, solved counts per clue and the fastest solvers | 2–30 clues with answers of 2–20 letters, typo tolerance, share of players needed to show a word (see [Puzzles](#puzzles)) |
+| **Word search** | Drags (or taps, or uses the arrow keys) from the first to the last letter of a word; found words are struck through | The grid with each word marked once found (by the first player or a share), counts per word and the players who found them all | 1–20 words, grid 6–16 letters, backwards words, words typed in or taken from an earlier word cloud or open text slide (see [Puzzles](#puzzles)) |
 | **Bingo** | Taps squares on their own shuffled card and presses *Bingo!* | All terms with how many marked each (heat), the called terms and the winners in order | Classic (the presenter calls terms) or buzzword, 3 × 3 to 5 × 5, free centre, line or full card, terms typed in or taken from an earlier word cloud or open text slide (see [Puzzles](#puzzles)) |
 | **Quiz** | Answers against a timer: picks an option, says true or false, types the answer, puts items in order, guesses a number, matches pairs, sorts items into groups, places a pin on an image or writes a graded answer (see [Quiz](#quiz)) | Countdown, then the correct answer, the distribution and the explanation | 5–300 s (graded: up to 900 s), points, `quiz_kind`, `explanation` |
 | **Leaderboard** | – | Top 10 by quiz score | – |
@@ -702,6 +703,16 @@ Write each **clue** with its **answer**. Answers are letters only, in any alphab
 On the phone each clue has its own answer box, across clues first, then down. Answers are checked by the server (they never reach the phones before the reveal): capital letters, spaces and hyphens do not matter, and with **Accept small typos and missing accents** *Kopenhamn* or *Kobenhavn* also counts for *København*. A solved clue gets a tick and is locked; a wrong one says *Not right yet*. When the grid is at most 15 × 15 it is shown above the clues with the participant's own letters.
 
 The big screen starts with an empty grid. A word appears as soon as one player solves it, or when the share set under **Show a word on the big screen when solved by (%)** has (50 waits for half of the players). Next to the grid every clue shows how many solved it, and below are the players who finished first. **Reveal solution** in the presenter console shows the whole grid on the big screen and the phones and stops answers; **Hide solution** takes it back.
+
+#### Word search
+
+*Useful for:* vocabulary, a warm-up, a quiet task while people arrive.
+
+List the **words**, one per line (1–20; letters only, spaces and hyphens are left out). The server builds a square grid of **6–16 letters per side** (10 by default, or the longest word) when the slide is saved: words run across, down and diagonally, and with **Words may also run backwards** also the other way. Each word is placed so it can be read only once, and the other squares are filled with letters of the presentation's language (å, ä, ö in Swedish and Finnish, æ, ø, å in Norwegian and Danish). The same words always give the same grid; if they do not fit, the editor says which word and suggests a larger grid or fewer words. The words can also come from an **earlier word cloud or open text slide**: the most common one-word answers that fit the grid (at most 12) are frozen into a grid when the slide is first shown.
+
+On the phone, a participant marks a word by **dragging** from its first to its last letter, or by **tapping** both ends. With a keyboard, the arrow keys move around the grid, Enter or Space marks the first and then the last letter, and Escape starts over; screen readers announce each letter with its row and column. *Type a word you found* is a third way: type the word and the row and column of its first or last letter. The phone checks that the line spells a word on the list; the server checks it against the grid (the positions never reach the phones before the reveal) and found words are struck through.
+
+The big screen shows the grid and marks a word once one player found it, or the share set under **Show a word on the big screen when solved by (%)**. Next to it are the words with how many found each, and the players who found them all, fastest first. **Reveal solution** marks every word on the big screen and the phones.
 
 #### Bingo
 
@@ -1271,7 +1282,8 @@ The first non-empty row is a header that names the columns. Column names are cas
 | `rounds`, `set_size` | | Best–worst and pairwise rounds; best–worst items per round |
 | `confidence` | | `yes` asks for confidence on quiz and choice questions |
 | `card_size`, `free_center`, `bingo_mode`, `bingo_win` | | Bingo: card size (`3`–`5`, also `4x4`), `yes` for a free centre, `classic` or `buzzword`, `line` or `full` |
-| `solve_share` | | Crossword: percentage of players that must solve a word before it shows on the big screen (`0`–`100`, `%` allowed) |
+| `grid_size`, `backwards` | | Word search: letters per side (`6`–`16`, also `10x10`) and `yes` for backwards words |
+| `solve_share` | | Crossword and word search: percentage of players that must solve a word before it shows on the big screen (`0`–`100`, `%` allowed) |
 | `topic` | `subject` | Catalogue import: the topic |
 | `objective` | `learning_objective`, `goal` | Catalogue import: the learning objective |
 
@@ -1296,6 +1308,7 @@ The first non-empty row is a header that names the columns. Column names are cas
 * `best_worst` (`maxdiff`): items in `options`, `set_size`, `rounds`.
 * `pairwise` (`this_or_that`, `pairwise_comparison`): items in `options`, `rounds`.
 * `crossword` (`korsord`, `kryssord`, `krydsord`, `ristikko`): `options` are clues written `Clue = Answer` (or `->`, `→`); `fuzzy`, `solve_share`.
+* `word_search` (`wordsearch`, `ordjakt`, `ordsök`, `ordleting`, `ordjagt`, `sanahaku`): words in `options`; `grid_size`, `backwards`, `solve_share`.
 * `bingo` (`buzzword_bingo`, `bullshit_bingo`): terms in `options`; `card_size` (`4` or `4x4`), `free_center`, `bingo_mode` (`classic` or `buzzword`; a type spelled with *buzzword* means buzzword), `bingo_win` (`line` or `full`).
 
 Plenum accepts what spreadsheet programs write: comma, semicolon or tab as separator (detected from the header row), quoted fields with separators, quotes (`""`) and line breaks inside, a UTF-8 byte order mark, UTF-16 ("Unicode text") and Windows-1252 (Excel's "CSV (semicolon delimited)" on Nordic Windows). Decimal commas (`12,5`) work in number columns. An `.xlsx` file with the same columns in its first worksheet works too.
@@ -1417,7 +1430,7 @@ New presentations can start from these built-in templates (from `examples/presen
 | `organic-sustainability-workshop` | Sustainability workshop: habits, ideas, commitments |
 | `quarterly-review-charts` | Business review with data charts: columns, donut, line, funnel, KPI gauge, waterfall, radar, stacked bars, table |
 | `planning-workshop` | Check-in form, number guess with reveal, 100 points, effort/impact matrix, pin where you sit |
-| `puzzle-break` | A crossword that fills in on the big screen, a classic bingo, and a buzzword bingo with terms from the audience's own word cloud |
+| `puzzle-break` | A crossword that fills in on the big screen, a word search, a classic bingo, and a buzzword bingo with terms from the audience's own word cloud |
 | `decision-workshop` | Every exercise type: SWOT board, prediction → reveal → reflection, before/after confidence, best–worst, pairwise and two-axis positioning, and a quiz with a confidence rating |
 
 Each style template uses the theme of the same name and its suggested font and frame. In the template picker you can search by title, theme, font, language or question type.

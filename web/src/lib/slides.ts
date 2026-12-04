@@ -3,11 +3,11 @@ import type { FieldKind, FormField, Option, QuizKind, Slide, SlideType } from '.
 import { chartProblems } from './datachart';
 import { mediaProblems } from './media';
 import { soundProblems } from './sound';
-import { bingoCells, MAX_BINGO_TERMS, MAX_CROSSWORD_LETTERS, MAX_CROSSWORD_WORDS, MIN_CROSSWORD_WORDS, puzzleLetters } from './puzzles';
+import { bingoCells, MAX_BINGO_TERMS, MAX_SEARCH_WORDS, MAX_WORD_GRID, MIN_WORD_GRID, MAX_CROSSWORD_LETTERS, MAX_CROSSWORD_WORDS, MIN_CROSSWORD_WORDS, puzzleLetters } from './puzzles';
 
 export const slideTypes: SlideType[] = [
   'multiple_choice', 'image_choice', 'yes_no', 'word_cloud', 'open_text', 'fill_blanks', 'scale', 'nps', 'ranking', 'points', 'number', 'slider', 'matrix',
-  'categorize', 'pin', 'form', 'quadrant_notes', 'prediction', 'before_after', 'best_worst', 'pairwise', 'crossword', 'bingo', 'quiz', 'leaderboard',
+  'categorize', 'pin', 'form', 'quadrant_notes', 'prediction', 'before_after', 'best_worst', 'pairwise', 'crossword', 'bingo', 'word_search', 'quiz', 'leaderboard',
   'qa', 'content',
 ];
 
@@ -47,6 +47,7 @@ export const typeIcon: Record<SlideType, string> = {
   pairwise: 'versus',
   crossword: 'crossword',
   bingo: 'bingo',
+  word_search: 'wordsearch',
   quiz: 'trophy',
   leaderboard: 'podium',
   qa: 'question',
@@ -58,7 +59,7 @@ export function isInteractive(t: SlideType | undefined): boolean {
     t === 'multiple_choice' || t === 'word_cloud' || t === 'open_text' || t === 'scale' || t === 'ranking' || t === 'quiz' ||
     t === 'points' || t === 'number' || t === 'matrix' || t === 'pin' || t === 'form' || t === 'image_choice' || t === 'slider' ||
     t === 'yes_no' || t === 'nps' || t === 'fill_blanks' || t === 'categorize' || t === 'quadrant_notes' || t === 'prediction' ||
-    t === 'before_after' || t === 'best_worst' || t === 'pairwise' || t === 'crossword' || t === 'bingo'
+    t === 'before_after' || t === 'best_worst' || t === 'pairwise' || t === 'crossword' || t === 'bingo' || t === 'word_search'
   );
 }
 
@@ -285,6 +286,11 @@ export function newSlide(type: SlideType, t: (k: string) => string): Slide {
         ...base, title: t('editor.default.crossword'),
         options: [1, 2, 3].map((n) => ({ id: localID('o'), label: t(`editor.default.clue${n}`), match: t(`editor.default.answer${n}`) })),
       };
+    case 'word_search':
+      return {
+        ...base, title: t('editor.default.wordSearch'), grid_size: 10,
+        options: [1, 2, 3, 4, 5].map((n) => ({ id: localID('o'), label: t(`editor.default.searchWord${n}`) })),
+      };
     case 'bingo':
       return {
         ...base, title: t('editor.default.bingo'), card_size: 3, bingo_mode: 'classic', bingo_win: 'line',
@@ -401,6 +407,17 @@ export function puzzleProblems(s: Slide): string[] {
       const w = puzzleLetters(o.match ?? '');
       return w === null || [...w].length < 2 || [...w].length > MAX_CROSSWORD_LETTERS;
     })) p.push('editor.problem.clueAnswer');
+  }
+  if (s.type === 'word_search') {
+    const size = s.grid_size ?? 10;
+    if (size < MIN_WORD_GRID || size > MAX_WORD_GRID) p.push('editor.problem.gridSize');
+    if (!s.pool_from && opts.length === 0) p.push('editor.problem.searchWords');
+    if (opts.length > MAX_SEARCH_WORDS) p.push('editor.problem.tooManyWords');
+    const words = opts.map((o) => puzzleLetters(o.label));
+    if (words.some((w) => w === null || [...w].length < 2)) p.push('editor.problem.searchWord');
+    else if (words.some((w) => [...w!].length > size)) p.push('editor.problem.wordTooLong');
+    const keys = words.filter((w) => w);
+    if (new Set(keys).size !== keys.length) p.push('editor.problem.duplicateTerms');
   }
   if (s.type === 'bingo') {
     if (!s.pool_from && opts.length < bingoCells(s)) p.push('editor.problem.bingoTerms');

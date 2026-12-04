@@ -32,6 +32,8 @@ type PuzzleState struct {
 	Called   []string `json:"called,omitempty"`
 	Revealed bool     `json:"revealed,omitempty"`
 	OpenedAt int64    `json:"opened_at,omitempty"`
+	// Grid is a word search's grid built from its answer pool.
+	Grid *model.WordGrid `json:"grid,omitempty"`
 }
 
 // PuzzlePart is one part of a puzzle's shared board: a crossword clue or a
@@ -74,6 +76,7 @@ type PuzzleResult struct {
 	Mode      string               `json:"mode,omitempty"`
 	Win       string               `json:"win,omitempty"`
 	Called    []string             `json:"called,omitempty"`
+	WordGrid  *model.WordGrid      `json:"word_grid,omitempty"`
 }
 
 // puzzle returns the live state of a puzzle slide. Caller holds s.mu.
@@ -124,6 +127,10 @@ func (s *Session) freezePool(sl *model.Slide, ps *PuzzleState) {
 	}
 	byKey := map[string]*term{}
 	var order []*term
+	limit := model.MaxBingoTerms
+	if sl.Type == model.WordSearch {
+		limit = model.MaxPoolSearchWords
+	}
 	for i, e := range s.data(src.ID).entries {
 		if e.Status != store.StatusVisible {
 			continue
@@ -133,6 +140,14 @@ func (s *Session) freezePool(sl *model.Slide, ps *PuzzleState) {
 			continue
 		}
 		k := textutil.AnswerKey(label)
+		if sl.Type == model.WordSearch {
+			// A word search takes single words that fit the grid.
+			w, ok := model.PuzzleLetters(label)
+			if !ok || len(w) < model.MinPuzzleLetters || len(w) > sl.GridSize {
+				continue
+			}
+			k = string(w)
+		}
 		if k == "" {
 			continue
 		}
@@ -147,7 +162,7 @@ func (s *Session) freezePool(sl *model.Slide, ps *PuzzleState) {
 	sort.SliceStable(order, func(i, j int) bool { return order[i].n > order[j].n })
 	ps.Terms = nil
 	for _, t := range order {
-		if len(ps.Terms) >= model.MaxBingoTerms {
+		if len(ps.Terms) >= limit {
 			break
 		}
 		ps.Terms = append(ps.Terms, t.label)
@@ -167,13 +182,63 @@ func (s *Session) puzzleSlide(sl *model.Slide) *model.Slide {
 		s.freezePool(sl, ps)
 	}
 	c := *sl
-	c.Options = poolOptions(ps.Terms, sl.Options)
+	if sl.Type != model.WordSearch {
+		c.Options = poolOptions(ps.Terms, sl.Options, model.MaxBingoTerms)
+		return &c
+	}
+	c.Options = poolOptions(ps.Terms, sl.Options, model.MaxSearchWords)
+	if ps.Grid == nil {
+		ps.Grid = poolGrid(&c, s.pres.Settings.Language)
+	}
+	// The words that made it into the grid, in their order.
+	in := map[string]bool{}
+	for _, w := range ps.Grid.Words {
+		in[w.ID] = true
+	}
+	kept := c.Options[:0:0]
+	for _, o := range c.Options {
+		if in[o.ID] {
+			kept = append(kept, o)
+		}
+	}
+	c.Options, c.WordGrid = kept, ps.Grid
 	return &c
+}
+
+// poolGrid builds the grid of a word search from its pooled words,
+// leaving out words that do not fit (an empty grid when none does).
+func poolGrid(sl *model.Slide, lang string) *model.WordGrid {
+	opts := sl.Options
+	for {
+		ids := make([]string, 0, len(opts))
+		words := make([][]rune, 0, len(opts))
+		for _, o := range opts {
+			if w, ok := model.PuzzleLetters(o.Label); ok && len(w) >= model.MinPuzzleLetters && len(w) <= sl.GridSize {
+				ids = append(ids, o.ID)
+				words = append(words, w)
+			}
+		}
+		if len(words) == 0 {
+			return &model.WordGrid{Size: sl.GridSize, Rows: model.FillerRows(sl.GridSize, lang)}
+		}
+		g, failed := model.GenerateWordSearch(ids, words, sl.GridSize, sl.Backwards, lang)
+		if g != nil {
+			return g
+		}
+		drop := ids[failed]
+		next := opts[:0:0]
+		for _, o := range opts {
+			if o.ID != drop {
+				next = append(next, o)
+			}
+		}
+		opts = next
+	}
 }
 
 // poolOptions turns pool terms into options (ids pool-1…) followed by the
 // slide's own terms that are not already there.
-func poolOptions(pool []string, own []model.Option) []model.Option {
+func poolOptions(pool []string, own []model.Option, limit int) []model.Option {
 	seen := map[string]bool{}
 	ids := map[string]bool{}
 	out := make([]model.Option, 0, len(pool)+len(own))
@@ -184,7 +249,7 @@ func poolOptions(pool []string, own []model.Option) []model.Option {
 		ids[id] = true
 	}
 	for _, o := range own {
-		if len(out) >= model.MaxBingoTerms {
+		if len(out) >= limit {
 			break
 		}
 		if k := textutil.AnswerKey(o.Label); !seen[k] && !ids[o.ID] {
@@ -266,6 +331,34 @@ func (s *Session) checkPuzzle(sl *model.Slide, pid string, a *model.Answer, d *s
 			if model.BingoWon(sl, card, marked, called) {
 				out.Bingo, out.DoneAt = true, now
 			}
+		}
+	case model.WordSearch:
+		if s.puzzleRevealed(sl) {
+			return ErrLocked
+		}
+		words := model.SearchWords(sl)
+		found := map[string]bool{}
+		for _, f := range prev.Finds {
+			if f.Word != "" && words[f.Word] != nil && !found[f.Word] {
+				found[f.Word] = true
+				out.Finds = append(out.Finds, f)
+			}
+		}
+		// Finds that mark no word are dropped: the receipt shows which
+		// words the participant has found.
+		for _, f := range a.Finds {
+			if p, ok := model.FindWord(sl.WordGrid, words, f); ok && !found[p.ID] {
+				found[p.ID] = true
+				out.Finds = append(out.Finds, model.GridFind{Word: p.ID, Row: p.Row, Col: p.Col, Row2: p.Row2, Col2: p.Col2})
+			}
+		}
+		for _, o := range sl.Options {
+			if found[o.ID] {
+				out.Solved = append(out.Solved, o.ID)
+			}
+		}
+		if out.DoneAt == 0 && len(sl.Options) > 0 && len(out.Solved) == len(sl.Options) {
+			out.DoneAt = now
 		}
 	}
 	*a = out
@@ -433,6 +526,30 @@ func (s *Session) puzzleResults(sl *model.Slide, d *slideData, r *Results) {
 				}
 			}
 		}
+	case model.WordSearch:
+		found := map[string]int{}
+		for _, x := range resp {
+			for _, id := range x.Answer.Solved {
+				found[id]++
+			}
+		}
+		shown := map[string]bool{}
+		for _, o := range sl.Options {
+			p := PuzzlePart{ID: o.ID, Label: o.Label, Count: found[o.ID]}
+			p.Shown = ps.Revealed || p.Count >= pr.Need
+			shown[o.ID] = p.Shown
+			pr.Parts = append(pr.Parts, p)
+		}
+		if sl.WordGrid != nil {
+			g := *sl.WordGrid
+			g.Words = nil
+			for _, w := range sl.WordGrid.Words {
+				if shown[w.ID] {
+					g.Words = append(g.Words, w)
+				}
+			}
+			pr.WordGrid = &g
+		}
 	case model.Bingo:
 		marks := map[string]int{}
 		for _, x := range resp {
@@ -465,6 +582,13 @@ func (s *Session) publicPuzzle(sl *model.Slide, p *PublicSlide) {
 		p.Options = eff.Options
 	}
 	ps := s.puzzle(sl.ID)
+	if sl.Type == model.WordSearch && eff.WordGrid != nil {
+		g := *eff.WordGrid
+		if !ps.Revealed {
+			g.Words = nil
+		}
+		p.WordGrid = &g
+	}
 	if sl.Type == model.Bingo {
 		p.Called = append([]string{}, ps.Called...)
 	}
