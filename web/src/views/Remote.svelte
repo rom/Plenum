@@ -121,7 +121,7 @@
 
   const st = $derived(frame?.state);
   const slide = $derived(frame?.slide);
-  const ctl = $derived(remoteControls(slide, st));
+  const ctl = $derived(remoteControls(slide, st, frame?.phase));
   const questions = $derived(remoteQuestions(frame?.questions));
   const pendingCount = $derived(questions.filter((q) => q.status === 'pending').length);
 
@@ -186,6 +186,7 @@
         </button>
       {/if}
       {#if ctl.reveal}<button class="btn" type="button" disabled={busy} onclick={() => act('reveal')}><Icon name="sparkles" />{t('present.reveal')}</button>{/if}
+      {#if ctl.phase}<button class="btn" type="button" disabled={busy} onclick={() => act('phase', { status: ctl.phase })}><Icon name={ctl.phase === 'after' ? 'shift' : 'undo'} />{t({ after: 'present.startAfter', before: 'present.backToBefore', predict: 'present.backToPredict' }[ctl.phase])}</button>{/if}
       {#if ctl.timer}<button class="btn" type="button" disabled={busy} onclick={() => act('restart_timer')}><Icon name="timer" />{t('present.restartTimer')}</button>{/if}
       {#if canFollowUp}<button class="btn" type="button" disabled={busy} onclick={() => (fuOpen = true)}><Icon name="plus" />{t('followup.ask')}</button>{/if}
       <button class="btn" type="button" aria-pressed={!!st.join_qr} disabled={busy} onclick={() => act(st.join_qr ? 'hide_join_qr' : 'show_join_qr')}><Icon name="qr" />{t('joincode.showQR')}</button>

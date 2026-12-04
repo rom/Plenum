@@ -122,7 +122,7 @@ func TestParticipant_InteractiveTypesFlow(t *testing.T) {
 	}
 	r := e.admin.do("GET", "/api/v1/presentations/"+p.ID+"/results/export/csv", nil)
 	csv := string(r.body)
-	for _, want := range []string{"# Form 5", "Participant,Round,Time (UTC),Name,E-mail", "Ödön Ö", "400 beans", "A: 70; B: 30", "A: (2.5, 9)"} {
+	for _, want := range []string{"# Form 5", "Participant,Round,Time (UTC),Name,E-mail", "Ödön Ö", "400 beans", "A: 70; B: 30", "A: (25, 90)"} {
 		if !strings.Contains(csv, want) {
 			t.Errorf("csv missing %q:\n%s", want, csv)
 		}

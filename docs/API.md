@@ -889,7 +889,8 @@ Editors with the presentation open receive the change as a normal saved revision
 | `goto` | `index` | Jump to slide `index` (0-based) |
 | `show_results` / `hide_results` | – | Toggle result visibility on the big screen (and on phones when `results_on_phones`) |
 | `lock` / `unlock` | – | Stop or allow voting on the current slide |
-| `reveal` | – | Quiz, or a number or slider slide with a `correct_value`: show the correct answer and results (guesses then close) |
+| `reveal` | – | Quiz, or a number or slider slide with a `correct_value`: show the correct answer and results (guesses then close). On a prediction slide: the same as `phase` with `reflect` |
+| `phase` | `status` | Prediction: `predict` or `reflect` (reveal the actual answer, close predictions, open reflections); before/after: `before` or `after`. Other values or slides: `400`. Allowed for phone remotes |
 | `video_play` / `video_pause` | – | Play or pause the current slide's video on the big screens (`400 bad_action` without a video or when not started) |
 | `video_restart` | – | Jump back to the start of the video |
 | `video_seek` | `position` (seconds, 0–86400) | Jump to a position |
@@ -951,7 +952,7 @@ Send the token in the `X-Remote-Token` header. It carries no ambient credentials
 | `GET /api/v1/remote/slides` | The slides in order without content, `[{index, id, type, title, hidden?}]`, for mapping PowerPoint slides to Plenum slides (`Cache-Control: no-store`) |
 | `GET /api/v1/remote/followup` | `{"allowed": bool}`: whether the link may [ask a follow-up](#ask-a-follow-up) (the presenter behind it may edit the presentation as well as present it; re-checked on every request). |
 | `POST /api/v1/remote/followup` | The same body and answer as `POST /presentations/{id}/live/followup`. `403 forbidden` (audited as `remote.denied`) when the presenter may not edit the presentation. Audited with `"via": "remote"`. |
-| `POST /api/v1/remote/control` | A `Control`, limited to `start`, `stop`, `next`, `prev`, `goto`, `show_results`, `hide_results`, `lock`, `unlock`, `reveal`, `restart_timer` and `question_status` with `visible`, `hidden` or `answered`. Other actions: `403 forbidden` (audited as `remote.denied`). Every action is audited as `live.<action>` with `"via": "remote"`. |
+| `POST /api/v1/remote/control` | A `Control`, limited to `start`, `stop`, `next`, `prev`, `goto`, `show_results`, `hide_results`, `lock`, `unlock`, `reveal`, `phase`, `restart_timer` and `question_status` with `visible`, `hidden` or `answered`. Other actions: `403 forbidden` (audited as `remote.denied`). Every action is audited as `live.<action>` with `"via": "remote"`. |
 
 ### Embed links
 
@@ -1558,7 +1559,7 @@ Teams lock when the quiz starts: a quiz slide is open in a running session, or a
 | Field | Applies to | Rules |
 |---|---|---|
 | `id` | all | `[A-Za-z0-9_-]{1,32}`, generated if empty, unique |
-| `type` | all | `multiple_choice`, `image_choice`, `yes_no`, `word_cloud`, `open_text`, `fill_blanks`, `scale`, `nps`, `ranking`, `points`, `number`, `slider`, `matrix`, `categorize`, `pin`, `form`, `quiz`, `leaderboard`, `qa`, `content` |
+| `type` | all | `multiple_choice`, `image_choice`, `yes_no`, `word_cloud`, `open_text`, `fill_blanks`, `scale`, `nps`, `ranking`, `points`, `number`, `slider`, `matrix`, `categorize`, `pin`, `form`, `quadrant_notes`, `prediction`, `before_after`, `best_worst`, `pairwise`, `quiz`, `leaderboard`, `qa`, `content` |
 | `title` | all | required for interactive types, ≤ 300 characters |
 | `body` | all | ≤ 4000 characters, multi-line |
 | `image` | all | media ref |
@@ -1586,6 +1587,14 @@ Teams lock when the quiz starts: a quiz slide is open in a running session, or a
 | `min_value`, `max_value`, `step`, `unit`, `min_label`, `max_label`, `correct_value`, `tolerance` | slider | as for number; `correct_value` is the hidden target; `tolerance` 0..range (default 5 % of the range, only kept with a slider) |
 | `video` | any | `{kind, src, host?, title?, captions?, captions_lang?, on_phones?}`, see below |
 | `x_label`, `y_label`, `quadrants` | matrix | axis labels; `quadrants` is empty or exactly 4 labels: top left, top right, bottom left, bottom right |
+| `preset`, `x_min_label`, `x_max_label`, `y_min_label`, `y_max_label`, `steps` | matrix (two-axis positioning) | `preset`: empty (custom) or one of `effort_impact`, `likelihood_consequence`, `urgency_importance`, `interest_influence`, `confidence_impact`, `readiness_criticality`, `feasibility_desirability`, `knowledge_confidence`, `value_risk`, `detection_impact`; empty axis names and end labels are filled from the preset in the presentation's language. End labels ≤ 300 characters. `steps` 0 (continuous) or 2–11. Items with an `image` need `alt` |
+| `preset`, `categories`, `max_entries`, `max_length` | quadrant_notes | `preset` empty, `swot`, `start_stop` or `four_ls`; exactly 4 `categories` (`{id, label}`; filled from the preset when empty, ids `a1`–`a4`); notes per person 1–20 (default 5), note length 1–280 (default 140) |
+| `format`, `options`, `correct`, `min_value`, `max_value`, `step`, `unit`, `correct_value`, `tolerance`, `explanation`, `max_entries`, `max_length` | prediction | `format` `choice` (2–30 options, exactly one `correct`) or `number` (as for a slider, `correct_value` required); `explanation` ≤ 1000; reflections per person 1–3 (default 1), length 1–1000 (default 280) |
+| `format`, `scale_min`, `scale_max`, `min_label`, `max_label`, `options`, `correct` | before_after | `format` `scale` (as for scale, default 1–5), `confidence` (1–5 with confidence end labels) or `choice` (2–30 options, at most one `correct`) |
+| `options`, `set_size`, `rounds`, `min_label`, `max_label` | best_worst | 3–20 items; `set_size` 3–min(items, 8) (default: all items up to 6, else 4); `rounds` 1–15 (default ⌈2 × items / set_size⌉, 1 when every round shows all items); `max_label` / `min_label` name *best* and *worst* (defaults in the presentation's language). Items with an `image` need `alt` |
+| `options`, `rounds` | pairwise | 3–20 items; `rounds` 1–min(pairs, 40) (default min(pairs, 10)). Items with an `image` need `alt` |
+| `confidence` | quiz (choice, `true_false`), multiple choice, image choice, yes/no | ask for an optional 1–4 confidence rating with the answer |
+| `options[].match_image`, `options[].match_alt` | quiz `match` | a picture as the right-hand side of a pair (`match_alt` ≤ 300 characters required with it); `match` may then be empty |
 | `max_pins` | pin | 1–10 (default 1); the pin image is `image` (optional: without one, participants pin on a blank grid) |
 | `merge_words` | bool | word cloud: merge similar words by default (the presenter can toggle it live) |
 | `fields` | form | 1–30 `FormField`s (below) |
@@ -1594,6 +1603,8 @@ Teams lock when the quiz starts: a quiz slide is open in a running session, or a
 | `hidden` | any | `true` skips the slide when presenting (see [Hidden slides](#hidden-slides)) |
 | `timer` | interactive types except quiz | voting timer in seconds, 10–1800, or 0/absent for none; out of range → `400`; dropped on other types (see [Voting timers](#voting-timers)) |
 | `source` | any | catalogue provenance `{item, version, index?, draw?}`: set by the server when slides are inserted or drawn from the [content catalogue](#content-catalogue), kept on save; `item` a valid id, `version` 1–10000, `index` 0–199 |
+
+Prediction slides send `correct`, `correct_value`, `tolerance` and `explanation` only in the `reflect` phase. `PublicSlide.phase` (and `PresenterFrame.phase`) is the live phase of the current prediction (`predict`, `reflect`) or before/after (`before`, `after`) slide.
 
 `PublicSlide` omits `notes` and `hidden`, and includes `correct` only after a quiz is revealed and `correct_value` (and a slider's `tolerance`) only after a number or slider slide is revealed. It includes `video` only when `video.on_phones` is true. It adds `round`.
 
@@ -1670,7 +1681,24 @@ Unknown options, statements or fields are rejected, so deleting them requires re
 | `open_text` | `text` | `{"text":"More breaks please"}` (≤ `max_length`) |
 | `points` | `points` | `{"points":{"a":60,"b":40}}` (whole points ≥ 0 per option; total between 1 and `budget`: spending less than the budget is allowed; zeros are dropped) |
 | `number`, `slider` | `number` | `{"number":1840}` (within `min_value`..`max_value`, on the `step` grid counted from `min_value`; NaN/Inf rejected) |
-| `matrix` | `positions` | `{"positions":{"a":{"x":2.5,"y":9}}}` (at least one item; `x` and `y` 0–10, rounded to 0.1; y grows upwards) |
+| `matrix` | `positions` | `{"positions":{"a":{"x":2.5,"y":9}}}` (at least one item; `x` and `y` 0–10, rounded to 0.1 or, with `steps`, snapped to the nearest of the `steps` evenly spaced values; y grows upwards; the UI shows 0–100) |
+| `quadrant_notes` | `area`, `text` | `{"area":"a1","text":"Strong team"}` (one note per request, up to `max_entries` per person; `area` one of the slide's `categories`; text cut to `max_length`, more than 4 × `max_length` + 64 characters refused; profanity filter and moderation as for open text) |
+| `prediction` | `choices` or `number`, then `text` | Predict phase: `{"choices":["b"]}` (one option) or `{"number":42}` (as for a slider). After the reveal predictions get `409 locked`; reflections `{"text":"I guessed low"}` are accepted only in the `reflect` phase (as for open text, up to `max_entries`). Never both in one request |
+| `before_after` | `number` or `choices` | `{"number":4}` (a whole number on the scale) or `{"choices":["b"]}`. The server stores it as `before` or `after` according to the live phase and merges it with the other phase; `GET …/me` returns `{"before":{"number":2},"after":{"number":4}}` (`choice` instead of `number` for the choice format). Clients must not send `before`/`after` themselves (`400`) |
+| `best_worst` | `picks` | `{"picks":[{"best":"o2","worst":"o5"},…]}`: exactly `rounds` picks in schedule order; `best` ≠ `worst`, both from that round's set (see [Schedules](#bestworst-and-pairwise-schedules)) |
+| `pairwise` | `pairs` | `{"pairs":[{"a":"o4","b":"o2","winner":"o4"},…]}`: exactly the participant's scheduled pairs (`rounds`, or all pairs if fewer), each once; `winner` is `a` or `b` |
+| any slide with `confidence` | `confidence` | added to the answer: `{"choices":["y"],"confidence":3}`, 1–4 (3 and 4 count as confident); omitted or 0 means not rated |
+
+#### Best–worst and pairwise schedules
+
+Every participant gets their own best–worst sets and pairwise pairs, computed the same way by the server (`internal/model/exercises.go`) and the web app (`web/src/lib/exercises.ts`), so a client (or the rehearsal simulator) can reproduce them from the participant id (`participant` in the join response) and the public slide:
+
+1. **Seed.** `key = participant + "\0" + slide.id + "\0" + ("bw" | "pairs")`. FNV-1a over the Unicode code points: `h = 0x811c9dc5; for each code point c: h = (h ^ c) × 0x01000193 (mod 2³²)`.
+2. **Generator** (mulberry32, 32-bit unsigned): `h += 0x6d2b79f5; t = h; t = (t ^ (t >> 15)) × (t | 1); t ^= t + (t ^ (t >> 7)) × (t | 61); return t ^ (t >> 14)`.
+3. **Best–worst** (`k = min(set_size, items)`): for each of `rounds` rounds draw one number per option (in option order), stable-sort the option indexes by (times shown so far, drawn number) ascending with an insertion sort, and take the first `k`; the set lists them in that order.
+4. **Pairwise**: list all pairs `(i, j)`, `i < j`, in index order and draw one number per pair. For each of `min(rounds, pairs)` rounds pick the unused pair with the lowest (times its two items were shown, 1 if it shares an item with the previous pair else 0, drawn number); then draw one more number and swap the sides when it is odd.
+
+A test pins the result: with six items `o1`…`o6`, `set_size` 3, 4 rounds, slide id `slide1` and participant `abc` the sets are `[o2 o3 o5] [o1 o6 o4] [o4 o6 o1] [o5 o3 o2]`; with four items, 4 rounds and slide id `slide2` the pairs are `[o4 o2] [o3 o1] [o2 o1] [o3 o4]`. Answers that do not follow the participant's schedule are refused with `400 invalid`.
 | `pin` | `pins` | `{"pins":[{"x":0.25,"y":0.4}]}` (1..`max_pins` points, 0–1 relative to the image, origin top left, rounded to 4 decimals) |
 | `form` | `fields` | `{"fields":{"name":"Åsa","team":"r","langs":["go"],"ok":true,"age":42}}` (values by field id, see `FormField`; required fields must be filled; unknown ids and wrong value types are rejected) |
 
@@ -1718,7 +1746,13 @@ Unknown options, statements or fields are rejected, so deleting them requires re
 * Number: `bins` cover the observed answers. When they span ≤ 20 step values every value gets a bar (`from` = `to`); otherwise the range is cut into about √n "nice" bins (`[from, to)`, the last one including `to`). `correct` is present for presenters, and for participants only after the presenter's **reveal** (the screen shows it once `state.revealed` is true, as for quizzes). Leaving the slide hides it again.
 * Image choice: like multiple choice; `label` falls back to the option's `alt` text when it has no caption.
 * Slider: `number` as for a number guess, but `bins` cover the slider's whole range (one bar per step for up to 21 positions, otherwise 20 equal bins) so they line up with the slider. After the reveal, `correct` is the target, `tolerance` the allowed distance, `mae` the mean absolute error and `within` the percentage of answers within the tolerance.
-* Matrix: average position per item, in option order; items nobody placed have `count` 0.
+* Matrix: average position per item, in option order, with the quartiles of each axis (`x_q1`, `x_q3`, `y_q1`, `y_q3`), `image` and `alt`; items nobody placed have `count` 0. `plane` holds the individual placements (`dots: [{item, x, y}]`, the newest 2000; `more` counts the rest) and `quadrants`: placements per quadrant (top left, top right, bottom left, bottom right; the middle line counts to the right and the top).
+* Quadrant notes: `areas: [{id, label, count}]` in area order, and the notes in `entries` with their `area`.
+* Prediction: `prediction: {format, phase, count, options?, number?, right?, reflections}`: the distribution of predictions as `options` (as for multiple choice) or `number` (as for a slider); `right` (correct, or within the tolerance) and the options' `correct` only in the `reflect` phase. Reflections are in `entries`.
+* Before/after: `shift: {format, phase, before, after, paired, min_group, suppressed?, changed?, up?, same?, down?, mean_shift?, transitions?}`. `before`/`after` are `{count, counts, mean?, correct?}` (counts per scale value from `scale_min`, or per option). `paired` counts participants with both answers; with fewer than `min_group` the per-person fields are left out and `suppressed` is true. `transitions[i][j]` counts before value *i* → after value *j*; cells below `min_group` are `-1`.
+* Best–worst: `best_worst: [{id, label, image?, alt?, shown, best, worst, score}]`, `score = (best − worst) / shown` from −1 to 1, sorted by score.
+* Pairwise: `pairwise: [{id, label, image?, alt?, wins, comparisons, win_rate, strength}]`, sorted by `strength`: the Bradley–Terry strength (Hunter's MM algorithm over all comparisons, with one virtual win and loss per item against a strength-1 item) as a percentage of the sum over all items. `win_rate` is wins / comparisons in percent.
+* Confidence (slides with `confidence`): `confidence: {rated, levels, options?, grid?}`: `levels` counts ratings 1–4, `options` the mean rating of those who chose each option, `grid` (`confident_right`, `confident_wrong`, `unsure_right`, `unsure_wrong`) on quizzes, sent with the correct answer (presenters always, the audience after the reveal).
 * Pin: the most recent 1000 pins and a 20 × 20 density grid over all pins.
 * Form: per field, `options` for choice, checkbox (`true`/`false`) and rating fields, `stats` for number and rating fields, `texts` (newest first, at most 50 per field and 300 per form) for text and date fields. E-mail fields only report `count` (`hidden: true`). With text moderation on, `moderated` is true: participants never receive free-text answers and the big screen hides them; presenters see them in the results page and export.
 * Quiz scoring: `points × credit × (1 − 0.5 × elapsed / time_limit)`, where `credit` is 1 for a correct answer and 0 for a wrong one; order and matching quizzes with `partial_credit` give the share of right positions or pairs, sort-into-groups quizzes the share of items in the right group, and closest-number quizzes 1 within the `tolerance`, then linearly down to 0 at a quarter of the range beyond it. Graded free text: an answer matching `accepted` is scored like a correct answer; a manual grade sets the score to the grade's points. The leaderboard shows the top 10, and ties share a rank.

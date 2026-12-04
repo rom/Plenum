@@ -121,7 +121,7 @@ export interface RefOption {
 }
 
 /** Metrics whose values are percentages (0–100). */
-export const percentMetrics = new Set(['participation', 'share', 'correct']);
+export const percentMetrics = new Set(['participation', 'share', 'correct', 'before_share', 'after_share', 'win_rate', 'confident']);
 
 export function sessionLabel(s: Pick<RunSession, 'label' | 'seq'>): string {
   return s.label || '#' + s.seq;

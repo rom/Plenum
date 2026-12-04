@@ -14,6 +14,8 @@
   import ImageChoiceResults from './ImageChoiceResults.svelte';
   import SliderResults from './SliderResults.svelte';
   import QuestionResults from './QuestionResults.svelte';
+  import ExerciseResults from './ExerciseResults.svelte';
+  import ConfidenceResults from './ConfidenceResults.svelte';
   import { t } from '../state/i18n.svelte';
 
   let {
@@ -65,11 +67,16 @@
   {:else if slide.type === 'number' && results.number}
     <NumberResults result={results.number} unit={slide.unit} step={slide.step} {lang} {size} showCorrect={revealed} />
   {:else if slide.type === 'matrix' && results.matrix}
-    <MatrixResults items={results.matrix} xLabel={slide.x_label} yLabel={slide.y_label} quadrants={slide.quadrants} {lang} {size} />
+    <MatrixResults items={results.matrix} plane={results.plane} {slide} {lang} {size} />
+  {:else if slide.type === 'quadrant_notes' || slide.type === 'prediction' || slide.type === 'before_after' || slide.type === 'best_worst' || slide.type === 'pairwise'}
+    <ExerciseResults {slide} {results} {entries} {size} {lang} {moderate} />
   {:else if slide.type === 'pin'}
     <PinResults pins={results.pins} heat={results.heat} image={slide.image} alt={slide.title} {size} />
   {:else if slide.type === 'form' && results.fields}
     <FormResults fields={results.fields} respondents={results.respondents} moderated={results.moderated} {audience} {lang} {size} />
+  {/if}
+  {#if results.confidence && results.confidence.rated > 0 && size !== 'sm'}
+    <ConfidenceResults result={results.confidence} options={results.options} {size} {lang} />
   {/if}
   {#if slide.type === 'quiz' && revealed && slide.explanation}
     <aside class="explanation" class:lg={size === 'lg'}><strong>{t('quiz.explanation')}</strong> {slide.explanation}</aside>

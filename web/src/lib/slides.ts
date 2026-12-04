@@ -5,8 +5,15 @@ import { mediaProblems } from './media';
 
 export const slideTypes: SlideType[] = [
   'multiple_choice', 'image_choice', 'yes_no', 'word_cloud', 'open_text', 'fill_blanks', 'scale', 'nps', 'ranking', 'points', 'number', 'slider', 'matrix',
-  'categorize', 'pin', 'form', 'quiz', 'leaderboard', 'qa', 'content',
+  'categorize', 'pin', 'form', 'quadrant_notes', 'prediction', 'before_after', 'best_worst', 'pairwise', 'quiz', 'leaderboard', 'qa', 'content',
 ];
+
+/** Limits of the exercise types (internal/model/exercises.go). */
+export const MAX_EXERCISE_ITEMS = 20;
+export const MAX_BW_SET = 8;
+export const MAX_BW_ROUNDS = 15;
+export const MAX_PAIR_ROUNDS = 40;
+export const MAX_MATRIX_STEPS = 11;
 
 /** Quiz variants in the order the editor offers them ('' is the classic choice quiz). */
 export const quizKinds: QuizKind[] = ['', 'true_false', 'type_answer', 'order', 'number', 'match', 'categorize', 'graded'];
@@ -30,6 +37,11 @@ export const typeIcon: Record<SlideType, string> = {
   nps: 'heart',
   fill_blanks: 'edit',
   categorize: 'folder',
+  quadrant_notes: 'quadrants',
+  prediction: 'forecast',
+  before_after: 'shift',
+  best_worst: 'updown',
+  pairwise: 'versus',
   quiz: 'trophy',
   leaderboard: 'podium',
   qa: 'question',
@@ -40,14 +52,21 @@ export function isInteractive(t: SlideType | undefined): boolean {
   return (
     t === 'multiple_choice' || t === 'word_cloud' || t === 'open_text' || t === 'scale' || t === 'ranking' || t === 'quiz' ||
     t === 'points' || t === 'number' || t === 'matrix' || t === 'pin' || t === 'form' || t === 'image_choice' || t === 'slider' ||
-    t === 'yes_no' || t === 'nps' || t === 'fill_blanks' || t === 'categorize'
+    t === 'yes_no' || t === 'nps' || t === 'fill_blanks' || t === 'categorize' || t === 'quadrant_notes' || t === 'prediction' ||
+    t === 'before_after' || t === 'best_worst' || t === 'pairwise'
   );
 }
 
 /** Slide types whose options are edited as a list in the editor. */
 export function hasOptionList(t: SlideType, kind: QuizKind = ''): boolean {
   if (t === 'quiz') return kind === '' || kind === 'order';
-  return t === 'multiple_choice' || t === 'ranking' || t === 'scale' || t === 'points' || t === 'matrix';
+  return t === 'multiple_choice' || t === 'ranking' || t === 'scale' || t === 'points' || t === 'matrix' || t === 'best_worst' || t === 'pairwise';
+}
+
+/** Whether the slide's options are edited as a list (including choice predictions and before/after questions). */
+export function editsOptions(s: Slide): boolean {
+  if ((s.type === 'prediction' || s.type === 'before_after') && s.format === 'choice') return true;
+  return hasOptionList(s.type, s.quiz_kind);
 }
 
 /** Whether a quiz kind (or choice slide) offers per-participant option shuffling. */
@@ -232,6 +251,21 @@ export function newSlide(type: SlideType, t: (k: string) => string): Slide {
       const cats = [1, 2].map((n) => ({ id: localID('c'), label: `${t('editor.category')} ${n}` }));
       return { ...base, title: t('editor.default.categorize'), categories: cats, options: opt(4).map((o, i) => ({ ...o, label: `${t('editor.item')} ${i + 1}` })) };
     }
+    case 'quadrant_notes':
+      return { ...base, title: t('editor.default.quadrantNotes'), preset: 'swot', categories: quadrantAreas('swot', t), max_entries: 5, max_length: 140 };
+    case 'prediction': {
+      const o = opt(3);
+      return { ...base, title: t('editor.default.prediction'), format: 'choice', options: o, correct: [o[0].id], max_entries: 1, max_length: 280 };
+    }
+    case 'before_after':
+      return { ...base, title: t('editor.default.beforeAfter'), format: 'confidence', scale_min: 1, scale_max: 5, min_label: t('confidence.scaleLow'), max_label: t('confidence.scaleHigh') };
+    case 'best_worst':
+      return {
+        ...base, title: t('editor.default.bestWorst'), options: opt(5).map((o, i) => ({ ...o, label: `${t('editor.item')} ${i + 1}` })), set_size: 3, rounds: 4,
+        max_label: t('bestWorst.most'), min_label: t('bestWorst.least'),
+      };
+    case 'pairwise':
+      return { ...base, title: t('editor.default.pairwise'), options: opt(4).map((o, i) => ({ ...o, label: `${t('editor.item')} ${i + 1}` })), rounds: 6 };
     case 'form':
       return {
         ...base,
@@ -243,6 +277,11 @@ export function newSlide(type: SlideType, t: (k: string) => string): Slide {
         ],
       };
   }
+}
+
+/** The four named areas of a quadrant brainstorm preset (ids a1–a4 as on the server). */
+export function quadrantAreas(preset: string, t: (k: string) => string): Option[] {
+  return [1, 2, 3, 4].map((n) => ({ id: `a${n}`, label: preset ? t(`quadrantPreset.${preset}.${n}`) : `${t('editor.area')} ${n}` }));
 }
 
 /** Returns a new array with the item moved; out-of-range moves are no-ops. */
@@ -262,7 +301,7 @@ export function convertSlide(s: Slide, type: SlideType, t: (k: string) => string
   const numeric = (x: SlideType) => x === 'number' || x === 'slider';
   if (numeric(s.type) && numeric(type)) Object.assign(out, { min_value: s.min_value, max_value: s.max_value, step: s.step, unit: s.unit, correct_value: s.correct_value });
   if (keepOptions) out.options = s.options!.map((o) => ({ ...o }));
-  if (type === 'quiz' && out.options && out.options.length > 0) out.correct = [out.options[0].id];
+  if ((type === 'quiz' || type === 'prediction') && out.options && out.options.length > 0) out.correct = [out.options[0].id];
   if (type === 'yes_no') out.options = yesNoOptions(t, false);
   if (type === 'quiz' && out.options && out.options.length < 2) out.options.push({ id: localID('o'), label: t('editor.option') + ' 2' });
   return out;
@@ -273,18 +312,21 @@ export function slideProblems(s: Slide): string[] {
   const p: string[] = [];
   if (!s.title.trim() && isInteractive(s.type)) p.push('editor.problem.title');
   const opts = s.options ?? [];
-  if (hasOptionList(s.type, s.quiz_kind) || s.type === 'categorize' || s.quiz_kind === 'match' || s.quiz_kind === 'categorize') {
-    const min = s.type === 'multiple_choice' || s.type === 'scale' || s.type === 'matrix' ? 1 : 2;
+  if (editsOptions(s) || s.type === 'categorize' || s.quiz_kind === 'match' || s.quiz_kind === 'categorize') {
+    const min = s.type === 'multiple_choice' || s.type === 'scale' || s.type === 'matrix' ? 1 : s.type === 'best_worst' || s.type === 'pairwise' ? 3 : 2;
     if (opts.length < min) p.push('editor.problem.options');
     if (opts.some((o) => !o.label.trim() && !o.image)) p.push('editor.problem.emptyOption');
+    if (opts.some((o) => o.image && !o.label.trim() && !(o.alt ?? '').trim()) && (s.type === 'matrix' || s.type === 'best_worst' || s.type === 'pairwise')) p.push('editor.problem.optionAlt');
   }
+  p.push(...exerciseProblems(s));
   if (s.type === 'content' && s.data_chart) p.push(...chartProblems(s.data_chart));
   const kind = s.type === 'quiz' ? (s.quiz_kind ?? '') : undefined;
   if ((kind === '' || kind === 'true_false') && !(s.correct && s.correct.some((c) => opts.some((o) => o.id === c)))) p.push('editor.problem.correct');
   if (kind === 'type_answer' && !(s.accepted ?? []).some((a) => a.trim())) p.push('editor.problem.accepted');
   if (kind === 'match') {
-    const keys = opts.map((o) => (o.match ?? '').trim().toLowerCase());
+    const keys = opts.map((o) => (o.match ?? '').trim().toLowerCase() || (o.match_image ? 'image:' + o.match_image : ''));
     if (keys.some((k) => !k) || new Set(keys).size !== keys.length) p.push('editor.problem.pairs');
+    if (opts.some((o) => o.match_image && !(o.match ?? '').trim() && !(o.match_alt ?? '').trim())) p.push('editor.problem.matchAlt');
   }
   if (s.type === 'categorize' || kind === 'categorize') {
     const cats = s.categories ?? [];
@@ -309,6 +351,49 @@ export function slideProblems(s: Slide): string[] {
     if (fields.some((f) => !f.label.trim())) p.push('editor.problem.fieldLabel');
     if (fields.some((f) => (f.kind === 'single_choice' || f.kind === 'multi_choice') && ((f.options ?? []).length < 2 || f.options!.some((o) => !o.label.trim()))))
       p.push('editor.problem.fieldOptions');
+  }
+  return p;
+}
+
+/** Problems of the exercise types and of two-axis positioning. */
+export function exerciseProblems(s: Slide): string[] {
+  const p: string[] = [];
+  const n = (s.options ?? []).length;
+  switch (s.type) {
+    case 'quadrant_notes': {
+      const cats = s.categories ?? [];
+      if (cats.length !== 4 || cats.some((c) => !c.label.trim())) p.push('editor.problem.areas');
+      break;
+    }
+    case 'prediction':
+      if (s.format === 'number') {
+        const lo = s.min_value ?? 0;
+        const hi = s.max_value ?? 100;
+        if (!(hi > lo) || !((s.step ?? 1) > 0) || (s.step ?? 1) > hi - lo) p.push('editor.problem.range');
+        else if (s.correct_value === undefined || s.correct_value < lo || s.correct_value > hi) p.push('editor.problem.correctValue');
+      } else if ((s.correct ?? []).length !== 1 || !(s.options ?? []).some((o) => o.id === s.correct![0])) p.push('editor.problem.actual');
+      break;
+    case 'before_after':
+      if (s.format === 'scale' && !((s.scale_min ?? 1) < (s.scale_max ?? 5))) p.push('editor.problem.range');
+      break;
+    case 'best_worst': {
+      const k = s.set_size ?? 0;
+      if (k < 3 || k > Math.min(n, MAX_BW_SET)) p.push('editor.problem.setSize');
+      if ((s.rounds ?? 0) < 1 || (s.rounds ?? 0) > MAX_BW_ROUNDS) p.push('editor.problem.rounds');
+      if (n > MAX_EXERCISE_ITEMS) p.push('editor.problem.tooManyItems');
+      break;
+    }
+    case 'pairwise': {
+      const r = s.rounds ?? 0;
+      if (r < 1 || r > Math.min((n * (n - 1)) / 2, MAX_PAIR_ROUNDS)) p.push('editor.problem.rounds');
+      if (n > MAX_EXERCISE_ITEMS) p.push('editor.problem.tooManyItems');
+      break;
+    }
+    case 'matrix': {
+      const st = s.steps ?? 0;
+      if (st !== 0 && (st < 2 || st > MAX_MATRIX_STEPS)) p.push('editor.problem.steps');
+      break;
+    }
   }
   return p;
 }

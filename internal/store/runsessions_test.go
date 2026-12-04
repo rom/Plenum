@@ -195,8 +195,12 @@ func TestRunSessions_RegressionMigrationBackfill(t *testing.T) {
 	if err := s.Apply(ctx, []Op{
 		PutResponse{Response{PresentationID: withAnswers.ID, SlideID: "s", ParticipantID: "x", CreatedAt: 500}},
 		PutResponse{Response{PresentationID: withAnswers.ID, SlideID: "s", Round: 1, ParticipantID: "x", CreatedAt: 900}},
-		PutEntry{Entry{ID: "e", PresentationID: withWords.ID, SlideID: "w", ParticipantID: "y", Body: "hej", Status: StatusVisible, CreatedAt: 700}},
 	}); err != nil {
+		t.Fatal(err)
+	}
+	// Raw insert: text entries of that schema version have no tag column.
+	if _, err := s.exec(ctx, `INSERT INTO text_entries (id,presentation_id,slide_id,round,participant_id,body,status,created_at) VALUES (?,?,?,?,?,?,?,?)`,
+		"e", withWords.ID, "w", 0, "y", "hej", StatusVisible, 700); err != nil {
 		t.Fatal(err)
 	}
 	s.Close()

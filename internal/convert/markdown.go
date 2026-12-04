@@ -89,7 +89,7 @@ func MarshalMarkdown(p *model.Presentation) []byte {
 			}
 			for _, o := range s.Options {
 				b.WriteString("- ")
-				if s.Type == model.Quiz {
+				if hasCorrect(s.Type) {
 					if correct[o.ID] {
 						b.WriteString("[x] ")
 					} else {
@@ -159,13 +159,21 @@ func slideConfig(s model.Slide) string {
 		ids := make([]string, len(s.Options))
 		alts := make([]string, len(s.Options))
 		matches := make([]string, len(s.Options))
-		hasAlt, hasMatch := false, false
+		mImages := make([]string, len(s.Options))
+		mAlts := make([]string, len(s.Options))
+		hasAlt, hasMatch, hasMatchImage := false, false, false
 		for i, o := range s.Options {
 			ids[i] = o.ID
 			alts[i] = o.Alt
 			matches[i] = o.Match
+			mImages[i], mAlts[i] = o.MatchImage, o.MatchAlt
 			hasAlt = hasAlt || o.Alt != ""
 			hasMatch = hasMatch || o.Match != ""
+			hasMatchImage = hasMatchImage || o.MatchImage != ""
+		}
+		if hasMatchImage {
+			m["option_match_images"] = mImages // matching quiz: right-hand images
+			m["option_match_alts"] = mAlts
 		}
 		m["option_ids"] = ids
 		if hasAlt {
@@ -427,10 +435,16 @@ func splitRow(row string) []string {
 func usesOptions(t model.SlideType) bool {
 	switch t {
 	case model.MultipleChoice, model.Quiz, model.Ranking, model.Scale, model.Points, model.Matrix, model.ImageChoice,
-		model.YesNo, model.Categorize:
+		model.YesNo, model.Categorize, model.Prediction, model.BeforeAfter, model.BestWorst, model.Pairwise:
 		return true
 	}
 	return false
+}
+
+// hasCorrect reports whether options of the type are written with check
+// boxes marking the correct answers.
+func hasCorrect(t model.SlideType) bool {
+	return t == model.Quiz || t == model.Prediction || t == model.BeforeAfter
 }
 
 func (ms *mdSlide) toSlide() (model.Slide, error) {
@@ -439,6 +453,8 @@ func (ms *mdSlide) toSlide() (model.Slide, error) {
 		OptionIDs     []string `json:"option_ids"`
 		OptionAlts    []string `json:"option_alts"`
 		OptionMatches []string `json:"option_matches"`
+		MatchImages   []string `json:"option_match_images"`
+		MatchAlts     []string `json:"option_match_alts"`
 	}
 	if ms.config != "" {
 		if err := json.Unmarshal([]byte(ms.config), &s); err != nil {
@@ -490,6 +506,12 @@ func (ms *mdSlide) toSlide() (model.Slide, error) {
 			}
 			if len(extra.OptionMatches) == len(ms.items) {
 				s.Options[i].Match = extra.OptionMatches[i]
+			}
+			if len(extra.MatchImages) == len(ms.items) {
+				s.Options[i].MatchImage = extra.MatchImages[i]
+			}
+			if len(extra.MatchAlts) == len(ms.items) {
+				s.Options[i].MatchAlt = extra.MatchAlts[i]
 			}
 			if it.box == 'x' {
 				s.Correct = append(s.Correct, s.Options[i].ID)

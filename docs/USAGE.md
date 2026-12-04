@@ -483,7 +483,12 @@ Participant details:
 | **100 points** | Shares a budget of points between options with −/+ buttons or by typing; any total from 1 up to the budget is accepted | Options sorted by average points per person | 2–20 options, budget 10–1000 (default 100) |
 | **Number guess** | Types a number or uses a slider | Answers, mean, median, range and a histogram; after **Reveal answer**, the correct value with its bar highlighted | `min_value`/`max_value`/`step` (default 0–100, step 1), unit, optional `correct_value` (hidden until revealed; guesses close at the reveal) |
 | **Slider with target** | Drags a slider (or uses the arrow keys) between labelled ends and sends the value | Answers, mean and median over a histogram of the whole range with mean/median markers; after **Reveal answer**, the target, a band for the tolerance, the mean absolute error and the share of answers within the tolerance | `min_value`/`max_value`/`step`, unit, end labels, optional hidden `correct_value` (the target) and `tolerance` (default 5 % of the range); answers close at the reveal |
-| **2×2 matrix** | Places each item on a board (tap, drag, arrow keys, or a pair of sliders) | Average position of each item on the four quadrants | 1–20 items, axis labels, four quadrant labels |
+| **Two-axis positioning** | Places each item on a board (tap, drag, arrow keys, or a pair of 0–100 sliders per item) | The average position of each item with a cross for the middle half of the answers, optional individual dots, shaded quadrants with counts, and a data table | 1–20 items (text or pictures with alt text), a preset or custom axes, axis end labels, continuous or 2–11 steps, four quadrant labels (see [Exercises and positioning](#exercises-and-positioning)) |
+| **Quadrant brainstorming** | Picks one of four named areas and writes short notes | A 2×2 board of notes per area, with counts | SWOT, start/stop/continue, 4Ls or four custom areas; notes per person and length |
+| **Prediction → reveal → reflection** | Predicts an answer (an option or a number); after the reveal, writes a reflection | Predictions while open; after **Reveal the answer**, the actual answer against the predictions and the reflections | Options with the actual answer marked, or a number range with the actual value; an explanation |
+| **Before/after** | Answers the same question before and after (a scale, a choice or a confidence rating) | Before against after, and how many people moved up, stayed or moved down | Scale range and labels, options (optionally a correct one), or the confidence format |
+| **Best–worst** | Picks the most and least important item in each of a few rounds of 3–8 items | Items ranked by best − worst score | 3–20 items, items per round, rounds, the two labels |
+| **Pairwise comparison** | Picks the better of two items, pair after pair | A ranked list with win rates and Bradley–Terry strength | 3–20 items, number of rounds |
 | **Pin on image** | Taps a spot on the slide image (or a blank grid); arrow keys move a pin | Heat map and dots over the image | `max_pins` 1–10, the slide image |
 | **Form** | Fills in 1–30 fields: short/long text, number, e-mail, single/multiple choice, yes/no checkbox, date, rating 1–5; required fields are marked | Per field: bars for choices, yes/no and ratings, min/average/max for numbers, a scrollable list for text. E-mail addresses only appear in the export | Field label, kind, required, help text, options, limits |
 | **Yes/No** | Taps *Yes* or *No* (or *Don't know*, when offered) | Columns or bars like multiple choice | `dont_know`, editable labels (defaults in the presentation's language), skip logic on the answer |
@@ -496,6 +501,8 @@ Participant details:
 | **Content** | Reads (and sees the chart, if any) | Heading, text, image and an optional data chart | `data_chart` (see below) |
 
 Image choice and the slider are not quiz questions (the quiz already supports images on its options).
+
+Multiple choice, image choice, Yes/No and choice quizzes can also **ask how sure participants are** with the answer (see [Confidence with the answer](#confidence-with-the-answer)).
 
 <p>
 <img src="screenshots/usage/phone-image-choice.png" width="240" alt="An image-choice question on a phone: When should we hold the team day? with four picture buttons in a grid: a blossoming tree (Spring), a sailing boat (Summer), autumn trees (Autumn) and snowy hills (Winter).">
@@ -524,6 +531,82 @@ Word-cloud entries are normalised: case is lowered, punctuation is trimmed, and 
 **Shuffled options.** Turn on **Shuffle options for each participant** (`shuffle`) on multiple choice, image choice and choice quiz slides to show every participant the options in their own order. The order is fixed per participant and slide (it does not change on reload), the big screen keeps the order from the editor, and answers and results always use the original options, so exports and analytics are unaffected. Quiz options keep their colour and shape when shuffled.
 
 Yes/No and NPS answers can be changed until voting is locked, like multiple choice. Fill-in-the-blanks answers go through the profanity filter; with *Approve open answers* on, the blank clouds are kept off the big screen and phones and shown only to the presenter, on the results page and in the export.
+
+### Exercises and positioning
+
+These types are made for workshops, retrospectives, teaching and decision-making. They all work live and in self-paced surveys, export to Excel, CSV, PDF and PowerPoint, appear in analytics and the content catalogue, and survive the Markdown and CSV round trip.
+
+#### Two-axis positioning
+
+*Useful for:* prioritising ideas and backlog items, risk assessment, stakeholder mapping, Eisenhower-style triage, self-assessment of knowledge against confidence.
+
+Pick a **preset** (the axis names come in the presentation's language and stay editable) or **Custom**:
+
+| Preset | Horizontal axis | Vertical axis |
+|---|---|---|
+| `effort_impact` | Effort | Expected impact |
+| `likelihood_consequence` | Likelihood | Consequence |
+| `urgency_importance` | Urgency | Importance |
+| `interest_influence` | Interest | Influence |
+| `confidence_impact` | Confidence | Impact |
+| `readiness_criticality` | Readiness | Criticality |
+| `feasibility_desirability` | Feasibility | Desirability |
+| `knowledge_confidence` | Knowledge | Confidence |
+| `value_risk` | Business value | Implementation risk |
+| `detection_impact` | Detection capability | Potential impact |
+
+Each axis has **end labels** (*Low* / *High* by default with a preset). **Steps** makes the board discrete: with 5 steps an item snaps to 0, 25, 50, 75 or 100; with *Continuous* any whole value from 0 to 100 works. Items can be pictures (an alt text is required).
+
+On the phone, items are placed by tapping or dragging, with the arrow keys on a placed item (Shift for bigger moves), or with **Use sliders instead**: two 0–100 sliders per item, which screen readers announce with the value and the nearest end label. The big screen and results show the **mean** of each item with a cross over its **middle half** (the interquartile range), the four quadrants **shaded** with how many placements fell in each, a **Show each placement** toggle for the dots (the newest 2000), and a table with the same figures. Exports contain the means, the quartiles and the quadrant counts; analytics tracks the mean of each axis, and items can be broken down by a participant group. The middle line belongs to the right and upper quadrants.
+
+#### Quadrant brainstorming
+
+*Useful for:* SWOT analyses, retrospectives (start/stop/continue/more-less, the 4Ls: liked, learned, lacked, longed for), any brainstorm with four named areas.
+
+Choose a preset or name four areas yourself. Participants pick an area and write notes (default up to 5 notes of 140 characters each). The big screen shows a 2×2 board; with *Approve open answers* on, notes wait for approval like open text. The presenter moderates notes from the **Notes** tab (hide, show, approve). Exports list every note with its area.
+
+#### Prediction → reveal → reflection
+
+*Useful for:* activating prior knowledge, surfacing misconceptions, estimating before data is shown ("how many of our customers…?").
+
+1. **Predict** – participants choose an option or type a number. The actual answer is never sent to phones or the big screen before the reveal.
+2. **Reveal** – the presenter presses **Reveal the answer**. Predictions close; the big screen shows the distribution of predictions against the actual answer, how many were right (numbers: within the tolerance), and the explanation.
+3. **Reflect** – phones ask for a short reflection (default one, 280 characters). Reflections are moderated like open text and shown under the result.
+
+**Back to predicting** reopens predictions if you revealed too early.
+
+#### Before/after assessment
+
+*Useful for:* measuring learning or attitude change in a session, pre/post confidence, checking whether a discussion changed minds.
+
+Choose the format: a **scale** (0/1 to 2–10 with end labels), a **choice** (optionally with a correct option) or **confidence** (a 1–5 scale with confidence labels). The presenter collects the *before* answers, later presses **Ask again (after)** (**Back to “before”** undoes it), and participants answer again; each person's two answers are joined by their participant id. Results show before and after side by side and, per participant, how many moved up, stayed or moved down (for a choice with a correct answer: became right, unchanged, became wrong), the mean shift and a before → after table.
+
+**Small groups are protected:** per-person changes are only shown when at least *k* people answered both, where *k* is `privacy.breakdown_min_group_size` (default 5, never below 2); below that only the two separate distributions are shown, and cells of the before → after table under *k* are hidden.
+
+#### Best–worst choice
+
+*Useful for:* prioritising many items when everything feels important (MaxDiff), feature and value ranking, needs assessment.
+
+Each participant sees a few **rounds** of 3–8 items and marks the most and the least important item in each (the labels are editable). Every participant gets their own rounds; each item is shown about equally often. The score of an item is *(times best − times worst) / times shown*, from −100 to +100, and the results show a diverging bar per item.
+
+#### Pairwise comparison
+
+*Useful for:* ranking options by many small, easy decisions ("this or that"), comparing designs or priorities.
+
+Each participant compares a number of **rounds** of two items (up to 40, never the same pair twice). Pairs are balanced: items that have been shown least come first, and consecutive pairs avoid repeating an item. Results show each item's wins, comparisons, **win rate** and **strength**: a Bradley–Terry estimate of how likely an item is to be preferred, fitted over all comparisons (every item gets one virtual win and loss so that an item that never lost or never won still has a finite score), shown as a share of the total strength in percent. The list is sorted by strength.
+
+#### Confidence with the answer
+
+*Useful for:* spotting confident misunderstandings, formative assessment.
+
+Tick **Ask how sure participants are** on a quiz with options, multiple choice, image choice or Yes/No slide. Phones show an optional four-level rating (*Guessing*, *Unsure*, *Fairly sure*, *Certain*; 3 and 4 count as confident) above the options. Results show the average confidence per option and, when the slide has a correct answer, a 2×2 grid of confident/unsure against right/wrong. The confident wrong answers are highlighted.
+
+#### What the existing question types already cover
+
+* **Scored short answer** – the *Type the answer* quiz, with up to 20 accepted alternatives, accent and case folding and optional typo tolerance, plus the *Graded free text* quiz for manual scoring.
+* **Matching pairs** – the *Matching pairs* quiz; either side of a pair can now be a **picture** (with required alt text).
+* **Correct sequence** – the *Correct order* quiz, with partial credit.
+* **Categorisation** – the *Categorise* question and the *Sort into groups* quiz; items can be pictures.
 
 ### Video on slides
 
@@ -1005,6 +1088,12 @@ The first non-empty row is a header that names the columns. Column names are cas
 | `dont_know` | `don't_know` | Yes/No: `yes` adds *Don't know* |
 | `tags` | `tag` | [Catalogue](#content-catalogue) import: tags separated by `\|`, `;` or `,` |
 | `difficulty` | `level` | Catalogue import: `1`–`5`, or *easy*, *medium*, *hard* (also in Swedish, Norwegian, Danish and Finnish) |
+| `preset` | | Positioning (`effort_impact`, …) or quadrant brainstorming (`swot`, `start_stop`, `four_ls`) preset |
+| `format` | | Prediction: `choice` or `number`; before/after: `scale`, `choice` or `confidence` |
+| `steps` | | Positioning: `0` (continuous) or 2–11 |
+| `x_label`, `y_label` | | Positioning axis names |
+| `rounds`, `set_size` | | Best–worst and pairwise rounds; best–worst items per round |
+| `confidence` | | `yes` asks for confidence on quiz and choice questions |
 | `topic` | `subject` | Catalogue import: the topic |
 | `objective` | `learning_objective`, `goal` | Catalogue import: the learning objective |
 
@@ -1021,6 +1110,12 @@ The first non-empty row is a header that names the columns. Column names are cas
 * `matching_pairs` (`match`, `matching`, `pairs`): `options` are pairs written `Sweden = Stockholm` (or `->`, `→`).
 * `categorize_quiz` (`categorise_quiz`, `sort_quiz`): `options` are `Item = Group`, groups in `categories`.
 * `graded` (`graded_text`, `essay`): optional auto-accepted answers in `correct`.
+* `matrix` (`positioning`, `two_axis`, `2x2`): items in `options`; `preset`, `x_label`, `y_label`, `steps`.
+* `quadrant_notes` (`quadrants`, `swot`, `retro`, `quadrant_brainstorm`): a `preset` or four areas in `categories`.
+* `prediction` (`predict`): options with the actual answer in `correct`, or `format` `number` with `min`, `max` and the actual value in `correct`; the reveal text in `explanation`.
+* `before_after` (`pre_post`, `before/after`): `format`; scale range in `scale_min`/`scale_max`, or options.
+* `best_worst` (`maxdiff`): items in `options`, `set_size`, `rounds`.
+* `pairwise` (`this_or_that`, `pairwise_comparison`): items in `options`, `rounds`.
 
 Plenum accepts what spreadsheet programs write: comma, semicolon or tab as separator (detected from the header row), quoted fields with separators, quotes (`""`) and line breaks inside, a UTF-8 byte order mark, UTF-16 ("Unicode text") and Windows-1252 (Excel's "CSV (semicolon delimited)" on Nordic Windows). Decimal commas (`12,5`) work in number columns. An `.xlsx` file with the same columns in its first worksheet works too.
 

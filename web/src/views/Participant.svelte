@@ -11,6 +11,7 @@
   import { pickStorage, store } from '../lib/storage';
   import { loadFrame, saveFrame } from '../lib/framecache';
   import { isInteractive } from '../lib/slides';
+  import { phaseOf } from '../lib/exercises';
   import { END_SURVEY, surveyPath } from '../lib/branching';
   import { canShuffleQuestions, questionOrder } from '../lib/catalogue';
   import { teamById } from '../lib/teams';
@@ -358,11 +359,16 @@
 
   function respond(slide: Slide, answer: Answer) {
     message = '';
-    const multi = slide.type === 'word_cloud' || slide.type === 'open_text';
+    // Word-cloud, open-text, quadrant notes and prediction reflections
+    // add up, so each is its own action.
+    const multi = slide.type === 'word_cloud' || slide.type === 'open_text' || slide.type === 'quadrant_notes' || (slide.type === 'prediction' && !!answer.text);
     const meta: RespondMeta = { slideId: slide.id, round: slide.round ?? 0, multi, max: slide.max_entries ?? 1 };
-    // A changed answer replaces an unsent one; word-cloud and open-text
-    // entries add up, so each is its own action.
-    if (!queue('respond', '/respond', { slide_id: slide.id, answer }, { slot: multi ? undefined : 'respond:' + slide.id, meta })) return;
+    // A changed answer replaces an unsent one; a before/after answer only
+    // replaces one of the same phase.
+    const ph = phaseOf(slide);
+    const slot = multi ? undefined : 'respond:' + slide.id + (slide.type === 'before_after' ? ':' + ph : '');
+    if (slide.type === 'before_after') phaseSent = { ...phaseSent, [slide.id + ':' + ph]: slide.round ?? 0 };
+    if (!queue('respond', '/respond', { slide_id: slide.id, answer }, { slot, meta })) return;
     editing = null;
     app.announce = sendingNow ? t('part.sending') : t('receipt.waiting') + '. ' + t('receipt.waitingSub');
   }
@@ -518,7 +524,21 @@
     ['wow', '😮'],
     ['clap', '👏'],
   ];
-  const remainingFor = (s: Slide) => Math.max(0, (s.max_entries ?? 1) - (mine.entries[s.id] ?? 0) - queuedFor(s).length);
+  const remainingFor = (s: Slide) =>
+    Math.max(0, (s.max_entries ?? 1) - (mine.entries[s.id] ?? 0) - queuedFor(s).filter((a) => (a.meta as RespondMeta | undefined)?.multi).length);
+  /** Before/after phases answered in this round (sent from this phone). */
+  let phaseSent = $state<Record<string, number>>({});
+  /** Whether the participant is done with the slide in its current phase. */
+  function doneNow(s: Slide): boolean {
+    if (s.type === 'prediction' && s.phase === 'reflect') return remainingFor(s) < (s.max_entries ?? 1);
+    if (s.type === 'before_after') {
+      const ph = phaseOf(s);
+      const a = mine.answers[s.id];
+      return phaseSent[s.id + ':' + ph] === (s.round ?? 0) || !!(ph === 'after' ? a?.after : a?.before);
+    }
+    return answeredNow(s);
+  }
+  const entryKind = (s: Slide) => s.type === 'word_cloud' || s.type === 'open_text' || s.type === 'quadrant_notes' || (s.type === 'prediction' && s.phase === 'reflect');
   const quizResult = $derived.by(() => {
     if (!slide || slide.type !== 'quiz' || !frame?.quiz?.revealed) return null;
     // The server's verdict covers every quiz kind (and manual grades).
@@ -533,8 +553,8 @@
 </script>
 
 {#snippet answering(s: Slide)}
-  {@const done = answeredNow(s)}
-  {@const multiEntry = s.type === 'word_cloud' || s.type === 'open_text'}
+  {@const done = doneNow(s)}
+  {@const multiEntry = entryKind(s)}
   {#if done && editing !== s.id && !(multiEntry && remainingFor(s) > 0 && editing === s.id)}
     {@const st = stateOf(s) ?? 'sent'}
     {@const waiting = st === 'waiting'}
@@ -579,7 +599,7 @@
   {:else if s.type === 'quiz' && frame?.quiz?.revealed}
     <div class="confirm"><div class="tick lock" aria-hidden="true"><Icon name="timer" size={40} /></div><h2>{t('part.timeUp')}</h2><p class="waiting">{t('part.waitingNext')}</p></div>
   {:else}
-    {#key s.id + ':' + (s.round ?? 0)}
+    {#key s.id + ':' + (s.round ?? 0) + ':' + phaseOf(s)}
       <AnswerForm slide={s} lang={lang()} participant={store.get('pid:' + code) ?? ''} previous={previousAnswer(s)} remaining={multiEntry ? remainingFor(s) : undefined} onsubmit={(a) => respond(s, a)} />
     {/key}
   {/if}

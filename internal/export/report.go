@@ -239,11 +239,15 @@ func BuildReport(in ReportInput) *Report {
 			if r != nil {
 				rs.Respondents = r.Respondents
 				if r.Respondents > 0 {
-					if qb, ok := newTypeBlocks(sl, r, l, lang); ok {
+					if eb, ok := exerciseBlocks(sl, r, l, lang); ok {
+						rs.Blocks = eb
+					} else if qb, ok := newTypeBlocks(sl, r, l, lang); ok {
 						rs.Blocks = qb
 					} else {
 						rs.Blocks = append(resultBlocks(sl, r, l), sliderBlocks(sl, r, lang)...)
 					}
+					rs.Blocks = append(rs.Blocks, positioningBlocks(sl, r, l, lang)...)
+					rs.Blocks = append(rs.Blocks, confidenceBlocks(r, lang)...)
 					rs.Blocks = append(rs.Blocks, explanationBlock(sl, lang)...)
 				}
 			}

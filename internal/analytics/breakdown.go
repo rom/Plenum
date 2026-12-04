@@ -158,6 +158,11 @@ func BreakdownTarget(sl *model.Slide) string {
 		}
 	case model.Scale, model.Slider, model.Number, model.NPS:
 		return BreakdownScale
+	case model.Prediction: // the predictions, not the reflections
+		if sl.Format == model.FormatNumber {
+			return BreakdownScale
+		}
+		return BreakdownChoice
 	}
 	return ""
 }
@@ -435,7 +440,7 @@ func choiceValuer(sl *model.Slide) valuer {
 	v := valuer{kind: BreakdownChoice}
 	for i, o := range sl.Options {
 		idx[o.ID] = i
-		v.columns = append(v.columns, BreakdownColumn{ID: o.ID, Label: o.Label, Correct: sl.Type == model.Quiz && correct[o.ID]})
+		v.columns = append(v.columns, BreakdownColumn{ID: o.ID, Label: o.Label, Correct: (sl.Type == model.Quiz || sl.Type == model.Prediction) && correct[o.ID]})
 	}
 	v.read = func(a model.Answer) ([]int, float64, bool) {
 		var cols []int

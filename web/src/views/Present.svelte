@@ -7,7 +7,7 @@
   import { clampScale, stepScale, SCALE_MAX, SCALE_MIN } from '../lib/projector';
   import { isInteractive, typeIcon } from '../lib/slides';
   import { visibleStep } from '../lib/timer';
-  import type { PresPermissions, Presentation } from '../lib/types';
+  import type { PresPermissions, Presentation, Slide } from '../lib/types';
   import { aiStatus } from '../lib/ai';
   import { consolePath, resultMessage, sendFollowUp, type FollowUpResult } from '../lib/followup';
   import FollowUpDialog from '../components/FollowUpDialog.svelte';
@@ -68,8 +68,10 @@
   const canNext = $derived(!!f && !!st && visibleStep(st.slide_index, 1, f.slide_count, f.hidden_slides) >= 0);
   const tm = $derived(f?.timer);
 
+  /** Slides whose text entries the presenter moderates. */
+  const moderatesEntries = (s: Slide | undefined) => s?.type === 'open_text' || s?.type === 'quadrant_notes' || s?.type === 'prediction';
   $effect(() => {
-    if (slide?.type === 'open_text') tab = 'entries';
+    if (moderatesEntries(slide)) tab = 'entries';
     else if (slide?.type === 'word_cloud') tab = 'words';
     else if (slide?.type === 'qa') tab = 'qa';
     else if (isGraded) tab = 'grading';
@@ -335,6 +337,20 @@
             {#if (slide.type === 'number' || slide.type === 'slider') && slide.correct_value !== undefined && !st.revealed}
               <button class="btn" onclick={() => act('reveal')}><Icon name="sparkles" />{t('present.reveal')}</button>
             {/if}
+            {#if slide.type === 'prediction'}
+              {#if f.phase === 'reflect'}
+                <button class="btn" onclick={() => act('phase', { status: 'predict' })}><Icon name="undo" />{t('present.backToPredict')}</button>
+              {:else}
+                <button class="btn primary" onclick={() => act('reveal')}><Icon name="sparkles" />{t('present.revealAnswer')}</button>
+              {/if}
+            {/if}
+            {#if slide.type === 'before_after'}
+              {#if f.phase === 'after'}
+                <button class="btn" onclick={() => act('phase', { status: 'before' })}><Icon name="undo" />{t('present.backToBefore')}</button>
+              {:else}
+                <button class="btn primary" onclick={() => act('phase', { status: 'after' })}><Icon name="shift" />{t('present.startAfter')}</button>
+              {/if}
+            {/if}
             <button class="btn danger" onclick={async () => (await ask(t('present.resetConfirm'), { danger: true, confirm: t('present.reset') })) && act('reset')}><Icon name="reset" />{t('present.reset')}</button>
           {/if}
           {#if f.video && st.active}
@@ -419,7 +435,7 @@
           <h2 id="mod-h" class="sr-only">{t('present.moderation')}</h2>
           <div class="mtabs" role="tablist">
             <button role="tab" aria-selected={tab === 'qa'} onclick={() => (tab = 'qa')}><Icon name="question" size={16} />{t('present.qaPanel')}{#if pendingQs}<span class="badge">{pendingQs}</span>{/if}</button>
-            {#if slide?.type === 'open_text'}<button role="tab" aria-selected={tab === 'entries'} onclick={() => (tab = 'entries')}><Icon name="chat" size={16} />{t('type.open_text')}</button>{/if}
+            {#if moderatesEntries(slide)}<button role="tab" aria-selected={tab === 'entries'} onclick={() => (tab = 'entries')}><Icon name="chat" size={16} />{t(slide?.type === 'open_text' ? 'type.open_text' : slide?.type === 'prediction' ? 'present.reflections' : 'present.notesTab')}</button>{/if}
             {#if isGraded}<button role="tab" aria-selected={tab === 'grading'} onclick={() => (tab = 'grading')}><Icon name="check" size={16} />{t('grading.title')}{#if f.results?.quiz?.pending}<span class="badge">{f.results.quiz.pending}</span>{/if}</button>{/if}
             {#if slide?.type === 'word_cloud'}<button role="tab" aria-selected={tab === 'words'} onclick={() => (tab = 'words')}><Icon name="cloud" size={16} />{t('type.word_cloud')}</button>{/if}
           </div>
@@ -428,7 +444,7 @@
               {#if !f.settings.qa_enabled}<p class="muted">{t('editor.qaEnabled')}: {t('account.mfaOff')}</p>{/if}
               {#if !rehearsing}<p class="small"><a href="/moderate/{id}" target="_blank" rel="noopener"><Icon name="users" size={14} /> {t('qa.openModeratorView')}</a></p>{/if}
               <QAModerator compact questions={f.questions} labels={f.labels ?? []} {people} me={app.me?.user.id ?? ''} send={live.qa} />
-            {:else if tab === 'entries' && slide?.type === 'open_text'}
+            {:else if tab === 'entries' && moderatesEntries(slide)}
               {#if (f.results?.entries ?? []).length === 0}<p class="muted">{t('present.noEntries')}</p>{/if}
               <TextThemes themes={f.results?.themes} entries={f.results?.entries} samples={1} />
               <OpenTextWall entries={f.results?.entries ?? []} layout="list" moderate={(eid, status) => act('entry_status', { target: eid, status })} />
