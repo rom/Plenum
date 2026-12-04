@@ -340,6 +340,19 @@ Audio adds a file type to the media upload path (B0, operators only), files serv
 | T/D: set-up "Test" used to make the server call arbitrary hosts | Only two fixed targets (the server's own `public_url` and Google's token endpoint), 5 s timeout, admin only, CSRF, audited | – |
 | I: the status probe reveals which sessions run | Public answer is limited to on/off flags and `live`/`not_live`/`unknown` for a code; code lookups share the join rate limit and the wrong-code budget, so it is no better than `/join` for sweeping codes | Anyone with a join code can see whether its presentation is running (as on the join page) |
 
+### Countdowns in self-paced surveys (v0.8)
+
+A question with an automatic countdown that closes answers runs one deadline per participant in a self-paced survey. The participant API gains `POST /api/v1/live/{code}/countdown` (B0/B1, participant token).
+
+| STRIDE | Threat | Mitigation |
+|---|---|---|
+| Tampering | A participant sets their phone's clock back, sends a start time or deadline, or edits the stored countdown to get more time | The server starts the countdown on its own clock and checks every answer against it (3 s grace); the request body accepts only `slide_id` (unknown fields are `400`); phones' clocks are used only to display the time |
+| Tampering | Restarting the clock by opening the question again, from another tab or after a reload | The first opening in a slide's round fixes the start; later calls return the same deadline (tested); only the presenter's `reset` starts a new round |
+| Spoofing | Opening or answering as another participant to burn their time | Countdowns are keyed by the participant id behind the participant token, like answers |
+| Denial of service | Flooding `/countdown` to grow server memory | Shares the per-participant answer rate limit; at most one start per participant and timed slide, bounded by `live.max_participants` and the deck size; kept in memory only |
+| Information disclosure | Reading questions before starting the clock | Self-paced phones receive every question at once (as before), so a participant can read ahead and open a question later; the countdown limits the time between opening (or the first answer) and answering, not reading. Use presenter pace when that matters |
+| Repudiation | "My answer was on time" | The phone shows *Not sent: time ran out* for an answer refused as late, and an answer accepted in time stays confirmed on resends (idempotency keys) |
+
 ## Abuse cases
 
 | # | Abuse case | Handling |
@@ -433,6 +446,9 @@ Audio adds a file type to the media upload path (B0, operators only), files serv
 | AB87 | Someone leaves many imports half-finished to fill the database with states | At most 20 pending states per user (`429`), 10-minute expiry, purged with the other expired rows; deleting a user deletes their states |
 | AB88 | A compromised operator account with `system.overview` uses the set-up tests to probe the network | The tests have fixed targets (own `public_url`, Google's token endpoint), a 5 s timeout and are audited as `integrations.check_test` |
 | AB89 | A script uses the public status probe to sweep join codes or to watch when sessions start | Code lookups count against the per-IP join limit and the wrong-code budget (AB5), returning `429` once spent; without a code the probe returns only configuration flags |
+| AB90 | A participant in a timed self-paced survey changes the phone's clock, or sends a forged start time, to answer after the countdown | The deadline is measured on the server from the first opening or answer; requests with extra fields are refused (`400`); late answers get `409 time_up` (3 s grace for latency) |
+| AB91 | A participant skips the opening call and answers whenever they like, or reopens the question to restart the clock | Without an opening the first answer starts the clock, so the time to change an answer is still bounded; reopening returns the same deadline. Reading ahead is possible in self-paced mode (documented residual risk above) |
+| AB92 | A participant queues answers offline and replays them after the deadline, or resends an old answer with a new idempotency key | Only a resend of an answer accepted in time (same key) is confirmed; anything new that arrives after the server's deadline is refused as `time_up`, whatever the phone says about when it was written |
 
 ## Review cadence
 

@@ -10,6 +10,13 @@ All notable changes to Plenum are listed here. The format follows
 Everything since 0.1.0: the v0.2 to v0.7 items of the [roadmap](ROADMAP.md), not yet released under a version number. Most items name the roadmap version they belong to or their pull request. Under *Added*, the v0.7 items come first, in the order of the roadmap's v0.7 section; the earlier items follow.
 
 ### Added
+- **Countdowns on any slide (v0.8):** the voting timer becomes a countdown with options, see [USAGE](USAGE.md#countdown):
+  - any slide except a quiz question can have one, content slides included ("Break: 5 minutes", "Discuss with your neighbour"); quiz time limits are unchanged
+  - new slide fields `timer_start` (`manual` or `auto`: start when the slide opens), `timer_end` (`lock` answers at zero, or only `show` the clock; content slides always only show it) and `timer_show` (`both`, `screen` or `phones`), validated as enums, stored only when not the default and dropped without a countdown, so existing decks load and save unchanged; no migration
+  - start, pause, +30 s and reset for every timed slide in the presenter console and now also on the phone remote; a clock in the console when the countdown is shown on phones only
+  - self-paced surveys: an automatic countdown runs per participant from when they open the question (`POST /api/v1/live/{code}/countdown`); with `lock` the server refuses answers more than 3 s after the participant's deadline (`409 time_up`) on its own clock, never the phone's; phones show *Time's up* and let the participant continue; answers queued offline count if they reach the server in time, resent answers accepted in time stay confirmed
+  - countdown ticks and the time-up sound, and the progress meter's *hide while a countdown runs*, cover the new countdowns
+  - a text alternative on every clock, screen-reader announcements at most every five minutes (each minute in the last five, then 30, 10 and 5 seconds and zero), no pulse with reduced motion, and the WCAG 2.2.1 options in [ACCESSIBILITY](ACCESSIBILITY.md#known-limitations); all texts in five languages; new states in the accessibility run; threat model AB90–AB92
 - **Durable answer receipts** (v0.7): "your answer is saved" now means the answer is in the database.
   - the phone keeps an answer until the server confirms the commit; it shows *waiting for connection*, *sent* and *saved*, announced to screen readers in all five languages; only *saved* has the green tick
   - each answer is stored with its idempotency key in one transaction (new table `answer_keys`, migration for SQLite, PostgreSQL and MySQL/MariaDB), so resends after a crash are counted once

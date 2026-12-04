@@ -53,7 +53,7 @@ Every error has the same shape:
 | 409 | `closed` | The presentation is not running. |
 | 409 | `not_current` | The answer is for a slide that is no longer active. |
 | 409 | `locked` | Voting is locked by the presenter. |
-| 409 | `time_up` | The quiz timer expired (1.5 s grace is allowed for network latency). |
+| 409 | `time_up` | The quiz timer expired (1.5 s grace is allowed for network latency), or the participant's own [countdown](#countdowns) in a self-paced survey (3 s grace). |
 | 409 | `already_answered` | A second answer to a quiz question. |
 | 409 | `limit` | Maximum word-cloud/open-text entries per participant or per slide, or the Q&A cap. |
 | 409 | `qa_disabled` | Q&A is not enabled for this presentation. |
@@ -274,6 +274,7 @@ Two optional fields:
 * `path` (audience pace only): the slide ids this participant's skip logic leads through, in order, computed by the server from their answers. See [Skip logic](#skip-logic-branching).
 * `team` (team play only): the id of the participant's team.
 * `quiz`: per answered quiz slide, once revealed (or after moving on), `{score, correct?, partial?}`: the points earned and whether the answer was fully or partly correct. A graded free-text answer's `grade` (`{status, points, comment?, auto?}`) is likewise only included after the reveal.
+* `countdowns` (audience pace only): the participant's own [countdowns](#countdowns) in the current rounds, by slide id (`CountdownView`, see [`POST /api/v1/live/{code}/countdown`](#post-apiv1livecodecountdown)), so a reloaded phone shows the same clock.
 
 And two about receipts:
 
@@ -307,6 +308,7 @@ Semantics:
 * Form text answers go through the profanity filter (`rejected` in block mode, masked in mask mode).
 * Quiz answers are accepted **once** and scored at answer time.
 * Word-cloud and open-text submissions **append** until `max_entries` is reached.
+* In audience pace, an answer to a slide whose [countdown](#countdowns) starts automatically and closes answers is refused with `time_up` once the participant's own countdown (plus 3 s) has passed. A resent answer that was accepted in time (same `Idempotency-Key`) is still confirmed.
 * In audience pace with skip logic, an answer to a slide that is not on the participant's path is refused with `not_on_path`. Going back to earlier slides on the path is always allowed; a changed answer can change the rest of the path.
 * With team play on, a participant without a team who answers a quiz question is put into the smallest team.
 * Errors: `closed`, `not_current`, `locked`, `time_up`, `already_answered`, `limit`, `rejected`, `not_on_path`, `invalid`, `busy`, `rejoin`.
@@ -325,6 +327,24 @@ The server's receipt mode is `live.durability` ([CONFIG.md](CONFIG.md#live)). Pr
 | `409` | `superseded` | A resent answer whose write had failed was replaced by a newer answer from the same participant | Done; the newer answer counts |
 
 Errors that are not about saving (`closed`, `locked` and so on) are as above.
+
+### `POST /api/v1/live/{code}/countdown`
+
+Audience pace only: tells the server that the participant opened a slide whose [countdown](#countdowns) starts automatically, and returns the participant's own countdown.
+
+```json
+{ "slide_id": "<slide id>" }
+```
+
+Response (`CountdownView`):
+
+```json
+{ "slide_id": "q1", "duration": 60, "started_at": 1796227116577, "deadline": 1796227176577, "server_time": 1796227116577, "lock": true }
+```
+
+* The first call in the slide's round starts the countdown on the server's clock; later calls (a reload, another tab) return the same deadline. The body has only `slide_id`: other fields, such as a start time, are refused with `400`. Count down with `deadline` and the offset between `server_time` and the device's clock.
+* `lock` is true when answers close at zero; the server then refuses answers that arrive after `deadline` plus 3 s (`409 time_up`). Without an earlier call, the participant's first answer starts the countdown.
+* Errors: `not_current` (not a self-paced slide with an automatic countdown, hidden, or unknown), `not_on_path`, `closed`, `rejoin`, `rate_limited` (shares the answer limit), `bad_request`.
 
 ### `POST /api/v1/live/{code}/nickname`
 
@@ -428,7 +448,7 @@ For networks whose proxies buffer or cut SSE, every stream also exists as a WebS
   "quiz": { "started_at": 1796227110000, "deadline": 1796227130000, "revealed": false },
   "questions": [ { "...QuestionView": "" } ],
   "teams_locked": false
-  "timer": { "duration": 60, "running": true, "deadline": 1796227170000, "remaining": 53423 }
+  "timer": { "duration": 60, "running": true, "deadline": 1796227170000, "remaining": 53423, "lock": true }
 }
 ```
 
@@ -437,7 +457,7 @@ For networks whose proxies buffer or cut SSE, every stream also exists as a WebS
 * `slides` is sent in audience pace: all interactive slides except quizzes, so participants can answer in their own time. Each slide includes its `branching`, so phones can follow the same path offline; the server still checks every answer.
 * `teams_locked` is true with team play on once the quiz has started; phones then stop offering a team choice.
 * `slides` is sent in audience pace: all interactive slides except quizzes and [hidden slides](#hidden-slides), so participants can answer in their own time.
-* `timer` is the [voting timer](#voting-timers) of the current slide (presenter pace only).
+* `timer` is the [countdown](#countdowns) of the current slide (presenter pace only), unless it is shown on the big screen only (`timer_show: screen`). In audience pace each phone runs its own countdown (see [`/countdown`](#post-apiv1livecodecountdown)); slides carry `timer`, `timer_start`, `timer_end` and `timer_show`.
 * `results` is included when `results_visible && (settings.results_on_phones || quiz or number revealed)`, and always for leaderboard slides.
 * `questions` is included when Q&A is enabled: only `visible` and `answered` questions, at most 100, sorted unanswered first, then by votes, then by age. Questions merged into another are left out. Each question carries its public `replies` (`{id, body, created_at}`), and its `followup` status only when `qa_publish_followup` is on and the session is not live. Labels, assignees, private notes and merged originals are never sent to participants or the big screen.
 * When `active` is false but Q&A is offered outside the session (within the opening hours, or a published follow-up list), `questions` is sent too.
@@ -475,7 +495,7 @@ Sent on the presenter stream (presenter console and big screen):
 
 * `slide` and `next` are full slides, including speaker `notes` and quiz `correct` answers. `next` is the next slide that is not hidden.
 * `hidden_slides` lists the indexes of hidden slides, so consoles can dim them and disable *previous*/*next* when only hidden slides remain.
-* `state` also carries the timer fields `timer_slide`, `timer_running`, `timer_deadline`, `timer_remaining` and `timer_expired`; `timer` is the ready-to-display view.
+* `state` also carries the timer fields `timer_slide`, `timer_running`, `timer_deadline`, `timer_remaining` and `timer_expired`; `timer` is the ready-to-display view. The big screen of an [embed](#embed-links) does not get `timer` when the countdown is shown on phones only.
 * `results` are always included. The big screen decides whether to show them using `state.results_visible`.
 * `join` (`{qr_only?, url?}`) says how people join: for QR-only presentations `qr_only: true` and `url` is the QR join link to show instead of the code. `state.join_qr` is true while the full-screen join QR is shown on the big screen.
 * `questions` include `pending` and `hidden` items for moderation, with all replies (with `visibility`, `author_id`, `author_name`), `labels` (label ids), `assignee` (user id), `followup` and `merged` (the merged originals: `{id, body, nickname?, status, votes, created_at, merged_at, replies?}`). `labels` lists the presentation's labels as `LabelView` `{id, name, color, bg, fg}`. The big screen receives the participant projection instead.
@@ -898,10 +918,10 @@ Editors with the presentation open receive the change as a normal saved revision
 | `video_restart` | – | Jump back to the start of the video |
 | `video_seek` | `position` (seconds, 0–86400) | Jump to a position |
 | `restart_timer` | – | Quiz: restart the countdown |
-| `timer_start` | – | Start (or resume) the [voting timer](#voting-timers) of the current slide. After it ran out, restarts the full duration and reopens voting. |
-| `timer_pause` | – | Pause a running timer (`400 bad_action` when it is not running) |
-| `timer_add` | – | Add 30 s (capped at 30 min). After it ran out, reopens voting for 30 s. |
-| `timer_stop` | – | Cancel the countdown and reset it to the full duration. Voting stays as it is. |
+| `timer_start` | – | Start (or resume) the [countdown](#countdowns) of the current slide. After it ran out, restarts the full duration and, on a slide that closes answers at zero, reopens voting. Also from the phone remote |
+| `timer_pause` | – | Pause a running countdown (`400 bad_action` when it is not running). Also from the phone remote |
+| `timer_add` | – | Add 30 s (capped at 30 min). After it ran out, runs again for 30 s and, on a slide that closes answers at zero, reopens voting. Also from the phone remote |
+| `timer_stop` | – | Cancel the countdown and reset it to the full duration. Voting stays as it is. Also from the phone remote |
 | `show_join_qr` / `hide_join_qr` | – | Show or hide the full-screen join QR code on the big screens (also from the phone remote) |
 | `sound_mute` / `sound_unmute` | – | Silence every big screen ([sound](#sound)); `state.sound_muted`. Also from the phone remote |
 | `phones_mute` / `phones_unmute` | – | Tell phones to stop playing sound; `state.phones_muted`, and `sound_muted` in the `ParticipantFrame`. Also from the phone remote |
@@ -921,14 +941,22 @@ Quiz timing:
 * Results are revealed automatically at the deadline.
 * Re-entering an already answered quiz shows it as finished. Use `reset` to play it again.
 
-### Voting timers
+### Countdowns
 
-Any non-quiz interactive slide (multiple choice, word cloud, open text, scale, ranking, points, number, matrix, pin, form) can have a `timer` of 10–1800 seconds. Quizzes keep their own `time_limit` and are not affected.
+Any slide except a quiz question can have a `timer` of 10–1800 seconds: questions and content, leaderboard and Q&A slides. Quizzes keep their own `time_limit` and are not affected. Three options (stored only when they differ from the default, and dropped without a `timer`):
 
-* Entering the slide arms the timer, paused at its full duration. The presenter starts it with `timer_start`.
-* The **server is the source of truth**: the deadline is stored in the persisted live state (it survives a restart) and checked on every broadcast tick and before every answer. At the deadline the slide is **locked** exactly like `lock`: answers get `409 locked`, phones show "voting is closed". `unlock` still works.
-* Timers apply in presenter pace only; audience-paced presentations never lock.
-* `TimerView`: `{duration (s), running, deadline? (Unix ms, while running), remaining (ms, as of server_time), expired?}`. It is sent to the console, the big screen and phones.
+| Field | Values | Default |
+|---|---|---|
+| `timer_start` | `manual`, `auto` | `manual`: entering the slide arms the countdown, paused at its full duration, and the presenter starts it with `timer_start`. `auto`: it starts when the slide is entered (or when the session starts on it). |
+| `timer_end` | `lock`, `show` | `lock` on questions: at zero the slide is **locked** exactly like `lock`. `show`: answers stay open. Content, leaderboard and Q&A slides only show the clock (the field is dropped). |
+| `timer_show` | `both`, `screen`, `phones` | `both`. `screen`: not sent to phones; `phones`: not sent to embedded big screens (the console and `/screen` get it with `timer.show`, and the screen hides it). |
+
+Presenter clock (presenter pace, and content slides in any pace):
+
+* The **server is the source of truth**: the deadline is stored in the persisted live state (it survives a restart) and checked on every broadcast tick and before every answer. With `lock`, answers after the deadline get `409 locked` and phones show "voting is closed"; `unlock`, `timer_add` and `timer_start` reopen voting. With `show` (and on content slides) none of the timer actions changes `locked`.
+* `TimerView`: `{duration (s), running, deadline? (Unix ms, while running), remaining (ms, as of server_time), expired?, auto?, lock?, show? ("screen" or "phones")}`.
+
+Participant clock (audience pace): a question with `timer_start: auto` runs a countdown per participant, from the first [`/countdown`](#post-apiv1livecodecountdown) call or, without one, the participant's first answer, on the server's clock. With `lock` the server refuses answers more than 3 s after the participant's deadline (`409 time_up`), whatever the phone's clock says. A `manual` countdown is not used in audience pace. The participants' start times are kept in memory: after a restart (or a move to another node) a participant's countdown starts again at their next opening or answer. `reset` starts a new round and new countdowns.
 
 ### Hidden slides
 
@@ -957,7 +985,7 @@ Send the token in the `X-Remote-Token` header. It carries no ambient credentials
 | `GET /api/v1/remote/slides` | The slides in order without content, `[{index, id, type, title, hidden?}]`, for mapping PowerPoint slides to Plenum slides (`Cache-Control: no-store`) |
 | `GET /api/v1/remote/followup` | `{"allowed": bool}`: whether the link may [ask a follow-up](#ask-a-follow-up) (the presenter behind it may edit the presentation as well as present it; re-checked on every request). |
 | `POST /api/v1/remote/followup` | The same body and answer as `POST /presentations/{id}/live/followup`. `403 forbidden` (audited as `remote.denied`) when the presenter may not edit the presentation. Audited with `"via": "remote"`. |
-| `POST /api/v1/remote/control` | A `Control`, limited to `start`, `stop`, `next`, `prev`, `goto`, `show_results`, `hide_results`, `lock`, `unlock`, `reveal`, `phase`, `restart_timer` and `question_status` with `visible`, `hidden` or `answered`. Other actions: `403 forbidden` (audited as `remote.denied`). Every action is audited as `live.<action>` with `"via": "remote"`. |
+| `POST /api/v1/remote/control` | A `Control`, limited to `start`, `stop`, `next`, `prev`, `goto`, `show_results`, `hide_results`, `lock`, `unlock`, `reveal`, `phase`, `restart_timer`, `timer_start`, `timer_pause`, `timer_add`, `timer_stop` and `question_status` with `visible`, `hidden` or `answered`. Other actions: `403 forbidden` (audited as `remote.denied`). Every action is audited as `live.<action>` with `"via": "remote"`. |
 | `POST /api/v1/remote/projector` | The same body and answer as `POST /presentations/{id}/projector` (`{"enabled": bool?, "scale": 50–300?}`), for the zoom buttons of the phone remote. Audited as `live.projector` with `"via": "remote"`. |
 
 ### Embed links
@@ -1618,7 +1646,7 @@ A `Sound` is `{src, target?, volume?, loop?, fade_in?, fade_out?, title?, transc
 
 | Event | Targets | Plays |
 |---|---|---|
-| `countdown` | `screen`, `phones`, `both` | a tick in each of the last 5 seconds of a quiz countdown or running voting timer |
+| `countdown` | `screen`, `phones`, `both` | a tick in each of the last 5 seconds of a quiz countdown or a running slide [countdown](#countdowns) (on a self-paced phone, the participant's own) |
 | `time_up` | `screen`, `phones`, `both` | a gong when the countdown reaches zero |
 | `reveal` | `screen`, `phones`, `both` | the big screen plays *success* when a quiz or target is revealed; a phone plays *success*, *fail* or *chime* for its own correct, wrong or partly correct answer |
 | `leaderboard` | `screen`, `phones`, `both` | a drumroll when a leaderboard slide opens |
@@ -1689,7 +1717,10 @@ Teams lock when the quiz starts: a quiz slide is open in a running session, or a
 | `layout` | any | free-form hint for the UI (for example `cards` for open text) |
 | `branching` | self-paced types (all interactive types except quiz) | skip logic, see below |
 | `hidden` | any | `true` skips the slide when presenting (see [Hidden slides](#hidden-slides)) |
-| `timer` | interactive types except quiz | voting timer in seconds, 10–1800, or 0/absent for none; out of range → `400`; dropped on other types (see [Voting timers](#voting-timers)) |
+| `timer` | every type except quiz | countdown in seconds, 10–1800, or 0/absent for none; out of range → `400`; dropped on quiz slides (see [Countdowns](#countdowns)) |
+| `timer_start` | with `timer` | `manual` (default) or `auto`; anything else → `400` |
+| `timer_end` | with `timer` | `lock` (default on questions) or `show`; dropped on content, leaderboard and Q&A slides; anything else → `400` |
+| `timer_show` | with `timer` | `both` (default), `screen` or `phones`; anything else → `400` |
 | `source` | any | catalogue provenance `{item, version, index?, draw?}`: set by the server when slides are inserted or drawn from the [content catalogue](#content-catalogue), kept on save; `item` a valid id, `version` 1–10000, `index` 0–199 |
 
 Prediction slides send `correct`, `correct_value`, `tolerance` and `explanation` only in the `reflect` phase. `PublicSlide.phase` (and `PresenterFrame.phase`) is the live phase of the current prediction (`predict`, `reflect`) or before/after (`before`, `after`) slide.
