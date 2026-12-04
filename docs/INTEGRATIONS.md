@@ -404,8 +404,8 @@ What presenters see, and why:
 * CSP: `frame-ancestors 'none'` on every non-embed route; third-party script origins only on the vendor's own pages; Google Slides sources and packages are served as sandboxed downloads.
 * LMS (LTI 1.3): platform-signed id tokens validated against the platform's keys with nonce and state replay protection; frame-ancestors only for registered platforms on the LTI views; tool keys sealed at rest; minimal claims; see the section above.
 * Present in Plenum: authenticated and CSRF-protected (`POST /api/v1/present-from` needs `presentation.create`), SSRF-safe downloader, rate-limited, audited.
-* Signed-in Google import: authorization code flow with PKCE (S256); state hashed at rest, bound to user and login session, single-use, 10-minute TTL; online access only, token in memory for one import and revoked; Google hosts allow-listed in the SSRF-safe downloader; file type and size checked before conversion; audited (AB115–AB117).
-* Set-up checks: system administrators only; no outbound request except the two tests an administrator starts (5 s timeout, audited) (AB118).
-* Status probe `GET /api/v1/integrations/status`: public, no credentials, only on/off flags and, for a join code, running or not; code lookups share the join rate limit and the wrong-code limit (AB119).
+* Signed-in Google import: authorization code flow with PKCE (S256); state hashed at rest, bound to user and login session, single-use, 10-minute TTL; online access only, token in memory for one import and revoked; Google hosts allow-listed in the SSRF-safe downloader; file type and size checked before conversion; audited (AB85–AB87).
+* Set-up checks: system administrators only; no outbound request except the two tests an administrator starts (5 s timeout, audited) (AB88).
+* Status probe `GET /api/v1/integrations/status`: public, no credentials, only on/off flags and, for a join code, running or not; code lookups share the join rate limit and the wrong-code limit (AB89).
 
 See [SECURITY.md](SECURITY.md) and [THREATMODEL.md](THREATMODEL.md) for the threat analysis and [API.md](API.md#integrations) for the endpoints.

@@ -2,7 +2,7 @@
 
 Ready-made presentations, deployment recipes and API scripts. The YAML files
 in [`presentations/`](presentations) are also built into the binary as the
-**templates** offered under *New → From template* in the editor.
+**templates** offered under **Templates** on the dashboard.
 
 ## Use cases
 
@@ -17,7 +17,7 @@ in [`presentations/`](presentations) are also built into the binary as the
 | **Town hall Q&A** | [`town-hall-qa.yaml`](presentations/town-hall-qa.yaml) | Anonymous questions with upvotes and moderation, high-contrast theme for large halls |
 | **Planning workshop** | [`planning-workshop.yaml`](presentations/planning-workshop.yaml) | Check-in *form* (e-mail only in the export, moderated free text), *number guess* revealed by the presenter, *100 points* for priorities, *2×2 effort/impact matrix*, *pin* where people sit |
 | **Decision workshop** | [`decision-workshop.yaml`](presentations/decision-workshop.yaml) | *Quadrant brainstorming* (SWOT), *prediction → reveal → reflection*, a *before/after* confidence check, *best–worst* and *pairwise* prioritisation, *two-axis positioning* with a preset and steps, and a quiz that asks how sure people are |
-| **Multilingual** | [`nordic-languages.yaml`](presentations/nordic-languages.yaml) | Norwegian, Danish and Finnish questions; participants' UI follows their browser language (en, sv, nb, da, fi) |
+| **Multilingual** | [`nordic-languages.yaml`](presentations/nordic-languages.yaml) | Norwegian, Danish and Finnish questions; the audience language is Norwegian (`language: nb`), so phones and the big screen show Plenum's own texts in Norwegian whatever the presenter's interface language (any of en, sv, nb, da, fi can be chosen) |
 | **Business review with numbers** | [`quarterly-review-charts.yaml`](presentations/quarterly-review-charts.yaml) | Content slides with presenter-authored data charts (columns, donut, line, funnel, KPI gauge, waterfall, radar, stacked bars, table) between audience questions |
 
 ### Style templates

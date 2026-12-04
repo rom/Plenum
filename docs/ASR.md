@@ -61,7 +61,7 @@ Each requirement lists its rationale, the decision taken, and how it is verified
 ## ASR-7 Privacy and GDPR
 
 * **Requirement:** data minimisation, retention, a processor agreement, data residency (EU/Sweden).
-* **Decision:** no participant personal data (not even IP addresses) is persisted; pseudonymous exports; configurable retention purge; erase-results; fully self-hostable with no outbound calls except the database and IdP.
+* **Decision:** by default no participant personal data (not even IP addresses) is persisted, and the opt-in exam and LMS modes store pseudonyms; pseudonymous exports; configurable retention purge; erase-results; fully self-hostable, with outbound calls only to services the operator configures (database, IdP, mail, cluster bus, AI providers, learning platforms, Google for the signed-in import).
 * **Verification:** tests that participants' tables hold no IP or user-agent columns, that the purge deletes old rows, and that exports contain pseudonyms only.
 
 ## ASR-8 Accessibility
@@ -106,7 +106,7 @@ Each requirement lists its rationale, the decision taken, and how it is verified
 
 * **Requirement:** a participant can vote in under 10 seconds, and a presenter can go from an empty presentation to the first question in under a minute.
 * **Decisions:**
-  * no participant login;
+  * no participant login by default (exam mode and LMS launches are opt-in);
   * numeric codes that tolerate spaces and hyphens, plus a QR code;
   * a starter question in every new presentation;
   * templates;

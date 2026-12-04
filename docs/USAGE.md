@@ -1,6 +1,6 @@
 # Using Plenum
 
-Plenum lets you run live polls, word clouds, quizzes, scales, rankings, surveys and anonymous Q&A. It works in classrooms, trainings, workshops, all-hands meetings and remote meetings. Participants join from any browser with a code or QR code. There is no app to install and no login, ever.
+Plenum lets you run live polls, word clouds, quizzes, scales, rankings, surveys and anonymous Q&A. It works in classrooms, trainings, workshops, all-hands meetings and remote meetings. Participants join from any browser with a code or QR code. There is no app to install, and participants do not sign in unless you turn on [exam mode](#exam-mode-participant-sign-in) or run the presentation from a [learning platform](#from-a-course-in-moodle-canvas-or-another-lms).
 
 - [Quick start](#quick-start)
 - [Your first presentation in under a minute](#your-first-presentation-in-under-a-minute)
@@ -10,16 +10,20 @@ Plenum lets you run live polls, word clouds, quizzes, scales, rankings, surveys 
 - [Rehearsal and demo mode](#rehearsal-and-demo-mode)
 - [Participating](#participating)
 - [Question types](#question-types)
+- [Charts on content slides](#charts-on-content-slides)
 - [Quiz](#quiz)
 - [Q&A and moderation](#qa-and-moderation)
 - [Self-paced surveys](#self-paced-surveys-audience-pace)
 - [Results and export](#results-and-export)
+- [Analytics over time](#analytics-over-time)
 - [Turning slides into questions, and conversations into slides](#turning-slides-into-questions-and-conversations-into-slides)
 - [AI assistant (optional)](#ai-assistant-optional)
 - [Importing questions](#importing-questions) (CSV, Excel, Kahoot, Mentimeter, Markdown)
 - [Templates](#templates)
+- [Content catalogue](#content-catalogue)
 - [Branding, themes and layouts](#branding-themes-and-layouts)
 - [Languages](#languages)
+- [Sharing with colleagues](#sharing-with-colleagues)
 - [Administration](#administration)
 - [Command line reference](#command-line-reference)
 
@@ -1331,6 +1335,7 @@ New presentations can start from these built-in templates (from `examples/presen
 | `organic-sustainability-workshop` | Sustainability workshop: habits, ideas, commitments |
 | `quarterly-review-charts` | Business review with data charts: columns, donut, line, funnel, KPI gauge, waterfall, radar, stacked bars, table |
 | `planning-workshop` | Check-in form, number guess with reveal, 100 points, effort/impact matrix, pin where you sit |
+| `decision-workshop` | Every exercise type: SWOT board, prediction → reveal → reflection, before/after confidence, best–worst, pairwise and two-axis positioning, and a quiz with a confidence rating |
 
 Each style template uses the theme of the same name and its suggested font and frame. In the template picker you can search by title, theme, font, language or question type.
 
@@ -1461,7 +1466,7 @@ The editor previews the phone view and the big-screen view side by side while yo
 
 ## Languages
 
-The user interface is available in **English, Swedish (svenska), Norwegian Bokmål (norsk), Danish (dansk) and Finnish (suomi)**. Participants get the language of their browser, or the presentation's language, and can switch at any time. The presentation language also controls the phrasing of generated questions.
+The user interface is available in **English, Swedish (svenska), Norwegian Bokmål (norsk), Danish (dansk) and Finnish (suomi)**. The join page starts in the browser's language and has a language menu; once a participant has joined, the phone shows the presentation's [audience language](#the-audience-language). The presentation language also controls the phrasing of generated questions.
 
 ### The audience language
 
