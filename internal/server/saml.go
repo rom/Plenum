@@ -81,10 +81,12 @@ func (s *Server) handleSAMLStart(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		s.log.Error("saml start failed", "err", err)
-		http.Redirect(w, r, "/login?error=sso_unavailable", http.StatusFound)
+		http.Redirect(w, r, loginErrorURL("sso_unavailable", safeReturnPath(r.URL.Query().Get("next"))), http.StatusFound)
 		return
 	}
-	payload := strings.Join([]string{id, relay, strconv.FormatInt(now.Add(samlRequestTTL).Unix(), 10)}, "~")
+	// The return path stays in the signed cookie, bound to this request; the
+	// RelayState sent to the IdP is only the random token.
+	payload := strings.Join([]string{id, relay, strconv.FormatInt(now.Add(samlRequestTTL).Unix(), 10), startReturn(r)}, "~")
 	// The IdP posts back cross-site, so the cookie must be SameSite=None,
 	// which browsers only accept with Secure (localhost counts as secure).
 	http.SetCookie(w, &http.Cookie{Name: samlCookie, Value: s.samlSigner.Sign(payload), Path: samlCookiePath,
@@ -100,10 +102,11 @@ func (s *Server) handleSAMLACS(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusNotFound, "disabled", "SAML single sign-on is not configured")
 		return
 	}
+	next := defaultReturn // from the verified state cookie only
 	fail := func(reason string, err error) {
 		s.log.Warn("saml login failed", "reason", reason, "err", err)
 		s.audit(r.Context(), r, "", "auth.login", "user", "", "failure", map[string]any{"method": "saml", "reason": reason})
-		http.Redirect(w, r, "/login?error="+reason, http.StatusSeeOther)
+		http.Redirect(w, r, loginErrorURL(reason, next), http.StatusSeeOther)
 	}
 	if s.d().lim.login != nil && !s.d().lim.login.Allow("saml:"+s.clientIP(r)) {
 		w.Header().Set("Retry-After", "30")
@@ -127,10 +130,11 @@ func (s *Server) handleSAMLACS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	parts := strings.Split(payload, "~")
-	if len(parts) != 3 || subtle.ConstantTimeCompare([]byte(parts[1]), []byte(r.PostForm.Get("RelayState"))) != 1 {
+	if len(parts) != 4 || subtle.ConstantTimeCompare([]byte(parts[1]), []byte(r.PostForm.Get("RelayState"))) != 1 {
 		fail("sso_state", errors.New("relay state mismatch"))
 		return
 	}
+	next = stateReturn(parts[3])
 	now := s.now()
 	if exp, err := strconv.ParseInt(parts[2], 10, 64); err != nil || now.Unix() > exp {
 		fail("sso_expired", errors.New("login request expired"))
@@ -175,7 +179,7 @@ func (s *Server) handleSAMLACS(w http.ResponseWriter, r *http.Request) {
 	}
 	s.audit(r.Context(), r, u.Email, "auth.login", "user", u.ID, "success",
 		map[string]any{"method": "saml", "mfa": id.MFA, "authn_context": a.AuthnContext})
-	http.Redirect(w, r, "/dashboard", http.StatusSeeOther)
+	http.Redirect(w, r, next, http.StatusSeeOther)
 }
 
 // ssoRole decides the role an SSO login gives an existing user. When SCIM
