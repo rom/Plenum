@@ -1069,9 +1069,6 @@ func (s *Store) ListDraws(ctx context.Context, presentationID string) ([]Catalog
 
 // Setting names.
 const (
-	// SettingCatalogueApprovedOnly restricts insertion from the catalogue
-	// to approved items ("1") for everybody.
-	SettingCatalogueApprovedOnly = "catalogue.approved_only"
 	// SettingCatalogueStarter records that the starter content was added
 	// (or skipped because the catalogue already had items).
 	SettingCatalogueStarter = "catalogue.starter"

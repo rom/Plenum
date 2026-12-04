@@ -102,7 +102,7 @@ func (c *Config) SAMLACSURL() string {
 }
 
 // finalizeSSO validates SAML and SCIM settings and reads their secrets.
-func (c *Config) finalizeSSO(add func(string, ...any)) {
+func (c *Config) finalizeSSO(add func(string, ...any), rd secretReader) {
 	s := &c.Auth.SAML
 	if s.Enabled {
 		if (s.IDPMetadataFile == "") == (s.IDPMetadataURL == "") {
@@ -154,7 +154,7 @@ func (c *Config) finalizeSSO(add func(string, ...any)) {
 	for i := range m.Tokens {
 		t := &m.Tokens[i]
 		if t.TokenFile != "" {
-			v, err := readSecretFile(t.TokenFile)
+			v, err := rd(t.TokenFile)
 			if err != nil {
 				add("scim.tokens[%d].token_file: %v", i, err)
 				continue
