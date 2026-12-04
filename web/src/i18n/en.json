@@ -1833,6 +1833,7 @@
  "screen.ended": "Thank you for participating!",
  "screen.hidden": "Results are hidden",
  "screen.joinAt": "Join at",
+ "screen.more": "+{count} more",
  "screen.points": "{score} pts",
  "screen.qaTitle": "Questions from the audience",
  "screen.resultsSoon": "Results will be shown soon",

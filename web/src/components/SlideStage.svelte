@@ -16,6 +16,7 @@
   import Icon from './Icon.svelte';
   import DataChartView from './DataChartView.svelte';
   import SlideTimer from './SlideTimer.svelte';
+  import { fit } from '../lib/fit';
 
   let {
     slide,
@@ -76,6 +77,12 @@
   // The countdown, unless it is shown on phones only (the console has its
   // own clock for that).
   const showTimer = $derived(!!timer && !!slide && slide.type !== 'quiz' && slide.timer_show !== 'phones');
+  // Fit-to-space: the walls drop their last items (oldest answers, least
+  // upvoted questions) and say how many are not shown; everything else is
+  // scaled down until it fits between the title and the footer.
+  let dropped = $state(0);
+  const isWall = $derived(slide?.type === 'qa' || (slide?.type === 'open_text' && showResults));
+  const fitKey = $derived(`${slide?.id ?? ''}:${showResults}:${layout}`);
 </script>
 
 {#snippet player(s: Slide)}
@@ -131,7 +138,7 @@
         <div class="vid">{@render player(slide)}</div>
       </div>
     {:else if slide.type === 'content'}
-      <div class="content" class:with-image={!!slide.image}>
+      <div class="content" class:with-image={!!slide.image} use:fit={{ key: fitKey }}>
         <div>
           <h1 class="title">{slide.title}</h1>
           {#if slide.body}<p class="text">{slide.body}</p>{/if}
@@ -155,12 +162,12 @@
       <div class="main">
         {#if slide.video}<div class="vid side">{@render player(slide)}</div>
         {:else if slide.image && layout === 'split' && slide.type !== 'pin'}<img src={slide.image} alt="" class="img side" />{/if}
-        <div class="res">
+        <div class="res" use:fit={{ key: fitKey, items: isWall ? ':is(.wall, .qa) > li' : undefined, onhidden: (n) => (dropped = n) }}>
           {#if slide.type === 'qa'}
             <QAList questions={visibleQs} size="lg" max={preview ? 3 : 8} />
           {:else if showResults}
-            <ResultsView {slide} {results} size="lg" {lang} {revealed} {onword} />
-            {#if isInteractive(slide.type) && (results?.respondents ?? 0) === 0 && !(slide.type === 'word_cloud' && (results?.words?.length ?? 0) > 0)}
+            <ResultsView {slide} {results} size="lg" {lang} {revealed} {onword} controls={preview} />
+            {#if isInteractive(slide.type) && (results?.respondents ?? respondents) === 0 && !(slide.type === 'word_cloud' && (results?.words?.length ?? 0) > 0)}
               <p class="waiting">{ta('screen.waiting')}</p>
             {/if}
           {:else if isInteractive(slide.type)}
@@ -168,6 +175,9 @@
               <div class="bubble"><Icon name="users" size={40} /><span class="count">{respondents}</span></div>
               <p>{slide.type === 'quiz' && !revealed ? ta('screen.votes', { count: respondents }) : ta('screen.resultsSoon')}</p>
             </div>
+          {/if}
+          {#if isWall && dropped > 0}
+            <p class="more">{ta('screen.more', { count: dropped })}</p>
           {/if}
         </div>
         {#if slide.image && !slide.video && layout !== 'split' && slide.type !== 'pin'}<img src={slide.image} alt="" class="img corner" />{/if}
@@ -198,44 +208,47 @@
   .screen {
     container-type: size;
     width: 100%; height: 100%;
-    display: grid; grid-template-rows: auto 1fr;
+    display: grid; grid-template-rows: auto minmax(0, 1fr);
     --stage-fs: clamp(10px, 2.15cqw, 44px);
   }
   .screen.preview { border-radius: var(--radius-sm); }
   .logo { position: absolute; right: 2cqw; bottom: 2cqh; max-height: 7cqh; max-width: 16cqw; object-fit: contain; z-index: 3; }
-  .body { margin: 2.2cqh 3cqw 3cqh; padding: 2.4cqh 3cqw; display: grid; grid-template-rows: auto 1fr auto; min-height: 0; gap: 2cqh; }
+  .body { margin: 2.2cqh 3cqw 3cqh; padding: 2.4cqh 3cqw; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; gap: 2cqh; }
   .frame[data-frame='none'] { padding: 1cqh 1cqw; }
-  .title { font-size: clamp(14px, 4.4cqw, 96px); font-weight: 820; letter-spacing: -0.025em; line-height: 1.08; margin: 0; overflow-wrap: anywhere; }
+  /* Titles never take more than their share of the height, at any zoom. */
+  .title { font-size: min(clamp(14px, 4.4cqw, 96px), 12cqh); font-weight: 820; letter-spacing: -0.025em; line-height: 1.08; margin: 0; overflow-wrap: anywhere; }
   .text { font-size: clamp(11px, 2.5cqw, 48px); color: var(--muted); white-space: pre-line; margin: 1.5cqh 0 0; }
-  .text.small { font-size: clamp(10px, 1.8cqw, 34px); }
+  .text.small { font-size: min(clamp(10px, 1.8cqw, 34px), 6cqh); }
   .head { display: flex; align-items: flex-start; justify-content: space-between; gap: 2cqw; }
   .main { display: flex; gap: 3cqw; min-height: 0; align-items: stretch; }
-  .res { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; justify-content: center; position: relative; }
+  /* The content area: what does not fit is dropped or scaled down (lib/fit.ts), and clipped, never drawn over the title or footer. */
+  .res { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; justify-content: safe center; position: relative; overflow: hidden; }
   .img { border-radius: var(--radius); object-fit: cover; box-shadow: var(--shadow); }
   .img.side { width: 34%; max-height: 100%; }
   .img.corner { width: 22%; max-height: 40cqh; align-self: flex-start; }
-  .foot { display: flex; align-items: center; gap: 0.5em; justify-content: flex-end; font-size: clamp(10px, 1.6cqw, 30px); font-weight: 700; color: var(--muted); }
+  .foot { display: flex; align-items: center; gap: 0.5em; justify-content: flex-end; font-size: min(clamp(10px, 1.6cqw, 30px), 5cqh); font-weight: 700; color: var(--muted); }
   .hero { display: grid; place-content: center; text-align: center; height: 100%; gap: 2cqh; grid-row: 1 / -1; }
-  .hero .title { font-size: clamp(16px, 6cqw, 130px); }
+  .hero .title { font-size: min(clamp(16px, 6cqw, 130px), 16cqh); }
   .sub { font-size: clamp(12px, 2.6cqw, 52px); color: var(--muted); margin: 0; }
   .cclock { position: absolute; top: 2.4cqh; right: 3cqw; z-index: 2; }
-  .content { display: grid; align-content: center; gap: 3cqw; height: 100%; grid-row: 1 / -1; }
+  .content { display: grid; align-content: safe center; gap: 3cqw; height: 100%; min-height: 0; overflow: hidden; grid-row: 1 / -1; }
   .content.with-image { grid-template-columns: 1fr 1fr; align-items: center; }
   .content .img { width: 100%; max-height: 70cqh; }
   .content.with-video { grid-template-rows: auto minmax(0, 1fr); align-content: stretch; gap: 2cqh; }
-  .content.with-video .title { font-size: clamp(14px, 4cqw, 88px); }
+  .content.with-video .title { font-size: min(clamp(14px, 4cqw, 88px), 12cqh); }
   .vid { display: flex; align-items: center; justify-content: center; min-height: 0; min-width: 0; }
   .vid :global(.vp) { max-height: 100%; width: auto; height: 100%; max-width: 100%; }
   .vid.side { width: 48%; flex: none; }
   .vid.side :global(.vp) { width: 100%; height: auto; }
-  .content .title { font-size: clamp(16px, 5.4cqw, 116px); }
+  .content .title { font-size: min(clamp(16px, 5.4cqw, 116px), 14cqh); }
   .content-chart { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 2cqh; height: 100%; min-height: 0; grid-row: 1 / -1; }
-  .content-chart .title { font-size: clamp(14px, 4cqw, 88px); }
+  .content-chart .title { font-size: min(clamp(14px, 4cqw, 88px), 12cqh); }
   .cc-head .text { margin-top: 0.8cqh; }
   .cc-main { display: flex; gap: 3cqw; min-height: 0; }
   .cc-chart { flex: 1; min-width: 0; min-height: 0; display: flex; }
   .cc-img { width: 26%; max-height: 100%; align-self: center; }
-  .waiting { text-align: center; color: var(--muted); font-size: clamp(11px, 2cqw, 40px); animation: pulse 2s infinite; position: absolute; inset: auto 0 0; }
+  .waiting { flex: none; text-align: center; color: var(--muted); font-size: clamp(11px, 2cqw, 40px); animation: pulse 2s infinite; margin: 0.6em 0 0; }
+  .more { flex: none; text-align: center; color: var(--muted); font-size: calc(var(--stage-fs) * 0.8); font-weight: 700; margin: 0.6em 0 0; }
   .hidden-res { display: grid; place-items: center; gap: 2cqh; text-align: center; }
   .hidden-res p { font-size: clamp(11px, 2.2cqw, 44px); color: var(--muted); margin: 0; font-weight: 650; }
   .bubble { display: flex; align-items: center; gap: 1cqw; padding: 2cqh 3cqw; border-radius: 999px; background: var(--primary); color: var(--on-primary); box-shadow: var(--shadow-lg); animation: pop 0.5s var(--ease); }
@@ -250,7 +263,7 @@
   .qr-link strong { font-family: var(--font-mono); }
   .qr-code { letter-spacing: 0.06em; }
   .layout-focus .head { justify-content: center; text-align: center; }
-  .layout-focus .title { font-size: clamp(16px, 5.6cqw, 120px); }
+  .layout-focus .title { font-size: min(clamp(16px, 5.6cqw, 120px), 12cqh); }
   .layout-minimal .body { margin: 4cqh 5cqw; }
   .layout-split .main { align-items: center; }
 </style>

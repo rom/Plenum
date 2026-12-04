@@ -1833,6 +1833,7 @@
  "screen.ended": "Takk for at du deltok!",
  "screen.hidden": "Resultatene er skjult",
  "screen.joinAt": "Gå til",
+ "screen.more": "+{count} til",
  "screen.points": "{score} p",
  "screen.qaTitle": "Spørsmål fra publikum",
  "screen.resultsSoon": "Resultatene vises snart",

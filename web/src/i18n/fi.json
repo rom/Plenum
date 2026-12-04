@@ -1833,6 +1833,7 @@
  "screen.ended": "Kiitos osallistumisesta!",
  "screen.hidden": "Tulokset on piilotettu",
  "screen.joinAt": "Mene osoitteeseen",
+ "screen.more": "+{count} lisää",
  "screen.points": "{score} p",
  "screen.qaTitle": "Yleisön kysymykset",
  "screen.resultsSoon": "Tulokset näytetään pian",
