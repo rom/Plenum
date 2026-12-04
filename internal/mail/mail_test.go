@@ -205,3 +205,20 @@ func TestRender_AllLanguages(t *testing.T) {
 		t.Fatalf("fallback: %q", m.Subject)
 	}
 }
+
+// The mail settings changed: later messages go through the new sender.
+func TestOutbox_SetSender(t *testing.T) {
+	old, next := &flaky{}, &flaky{}
+	o := NewOutbox(old, nil, 2, time.Second)
+	o.Enqueue(Message{To: "a@b.se", Subject: "s"})
+	o.Wait(time.Second)
+	o.SetSender(next, 2*time.Second)
+	o.Enqueue(Message{To: "a@b.se", Subject: "s"})
+	o.Wait(time.Second)
+	if old.calls != 1 || next.calls != 1 {
+		t.Fatalf("old %d next %d", old.calls, next.calls)
+	}
+	if _, to := o.current(); to != 2*time.Second {
+		t.Fatal(to)
+	}
+}

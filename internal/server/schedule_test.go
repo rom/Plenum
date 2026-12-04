@@ -75,7 +75,7 @@ func schedEnvOn(t *testing.T, clk *testClock, cfg *config.Config, st *store.Stor
 	if cfg.Mail.Host != "" {
 		mailer = mem
 	}
-	srv := New(Deps{Config: cfg, Store: st, Live: lm, Log: log, Secret: []byte("0123456789abcdef0123456789abcdef"), Version: "test", Mailer: mailer})
+	srv := New(Deps{Config: cfg, Source: testSource(cfg), Store: st, Live: lm, Log: log, Secret: []byte("0123456789abcdef0123456789abcdef"), Version: "test", Mailer: mailer})
 	srv.now = clk.now
 	ts := httptest.NewServer(srv)
 	e := &env{t: t, cfg: cfg, st: st, lm: lm, srv: srv, ts: ts, logs: logs, db: dbPath, logMu: &sw.mu, mail: mem}

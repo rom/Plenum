@@ -34,7 +34,7 @@ func (s *Server) groupShareRole(ctx context.Context, presentationID, userID stri
 // q (at least 2 characters), at most 10, rate-limited like the user search.
 func (s *Server) handleGroupSearch(w http.ResponseWriter, r *http.Request) {
 	me := principalFrom(r.Context()).user
-	if s.lim.search != nil && !s.lim.search.Allow(me.ID) {
+	if s.d().lim.search != nil && !s.d().lim.search.Allow(me.ID) {
 		w.Header().Set("Retry-After", "10")
 		writeErr(w, http.StatusTooManyRequests, "rate_limited", "too many requests, wait a moment")
 		return

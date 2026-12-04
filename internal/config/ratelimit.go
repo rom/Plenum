@@ -30,10 +30,10 @@ func validRedisURL(s string) bool {
 	return err == nil && (u.Scheme == "redis" || u.Scheme == "rediss") && u.Host != ""
 }
 
-func (c *Config) finalizeRateLimit(add func(string, ...any)) {
+func (c *Config) finalizeRateLimit(add func(string, ...any), rd secretReader) {
 	r := &c.RateLimit.Redis
 	if r.PasswordFile != "" {
-		v, err := readSecretFile(r.PasswordFile)
+		v, err := rd(r.PasswordFile)
 		if err != nil {
 			add("rate_limit.redis.password_file: %v", err)
 		} else {

@@ -5,6 +5,11 @@
 # A reference without ":-" must be set or startup fails. References are
 # expanded everywhere in the file, including comments.
 # Validate with: plenum config check -config plenum.yaml
+#
+# Administrators can change most of these keys in the admin interface
+# (Admin → Settings); their changes are stored in the database and laid
+# over this file. The admin_settings section (at the end) switches that
+# off or locks keys to this file.
 
 server:
   # Address to listen on. Use 0.0.0.0:8080 behind a reverse proxy / container.
@@ -187,6 +192,8 @@ rehearsal:
   real_joiners: 50
   # Runs one user may start per hour (0: no limit).
   starts_per_hour: 30
+  # Let presenters start a demo run of any presentation.
+  demo_enabled: true
 
 # Scheduled and recurring sessions. Every node runs the scheduler; the
 # database makes sure each start is created, opened and closed once.
@@ -338,6 +345,9 @@ catalogue:
   # Add the built-in example questions and quiz sets (tagged "starter") as
   # approved organisation items the first time the catalogue is empty.
   starter_content: true
+  # Presenters may only add approved organisation items (not their own
+  # drafts or unreviewed shares) from the catalogue.
+  approved_only: false
 
 ai:
   # Optional AI assistant: question drafts from slides, themes of open
@@ -484,3 +494,16 @@ cluster:
   #   username: plenum
   #   password_file: /run/credentials/plenum.service/redis_password
   #   ca_file: ""
+
+# Settings changed in the admin interface (Admin → Settings). They are
+# stored in the database, laid over this file and applied without a
+# restart where possible. Database, listen address, TLS, sandboxing, file
+# paths and this section can only be set here. If a change locks you out,
+# "plenum settings reset [KEY...]" drops it again.
+admin_settings:
+  # false: the admin interface shows the settings read-only and stored
+  # changes are ignored.
+  enabled: true
+  # Keys or whole sections only this file may set, e.g. [auth, rbac,
+  # cluster, mail.host].
+  locked: []

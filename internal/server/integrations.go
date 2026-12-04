@@ -39,22 +39,22 @@ type integState struct {
 	cspDownload string             // packages and Apps Script sources
 }
 
-func (s *Server) initIntegrations(src fs.FS) {
-	in := s.cfg.Integrations
+func (s *Server) initIntegrations(d *dynamic) {
+	in := d.cfg.Integrations
 	anc := append([]string{"'self'"}, in.FrameAncestors...)
-	s.integ = integState{
-		fs: src,
-		opts: integrations.Options{PublicURL: s.cfg.Server.PublicURL, ProductName: s.cfg.Branding.ProductName,
+	d.integ = integState{
+		fs: s.integFS,
+		opts: integrations.Options{PublicURL: d.cfg.Server.PublicURL, ProductName: d.cfg.Branding.ProductName,
 			PowerPointID: in.PowerPoint.AddinID, TeamsID: in.Teams.AppID, EntraAppID: in.Teams.EntraAppID},
 		fetcher: &integrations.Fetcher{AllowedHosts: in.PresentFrom.AllowedHosts, MaxBytes: min(in.PresentFrom.MaxBytes, convert.MaxPPTXBytes),
 			Timeout: in.PresentFrom.Timeout},
-		cspEmbed:    deriveCSP(s.csp, anc, nil),
-		cspOffice:   deriveCSP(s.csp, anc, []string{officeJSHost}),
-		cspTeams:    deriveCSP(s.csp, anc, []string{teamsSDKURL}),
+		cspEmbed:    deriveCSP(d.csp, anc, nil),
+		cspOffice:   deriveCSP(d.csp, anc, []string{officeJSHost}),
+		cspTeams:    deriveCSP(d.csp, anc, []string{teamsSDKURL}),
 		cspDownload: "default-src 'none'; frame-ancestors 'none'; sandbox",
 	}
-	if s.cfg.RateLimit.Enabled {
-		s.integ.presentLim = s.rl.New("present", 6, 3, 10000)
+	if d.cfg.RateLimit.Enabled {
+		d.integ.presentLim = s.rl.New("present", 6, 3, 10000)
 	}
 }
 
@@ -95,14 +95,14 @@ func integrationEnabled(c config.Integrations, vendor string) bool {
 func (s *Server) handleIntegrationFile(w http.ResponseWriter, r *http.Request) {
 	name := path.Clean("/" + r.PathValue("path"))[1:]
 	vendor, file, ok := strings.Cut(name, "/")
-	if ok && s.integ.fs != nil && vendor != integrations.DirShared && !integrationEnabled(s.cfg.Integrations, vendor) &&
+	if ok && s.d().integ.fs != nil && vendor != integrations.DirShared && !integrationEnabled(s.cfg().Integrations, vendor) &&
 		path.Ext(file) == ".html" && isVendor(vendor) {
 		// An add-in or app page the administrator turned off: say so
 		// inside PowerPoint, Teams or Zoom instead of a bare error.
 		s.integrationOffPage(w, r)
 		return
 	}
-	if !ok || s.integ.fs == nil || !integrationEnabled(s.cfg.Integrations, vendor) || strings.HasPrefix(path.Base(file), ".") {
+	if !ok || s.d().integ.fs == nil || !integrationEnabled(s.cfg().Integrations, vendor) || strings.HasPrefix(path.Base(file), ".") {
 		http.NotFound(w, r)
 		return
 	}
@@ -111,15 +111,15 @@ func (s *Server) handleIntegrationFile(w http.ResponseWriter, r *http.Request) {
 	var err error
 	switch name {
 	case integrations.DirTeams + "/" + integrations.TeamsPackageName:
-		body, err = integrations.TeamsPackage(s.integ.fs, s.integ.opts)
+		body, err = integrations.TeamsPackage(s.d().integ.fs, s.d().integ.opts)
 	case integrations.DirGoogleSlides + "/" + integrations.GoogleSlidesPackageName:
-		body, err = integrations.GoogleSlidesPackage(s.integ.fs, s.integ.opts)
+		body, err = integrations.GoogleSlidesPackage(s.d().integ.fs, s.d().integ.opts)
 	default:
-		if st, serr := fs.Stat(s.integ.fs, name); serr != nil || st.IsDir() {
+		if st, serr := fs.Stat(s.d().integ.fs, name); serr != nil || st.IsDir() {
 			http.NotFound(w, r)
 			return
 		}
-		body, err = integrations.RenderFile(s.integ.fs, s.integ.opts, name)
+		body, err = integrations.RenderFile(s.d().integ.fs, s.d().integ.opts, name)
 	}
 	if err != nil {
 		s.fail(w, r, err)
@@ -141,17 +141,17 @@ func (s *Server) handleIntegrationFile(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case ext == ".zip":
 		h.Set("Content-Disposition", `attachment; filename="`+path.Base(name)+`"`)
-		h.Set("Content-Security-Policy", s.integ.cspDownload)
+		h.Set("Content-Security-Policy", s.d().integ.cspDownload)
 	case vendor == integrations.DirGoogleSlides:
 		// Apps Script sources are downloads, never pages of this origin.
 		ctype = "text/plain; charset=utf-8"
-		h.Set("Content-Security-Policy", s.integ.cspDownload)
+		h.Set("Content-Security-Policy", s.d().integ.cspDownload)
 	case vendor == integrations.DirPowerPoint:
-		h.Set("Content-Security-Policy", s.integ.cspOffice)
+		h.Set("Content-Security-Policy", s.d().integ.cspOffice)
 	case vendor == integrations.DirTeams:
-		h.Set("Content-Security-Policy", s.integ.cspTeams)
+		h.Set("Content-Security-Policy", s.d().integ.cspTeams)
 	default:
-		h.Set("Content-Security-Policy", s.integ.cspEmbed)
+		h.Set("Content-Security-Policy", s.d().integ.cspEmbed)
 	}
 	if vendor == integrations.DirZoom {
 		// Zoom checks the OWASP secure headers of every page of a Zoom
@@ -193,23 +193,23 @@ type integrationsOverview struct {
 // handleIntegrations is the admin overview: status, manifest validity and
 // downloads of every integration.
 func (s *Server) handleIntegrations(w http.ResponseWriter, r *http.Request) {
-	c := s.cfg.Integrations
+	c := s.cfg().Integrations
 	host := ""
 	if s.publicURL != nil {
 		host = s.publicURL.Host
 	}
 	out := integrationsOverview{
-		PublicURL: strings.TrimRight(s.cfg.Server.PublicURL, "/"), Host: host,
-		HTTPS: s.publicURL != nil && s.publicURL.Scheme == "https", HSTS: s.cfg.Server.HSTS,
+		PublicURL: strings.TrimRight(s.cfg().Server.PublicURL, "/"), Host: host,
+		HTTPS: s.publicURL != nil && s.publicURL.Scheme == "https", HSTS: s.cfg().Server.HSTS,
 		Embed: c.Embed.Enabled, EmbedTTLHours: int(c.EmbedTTL.Hours()), FrameAncestors: c.FrameAncestors,
 		PresentFrom: c.PresentFrom.Enabled, AllowedHosts: c.PresentFrom.AllowedHosts,
 	}
 	base := "/integrations/"
 	check := func(name string, validate func([]byte) error) error {
-		if s.integ.fs == nil {
+		if s.d().integ.fs == nil {
 			return errors.New("the integration sources are not built into this binary")
 		}
-		b, err := integrations.RenderFile(s.integ.fs, s.integ.opts, name)
+		b, err := integrations.RenderFile(s.d().integ.fs, s.d().integ.opts, name)
 		if err != nil {
 			return err
 		}
@@ -225,7 +225,7 @@ func (s *Server) handleIntegrations(w http.ResponseWriter, r *http.Request) {
 		}
 		out.Integrations = append(out.Integrations, info)
 	}
-	o := s.integ.opts
+	o := s.d().integ.opts
 	add(integrations.DirPowerPoint, c.PowerPoint.Enabled, o.AppID(integrations.DirPowerPoint),
 		check("powerpoint/manifest.xml", func(b []byte) error { return integrations.ValidateOfficeManifest(b, host) }),
 		"powerpoint/manifest.xml")
@@ -245,7 +245,7 @@ func (s *Server) handleIntegrations(w http.ResponseWriter, r *http.Request) {
 // integrations.Fetcher); the result is created as the caller's
 // presentation, with polls suggested like the slide import.
 func (s *Server) handlePresentFrom(w http.ResponseWriter, r *http.Request) {
-	if !s.cfg.Integrations.PresentFrom.Enabled {
+	if !s.cfg().Integrations.PresentFrom.Enabled {
 		writeErr(w, http.StatusNotFound, "not_found", "importing from links is disabled")
 		return
 	}
@@ -258,19 +258,19 @@ func (s *Server) handlePresentFrom(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u := principalFrom(r.Context()).user
-	if s.integ.presentLim != nil && !s.integ.presentLim.Allow(u.ID) {
+	if s.d().integ.presentLim != nil && !s.d().integ.presentLim.Allow(u.ID) {
 		w.Header().Set("Retry-After", "10")
 		writeErr(w, http.StatusTooManyRequests, "rate_limited", "too many imports, try again shortly")
 		return
 	}
-	link, err := s.integ.fetcher.CheckURL(in.URL)
+	link, err := s.d().integ.fetcher.CheckURL(in.URL)
 	if err != nil {
 		s.presentFromFailed(w, r, "", err)
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), s.cfg.Integrations.PresentFrom.Timeout)
+	ctx, cancel := context.WithTimeout(r.Context(), s.cfg().Integrations.PresentFrom.Timeout)
 	defer cancel()
-	data, err := s.integ.fetcher.Fetch(ctx, integrations.ExportURL(link))
+	data, err := s.d().integ.fetcher.Fetch(ctx, integrations.ExportURL(link))
 	if err != nil {
 		s.presentFromFailed(w, r, link.Hostname(), err)
 		return

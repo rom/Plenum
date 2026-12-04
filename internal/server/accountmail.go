@@ -6,9 +6,11 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/rom/plenum/internal/auth"
+	"github.com/rom/plenum/internal/config"
 	"github.com/rom/plenum/internal/mail"
 	"github.com/rom/plenum/internal/model"
 	"github.com/rom/plenum/internal/store"
@@ -18,10 +20,11 @@ import (
 // mailState is the e-mail side of the server: an outbox around the
 // configured sender, plus background work that must not delay responses.
 type mailState struct {
-	enabled bool // a real sender is configured
-	outbox  *mail.Outbox
-	slots   chan struct{} // bounds background jobs
-	pending sync.WaitGroup
+	enabled  atomic.Bool // a real sender is configured
+	injected bool        // the sender came from Deps (tests): never replaced
+	outbox   *mail.Outbox
+	slots    chan struct{} // bounds background jobs
+	pending  sync.WaitGroup
 }
 
 // initMail picks the sender: the injected one (tests), SMTP when
@@ -29,31 +32,51 @@ type mailState struct {
 func (s *Server) initMail(d Deps) {
 	m := &s.mailer
 	var sender mail.Sender
-	switch {
-	case d.Mailer != nil:
-		sender, m.enabled = d.Mailer, true
-	case s.cfg.Mail.Enabled():
-		c := s.cfg.Mail
-		smtp, err := mail.NewSMTP(mail.SMTPConfig{Host: c.Host, Port: c.Port, Username: c.Username, Password: c.Password,
-			From: c.From, Security: c.Security, Timeout: c.Timeout})
-		if err != nil {
-			s.log.Error("mail disabled: invalid SMTP settings", "err", err)
-			sender = mail.LogSender{Log: s.log}
-		} else {
-			sender, m.enabled = smtp, true
-		}
-	default:
-		sender = mail.LogSender{Log: s.log}
+	if d.Mailer != nil {
+		sender, m.injected = d.Mailer, true
+		m.enabled.Store(true)
+	} else {
+		var ok bool
+		sender, ok = s.mailSender(s.cfg().Mail)
+		m.enabled.Store(ok)
 	}
-	timeout := s.cfg.Mail.Timeout
-	if timeout <= 0 {
-		timeout = 15 * time.Second
-	}
-	m.outbox = mail.NewOutbox(sender, s.log, 64, timeout)
+	m.outbox = mail.NewOutbox(sender, s.log, 64, mailTimeout(s.cfg().Mail))
 	m.slots = make(chan struct{}, 16)
 	// Addresses get at most 3 reset e-mails per 15 minutes, whatever the
 	// rate_limit settings, so the feature cannot be used to flood a mailbox.
-	s.lim.forgotAddr = s.rl.New("forgot_addr", 0.2, 3, 100000)
+	s.forgotAddr = s.rl.New("forgot_addr", 0.2, 3, 100000)
+}
+
+// mailSender builds the sender for mail settings and reports whether it
+// really sends.
+func (s *Server) mailSender(c config.Mail) (mail.Sender, bool) {
+	if !c.Enabled() {
+		return mail.LogSender{Log: s.log}, false
+	}
+	smtp, err := mail.NewSMTP(mail.SMTPConfig{Host: c.Host, Port: c.Port, Username: c.Username, Password: c.Password,
+		From: c.From, Security: c.Security, Timeout: c.Timeout})
+	if err != nil {
+		s.log.Error("mail disabled: invalid SMTP settings", "err", err)
+		return mail.LogSender{Log: s.log}, false
+	}
+	return smtp, true
+}
+
+func mailTimeout(c config.Mail) time.Duration {
+	if c.Timeout <= 0 {
+		return 15 * time.Second
+	}
+	return c.Timeout
+}
+
+// applyMail switches to new mail settings (admin settings).
+func (s *Server) applyMail(c config.Mail) {
+	if s.mailer.injected {
+		return
+	}
+	sender, ok := s.mailSender(c)
+	s.mailer.outbox.SetSender(sender, mailTimeout(c))
+	s.mailer.enabled.Store(ok)
 }
 
 // FlushMail waits for background e-mail work and deliveries (shutdown and
@@ -88,11 +111,13 @@ func (s *Server) background(name string, f func(ctx context.Context)) {
 	}()
 }
 
-func (s *Server) passwordResetEnabled() bool { return s.mailer.enabled && s.cfg.Auth.LocalEnabled }
+func (s *Server) passwordResetEnabled() bool {
+	return s.mailer.enabled.Load() && s.cfg().Auth.LocalEnabled
+}
 
 // link builds an absolute link from server.public_url.
 func (s *Server) link(path string) string {
-	return strings.TrimRight(s.cfg.Server.PublicURL, "/") + path
+	return strings.TrimRight(s.cfg().Server.PublicURL, "/") + path
 }
 
 func mailLang(l string) string {
@@ -126,7 +151,7 @@ func (s *Server) handleForgotPassword(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusNotFound, "disabled", "password reset by e-mail is not available")
 		return
 	}
-	if s.lim.forgot != nil && !s.lim.forgot.Allow(s.clientIP(r)) {
+	if s.d().lim.forgot != nil && !s.d().lim.forgot.Allow(s.clientIP(r)) {
 		w.Header().Set("Retry-After", "60")
 		writeErr(w, http.StatusTooManyRequests, "rate_limited", "too many attempts, wait a moment")
 		return
@@ -150,7 +175,7 @@ func (s *Server) handleForgotPassword(w http.ResponseWriter, r *http.Request) {
 	}
 	lang := mailLang(in.Language)
 	rc := r.Clone(context.WithoutCancel(r.Context()))
-	if s.lim.forgotAddr.Allow(email) {
+	if s.forgotAddr.Allow(email) {
 		s.background("password_forgot", func(ctx context.Context) { s.sendReset(ctx, rc, email, lang) })
 	} else {
 		s.audit(r.Context(), r, email, "auth.password_forgot", "user", "", "rate_limited", nil)
@@ -172,13 +197,13 @@ func (s *Server) sendReset(ctx context.Context, r *http.Request, email, lang str
 		s.audit(ctx, r, email, "auth.password_forgot", "user", u.ID, "ignored", map[string]any{"disabled": u.Disabled})
 		return
 	}
-	ttl := s.cfg.Auth.PasswordResetTTL
+	ttl := s.cfg().Auth.PasswordResetTTL
 	token, err := s.issueToken(ctx, u, store.TokenPasswordReset, ttl)
 	if err != nil {
 		s.log.Error("password reset token failed", "err", err)
 		return
 	}
-	msg := mail.Render(mail.KindReset, lang, mail.Data{Product: s.cfg.Branding.ProductName, Email: u.Email,
+	msg := mail.Render(mail.KindReset, lang, mail.Data{Product: s.cfg().Branding.ProductName, Email: u.Email,
 		Link: s.link("/reset-password#token=" + token), Minutes: int(ttl / time.Minute)})
 	msg.To = u.Email
 	s.mailer.outbox.Enqueue(msg)
@@ -190,11 +215,11 @@ var errInvalidToken = errors.New("invalid token")
 // handleResetPassword sets a new password with a one-time link from a
 // reset or invitation e-mail.
 func (s *Server) handleResetPassword(w http.ResponseWriter, r *http.Request) {
-	if !s.cfg.Auth.LocalEnabled {
+	if !s.cfg().Auth.LocalEnabled {
 		writeErr(w, http.StatusNotFound, "disabled", "password login is disabled")
 		return
 	}
-	if s.lim.forgot != nil && !s.lim.forgot.Allow(s.clientIP(r)) {
+	if s.d().lim.forgot != nil && !s.d().lim.forgot.Allow(s.clientIP(r)) {
 		w.Header().Set("Retry-After", "60")
 		writeErr(w, http.StatusTooManyRequests, "rate_limited", "too many attempts, wait a moment")
 		return
@@ -223,7 +248,7 @@ func (s *Server) handleResetPassword(w http.ResponseWriter, r *http.Request) {
 	}
 	// Check the policy before consuming the token, so a rejected password
 	// does not burn the link.
-	if err := auth.CheckPolicy(in.Password, s.cfg.Auth.PasswordMinLength); err != nil {
+	if err := auth.CheckPolicy(in.Password, s.cfg().Auth.PasswordMinLength); err != nil {
 		s.fail(w, r, err)
 		return
 	}
@@ -286,7 +311,7 @@ func (s *Server) checkToken(ctx context.Context, token string) (*store.UserToken
 // sendInvite e-mails a set-password link to a new (or not yet activated)
 // account.
 func (s *Server) sendInvite(ctx context.Context, r *http.Request, u *store.User, lang string) error {
-	ttl := s.cfg.Auth.InviteTTL
+	ttl := s.cfg().Auth.InviteTTL
 	token, err := s.issueToken(ctx, u, store.TokenInvite, ttl)
 	if err != nil {
 		return err
@@ -296,7 +321,7 @@ func (s *Server) sendInvite(ctx context.Context, r *http.Request, u *store.User,
 	if name == "" {
 		name = inviter.Email
 	}
-	msg := mail.Render(mail.KindInvite, mailLang(lang), mail.Data{Product: s.cfg.Branding.ProductName, Email: u.Email,
+	msg := mail.Render(mail.KindInvite, mailLang(lang), mail.Data{Product: s.cfg().Branding.ProductName, Email: u.Email,
 		Link: s.link("/reset-password#invite=1&token=" + token), Hours: int(ttl / time.Hour), Inviter: name})
 	msg.To = u.Email
 	if !s.mailer.outbox.Enqueue(msg) {

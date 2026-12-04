@@ -289,7 +289,7 @@ var pingFrame = []byte(`{"type":"ping"}`)
 // frame with the caller's connection id, then presence frames (who is
 // here, on which slide, who edits what, the latest saved revision).
 func (s *Server) handlePresenceStream(w http.ResponseWriter, r *http.Request) {
-	if s.streams.Add(1) > int64(s.cfg.Server.MaxStreams) {
+	if s.streams.Add(1) > int64(s.cfg().Server.MaxStreams) {
 		s.streams.Add(-1)
 		w.Header().Set("Retry-After", "5")
 		writeErr(w, http.StatusServiceUnavailable, "busy", "server busy, retrying")
@@ -348,7 +348,7 @@ func (s *Server) handlePresenceStream(w http.ResponseWriter, r *http.Request) {
 // handlePresenceWS carries the same frames over a WebSocket (read-only, as
 // the live WebSocket transport).
 func (s *Server) handlePresenceWS(w http.ResponseWriter, r *http.Request) {
-	cfg := s.cfg.Server.WebSocket
+	cfg := s.cfg().Server.WebSocket
 	if !cfg.Enabled {
 		writeErr(w, http.StatusNotFound, "not_found", "the WebSocket transport is disabled")
 		return
@@ -364,7 +364,7 @@ func (s *Server) handlePresenceWS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer s.wsConns.release(ip)
-	if s.streams.Add(1) > int64(s.cfg.Server.MaxStreams) {
+	if s.streams.Add(1) > int64(s.cfg().Server.MaxStreams) {
 		s.streams.Add(-1)
 		w.Header().Set("Retry-After", "5")
 		writeErr(w, http.StatusServiceUnavailable, "busy", "server busy, retrying")

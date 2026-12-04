@@ -69,7 +69,7 @@ func goodChecksConfig(c *config.Config) {
 
 func TestIntegrationChecks_LogicAllPass(t *testing.T) {
 	e := newEnv(t, goodChecksConfig)
-	e.srv.integ.fs = testIntegrationFS()
+	e.srv.d().integ.fs = testIntegrationFS()
 	rep, got := checksOf(t, e.admin)
 	for id, c := range got {
 		if c.Status != checkPass {
@@ -107,11 +107,11 @@ func TestIntegrationChecks_NegativeMisconfigured(t *testing.T) {
 		t.Fatalf("%+v %+v", got["powerpoint_frame"], got["google_oauth"])
 	}
 	// With the sources but plain http, the manifests fail validation.
-	e.srv.integ.fs = testIntegrationFS()
+	e.srv.d().integ.fs = testIntegrationFS()
 	_, got = checksOf(t, e.admin)
 	expectChecks(t, got, map[string]string{"powerpoint_manifest": checkFail, "teams_package": checkFail, "google_slides_package": checkPass, "zoom_page": checkPass})
 	// A broken Teams manifest fails its check.
-	e.srv.integ.fs = brokenFS{testIntegrationFS()}
+	e.srv.d().integ.fs = brokenFS{testIntegrationFS()}
 	_, got = checksOf(t, e.admin)
 	if got["teams_package"].Status != checkFail || got["teams_package"].Detail == "" {
 		t.Fatalf("%+v", got["teams_package"])
@@ -126,7 +126,7 @@ func TestIntegrationChecks_BoundaryPartial(t *testing.T) {
 		c.Integrations.PresentFrom.Enabled = false
 		c.Integrations.Google.ClientID = "not-a-google-client"
 	})
-	e.srv.integ.fs = testIntegrationFS()
+	e.srv.d().integ.fs = testIntegrationFS()
 	rep, got := checksOf(t, e.admin)
 	expectChecks(t, got, map[string]string{
 		"teams_frame": checkWarn, "zoom_enabled": checkWarn, "google_slides_enabled": checkWarn, "google_oauth": checkWarn,
@@ -244,11 +244,11 @@ func TestIntegrationChecks_LogicTests(t *testing.T) {
 	if res := gtest(); res.Status != checkPass {
 		t.Fatalf("google: %+v", res)
 	}
-	ge.srv.google.client.ClientSecret = "wrong"
+	ge.srv.d().google.client.ClientSecret = "wrong"
 	if res := gtest(); res.Status != checkFail || res.Detail != "invalid_client" {
 		t.Fatalf("google wrong secret: %+v", res)
 	}
-	ge.srv.google.client.TokenURL = "https://unknown.invalid/token"
+	ge.srv.d().google.client.TokenURL = "https://unknown.invalid/token"
 	if res := gtest(); res.Status != checkWarn || res.Detail != "unreachable" {
 		t.Fatalf("google unreachable: %+v", res)
 	}
@@ -357,7 +357,7 @@ func TestPackageChecks_Negative(t *testing.T) {
 		t.Fatal("bad zip")
 	}
 	e := newEnv(t, func(c *config.Config) { c.Server.PublicURL = "https://plenum.example.org" })
-	e.srv.initIntegrations(testIntegrationFS())
+	e.srv.d().integ.fs = testIntegrationFS()
 	zipped := e.client().do("GET", "/integrations/google-slides/plenum-google-slides.zip", nil).body
 	if err := checkGooglePackage(zipped, "https://plenum.example.org"); err != nil {
 		t.Fatal(err)

@@ -306,7 +306,9 @@ func TestSAMLFlow_Negative(t *testing.T) {
 	if e.srv.SSOError() != nil {
 		t.Fatal(e.srv.SSOError())
 	}
-	e.srv.runSAMLRefresh(context.Background()) // no-op without SAML
+	quick, stop := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer stop()
+	e.srv.runSAMLRefresh(quick) // nothing to refresh without SAML
 }
 
 func TestSAMLFlow_Resilience(t *testing.T) {

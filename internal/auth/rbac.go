@@ -36,13 +36,17 @@ const (
 	// PermCatalogueReview approves and rejects content catalogue items
 	// (admins by default; see config rbac.grants).
 	PermCatalogueReview Permission = "catalogue.review"
+	// PermSystemSettings changes the server's settings in the admin
+	// interface (Admin → Settings). Administrators only; it can never be
+	// granted to another role (config rbac.grants).
+	PermSystemSettings Permission = "system.settings"
 )
 
 var rolePerms = map[string]map[Permission]bool{
 	RoleAdmin: set(PermPresentationCreate, PermPresentationReadOwn, PermPresentationReadAny,
 		PermPresentationWriteOwn, PermPresentationWriteAny, PermPresentOwn, PermPresentAny,
 		PermResultsOwn, PermResultsAny, PermMediaUpload, PermUsersManage, PermAuditRead, PermSystemOverview,
-		PermTemplatePublish, PermTemplateManage, PermLegalHold, PermCatalogueReview),
+		PermTemplatePublish, PermTemplateManage, PermLegalHold, PermCatalogueReview, PermSystemSettings),
 	RolePresenter: set(PermPresentationCreate, PermPresentationReadOwn, PermPresentationWriteOwn,
 		PermPresentOwn, PermResultsOwn, PermMediaUpload),
 	RoleAnalyst: set(PermPresentationReadOwn, PermPresentationReadAny, PermResultsOwn, PermResultsAny),
@@ -96,7 +100,7 @@ func Permissions(role string) []Permission {
 	for _, p := range []Permission{PermPresentationCreate, PermPresentationReadOwn, PermPresentationReadAny,
 		PermPresentationWriteOwn, PermPresentationWriteAny, PermPresentOwn, PermPresentAny,
 		PermResultsOwn, PermResultsAny, PermMediaUpload, PermUsersManage, PermAuditRead, PermSystemOverview,
-		PermTemplatePublish, PermTemplateManage, PermLegalHold, PermCatalogueReview} {
+		PermTemplatePublish, PermTemplateManage, PermLegalHold, PermCatalogueReview, PermSystemSettings} {
 		if Can(role, p) {
 			out = append(out, p)
 		}

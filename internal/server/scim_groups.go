@@ -67,7 +67,7 @@ func (s *Server) scimGroups(w http.ResponseWriter, r *http.Request, segs []strin
 		}
 		return
 	}
-	g, err := s.scim.groups.GetSCIMGroup(ctx, segs[1])
+	g, err := s.d().scim.groups.GetSCIMGroup(ctx, segs[1])
 	if err != nil {
 		s.scimFail(w, r, err)
 		return
@@ -111,7 +111,7 @@ func (s *Server) scimGroups(w http.ResponseWriter, r *http.Request, segs []strin
 		}
 		s.scimSaveGroup(w, r, g, next, actor)
 	case http.MethodDelete:
-		if err := s.scim.groups.DeleteSCIMGroup(ctx, g.ID); err != nil {
+		if err := s.d().scim.groups.DeleteSCIMGroup(ctx, g.ID); err != nil {
 			s.scimFail(w, r, err)
 			return
 		}
@@ -282,13 +282,13 @@ func (s *Server) scimCreateGroup(w http.ResponseWriter, r *http.Request, actor s
 		s.scimFail(w, r, err)
 		return
 	}
-	if err := s.scim.groups.CreateSCIMGroup(ctx, g); err != nil {
+	if err := s.d().scim.groups.CreateSCIMGroup(ctx, g); err != nil {
 		s.scimFail(w, r, err)
 		return
 	}
 	s.audit(ctx, r, actor, "scim.group.create", "group", g.ID, "success", map[string]any{"name": g.DisplayName, "members": len(g.Members)})
 	s.scimRecomputeRoles(ctx, r, g.Members, actor)
-	created, err := s.scim.groups.GetSCIMGroup(ctx, g.ID)
+	created, err := s.d().scim.groups.GetSCIMGroup(ctx, g.ID)
 	if err != nil {
 		s.scimFail(w, r, err)
 		return
@@ -324,7 +324,7 @@ func (s *Server) scimSaveGroup(w http.ResponseWriter, r *http.Request, g *store.
 	}
 	oldName := g.DisplayName
 	g.DisplayName, g.ExternalID = textutil.Line(next.name, 256), textutil.Line(next.externalID, 320)
-	if err := s.scim.groups.UpdateSCIMGroup(ctx, g, next.list()); err != nil {
+	if err := s.d().scim.groups.UpdateSCIMGroup(ctx, g, next.list()); err != nil {
 		s.scimFail(w, r, err)
 		return
 	}
@@ -338,7 +338,7 @@ func (s *Server) scimSaveGroup(w http.ResponseWriter, r *http.Request, g *store.
 		affected = append(affected, removed...)
 	}
 	s.scimRecomputeRoles(ctx, r, affected, actor)
-	updated, err := s.scim.groups.GetSCIMGroup(ctx, g.ID)
+	updated, err := s.d().scim.groups.GetSCIMGroup(ctx, g.ID)
 	if err != nil {
 		s.scimFail(w, r, err)
 		return

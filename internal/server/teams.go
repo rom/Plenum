@@ -9,7 +9,7 @@ import (
 
 // handleTeam lets a participant pick their quiz team (team play).
 func (s *Server) handleTeam(w http.ResponseWriter, r *http.Request, sess *live.Session, pid string) {
-	if s.lim.qa != nil && !s.lim.qa.Allow("team:"+pid) {
+	if s.d().lim.qa != nil && !s.d().lim.qa.Allow("team:"+pid) {
 		writeErr(w, http.StatusTooManyRequests, "rate_limited", "slow down a little")
 		return
 	}

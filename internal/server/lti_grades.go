@@ -103,7 +103,7 @@ func ltiCanGrade(l *store.LTILink) bool {
 // ltiAutoGrades queues grades when a session ends (gradable links only).
 // r is nil when the scheduler closes an occurrence.
 func (s *Server) ltiAutoGrades(ctx context.Context, r *http.Request, pres *model.Presentation, sess *live.Session, trigger string) {
-	if s.lti == nil {
+	if s.d().lti == nil {
 		return
 	}
 	n, err := s.ltiQueueGrades(ctx, pres, sess, "", true)
@@ -160,7 +160,7 @@ func (s *Server) handleLTIStatus(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if s.lti == nil {
+	if s.d().lti == nil {
 		writeJSON(w, http.StatusOK, ltiStatus{Links: []ltiLinkView{}, Learners: []ltiLearnerView{}, Counts: map[string]int{}})
 		return
 	}
@@ -283,9 +283,6 @@ func (s *Server) handleLTISendGrades(w http.ResponseWriter, r *http.Request) {
 
 // runLTIGrades sends queued grades until ctx ends.
 func (s *Server) runLTIGrades(ctx context.Context) {
-	if s.lti == nil {
-		return
-	}
 	t := time.NewTicker(ltiGradeInterval)
 	defer t.Stop()
 	for {
@@ -311,6 +308,9 @@ func ltiBackoff(n int) time.Duration {
 // ltiGradeTick sends the grades that are due and returns how many it
 // sent and how many failed for good.
 func (s *Server) ltiGradeTick(ctx context.Context) (sent, failed int) {
+	if s.d().lti == nil {
+		return 0, 0
+	}
 	now := s.now()
 	due, err := s.store.DueLTIGrades(ctx, now.UnixMilli(), ltiGradeBatch)
 	if err != nil {
@@ -340,7 +340,7 @@ func (s *Server) ltiGradeTick(ctx context.Context) (sent, failed int) {
 			_ = s.store.SetLTIGrade(ctx, le.LinkID, le.ParticipantID, store.LTIGradeSent, 0, g)
 			tl.sent++
 			sent++
-		case lti.Retryable(err) && g.Attempts < s.cfg.LTI.GradeMaxAttempts:
+		case lti.Retryable(err) && g.Attempts < s.cfg().LTI.GradeMaxAttempts:
 			g.LastError = textutil.Line(err.Error(), 300)
 			_ = s.store.SetLTIGrade(ctx, le.LinkID, le.ParticipantID, store.LTIGradePending, now.Add(ltiBackoff(g.Attempts)).UnixMilli(), g)
 		default:
@@ -391,7 +391,7 @@ func (s *Server) ltiSendGrade(ctx context.Context, le *store.LTILearner, links m
 		if title == "" {
 			title = "Plenum"
 		}
-		li, err := s.lti.services.FindOrCreateLineItem(ctx, sp, link.LineItemsURL, lti.LineItem{Label: title,
+		li, err := s.d().lti.services.FindOrCreateLineItem(ctx, sp, link.LineItemsURL, lti.LineItem{Label: title,
 			ScoreMaximum: le.Grade.ScoreMaximum, ResourceID: link.PresentationID, ResourceLinkID: link.ResourceLinkID, Tag: ltiLineItemTag})
 		if err != nil {
 			return ltiPermanent(err)
@@ -402,7 +402,7 @@ func (s *Server) ltiSendGrade(ctx context.Context, le *store.LTILearner, links m
 		}
 	}
 	given, max := le.Grade.ScoreGiven, le.Grade.ScoreMaximum
-	return ltiPermanent(s.lti.services.PostScore(ctx, sp, link.LineItemURL, lti.Score{UserID: le.UserSub, ScoreGiven: &given,
+	return ltiPermanent(s.d().lti.services.PostScore(ctx, sp, link.LineItemURL, lti.Score{UserID: le.UserSub, ScoreGiven: &given,
 		ScoreMaximum: &max, ActivityProgress: le.Grade.ActivityProgress, GradingProgress: le.Grade.GradingProgress}))
 }
 
@@ -442,7 +442,7 @@ func (s *Server) handleLTIRoster(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusForbidden, "roster_disabled", "course rosters are not enabled for this LMS")
 		return
 	}
-	members, err := s.lti.services.Members(r.Context(), lti.ServicePlatform{ID: p.ID, ClientID: p.ClientID, TokenURL: p.TokenURL,
+	members, err := s.d().lti.services.Members(r.Context(), lti.ServicePlatform{ID: p.ID, ClientID: p.ClientID, TokenURL: p.TokenURL,
 		Audience: p.TokenAudience}, link.NRPSURL)
 	if err != nil {
 		s.log.Warn("lti: roster failed", "err", err)
@@ -472,13 +472,13 @@ func (s *Server) handleLTIRoster(w http.ResponseWriter, r *http.Request) {
 // purgeLTI removes expired login states and one-time values, and tool
 // keys retired longer ago than lti.key_overlap.
 func (s *Server) purgeLTI(ctx context.Context) {
-	if s.lti == nil {
+	if s.d().lti == nil {
 		return
 	}
 	if _, err := s.store.PurgeLTI(ctx, s.now().UnixMilli()); err != nil {
 		s.log.Error("lti: purge failed", "err", err)
 	}
-	if _, err := s.store.PurgeLTIKeys(ctx, s.now().Add(-s.cfg.LTI.KeyOverlap).UnixMilli()); err != nil {
+	if _, err := s.store.PurgeLTIKeys(ctx, s.now().Add(-s.cfg().LTI.KeyOverlap).UnixMilli()); err != nil {
 		s.log.Error("lti: key purge failed", "err", err)
 	}
 }

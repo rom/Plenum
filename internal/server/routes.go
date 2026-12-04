@@ -240,6 +240,11 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/v1/presentations/{id}/catalogue/updates", full(s.handleCatalogueUpdates))
 	mux.HandleFunc("POST /api/v1/presentations/{id}/draw", full(s.handleDraw))
 	mux.HandleFunc("GET /api/v1/presentations/{id}/draws", full(s.handleListDraws))
+	// Admin settings (settings.go): the server's configuration.
+	mux.HandleFunc("GET /api/v1/admin/settings", p(auth.PermSystemSettings, s.handleGetSettings))
+	mux.HandleFunc("PUT /api/v1/admin/settings", p(auth.PermSystemSettings, s.handlePutSettings))
+	mux.HandleFunc("GET /api/v1/admin/settings/export", p(auth.PermSystemSettings, s.handleExportSettings))
+	mux.HandleFunc("DELETE /api/v1/admin/settings/{key}", p(auth.PermSystemSettings, s.handleResetSetting))
 	mux.HandleFunc("GET /api/v1/admin/catalogue/settings", p(auth.PermUsersManage, s.handleGetCatalogueSettings))
 	mux.HandleFunc("PUT /api/v1/admin/catalogue/settings", p(auth.PermUsersManage, s.handlePutCatalogueSettings))
 	mux.HandleFunc("GET /api/v1/admin/rehearsal/settings", p(auth.PermUsersManage, s.handleGetDemoSettings))

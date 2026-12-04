@@ -140,6 +140,20 @@ func NewOutbox(sender Sender, log *slog.Logger, maxInFlight int, timeout time.Du
 	return &Outbox{sender: sender, log: log, slots: make(chan struct{}, maxInFlight), attempts: 3, backoff: 2 * time.Second, timeout: timeout}
 }
 
+// SetSender replaces the sender and the per-attempt timeout (the mail
+// settings changed). Deliveries already running finish with the old one.
+func (o *Outbox) SetSender(sender Sender, timeout time.Duration) {
+	o.mu.Lock()
+	o.sender, o.timeout = sender, timeout
+	o.mu.Unlock()
+}
+
+func (o *Outbox) current() (Sender, time.Duration) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.sender, o.timeout
+}
+
 // SetRetry changes the retry policy (tests).
 func (o *Outbox) SetRetry(attempts int, backoff time.Duration) {
 	o.attempts, o.backoff = attempts, backoff
@@ -173,8 +187,9 @@ func (o *Outbox) deliver(m Message) {
 		if i > 0 {
 			time.Sleep(o.backoff * time.Duration(i))
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), o.timeout)
-		err = o.sender.Send(ctx, m)
+		sender, timeout := o.current()
+		ctx, cancel := context.WithTimeout(context.Background(), timeout)
+		err = sender.Send(ctx, m)
 		cancel()
 		if err == nil {
 			o.count(func(s *Stats) { s.Sent++ })

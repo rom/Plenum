@@ -66,7 +66,7 @@ type joinInfo struct {
 	CodeLength  int    `json:"code_length"`
 }
 
-func (s *Server) publicBase() string { return strings.TrimRight(s.cfg.Server.PublicURL, "/") }
+func (s *Server) publicBase() string { return strings.TrimRight(s.cfg().Server.PublicURL, "/") }
 
 func (s *Server) codeURL(code string) string { return s.publicBase() + "/j/" + code }
 
@@ -129,7 +129,7 @@ func (s *Server) refreshJoin(ctx context.Context, presID string) {
 
 func (s *Server) joinInfoFor(ctx context.Context, p *model.Presentation) (joinInfo, error) {
 	info := joinInfo{Code: p.Code, CodeURL: s.codeURL(p.Code), QROnly: p.Settings.JoinQROnly, QRRotate: p.Settings.JoinQRRotate,
-		CustomCodes: s.cfg.Live.CustomCodes, CodeLength: s.cfg.Live.CodeLength}
+		CustomCodes: s.cfg().Live.CustomCodes, CodeLength: s.cfg().Live.CodeLength}
 	if p.Settings.JoinQROnly {
 		tok, err := s.qrToken(ctx, p.ID)
 		if err != nil {
@@ -162,7 +162,7 @@ func (s *Server) handleSetCode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u := principalFrom(r.Context()).user
-	if !s.lim.codeChange.Allow(u.ID) {
+	if !s.d().lim.codeChange.Allow(u.ID) {
 		w.Header().Set("Retry-After", "30")
 		writeErr(w, http.StatusTooManyRequests, "rate_limited", "too many code changes, please wait a moment")
 		return
@@ -176,22 +176,22 @@ func (s *Server) handleSetCode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	q := s.cfg.Live.CodeQuarantine
+	q := s.cfg().Live.CodeQuarantine
 	var code, old string
 	var err error
 	if in.Random {
 		for attempt := 0; attempt < maxCodeAttempts; attempt++ {
-			code = store.NewCode(s.cfg.Live.CodeLength)
+			code = store.NewCode(s.cfg().Live.CodeLength)
 			if old, err = s.store.SetPresentationCode(ctx, p.ID, code, q); !errors.Is(err, store.ErrCodeTaken) {
 				break
 			}
 		}
 	} else {
-		if !s.cfg.Live.CustomCodes {
+		if !s.cfg().Live.CustomCodes {
 			writeErr(w, http.StatusForbidden, "custom_codes_disabled", "choosing your own code is turned off on this server")
 			return
 		}
-		code, err = model.CheckJoinCode(in.Code, s.cfg.Live.ReservedCodes, s.live.Offensive)
+		code, err = model.CheckJoinCode(in.Code, s.cfg().Live.ReservedCodes, s.live.Offensive)
 		if err != nil {
 			s.audit(ctx, r, "", "presentation.code_change", "presentation", p.ID, "failure", map[string]any{"reason": "invalid"})
 			s.fail(w, r, err)
@@ -243,11 +243,11 @@ func (s *Server) codeSuggestions(ctx context.Context, presID, code string) []str
 		if len(out) == 3 {
 			break
 		}
-		c, err := model.CheckJoinCode(c, s.cfg.Live.ReservedCodes, s.live.Offensive)
+		c, err := model.CheckJoinCode(c, s.cfg().Live.ReservedCodes, s.live.Offensive)
 		if err != nil || c == code {
 			continue
 		}
-		if ok, err := s.store.CodeAvailable(ctx, presID, c, s.cfg.Live.CodeQuarantine); err == nil && ok {
+		if ok, err := s.store.CodeAvailable(ctx, presID, c, s.cfg().Live.CodeQuarantine); err == nil && ok {
 			out = append(out, c)
 		}
 	}
@@ -263,7 +263,7 @@ func (s *Server) handleRotateQR(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u := principalFrom(r.Context()).user
-	if !s.lim.codeChange.Allow(u.ID) {
+	if !s.d().lim.codeChange.Allow(u.ID) {
 		w.Header().Set("Retry-After", "30")
 		writeErr(w, http.StatusTooManyRequests, "rate_limited", "too many changes, please wait a moment")
 		return
@@ -286,12 +286,12 @@ func (s *Server) handleRotateQR(w http.ResponseWriter, r *http.Request) {
 // token into the join code and a pass cookie for it.
 func (s *Server) handleJoinQR(w http.ResponseWriter, r *http.Request) {
 	ip := s.clientIP(r)
-	if s.lim.join != nil && !s.lim.join.Allow(ip) {
+	if s.d().lim.join != nil && !s.d().lim.join.Allow(ip) {
 		w.Header().Set("Retry-After", "5")
 		writeErr(w, http.StatusTooManyRequests, "rate_limited", "too many people joining from your network, retrying…")
 		return
 	}
-	if s.lim.codeMiss.Exhausted(ip) {
+	if s.d().lim.codeMiss.Exhausted(ip) {
 		w.Header().Set("Retry-After", "30")
 		writeErr(w, http.StatusTooManyRequests, "rate_limited", "too many wrong codes, please wait a moment")
 		return
@@ -306,7 +306,7 @@ func (s *Server) handleJoinQR(w http.ResponseWriter, r *http.Request) {
 	p, err := s.presForQRToken(r.Context(), in.Token)
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
-			s.lim.codeMiss.Allow(ip)
+			s.d().lim.codeMiss.Allow(ip)
 		}
 		s.fail(w, r, err)
 		return
@@ -339,7 +339,7 @@ func (s *Server) setJoinPass(w http.ResponseWriter, presID string) {
 	exp := s.now().Add(joinPassTTL).Unix()
 	val := s.joinPass.Sign(strings.Join([]string{joinPassKind, presID, strconv.FormatInt(exp, 10)}, partSep))
 	http.SetCookie(w, &http.Cookie{Name: joinPassPrefix + presID, Value: val, Path: partCookiePath, MaxAge: int(joinPassTTL.Seconds()),
-		HttpOnly: true, Secure: s.cfg.Auth.CookieSecure, SameSite: http.SameSiteLaxMode})
+		HttpOnly: true, Secure: s.cfg().Auth.CookieSecure, SameSite: http.SameSiteLaxMode})
 }
 
 // hasJoinPass reports whether the request carries a valid pass cookie for
@@ -376,7 +376,7 @@ func (s *Server) codeAdmits(r *http.Request, p model.Presentation, pid string) b
 // codeRefused answers a refused QR-only code lookup exactly like an
 // unknown code (404, one miss from the enumeration budget).
 func (s *Server) codeRefused(w http.ResponseWriter, r *http.Request) {
-	s.lim.codeMiss.Allow(s.clientIP(r))
+	s.d().lim.codeMiss.Allow(s.clientIP(r))
 	s.fail(w, r, store.ErrNotFound)
 }
 
@@ -390,7 +390,7 @@ func (s *Server) heldPres(ctx context.Context, code, tok string) (*model.Present
 	if code == "" || tok == "" {
 		return nil, store.ErrNotFound
 	}
-	id, err := s.store.HeldCodeOwner(ctx, code, s.cfg.Live.CodeQuarantine)
+	id, err := s.store.HeldCodeOwner(ctx, code, s.cfg().Live.CodeQuarantine)
 	if err != nil {
 		return nil, store.ErrNotFound
 	}

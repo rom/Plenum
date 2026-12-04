@@ -65,7 +65,7 @@ func (c *connCounter) count(key string) int {
 
 // realtimeInfo tells clients which transports exist and which to try first.
 func (s *Server) realtimeInfo() map[string]any {
-	ws := s.cfg.Server.WebSocket
+	ws := s.cfg().Server.WebSocket
 	prefer := "sse"
 	if ws.Enabled && ws.Prefer {
 		prefer = "websocket"
@@ -95,7 +95,7 @@ func (s *Server) handlePresenterWS(w http.ResponseWriter, r *http.Request) {
 // plus an origin check (cookies make cross-site sockets dangerous) and a
 // per-address connection limit.
 func (s *Server) wsStream(w http.ResponseWriter, r *http.Request, sess live.FrameSource, a live.Audience) {
-	cfg := s.cfg.Server.WebSocket
+	cfg := s.cfg().Server.WebSocket
 	if !cfg.Enabled {
 		writeErr(w, http.StatusNotFound, "not_found", "the WebSocket transport is disabled")
 		return
@@ -113,7 +113,7 @@ func (s *Server) wsStream(w http.ResponseWriter, r *http.Request, sess live.Fram
 		return
 	}
 	defer s.wsConns.release(ip)
-	if s.streams.Add(1) > int64(s.cfg.Server.MaxStreams) {
+	if s.streams.Add(1) > int64(s.cfg().Server.MaxStreams) {
 		s.streams.Add(-1)
 		w.Header().Set("Retry-After", "5")
 		writeErr(w, http.StatusServiceUnavailable, "busy", "server busy, retrying")

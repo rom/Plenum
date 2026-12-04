@@ -21,7 +21,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/rom/plenum/internal/ai"
 	"github.com/rom/plenum/internal/auth"
 	"github.com/rom/plenum/internal/buildinfo"
 	"github.com/rom/plenum/internal/collab"
@@ -61,7 +60,20 @@ type Deps struct {
 	// RateLimits keeps rate-limit buckets in Redis, shared by all nodes
 	// (rate_limit.shared); nil keeps them in memory.
 	RateLimits *ratelimit.Shared
+	// Source is the configuration file the admin settings are laid over;
+	// nil uses Config itself as the file (tests).
+	Source *config.Source
+	// SettingsVersion is the admin settings version Config was built with
+	// (0: none).
+	SettingsVersion int64
 }
+
+// d returns the current dynamic state (one consistent snapshot).
+func (s *Server) d() *dynamic { return s.dyn.Load() }
+
+// cfg returns the running configuration. Never modify it: a settings
+// change replaces it.
+func (s *Server) cfg() *config.Config { return s.dyn.Load().cfg }
 
 type limiters struct {
 	join, respond, qa, upvote, login, api, react *ratelimit.Limiter
@@ -75,16 +87,17 @@ type limiters struct {
 
 // Server implements http.Handler.
 type Server struct {
-	cfg        *config.Config
+	// dyn is everything built from the configuration that administrators
+	// can change while the server runs (see dynamic.go and settings.go):
+	// readers take one snapshot with s.d() or s.cfg(); a settings change
+	// swaps in a new one.
+	dyn        atomic.Pointer[dynamic]
 	store      *store.Store
 	live       *live.Manager
 	log        *slog.Logger
 	partSigner *auth.Signer
 	oidcSigner *auth.Signer
-	oidc       *auth.OIDC
-	lim        limiters
 	metrics    *metrics.Registry
-	trusted    []*net.IPNet
 	web        fs.FS
 	templates  []Template
 	version    string
@@ -93,27 +106,18 @@ type Server struct {
 	hardening  atomic.Pointer[harden.Report]
 	streams    atomic.Int64
 	handler    http.Handler
-	csp        string
 	now        func() time.Time
 	mailer     mailState
 	wsConns    connCounter
 	remote     *auth.Signer
-	ai         *ai.Client
-	aiLim      *ratelimit.Limiter
 	// rl makes the limiters: shared through Redis, or local when nil.
 	rl     *ratelimit.Shared
 	videos *videoCache
 	embed  *auth.Signer
-	integ  integState
-	google *googleImport // signed-in Google Slides import (nil: off)
 	// checkClient makes the optional outbound set-up tests (nil: default).
 	checkClient *http.Client
-	collab      *collab.Hub  // editors' presence and soft locks
-	rbac        *auth.Policy // role permissions plus configured grants
-	saml        *auth.SAML
+	collab      *collab.Hub // editors' presence and soft locks
 	samlSigner  *auth.Signer
-	scim        *scimState
-	ssoErr      error
 	// groups is the group directory (see store.GroupDirectory).
 	groups store.GroupDirectory
 	// partSSO signs participant sign-in state and cookies; partPseudo
@@ -122,19 +126,15 @@ type Server struct {
 	// joinQR derives QR join tokens; joinPass signs the pass cookie of
 	// QR-only presentations (joincode.go).
 	joinQR, joinPass *auth.Signer
-	comp             *complianceState
 	// cl routes requests between nodes (nil on a single node).
 	cl         *clusterState
 	clusterErr error
 	mux        *http.ServeMux
-	// lti is the LMS integration (nil when lti.enabled is false);
-	// ltiPart signs the participant tokens of LTI learners.
-	lti     *ltiState
+	// ltiPart signs the participant tokens of LTI learners (also while
+	// LTI is off, so tokens keep their meaning when it is toggled).
 	ltiPart *auth.Signer
-	// reh is the node-local rehearsal sandbox (rehearsal.go); rehLim
-	// limits how often a user starts runs.
-	reh    rehearsalState
-	rehLim *ratelimit.Limiter
+	// reh is the node-local rehearsal sandbox (rehearsal.go).
+	reh rehearsalState
 	// shares caches the documents of live result links for a few seconds.
 	shares shareCache
 	// sched is the state of scheduled sessions (schedule.go); schedKick
@@ -142,13 +142,24 @@ type Server struct {
 	sched     scheduleState
 	schedKick chan struct{}
 	schedMu   sync.Mutex
+	// forgotAddr bounds reset e-mails per address, whatever the settings.
+	forgotAddr *ratelimit.Limiter
+
+	// What dynamic components are rebuilt from (see dynamic.go).
+	secret   []byte
+	auditKey ed25519.PrivateKey
+	integFS  fs.FS
+	ltiHTTP  *http.Client
+	scimDir  atomic.Pointer[store.SCIMGroupDirectory]
+	// settings is the admin settings state (settings.go).
+	settings settingsState
 }
 
 // New builds a server.
 func New(d Deps) *Server {
 	cfg := d.Config
 	s := &Server{
-		cfg: cfg, store: d.Store, live: d.Live, log: d.Log,
+		store: d.Store, live: d.Live, log: d.Log,
 		partSigner: auth.NewSigner(d.Secret, "participant"),
 		oidcSigner: auth.NewSigner(d.Secret, "oidc-state"),
 		remote:     auth.NewSigner(d.Secret, "remote"),
@@ -157,52 +168,18 @@ func New(d Deps) *Server {
 		partPseudo: auth.NewSigner(d.Secret, "participant-pseudonym"),
 		joinQR:     auth.NewSigner(d.Secret, "join-qr"),
 		joinPass:   auth.NewSigner(d.Secret, "join-pass"),
+		samlSigner: auth.NewSigner(d.Secret, "saml-state"),
+		ltiPart:    auth.NewSigner(d.Secret, "lti-participant"),
 		groups:     d.Store,
 		metrics:    metrics.New(), web: d.Web, templates: d.Templates, version: d.Version,
 		started: time.Now(), now: time.Now, videos: newVideoCache(cfg.Media.Video.CacheBytes),
-		rl: d.RateLimits,
+		rl: d.RateLimits, secret: d.Secret, auditKey: d.AuditKey, integFS: d.Integrations,
 	}
-	s.collab, s.rbac = collab.NewHub(collab.Options{}), auth.NewPolicy(cfg.RBAC.Grants)
+	s.collab = collab.NewHub(collab.Options{})
 	s.publicURL, _ = url.Parse(cfg.Server.PublicURL)
-	for _, c := range cfg.Server.TrustedProxies {
-		if _, n, err := net.ParseCIDR(c); err == nil {
-			s.trusted = append(s.trusted, n)
-		}
-	}
-	if cfg.Auth.OIDC.Enabled {
-		s.oidc = auth.NewOIDC(cfg.Auth.OIDC)
-	}
-	rl := cfg.RateLimit
-	if rl.Enabled {
-		const keys = 200000
-		s.lim = limiters{
-			join:    s.rl.New("join", rl.JoinPerMinutePerIP, int(rl.JoinPerMinutePerIP/4)+10, keys),
-			respond: s.rl.New("respond", rl.RespondPerMinute, int(rl.RespondPerMinute/3)+5, keys),
-			qa:      s.rl.New("qa", rl.QAPerMinute, int(rl.QAPerMinute/2)+2, keys),
-			upvote:  s.rl.New("upvote", rl.UpvotePerMinute, int(rl.UpvotePerMinute/3)+5, keys),
-			react:   s.rl.New("react", 120, 20, keys),
-			login:   s.rl.New("login", rl.LoginPerMinutePerIP, int(rl.LoginPerMinutePerIP/2)+2, keys),
-			api:     s.rl.New("api", rl.APIPerMinutePerIP, int(rl.APIPerMinutePerIP/4)+20, keys),
-		}
-		if rl.CodeMissesPerMinutePerIP > 0 {
-			s.lim.codeMiss = s.rl.New("code_miss", rl.CodeMissesPerMinutePerIP, int(rl.CodeMissesPerMinutePerIP), keys)
-		}
-		s.lim.forgot = s.rl.New("forgot", rl.LoginPerMinutePerIP, int(rl.LoginPerMinutePerIP/2)+2, keys)
-		s.lim.search = s.rl.New("search", 60, 30, keys)
-		s.lim.shareView = s.rl.New("share_view", 60, 20, keys)
-		s.lim.codeChange = s.rl.New("code_change", 10, 5, keys)
-	}
-	if n := cfg.Rehearsal.StartsPerHour; n > 0 {
-		s.rehLim = s.rl.New("rehearsal", float64(n)/60, max(1, n/4), 10000)
-	}
+	s.initSettings(d)
+	s.dyn.Store(s.buildDynamic(cfg, nil))
 	s.initMail(d)
-	s.initAI()
-	s.initSSO(d)
-	s.initCompliance(d)
-	s.csp = buildCSP(cfg)
-	s.initIntegrations(d.Integrations)
-	s.initGoogleImport(d.Secret)
-	s.initLTI(d.Secret)
 	s.schedKick = make(chan struct{}, 1)
 	s.initSchedule(d.Secret)
 	if cfg.Cluster.Enabled {
@@ -308,8 +285,8 @@ func (s *Server) middleware(next http.Handler) http.Handler {
 		h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()")
 		h.Set("Cross-Origin-Opener-Policy", "same-origin")
 		h.Set("Cross-Origin-Resource-Policy", "same-origin")
-		h.Set("Content-Security-Policy", s.csp)
-		if s.cfg.Server.HSTS {
+		h.Set("Content-Security-Policy", s.d().csp)
+		if s.cfg().Server.HSTS {
 			h.Set("Strict-Transport-Security", "max-age=63072000; includeSubDomains")
 		}
 		defer func() {
@@ -333,9 +310,9 @@ func (s *Server) middleware(next http.Handler) http.Handler {
 				"bytes", sw.bytes, "duration_ms", d.Milliseconds(), "request_id", rid)
 		}()
 		// A request forwarded by another node was limited there already.
-		if s.lim.api != nil && strings.HasPrefix(r.URL.Path, "/api/") && !strings.HasPrefix(r.URL.Path, "/api/v1/live/") &&
+		if s.d().lim.api != nil && strings.HasPrefix(r.URL.Path, "/api/") && !strings.HasPrefix(r.URL.Path, "/api/v1/live/") &&
 			(s.cl == nil || forwarded(r) == nil) {
-			if !s.lim.api.Allow(s.clientIP(r)) {
+			if !s.d().lim.api.Allow(s.clientIP(r)) {
 				sw.Header().Set("Retry-After", "5")
 				writeErr(sw, http.StatusTooManyRequests, "rate_limited", "too many requests")
 				return
@@ -396,7 +373,7 @@ func (s *Server) clientIP(r *http.Request) string {
 }
 
 func (s *Server) isTrusted(ip net.IP) bool {
-	for _, n := range s.trusted {
+	for _, n := range s.d().trusted {
 		if n.Contains(ip) {
 			return true
 		}
@@ -491,9 +468,10 @@ func (s *Server) registerCollectors() {
 
 // RunMaintenance runs retention purges until ctx ends.
 func (s *Server) RunMaintenance(ctx context.Context) {
-	t := time.NewTicker(s.cfg.Privacy.PurgeInterval)
+	t := time.NewTicker(s.cfg().Privacy.PurgeInterval)
 	defer t.Stop()
 	go s.runSAMLRefresh(ctx)
+	go s.runSettingsWatch(ctx)
 	go s.runLTIGrades(ctx)
 	go s.runScheduler(ctx)
 	s.purge(ctx)
@@ -529,7 +507,7 @@ func (s *Server) purge(ctx context.Context) {
 	} else if n > 0 {
 		s.log.Info("purged result links", "rows", n)
 	}
-	if d := s.cfg.Privacy.AuditRetentionDays; d > 0 {
+	if d := s.cfg().Privacy.AuditRetentionDays; d > 0 {
 		if _, err := s.store.PurgeAuditBefore(ctx, now-int64(d)*day); err != nil {
 			s.log.Error("audit purge failed", "err", err)
 		}

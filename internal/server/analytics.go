@@ -112,7 +112,7 @@ func (s *Server) analyticsData(ctx context.Context, p *model.Presentation) (*ana
 	if err != nil {
 		return nil, nil, err
 	}
-	return analytics.NewIndex(p, list, res, s.cfg.Privacy.MinGroupSize), res, nil
+	return analytics.NewIndex(p, list, res, s.cfg().Privacy.MinGroupSize), res, nil
 }
 
 // runSessions lists the sessions of p, creating the first one when there

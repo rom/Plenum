@@ -123,7 +123,7 @@ func (s *Server) handleCreateUser(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	u, err := CreateUser(r.Context(), s.store, s.cfg.Auth.PasswordMinLength, in)
+	u, err := CreateUser(r.Context(), s.store, s.cfg().Auth.PasswordMinLength, in)
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -188,7 +188,7 @@ func (s *Server) handleUpdateUser(w http.ResponseWriter, r *http.Request) {
 	}
 	u.Disabled = in.Disabled
 	if in.Password != "" {
-		if err := auth.CheckPolicy(in.Password, s.cfg.Auth.PasswordMinLength); err != nil {
+		if err := auth.CheckPolicy(in.Password, s.cfg().Auth.PasswordMinLength); err != nil {
 			s.fail(w, r, err)
 			return
 		}
@@ -293,7 +293,7 @@ func (s *Server) handleReady(w http.ResponseWriter, r *http.Request) {
 	}
 	// Cluster mode: the bus must be connected too, and a draining node
 	// stops taking traffic.
-	out := map[string]string{"status": "ready", "database": "up", "bus": "up", "node": s.cfg.Cluster.NodeID}
+	out := map[string]string{"status": "ready", "database": "up", "bus": "up", "node": s.cfg().Cluster.NodeID}
 	code := http.StatusOK
 	if err := s.live.BusErr(); err != nil {
 		s.log.Warn("readiness: cluster bus unavailable", "err", err)
@@ -306,11 +306,11 @@ func (s *Server) handleReady(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleMetrics(w http.ResponseWriter, r *http.Request) {
-	if !s.cfg.Metrics.Enabled {
+	if !s.cfg().Metrics.Enabled {
 		writeErr(w, http.StatusNotFound, "disabled", "metrics disabled")
 		return
 	}
-	if tok := s.cfg.Metrics.Token; tok != "" && r.Header.Get("Authorization") != "Bearer "+tok {
+	if tok := s.cfg().Metrics.Token; tok != "" && r.Header.Get("Authorization") != "Bearer "+tok {
 		writeErr(w, http.StatusUnauthorized, "unauthenticated", "metrics token required")
 		return
 	}
@@ -328,7 +328,7 @@ func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
 	sessions, _ := s.store.CountSessions(r.Context())
 	var ms runtime.MemStats
 	runtime.ReadMemStats(&ms)
-	cfg := s.cfg.Redacted()
+	cfg := s.cfg().Redacted()
 	writeJSON(w, http.StatusOK, map[string]any{
 		"version": s.version, "go": runtime.Version(), "uptime_seconds": int64(time.Since(s.started).Seconds()),
 		"goroutines": runtime.NumGoroutine(), "memory_bytes": ms.Alloc, "streams": s.streams.Load(),
@@ -345,21 +345,21 @@ func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
 
 // handleInfo is public: what the login and join pages need to render.
 func (s *Server) handleInfo(w http.ResponseWriter, r *http.Request) {
-	b := s.cfg.Branding
+	b := s.cfg().Branding
 	oidcName := ""
-	if s.oidc != nil {
-		oidcName = s.oidc.Name()
+	if s.d().oidc != nil {
+		oidcName = s.d().oidc.Name()
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"product_name": b.ProductName, "logo_url": b.LogoURL, "primary_color": b.PrimaryColor, "accent_color": b.AccentColor,
 		"default_theme": b.DefaultTheme, "default_font": b.DefaultFont, "background_image": b.BackgroundImage,
-		"support_url": b.SupportURL, "privacy_url": b.PrivacyURL, "public_url": s.cfg.Server.PublicURL,
-		"local_login": s.cfg.Auth.LocalEnabled, "oidc": oidcName, "saml": s.samlName(), "version": s.version,
+		"support_url": b.SupportURL, "privacy_url": b.PrivacyURL, "public_url": s.cfg().Server.PublicURL,
+		"local_login": s.cfg().Auth.LocalEnabled, "oidc": oidcName, "saml": s.samlName(), "version": s.version,
 		"themes": theme.Names(), "fonts": model.Fonts, "frames": model.Frames, "layouts": model.Layouts,
-		"languages": model.Langs, "slide_types": model.SlideTypes, "data_region": s.cfg.Privacy.DataRegion,
-		"mail": s.mailer.enabled, "password_reset": s.passwordResetEnabled(),
+		"languages": model.Langs, "slide_types": model.SlideTypes, "data_region": s.cfg().Privacy.DataRegion,
+		"mail": s.mailer.enabled.Load(), "password_reset": s.passwordResetEnabled(),
 		"realtime": s.realtimeInfo(), "video": s.videoInfo(), "audio": s.audioInfo(),
-		"embed": s.cfg.Integrations.Embed.Enabled, "answer_durability": s.live.Durability(), "lti": s.lti != nil,
+		"embed": s.cfg().Integrations.Embed.Enabled, "answer_durability": s.live.Durability(), "lti": s.d().lti != nil,
 		"integrations": s.integrationFlags(),
 	})
 }
@@ -434,7 +434,7 @@ func webpSize(b []byte) (w, h int, ok bool) {
 }
 
 func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
-	body, err := readBody(w, r, s.cfg.Media.MaxBytes)
+	body, err := readBody(w, r, s.cfg().Media.MaxBytes)
 	if err != nil {
 		s.fail(w, r, err)
 		return

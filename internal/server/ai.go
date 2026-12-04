@@ -35,13 +35,13 @@ const (
 	aiMaxQuestions     = 200
 )
 
-func (s *Server) initAI() {
-	s.ai = ai.New(s.cfg.AI, nil)
-	per := s.cfg.AI.RateLimitPerHour
+func (s *Server) initAI(d *dynamic) {
+	d.ai = ai.New(d.cfg.AI, nil)
+	per := d.cfg.AI.RateLimitPerHour
 	if per < 1 {
 		per = 1
 	}
-	s.aiLim = s.rl.New("ai", float64(per)/60, max(1, per/4), 50000)
+	d.aiLim = s.rl.New("ai", float64(per)/60, max(1, per/4), 50000)
 }
 
 // aiMeta is the provenance part of every AI response.
@@ -67,13 +67,13 @@ func aiReason(err error) string {
 // aiGate decides whether an AI call may be made for the caller and p
 // (nil for calls that are not about a presentation).
 func (s *Server) aiGate(r *http.Request, p *model.Presentation) error {
-	if !s.ai.Enabled() {
+	if !s.d().ai.Enabled() {
 		return ai.ErrDisabled
 	}
 	if p != nil && p.Settings.AIOptOut {
 		return errAIOptOut
 	}
-	if !s.aiLim.Allow(principalFrom(r.Context()).user.ID) {
+	if !s.d().aiLim.Allow(principalFrom(r.Context()).user.ID) {
 		return errAIUserLimit
 	}
 	return nil
@@ -110,28 +110,28 @@ func (s *Server) handleAIStatus(w http.ResponseWriter, r *http.Request) {
 		Residency string `json:"residency"`
 	}
 	ps := []prov{}
-	if s.ai.Enabled() {
-		for _, p := range s.ai.Providers() {
+	if s.d().ai.Enabled() {
+		for _, p := range s.d().ai.Providers() {
 			ps = append(ps, prov{Name: p.Name, Kind: p.Kind, Residency: p.Residency})
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"enabled": s.ai.Enabled(), "providers": ps, "residency": s.aiResidency(),
-		"features": []string{"questions", "summary", "followups"}, "max_input_chars": s.ai.MaxInputChars(),
+		"enabled": s.d().ai.Enabled(), "providers": ps, "residency": s.aiResidency(),
+		"features": []string{"questions", "summary", "followups"}, "max_input_chars": s.d().ai.MaxInputChars(),
 	})
 }
 
 func (s *Server) aiResidency() []string {
-	if !s.ai.Enabled() {
+	if !s.d().ai.Enabled() {
 		return []string{}
 	}
-	return s.ai.Residency()
+	return s.d().ai.Residency()
 }
 
 // aiOverview is the admin overview of the AI configuration.
 func (s *Server) aiOverview() map[string]any {
-	return map[string]any{"enabled": s.ai.Enabled(), "providers": s.ai.Providers(),
-		"rate_limit_per_hour": s.cfg.AI.RateLimitPerHour, "max_input_chars": s.cfg.AI.MaxInputChars}
+	return map[string]any{"enabled": s.d().ai.Enabled(), "providers": s.d().ai.Providers(),
+		"rate_limit_per_hour": s.cfg().AI.RateLimitPerHour, "max_input_chars": s.cfg().AI.MaxInputChars}
 }
 
 // ---- question generation ----
@@ -172,7 +172,7 @@ func (s *Server) handleAIQuestions(w http.ResponseWriter, r *http.Request) {
 		for _, sl := range src {
 			in.Slides = append(in.Slides, ai.SourceSlide{Title: sl.Title, Bullets: sl.Bullets, Notes: sl.Notes})
 		}
-		slides, m, err = s.ai.Questions(r.Context(), in)
+		slides, m, err = s.d().ai.Questions(r.Context(), in)
 	}
 	var p *model.Presentation
 	if err == nil {
@@ -326,7 +326,7 @@ func (s *Server) handleAISummary(w http.ResponseWriter, r *http.Request) {
 	err := ai.ErrEmpty
 	if len(items) > 0 {
 		if err = s.aiGate(r, p); err == nil {
-			sum, m, err = s.ai.Summarize(r.Context(), ai.SummaryInput{Title: p.Title, Items: items, Language: p.Settings.Language})
+			sum, m, err = s.d().ai.Summarize(r.Context(), ai.SummaryInput{Title: p.Title, Items: items, Language: p.Settings.Language})
 		}
 	}
 	var meta aiMeta
@@ -410,7 +410,7 @@ func (s *Server) handleAIFollowUps(w http.ResponseWriter, r *http.Request) {
 	if len(items)+len(lines) > 0 {
 		if err = s.aiGate(r, p); err == nil {
 			in.Title, in.Results, in.Items, in.Language = p.Title, lines, items, p.Settings.Language
-			fs, m, err = s.ai.FollowUps(r.Context(), in)
+			fs, m, err = s.d().ai.FollowUps(r.Context(), in)
 		}
 	}
 	var meta aiMeta

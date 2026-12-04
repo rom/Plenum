@@ -22,12 +22,12 @@ func isVendor(dir string) bool {
 // integrationFlags tells the web app, the add-ins and the add-on which
 // integrations are on.
 func (s *Server) integrationFlags() map[string]bool {
-	in := s.cfg.Integrations
-	built := s.integ.fs != nil
+	in := s.cfg().Integrations
+	built := s.d().integ.fs != nil
 	return map[string]bool{
 		"embed": in.Embed.Enabled, "powerpoint": built && in.PowerPoint.Enabled, "google_slides": built && in.GoogleSlides.Enabled,
 		"teams": built && in.Teams.Enabled, "zoom": built && in.Zoom.Enabled, "present_from": in.PresentFrom.Enabled,
-		"google_import": s.google != nil,
+		"google_import": s.d().google != nil,
 	}
 }
 
@@ -52,10 +52,10 @@ func (s *Server) handleIntegrationStatus(w http.ResponseWriter, r *http.Request)
 	for k, v := range s.integrationFlags() {
 		out[k] = v
 	}
-	out["product_name"] = s.cfg.Branding.ProductName
+	out["product_name"] = s.cfg().Branding.ProductName
 	if code := r.URL.Query().Get("code"); code != "" {
 		ip := s.clientIP(r)
-		if (s.lim.join != nil && !s.lim.join.Allow(ip)) || s.lim.codeMiss.Exhausted(ip) {
+		if (s.d().lim.join != nil && !s.d().lim.join.Allow(ip)) || s.d().lim.codeMiss.Exhausted(ip) {
 			h.Set("Retry-After", "30")
 			writeErr(w, http.StatusTooManyRequests, "rate_limited", "too many requests, try again shortly")
 			return
@@ -74,7 +74,7 @@ func (s *Server) codeStatus(r *http.Request, code string) string {
 	sess, err := s.sessionByCode(r.Context(), code)
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) || errors.Is(err, live.ErrNotFound) {
-			s.lim.codeMiss.Allow(s.clientIP(r))
+			s.d().lim.codeMiss.Allow(s.clientIP(r))
 		}
 		return "unknown"
 	}
@@ -110,9 +110,9 @@ func (s *Server) integrationOffPage(w http.ResponseWriter, r *http.Request) {
 		lang, tx = "en", integrationOffTexts["en"]
 	}
 	h := w.Header()
-	h.Set("Content-Security-Policy", s.integ.cspEmbed)
+	h.Set("Content-Security-Policy", s.d().integ.cspEmbed)
 	h.Set("Content-Type", "text/html; charset=utf-8")
 	h.Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusNotFound)
-	_ = integrationOffTpl.Execute(w, map[string]string{"Lang": lang, "Title": tx[0], "Text": strings.Replace(tx[1], "%s", s.cfg.Branding.ProductName, 1)})
+	_ = integrationOffTpl.Execute(w, map[string]string{"Lang": lang, "Title": tx[0], "Text": strings.Replace(tx[1], "%s", s.cfg().Branding.ProductName, 1)})
 }

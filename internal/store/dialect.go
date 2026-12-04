@@ -274,4 +274,7 @@ var migrations = [][]string{
 	// Short-lived OAuth states of the signed-in Google Slides import
 	// (migration 19, see oauthstates.go).
 	oauthStatesMigration,
+	// Admin settings laid over the configuration file (migration 20, see
+	// settings.go).
+	settingsMigration,
 }

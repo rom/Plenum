@@ -61,7 +61,7 @@ func (s *Server) audit(ctx context.Context, r *http.Request, actorOverride, acti
 }
 
 func (s *Server) mfaRequired(u *store.User) bool {
-	return u.MFAEnabled || s.cfg.RequiresMFA(u.Role)
+	return u.MFAEnabled || s.cfg().RequiresMFA(u.Role)
 }
 
 // loadPrincipal resolves the session cookie.
@@ -118,7 +118,7 @@ func (s *Server) requireAuth(mode authMode, h http.HandlerFunc) http.HandlerFunc
 func (s *Server) requirePerm(perm auth.Permission, h http.HandlerFunc) http.HandlerFunc {
 	return s.requireAuth(authFull, func(w http.ResponseWriter, r *http.Request) {
 		p := principalFrom(r.Context())
-		if !s.rbac.Can(p.user.Role, perm) {
+		if !s.d().rbac.Can(p.user.Role, perm) {
 			s.audit(r.Context(), r, "", "access.denied", "permission", string(perm), "denied", nil)
 			writeErr(w, http.StatusForbidden, "forbidden", "you do not have permission to do this")
 			return
@@ -129,7 +129,7 @@ func (s *Server) requirePerm(perm auth.Permission, h http.HandlerFunc) http.Hand
 
 func (s *Server) setSessionCookie(w http.ResponseWriter, token string, expires time.Time) {
 	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: token, Path: "/", Expires: expires,
-		HttpOnly: true, Secure: s.cfg.Auth.CookieSecure, SameSite: http.SameSiteStrictMode})
+		HttpOnly: true, Secure: s.cfg().Auth.CookieSecure, SameSite: http.SameSiteStrictMode})
 }
 
 // startSession creates a session for u and sets the cookie.
@@ -137,12 +137,12 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request, u *store.U
 	token := auth.RandomToken(32)
 	now := s.now()
 	se := &store.Session{ID: auth.HashToken(token), UserID: u.ID, CreatedAt: now.UnixMilli(),
-		ExpiresAt: now.Add(s.cfg.Auth.SessionTTL).UnixMilli(), MFAOK: mfaOK, CSRF: auth.RandomToken(24),
+		ExpiresAt: now.Add(s.cfg().Auth.SessionTTL).UnixMilli(), MFAOK: mfaOK, CSRF: auth.RandomToken(24),
 		UserAgent: textutil.Line(r.UserAgent(), 200)}
 	if err := s.store.CreateSession(r.Context(), se); err != nil {
 		return nil, err
 	}
-	s.setSessionCookie(w, token, now.Add(s.cfg.Auth.SessionTTL))
+	s.setSessionCookie(w, token, now.Add(s.cfg().Auth.SessionTTL))
 	u.LastLogin = now.UnixMilli()
 	u.FailedLogins, u.LockedUntil = 0, 0
 	if err := s.store.UpdateUser(r.Context(), u); err != nil {
@@ -171,12 +171,12 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
-	if !s.cfg.Auth.LocalEnabled {
+	if !s.cfg().Auth.LocalEnabled {
 		writeErr(w, http.StatusNotFound, "disabled", "password login is disabled")
 		return
 	}
 	ip := s.clientIP(r)
-	if s.lim.login != nil && !s.lim.login.Allow(ip) {
+	if s.d().lim.login != nil && !s.d().lim.login.Allow(ip) {
 		w.Header().Set("Retry-After", "30")
 		writeErr(w, http.StatusTooManyRequests, "rate_limited", "too many attempts, wait a moment")
 		return
@@ -231,7 +231,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 	p := principalFrom(r.Context())
 	_ = s.store.DeleteSession(r.Context(), p.session.ID)
-	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: s.cfg.Auth.CookieSecure, SameSite: http.SameSiteStrictMode})
+	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: s.cfg().Auth.CookieSecure, SameSite: http.SameSiteStrictMode})
 	s.audit(r.Context(), r, "", "auth.logout", "user", p.user.ID, "success", nil)
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -239,7 +239,7 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 // handleMFAVerify completes login with a TOTP code.
 func (s *Server) handleMFAVerify(w http.ResponseWriter, r *http.Request) {
 	p := principalFrom(r.Context())
-	if s.lim.login != nil && !s.lim.login.Allow("mfa:"+p.user.ID) {
+	if s.d().lim.login != nil && !s.d().lim.login.Allow("mfa:"+p.user.ID) {
 		writeErr(w, http.StatusTooManyRequests, "rate_limited", "too many attempts, wait a moment")
 		return
 	}
@@ -289,7 +289,7 @@ func (s *Server) handleMFASetup(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	uri := auth.TOTPURI(s.cfg.Auth.MFAIssuer, p.user.Email, secret)
+	uri := auth.TOTPURI(s.cfg().Auth.MFAIssuer, p.user.Email, secret)
 	svg, err := qrcode.SVG(uri, "", "")
 	if err != nil {
 		s.fail(w, r, err)
@@ -339,7 +339,7 @@ func (s *Server) handleMFADisable(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	if s.cfg.RequiresMFA(p.user.Role) {
+	if s.cfg().RequiresMFA(p.user.Role) {
 		writeErr(w, http.StatusForbidden, "mfa_policy", "your role requires multi-factor authentication")
 		return
 	}
@@ -371,7 +371,7 @@ func (s *Server) handlePassword(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusUnauthorized, "invalid_credentials", "wrong current password")
 		return
 	}
-	if err := auth.CheckPolicy(in.New, s.cfg.Auth.PasswordMinLength); err != nil {
+	if err := auth.CheckPolicy(in.New, s.cfg().Auth.PasswordMinLength); err != nil {
 		s.fail(w, r, err)
 		return
 	}
@@ -395,7 +395,7 @@ func (s *Server) handlePassword(w http.ResponseWriter, r *http.Request) {
 // OIDC flow: start sets a signed, short-lived cookie with state, nonce and
 // PKCE verifier; callback validates it.
 func (s *Server) handleOIDCStart(w http.ResponseWriter, r *http.Request) {
-	if s.oidc == nil {
+	if s.d().oidc == nil {
 		writeErr(w, http.StatusNotFound, "disabled", "single sign-on is not configured")
 		return
 	}
@@ -403,8 +403,8 @@ func (s *Server) handleOIDCStart(w http.ResponseWriter, r *http.Request) {
 	exp := s.now().Add(10 * time.Minute).Unix()
 	payload := strings.Join([]string{state, nonce, verifier, itoa(exp)}, "~")
 	http.SetCookie(w, &http.Cookie{Name: oidcCookie, Value: s.oidcSigner.Sign(payload), Path: "/api/v1/auth/oidc",
-		MaxAge: 600, HttpOnly: true, Secure: s.cfg.Auth.CookieSecure, SameSite: http.SameSiteLaxMode})
-	u, err := s.oidc.AuthURL(r.Context(), state, nonce, verifier)
+		MaxAge: 600, HttpOnly: true, Secure: s.cfg().Auth.CookieSecure, SameSite: http.SameSiteLaxMode})
+	u, err := s.d().oidc.AuthURL(r.Context(), state, nonce, verifier)
 	if err != nil {
 		s.log.Error("oidc start failed", "err", err)
 		http.Redirect(w, r, "/login?error=sso_unavailable", http.StatusFound)
@@ -416,7 +416,7 @@ func (s *Server) handleOIDCStart(w http.ResponseWriter, r *http.Request) {
 func itoa(v int64) string { b, _ := json.Marshal(v); return string(b) }
 
 func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
-	if s.oidc == nil {
+	if s.d().oidc == nil {
 		writeErr(w, http.StatusNotFound, "disabled", "single sign-on is not configured")
 		return
 	}
@@ -428,7 +428,7 @@ func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 		s.audit(r.Context(), r, "", "auth.login", "user", "", "failure", map[string]any{"method": "oidc", "reason": reason})
 		http.Redirect(w, r, "/login?error="+reason, http.StatusFound)
 	}
-	http.SetCookie(w, &http.Cookie{Name: oidcCookie, Value: "", Path: "/api/v1/auth/oidc", MaxAge: -1, HttpOnly: true, Secure: s.cfg.Auth.CookieSecure, SameSite: http.SameSiteLaxMode})
+	http.SetCookie(w, &http.Cookie{Name: oidcCookie, Value: "", Path: "/api/v1/auth/oidc", MaxAge: -1, HttpOnly: true, Secure: s.cfg().Auth.CookieSecure, SameSite: http.SameSiteLaxMode})
 	c, err := r.Cookie(oidcCookie)
 	if err != nil {
 		fail("sso_state", err)
@@ -453,7 +453,7 @@ func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 		fail("sso_denied", errors.New(textutil.Line(e, 100)))
 		return
 	}
-	id, err := s.oidc.Exchange(r.Context(), r.URL.Query().Get("code"), parts[2], parts[1])
+	id, err := s.d().oidc.Exchange(r.Context(), r.URL.Query().Get("code"), parts[2], parts[1])
 	if err != nil {
 		fail("sso_failed", err)
 		return
@@ -478,7 +478,7 @@ func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 // upsertOIDCUser links an identity to a user (by subject, then e-mail) and
 // applies the role from the IdP on every login.
 func (s *Server) upsertOIDCUser(ctx context.Context, id *auth.Identity) (*store.User, error) {
-	return s.upsertSSOUser(ctx, id, s.cfg.Auth.OIDC.LinkByEmail)
+	return s.upsertSSOUser(ctx, id, s.cfg().Auth.OIDC.LinkByEmail)
 }
 
 // upsertSSOUser is shared by OIDC and SAML logins.

@@ -646,8 +646,10 @@ func TestCatalogue_FaultsStorage(t *testing.T) {
 	e.sqlExec("DROP TABLE catalogue_draws", "DROP TABLE app_settings")
 	check("draws",
 		[2]string{"POST", "/api/v1/presentations/" + p.ID + "/draw"},
-		[2]string{"GET", "/api/v1/presentations/" + p.ID + "/draws"},
-		[2]string{"PUT", "/api/v1/admin/catalogue/settings"})
+		[2]string{"GET", "/api/v1/presentations/" + p.ID + "/draws"})
+	// The approved-only switch is an admin setting (config_overlay).
+	e.sqlExec("DROP TABLE config_overlay")
+	check("settings", [2]string{"PUT", "/api/v1/admin/catalogue/settings"})
 	// The presenter still starts the session when the draw fails.
 	mustCode(t, e.admin.control(p.ID, live.Control{Action: "start"}), 200, "start")
 	e.sqlExec("DROP TABLE catalogue_usage")

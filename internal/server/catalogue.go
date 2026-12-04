@@ -40,8 +40,8 @@ type catalogueCtx struct {
 
 func (s *Server) catalogueCtx(ctx context.Context, u *store.User) (*catalogueCtx, error) {
 	a := auth.CatalogueActor{Actor: auth.Actor{UserID: u.ID, Role: u.Role},
-		PublishOrg: s.rbac.Can(u.Role, auth.PermTemplatePublish), ManageOrg: s.rbac.Can(u.Role, auth.PermTemplateManage),
-		Reviewer: s.rbac.Can(u.Role, auth.PermCatalogueReview)}
+		PublishOrg: s.d().rbac.Can(u.Role, auth.PermTemplatePublish), ManageOrg: s.d().rbac.Can(u.Role, auth.PermTemplateManage),
+		Reviewer: s.d().rbac.Can(u.Role, auth.PermCatalogueReview)}
 	var err error
 	if a.AdminUnits, err = s.store.AdminUnitsOf(ctx, u.ID); err != nil {
 		return nil, err
@@ -100,10 +100,7 @@ func (c *catalogueCtx) publishUnits() []store.Unit {
 	return out
 }
 
-func (s *Server) approvedOnly(ctx context.Context) bool {
-	v, err := s.store.GetSetting(ctx, store.SettingCatalogueApprovedOnly)
-	return err == nil && v == "1"
-}
+func (s *Server) approvedOnly(context.Context) bool { return s.cfg().Catalogue.ApprovedOnly }
 
 // catalogueSummary is an item as listed, with what the caller may do.
 type catalogueSummary struct {
@@ -221,7 +218,7 @@ func (s *Server) handleSearchCatalogue(w http.ResponseWriter, r *http.Request) {
 		"languages": present(model.Langs, facets.Languages, q.Language), "categories": TemplateCategories, "facets": facets,
 		"can": map[string]any{"publish_org": c.actor.PublishOrg, "review": c.actor.Reviewer, "units": c.publishUnits(),
 			"starter":  c.actor.PublishOrg && c.actor.Reviewer,
-			"settings": s.rbac.Can(c.user.Role, auth.PermUsersManage)},
+			"settings": s.d().rbac.Can(c.user.Role, auth.PermUsersManage)},
 	})
 }
 
@@ -1020,7 +1017,7 @@ func (s *Server) handleCatalogueStats(w http.ResponseWriter, r *http.Request) {
 			in = append(in, catalogue.Use{Slide: sl, Slides: p.Slides, Responses: resp})
 		}
 	}
-	st := catalogue.Compute(ref, in, s.cfg.Privacy.MinGroupSize)
+	st := catalogue.Compute(ref, in, s.cfg().Privacy.MinGroupSize)
 	writeJSON(w, http.StatusOK, map[string]any{"stats": st, "index": index, "slides": titles})
 }
 
@@ -1224,15 +1221,9 @@ func (s *Server) handlePutCatalogueSettings(w http.ResponseWriter, r *http.Reque
 		s.fail(w, r, err)
 		return
 	}
-	v := "0"
-	if in.ApprovedOnly {
-		v = "1"
-	}
-	u := principalFrom(r.Context()).user
-	if err := s.store.PutSetting(r.Context(), store.SettingCatalogueApprovedOnly, v, u.ID); err != nil {
-		s.fail(w, r, err)
+	if !s.putSetting(w, r, "catalogue.approved_only", in.ApprovedOnly) {
 		return
 	}
-	s.audit(r.Context(), r, "", "catalogue.settings", "setting", store.SettingCatalogueApprovedOnly, "success", map[string]any{"approved_only": in.ApprovedOnly})
+	s.audit(r.Context(), r, "", "catalogue.settings", "setting", "catalogue.approved_only", "success", map[string]any{"approved_only": in.ApprovedOnly})
 	writeJSON(w, http.StatusOK, map[string]any{"approved_only": in.ApprovedOnly})
 }

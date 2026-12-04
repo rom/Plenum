@@ -22,14 +22,14 @@ func TestInitMail_Senders(t *testing.T) {
 		cfg.Mail = m
 		return New(Deps{Config: &cfg, Store: e.st, Live: e.lm, Log: slog.New(slog.DiscardHandler), Secret: []byte("0123456789abcdef0123456789abcdef")})
 	}
-	if s := mk(config.Mail{}); s.mailer.enabled || s.passwordResetEnabled() {
+	if s := mk(config.Mail{}); s.mailer.enabled.Load() || s.passwordResetEnabled() {
 		t.Fatal("no SMTP must mean mail disabled")
 	}
 	ok := mk(config.Mail{Host: "smtp.example.com", Port: 587, From: "Plenum <p@example.com>", Security: "starttls", Timeout: time.Second})
-	if !ok.mailer.enabled || !ok.passwordResetEnabled() {
+	if !ok.mailer.enabled.Load() || !ok.passwordResetEnabled() {
 		t.Fatal("SMTP configured but mail disabled")
 	}
-	if bad := mk(config.Mail{Host: "smtp.example.com", From: "nope", Security: "starttls"}); bad.mailer.enabled {
+	if bad := mk(config.Mail{Host: "smtp.example.com", From: "nope", Security: "starttls"}); bad.mailer.enabled.Load() {
 		t.Fatal("invalid SMTP settings enabled mail")
 	}
 	if !ok.FlushMail(time.Second) {

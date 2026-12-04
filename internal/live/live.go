@@ -87,12 +87,16 @@ var (
 
 // Manager owns all live sessions.
 type Manager struct {
-	cfg    Config
-	store  Store
-	filter *moderation.Filter
-	log    *slog.Logger
-	w      *writer
-	now    func() time.Time
+	cfg   Config
+	store Store
+	// mod is the profanity filter and default mode, replaced when an
+	// administrator changes the moderation settings (SetModeration).
+	mod atomic.Pointer[moderationState]
+	// minGroup is Config.MinGroup, changeable at runtime (SetMinGroup).
+	minGroup atomic.Int64
+	log      *slog.Logger
+	w        *writer
+	now      func() time.Time
 
 	mu       sync.Mutex
 	sessions map[string]*Session
@@ -124,6 +128,24 @@ type loadCall struct {
 	err  error
 }
 
+type moderationState struct {
+	filter *moderation.Filter
+	mode   moderation.Mode
+}
+
+// SetModeration replaces the profanity filter and the default mode (for
+// presentations that do not choose their own). Text already accepted is
+// not filtered again.
+func (m *Manager) SetModeration(filter *moderation.Filter, mode moderation.Mode) {
+	if mode == "" {
+		mode = moderation.ModeMask
+	}
+	m.mod.Store(&moderationState{filter: filter, mode: mode})
+}
+
+// SetMinGroup changes the organisation's small-group threshold.
+func (m *Manager) SetMinGroup(k int) { m.minGroup.Store(int64(k)) }
+
 // NewManager starts the engine.
 func NewManager(cfg Config, st Store, filter *moderation.Filter, log *slog.Logger) *Manager {
 	if cfg.QueueCapacity == 0 {
@@ -133,10 +155,12 @@ func NewManager(cfg Config, st Store, filter *moderation.Filter, log *slog.Logge
 		cfg.ProfanityMode = moderation.ModeMask
 	}
 	m := &Manager{
-		cfg: cfg, store: st, filter: filter, log: log, now: time.Now,
+		cfg: cfg, store: st, log: log, now: time.Now,
 		sessions: map[string]*Session{}, loading: map[string]*loadCall{}, relays: map[string]*Relay{}, codes: map[string]string{},
 		stop: make(chan struct{}), done: make(chan struct{}),
 	}
+	m.mod.Store(&moderationState{filter: filter, mode: cfg.ProfanityMode})
+	m.minGroup.Store(int64(cfg.MinGroup))
 	if cfg.Clock != nil {
 		m.now = cfg.Clock
 	}

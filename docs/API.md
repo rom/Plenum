@@ -750,7 +750,7 @@ Reusable questions, slides, quiz sets and templates with scopes, versions and re
 | `GET /api/v1/presentations/{id}/catalogue/updates` | Read access. `{updates:[{slide_id, item_id, title, index, version, approved_version}]}`: slides whose item has a newer approved version. |
 | `POST /api/v1/presentations/{id}/draw` | Write access. Draws the questions now (for the open session, if any) → `{draw, presentation}`. `400` when `settings.draw` is off or nothing matches. Draws also happen automatically when a session starts. |
 | `GET /api/v1/presentations/{id}/draws` | Read access. `{draws:[{id, run_id, items:[{item_id, version, index, slide_id, title}], created_at}]}`, oldest first (the newest 200 are kept). |
-| `GET`, `PUT /api/v1/admin/catalogue/settings` | `users.manage`. `{approved_only}`: only approved items can be inserted or drawn. Audited as `catalogue.settings`. |
+| `GET`, `PUT /api/v1/admin/catalogue/settings` | `users.manage`. `{approved_only}`: only approved items can be inserted or drawn. Kept for compatibility: the value is the setting `catalogue.approved_only` ([server settings](#server-settings)); a PUT stores it as an admin setting (`409 locked` when the file locks it or switches editing off) and is audited as `catalogue.settings`. |
 
 CatalogueItem:
 
@@ -1032,7 +1032,7 @@ A run is a private, unsaved copy of a presentation with a simulated audience (se
 | `POST /api/v1/rehearsals/{rid}/sim` | `{paused?: bool, speed?: 0.5…8}`: pause, resume or speed up the simulated audience. Returns the frame. |
 | `DELETE /api/v1/rehearsals/{rid}` | Ends the run and discards everything. `200 {mode, seconds, synthetic, real_participants, stats: {joined, answers, changed, questions, upvotes, reactions, refused}, slides: [{index, id, title, type, seconds, responses, interactions}], busiest: [slide id…]}`; the summary is not stored. Audited as `rehearsal.end` (duration and counts only). A run that reaches `rehearsal.max_duration` ends by itself, audited as `rehearsal.end` with `"reason": "expired"` by `system`. |
 | `GET /api/v1/admin/rehearsal/settings` | `users.manage`. `{demo_enabled}`. |
-| `PUT /api/v1/admin/rehearsal/settings` | `users.manage`, CSRF. `{demo_enabled: bool}`. Audited as `rehearsal.settings`. |
+| `PUT /api/v1/admin/rehearsal/settings` | `users.manage`, CSRF. `{demo_enabled: bool}`. Kept for compatibility: stores the setting `rehearsal.demo_enabled` ([server settings](#server-settings)); `409 locked` as above. Audited as `rehearsal.settings`. |
 
 Phones join a run with its code through the normal [participant API](#participant-api) when `allow_join` was set; their answers go to the run only. Participant data exports (`/api/v1/live/{code}/export`) answer `404 rehearsal` for a run. In a cluster, requests for `/api/v1/rehearsals/{rid}` and for a run's join code are forwarded to the node that holds the run (the owner of the presentation's lease).
 
@@ -1398,6 +1398,63 @@ Audit event:
 The audit actions are listed in [SECURITY.md](SECURITY.md#audit-trail).
 
 The overview's `ai` object lists `enabled`, `rate_limit_per_hour`, `max_input_chars` and `providers` (`name`, `kind`, `model`, `residency`, `host`; never keys).
+
+### Server settings
+
+The configuration as edited in **Admin → Settings**
+([CONFIG](CONFIG.md#settings-in-the-admin-interface-admin_settings)).
+All endpoints need `system.settings`, which only the global `admin` role
+has (it cannot be granted with `rbac.grants`, and unit admins do not have
+it). Writes need the CSRF token, are rate limited (`429 rate_limited`)
+and are audited as `settings.update` with every changed key's value
+before and after (secrets as `(set)` / `(not set)`); refused attempts are
+audited with outcome `denied`.
+
+| Method & path | Description |
+|---|---|
+| `GET /api/v1/admin/settings` | `200 SettingsView`; `ETag: "<version>"`. |
+| `PUT /api/v1/admin/settings` | `{version, set: {key: value}, reset: [key]}` → `200 SettingsView`. `version` (or `If-Match: "<version>"`) is the version the change is based on; without it `428 version_required`. At most 500 keys per change. |
+| `DELETE /api/v1/admin/settings/{key}` | Resets one key to the file value. `If-Match: "<version>"` required (`428`). → `200 SettingsView`. |
+| `GET /api/v1/admin/settings/export` | The admin settings as a YAML configuration fragment (`application/yaml`, attachment); secrets are listed by name in comments, never with their values. Audited as `settings.export`. |
+
+`SettingsView`:
+
+```json
+{ "version": 3, "editable": true, "updated_by": "ada@example.se", "updated_at": 1796227116577,
+  "sections": ["server", "database", "auth", "…"],
+  "pending_restart": ["live.max_participants"],
+  "fields": [
+    { "key": "mail.host", "section": "mail", "kind": "string", "source": "admin",
+      "value": "smtp.example.se", "default": "", "file": "smtp.old.example.se" },
+    { "key": "mail.password", "section": "mail", "kind": "string", "secret": true, "source": "file",
+      "set": true, "file_set": true },
+    { "key": "live.max_participants", "section": "live", "kind": "int", "restart": true, "source": "admin",
+      "value": 4000, "default": 2000, "file": 2000, "pending_restart": true },
+    { "key": "database.dsn", "section": "database", "kind": "string", "secret": true, "read_only": "bootstrap",
+      "source": "file", "set": true }
+  ] }
+```
+
+* `kind`: `bool`, `int`, `float`, `duration` (Go syntax as text, `"90s"`, `"1h30m"`), `string`, `list` (of text), `map` (text → text), `grants` (role → permissions), `providers` (AI providers), `tokens` (SCIM tokens). `enum` lists the allowed values, `unit: "bytes"` marks sizes.
+* `source`: where the current value comes from: `default`, `file` or `admin`.
+* `read_only`: why only the file sets it: `bootstrap`, `file`, `node`, `sandbox`, `operator`. `locked`: `locked` (`admin_settings.locked`), `disabled` (`admin_settings.enabled: false`) or `file_secret` (the file names a key file for this secret). `risky`: the editor asks before changing it.
+* Secrets never carry `value`, `default` or `file`; `set` and `file_set` say whether one is set. In `ai.providers` and `scim.tokens` each item has `api_key_set` / `token_set` (and `…_from_file`) instead of the key; send an item without `api_key` / `token` to keep the stored one, or with a new one to replace it. `*_file` keys cannot be set through the API.
+
+Errors use the usual envelope plus `fields`, the messages per key:
+
+```json
+{ "error": { "code": "invalid", "message": "the settings are not valid together" },
+  "fields": { "live.code_length": ["must be between 4 and 12"] } }
+```
+
+| Status / code | When |
+|---|---|
+| `400 invalid` | A value has the wrong type or the configuration would not be valid; nothing is saved. |
+| `400 unknown` | No such key. |
+| `409 locked` | The key is read-only, locked by the file, or editing is switched off. |
+| `409 stale` | Someone else saved first: load the settings again. |
+| `409 lockout` | No active administrator could sign in afterwards, or secure cookies without HTTPS. |
+| `428 version_required` | No version or `If-Match`. |
 
 ---
 
