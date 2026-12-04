@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Answer, Slide } from '../lib/types';
-  import { t } from '../state/i18n.svelte';
+  import { audienceT } from '../state/audience.svelte';
+  const ta = audienceT();
 
   // Net Promoter Score: one choice from 0 to 10, as a radio group so it
   // works with arrow keys and screen readers.
@@ -13,7 +14,7 @@
 
 <fieldset class="nps">
   <legend class="sr-only">{slide.title}</legend>
-  <p class="hint" id="nps-hint-{slide.id}">{t('part.npsHint')}</p>
+  <p class="hint" id="nps-hint-{slide.id}">{ta('part.npsHint')}</p>
   <div class="vals" aria-describedby="nps-hint-{slide.id}">
     {#each values as v (v)}
       <label class="val" class:sel={value === v}>
@@ -23,7 +24,7 @@
     {/each}
   </div>
   <div class="ends"><span>0 · {slide.min_label}</span><span>{slide.max_label} · 10</span></div>
-  <button class="btn primary xl" type="button" disabled={value === undefined || busy || disabled} onclick={() => value !== undefined && onsubmit({ number: value })}>{busy ? t('part.sending') : t('part.submit')}</button>
+  <button class="btn primary xl" type="button" disabled={value === undefined || busy || disabled} onclick={() => value !== undefined && onsubmit({ number: value })}>{busy ? ta('part.sending') : ta('part.submit')}</button>
 </fieldset>
 
 <style>

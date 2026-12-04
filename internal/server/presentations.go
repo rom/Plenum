@@ -208,24 +208,48 @@ func (s *Server) handleCreatePresentation(w http.ResponseWriter, r *http.Request
 		writeErr(w, http.StatusNotFound, "not_found", "unknown template")
 		return
 	}
-	title := textutil.Line(in.Title, model.MaxPresTitle)
-	if title == "" {
-		title = "Untitled presentation"
-	}
 	lang := in.Language
 	if lang == "" {
 		lang = "en"
 	}
+	// The starter texts reach the audience if the presenter keeps them, so
+	// they are in the presentation's (audience) language.
+	title := textutil.Line(in.Title, model.MaxPresTitle)
+	if title == "" {
+		title = inLang(untitledPresentation, lang)
+	}
 	p := s.defaultPresentation(title, lang)
+	opt := inLang(starterOption, lang)
 	p.Slides = []model.Slide{{Type: model.MultipleChoice, Title: "",
-		Options: []model.Option{{Label: "Option 1"}, {Label: "Option 2"}, {Label: "Option 3"}}}}
+		Options: []model.Option{{Label: fmt.Sprintf(opt, 1)}, {Label: fmt.Sprintf(opt, 2)}, {Label: fmt.Sprintf(opt, 3)}}}}
 	// Normalize requires a title on questions; give the starter one a
 	// localised placeholder the presenter overwrites.
-	p.Slides[0].Title = starterQuestion[lang]
-	if p.Slides[0].Title == "" {
-		p.Slides[0].Title = starterQuestion["en"]
-	}
+	p.Slides[0].Title = inLang(starterQuestion, lang)
 	s.createPresentation(w, r, p, "presentation.create")
+}
+
+// inLang returns a server-generated text in a language, or in English.
+func inLang(m map[string]string, lang string) string {
+	if v, ok := m[lang]; ok {
+		return v
+	}
+	return m["en"]
+}
+
+var untitledPresentation = map[string]string{
+	"en": "Untitled presentation",
+	"sv": "Namnlös presentation",
+	"nb": "Presentasjon uten tittel",
+	"da": "Unavngiven præsentation",
+	"fi": "Nimetön esitys",
+}
+
+var starterOption = map[string]string{
+	"en": "Option %d",
+	"sv": "Alternativ %d",
+	"nb": "Alternativ %d",
+	"da": "Mulighed %d",
+	"fi": "Vaihtoehto %d",
 }
 
 var starterQuestion = map[string]string{

@@ -13,11 +13,12 @@
   import { History, undoShortcut, type Step } from '../lib/history';
   import { formatClock, parseTimer, timerLimits, timerPresets } from '../lib/timer';
   import { app, can, errorText, toast } from '../state/app.svelte';
-  import { t } from '../state/i18n.svelte';
+  import { lang, t, tIn } from '../state/i18n.svelte';
   import { decorationOf, loadThemes, themes } from '../state/themes.svelte';
   import Shell from '../components/Shell.svelte';
   import SlideStage from '../components/SlideStage.svelte';
   import AnswerForm from '../components/AnswerForm.svelte';
+  import AudienceScope from '../components/AudienceScope.svelte';
   import DataChartEditor from '../components/DataChartEditor.svelte';
   import DataChartView from '../components/DataChartView.svelte';
   import FormFieldsEditor from '../components/FormFieldsEditor.svelte';
@@ -176,7 +177,8 @@
   }
 
   const slide = $derived(pres?.slides[Math.min(sel, (pres?.slides.length ?? 1) - 1)]);
-  const tr = (k: string) => t(k);
+  // New slides' default texts reach the audience: in the presentation's language.
+  const tr = (k: string) => tIn(pres?.settings.language ?? '', k);
 
   // ---------- undo / redo ----------
   // Every edit goes through changed(), which records a snapshot of the whole
@@ -548,7 +550,7 @@
   function addOption() {
     if (!slide) return;
     const isScale = slide.type === 'scale';
-    slide.options = [...(slide.options ?? []), { id: localID('o'), label: `${isScale ? t('editor.statement') : t('editor.option')} ${(slide.options?.length ?? 0) + 1}` }];
+    slide.options = [...(slide.options ?? []), { id: localID('o'), label: `${isScale ? tr('editor.statement') : tr('editor.option')} ${(slide.options?.length ?? 0) + 1}` }];
     changed();
     queueMicrotask(() => {
       const inputs = document.querySelectorAll<HTMLInputElement>('.opt-input');
@@ -791,10 +793,10 @@
                 <div class="pcontent">
                   <h3>{slide.title}</h3>
                   {#if isInteractive(slide.type)}
-                    {#key slide.id + slide.type}<AnswerForm slide={$state.snapshot(slide) as Slide} onsubmit={() => {}} />{/key}
+                    {#key slide.id + slide.type}<AudienceScope lang={pres.settings.language}><AnswerForm slide={$state.snapshot(slide) as Slide} lang={pres.settings.language || lang()} onsubmit={() => {}} /></AudienceScope>{/key}
                   {:else}
                     {#if slide.data_chart}<div class="pchart"><DataChartView chart={$state.snapshot(slide.data_chart) as DataChart} size="sm" lang={pres.settings.language} /></div>{/if}
-                    <p class="muted">{slide.type === 'qa' ? t('part.ask') : t('part.waitingNext')}</p>
+                    <p class="muted">{tIn(pres.settings.language, slide.type === 'qa' ? 'part.ask' : 'part.waitingNext')}</p>
                   {/if}
                 </div>
               </div>
@@ -831,7 +833,7 @@
                 {#key slide.id + ':' + restored}<DataChartEditor bind:slide={pres.slides[Math.min(sel, pres.slides.length - 1)]} onchange={changed} />{/key}
               {/if}
 
-              {#key slide.id + ':' + restored}<QuestionEditor {slide} {changed} />{/key}
+              {#key slide.id + ':' + restored}<QuestionEditor {slide} {changed} lang={pres.settings.language} />{/key}
 
               {#if editsOptions(slide)}
                 <fieldset class="opts">
@@ -853,7 +855,7 @@
                   <button class="btn sm" disabled={(slide.type === 'best_worst' || slide.type === 'pairwise') && (slide.options?.length ?? 0) >= 20} onclick={addOption}><Icon name="plus" size={16} />{slide.type === 'scale' ? t('editor.addStatement') : t('editor.addOption')}</button>
                 </fieldset>
               {/if}
-              {#key slide.id + ':' + restored}<ExerciseEditor {slide} {changed} />{/key}
+              {#key slide.id + ':' + restored}<ExerciseEditor {slide} {changed} lang={pres.settings.language} />{/key}
 
               {#if slide.type === 'image_choice'}
                 {#key slide.id + ':' + restored}<ImageOptionsEditor {slide} {changed} />{/key}
@@ -931,7 +933,7 @@
                 <p class="hint">{t('editor.pinImageHint')}</p>
               {/if}
               {#if slide.type === 'form'}
-                {#key restored}<FormFieldsEditor {slide} {changed} />{/key}
+                {#key restored}<FormFieldsEditor {slide} {changed} lang={pres.settings.language} />{/key}
               {/if}
               {#if isSelfPaced(slide.type) && (pres.settings.pace === 'audience' || slide.branching)}
                 {#key slide.id}<BranchingEditor slides={pres.slides} index={Math.min(sel, pres.slides.length - 1)} pace={pres.settings.pace} {changed} />{/key}

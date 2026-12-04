@@ -30,7 +30,7 @@ The rules Plenum follows are described in [DESIGN.md](DESIGN.md#accessibility-wc
 * **big screen zoom** in steps from 50 to 300 % for the back row (console buttons, `+` / `-` / `0`, the phone remote, and controls on the screen itself that appear on mouse movement or keyboard focus), announced to screen readers;
 * every theme checked for 4.5:1 text contrast and 3:1 non-text contrast (`web/tests/color.test.ts`), plus a high-contrast theme and the Atkinson Hyperlegible font;
 * `prefers-reduced-motion` honoured, `lang` set for the UI and for presentation content, specific error messages linked to their fields;
-* the UI in English, Swedish, Norwegian, Danish and Finnish;
+* the UI in English, Swedish, Norwegian, Danish and Finnish; everything the audience sees (big screen, phones, embeds, shared results), including accessible names, tables and announcements, is in the presentation's language and marked with its `lang` (language of parts, 3.1.2), while the presenter's own controls stay in the presenter's language;
 * sound (soundtracks and effects) never carries information on its own: every cue goes with something visible (a new slide, the countdown, the reveal). Phones are silent until the participant turns sound on; every device that plays sound has mute (which stops tracks) and a volume control independent of the system volume (1.4.2 Audio Control); spoken tracks can have a transcript shown next to the controls (1.2.1); the big screen asks for one click when the browser blocks autoplay, with the button focused.
 
 ## How it is tested

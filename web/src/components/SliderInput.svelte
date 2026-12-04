@@ -2,7 +2,8 @@
   import type { Answer, Slide } from '../lib/types';
   import { formatValue, snapToStep, stepDecimals } from '../lib/interactive';
   import { sliderStart } from '../lib/media';
-  import { t } from '../state/i18n.svelte';
+  import { audienceT } from '../state/audience.svelte';
+  const ta = audienceT();
 
   let { slide, previous, busy = false, disabled = false, lang = 'en', onsubmit }: { slide: Slide; previous?: Answer; busy?: boolean; disabled?: boolean; lang?: string; onsubmit: (a: Answer) => void } = $props();
 
@@ -47,8 +48,8 @@
     <span><strong>{formatValue(min, lang, slide.unit ?? '')}</strong>{#if slide.min_label}<br />{slide.min_label}{/if}</span>
     <span><strong>{formatValue(max, lang, slide.unit ?? '')}</strong>{#if slide.max_label}<br />{slide.max_label}{/if}</span>
   </div>
-  <p id="sl-hint" class="hint">{touched ? '' : t('part.sliderHint')}</p>
-  <button class="btn primary xl" type="submit" disabled={!touched || busy || disabled}>{busy ? t('part.sending') : t('part.submit')}</button>
+  <p id="sl-hint" class="hint">{touched ? '' : ta('part.sliderHint')}</p>
+  <button class="btn primary xl" type="submit" disabled={!touched || busy || disabled}>{busy ? ta('part.sending') : ta('part.submit')}</button>
 </form>
 
 <style>

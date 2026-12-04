@@ -2,13 +2,16 @@
   import type { ExerciseFormat, Option, Slide } from '../lib/types';
   import { localID, MAX_BW_ROUNDS, MAX_BW_SET, MAX_MATRIX_STEPS, MAX_PAIR_ROUNDS, parseNumber, quadrantAreas } from '../lib/slides';
   import { confidenceAllowed, matrixPresets, quadrantPresets } from '../lib/exercises';
-  import { t } from '../state/i18n.svelte';
+  import { t, tIn } from '../state/i18n.svelte';
   import ImageField from './ImageField.svelte';
 
   // Settings of the exercise types (quadrant notes, prediction,
   // before/after, best–worst, pairwise), of two-axis positioning (matrix)
   // and the optional confidence rating of choice and quiz questions.
-  let { slide, changed }: { slide: Slide; changed: () => void } = $props();
+  let { slide, changed, lang = '' }: { slide: Slide; changed: () => void; lang?: string } = $props();
+  // Default texts the editor fills in reach the audience, so they are in
+  // the presentation's language (lang), not the interface language.
+  const content = (k: string) => tIn(lang, k);
 
   const num = (e: Event) => parseNumber((e.currentTarget as HTMLInputElement).value);
   const val = (e: Event) => (e.currentTarget as HTMLInputElement | HTMLSelectElement).value;
@@ -35,7 +38,7 @@
 
   function setQuadrantPreset(p: string) {
     slide.preset = p || undefined;
-    slide.categories = quadrantAreas(p, t);
+    slide.categories = quadrantAreas(p, content);
     changed();
   }
 
@@ -44,7 +47,7 @@
     slide.format = f;
     const choice = f === 'choice';
     if (choice && (slide.options?.length ?? 0) < 2) {
-      slide.options = [1, 2, 3].map((k) => ({ id: localID('o'), label: `${t('editor.option')} ${k}` }));
+      slide.options = [1, 2, 3].map((k) => ({ id: localID('o'), label: `${content('editor.option')} ${k}` }));
     }
     if (!choice) {
       slide.options = undefined;
@@ -59,7 +62,7 @@
         Object.assign(slide, { min_value: 0, max_value: 100, step: 1, correct_value: 50 });
       }
     } else if (slide.type === 'before_after') {
-      if (f === 'confidence') Object.assign(slide, { scale_min: 1, scale_max: 5, min_label: t('confidence.scaleLow'), max_label: t('confidence.scaleHigh') });
+      if (f === 'confidence') Object.assign(slide, { scale_min: 1, scale_max: 5, min_label: content('confidence.scaleLow'), max_label: content('confidence.scaleHigh') });
       else if (f === 'scale') Object.assign(slide, { scale_min: 1, scale_max: 5, min_label: '', max_label: '' });
       else Object.assign(slide, { scale_min: undefined, scale_max: undefined, min_label: undefined, max_label: undefined });
     }

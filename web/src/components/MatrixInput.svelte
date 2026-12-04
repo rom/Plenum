@@ -2,7 +2,8 @@
   import type { Answer, Point, Slide } from '../lib/types';
   import { MATRIX_MAX, fractionToMatrix, matrixToPercent, nudge, pinFromClick } from '../lib/interactive';
   import { matrixStep, pos100, snapMatrix } from '../lib/exercises';
-  import { t } from '../state/i18n.svelte';
+  import { audienceT } from '../state/audience.svelte';
+  const ta = audienceT();
 
   // Two-axis positioning: tap-to-place on a board, keyboard-movable markers
   // and a slider pair per item. Positions are 0–10 on the wire and shown as
@@ -28,7 +29,7 @@
   const describe = (id: string) => {
     const p = positions[id];
     return p
-      ? t('part.matrixAt', { item: label(id), x: xLabel, xv: pos100(p.x) + ends(p.x, slide.x_min_label, slide.x_max_label), y: yLabel, yv: pos100(p.y) + ends(p.y, slide.y_min_label, slide.y_max_label) })
+      ? ta('part.matrixAt', { item: label(id), x: xLabel, xv: pos100(p.x) + ends(p.x, slide.x_min_label, slide.x_max_label), y: yLabel, yv: pos100(p.y) + ends(p.y, slide.y_min_label, slide.y_max_label) })
       : label(id);
   };
 
@@ -78,8 +79,8 @@
 </script>
 
 <div class="matrix">
-  <p class="hint">{t('part.matrixHint')}</p>
-  <div class="chips" role="group" aria-label={t('part.matrixItems')}>
+  <p class="hint">{ta('part.matrixHint')}</p>
+  <div class="chips" role="group" aria-label={ta('part.matrixItems')}>
     {#each items as o, i (o.id)}
       <button type="button" class="chip" class:sel={selected === o.id} class:done={!!positions[o.id]} aria-pressed={selected === o.id} onclick={() => (selected = o.id)} {disabled}>
         <span class="n" style:background="var(--chart-{(i % 6) + 1})">{i + 1}</span>
@@ -96,7 +97,7 @@
       style:--cells={Math.max(1, (slide.steps ?? 2) - 1)}
       bind:this={board}
       role="application"
-      aria-label={t('part.matrixBoard', { x: xLabel, y: yLabel })}
+      aria-label={ta('part.matrixBoard', { x: xLabel, y: yLabel })}
       aria-describedby="mx-keys-{slide.id}"
       onpointerdown={down}
       onpointermove={move}
@@ -115,9 +116,9 @@
     </div>
     <span class="xlab"><span class="end">{slide.x_min_label ?? ''}</span><strong>{xLabel} →</strong><span class="end">{slide.x_max_label ?? ''}</span></span>
   </div>
-  <p class="hint small" id="mx-keys-{slide.id}">{t('part.matrixKeys')}</p>
+  <p class="hint small" id="mx-keys-{slide.id}">{ta('part.matrixKeys')}</p>
   <details>
-    <summary>{t('part.useSliders')}</summary>
+    <summary>{ta('part.useSliders')}</summary>
     {#each items as o (o.id)}
       {@const p = positions[o.id] ?? { x: MATRIX_MAX / 2, y: MATRIX_MAX / 2 }}
       <fieldset>
@@ -128,7 +129,7 @@
     {/each}
   </details>
   <p class="sr-only" aria-live="polite">{selected ? describe(selected) : ''}</p>
-  <button class="btn primary xl" type="button" disabled={placed === 0 || busy || disabled} onclick={() => onsubmit({ positions })}>{busy ? t('part.sending') : t('part.submit')}</button>
+  <button class="btn primary xl" type="button" disabled={placed === 0 || busy || disabled} onclick={() => onsubmit({ positions })}>{busy ? ta('part.sending') : ta('part.submit')}</button>
 </div>
 
 <style>

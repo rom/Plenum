@@ -8,8 +8,9 @@
   // Nothing ever autoplays on its own.
   import type { Video, VideoInfo, VideoView } from '../lib/types';
   import { embedCommand, embedOrigin, embedURL, expectedPosition, formatTime, needsSeek, providerName, videoAllowed } from '../lib/media';
-  import { t } from '../state/i18n.svelte';
+  import { audienceT } from '../state/audience.svelte';
   import Icon from './Icon.svelte';
+  const ta = audienceT();
 
   let {
     video,
@@ -20,7 +21,7 @@
   }: { video: Video; mode?: 'preview' | 'phone' | 'screen'; view?: VideoView; serverTime?: number; info?: VideoInfo | null } = $props();
 
   const allowed = $derived(videoAllowed(video, info ?? undefined));
-  const label = $derived(video.title || t('video.label'));
+  const label = $derived(video.title || ta('video.label'));
   let el = $state<HTMLVideoElement>();
   let frame = $state<HTMLIFrameElement>();
   let loaded = $state(false); // phone embeds: after the tap
@@ -91,8 +92,8 @@
   <div class="vp placeholder" role="img" aria-label="{label}{video.kind !== 'file' ? ` (${providerName(video)})` : ''}">
     <Icon name="video" size={40} />
     <span class="ptitle">{label}</span>
-    {#if video.kind !== 'file'}<span class="muted">{providerName(video)}{allowed ? '' : ` · ${t('video.notEnabled')}`}</span>{/if}
-    {#if view}<span class="state">{view.playing ? t('video.playing') : t('video.paused')} · {formatTime(view.position)}</span>{/if}
+    {#if video.kind !== 'file'}<span class="muted">{providerName(video)}{allowed ? '' : ` · ${ta('video.notEnabled')}`}</span>{/if}
+    {#if view}<span class="state">{view.playing ? ta('video.playing') : ta('video.paused')} · {formatTime(view.position)}</span>{/if}
   </div>
 {:else if video.kind === 'file'}
   <div class="vp">
@@ -109,18 +110,18 @@
         if (mode === 'screen' && view) syncFile(view);
       }}
     >
-      {#if video.captions}<track kind="captions" src={video.captions} srclang={video.captions_lang || undefined} label={t('video.captions')} default />{/if}
+      {#if video.captions}<track kind="captions" src={video.captions} srclang={video.captions_lang || undefined} label={ta('video.captions')} default />{/if}
     </video>
-    {#if muted}<button class="btn unmute" type="button" onclick={unmute}><Icon name="volume" size={18} />{t('video.unmute')}</button>{/if}
+    {#if muted}<button class="btn unmute" type="button" onclick={unmute}><Icon name="volume" size={18} />{ta('video.unmute')}</button>{/if}
   </div>
 {:else if !allowed}
-  <div class="vp placeholder"><Icon name="video" size={32} /><span>{t('video.notEnabled')}</span></div>
+  <div class="vp placeholder"><Icon name="video" size={32} /><span>{ta('video.notEnabled')}</span></div>
 {:else if mode === 'phone' && !loaded}
   <div class="vp placeholder">
     <Icon name="video" size={32} />
     <span class="ptitle">{label}</span>
-    <button class="btn primary" type="button" onclick={() => (loaded = true)}>{t('video.load', { provider: providerName(video) })}</button>
-    <span class="muted small">{t('video.loadNote', { provider: providerName(video) })}</span>
+    <button class="btn primary" type="button" onclick={() => (loaded = true)}>{ta('video.load', { provider: providerName(video) })}</button>
+    <span class="muted small">{ta('video.loadNote', { provider: providerName(video) })}</span>
   </div>
 {:else}
   <div class="vp">

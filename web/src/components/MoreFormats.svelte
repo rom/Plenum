@@ -4,8 +4,9 @@
   // Either href gives a link per format (plain downloads) or onpick is
   // called (downloads that need request headers).
   import { formatLabel, isImageFormat } from '../lib/exportformats';
-  import { t } from '../state/i18n.svelte';
+  import { audienceT } from '../state/audience.svelte';
   import Icon from './Icon.svelte';
+  const ta = audienceT();
 
   let {
     formats,
@@ -40,20 +41,20 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <details class="more-formats" bind:this={box} {onkeydown}>
-  <summary class="btn" class:sm={small}><Icon name="download" size={small ? 16 : 18} />{t('export.more')}{#if context}<span class="sr-only"> {context}</span>{/if}</summary>
+  <summary class="btn" class:sm={small}><Icon name="download" size={small ? 16 : 18} />{ta('export.more')}{#if context}<span class="sr-only"> {context}</span>{/if}</summary>
   <div class="menu">
     <ul>
       {#each formats as f (f)}
         <li>
           {#if href}
-            <a class="btn sm ghost" href={href(f)} download onclick={() => close(false)}>{t(formatLabel(f))}{#if context}<span class="sr-only"> {context}</span>{/if}</a>
+            <a class="btn sm ghost" href={href(f)} download onclick={() => close(false)}>{ta(formatLabel(f))}{#if context}<span class="sr-only"> {context}</span>{/if}</a>
           {:else}
-            <button type="button" class="btn sm ghost" onclick={() => { close(true); onpick?.(f); }}>{t(formatLabel(f))}{#if context}<span class="sr-only"> {context}</span>{/if}</button>
+            <button type="button" class="btn sm ghost" onclick={() => { close(true); onpick?.(f); }}>{ta(formatLabel(f))}{#if context}<span class="sr-only"> {context}</span>{/if}</button>
           {/if}
         </li>
       {/each}
     </ul>
-    {#if pictures}<p class="muted hint">{t('export.imagesHint')}</p>{/if}
+    {#if pictures}<p class="muted hint">{ta('export.imagesHint')}</p>{/if}
   </div>
 </details>
 

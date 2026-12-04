@@ -27,7 +27,8 @@
     valueAxis,
     waterfall,
   } from '../lib/datachart';
-  import { t } from '../state/i18n.svelte';
+  import { audienceT } from '../state/audience.svelte';
+  const ta = audienceT();
 
   let { chart, size = 'md', lang = 'en' }: { chart: DataChart; size?: 'sm' | 'md' | 'lg'; lang?: string } = $props();
 
@@ -54,7 +55,7 @@
   const horizontal = $derived(type === 'bar' || type === 'stacked_bar');
   const axis = $derived(valueAxis(chart, size === 'sm' ? 4 : 5));
   const steps = $derived(type === 'waterfall' ? waterfall(series[0]?.values ?? []) : []);
-  const cats = $derived(type === 'waterfall' ? [...labels, t('chart.total')] : labels);
+  const cats = $derived(type === 'waterfall' ? [...labels, ta('chart.total')] : labels);
   const xAxis = $derived(type === 'scatter' ? scatterXAxis(chart, size === 'sm' ? 4 : 5) : null);
 
   const V = $derived.by(() => {
@@ -163,13 +164,13 @@
   {#if hatched(i)}<path {d} fill="url(#{uid}-hatch)" />{/if}
 {/snippet}
 
-<figure class="dchart {size}" role="group" aria-label="{t('chart.type.' + type)}{chart.title ? ': ' + chart.title : ''}">
+<figure class="dchart {size}" role="group" aria-label="{ta('chart.type.' + type)}{chart.title ? ': ' + chart.title : ''}">
   {#if chart.title}<figcaption class="ctitle" aria-hidden="true">{chart.title}</figcaption>{/if}
 
   {#if type === 'table'}
     <div class="tablewrap">
       <table class="dtable">
-        <thead><tr><th scope="col"><span class="sr-only">{t('chart.label')}</span></th>{#each chart.series as s, k (k)}<th scope="col">{s.name}</th>{/each}</tr></thead>
+        <thead><tr><th scope="col"><span class="sr-only">{ta('chart.label')}</span></th>{#each chart.series as s, k (k)}<th scope="col">{s.name}</th>{/each}</tr></thead>
         <tbody>
           {#each labels as l, i (i)}
             <tr><th scope="row">{l}</th>{#each chart.series as s, k (k)}<td>{fmt(s.values[i] ?? 0)}</td>{/each}</tr>
@@ -424,7 +425,7 @@
           <text x={G.cx} y={G.cy} dy="0.3em" text-anchor="middle" class="kpi fade" style:font-size="{Math.min(G.r * 0.55, fs * (G.hasRing ? 3.4 : 5))}px">{fmt(G.v)}</text>
           <text x={G.cx} y={G.cy + Math.min(G.r * 0.55, fs * 3.4) * 0.75 + fs * 0.4} text-anchor="middle" class="cat">{labels[0]}</text>
           {#if G.hasRing}
-            <text x={G.cx} y={G.cy + Math.min(G.r * 0.55, fs * 3.4) * 0.75 + fs * 1.7} text-anchor="middle" class="tick">{t('chart.ofTarget', { pct: Math.round(G.frac * 100), target: fmt(G.max) })}</text>
+            <text x={G.cx} y={G.cy + Math.min(G.r * 0.55, fs * 3.4) * 0.75 + fs * 1.7} text-anchor="middle" class="tick">{ta('chart.ofTarget', { pct: Math.round(G.frac * 100), target: fmt(G.max) })}</text>
           {/if}
         {/if}
       </svg>
@@ -449,8 +450,8 @@
     {/if}
     </div>
     <table class="sr-only">
-      <caption>{chart.title || t('chart.a11y.table')} ({t('chart.type.' + type)})</caption>
-      <thead><tr><th scope="col">{t('chart.label')}</th>{#each chart.series as s, k (k)}<th scope="col">{s.name}</th>{/each}</tr></thead>
+      <caption>{chart.title || ta('chart.a11y.table')} ({ta('chart.type.' + type)})</caption>
+      <thead><tr><th scope="col">{ta('chart.label')}</th>{#each chart.series as s, k (k)}<th scope="col">{s.name}</th>{/each}</tr></thead>
       <tbody>
         {#each labels as l, i (i)}<tr><th scope="row">{l}</th>{#each chart.series as s, k (k)}<td>{fmt(s.values[i] ?? 0)}</td>{/each}</tr>{/each}
       </tbody>

@@ -1,16 +1,17 @@
 <script lang="ts">
   import type { FieldKind, FormField, Slide } from '../lib/types';
   import { fieldKinds, localID, move, newField, parseNumber } from '../lib/slides';
-  import { t } from '../state/i18n.svelte';
+  import { t, tIn } from '../state/i18n.svelte';
   import Icon from './Icon.svelte';
 
   // Editor for the fields of a form slide. Mutates slide.fields and calls
   // changed() so the editor autosaves.
-  let { slide, changed }: { slide: Slide; changed: () => void } = $props();
+  let { slide, changed, lang = '' }: { slide: Slide; changed: () => void; lang?: string } = $props();
 
   let addKind = $state<FieldKind>('short_text');
   const fields = $derived(slide.fields ?? []);
-  const tr = (k: string) => t(k);
+  // New fields' default texts reach the audience: in the presentation's language.
+  const tr = (k: string) => tIn(lang, k);
 
   function update(i: number, patch: Partial<FormField>) {
     const next = [...fields];
@@ -41,7 +42,7 @@
   }
   function addOption(i: number) {
     const o = fields[i].options ?? [];
-    update(i, { options: [...o, { id: localID('o'), label: `${t('editor.option')} ${o.length + 1}` }] });
+    update(i, { options: [...o, { id: localID('o'), label: `${tr('editor.option')} ${o.length + 1}` }] });
   }
   function removeOption(i: number, j: number) {
     update(i, { options: (fields[i].options ?? []).filter((_, k) => k !== j) });

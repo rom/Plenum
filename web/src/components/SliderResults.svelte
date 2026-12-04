@@ -3,8 +3,9 @@
   import { histogramShares } from '../lib/chart';
   import { binLabel, formatValue, stepDecimals } from '../lib/interactive';
   import { sliderPercent } from '../lib/media';
-  import { t } from '../state/i18n.svelte';
+  import { audienceT } from '../state/audience.svelte';
   import Icon from './Icon.svelte';
+  const ta = audienceT();
 
   let {
     result,
@@ -43,17 +44,17 @@
 
 <div class="sr {size}">
   <dl class="stats">
-    <div><dt>{t('results.answers')}</dt><dd>{result.count}</dd></div>
-    <div><dt>{t('results.mean')}</dt><dd>{result.count ? fmt(result.mean, 1) : '–'}</dd></div>
-    <div><dt>{t('results.median')}</dt><dd>{result.count ? fmt(result.median, 1) : '–'}</dd></div>
+    <div><dt>{ta('results.answers')}</dt><dd>{result.count}</dd></div>
+    <div><dt>{ta('results.mean')}</dt><dd>{result.count ? fmt(result.mean, 1) : '–'}</dd></div>
+    <div><dt>{ta('results.median')}</dt><dd>{result.count ? fmt(result.median, 1) : '–'}</dd></div>
     {#if target !== undefined}
-      <div class="good"><dt>{t('results.target')}</dt><dd>{fmt(target)}</dd></div>
-      {#if result.mae !== undefined}<div><dt>{t('results.mae')}</dt><dd>{fmt(result.mae, 1)}</dd></div>{/if}
-      {#if result.within !== undefined}<div><dt>{t('results.within', { value: fmt(tol) })}</dt><dd>{formatValue(result.within, lang, '', 1)}%</dd></div>{/if}
+      <div class="good"><dt>{ta('results.target')}</dt><dd>{fmt(target)}</dd></div>
+      {#if result.mae !== undefined}<div><dt>{ta('results.mae')}</dt><dd>{fmt(result.mae, 1)}</dd></div>{/if}
+      {#if result.within !== undefined}<div><dt>{ta('results.within', { value: fmt(tol) })}</dt><dd>{formatValue(result.within, lang, '', 1)}%</dd></div>{/if}
     {/if}
   </dl>
   {#if target !== undefined}
-    <p class="correct"><Icon name="check" size={20} />{t('results.targetWas', { value: fmt(target) })}</p>
+    <p class="correct"><Icon name="check" size={20} />{ta('results.targetWas', { value: fmt(target) })}</p>
   {/if}
   <div class="plot" aria-hidden="true">
     <div class="hist" class:stacked>
@@ -62,10 +63,10 @@
       {/each}
       {#if target !== undefined}
         <span class="band" style:left="{pct(target - tol)}%" style:right="{100 - pct(target + tol)}%"></span>
-        <span class="mark target" style:left="{pct(target)}%"><span class="tag">{t('results.target')}</span></span>
+        <span class="mark target" style:left="{pct(target)}%"><span class="tag">{ta('results.target')}</span></span>
       {/if}
       {#if result.count}
-        <span class="mark mean" style:left="{pct(result.mean)}%"><span class="tag" class:lift={stacked}>{t('results.mean')}</span></span>
+        <span class="mark mean" style:left="{pct(result.mean)}%"><span class="tag" class:lift={stacked}>{ta('results.mean')}</span></span>
         <span class="mark median" style:left="{pct(result.median)}%"></span>
       {/if}
     </div>
@@ -75,8 +76,8 @@
     {#if minLabel || maxLabel}<div class="ends"><span>{minLabel}</span><span>{maxLabel}</span></div>{/if}
   </div>
   <table class="sr-only">
-    <caption>{t('a11y.resultsTable')}</caption>
-    <thead><tr><th>{t('results.value')}</th><th>{t('a11y.count')}</th></tr></thead>
+    <caption>{ta('a11y.resultsTable')}</caption>
+    <thead><tr><th>{ta('results.value')}</th><th>{ta('a11y.count')}</th></tr></thead>
     <tbody>{#each result.bins as b, i (i)}<tr><td>{binLabel(b, lang, dec)}</td><td>{b.count}</td></tr>{/each}</tbody>
   </table>
 </div>

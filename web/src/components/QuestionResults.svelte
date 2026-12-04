@@ -2,10 +2,11 @@
   import type { Results, Slide } from '../lib/types';
   import { barFraction } from '../lib/chart';
   import { formatNumber, formatPercent } from '../lib/format';
-  import { t } from '../state/i18n.svelte';
+  import { audienceT } from '../state/audience.svelte';
   import WordCloud from './WordCloud.svelte';
   import NumberResults from './NumberResults.svelte';
   import Icon from './Icon.svelte';
+  const ta = audienceT();
 
   // Results of NPS, fill-in-the-blanks and categorise slides and of the
   // quiz variants other than choice. Correct answers appear only once the
@@ -26,20 +27,20 @@
 <div class="qr {size}">
   {#if slide.type === 'nps' && nps}
     <div class="nps">
-      <div class="score" aria-label={t('results.npsScore', { score: nps.score })}>
+      <div class="score" aria-label={ta('results.npsScore', { score: nps.score })}>
         <span class="big">{nps.score > 0 ? '+' : ''}{nps.score}</span>
-        <span class="muted">{t('results.nps')}</span>
+        <span class="muted">{ta('results.nps')}</span>
       </div>
-      <div class="split" role="img" aria-label={t('results.npsSplit', { promoters: nps.promoters, passives: nps.passives, detractors: nps.detractors })}>
+      <div class="split" role="img" aria-label={ta('results.npsSplit', { promoters: nps.promoters, passives: nps.passives, detractors: nps.detractors })}>
         {#each [['detractors', nps.detractors, 'var(--danger)'], ['passives', nps.passives, 'var(--surface-3)'], ['promoters', nps.promoters, 'var(--success)']] as [k, n, c] (k)}
           {#if (n as number) > 0}<span style:flex-grow={n} style:background={c as string}></span>{/if}
         {/each}
       </div>
       <dl class="legend">
-        <div><dt>{t('results.detractors')} (0–6)</dt><dd>{formatPercent(pct(nps.detractors, nps.count), lang)}</dd></div>
-        <div><dt>{t('results.passives')} (7–8)</dt><dd>{formatPercent(pct(nps.passives, nps.count), lang)}</dd></div>
-        <div><dt>{t('results.promoters')} (9–10)</dt><dd>{formatPercent(pct(nps.promoters, nps.count), lang)}</dd></div>
-        <div><dt>{t('results.mean')}</dt><dd>{formatNumber(nps.average, lang, 1)}</dd></div>
+        <div><dt>{ta('results.detractors')} (0–6)</dt><dd>{formatPercent(pct(nps.detractors, nps.count), lang)}</dd></div>
+        <div><dt>{ta('results.passives')} (7–8)</dt><dd>{formatPercent(pct(nps.passives, nps.count), lang)}</dd></div>
+        <div><dt>{ta('results.promoters')} (9–10)</dt><dd>{formatPercent(pct(nps.promoters, nps.count), lang)}</dd></div>
+        <div><dt>{ta('results.mean')}</dt><dd>{formatNumber(nps.average, lang, 1)}</dd></div>
       </dl>
       <div class="hist" aria-hidden="true">
         {#each nps.histogram as h, i (i)}
@@ -47,8 +48,8 @@
         {/each}
       </div>
       <table class="sr-only">
-        <caption>{t('a11y.resultsTable')}</caption>
-        <thead><tr><th>{t('results.value')}</th><th>{t('a11y.count')}</th></tr></thead>
+        <caption>{ta('a11y.resultsTable')}</caption>
+        <thead><tr><th>{ta('results.value')}</th><th>{ta('a11y.count')}</th></tr></thead>
         <tbody>{#each nps.histogram as h, i (i)}<tr><td>{i}</td><td>{h}</td></tr>{/each}</tbody>
       </table>
     </div>
@@ -58,21 +59,21 @@
         <section class="blank">
           <h3 class="bh"><span class="bn">{b.index + 1}</span> <span class="ctx">{blankParts[b.index]?.trim().split(/\s+/).slice(-3).join(' ')} ___ {blankParts[b.index + 1]?.trim().split(/\s+/).slice(0, 3).join(' ')}</span></h3>
           {#if b.words?.length}
-            <div class="cloud"><WordCloud words={b.words} layout={slide.cloud_layout ?? ''} seed="{slide.id}/{b.index}" maxFont={size === 'lg' ? 64 : 34} label={t('results.blankN', { n: b.index + 1 })} /></div>
+            <div class="cloud"><WordCloud words={b.words} layout={slide.cloud_layout ?? ''} seed="{slide.id}/{b.index}" maxFont={size === 'lg' ? 64 : 34} label={ta('results.blankN', { n: b.index + 1 })} /></div>
           {:else}
-            <p class="muted">{t('results.noAnswers')}</p>
+            <p class="muted">{ta('results.noAnswers')}</p>
           {/if}
         </section>
       {/each}
     </div>
   {:else if (slide.type === 'categorize' || kind === 'categorize') && results.sorted}
     <table class="grid">
-      <caption class="sr-only">{t('a11y.resultsTable')}</caption>
-      <thead><tr><th scope="col">{t('editor.item')}</th>{#each cats as c (c.id)}<th scope="col">{c.label}</th>{/each}</tr></thead>
+      <caption class="sr-only">{ta('a11y.resultsTable')}</caption>
+      <thead><tr><th scope="col">{ta('editor.item')}</th>{#each cats as c (c.id)}<th scope="col">{c.label}</th>{/each}</tr></thead>
       <tbody>
         {#each results.sorted as it (it.id)}
           <tr>
-            <th scope="row">{it.label}{#if it.match}<span class="sr-only"> ({t('results.correctIs', { answer: catLabel(it.match) })})</span>{/if}</th>
+            <th scope="row">{it.label}{#if it.match}<span class="sr-only"> ({ta('results.correctIs', { answer: catLabel(it.match) })})</span>{/if}</th>
             {#each cats as c, j (c.id)}
               {@const n = it.counts[j] ?? 0}
               <td class:right={it.match === c.id}>
@@ -87,37 +88,37 @@
   {:else if kind === 'number' && results.number}
     <NumberResults result={results.number} unit={slide.unit} step={slide.step} {lang} {size} showCorrect={revealed} />
   {:else if (kind === 'type_answer' || kind === 'graded') && q}
-    {#if kind === 'graded' && q.pending}<p class="muted">{t('results.pendingGrades', { count: q.pending })}</p>{/if}
+    {#if kind === 'graded' && q.pending}<p class="muted">{ta('results.pendingGrades', { count: q.pending })}</p>{/if}
     {#if groups.length}
       <ul class="groups">
         {#each groups as g (g.text)}
           <li class:right={g.correct}>
-            <span class="gl">{#if g.correct}<Icon name="check" size={16} /><span class="sr-only">{t('results.correctAnswer')}:</span>{/if}{g.text}</span>
+            <span class="gl">{#if g.correct}<Icon name="check" size={16} /><span class="sr-only">{ta('results.correctAnswer')}:</span>{/if}{g.text}</span>
             <span class="track"><span class="fill" style:width="{barFraction(g.count, groupMax) * 100}%"></span></span>
             <span class="n">{g.count}</span>
           </li>
         {/each}
       </ul>
     {:else if kind === 'graded' && !q.pending}
-      <p class="muted">{t('results.noAnswers')}</p>
+      <p class="muted">{ta('results.noAnswers')}</p>
     {:else if kind === 'type_answer'}
-      <p class="muted">{t('results.answersHidden')}</p>
+      <p class="muted">{ta('results.answersHidden')}</p>
     {/if}
-    {#if revealed && slide.accepted?.length}<p class="accepted"><strong>{t('results.accepted')}</strong> {slide.accepted.join(' · ')}</p>{/if}
+    {#if revealed && slide.accepted?.length}<p class="accepted"><strong>{ta('results.accepted')}</strong> {slide.accepted.join(' · ')}</p>{/if}
   {:else if (kind === 'order' || kind === 'match') && q?.items}
     <ol class="items" class:numbered={kind === 'order' && revealed}>
       {#each q.items as it (it.id)}
         <li>
           <span class="il">{it.label}{#if it.match}<span class="arrow" aria-hidden="true"> ↔ </span><span class="sr-only"> – </span>{it.match}{/if}</span>
-          {#if revealed}<span class="n">{t('results.placedRight', { count: it.right, total: results.respondents })}</span>{/if}
-          {#if kind === 'order' && it.avg_position}<span class="muted avg">{t('results.avgPosition', { pos: formatNumber(it.avg_position, lang, 1) })}</span>{/if}
+          {#if revealed}<span class="n">{ta('results.placedRight', { count: it.right, total: results.respondents })}</span>{/if}
+          {#if kind === 'order' && it.avg_position}<span class="muted avg">{ta('results.avgPosition', { pos: formatNumber(it.avg_position, lang, 1) })}</span>{/if}
         </li>
       {/each}
     </ol>
   {/if}
 
   {#if slide.type === 'quiz' && q && q.correct !== undefined}
-    <p class="summary">{t('results.quizSummary', { correct: q.correct, partial: q.partial ?? 0, total: results.respondents })}</p>
+    <p class="summary">{ta('results.quizSummary', { correct: q.correct, partial: q.partial ?? 0, total: results.respondents })}</p>
   {/if}
 </div>
 

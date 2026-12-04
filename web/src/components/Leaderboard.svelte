@@ -4,8 +4,9 @@
   import { teamBars } from '../lib/teams';
   import { podiumOrder } from '../lib/chart';
   import { formatNumber } from '../lib/format';
-  import { t } from '../state/i18n.svelte';
+  import { audienceT } from '../state/audience.svelte';
   import Confetti from './Confetti.svelte';
+  const ta = audienceT();
 
   let {
     entries,
@@ -30,14 +31,14 @@
 <div class="lbwrap {size}" class:with-teams={teams.length > 0}>
 {#if teams.length}
   <section class="teams" aria-labelledby="{uid}-teams">
-    <h3 id="{uid}-teams">{t('teams.board')}</h3>
+    <h3 id="{uid}-teams">{ta('teams.board')}</h3>
     <ol>
       {#each teams as tm, i (tm.id)}
         <li animate:flip={{ duration: 600 }} class:mine={tm.id === myTeam}>
           <span class="r">{tm.rank}</span>
-          <span class="tname"><i class="sw" style:background={tm.color} aria-hidden="true"></i>{tm.name}{#if tm.id === myTeam}<small class="you">{t('teams.yours')}</small>{/if}</span>
+          <span class="tname"><i class="sw" style:background={tm.color} aria-hidden="true"></i>{tm.name}{#if tm.id === myTeam}<small class="you">{ta('teams.yours')}</small>{/if}</span>
           <span class="track" aria-hidden="true"><span class="bar" style:width="{grown ? bars[i] : 0}%" style:background={tm.color}></span></span>
-          <span class="s">{formatNumber(tm.score, lang)}<small class="m">{t('teams.members', { count: tm.members })}</small></span>
+          <span class="s">{formatNumber(tm.score, lang)}<small class="m">{ta('teams.members', { count: tm.members })}</small></span>
         </li>
       {/each}
     </ol>
@@ -49,7 +50,7 @@
     {#each top as e (e.nickname + e.rank)}
       <div class="step r{e.rank}">
         <div class="name">{e.nickname}</div>
-        <div class="score">{t('screen.points', { score: formatNumber(e.score, lang) })}</div>
+        <div class="score">{ta('screen.points', { score: formatNumber(e.score, lang) })}</div>
         <div class="block"><span>{e.rank}</span></div>
       </div>
     {/each}

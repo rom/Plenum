@@ -2,8 +2,9 @@
   import type { Answer, FieldValue, FormField, Slide } from '../lib/types';
   import { formAnswer, formProblems } from '../lib/interactive';
   import { parseNumber } from '../lib/slides';
-  import { t } from '../state/i18n.svelte';
+  import { audienceT } from '../state/audience.svelte';
   import Icon from './Icon.svelte';
+  const ta = audienceT();
 
   let { slide, previous, busy = false, disabled = false, onsubmit }: { slide: Slide; previous?: Answer; busy?: boolean; disabled?: boolean; onsubmit: (a: Answer) => void } = $props();
 
@@ -28,9 +29,9 @@
     set(id, cur.includes(opt) ? cur.filter((x) => x !== opt) : [...cur, opt]);
   }
   function errorText(f: FormField): string {
-    if (f.kind === 'email' && values[f.id]) return t('part.formEmail');
-    if (f.kind === 'number' && typeof values[f.id] === 'number') return t('part.formRange', { min: f.min ?? '–', max: f.max ?? '–' });
-    return f.kind === 'checkbox' ? t('part.formCheck') : t('part.formRequired');
+    if (f.kind === 'email' && values[f.id]) return ta('part.formEmail');
+    if (f.kind === 'number' && typeof values[f.id] === 'number') return ta('part.formRange', { min: f.min ?? '–', max: f.max ?? '–' });
+    return f.kind === 'checkbox' ? ta('part.formCheck') : ta('part.formRequired');
   }
   function submit(e: SubmitEvent) {
     e.preventDefault();
@@ -51,14 +52,14 @@
     <div class="ff" class:err>
       {#if f.kind === 'single_choice' || f.kind === 'multi_choice' || f.kind === 'rating'}
         <fieldset aria-describedby={desc}>
-          <legend>{f.label}{#if f.required}<span class="req" aria-hidden="true"> *</span><span class="sr-only"> ({t('part.formRequiredShort')})</span>{/if}</legend>
+          <legend>{f.label}{#if f.required}<span class="req" aria-hidden="true"> *</span><span class="sr-only"> ({ta('part.formRequiredShort')})</span>{/if}</legend>
           {#if f.help}<p class="help" id="fh-{f.id}">{f.help}</p>{/if}
           {#if f.kind === 'rating'}
             <div class="stars">
               {#each [1, 2, 3, 4, 5] as n (n)}
                 <label class="star" class:on={typeof values[f.id] === 'number' && (values[f.id] as number) >= n}>
                   <input type="radio" id={n === 1 ? 'ff-' + f.id : undefined} name="ff-{f.id}" value={n} checked={values[f.id] === n} {disabled} onchange={() => set(f.id, n)} />
-                  <span aria-hidden="true">★</span><span class="sr-only">{t('part.formStars', { count: n })}</span>
+                  <span aria-hidden="true">★</span><span class="sr-only">{ta('part.formStars', { count: n })}</span>
                 </label>
               {/each}
             </div>
@@ -112,8 +113,8 @@
       {#if err}<p class="emsg" id="fe-{f.id}"><Icon name="x" size={16} />{errorText(f)}</p>{/if}
     </div>
   {/each}
-  <p class="hint">{t('part.formRequiredNote')}</p>
-  <button class="btn primary xl" type="submit" disabled={busy || disabled}><Icon name="send" />{busy ? t('part.sending') : t('part.submit')}</button>
+  <p class="hint">{ta('part.formRequiredNote')}</p>
+  <button class="btn primary xl" type="submit" disabled={busy || disabled}><Icon name="send" />{busy ? ta('part.sending') : ta('part.submit')}</button>
 </form>
 
 <style>

@@ -1,21 +1,24 @@
 <script lang="ts">
   import type { CloudLayout, Option, QuizKind, Slide } from '../lib/types';
   import { canShuffle, countBlanks, localID, move, parseNumber, quizKinds, quizOfKind, yesNoOptions } from '../lib/slides';
-  import { t } from '../state/i18n.svelte';
+  import { t, tIn } from '../state/i18n.svelte';
   import Icon from './Icon.svelte';
   import ImageField from './ImageField.svelte';
 
   // Settings of the new question types (yes/no, NPS, fill in the blanks,
   // categorise), the quiz variant and its answer key, the explanation shown
   // after a quiz reveal, option shuffling and the word cloud orientation.
-  let { slide, changed }: { slide: Slide; changed: () => void } = $props();
+  let { slide, changed, lang = '' }: { slide: Slide; changed: () => void; lang?: string } = $props();
+  // Default texts the editor fills in reach the audience, so they are in
+  // the presentation's language (lang), not the interface language.
+  const content = (k: string) => tIn(lang, k);
 
   const kind = $derived((slide.quiz_kind ?? '') as QuizKind);
   const num = (e: Event) => parseNumber((e.currentTarget as HTMLInputElement).value);
   const checked = (e: Event) => (e.currentTarget as HTMLInputElement).checked;
 
   function setKind(k: QuizKind) {
-    const next = quizOfKind($state.snapshot(slide) as Slide, k, t) as unknown as Record<string, unknown>;
+    const next = quizOfKind($state.snapshot(slide) as Slide, k, content) as unknown as Record<string, unknown>;
     const s = slide as unknown as Record<string, unknown>;
     for (const key of Object.keys(s)) if (!(key in next)) delete s[key];
     Object.assign(s, next);
@@ -46,7 +49,7 @@
 </script>
 
 {#if slide.type === 'yes_no'}
-  <label class="check"><input type="checkbox" checked={!!slide.dont_know} onchange={(e) => { slide.dont_know = checked(e); slide.options = yesNoOptions(t, !!slide.dont_know, slide.options); changed(); }} />{t('editor.dontKnow')}</label>
+  <label class="check"><input type="checkbox" checked={!!slide.dont_know} onchange={(e) => { slide.dont_know = checked(e); slide.options = yesNoOptions(content, !!slide.dont_know, slide.options); changed(); }} />{t('editor.dontKnow')}</label>
   <fieldset class="group">
     <legend>{t('editor.answerLabels')}</legend>
     <div class="grid2">

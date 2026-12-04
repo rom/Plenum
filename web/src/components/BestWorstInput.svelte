@@ -1,7 +1,8 @@
 <script lang="ts">
   import type { Answer, BestWorstPick, Slide } from '../lib/types';
   import { bestWorstSets } from '../lib/exercises';
-  import { t } from '../state/i18n.svelte';
+  import { audienceT } from '../state/audience.svelte';
+  const ta = audienceT();
 
   // Best–worst choice: in each round the participant marks the most and
   // the least important of the items shown. The sets come from the shared
@@ -22,8 +23,8 @@
     return o ? o.label || o.alt || '' : '';
   };
   const image = (id: string) => (slide.options ?? []).find((x) => x.id === id);
-  const most = $derived(slide.max_label || t('bestWorst.most'));
-  const least = $derived(slide.min_label || t('bestWorst.least'));
+  const most = $derived(slide.max_label || ta('bestWorst.most'));
+  const least = $derived(slide.min_label || ta('bestWorst.least'));
   const complete = $derived(sets.length > 0 && sets.every((_, i) => picks[i]?.best && picks[i]?.worst && picks[i].best !== picks[i].worst));
 
   function choose(kind: 'best' | 'worst', id: string) {
@@ -33,23 +34,23 @@
     const next = [...picks];
     next[round] = p;
     picks = next;
-    announce = t(kind === 'best' ? 'part.markedBest' : 'part.markedWorst', { item: label(id), label: kind === 'best' ? most : least });
+    announce = ta(kind === 'best' ? 'part.markedBest' : 'part.markedWorst', { item: label(id), label: kind === 'best' ? most : least });
   }
   function go(d: number) {
     round = Math.min(sets.length - 1, Math.max(0, round + d));
-    announce = t('part.roundOf', { n: round + 1, count: sets.length });
+    announce = ta('part.roundOf', { n: round + 1, count: sets.length });
   }
 </script>
 
 {#if sets.length === 0}
-  <p class="hint">{t('part.notReady')}</p>
+  <p class="hint">{ta('part.notReady')}</p>
 {:else}
   <div class="bw">
-    <p class="progress">{t('part.roundOf', { n: round + 1, count: sets.length })}</p>
-    <p class="hint">{t('part.bestWorstHint', { most, least })}</p>
+    <p class="progress">{ta('part.roundOf', { n: round + 1, count: sets.length })}</p>
+    <p class="hint">{ta('part.bestWorstHint', { most, least })}</p>
     <table>
-      <caption class="sr-only">{t('part.roundOf', { n: round + 1, count: sets.length })}</caption>
-      <thead><tr><th scope="col">{most}</th><th scope="col" class="item">{t('editor.items')}</th><th scope="col">{least}</th></tr></thead>
+      <caption class="sr-only">{ta('part.roundOf', { n: round + 1, count: sets.length })}</caption>
+      <thead><tr><th scope="col">{most}</th><th scope="col" class="item">{ta('editor.items')}</th><th scope="col">{least}</th></tr></thead>
       <tbody>
         {#each set as id (id)}
           {@const o = image(id)}
@@ -62,11 +63,11 @@
       </tbody>
     </table>
     <div class="row">
-      <button class="btn" type="button" disabled={round === 0} onclick={() => go(-1)}>{t('part.previousRound')}</button>
+      <button class="btn" type="button" disabled={round === 0} onclick={() => go(-1)}>{ta('part.previousRound')}</button>
       {#if round < sets.length - 1}
-        <button class="btn primary big spacer" type="button" disabled={!pick.best || !pick.worst} onclick={() => go(1)}>{t('part.nextRound')}</button>
+        <button class="btn primary big spacer" type="button" disabled={!pick.best || !pick.worst} onclick={() => go(1)}>{ta('part.nextRound')}</button>
       {:else}
-        <button class="btn primary big spacer" type="button" disabled={!complete || busy || disabled} onclick={() => onsubmit({ picks })}>{busy ? t('part.sending') : t('part.submit')}</button>
+        <button class="btn primary big spacer" type="button" disabled={!complete || busy || disabled} onclick={() => onsubmit({ picks })}>{busy ? ta('part.sending') : ta('part.submit')}</button>
       {/if}
     </div>
     <p class="sr-only" aria-live="polite">{announce}</p>

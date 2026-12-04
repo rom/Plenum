@@ -2,7 +2,8 @@
   import type { StatementResult } from '../lib/types';
   import { histogramShares, scalePosition } from '../lib/chart';
   import { formatNumber } from '../lib/format';
-  import { t } from '../state/i18n.svelte';
+  import { audienceT } from '../state/audience.svelte';
+  const ta = audienceT();
 
   let {
     statements,
@@ -34,8 +35,8 @@
     {/each}
   </ul>
   <table class="sr-only">
-    <caption>{t('a11y.resultsTable')}</caption>
-    <thead><tr><th>{t('editor.statement')}</th><th>{t('screen.average')}</th><th>{t('a11y.count')}</th></tr></thead>
+    <caption>{ta('a11y.resultsTable')}</caption>
+    <thead><tr><th>{ta('editor.statement')}</th><th>{ta('screen.average')}</th><th>{ta('a11y.count')}</th></tr></thead>
     <tbody>{#each statements as s (s.id)}<tr><td>{s.label}</td><td>{s.average}</td><td>{s.count}</td></tr>{/each}</tbody>
   </table>
 </div>

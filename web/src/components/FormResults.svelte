@@ -1,9 +1,10 @@
 <script lang="ts">
   import type { FieldResult, OptionResult } from '../lib/types';
   import { formatNumber } from '../lib/format';
-  import { t } from '../state/i18n.svelte';
+  import { audienceT } from '../state/audience.svelte';
   import ChoiceChart from './ChoiceChart.svelte';
   import Icon from './Icon.svelte';
+  const ta = audienceT();
 
   // One card per field: bars for choices, yes/no and ratings, min/avg/max
   // for numbers, a scrollable list for text. Free text is withheld from
@@ -18,34 +19,34 @@
   }: { fields: FieldResult[]; respondents?: number; moderated?: boolean; audience?: boolean; lang?: string; size?: 'sm' | 'md' | 'lg' } = $props();
 
   const opts = (f: FieldResult): OptionResult[] =>
-    (f.options ?? []).map((o) => (f.kind === 'checkbox' ? { ...o, label: o.id === 'true' ? t('results.yes') : t('results.no') } : o));
+    (f.options ?? []).map((o) => (f.kind === 'checkbox' ? { ...o, label: o.id === 'true' ? ta('results.yes') : ta('results.no') } : o));
   const textHidden = (f: FieldResult) => f.hidden || (audience && moderated && (f.kind === 'short_text' || f.kind === 'long_text'));
 </script>
 
 <div class="fr {size}">
-  <p class="total"><Icon name="clipboard" size={18} />{t('results.formResponses', { count: respondents })}</p>
+  <p class="total"><Icon name="clipboard" size={18} />{ta('results.formResponses', { count: respondents })}</p>
   <div class="grid">
     {#each fields as f (f.id)}
       <section class="card fcard" aria-label={f.label}>
         <header><h3>{f.label}</h3><span class="pill">{f.count}</span></header>
         {#if f.options?.length}
           <ChoiceChart options={opts(f)} chart="bars" size="sm" {lang} />
-          {#if f.stats}<p class="avg">{t('screen.average')}: <strong>{formatNumber(f.stats.average, lang, 1)}</strong></p>{/if}
+          {#if f.stats}<p class="avg">{ta('screen.average')}: <strong>{formatNumber(f.stats.average, lang, 1)}</strong></p>{/if}
         {:else if f.stats}
           <dl class="stats">
-            <div><dt>{t('results.min')}</dt><dd>{formatNumber(f.stats.min, lang, 2)}</dd></div>
-            <div><dt>{t('screen.average')}</dt><dd>{formatNumber(f.stats.average, lang, 1)}</dd></div>
-            <div><dt>{t('results.max')}</dt><dd>{formatNumber(f.stats.max, lang, 2)}</dd></div>
+            <div><dt>{ta('results.min')}</dt><dd>{formatNumber(f.stats.min, lang, 2)}</dd></div>
+            <div><dt>{ta('screen.average')}</dt><dd>{formatNumber(f.stats.average, lang, 1)}</dd></div>
+            <div><dt>{ta('results.max')}</dt><dd>{formatNumber(f.stats.max, lang, 2)}</dd></div>
           </dl>
         {:else if textHidden(f)}
-          <p class="muted hidden"><Icon name="eye-off" size={16} />{f.kind === 'email' ? t('results.emailHidden') : t('results.textModerated')}</p>
+          <p class="muted hidden"><Icon name="eye-off" size={16} />{f.kind === 'email' ? ta('results.emailHidden') : ta('results.textModerated')}</p>
         {:else if f.texts?.length}
           <!-- svelte-ignore a11y_no_noninteractive_tabindex (a scrollable list must be reachable by keyboard) -->
-          <ul class="texts" tabindex="0" aria-label={t('results.answersTo', { field: f.label })}>
+          <ul class="texts" tabindex="0" aria-label={ta('results.answersTo', { field: f.label })}>
             {#each f.texts as tx, i (i)}<li>{tx}</li>{/each}
           </ul>
         {:else}
-          <p class="muted">{t('results.none')}</p>
+          <p class="muted">{ta('results.none')}</p>
         {/if}
       </section>
     {/each}
