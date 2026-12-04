@@ -4,6 +4,7 @@
   import { EMBED_STORAGE_KEY, takeEmbedToken } from '../lib/embed';
   import { shortcutFor } from '../lib/keys';
   import { scaleStyle, screenSettings, SCALE_MAX, SCALE_MIN } from '../lib/projector';
+  import { reserveControls, reserveStyle } from '../lib/overlays';
   import { store } from '../lib/storage';
   import { createScreenZoom, ZOOM_CONTEXT, type ZoomSlot } from '../lib/zoom';
   import { LiveStream, realtimeOptions } from '../lib/sse';
@@ -50,6 +51,9 @@
   const ta = audienceT();
   const audience = audienceLang();
   let invalid = $state(!token);
+  // Height kept free at the bottom of the stage for the zoom and sound
+  // controls (lib/overlays.ts).
+  let reserve = $state(0);
   const headers = () => ({ 'X-Embed-Token': token ?? '' });
 
   const accept = (f: PresenterFrame) => {
@@ -141,7 +145,8 @@
   ondblclick={fullscreen}
   data-ps=""
   data-projector={frame?.settings.projector_mode ? '' : undefined}
-  style={scaleStyle(zoom)}
+  style="{scaleStyle(zoom)}; {reserveStyle(reserve)}"
+  use:reserveControls={(px) => (reserve = px)}
   aria-label={frame?.title ?? ta('embed.title')}
 >
   {#if invalid}

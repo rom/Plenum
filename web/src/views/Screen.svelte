@@ -22,6 +22,7 @@
   import { soundDirector } from '../state/sound.svelte';
   import { hasSound } from '../lib/sound';
   import { fit } from '../lib/fit';
+  import { reserveControls, reserveStyle } from '../lib/overlays';
 
   // The audience screen: what the projector shows. It follows the presenter
   // stream but only reveals results when the presenter has made them visible.
@@ -32,6 +33,9 @@
   let qaWall = $state(false);
   let qaDropped = $state(0);
   let idle = $state(false);
+  // Height kept free at the bottom of the stage for the overlay controls
+  // (lib/overlays.ts).
+  let reserve = $state(0);
   let idleTimer: ReturnType<typeof setTimeout> | undefined;
   const f = $derived(live.frame);
   // What the projector shows is in the audience's language; the hover
@@ -133,7 +137,8 @@
   role="presentation"
   data-ps=""
   data-projector={f?.settings.projector_mode ? '' : undefined}
-  style={scaleStyle(zoom)}
+  style="{scaleStyle(zoom)}; {reserveStyle(reserve)}"
+  use:reserveControls={(px) => (reserve = px)}
 >
   {#if live.error}
     <div class="msg"><p>{rid ? ta('rehearsal.gone') : live.error}</p></div>
@@ -210,7 +215,7 @@
   .screen-root:not(.idle) .tools, .tools:focus-within { opacity: 0.92; }
   .tools:hover, .tools:focus-within { opacity: 1; }
   @media (prefers-reduced-motion: reduce) { .tools { transition: none; } }
-  .qa-wall { height: 100%; padding: 4vh 5vw; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 3vh; overflow: hidden; background: var(--bg-gradient); }
+  .qa-wall { height: 100%; padding: 4vh 5vw max(4vh, var(--ctl-reserve, 0px)); display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 3vh; overflow: hidden; background: var(--bg-gradient); }
   /* Only the questions that fit, the most upvoted first; the rest are counted. */
   .qa-fit { min-height: 0; overflow: hidden; }
   .qa-fit .more { margin: 0.6em 0 0; text-align: center; color: var(--muted); font-weight: 700; font-size: clamp(1rem, 1.6vw, 2rem); }
