@@ -7,17 +7,20 @@ Plenum is built to be self-hosted by schools, public sector bodies and companies
 - [systemd, AppArmor and SELinux](#systemd-apparmor-and-selinux)
 - [Operator authentication](#operator-authentication)
 - [RBAC](#rbac)
+- [Sharing presentations](#sharing-presentations)
 - [Sessions, CSRF and headers](#sessions-csrf-and-headers)
 - [Participants: anonymity and abuse resistance](#participants-anonymity-and-abuse-resistance)
 - [Input handling](#input-handling)
 - [Uploads and exports](#uploads-and-exports)
 - [Audit trail](#audit-trail)
 - [Secrets](#secrets)
+- [Inter-node trust](#inter-node-trust)
 - [Privacy and GDPR](#privacy-and-gdpr)
 - [AI features and DPIA notes](#ai-features-and-dpia-notes)
 - [Compliance: GDPR, legal hold and audit integrity](#compliance-gdpr-legal-hold-and-audit-integrity)
 - [Defensive programming practices](#defensive-programming-practices)
 - [Dependencies](#dependencies)
+- [Supply chain](#supply-chain)
 - [Reporting vulnerabilities](#reporting-vulnerabilities)
 
 ## Defence in depth overview
@@ -346,11 +349,11 @@ Schedules ([USAGE.md](USAGE.md#scheduled-and-recurring-sessions)) open and close
 
 ### Signed-in Google import
 
-The signed-in Google Slides import (`integrations.google`, off by default; see [INTEGRATIONS.md](INTEGRATIONS.md#signed-in-google-import)) uses the OAuth 2.0 authorization code flow with PKCE (S256) and `access_type=online`. The state is 256 random bits, stored only as a SHA-256 hash in `oauth_states` with the user and login session, taken once, valid for 10 minutes, at most 20 pending per user. Google redirects to the web app (`/import/google`), which posts code and state through the authenticated, CSRF-protected API, so a forged or replayed callback, or one from another login session, is refused. The access token is used in memory for one export and revoked; no refresh token is requested and nothing from Google is stored except the imported deck. Requests to Google go through the SSRF-safe downloader with a Google-only host list, and the token is not forwarded across hosts. The client secret can come from a file or an environment variable and is redacted from the configuration view. Starts are rate-limited per user and every step is audited (`google_import.start`, `.finish`, `.fetch`, `presentation.google_import`). Threats: [THREATMODEL.md](THREATMODEL.md) AB115–AB117.
+The signed-in Google Slides import (`integrations.google`, off by default; see [INTEGRATIONS.md](INTEGRATIONS.md#signed-in-google-import)) uses the OAuth 2.0 authorization code flow with PKCE (S256) and `access_type=online`. The state is 256 random bits, stored only as a SHA-256 hash in `oauth_states` with the user and login session, taken once, valid for 10 minutes, at most 20 pending per user. Google redirects to the web app (`/import/google`), which posts code and state through the authenticated, CSRF-protected API, so a forged or replayed callback, or one from another login session, is refused. The access token is used in memory for one export and revoked; no refresh token is requested and nothing from Google is stored except the imported deck. Requests to Google go through the SSRF-safe downloader with a Google-only host list, and the token is not forwarded across hosts. The client secret can come from a file or an environment variable and is redacted from the configuration view. Starts are rate-limited per user and every step is audited (`google_import.start`, `.finish`, `.fetch`, `presentation.google_import`). Threats: [THREATMODEL.md](THREATMODEL.md) AB85–AB87.
 
 ### Integration set-up checks and status probe
 
-`GET /api/v1/admin/integrations/checks` (system administrators) reads the configuration, the TLS certificate file and the packages built in memory; it makes no network request. The two optional tests (`POST …/checks/{check}/test`) have fixed targets (the server's own `public_url` health check and Google's token endpoint with a code that cannot work), a 5 s timeout, need CSRF and are audited. `GET /api/v1/integrations/status` is public and cookie-less (`Access-Control-Allow-Origin: *`) so the add-ins and the Google Slides add-on can show clear states; it returns only on/off flags and, for a join code, whether the presentation runs, with the same rate limits as joining (AB118, AB119).
+`GET /api/v1/admin/integrations/checks` (system administrators) reads the configuration, the TLS certificate file and the packages built in memory; it makes no network request. The two optional tests (`POST …/checks/{check}/test`) have fixed targets (the server's own `public_url` health check and Google's token endpoint with a code that cannot work), a 5 s timeout, need CSRF and are audited. `GET /api/v1/integrations/status` is public and cookie-less (`Access-Control-Allow-Origin: *`) so the add-ins and the Google Slides add-on can show clear states; it returns only on/off flags and, for a join code, whether the presentation runs, with the same rate limits as joining (AB88, AB89).
 
 ### Learning platforms (LTI 1.3)
 
@@ -369,7 +372,7 @@ With `lti.enabled`, learning platforms an administrator registered can launch Pl
 
 ## Participants: anonymity and abuse resistance
 
-Participants never log in. This is a product decision: every extra step loses a large share of the audience. Abuse resistance without accounts is a trade-off, made with these controls:
+By default participants do not log in (the two opt-in exceptions, exam mode and LMS launches, are described below and under [Learning platforms](#learning-platforms-lti-13)). This is a product decision: every extra step loses a large share of the audience. Abuse resistance without accounts is a trade-off, made with these controls:
 
 | Control | Effect |
 |---|---|
@@ -385,7 +388,7 @@ Participants never log in. This is a product decision: every extra step loses a 
 
 ### Exam mode: participant sign-in
 
-The one exception to "participants never log in" is opt-in **per presentation**: `settings.participant_access: sso` (default `open`, which changes nothing: no redirect, no cookie, the same join page and QR flow). It is meant for exams and votes where each person may answer only once, and it needs `auth.oidc` to be configured.
+The first exception to "participants do not log in" is opt-in **per presentation**: `settings.participant_access: sso` (default `open`, which changes nothing: no redirect, no cookie, the same join page and QR flow). It is meant for exams and votes where each person may answer only once, and it needs `auth.oidc` to be configured.
 
 * **Separate flow.** `GET /api/v1/participant/sso/start?code=` redirects to the identity provider with its own signed state cookie (state, nonce, PKCE verifier, presentation; 10 minutes). The provider returns to the normal OIDC callback, which routes the request by that cookie. No operator account, operator session or audit entry is created; the operator role mapping and `allowed_domains` do not apply.
 * **Pseudonym only.** The IdP subject becomes `HMAC(key, presentation ID ‖ subject)` (a key derived from `auth.secret_key` for this purpose only, truncated to 80 bits). It is stable for one person within one presentation and unrelated across presentations. The participant ID *is* that pseudonym, so signing in again on another device continues the same answers. The e-mail address, name, groups and subject are discarded with the request; the table `participant_sso` holds only presentation ID, pseudonym, whether the policy admitted the person, and a timestamp. A test asserts that no column of any table contains the e-mail, name or subject.

@@ -40,7 +40,7 @@ See [MVP.md](MVP.md).
   * ~~EU-hosted APIs~~
   * ~~explicitly configured commercial APIs~~
 
-  ~~The AI is used for question generation from slides and documents, summarising open answers and Q&A into themes, and suggesting follow-up questions. AI is off by default; each provider is listed in the overview and the DPIA notes; prompts never include participant identifiers.~~ **Done:** `internal/ai` with Ollama, OpenAI-compatible and Anthropic backends (stdlib HTTP, failover), off by default, per-presentation opt-out, per-user limits, redaction and prompt-injection hardening, strict JSON output, audit per call, residency shown to users and in the admin overview (see [USAGE](USAGE.md#ai-assistant-optional), [CONFIG](CONFIG.md#ai) and the [DPIA notes](SECURITY.md#ai-features-and-dpia-notes)). Still open: adding AI-suggested follow-ups to the running deck with one click.
+  ~~The AI is used for question generation from slides and documents, summarising open answers and Q&A into themes, and suggesting follow-up questions. AI is off by default; each provider is listed in the overview and the DPIA notes; prompts never include participant identifiers.~~ **Done:** `internal/ai` with Ollama, OpenAI-compatible and Anthropic backends (stdlib HTTP, failover), off by default, per-presentation opt-out, per-user limits, redaction and prompt-injection hardening, strict JSON output, audit per call, residency shown to users and in the admin overview (see [USAGE](USAGE.md#ai-assistant-optional), [CONFIG](CONFIG.md#ai) and the [DPIA notes](SECURITY.md#ai-features-and-dpia-notes)). AI-suggested follow-ups can be added to the running deck from the presenter console since v0.7 ([Ask a follow-up](USAGE.md#ask-a-follow-up)); suggestions prefill the form and the presenter inserts them.
 * ~~**Analytics over time:** compare rounds and sessions of the same presentation, trend charts, and cohort comparison (for example course runs).~~ **Done:** sessions (runs) with labels and cohorts, side-by-side comparison of sessions, rounds and cohorts with deltas, accessible trend charts with data tables, CSV/XLSX export and a trend section in the Markdown report, with small-group suppression (see [USAGE](USAGE.md#analytics-over-time) and [API](API.md#analytics-over-time)).
 * ~~Video in questions~~ **Done:** MP4/WebM uploads with WebVTT captions served with range requests, presenter-controlled playback on the big screen, opt-in on phones, and allow-listed PeerTube/Vimeo/YouTube (nocookie) embeds that are off by default and only then added to `frame-src`.
 * ~~New question types: image choice and a slider with target~~ **Done:** image choice (pictures with required alt text) and a slider with a hidden target, tolerance, mean absolute error and share within tolerance. (*Pin on image*, *2×2 matrix*, *100 points*, *number guess* and *forms* are done too; see [USAGE](USAGE.md#question-types).)
@@ -123,9 +123,9 @@ See [MVP.md](MVP.md).
 
 * ~~Signed releases, SBOMs, verifiable binaries, and upgrade and rollback procedures.~~ **Done:** reproducible static binaries for five platforms, cosign-signed checksums and image, SLSA provenance and SBOM attestations, SPDX and CycloneDX SBOMs ([RELEASES.md](RELEASES.md)); an upgrade and rollback guide for systemd, Docker, Helm and cluster mode, with migrations serialised across nodes ([UPGRADING.md](UPGRADING.md)).
 
-### In progress
+### Documentation
 
-* Precise documentation of default behaviour and optional modes (no absolute claims).
+* ~~Precise documentation of default behaviour and optional modes (no absolute claims).~~ **Done:** the README, usage guide, configuration example and security documents describe defaults and opt-in modes (exam mode, LTI, `live.durability: fast`) as such; the threat model's abuse cases are numbered without gaps.
 
 ## v1.0 — Platform
 
