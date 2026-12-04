@@ -163,6 +163,8 @@ type Slide struct {
 	Tolerance *float64 `json:"tolerance,omitempty" yaml:"tolerance,omitempty"`
 	// Video is an optional uploaded or embedded video (see media.go).
 	Video *Video `json:"video,omitempty" yaml:"video,omitempty"`
+	// Sound is an optional soundtrack and opening sound (see sound.go).
+	Sound *SlideSound `json:"sound,omitempty" yaml:"sound,omitempty"`
 
 	// QuizKind selects the quiz variant (see quizkinds.go); empty means
 	// the classic multiple choice quiz.
@@ -279,6 +281,9 @@ type Settings struct {
 	// Progress shows a progress meter on participant screens (see
 	// progress.go).
 	Progress *ProgressSettings `json:"progress,omitempty" yaml:"progress,omitempty"`
+	// Sound is the background track and the live event sounds (see
+	// sound.go); nil plays nothing.
+	Sound *SoundSettings `json:"sound,omitempty" yaml:"sound,omitempty"`
 }
 
 // MaxBreakdownMinGroup bounds Settings.BreakdownMinGroup.
@@ -480,6 +485,9 @@ func NormalizeSettings(s *Settings) error {
 	if err := normalizeDraw(s); err != nil {
 		return err
 	}
+	if err := normalizeSoundSettings(s); err != nil {
+		return err
+	}
 	if s.BreakdownMinGroup < 0 || s.BreakdownMinGroup > MaxBreakdownMinGroup {
 		return verr("settings.breakdown_min_group", "must be between 0 and %d", MaxBreakdownMinGroup)
 	}
@@ -642,6 +650,9 @@ func normalizeSlide(s *Slide, index int, lang string) error {
 		if err := NormalizeVideo(s.Video, f("video")); err != nil {
 			return err
 		}
+	}
+	if err := normalizeSlideSound(s, f); err != nil {
+		return err
 	}
 	if err := normalizeTimer(s, f); err != nil {
 		return err

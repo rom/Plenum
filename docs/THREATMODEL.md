@@ -315,6 +315,19 @@ The exercise types add these participant inputs, all on the existing authenticat
 
 Presenter-side, the `phase` control needs present rights (or a phone remote token) like `reveal`; note moderation is the audited `entry_status`. Images on positioning, best–worst and pairwise items and on matching pairs must carry alt text, which the server checks.
 
+### Sound and uploaded audio
+
+Audio adds a file type to the media upload path (B0, operators only), files served publicly by unguessable id, and sound played on participants' phones.
+
+| STRIDE | Threat | Mitigation |
+|---|---|---|
+| Spoofing | A file named `.mp3` that is really HTML, SVG or a script, served from Plenum's origin | The type is sniffed from the content (MP3/ADTS frame headers, MP4 `ftyp` and movie header, Ogg Opus/Vorbis first packet, RIFF WAVE `fmt`); file names and the declared `Content-Type` are ignored. Served with the sniffed `audio/*` type, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox` and `Cross-Origin-Resource-Policy: same-site` |
+| Tampering | Sound sources pointing elsewhere (tracking pixels, third-party audio, `javascript:` or `data:` URLs) | Only `/media/<id>` and `builtin:<name>` from a fixed list are accepted by the model and the web app; the CSP keeps `media-src 'self'`, so no third-party audio host is ever loaded (the video embed allow-list is not reused for audio) |
+| Repudiation | "I did not upload that" | `media.upload` is audited with kind `audio`, size, type and duration; rejected uploads are audited too |
+| Information disclosure | Phones learning the presenter-only parts of a presentation (screen-only tracks, the Q&A sound, transcripts of screen-only audio) | The participant projection only carries sounds whose target includes phones; the rest stays in the presenter frame |
+| Denial of service | Huge or very long files, decompression tricks, a flood of reaction sounds | Size (`media.audio.max_bytes`) and duration (`media.audio.max_seconds`) limits, header-only parsing without decoding, bounded box and frame walking; served from the shared bounded video cache with range requests; reaction sounds are throttled on the big screen; phones are silent until the participant opts in |
+| Elevation of privilege | A participant or viewer uploading audio, or muting other presenters' screens | Uploads need `media.upload` and CSRF; mute commands are presenter controls (`present` right or a phone-remote link) like every other live action |
+
 ## Abuse cases
 
 | # | Abuse case | Handling |
@@ -401,6 +414,12 @@ Presenter-side, the `phase` control needs present rights (or a phone remote toke
 | AB110 | Someone holding a phone remote link (or a stolen one) zooms the big screen to 50 % or 300 % to disrupt a session | The remote zoom route (`POST /api/v1/remote/projector`) is authorised like every remote command: a signed, expiring link, revoked with **Revoke** and blocked for disabled users, re-checked against the presenter's *present* right on each request; the token is accepted only in the header (not the query string), cross-origin requests are refused, the body is capped at 1 KiB and validated (50–300); every change is audited as `live.projector` with `"via": "remote"`. The presenter can reset the zoom from the console and each screen can override it locally. **Residual risk:** within the link's lifetime its holder can change the zoom, as they can change slides |
 | AB111 | A page or extension on the screen computer plants a huge or malformed local zoom in `localStorage` to break the big screen | Local zooms are read defensively (numbers only, clamped to 50–300, anything else ignored) and are dropped as soon as the presenter changes the zoom; the participant text size is clamped to 80–200. They are display preferences only and never sent to the server |
 | AB100 | A participant uses the progress meter to learn about slides the presenter keeps back (hidden slides, a surprise quiz round) | The participant frame carries only three numbers (`current`, `total`, `counted`) and only while the meter is on; hidden slides are excluded from both counts and nothing else about any other slide is sent. The settings are enum-validated (also when off) and only switched-on settings reach phones. **Residual risk:** with the meter on, participants learn how many visible questions (or slides) the deck has; presenters who mind leave it off |
+| AB90 | A presenter uploads an HTML or SVG page named `song.mp3` to get script running on Plenum's origin | The content is sniffed and must parse as MP3, AAC, M4A, Ogg Opus/Vorbis or WAV; anything else is `415`. Even a polyglot that passes is served as `audio/*` with `nosniff` and a sandboxing CSP, so a browser never renders it as a document |
+| AB91 | A presenter points a slide's sound at a third-party URL to track who is in the audience (IP addresses, timing) | Only uploaded files and built-in effects are accepted (model validation and the web app), and `media-src 'self'` blocks other hosts even if a stored value slipped through |
+| AB92 | Blasting loud or startling sound at participants' phones, or autoplaying on a quiet train | Phones never play sound until the participant taps **Turn on sound**; they can mute, change the volume or turn sound off at any time; the presenter can mute all phones. Sound is never the only signal |
+| AB93 | An upload of a huge or endless file (a crafted header claiming hours, a WAV with a lying chunk size) to exhaust storage or memory | `media.audio.max_bytes` bounds the body before parsing; durations are computed from validated headers and checked against `media.audio.max_seconds`; lying chunk sizes are clamped to the bytes actually sent or rejected |
+| AB94 | A flood of reactions turns the big screen into a noise machine | Reaction sounds are off by default, big-screen only, and throttled to one per 1.5 seconds; the presenter can mute the big screen |
+| AB95 | Reading the transcript or title of a screen-only track from a phone | Only phone-targeted sounds are sent to participants (tested) |
 
 ## Review cadence
 

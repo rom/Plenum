@@ -1,7 +1,7 @@
 <script lang="ts">
   import { ask } from '../state/ask.svelte';
   import { api } from '../lib/api';
-  import { iframeSnippet } from '../lib/embed';
+  import { iframeSnippet, withSound } from '../lib/embed';
   import type { EmbedLink } from '../lib/types';
   import { errorText, toast } from '../state/app.svelte';
   import { lang, t } from '../state/i18n.svelte';
@@ -14,6 +14,9 @@
 
   let link = $state<EmbedLink | null>(null);
   let busy = $state(false);
+  // Embeds are silent unless the link asks for sound (?sound=1).
+  let sound = $state(false);
+  const url = $derived(link ? withSound(link.url, sound) : '');
 
   $effect(() => {
     if (open && (!link || link.expires_at < Date.now() + 60_000) && !busy) create();
@@ -48,7 +51,7 @@
   }
 
   const until = $derived(link ? new Intl.DateTimeFormat(lang(), { dateStyle: 'medium' }).format(link.expires_at) : '');
-  const snippet = $derived(link ? iframeSnippet(link.url, title) : '');
+  const snippet = $derived(link ? iframeSnippet(url, title, sound) : '');
 </script>
 
 <Modal bind:open title={t('embed.open')}>
@@ -59,9 +62,10 @@
       <p>{t('embed.intro')}</p>
       <label for="embed-url">{t('embed.link')}</label>
       <div class="copyrow">
-        <input id="embed-url" readonly value={link.url} onfocus={(e) => (e.currentTarget as HTMLInputElement).select()} />
-        <button class="btn sm" onclick={() => copy(link!.url)}><Icon name="copy" size={16} />{t('common.copy')}</button>
+        <input id="embed-url" readonly value={url} onfocus={(e) => (e.currentTarget as HTMLInputElement).select()} />
+        <button class="btn sm" onclick={() => copy(url)}><Icon name="copy" size={16} />{t('common.copy')}</button>
       </div>
+      <label class="check"><input type="checkbox" bind:checked={sound} />{t('embed.sound')}</label>
       <label for="embed-participant">{t('embed.participantLink')}</label>
       <div class="copyrow">
         <input id="embed-participant" readonly value={link.participant_url} onfocus={(e) => (e.currentTarget as HTMLInputElement).select()} />

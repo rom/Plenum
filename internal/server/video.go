@@ -196,7 +196,11 @@ func (s *Server) serveStoredVideo(w http.ResponseWriter, r *http.Request, m *sto
 	serveVideo(w, r, v)
 }
 
-func isVideoMIME(m string) bool { return strings.HasPrefix(m, "video/") }
+// isVideoMIME reports whether a media file is streamed with range
+// support from the cache: videos and audio files (see audio.go).
+func isVideoMIME(m string) bool {
+	return strings.HasPrefix(m, "video/") || strings.HasPrefix(m, "audio/")
+}
 
 type cachedVideo struct {
 	id, mime string
