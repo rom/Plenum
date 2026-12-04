@@ -30,6 +30,7 @@ func puzzleDeck() *model.Presentation {
 			{ID: "wp", Type: model.WordSearch, Title: "Pool search", GridSize: 6, PoolFrom: "wc", Options: []model.Option{opt("w1", "hav")}},
 			{ID: "jg", Type: model.Jigsaw, Title: "Picture", Image: "/media/aaaaaaaaaaaaaaaa", ImageAlt: "A boat", JigsawSize: 3, Points: 1000},
 			{ID: "jr", Type: model.Jigsaw, Title: "Turned", Image: "/media/aaaaaaaaaaaaaaaa", ImageAlt: "A boat", JigsawSize: 3, Rotation: true, Points: 500, Timer: 100},
+			{ID: "sd", Type: model.Sudoku, Title: "Sudoku", SudokuSize: 4, SudokuGivens: "1234341221434000", Points: 100},
 		}}
 	if err := model.Normalize(p); err != nil {
 		panic(err)
@@ -451,4 +452,62 @@ func (s *Session) scoresLocked() map[string]int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.scores()
+}
+
+func TestPuzzles_Sudoku(t *testing.T) {
+	_, s, ck, _ := started(t, puzzleDeck())
+	pids := join(t, s, 2)
+	goTo(t, s, "sd")
+	pub := s.ParticipantSnapshot()
+	if pub.Slide.Sudoku == nil || pub.Slide.Sudoku.Puzzle != "1234341221434000" || pub.Slide.Sudoku.Solution != "" {
+		t.Fatalf("public sudoku %+v", pub.Slide.Sudoku)
+	}
+	if f := s.ScreenSnapshot(); f.Slide.Sudoku.Solution != "" || f.Slide.SudokuGivens != "" {
+		t.Fatalf("screen sudoku %+v", f.Slide.Sudoku)
+	}
+	start := []int{1, 2, 3, 4, 3, 4, 1, 2, 2, 1, 4, 3, 4, 0, 0, 0}
+	solved := []int{1, 2, 3, 4, 3, 4, 1, 2, 2, 1, 4, 3, 4, 3, 2, 1}
+	rc, err := s.Respond(pids[0], "sd", model.Answer{Cells: start})
+	if err != nil || rc.Answer.Solved != nil || rc.Answer.StartAt == 0 {
+		t.Fatalf("start %v %+v", err, rc.Answer)
+	}
+	// The receipt never says which digits are right.
+	rc, _ = s.Respond(pids[0], "sd", model.Answer{Cells: []int{1, 2, 3, 4, 3, 4, 1, 2, 2, 1, 4, 3, 4, 3, 1, 0}})
+	if rc.Answer.Solved != nil || rc.Answer.DoneAt != 0 {
+		t.Fatalf("progress receipt %+v", rc.Answer)
+	}
+	if m, _ := s.Mine(pids[0]); m.Answers["sd"].Solved != nil || len(m.Answers["sd"].Cells) != 16 {
+		t.Fatalf("mine %+v", m.Answers["sd"])
+	}
+	if pr := s.Snapshot().Results.Puzzle; len(pr.Parts) != 3 || pr.Parts[0].Count != 1 || pr.Parts[1].Count != 0 || pr.Sudoku.Puzzle != "1234341221434300" || pr.Sudoku.Solution != "" {
+		t.Fatalf("board %+v %+v", pr, pr.Sudoku)
+	}
+	// Too fast: three cells need 750 ms.
+	rc, _ = s.Respond(pids[0], "sd", model.Answer{Cells: solved})
+	if rc.Answer.DoneAt != 0 {
+		t.Fatal("instant solve counted")
+	}
+	ck.add(time.Second)
+	rc, _ = s.Respond(pids[0], "sd", model.Answer{Cells: solved})
+	if rc.Answer.DoneAt == 0 {
+		t.Fatal("solve not counted")
+	}
+	if sc := s.scoresLocked(); sc[pids[0]] != 100 {
+		t.Fatalf("scores %v", sc)
+	}
+	if _, err := s.Respond(pids[1], "sd", model.Answer{Cells: append([]int{2}, solved[1:]...)}); err == nil {
+		t.Fatal("changed given accepted")
+	}
+	if err := s.Control(Control{Action: "puzzle_reveal"}); err != nil {
+		t.Fatal(err)
+	}
+	if pub := s.ParticipantSnapshot(); pub.Slide.Sudoku.Solution != "1234341221434321" {
+		t.Fatalf("revealed %+v", pub.Slide.Sudoku)
+	}
+	if pr := s.Snapshot().Results.Puzzle; pr.Sudoku.Puzzle != "1234341221434321" {
+		t.Fatalf("revealed board %+v", pr.Sudoku)
+	}
+	if _, err := s.Respond(pids[1], "sd", model.Answer{Cells: solved}); !errors.Is(err, ErrLocked) {
+		t.Fatalf("after the reveal: %v", err)
+	}
 }

@@ -18,6 +18,7 @@ func puzzlePres(lang string) *model.Presentation {
 		{ID: "bg", Type: model.Bingo, Title: "Bingo", CardSize: 3, Options: []model.Option{o("a", "Synergy", ""), o("b", "Agile", ""), o("c", "Pivot", ""),
 			o("d", "Scale", ""), o("e", "Cloud", ""), o("f", "Lean", ""), o("g", "Disrupt", ""), o("h", "Growth", ""), o("i", "Impact", "")}},
 		{ID: "ws", Type: model.WordSearch, Title: "Find", GridSize: 6, Options: []model.Option{o("w1", "fika", ""), o("w2", "bulle", "")}},
+		{ID: "sd", Type: model.Sudoku, Title: "Digits", SudokuSize: 4, SudokuGivens: "1234341221434000"},
 		{ID: "jg", Type: model.Jigsaw, Title: "Boat", Image: "/media/aaaaaaaaaaaaaaaa", ImageAlt: "A red boat", JigsawSize: 3},
 	}}
 	if err := model.Normalize(p); err != nil {
@@ -40,6 +41,9 @@ func puzzleResults() map[string]*live.Results {
 		"jg": {Respondents: 2, Puzzle: &live.PuzzleResult{Players: 2, Completed: 1, Size: 3,
 			Parts:     []live.PuzzlePart{{ID: "0", Label: "0", Count: 2}, {ID: "1", Label: "1", Count: 1}, {ID: "2", Label: "2"}, {ID: "3", Label: "3"}, {ID: "4", Label: "4"}, {ID: "5", Label: "5"}, {ID: "6", Label: "6"}, {ID: "7", Label: "7"}, {ID: "8", Label: "8", Count: 1}},
 			Finishers: []live.Finisher{{Name: "Di", Ms: 42000}}}},
+		"sd": {Respondents: 2, Puzzle: &live.PuzzleResult{Players: 2, Completed: 1,
+			Parts:     []live.PuzzlePart{{ID: "13", Label: "4,2", Count: 2, Shown: true}, {ID: "14", Label: "4,3", Count: 1, Shown: true}, {ID: "15", Label: "4,4", Count: 1, Shown: true}},
+			Finishers: []live.Finisher{{Name: "Ed", Ms: 30000}}}},
 	}
 }
 
@@ -51,6 +55,8 @@ func TestBuild_Puzzles(t *testing.T) {
 		{SlideID: "ws", ParticipantID: "x", Answer: model.Answer{Solved: []string{"w2", "pool-2"}}},
 		{SlideID: "jg", ParticipantID: "x", Answer: model.Answer{Solved: []string{"0", "1"}, StartAt: 1000, DoneAt: 43000}},
 		{SlideID: "jg", ParticipantID: "y", Answer: model.Answer{Solved: []string{"0"}}},
+		{SlideID: "sd", ParticipantID: "x", Answer: model.Answer{Cells: []int{1, 2, 3, 4, 3, 4, 1, 2, 2, 1, 4, 3, 4, 3, 0, 0}}},
+		{SlideID: "sd", ParticipantID: "y", Answer: model.Answer{Cells: []int{1, 2, 3, 4, 3, 4, 1, 2, 2, 1, 4, 3, 4, 3, 2, 1}, StartAt: 1000, DoneAt: 31000}},
 	}}
 	sheets := Build(p, res, map[string]int{}, puzzleResults())
 	var b strings.Builder
@@ -60,7 +66,7 @@ func TestBuild_Puzzles(t *testing.T) {
 		}
 	}
 	all := b.String()
-	for _, want := range []string{"crossword|Capitals|Completed|1||50", "Norway|2||100", "Synergy (called)|1", "Norway: oslo ✓; Sweden: stokholm ✗", "Synergy; pool-1; BINGO", "bulle; pool-2", "word_search|Find|fika|2||100", "jigsaw|Boat|piece 1,1|2||100", "2/9 ✓ 0:42", "1/9 ✗"} {
+	for _, want := range []string{"crossword|Capitals|Completed|1||50", "Norway|2||100", "Synergy (called)|1", "Norway: oslo ✓; Sweden: stokholm ✗", "Synergy; pool-1; BINGO", "bulle; pool-2", "word_search|Find|fika|2||100", "jigsaw|Boat|piece 1,1|2||100", "2/9 ✓ 0:42", "1/9 ✗", "sudoku|Digits|cell 4,2|2||100", "14/16 ✗", "16/16 ✓ 0:30"} {
 		if !strings.Contains(all, want) {
 			t.Errorf("missing %q:\n%s", want, all)
 		}
@@ -94,7 +100,7 @@ func TestReport_Puzzles(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := md.String()
-	for _, want := range []string{"Crossword", "Solved by", "Stockholm", "Finished first", "Ada", "1:15", "Bingo winners", "Synergy ✓", "Marked by", "Letter grid", "Found by", "Cy", "1:01", "Picture", "A red boat", "Pieces placed correctly", "2 (100", "Di", "0:42"} {
+	for _, want := range []string{"Crossword", "Solved by", "Stockholm", "Finished first", "Ada", "1:15", "Bingo winners", "Synergy ✓", "Marked by", "Letter grid", "Found by", "Cy", "1:01", "Picture", "A red boat", "Pieces placed correctly", "2 (100", "Di", "0:42", "Solution", "Right digits", "Ed", "0:30"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("markdown missing %q\n%s", want, s)
 		}

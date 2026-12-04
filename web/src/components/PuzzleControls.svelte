@@ -4,7 +4,7 @@
   import Icon from './Icon.svelte';
 
   // Presenter controls of a puzzle slide: reveal the whole crossword, word
-  // search or jigsaw picture (and hide it again), or call bingo terms one
+  // search, jigsaw picture or sudoku (and hide it again), or call bingo terms one
   // at a time, chosen or at random, and take a call back.
   let { slide, result, act }: { slide: Slide; result?: PuzzleResult; act: (action: string, extra?: Record<string, unknown>) => unknown } = $props();
 
@@ -18,7 +18,7 @@
   }
 </script>
 
-{#if slide.type === 'crossword' || slide.type === 'word_search' || slide.type === 'jigsaw'}
+{#if slide.type === 'crossword' || slide.type === 'word_search' || slide.type === 'jigsaw' || slide.type === 'sudoku'}
   <button class="btn" class:on={!!result?.revealed} aria-pressed={!!result?.revealed} onclick={() => act('puzzle_reveal', { status: result?.revealed ? 'off' : 'on' })}>
     <Icon name={result?.revealed ? 'eye-off' : 'sparkles'} />{result?.revealed ? t('puzzle.hideSolution') : t('puzzle.reveal')}
   </button>

@@ -80,7 +80,7 @@ type CrossEntry struct {
 
 // IsPuzzle reports whether t is one of the puzzle types.
 func (t SlideType) IsPuzzle() bool {
-	return t == Crossword || t == Bingo || t == WordSearch || t == Jigsaw
+	return t == Crossword || t == Bingo || t == WordSearch || t == Jigsaw || t == Sudoku
 }
 
 // PuzzleLetters returns the grid letters of an answer or word: upper case,
@@ -163,6 +163,8 @@ func normalizePuzzle(s *Slide, f func(string) string, lang string) error {
 		return normalizeWordSearch(s, f, lang)
 	case Jigsaw:
 		return normalizeJigsaw(s, f)
+	case Sudoku:
+		return normalizeSudoku(s, f)
 	}
 	return nil
 }
@@ -270,6 +272,9 @@ func clearPuzzle(s *Slide) {
 	if s.Type != Jigsaw {
 		s.JigsawSize, s.Rotation = 0, false
 	}
+	if s.Type != Sudoku {
+		s.SudokuSize, s.Difficulty, s.SudokuSeed, s.SudokuGivens, s.Sudoku = 0, "", 0, "", nil
+	}
 	if !s.Type.IsPuzzle() || s.Type == Bingo {
 		s.SolveShare = 0
 	}
@@ -326,6 +331,8 @@ func normalizePuzzleAnswer(s *Slide, a Answer) (Answer, error) {
 		return normalizeWordSearchAnswer(s, a)
 	case Jigsaw:
 		return normalizeJigsawAnswer(s, a)
+	case Sudoku:
+		return normalizeSudokuAnswer(s, a)
 	}
 	return Answer{}, verr("slide", "this slide does not accept answers")
 }

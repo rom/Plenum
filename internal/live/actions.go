@@ -238,7 +238,7 @@ func (s *Session) respond(pid, slideID string, raw model.Answer, key string) (*R
 		d.responses[pid] = r
 		w.resp = r
 		if sl.Type.IsPuzzle() {
-			a := ans
+			a := phoneAnswer(sl, ans)
 			rc.Answer = &a
 		}
 	}
@@ -303,8 +303,9 @@ func (s *Session) Mine(pid string) (*MyAnswers, error) {
 				// the reveal.
 				a.Grade = nil
 			}
-			out.Answers[id] = a
-			if sl, _ := s.pres.SlideByID(id); sl != nil && sl.Type == model.Quiz && !hidden {
+			sl, _ := s.pres.SlideByID(id)
+			out.Answers[id] = phoneAnswer(sl, a)
+			if sl != nil && sl.Type == model.Quiz && !hidden {
 				if out.Quiz == nil {
 					out.Quiz = map[string]QuizOutcome{}
 				}

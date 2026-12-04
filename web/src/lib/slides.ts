@@ -3,11 +3,12 @@ import type { FieldKind, FormField, Option, QuizKind, Slide, SlideType } from '.
 import { chartProblems } from './datachart';
 import { mediaProblems } from './media';
 import { soundProblems } from './sound';
-import { bingoCells, isPuzzle, JIGSAW_SIZES, MAX_PUZZLE_POINTS, MAX_BINGO_TERMS, MAX_SEARCH_WORDS, MAX_WORD_GRID, MIN_WORD_GRID, MAX_CROSSWORD_LETTERS, MAX_CROSSWORD_WORDS, MIN_CROSSWORD_WORDS, puzzleLetters } from './puzzles';
+import { checkSudoku, newSudokuSeed, SUDOKU_SIZES } from './sudoku';
+import { bingoCells, JIGSAW_SIZES, MAX_PUZZLE_POINTS, MAX_BINGO_TERMS, MAX_SEARCH_WORDS, MAX_WORD_GRID, MIN_WORD_GRID, MAX_CROSSWORD_LETTERS, MAX_CROSSWORD_WORDS, MIN_CROSSWORD_WORDS, puzzleLetters } from './puzzles';
 
 export const slideTypes: SlideType[] = [
   'multiple_choice', 'image_choice', 'yes_no', 'word_cloud', 'open_text', 'fill_blanks', 'scale', 'nps', 'ranking', 'points', 'number', 'slider', 'matrix',
-  'categorize', 'pin', 'form', 'quadrant_notes', 'prediction', 'before_after', 'best_worst', 'pairwise', 'crossword', 'bingo', 'word_search', 'jigsaw', 'quiz', 'leaderboard',
+  'categorize', 'pin', 'form', 'quadrant_notes', 'prediction', 'before_after', 'best_worst', 'pairwise', 'crossword', 'bingo', 'word_search', 'jigsaw', 'sudoku', 'quiz', 'leaderboard',
   'qa', 'content',
 ];
 
@@ -49,6 +50,7 @@ export const typeIcon: Record<SlideType, string> = {
   bingo: 'bingo',
   word_search: 'wordsearch',
   jigsaw: 'jigsaw',
+  sudoku: 'sudoku',
   quiz: 'trophy',
   leaderboard: 'podium',
   qa: 'question',
@@ -61,7 +63,7 @@ export function isInteractive(t: SlideType | undefined): boolean {
     t === 'points' || t === 'number' || t === 'matrix' || t === 'pin' || t === 'form' || t === 'image_choice' || t === 'slider' ||
     t === 'yes_no' || t === 'nps' || t === 'fill_blanks' || t === 'categorize' || t === 'quadrant_notes' || t === 'prediction' ||
     t === 'before_after' || t === 'best_worst' || t === 'pairwise' || t === 'crossword' || t === 'bingo' || t === 'word_search' ||
-    t === 'jigsaw'
+    t === 'jigsaw' || t === 'sudoku'
   );
 }
 
@@ -296,6 +298,8 @@ export function newSlide(type: SlideType, t: (k: string) => string): Slide {
       };
     case 'jigsaw':
       return { ...base, title: t('editor.default.jigsaw'), jigsaw_size: 4, image: '', image_alt: '' };
+    case 'sudoku':
+      return { ...base, title: t('editor.default.sudoku'), sudoku_size: 9, difficulty: 'medium', sudoku_seed: newSudokuSeed() };
     case 'bingo':
       return {
         ...base, title: t('editor.default.bingo'), card_size: 3, bingo_mode: 'classic', bingo_win: 'line',
@@ -410,6 +414,13 @@ export function puzzleProblems(s: Slide): string[] {
     if (!s.image) p.push('editor.problem.jigsawImage');
     else if (!(s.image_alt ?? '').trim()) p.push('editor.problem.imageAlt');
     if (!JIGSAW_SIZES.includes(s.jigsaw_size ?? 4)) p.push('editor.problem.jigsawSize');
+  }
+  if (s.type === 'sudoku') {
+    const n = s.sudoku_size ?? 9;
+    if (!SUDOKU_SIZES.includes(n)) p.push('editor.problem.sudokuSize');
+    else if ((s.sudoku_givens ?? '').trim()) {
+      if (checkSudoku(n, s.sudoku_givens!).problem) p.push('editor.problem.sudokuGivens');
+    } else if (!['easy', 'medium', 'hard', '', undefined].includes(s.difficulty)) p.push('editor.problem.sudokuLevel');
   }
   if (s.type === 'crossword') {
     if (opts.length < MIN_CROSSWORD_WORDS || opts.length > MAX_CROSSWORD_WORDS) p.push('editor.problem.clues');
