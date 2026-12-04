@@ -1,0 +1,278 @@
+# Quiz: geography, with an emphasis on the Nordic countries.
+category: quiz-geography
+topic: {en: Geography, sv: Geografi, nb: Geografi, da: Geografi, fi: Maantieto}
+set: {en: Geography quiz, sv: Geografiquiz, nb: Geografiquiz, da: Geografiquiz, fi: Maantietovisa}
+tags: [quiz, geography]
+questions:
+  - id: geo-nordic-capitals
+    difficulty: 1
+    slide: {type: quiz, quiz_kind: match, partial_credit: true}
+    en:
+      title: "Match each Nordic country with its capital"
+      options: [Iceland, Finland, Denmark, Norway, Sweden]
+      matches: [Reykjavík, Helsinki, Copenhagen, Oslo, Stockholm]
+    sv:
+      title: "Para ihop varje nordiskt land med dess huvudstad"
+      options: [Island, Finland, Danmark, Norge, Sverige]
+      matches: [Reykjavik, Helsingfors, Köpenhamn, Oslo, Stockholm]
+    nb:
+      title: "Koble hvert nordiske land med hovedstaden"
+      options: [Island, Finland, Danmark, Norge, Sverige]
+      matches: [Reykjavík, Helsingfors, København, Oslo, Stockholm]
+    da:
+      title: "Forbind hvert nordisk land med dets hovedstad"
+      options: [Island, Finland, Danmark, Norge, Sverige]
+      matches: [Reykjavik, Helsinki, København, Oslo, Stockholm]
+    fi:
+      title: "Yhdistä kukin Pohjoismaa ja sen pääkaupunki"
+      options: [Islanti, Suomi, Tanska, Norja, Ruotsi]
+      matches: [Reykjavík, Helsinki, Kööpenhamina, Oslo, Tukholma]
+
+  - id: geo-largest-lake-eu
+    difficulty: 3
+    slide: {type: quiz, correct: [a], shuffle: true}
+    en:
+      title: "Which is the largest lake in the European Union?"
+      options: [Vänern, Saimaa, Lake Balaton, Lake Garda]
+      explanation: "Sweden's Vänern covers about 5,650 km². Finland's Saimaa comes second."
+    sv:
+      title: "Vilken är den största sjön i EU?"
+      options: [Vänern, Saimen, Balaton, Gardasjön]
+      explanation: "Vänern är omkring 5 650 km² stor. Saimen i Finland kommer på andra plats."
+    nb:
+      title: "Hvilken er den største innsjøen i EU?"
+      options: [Vänern, Saimaa, Balaton, Gardasjøen]
+      explanation: "Vänern i Sverige er rundt 5650 km² stor. Saimaa i Finland kommer på andreplass."
+    da:
+      title: "Hvilken er den største sø i EU?"
+      options: [Vänern, Saimaa, Balaton, Gardasøen]
+      explanation: "Vänern i Sverige er omkring 5.650 km² stor. Saimaa i Finland kommer ind på andenpladsen."
+    fi:
+      title: "Mikä on Euroopan unionin suurin järvi?"
+      options: [Vänern, Saimaa, Balaton, Gardajärvi]
+      explanation: "Ruotsin Vänern on pinta-alaltaan noin 5 650 km². Saimaa on toisena."
+
+  - id: geo-oresund-bridge
+    difficulty: 1
+    slide: {type: quiz, correct: [a], shuffle: true}
+    en:
+      title: "Which two cities does the Øresund Bridge connect?"
+      options: [Copenhagen and Malmö, Oslo and Gothenburg, Helsinki and Tallinn, Stockholm and Turku]
+      explanation: "The link of bridge, artificial island and tunnel across the Øresund strait opened in 2000."
+    sv:
+      title: "Vilka två städer förbinder Öresundsbron?"
+      options: [Köpenhamn och Malmö, Oslo och Göteborg, Helsingfors och Tallinn, Stockholm och Åbo]
+      explanation: "Förbindelsen med bro, konstgjord ö och tunnel över Öresund öppnade år 2000."
+    nb:
+      title: "Hvilke to byer forbinder Øresundsbroen?"
+      options: [København og Malmö, Oslo og Göteborg, Helsingfors og Tallinn, Stockholm og Åbo]
+      explanation: "Forbindelsen med bro, kunstig øy og tunnel over Øresund åpnet i 2000."
+    da:
+      title: "Hvilke to byer forbinder Øresundsbroen?"
+      options: [København og Malmø, Oslo og Göteborg, Helsinki og Tallinn, Stockholm og Åbo]
+      explanation: "Forbindelsen med bro, kunstig ø og tunnel over Øresund åbnede i 2000."
+    fi:
+      title: "Mitkä kaksi kaupunkia Juutinrauman silta yhdistää?"
+      options: [Kööpenhaminan ja Malmön, Oslon ja Göteborgin, Helsingin ja Tallinnan, Tukholman ja Turun]
+      explanation: "Juutinrauman yli kulkeva silta-, tekosaari- ja tunneliyhteys avattiin vuonna 2000."
+
+  - id: geo-finland-lakes
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: true_false, correct: ["true"]}
+    en:
+      title: "Finland has more than 100,000 lakes."
+      explanation: "True. Counting lakes larger than 500 m², Finland has about 188,000."
+    sv:
+      title: "Finland har fler än 100 000 sjöar."
+      explanation: "Sant. Räknar man sjöar som är större än 500 m² har Finland omkring 188 000."
+    nb:
+      title: "Finland har mer enn 100 000 innsjøer."
+      explanation: "Sant. Regner man med innsjøer som er større enn 500 m², har Finland rundt 188 000."
+    da:
+      title: "Finland har mere end 100.000 søer."
+      explanation: "Sandt. Tæller man søer på over 500 m², har Finland omkring 188.000."
+    fi:
+      title: "Suomessa on yli 100 000 järveä."
+      explanation: "Tosi. Kun lasketaan yli 500 m²:n järvet, Suomessa on noin 188 000 järveä."
+
+  - id: geo-aland
+    difficulty: 2
+    slide: {type: quiz, correct: [b], shuffle: true}
+    en:
+      title: "The Åland Islands are an autonomous region of which country?"
+      options: [Sweden, Finland, Denmark, Estonia]
+      explanation: "Åland belongs to Finland, but its official language is Swedish."
+    sv:
+      title: "Åland är ett självstyrt landskap i vilket land?"
+      options: [Sverige, Finland, Danmark, Estland]
+      explanation: "Åland hör till Finland, men det officiella språket är svenska."
+    nb:
+      title: "Åland er en selvstyrt region i hvilket land?"
+      options: [Sverige, Finland, Danmark, Estland]
+      explanation: "Åland hører til Finland, men det offisielle språket er svensk."
+    da:
+      title: "Åland er en selvstyrende region i hvilket land?"
+      options: [Sverige, Finland, Danmark, Estland]
+      explanation: "Åland hører under Finland, men det officielle sprog er svensk."
+    fi:
+      title: "Ahvenanmaa on minkä maan itsehallinnollinen maakunta?"
+      options: [Ruotsin, Suomen, Tanskan, Viron]
+      explanation: "Ahvenanmaa kuuluu Suomeen, mutta sen virallinen kieli on ruotsi."
+
+  - id: geo-kebnekaise
+    difficulty: 3
+    slide: {type: quiz, quiz_kind: type_answer, accepted: [Kebnekaise], fuzzy: true}
+    en:
+      title: "What is the highest mountain in Sweden?"
+      explanation: "Kebnekaise, in Lapland in the far north of Sweden."
+    sv:
+      title: "Vilket är Sveriges högsta berg?"
+      explanation: "Kebnekaise, i Lappland längst upp i norra Sverige."
+    nb:
+      title: "Hva er Sveriges høyeste fjell?"
+      explanation: "Kebnekaise, i Lappland helt nord i Sverige."
+    da:
+      title: "Hvad er Sveriges højeste bjerg?"
+      explanation: "Kebnekaise, i Lapland i det nordligste Sverige."
+    fi:
+      title: "Mikä on Ruotsin korkein vuori?"
+      explanation: "Kebnekaise, joka sijaitsee Lapissa Pohjois-Ruotsissa."
+
+  - id: geo-galdhopiggen
+    difficulty: 2
+    slide: {type: quiz, correct: [a], shuffle: true}
+    en:
+      title: "What is the highest mountain in Norway?"
+      options: [Galdhøpiggen, Glittertind, Snøhetta, Store Skagastølstind]
+      explanation: "Galdhøpiggen in Jotunheimen rises 2,469 metres above sea level."
+    sv:
+      title: "Vilket är Norges högsta berg?"
+      options: [Galdhøpiggen, Glittertind, Snøhetta, Store Skagastølstind]
+      explanation: "Galdhøpiggen i Jotunheimen når 2 469 meter över havet."
+    nb:
+      title: "Hva er Norges høyeste fjell?"
+      options: [Galdhøpiggen, Glittertind, Snøhetta, Store Skagastølstind]
+      explanation: "Galdhøpiggen i Jotunheimen er 2469 meter over havet."
+    da:
+      title: "Hvad er Norges højeste bjerg?"
+      options: [Galdhøpiggen, Glittertind, Snøhetta, Store Skagastølstind]
+      explanation: "Galdhøpiggen i Jotunheimen rejser sig 2.469 meter over havet."
+    fi:
+      title: "Mikä on Norjan korkein vuori?"
+      options: [Galdhøpiggen, Glittertind, Snøhetta, Store Skagastølstind]
+      explanation: "Jotunheimenissa sijaitseva Galdhøpiggen kohoaa 2 469 metriä merenpinnan yläpuolelle."
+
+  - id: geo-midnight-sun
+    difficulty: 1
+    slide: {type: quiz, correct: [c]}
+    en:
+      title: "North of which line can you see the midnight sun?"
+      options: [The equator, The Tropic of Cancer, The Arctic Circle, The prime meridian]
+      explanation: "North of the Arctic Circle the sun does not set around midsummer."
+    sv:
+      title: "Norr om vilken linje kan man se midnattssolen?"
+      options: [Ekvatorn, Kräftans vändkrets, Norra polcirkeln, Nollmeridianen]
+      explanation: "Norr om polcirkeln går solen inte ner runt midsommar."
+    nb:
+      title: "Nord for hvilken linje kan man se midnattssola?"
+      options: [Ekvator, Krepsens vendesirkel, Den nordlige polarsirkelen, Nullmeridianen]
+      explanation: "Nord for polarsirkelen går ikke sola ned rundt sankthans."
+    da:
+      title: "Nord for hvilken linje kan man se midnatssolen?"
+      options: [Ækvator, Krebsens vendekreds, Den nordlige polarcirkel, Nulmeridianen]
+      explanation: "Nord for polarcirklen går solen ikke ned omkring midsommer."
+    fi:
+      title: "Minkä linjan pohjoispuolella voi nähdä keskiyön auringon?"
+      options: [Päiväntasaajan, Kravun kääntöpiirin, Pohjoisen napapiirin, Nollameridiaanin]
+      explanation: "Napapiirin pohjoispuolella aurinko ei laske juhannuksen aikaan."
+
+  - id: geo-greenland-capital
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: type_answer, accepted: [Nuuk, Godthåb, Godthaab], fuzzy: true}
+    en:
+      title: "What is the capital of Greenland?"
+      explanation: "Nuuk, which was called Godthåb in Danish until 1979."
+    sv:
+      title: "Vad heter Grönlands huvudstad?"
+      explanation: "Nuuk, som på danska hette Godthåb fram till 1979."
+    nb:
+      title: "Hva heter hovedstaden på Grønland?"
+      explanation: "Nuuk, som het Godthåb på dansk fram til 1979."
+    da:
+      title: "Hvad hedder Grønlands hovedstad?"
+      explanation: "Nuuk, som hed Godthåb på dansk indtil 1979."
+    fi:
+      title: "Mikä on Grönlannin pääkaupunki?"
+      explanation: "Nuuk, jonka tanskankielinen nimi oli vuoteen 1979 asti Godthåb."
+
+  - id: geo-largest-ocean
+    difficulty: 1
+    slide: {type: quiz, correct: [c], shuffle: true}
+    en:
+      title: "Which is the largest ocean on Earth?"
+      options: [The Atlantic, The Indian Ocean, The Pacific, The Arctic Ocean]
+      explanation: "The Pacific covers about a third of the Earth's surface."
+    sv:
+      title: "Vilket är jordens största hav?"
+      options: [Atlanten, Indiska oceanen, Stilla havet, Norra ishavet]
+      explanation: "Stilla havet täcker ungefär en tredjedel av jordens yta."
+    nb:
+      title: "Hva er jordas største hav?"
+      options: [Atlanterhavet, Det indiske hav, Stillehavet, Polhavet]
+      explanation: "Stillehavet dekker omtrent en tredjedel av jordoverflaten."
+    da:
+      title: "Hvad er Jordens største ocean?"
+      options: [Atlanterhavet, Det Indiske Ocean, Stillehavet, Ishavet]
+      explanation: "Stillehavet dækker omkring en tredjedel af Jordens overflade."
+    fi:
+      title: "Mikä on maapallon suurin valtameri?"
+      options: [Atlantti, Intian valtameri, Tyynimeri, Pohjoinen jäämeri]
+      explanation: "Tyynimeri peittää noin kolmanneksen maapallon pinnasta."
+
+  - id: geo-canberra
+    difficulty: 2
+    slide: {type: quiz, correct: [c], shuffle: true}
+    en:
+      title: "What is the capital of Australia?"
+      options: [Sydney, Melbourne, Canberra, Perth]
+      explanation: "Canberra was built as the capital, a compromise between Sydney and Melbourne."
+    sv:
+      title: "Vad heter Australiens huvudstad?"
+      options: [Sydney, Melbourne, Canberra, Perth]
+      explanation: "Canberra byggdes som huvudstad, en kompromiss mellan Sydney och Melbourne."
+    nb:
+      title: "Hva er hovedstaden i Australia?"
+      options: [Sydney, Melbourne, Canberra, Perth]
+      explanation: "Canberra ble bygget som hovedstad, et kompromiss mellom Sydney og Melbourne."
+    da:
+      title: "Hvad er Australiens hovedstad?"
+      options: [Sydney, Melbourne, Canberra, Perth]
+      explanation: "Canberra blev bygget som hovedstad, et kompromis mellem Sydney og Melbourne."
+    fi:
+      title: "Mikä on Australian pääkaupunki?"
+      options: [Sydney, Melbourne, Canberra, Perth]
+      explanation: "Canberra rakennettiin pääkaupungiksi kompromissina Sydneyn ja Melbournen välillä."
+
+  - id: geo-sapmi
+    difficulty: 3
+    slide: {type: quiz, correct: [a], shuffle: true}
+    en:
+      title: "Sápmi, the homeland of the Sámi, stretches across Norway, Sweden, Finland and which other country?"
+      options: [Russia, Estonia, Iceland, Denmark]
+      explanation: "Sápmi reaches the Kola Peninsula in Russia."
+    sv:
+      title: "Sápmi, samernas land, sträcker sig över Norge, Sverige, Finland och vilket mer land?"
+      options: [Ryssland, Estland, Island, Danmark]
+      explanation: "Sápmi når ända till Kolahalvön i Ryssland."
+    nb:
+      title: "Sápmi, samenes land, strekker seg over Norge, Sverige, Finland og hvilket annet land?"
+      options: [Russland, Estland, Island, Danmark]
+      explanation: "Sápmi strekker seg helt til Kolahalvøya i Russland."
+    da:
+      title: "Sápmi, samernes land, strækker sig over Norge, Sverige, Finland og hvilket andet land?"
+      options: [Rusland, Estland, Island, Danmark]
+      explanation: "Sápmi rækker helt til Kolahalvøen i Rusland."
+    fi:
+      title: "Saamelaisten kotiseutu Saamenmaa ulottuu Norjaan, Ruotsiin ja Suomeen sekä mihin muuhun maahan?"
+      options: [Venäjälle, Viroon, Islantiin, Tanskaan]
+      explanation: "Saamenmaa ulottuu Venäjällä Kuolan niemimaalle asti."
