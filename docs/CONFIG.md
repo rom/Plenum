@@ -21,6 +21,10 @@ plenum config print -config /etc/plenum/plenum.yaml
 
 Sample files for common setups live in the [`config/`](../config) directory.
 
+Administrators can change most keys in the admin interface as well
+(**Admin → Settings**); see [Settings in the admin interface](#settings-in-the-admin-interface-admin_settings).
+The effective configuration is `defaults ← file ← admin settings`.
+
 ## General rules
 
 * **Unknown keys are rejected.** A typo such as `listn:` stops the server at startup with an error that names the key.
@@ -260,13 +264,14 @@ Exam mode (`participant_access: sso`) and presentations with **Confirm answers o
 
 | Key | Type | Default | Validation / notes |
 |---|---|---|---|
-| `enabled` | bool | `true` | `false` turns rehearsals and demos off on this server (`403 rehearsal_disabled`). Administrators can separately turn off only **demo** runs for the organisation in the admin UI (stored in the database, no restart). |
+| `enabled` | bool | `true` | `false` turns rehearsals and demos off on this server (`403 rehearsal_disabled`). |
 | `max_synthetic_per_server` | int | `2000` | ≥ `max_synthetic_per_run`, ≤ 100000. Simulated participants of all runs on **one node** together. A start that would exceed it gets `503 rehearsal_busy`. In a cluster every node has its own cap, so the cluster-wide maximum is this times the number of nodes. |
 | `max_synthetic_per_run` | int | `500` | 1–10000. The largest audience one run may ask for (the dialog offers 5 up to this). |
 | `max_runs` | int | `20` | 1–1000. Concurrent runs on one node. |
 | `max_duration` | duration | `4h` | 5 min – 24 h. A run ends by itself after this long (audited as `rehearsal.end`, reason `expired`). |
 | `real_joiners` | int | `50` | 0–10000. Real phones that may join one run in addition to the simulated audience; `0` keeps every run closed to real phones. |
 | `starts_per_hour` | int | `30` | ≥ 0. Runs one user may start per hour (`429 rate_limited`); `0` means no limit. Applies even when `rate_limit.enabled` is false; uses the shared rate limiter when `rate_limit.shared` is configured. |
+| `demo_enabled` | bool | `true` | `false` turns off only **demo** runs (a simulated audience shown to others); private rehearsals stay available. Until v0.8 this was a database toggle; migration 20 carries an existing "off" over as an admin setting. |
 
 ```yaml
 rehearsal:
@@ -277,6 +282,7 @@ rehearsal:
   max_duration: 4h
   real_joiners: 50
   starts_per_hour: 30
+  demo_enabled: true
 ```
 
 ## `scheduler`
@@ -493,6 +499,7 @@ E-mails are plain text with a simple HTML alternative, in the user's language (E
 | Key | Type | Default | Validation / notes |
 |---|---|---|---|
 | `starter_content` | bool | `true` | The first time the server starts with an empty [content catalogue](USAGE.md#content-catalogue) and an administrator account, it adds the questions and quiz sets of the built-in example presentations as approved organisation items tagged `starter` (owned by the first administrator, audited as `catalogue.starter`). It runs once, on one node only: deleted starter items do not come back, and a catalogue that already has items is left alone. Administrators can add the starter content later from the empty catalogue page (`POST /api/v1/catalogue/starter`, which skips items already there). `false` never adds it automatically. |
+| `approved_only` | bool | `false` | Presenters may only add **approved organisation items** from the catalogue (not their own drafts or unreviewed shares). Until v0.8 this was a database toggle; migration 20 carries an existing "on" over as an admin setting. |
 
 ## `ai`
 
@@ -688,6 +695,69 @@ scim:
     Plenum Admins: admin
     Plenum Analysts: analyst
 ```
+
+## Settings in the admin interface (`admin_settings`)
+
+System administrators (the global `admin` role; never unit administrators)
+can change the configuration in **Admin → Settings**. Their changes are
+stored in the database (`config_overlay`, migration 20) and laid over the
+file:
+
+```
+built-in defaults ← configuration file ← admin settings
+```
+
+The result is validated as a whole by the same rules as the file; a
+change that makes it invalid is refused with an error per key and nothing
+is saved.
+
+* **Applies at once** on every node for most keys: the node that saved the
+  change rebuilds the affected components (rate limiters, moderation word
+  lists, SSO clients, mail sender, CSP, …) and other nodes notice the new
+  version within about two seconds. Keys marked *Restart* in the editor
+  (listen timeouts, live engine sizes, cluster, logging, …) are saved and
+  shown as pending until the next restart.
+* **Read-only keys.** Some keys can only be set in the file, each with a
+  reason shown in the editor: needed to start (`database.*`,
+  `server.listen`, `server.public_url`, `auth.secret_key`,
+  `auth.bootstrap_admin.*`), names a file (every `*_file` and TLS key),
+  differs per node (`cluster.node_id`, `cluster.advertise_url`), the
+  sandbox (`hardening.*`) and this section itself.
+* **Secrets** (passwords, client secrets, tokens, API keys) are
+  write-only: the API and the editor only say whether one is set. They are
+  stored sealed (AES-256-GCM with a key derived from the server secret)
+  and shown as `(set)` / `(not set)` in the audit log. A secret whose file
+  key (`*_file`) is set in the file cannot be changed in the editor.
+* **Concurrency.** Every save sends the version it was based on; a save
+  based on an older version is refused (`409 stale`).
+* **Lock-out protection.** A change that would leave no active
+  administrator able to sign in (turning off password sign-in without an
+  administrator linked to a working SSO, or switching that SSO off) is
+  refused, as is `auth.cookie_secure: true` when you are not on HTTPS.
+
+| Key | Type | Default | Validation / notes |
+|---|---|---|---|
+| `enabled` | bool | `true` | `false` shows the settings read-only and ignores any stored admin settings (the file alone applies). |
+| `locked` | list | `[]` | Keys or whole sections only the file may set, e.g. `[auth, rbac, cluster, mail.host]`. Stored values for them are ignored. Unknown names are a configuration error. |
+
+```yaml
+admin_settings:
+  enabled: true
+  locked: [auth, cluster]
+```
+
+If a change locks you out or keeps the server from working, drop it from
+the command line; running servers pick the reset up within seconds:
+
+```bash
+plenum settings list  -config /etc/plenum/plenum.yaml          # what was changed in the admin interface
+plenum settings reset -config /etc/plenum/plenum.yaml auth.oidc # one key or section
+plenum settings reset -config /etc/plenum/plenum.yaml           # everything
+```
+
+A stored set that is not valid with the file (for example after the file
+changed) does not stop the server: it starts with the file's values and
+logs an error until the set is fixed.
 
 ## Complete production example
 

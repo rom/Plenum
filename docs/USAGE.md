@@ -415,7 +415,7 @@ The console works as usual — next and previous, results, lock, reveal, timers,
 
 Nothing from a rehearsal or demo reaches results, exports (CSV, Excel, PDF, PowerPoint), analytics, insights, breakdowns, catalogue statistics, the usage dashboard, data-subject exports, webhooks, e-mails or LMS grade passback, and it does not count against quotas. The audit log records that the run started and ended (who, which presentation, mode, size and duration) — but nothing the audience did. A rehearsal can run at the same time as the real session of the same presentation.
 
-Who can use it: anyone who may present the presentation (owners, editors and people it is shared with as presenter). Viewers and Q&A moderators cannot. Only the person who started a run can see or drive it. An administrator can turn **demo** runs off for the organisation under **Admin → Usage → Rehearsal and demo mode**; rehearsals stay available. The server operator can turn the feature off entirely and set its limits in the [configuration](CONFIG.md#rehearsal).
+Who can use it: anyone who may present the presentation (owners, editors and people it is shared with as presenter). Viewers and Q&A moderators cannot. Only the person who started a run can see or drive it. An administrator can turn **demo** runs off for the organisation under **Admin → Settings → Rehearsal and demo** (`rehearsal.demo_enabled`); rehearsals stay available. The server operator can turn the feature off entirely and set its limits in the [configuration](CONFIG.md#rehearsal).
 
 ---
 
@@ -1547,6 +1547,40 @@ Administrators can also publish, feature and unpublish organisation templates. P
 
 *The audit log with live control and moderation actions.*
 
+### Server settings
+
+**Admin → Settings** (global administrators only; unit admins do not see
+it) shows the whole server configuration, grouped in sections (sign-in,
+moderation, privacy, branding, media, e-mail, sharing, catalogue, AI,
+integrations, roles and permissions, SCIM, compliance, cluster, …), with
+a search box.
+
+* Every setting shows its **default** and the value of the
+  **configuration file**; a setting changed here is marked **Changed
+  here** and can be **reset to the file value**.
+* Change as many settings as you like, then **Save changes**. Changes to
+  sign-in, permissions, privacy, SCIM or the cluster ask for confirmation
+  first. If the server refuses the change, the reason appears next to
+  each setting concerned and nothing is saved.
+* Most changes apply at once on every server. Settings marked
+  **Restart** are saved and listed in a banner until the server restarts.
+* Settings with a lock show why only the configuration file can change
+  them (database, listen address, TLS, the sandbox, file paths, or keys
+  the operator locked with `admin_settings.locked`).
+* **Secrets** (passwords, client secrets, tokens, API keys) can be
+  replaced or removed but are never shown again.
+* **Export as YAML** downloads the changes made here as a configuration
+  file fragment (secrets are listed by name only) — to move them into the
+  file, or to review them.
+* A change that would leave no administrator able to sign in is refused.
+  If you lock yourself out anyway, the server operator runs
+  `plenum settings reset` ([command line](#command-line-reference)).
+
+The approved-only catalogue switch on the catalogue page and the demo
+switch are ordinary settings too (`catalogue.approved_only`,
+`rehearsal.demo_enabled`). See [CONFIG.md](CONFIG.md#settings-in-the-admin-interface-admin_settings)
+for what can and cannot be changed here.
+
 ### SAML single sign-on
 
 Plenum can act as a SAML 2.0 service provider ([CONFIG.md](CONFIG.md#authsaml)). Users click the SAML button on the login page and are sent to the IdP; IdP-initiated login from an app portal tile is not supported (configure the tile to open `<public_url>/api/v1/auth/saml/start`). Every IdP needs these values:
@@ -1720,6 +1754,8 @@ plenum audit verify FILE [-pubkey KEY] verify a signed audit export (hash chain 
 plenum audit keygen -out FILE          create an Ed25519 audit signing key (FILE.pub holds the public key)
 plenum config check [LISTEN FLAGS]     validate the configuration and exit
 plenum config print [LISTEN FLAGS]     print the effective configuration (secrets redacted)
+plenum settings list                   list the settings changed in Admin → Settings
+plenum settings reset [KEY...]         drop changes made in Admin → Settings (all, or the keys or sections named)
 plenum healthcheck [-url URL] [-address HOST] [-port N]
                                        exit 0 if /healthz answers (for container health checks)
 plenum version [-json]                 version, source commit, build date and Go toolchain
@@ -1730,6 +1766,7 @@ plenum version [-json]                 version, source commit, build date and Go
 * **`audit verify`:** prints the number of entries, the sequence range and whether the signature is valid, or the first broken link (exit status 1). Without `-pubkey`, the key in the manifest is used and the output says the key is not pinned. It also accepts a bare `audit.jsonl` (chain only). `audit keygen` refuses to overwrite an existing file.
 * **`version`:** the first line is `plenum <version>`; then the source commit (with `(modified)` for a build from a dirty tree), the build date (the commit time) and the Go version and platform. Compare the commit with the release tag after an upgrade; see [RELEASES.md](RELEASES.md#verify-a-download) and [UPGRADING.md](UPGRADING.md).
 * **`migrate`:** applies pending migrations and prints the schema version. A binary refuses to run against a schema newer than it knows (after a downgrade); see [UPGRADING.md](UPGRADING.md#database-migrations).
+* **`settings reset`:** the escape hatch when a change in **Admin → Settings** locked administrators out or keeps the server from working. Without keys it drops every change; with keys (`auth.oidc`, `mail.host`) only those. Running servers apply it within a few seconds (restart-only keys at their next restart); it is audited as `settings.update`. `settings list` shows what was changed (secrets as `(secret)`).
 * **`healthcheck`:** the `-url` default is `http://127.0.0.1:8080/healthz`. `-address` and `-port` replace the host and port in that URL, e.g. `plenum healthcheck -port 9000`.
 
 ### Listen address and port

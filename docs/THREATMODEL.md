@@ -340,6 +340,17 @@ Audio adds a file type to the media upload path (B0, operators only), files serv
 | T/D: set-up "Test" used to make the server call arbitrary hosts | Only two fixed targets (the server's own `public_url` and Google's token endpoint), 5 s timeout, admin only, CSRF, audited | – |
 | I: the status probe reveals which sessions run | Public answer is limited to on/off flags and `live`/`not_live`/`unknown` for a code; code lookups share the join rate limit and the wrong-code budget, so it is no better than `/join` for sweeping codes | Anyone with a join code can see whether its presentation is running (as on the join page) |
 
+### Server settings in the admin interface (v0.8)
+
+| Threat | Mitigation | Residual risk |
+|---|---|---|
+| E: a unit administrator or a role given extra permissions changes server-wide settings | `system.settings` is held by the global `admin` role only and is not grantable (`rbac.grants` refuses it, tested); unit admins are refused (tested) | – |
+| E/I: a stolen admin session points the server at another database, reads files or loosens the sandbox | Database, listen address, TLS, secrets keys, bootstrap account, node identity, every file path and `hardening.*` are read-only from the API; `*_file` values cannot be set or named through the API, and values stored in the database may only name files the configuration file names | An administrator can still change sign-in, mail, AI providers and integrations; lock those sections with `admin_settings.locked` where the file must be authoritative |
+| I: secrets leak through the API, export, logs or audit | Write-only, sealed with AES-256-GCM (key derived from `auth.secret_key`, key name as associated data), shown as set/not set, `(set)` in audit entries, comments in the export (tested on every path) | A database dump plus the server secret reveals them, as for the LTI keys |
+| D: a change locks every administrator out | Refused when no active administrator could sign in afterwards, or when secure cookies are turned on over HTTP; `plenum settings reset` restores the file values | An administrator whose SSO account is linked but broken at the IdP can still be locked out after turning password sign-in off |
+| T: two administrators overwrite each other | Optimistic concurrency on a single version row (`409 stale`) | – |
+| D: a stored set breaks the server or one node | The merged configuration must validate before it is stored; a node whose file makes it invalid keeps its running configuration and logs once; a restart with an invalid set starts with the file alone | – |
+
 ## Abuse cases
 
 | # | Abuse case | Handling |
@@ -433,6 +444,19 @@ Audio adds a file type to the media upload path (B0, operators only), files serv
 | AB87 | Someone leaves many imports half-finished to fill the database with states | At most 20 pending states per user (`429`), 10-minute expiry, purged with the other expired rows; deleting a user deletes their states |
 | AB88 | A compromised operator account with `system.overview` uses the set-up tests to probe the network | The tests have fixed targets (own `public_url`, Google's token endpoint), a 5 s timeout and are audited as `integrations.check_test` |
 | AB89 | A script uses the public status probe to sweep join codes or to watch when sessions start | Code lookups count against the per-IP join limit and the wrong-code budget (AB5), returning `429` once spent; without a code the probe returns only configuration flags |
+
+### Abuse cases: server settings (v0.8)
+
+| # | Abuse case | Handling |
+|---|---|---|
+| AB93 | A unit administrator, or a presenter given `catalogue.review`, opens Admin → Settings or calls the settings API | `system.settings` is admin-only and cannot be granted; the tab is not shown and every endpoint answers `403` (tested for presenters, analysts and unit admins) |
+| AB94 | A page on another site makes a signed-in administrator's browser save settings | CSRF token and same-origin check on every write (tested); the session cookie is `SameSite=Strict` |
+| AB95 | An administrator (or a stolen session) turns off password sign-in, or switches the SSO everyone uses, to lock other administrators out or hide their tracks | Refused (`409 lockout`) unless an active administrator could still sign in; audited with before/after values; the operator resets with `plenum settings reset` |
+| AB96 | A stolen admin session reads the SMTP password, OIDC client secret, SCIM tokens or AI keys from the settings page, the YAML export or the audit log | Secrets are write-only and never returned, exported or logged (tested on every path); replacing one is audited as `(set)` |
+| AB97 | A stolen admin session sets `scim.tokens[].token_file: /etc/shadow` or a TLS path to make the server read a file | File keys are read-only; the API refuses `*_file` inside AI providers and SCIM tokens, and a stored value may only name files the configuration file already names (tested) |
+| AB98 | A script repeats settings changes to flood the audit log or keep nodes rebuilding their components | Changes are rate limited per administrator (`429`), limited to 500 keys each, and components are only rebuilt when their own settings change |
+| AB99 | Two administrators edit at the same time and one silently undoes the other's security change | Every change names the version it was based on; a stale one is refused (`409 stale`) and the editor offers to reload |
+| AB100 | A stored set that one node's file makes invalid (or that this node cannot decrypt) takes the cluster down | Nodes apply a new version only if it validates with their own file; otherwise they keep running and log once. Undecryptable secrets fall back to the file value with an error in the log |
 
 ## Review cadence
 
