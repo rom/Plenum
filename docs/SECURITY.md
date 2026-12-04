@@ -460,7 +460,7 @@ Audit events are written to `audit_log` (append-only for the application) and mi
 | Results | `results.export` (format), `results.erase` |
 | Analytics | `analytics.export` (format), `analytics.session_start` (explicit new session), `analytics.session_update` (label or cohort changed) |
 | Live | `live.start`, `live.stop`, `live.reset`, `live.reset_all`, `live.entry_status`, `live.question_status`, `live.question_delete`, `live.hide_word`, `live.show_word` |
-| Media | `media.upload`, `media.delete` |
+| Media | `media.upload`, `media.delete`, `sound.share` and `sound.unshare` (organisation sound library: title, kind, `own` when removing one's own) |
 | System | `retention.purge` |
 | Settings | `settings.update` (every changed key with its value before and after, secrets as `(set)` / `(not set)`; refused attempts with outcome `denied` and the reason; the command-line reset with actor `plenum settings reset`), `settings.export` |
 | AI | `ai.questions`, `ai.summary`, `ai.followups` (outcome `success` or `fallback`; detail: provider, kind, model, residency, attempts, input and output sizes in characters, item count, duration, reason; never prompt or output text) |

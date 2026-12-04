@@ -4,7 +4,7 @@
 
 import {
   countdownDeadline,
-  cuesFor,
+  eventCues,
   loadPrefs,
   playsOn,
   secondsLeft,
@@ -106,13 +106,13 @@ export function soundDirector(device: Device, opts: { persist?: boolean; off?: b
     if (!last) return;
     const next = cueState(last);
     const now = Date.now();
-    for (const c of cuesFor(prev, next, last.settings, device)) {
-      // Reactions (the only "pop" on a big screen) can arrive in floods.
-      if (c === 'pop' && device === 'screen') {
+    for (const c of eventCues(prev, next, last.settings, device)) {
+      // Reactions can arrive in floods.
+      if (c.event === 'reaction') {
         if (now - lastReaction < REACTION_GAP) continue;
         lastReaction = now;
       }
-      engine.effect(c);
+      engine.play({ src: c.src });
     }
     prev = next;
     // Tick while a countdown runs; stop the clock otherwise.
@@ -146,6 +146,9 @@ export function soundDirector(device: Device, opts: { persist?: boolean; off?: b
       last = i;
       s.remoteMuted = !!i.remoteMuted;
       engine.setRemoteMuted(!!i.remoteMuted);
+      // Library sounds are rendered ahead of time, so they start on cue.
+      const ss = i.settings;
+      engine.prepare([ss?.background?.src, ...Object.values(ss?.effects ?? {}), i.slide?.sound?.open?.src, i.slide?.sound?.track?.src]);
       const slideId = i.slide?.id;
       if (i.active && (slideId !== lastSlide || !lastActive)) {
         const open = i.slide?.sound?.open;

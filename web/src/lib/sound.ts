@@ -1,7 +1,8 @@
 // Sound on the big screen, the presenter console and phones (mirrors
 // internal/model/sound.go). Built-in effects are synthesised with the Web
-// Audio API at runtime, so no audio files ship with the app; uploaded
-// tracks play from /media with an <audio> element.
+// Audio API at runtime and the sound library (soundlib/) is rendered from
+// recipes, so no audio files ship with the app; uploaded tracks play from
+// /media with an <audio> element.
 //
 // Sound never carries information on its own: every cue goes with
 // something visible (a new slide, the countdown, the reveal). Cues come
@@ -9,13 +10,16 @@
 // one frame to the next onto the sounds to play (cuesFor) and plays them
 // (SoundEngine), respecting autoplay rules, mute and volume.
 
+import { libraryId, libraryItem } from './soundlib/index';
+import { loadLibrary, type Rendered } from './soundlib/load';
+
 export type SoundTarget = 'screen' | 'phones' | 'both';
 export type SoundEvent = 'countdown' | 'time_up' | 'reveal' | 'leaderboard' | 'qa_question' | 'answer' | 'reaction';
 /** Where a sound engine runs. */
 export type Device = 'screen' | 'phone' | 'console';
 
 export interface Sound {
-  /** "/media/<id>" or "builtin:<name>". */
+  /** "/media/<id>", "builtin:<name>" or "library:<id>". */
   src: string;
   target?: SoundTarget;
   /** 1–100, default 80. */
@@ -38,6 +42,8 @@ export interface SlideSound {
 export interface SoundSettings {
   background?: Sound;
   events?: Partial<Record<SoundEvent, string>>;
+  /** The sound each event plays instead of its default ("builtin:…", "library:…" or "/media/…"). */
+  effects?: Partial<Record<SoundEvent, string>>;
 }
 
 export const BUILTIN_SOUNDS = ['applause', 'chime', 'drumroll', 'fail', 'gong', 'pop', 'success', 'tick', 'whoosh'] as const;
@@ -62,8 +68,8 @@ export const SOUND_EVENTS = Object.keys(EVENT_TARGETS) as SoundEvent[];
 /** Defaults offered when the author turns event sounds on. */
 export const DEFAULT_EVENTS: Partial<Record<SoundEvent, string>> = { countdown: 'screen', time_up: 'screen', reveal: 'both', leaderboard: 'screen' };
 
-/** The built-in effect each event plays. */
-const EVENT_EFFECT: Record<SoundEvent, BuiltinSound> = {
+/** The built-in effect each event plays by default. */
+export const EVENT_EFFECT: Record<SoundEvent, BuiltinSound> = {
   countdown: 'tick',
   time_up: 'gong',
   reveal: 'success',
@@ -81,9 +87,9 @@ export function builtinName(src: string): BuiltinSound | null {
   return (BUILTIN_SOUNDS as readonly string[]).includes(n) ? (n as BuiltinSound) : null;
 }
 
-/** Only uploaded files and built-in effects; never third-party addresses. */
+/** Only uploaded files, built-in effects and library sounds; never third-party addresses. */
 export function validSoundSrc(src: string): boolean {
-  return builtinName(src) !== null || MEDIA.test(src);
+  return builtinName(src) !== null || libraryId(src) !== null || MEDIA.test(src);
 }
 
 /** Problems that would make the server reject a sound (editor checks). */
@@ -149,35 +155,60 @@ export interface CueState {
 /** Seconds of countdown that tick. */
 export const TICK_FROM = 5;
 
+/** One sound to play for a live event: the default effect and the source that plays (the author's choice, or the default). */
+export interface Cue {
+  event: SoundEvent;
+  effect: BuiltinSound;
+  src: string;
+}
+
+/**
+ * The sounds to play for live events: like cuesFor, with the author's
+ * choice from settings.effects in place of the default (on phones only for
+ * a right answer: a wrong or partly right one keeps its own sound).
+ */
+export function eventCues(prev: CueState | null, next: CueState, settings: SoundSettings | undefined, device: Device): Cue[] {
+  return taggedCues(prev, next, settings, device).map(([event, effect]) => {
+    // On phones a wrong or partly right answer keeps its own sound.
+    const custom = device === 'phone' && event === 'reveal' && effect !== 'success' ? undefined : settings?.effects?.[event];
+    return { event, effect, src: custom && validSoundSrc(custom) ? custom : BUILTIN_PREFIX + effect };
+  });
+}
+
 /**
  * The effects to play when the state changes from prev to next on a device.
  * Slide sounds (open, track) are handled by the director; this covers the
  * live events. The first state (prev null) plays nothing.
  */
 export function cuesFor(prev: CueState | null, next: CueState, settings: SoundSettings | undefined, device: Device): BuiltinSound[] {
+  return taggedCues(prev, next, settings, device).map((c) => c[1]);
+}
+
+/** The default effects of cuesFor, each with its event. */
+function taggedCues(prev: CueState | null, next: CueState, settings: SoundSettings | undefined, device: Device): [SoundEvent, BuiltinSound][] {
   if (!prev || !next.active) return [];
   const on = (e: SoundEvent) => eventOn(settings, e, device);
-  const out: BuiltinSound[] = [];
+  const out: [SoundEvent, BuiltinSound][] = [];
   const sameSlide = prev.slideId === next.slideId;
-  if (next.slideId && !sameSlide && next.slideType === 'leaderboard' && on('leaderboard')) out.push(EVENT_EFFECT.leaderboard);
+  if (next.slideId && !sameSlide && next.slideType === 'leaderboard' && on('leaderboard')) out.push(['leaderboard', EVENT_EFFECT.leaderboard]);
   if (sameSlide && next.left != null && prev.left != null && next.left < prev.left) {
-    if (next.left === 0 && on('time_up')) out.push(EVENT_EFFECT.time_up);
-    else if (next.left > 0 && next.left <= TICK_FROM && on('countdown')) out.push(EVENT_EFFECT.countdown);
+    if (next.left === 0 && on('time_up')) out.push(['time_up', EVENT_EFFECT.time_up]);
+    else if (next.left > 0 && next.left <= TICK_FROM && on('countdown')) out.push(['countdown', EVENT_EFFECT.countdown]);
   }
-  if (sameSlide && next.expired && !prev.expired && (prev.left ?? 0) > 0 && on('time_up')) out.push(EVENT_EFFECT.time_up);
+  if (sameSlide && next.expired && !prev.expired && (prev.left ?? 0) > 0 && on('time_up')) out.push(['time_up', EVENT_EFFECT.time_up]);
   if (sameSlide && on('reveal')) {
     if (device === 'phone') {
       // The phone's own verdict arrives after the reveal (spread out).
       if (next.verdict && next.verdict !== prev.verdict && next.revealed) {
-        if (next.verdict === 'right') out.push('success');
-        else if (next.verdict === 'wrong') out.push('fail');
-        else if (next.verdict === 'partial') out.push('chime');
+        if (next.verdict === 'right') out.push(['reveal', 'success']);
+        else if (next.verdict === 'wrong') out.push(['reveal', 'fail']);
+        else if (next.verdict === 'partial') out.push(['reveal', 'chime']);
       }
-    } else if (next.revealed && !prev.revealed) out.push(EVENT_EFFECT.reveal);
+    } else if (next.revealed && !prev.revealed) out.push(['reveal', EVENT_EFFECT.reveal]);
   }
-  if ((next.questions ?? 0) > (prev.questions ?? 0) && on('qa_question')) out.push(EVENT_EFFECT.qa_question);
-  if ((next.answered ?? 0) > (prev.answered ?? 0) && on('answer')) out.push(EVENT_EFFECT.answer);
-  if ((next.reactions ?? 0) > (prev.reactions ?? 0) && on('reaction')) out.push(EVENT_EFFECT.reaction);
+  if ((next.questions ?? 0) > (prev.questions ?? 0) && on('qa_question')) out.push(['qa_question', EVENT_EFFECT.qa_question]);
+  if ((next.answered ?? 0) > (prev.answered ?? 0) && on('answer')) out.push(['answer', EVENT_EFFECT.answer]);
+  if ((next.reactions ?? 0) > (prev.reactions ?? 0) && on('reaction')) out.push(['reaction', EVENT_EFFECT.reaction]);
   return out;
 }
 
@@ -239,6 +270,8 @@ export interface AudioLike {
   paused: boolean;
   play(): Promise<void>;
   pause(): void;
+  /** Called when a sound that does not loop has played to its end. */
+  onended?: ((this: never, ev: Event) => unknown) | null;
 }
 
 export interface EngineDeps {
@@ -247,6 +280,109 @@ export interface EngineDeps {
   createAudio?: (src: string) => AudioLike;
   setInterval?: (f: () => void, ms: number) => unknown;
   clearInterval?: (h: unknown) => void;
+  /** Renders a library sound (soundlib/load.ts). */
+  loadLibrary?: (id: string) => Promise<Rendered | null>;
+}
+
+/** How long resuming a suspended audio context may take before autoplay counts as blocked. */
+const RESUME_WAIT = 300;
+
+function notAllowed(): Error {
+  return Object.assign(new Error('audio needs a user gesture'), { name: 'NotAllowedError' });
+}
+
+/**
+ * A library sound played with Web Audio, behind the same interface as an
+ * <audio> element, so tracks fade, loop, mute and resume like uploaded
+ * files. Volume changes glide over a few milliseconds (no zipper noise),
+ * and pausing fades out briefly (no click).
+ */
+export class LibraryAudio implements AudioLike {
+  paused = true;
+  loop = false;
+  onended: ((this: never, ev: Event) => unknown) | null = null;
+  private vol = 1;
+  private buffer: AudioBuffer | null = null;
+  private node: AudioBufferSourceNode | null = null;
+  private gain: GainNode | null = null;
+  private startedAt = 0;
+  private offset = 0;
+  private token = 0;
+
+  constructor(
+    readonly src: string,
+    private ctx: AudioContext | null,
+    private load: () => Promise<Rendered | null>,
+  ) {}
+
+  get volume(): number {
+    return this.vol;
+  }
+  set volume(v: number) {
+    this.vol = v;
+    if (this.gain && this.ctx) this.gain.gain.setTargetAtTime(v, this.ctx.currentTime, 0.015);
+  }
+
+  async play(): Promise<void> {
+    const ctx = this.ctx;
+    if (!this.paused || !ctx) return;
+    this.paused = false;
+    const token = ++this.token;
+    try {
+      if (ctx.state !== 'running') {
+        await Promise.race([ctx.resume().catch(() => {}), new Promise((r) => setTimeout(r, RESUME_WAIT))]);
+        if ((ctx.state as string) !== 'running') throw notAllowed();
+      }
+      if (!this.buffer) {
+        const r = await this.load();
+        if (!r) throw new Error('unknown library sound');
+        this.buffer = ctx.createBuffer(1, r.data.length, r.rate);
+        this.buffer.getChannelData(0).set(r.data);
+      }
+    } catch (e) {
+      if (token === this.token) this.paused = true;
+      throw e;
+    }
+    if (token !== this.token) return; // paused while loading
+    const node = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    node.buffer = this.buffer;
+    node.loop = this.loop;
+    gain.gain.value = this.vol;
+    node.connect(gain).connect(ctx.destination);
+    const len = this.buffer.duration;
+    const at = this.offset > 0 && this.offset < len ? this.offset : 0;
+    node.start(0, at);
+    this.startedAt = ctx.currentTime - at;
+    this.node = node;
+    this.gain = gain;
+    node.onended = () => {
+      if (this.node !== node) return;
+      this.node = null;
+      this.paused = true;
+      this.offset = 0;
+      this.onended?.call(undefined as never, new Event('ended'));
+    };
+  }
+
+  pause(): void {
+    this.token++;
+    if (this.paused) return;
+    this.paused = true;
+    const { node, gain, ctx, buffer } = this;
+    this.node = null;
+    this.gain = null;
+    if (!node || !ctx || !buffer) return;
+    const played = ctx.currentTime - this.startedAt;
+    this.offset = this.loop ? played % buffer.duration : played;
+    const now = ctx.currentTime;
+    gain?.gain.setTargetAtTime(0, now, 0.005);
+    try {
+      node.stop(now + 0.03);
+    } catch {
+      /* already stopped */
+    }
+  }
 }
 
 /** One playing track (an <audio> element and its fade). */
@@ -285,6 +421,7 @@ export class SoundEngine {
   private fadingOut: Playing[] = [];
   private once: AudioLike[] = [];
   private deps: Required<EngineDeps>;
+  private prepared = new Set<string>();
 
   constructor(opts: { enabled?: boolean; volume?: number } = {}, deps: EngineDeps = {}) {
     this.enabled = opts.enabled ?? true;
@@ -299,7 +436,32 @@ export class SoundEngine {
       createAudio: deps.createAudio ?? ((src) => new Audio(src)),
       setInterval: deps.setInterval ?? ((f, ms) => setInterval(f, ms)),
       clearInterval: deps.clearInterval ?? ((h) => clearInterval(h as ReturnType<typeof setInterval>)),
+      loadLibrary: deps.loadLibrary ?? loadLibrary,
     };
+  }
+
+  /** An element for a source: library sounds play through Web Audio, files through <audio>. */
+  private audio(src: string): AudioLike {
+    const id = libraryId(src);
+    if (!id) return this.deps.createAudio(src);
+    const el = new LibraryAudio(src, this.context(), () => this.deps.loadLibrary(id));
+    el.loop = libraryItem(id)!.loop;
+    return el;
+  }
+
+  /**
+   * Renders the library sounds in srcs ahead of time (the presentation's
+   * background track, event sounds, the slide's sounds), so they start on
+   * time. Other sources are ignored.
+   */
+  prepare(srcs: (string | undefined)[]) {
+    if (!this.enabled) return;
+    for (const src of srcs) {
+      const id = src ? libraryId(src) : null;
+      if (!id || this.prepared.has(id)) continue;
+      this.prepared.add(id);
+      void this.deps.loadLibrary(id);
+    }
   }
 
   /** Whether anything may be heard right now. */
@@ -421,12 +583,19 @@ export class SoundEngine {
     this.changed();
   }
 
-  /** Plays a sound once: a built-in effect or an uploaded file. */
-  play(s: Sound) {
+  /**
+   * Plays a sound once: a built-in effect, a library sound or an uploaded
+   * file. Returns the element that plays (null for built-in effects and
+   * when nothing plays), so a preview can tell when it ended.
+   */
+  play(s: Sound): AudioLike | null {
     const b = builtinName(s.src);
-    if (b) return this.effect(b, s.volume ?? DEFAULT_VOLUME);
-    if (!this.audible || !MEDIA.test(s.src)) return;
-    const el = this.deps.createAudio(s.src);
+    if (b) {
+      this.effect(b, s.volume ?? DEFAULT_VOLUME);
+      return null;
+    }
+    if (!this.audible || !validSoundSrc(s.src)) return null;
+    const el = this.audio(s.src);
     el.loop = false;
     el.volume = Math.min(1, this.volume * soundGain(s));
     this.once.push(el);
@@ -437,6 +606,7 @@ export class SoundEngine {
         this.changed();
       }
     });
+    return el;
   }
 
   /**
@@ -463,8 +633,8 @@ export class SoundEngine {
       this.changed();
       return;
     }
-    if (!MEDIA.test(s.src)) return;
-    const el = this.deps.createAudio(s.src);
+    if (!validSoundSrc(s.src)) return;
+    const el = this.audio(s.src);
     el.loop = s.loop ?? true;
     const p: Playing = { sound: s, el, gain: s.fade_in ? 0 : 1 };
     this.track = p;

@@ -170,3 +170,101 @@ func TestPresentation_SoundRefs(t *testing.T) {
 		t.Errorf("refs %v", refs)
 	}
 }
+
+func TestSound_LibrarySources(t *testing.T) {
+	if len(LibrarySounds) < 42 {
+		t.Fatalf("library has %d sounds", len(LibrarySounds))
+	}
+	seen := map[string]bool{}
+	for _, id := range LibrarySounds {
+		if seen[id] {
+			t.Errorf("duplicate library id %q", id)
+		}
+		seen[id] = true
+		if !ValidSoundSrc(LibrarySoundPrefix + id) {
+			t.Errorf("library %s refused", id)
+		}
+	}
+	s := Slide{Type: Content, Title: "x", Sound: &SlideSound{
+		Open:  &Sound{Src: " library:applause "},
+		Track: &Sound{Src: "library:lofi", Loop: true, Target: SoundBoth},
+	}}
+	mustNorm(t, &s)
+	if s.Sound.Open.Src != "library:applause" || s.Sound.Track.Src != "library:lofi" || !s.Sound.Track.OnPhones() {
+		t.Errorf("library sounds %+v %+v", s.Sound.Open, s.Sound.Track)
+	}
+	set := Settings{Sound: &SoundSettings{Background: &Sound{Src: "library:calm"}}}
+	if err := NormalizeSettings(&set); err != nil || set.Sound.Background.Src != "library:calm" {
+		t.Errorf("library background %v %+v", err, set.Sound)
+	}
+	// Library sounds are not uploads: nothing for the gallery to check.
+	p := &Presentation{Settings: set, Slides: []Slide{s}}
+	if refs := p.SoundRefs(); len(refs) != 0 {
+		t.Errorf("refs %v", refs)
+	}
+}
+
+func TestSound_SecurityRejectsBadLibrarySources(t *testing.T) {
+	for _, src := range []string{
+		"library:", "library:siren", "library:../applause", "LIBRARY:applause", "library:applause ", "library:Applause",
+		"library:applause/../x", "library:applause?x=1", "library://applause", "library:%61pplause", "library:applause\x00",
+	} {
+		s := Slide{Type: Content, Title: "x", Sound: &SlideSound{Open: &Sound{Src: src}}}
+		err := NormalizeSlide(&s, 0)
+		var ve *ValidationError
+		// A trailing space is trimmed, so "library:applause " is fine.
+		if strings.TrimSpace(src) == "library:applause" {
+			if err != nil {
+				t.Errorf("%q: %v", src, err)
+			}
+			continue
+		}
+		if !errors.As(err, &ve) || ve.Field != "slides[0].sound.open.src" {
+			t.Errorf("%q: %v", src, err)
+		}
+	}
+}
+
+func TestSoundSettings_EventEffects(t *testing.T) {
+	set := Settings{Sound: &SoundSettings{
+		Events:  map[string]string{EventReveal: SoundBoth, EventCountdown: SoundScreen, EventQAQuestion: SoundConsole},
+		Effects: map[string]string{EventReveal: " library:fanfare ", EventCountdown: "library:ticktock", EventQAQuestion: "/media/qaqaqaqa", EventTimeUp: ""},
+	}}
+	if err := NormalizeSettings(&set); err != nil {
+		t.Fatal(err)
+	}
+	fx := set.Sound.Effects
+	if len(fx) != 3 || fx[EventReveal] != "library:fanfare" || fx[EventTimeUp] != "" {
+		t.Errorf("effects %v", fx)
+	}
+	// Phones get only the effects of events that play on phones.
+	ph := set.Sound.ForPhones()
+	if ph == nil || len(ph.Effects) != 1 || ph.Effects[EventReveal] != "library:fanfare" {
+		t.Errorf("phones %+v", ph)
+	}
+	// An uploaded event sound is a media reference (gallery check).
+	p := &Presentation{Settings: set}
+	if refs := p.SoundRefs(); len(refs) != 1 || refs[0] != "/media/qaqaqaqa" {
+		t.Errorf("refs %v", refs)
+	}
+	// Effects alone keep the sound settings; all empty removes them.
+	only := Settings{Sound: &SoundSettings{Effects: map[string]string{EventReveal: "library:tada"}}}
+	if err := NormalizeSettings(&only); err != nil || only.Sound == nil {
+		t.Errorf("effects only %v %+v", err, only.Sound)
+	}
+	empty := Settings{Sound: &SoundSettings{Effects: map[string]string{EventReveal: " "}}}
+	if err := NormalizeSettings(&empty); err != nil || empty.Sound != nil {
+		t.Errorf("empty effects kept %v %+v", err, empty.Sound)
+	}
+	for _, fx := range []map[string]string{
+		{"siren": "library:tada"},
+		{EventReveal: "https://cdn.example/x.mp3"},
+		{EventReveal: "library:nope"},
+		{EventReveal: "javascript:alert(1)"},
+	} {
+		bad := Settings{Sound: &SoundSettings{Effects: fx}}
+		if err := NormalizeSettings(&bad); err == nil {
+			t.Errorf("%v accepted", fx)
+		}
+	}
+}
