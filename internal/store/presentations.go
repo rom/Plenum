@@ -194,6 +194,9 @@ func (s *Store) DeletePresentation(ctx context.Context, id string) error {
 	if err := s.deleteJoinLink(ctx, id); err != nil {
 		return err
 	}
+	if err := s.deleteSchedule(ctx, id); err != nil {
+		return err
+	}
 	return affected(s.exec(ctx, `DELETE FROM presentations WHERE id=?`, id))
 }
 

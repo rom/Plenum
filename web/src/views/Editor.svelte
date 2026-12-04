@@ -35,6 +35,7 @@
   import { aiStatus } from '../lib/ai';
   import Icon from '../components/Icon.svelte';
   import RehearseDialog from '../components/RehearseDialog.svelte';
+  import ScheduleDialog from '../components/ScheduleDialog.svelte';
   import ShareDialog from '../components/ShareDialog.svelte';
   import type { PresPermissions } from '../lib/types';
   import { untrack } from 'svelte';
@@ -631,6 +632,8 @@
 
   // "Rehearse with simulated audience" (a private, unsaved run).
   let rehearseOpen = $state(false);
+  // Timed and recurring starts.
+  let scheduleOpen = $state(false);
 </script>
 
 <svelte:window
@@ -676,10 +679,12 @@
       <a class="btn sm ghost" href="/api/v1/presentations/{pres.id}/document?format=yaml" download><Icon name="download" size={16} />YAML</a>
       <a class="btn sm" href="/results/{pres.id}" onclick={flush}><Icon name="bars" size={16} />{t('dash.results')}</a>
       {#if perms?.actions.share}<button class="btn sm" onclick={() => (shareOpen = true)}><Icon name="share" size={16} />{t('share.button')}</button>{/if}
+      {#if perms?.actions.present !== false}<button class="btn sm" onclick={() => { flush(); scheduleOpen = true; }}><Icon name="timer" size={16} />{t('schedule.button')}</button>{/if}
       {#if perms?.actions.present !== false}<button class="btn sm" onclick={() => { flush(); rehearseOpen = true; }}><Icon name="users" size={16} />{t('rehearsal.short')}</button>{/if}
       {#if perms?.actions.present !== false}<a class="btn sm primary" href="/present/{pres.id}" onclick={flush}><Icon name="play" size={16} />{t('dash.present')}</a>{/if}
     </div>
     {#if perms?.actions.present !== false}<RehearseDialog bind:open={rehearseOpen} id={pres.id} />{/if}
+    {#if perms?.actions.present !== false}<ScheduleDialog bind:open={scheduleOpen} id={pres.id} title={pres.title} />{/if}
     <ShareDialog bind:open={shareOpen} presentationId={pres.id} title={pres.title} />
     {#if catOpen}<CataloguePanel bind:open={catOpen} presentationId={pres.id} position={sel} oninsert={insertFromCatalogue} />{/if}
     {#if catSaveOpen}<SaveToCatalogueDialog bind:open={catSaveOpen} {pres} {sel} mode={catSaveMode} />{/if}

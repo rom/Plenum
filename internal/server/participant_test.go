@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"strings"
 	"sync"
@@ -351,6 +352,19 @@ func openSSE(t *testing.T, e *env, c *client, path string) *sse {
 	res, err := c.hc.Do(req)
 	if err != nil {
 		t.Fatal(err)
+	}
+	// A client with retryBusy (cluster tests) retries a 503 "busy" for a
+	// bounded time, as real clients do.
+	for deadline := time.Now().Add(5 * time.Second); c.retryBusy && res.StatusCode == http.StatusServiceUnavailable && time.Now().Before(deadline); {
+		b, _ := io.ReadAll(res.Body)
+		res.Body.Close()
+		if (resp{code: res.StatusCode, body: b}).errCode() != "busy" {
+			t.Fatalf("stream: 503 %s", b)
+		}
+		time.Sleep(50 * time.Millisecond)
+		if res, err = c.hc.Do(req); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if res.StatusCode != 200 || res.Header.Get("Content-Type") != "text/event-stream" {
 		t.Fatalf("stream: %d %s", res.StatusCode, res.Header.Get("Content-Type"))

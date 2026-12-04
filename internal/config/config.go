@@ -53,6 +53,8 @@ type Config struct {
 	Cluster Cluster `yaml:"cluster"`
 	// LTI: Plenum as an LTI 1.3 tool in learning management systems.
 	LTI LTI `yaml:"lti"`
+	// Scheduler: timed starts and recurring sessions.
+	Scheduler Scheduler `yaml:"scheduler"`
 }
 
 // Server holds HTTP listener settings.
@@ -434,6 +436,7 @@ func Default() *Config {
 		},
 		Integrations: defaultIntegrations(),
 		LTI:          defaultLTI(),
+		Scheduler:    defaultScheduler(),
 		Hardening: Hardening{
 			Landlock:         "best_effort",
 			Seccomp:          "best_effort",
@@ -761,6 +764,7 @@ func (c *Config) finalize() error {
 	c.finalizeCluster(add)
 	c.finalizeRateLimit(add)
 	c.finalizeLTI(add)
+	c.finalizeScheduler(add)
 	return errors.Join(errs...)
 }
 

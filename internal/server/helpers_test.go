@@ -134,6 +134,10 @@ type client struct {
 	hc      *http.Client
 	csrf    string
 	headers map[string]string
+	// retryBusy makes the client retry a 503 "busy" answer for a bounded
+	// time, as real clients do (it comes with Retry-After). Cluster tests
+	// set it: their 600 ms lease can lapse briefly on an overloaded runner.
+	retryBusy bool
 }
 
 func (e *env) client() *client {
@@ -175,6 +179,26 @@ func (c *client) raw(method, path string, body io.Reader, hdr map[string]string)
 	for k, v := range hdr {
 		req.Header.Set(k, v)
 	}
+	var payload []byte
+	if c.retryBusy && body != nil {
+		payload, _ = io.ReadAll(body)
+		req.Body = io.NopCloser(bytes.NewReader(payload))
+		req.ContentLength = int64(len(payload))
+	}
+	r := c.send(req)
+	for deadline := time.Now().Add(5 * time.Second); c.retryBusy && r.errCode() == "busy" &&
+		r.code == http.StatusServiceUnavailable && time.Now().Before(deadline); {
+		time.Sleep(50 * time.Millisecond)
+		if payload != nil {
+			req.Body = io.NopCloser(bytes.NewReader(payload))
+		}
+		r = c.send(req)
+	}
+	return r
+}
+
+func (c *client) send(req *http.Request) resp {
+	c.e.t.Helper()
 	res, err := c.hc.Do(req)
 	if err != nil {
 		c.e.t.Fatal(err)

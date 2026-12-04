@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -76,6 +77,38 @@ type presSummary struct {
 	Access     string `json:"access,omitempty"`
 	OwnerEmail string `json:"owner_email,omitempty"`
 	OwnerName  string `json:"owner_name,omitempty"`
+	// Next is the presentation's open or next scheduled occurrence.
+	Next *nextStart `json:"next,omitempty"`
+}
+
+// nextStart is a scheduled start shown on the dashboard.
+type nextStart struct {
+	StartsAt int64  `json:"starts_at"`
+	EndsAt   int64  `json:"ends_at,omitempty"`
+	Status   string `json:"status"`
+}
+
+// addNextStarts fills in the scheduled starts of a list (best effort: the
+// list is still useful without them).
+func (s *Server) addNextStarts(ctx context.Context, out []presSummary) {
+	ids := make([]string, len(out))
+	for i := range out {
+		ids[i] = out[i].ID
+	}
+	cur, err := s.store.CurrentOccurrences(ctx, ids)
+	if err != nil {
+		s.log.Warn("listing scheduled starts failed", "err", err)
+		return
+	}
+	for i := range out {
+		if o, ok := cur[out[i].ID]; ok {
+			st := "upcoming"
+			if o.Status != store.OccScheduled {
+				st = "open"
+			}
+			out[i].Next = &nextStart{StartsAt: o.StartsAt, EndsAt: o.EndsAt, Status: st}
+		}
+	}
 }
 
 func (s *Server) handleListPresentations(w http.ResponseWriter, r *http.Request) {
@@ -109,6 +142,7 @@ func (s *Server) handleListPresentations(w http.ResponseWriter, r *http.Request)
 		s.fail(w, r, err)
 		return
 	}
+	s.addNextStarts(r.Context(), out)
 	writeJSON(w, http.StatusOK, out)
 }
 
@@ -409,7 +443,7 @@ func (s *Server) handleControl(w http.ResponseWriter, r *http.Request) {
 	s.trackRun(r.Context(), r, p, sess, c.Action)
 	if c.Action == "stop" {
 		// Ending the session sends quiz grades to linked LMS courses.
-		s.ltiAutoGrades(r, p, sess)
+		s.ltiAutoGrades(r.Context(), r, p, sess, "session_end")
 	}
 	if auditedControls[c.Action] {
 		details := map[string]any{"target": textutil.Line(c.Target, 64), "status": textutil.Line(c.Status, 16)}

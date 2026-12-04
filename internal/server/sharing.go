@@ -82,6 +82,7 @@ func (s *Server) handleListShared(w http.ResponseWriter, r *http.Request) {
 			Theme: p.Settings.Theme, UpdatedAt: p.UpdatedAt, CreatedAt: p.CreatedAt, Archived: p.Archived, Live: a.Active, Online: a.Online,
 			Access: sp.Access, OwnerEmail: sp.OwnerEmail, OwnerName: sp.OwnerName})
 	}
+	s.addNextStarts(r.Context(), out)
 	writeJSON(w, http.StatusOK, out)
 }
 
