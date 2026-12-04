@@ -3437,5 +3437,7 @@
  "settings.k.admin_settings.enabled": "Settings in the admin interface",
  "settings.h.admin_settings.enabled": "Whether this page may change settings.",
  "settings.k.admin_settings.locked": "Locked settings",
- "settings.h.admin_settings.locked": "Keys or sections only the configuration file may set."
+ "settings.h.admin_settings.locked": "Keys or sections only the configuration file may set.",
+ "settings.k.admin_settings.poll_interval": "How often to check for changes",
+ "settings.h.admin_settings.poll_interval": "How often each server checks whether settings were changed on another server or from the command line."
 }

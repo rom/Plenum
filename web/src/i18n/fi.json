@@ -3437,5 +3437,7 @@
  "settings.k.admin_settings.enabled": "Asetukset ylläpitoliittymässä",
  "settings.h.admin_settings.enabled": "Saako tämä sivu muuttaa asetuksia.",
  "settings.k.admin_settings.locked": "Lukitut asetukset",
- "settings.h.admin_settings.locked": "Avaimet tai osiot, jotka vain asetustiedosto voi asettaa."
+ "settings.h.admin_settings.locked": "Avaimet tai osiot, jotka vain asetustiedosto voi asettaa.",
+ "settings.k.admin_settings.poll_interval": "Muutosten tarkistusväli",
+ "settings.h.admin_settings.poll_interval": "Kuinka usein kukin palvelin tarkistaa, onko asetuksia muutettu toisella palvelimella tai komentoriviltä."
 }

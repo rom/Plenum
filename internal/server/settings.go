@@ -37,9 +37,6 @@ import (
 // sealPurpose derives the key that seals secret settings.
 const sealPurpose = "settings"
 
-// settingsPollInterval is how often a node checks the overlay version.
-const settingsPollInterval = 2 * time.Second
-
 // settingsState is the admin settings side of the server.
 type settingsState struct {
 	// mu serialises changes and applying them (API and poller).
@@ -63,7 +60,10 @@ func (s *Server) initSettings(d Deps) {
 	}
 	st.boot = d.Config
 	st.version.Store(d.SettingsVersion)
-	st.poll = settingsPollInterval
+	st.poll = d.Config.AdminSettings.PollInterval
+	if st.poll <= 0 {
+		st.poll = 2 * time.Second
+	}
 	st.samlKick = make(chan struct{}, 1)
 	st.lim = ratelimit.New(30, 30, 1000)
 }

@@ -3437,5 +3437,7 @@
  "settings.k.admin_settings.enabled": "Inställningar i administrationsgränssnittet",
  "settings.h.admin_settings.enabled": "Om den här sidan får ändra inställningar.",
  "settings.k.admin_settings.locked": "Låsta inställningar",
- "settings.h.admin_settings.locked": "Nycklar eller avsnitt som bara konfigurationsfilen får ange."
+ "settings.h.admin_settings.locked": "Nycklar eller avsnitt som bara konfigurationsfilen får ange.",
+ "settings.k.admin_settings.poll_interval": "Hur ofta ändringar söks",
+ "settings.h.admin_settings.poll_interval": "Hur ofta varje server kontrollerar om inställningarna har ändrats på en annan server eller från kommandoraden."
 }

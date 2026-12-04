@@ -714,7 +714,7 @@ is saved.
 * **Applies at once** on every node for most keys: the node that saved the
   change rebuilds the affected components (rate limiters, moderation word
   lists, SSO clients, mail sender, CSP, …) and other nodes notice the new
-  version within about two seconds. Keys marked *Restart* in the editor
+  version within `poll_interval` (two seconds by default). Keys marked *Restart* in the editor
   (listen timeouts, live engine sizes, cluster, logging, …) are saved and
   shown as pending until the next restart.
 * **Read-only keys.** Some keys can only be set in the file, each with a
@@ -739,6 +739,7 @@ is saved.
 |---|---|---|---|
 | `enabled` | bool | `true` | `false` shows the settings read-only and ignores any stored admin settings (the file alone applies). |
 | `locked` | list | `[]` | Keys or whole sections only the file may set, e.g. `[auth, rbac, cluster, mail.host]`. Stored values for them are ignored. Unknown names are a configuration error. |
+| `poll_interval` | duration | `2s` | How often each node checks whether the stored settings changed (saved on another node, or `plenum settings reset`). `500ms`–`5m`. Each check is one small query; raise it for many nodes or a busy database, lower it if changes must reach every node faster. The node that saves a change applies it at once either way. |
 
 ```yaml
 admin_settings:
@@ -747,7 +748,7 @@ admin_settings:
 ```
 
 If a change locks you out or keeps the server from working, drop it from
-the command line; running servers pick the reset up within seconds:
+the command line; running servers pick the reset up within `poll_interval`:
 
 ```bash
 plenum settings list  -config /etc/plenum/plenum.yaml          # what was changed in the admin interface
