@@ -45,8 +45,13 @@ type PublicSlide struct {
 	// Branching is sent in self-paced mode so phones can follow the same
 	// path offline; the server still checks every answer against it.
 	Branching *model.Branching `json:"branching,omitempty"`
-	// Timer is the voting countdown in seconds (presenter pace).
-	Timer int `json:"timer,omitempty"`
+	// Timer is the countdown in seconds and its options (see
+	// model/timer.go): when it starts, what happens at zero and where it
+	// is shown.
+	Timer      int    `json:"timer,omitempty"`
+	TimerStart string `json:"timer_start,omitempty"`
+	TimerEnd   string `json:"timer_end,omitempty"`
+	TimerShow  string `json:"timer_show,omitempty"`
 	// Tolerance is sent with a revealed slider target.
 	Tolerance *float64 `json:"tolerance,omitempty"`
 	// Video is only sent when the presenter offers it on phones.
@@ -122,7 +127,7 @@ func publicSlide(s *model.Slide, round int, revealed bool, seed string) PublicSl
 		DataChart: s.DataChart,
 		Fields:    s.Fields, Budget: s.Budget, MinValue: s.MinValue, MaxValue: s.MaxValue, Step: s.Step,
 		Unit: s.Unit, XLabel: s.XLabel, YLabel: s.YLabel, Quadrants: s.Quadrants, MaxPins: s.MaxPins,
-		Timer:    s.Timer,
+		Timer: s.Timer, TimerStart: s.TimerStart, TimerEnd: s.TimerEnd, TimerShow: s.TimerShow,
 		QuizKind: s.QuizKind, Accepted: s.Accepted, PartialCredit: s.PartialCredit, Explanation: s.Explanation,
 		Shuffle: s.Shuffle, Cloze: s.Cloze, Categories: s.Categories, Right: right, CloudLayout: s.CloudLayout,
 		Preset: s.Preset, XMinLabel: s.XMinLabel, XMaxLabel: s.XMaxLabel, YMinLabel: s.YMinLabel, YMaxLabel: s.YMaxLabel,
@@ -371,7 +376,9 @@ func (s *Session) participantFrame() *ParticipantFrame {
 		ps.Phase = s.phase(cur)
 		f.Slide = &ps
 		f.Quiz = s.quizView(cur)
-		f.Timer = s.timerView()
+		if cur.TimerOnPhones() {
+			f.Timer = s.timerView()
+		}
 		showResults := s.state.ResultsVisible && (set.ResultsOnPhones || revealed)
 		if cur.Type == model.Leaderboard || showResults {
 			f.Results = s.results(cur, true)

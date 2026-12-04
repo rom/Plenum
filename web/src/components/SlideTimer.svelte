@@ -1,13 +1,18 @@
 <script lang="ts">
-  // Voting countdown of an interactive slide (big screen, presenter console
-  // and phones). The server owns the deadline; this only displays it.
+  // Countdown of a slide (big screen, presenter console and phones): a
+  // voting countdown that locks answers at zero, or a clock that is only
+  // shown (content slides, timer_end "show"). The server owns the deadline;
+  // this only displays it.
   import { formatClock, timerMilestone, timerSecondsLeft } from '../lib/timer';
   import type { TimerView } from '../lib/types';
   import { audienceT } from '../state/audience.svelte';
   import Icon from './Icon.svelte';
   const ta = audienceT();
 
-  let { timer, serverTime, big = false, announce = true }: { timer: TimerView; serverTime: number; big?: boolean; announce?: boolean } = $props();
+  // skew (server clock minus this device's clock, ms) replaces the
+  // serverTime correction when the caller knows it (a participant's own
+  // countdown in a self-paced survey).
+  let { timer, serverTime, skew, big = false, announce = true }: { timer: TimerView; serverTime: number; skew?: number; big?: boolean; announce?: boolean } = $props();
 
   // Client clock reading when this frame's server_time arrived.
   const clientAt = $derived.by(() => {
@@ -20,17 +25,20 @@
     const id = setInterval(() => (now = Date.now()), 250);
     return () => clearInterval(id);
   });
-  const left = $derived(timerSecondsLeft(timer, serverTime, clientAt, now));
+  const left = $derived(skew === undefined ? timerSecondsLeft(timer, serverTime, clientAt, now) : timerSecondsLeft(timer, skew, 0, now));
   const frac = $derived(timer.duration > 0 ? Math.min(1, left / timer.duration) : 0);
   const low = $derived(timer.running && left <= 10 && left > 0);
-  const label = $derived(timer.expired || left === 0 ? ta('timer.up') : ta('timer.left', { time: formatClock(left) }));
+  const locks = $derived(!!timer.lock);
+  const label = $derived(
+    timer.expired || left === 0 ? (locks ? ta('timer.up') : ta('timer.upShow')) : timer.running ? ta('timer.left', { time: formatClock(left) }) : ta('timer.paused', { time: formatClock(left) }),
+  );
 
   // Screen readers hear milestones only (each minute, 30/10/5 s, time up),
   // never every second.
   let spoken = $state('');
   $effect(() => {
     if (!announce) return;
-    if (timer.expired) spoken = ta('timer.up');
+    if (timer.expired) spoken = locks ? ta('timer.up') : ta('timer.upShow');
     else if (timer.running && timerMilestone(left)) spoken = label;
   });
 </script>
@@ -41,7 +49,7 @@
     <circle cx="20" cy="20" r="17" class="fg" stroke-dasharray="{frac * 106.8} 106.8" transform="rotate(-90 20 20)" />
   </svg>
   <span class="val" aria-hidden="true">
-    {#if timer.expired}<Icon name="lock" size={big ? 32 : 18} />{:else}{formatClock(left)}{/if}
+    {#if timer.expired && locks}<Icon name="lock" size={big ? 32 : 18} />{:else}{formatClock(left)}{/if}
   </span>
   {#if !timer.running && !timer.expired}<span class="pz" aria-hidden="true"><Icon name="pause" size={big ? 18 : 12} /></span>{/if}
 </div>

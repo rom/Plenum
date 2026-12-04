@@ -42,16 +42,15 @@ func TestTimer_BoundaryEveryInteractiveType(t *testing.T) {
 	}
 }
 
-func TestTimer_UnexpectedOnOtherTypes(t *testing.T) {
-	// Quiz keeps its own time limit; content-like slides have no voting.
-	for _, ty := range []SlideType{Quiz, Content, Leaderboard, QA} {
-		s := timerSlide(ty, 99999)
-		if err := NormalizeSlide(&s, 0); err != nil {
-			t.Fatalf("%s: %v", ty, err)
-		}
-		if s.Timer != 0 {
-			t.Fatalf("%s kept timer %d", ty, s.Timer)
-		}
+func TestTimer_UnexpectedOnQuiz(t *testing.T) {
+	// Quiz keeps its own time limit, whatever the timer fields say.
+	s := timerSlide(Quiz, 99999)
+	s.TimerStart, s.TimerEnd, s.TimerShow = "bogus", "bogus", "bogus"
+	if err := NormalizeSlide(&s, 0); err != nil {
+		t.Fatalf("quiz: %v", err)
+	}
+	if s.Timer != 0 || s.TimerStart != "" || s.TimerEnd != "" || s.TimerShow != "" {
+		t.Fatalf("quiz kept countdown fields: %+v", s)
 	}
 	q := timerSlide(Quiz, 30)
 	q.TimeLimit = 42
@@ -60,9 +59,108 @@ func TestTimer_UnexpectedOnOtherTypes(t *testing.T) {
 	}
 }
 
+func TestCountdown_BoundaryContentSlides(t *testing.T) {
+	// Content, leaderboard and Q&A slides can carry a countdown now.
+	for _, ty := range []SlideType{Content, Leaderboard, QA} {
+		for _, v := range []int{0, MinTimer, MaxTimer} {
+			s := timerSlide(ty, v)
+			if err := NormalizeSlide(&s, 0); err != nil || s.Timer != v {
+				t.Fatalf("%s timer %d: %v (got %d)", ty, v, err, s.Timer)
+			}
+		}
+		for _, v := range []int{-5, MinTimer - 1, MaxTimer + 1} {
+			s := timerSlide(ty, v)
+			if err := NormalizeSlide(&s, 1); !IsValidation(err) || !strings.Contains(err.Error(), "slides[1].timer") {
+				t.Fatalf("%s timer %d accepted: %v", ty, v, err)
+			}
+		}
+	}
+}
+
+func TestCountdown_LogicOptionsAndDefaults(t *testing.T) {
+	cases := []struct {
+		ty                 SlideType
+		start, end, show   string
+		wStart, wEnd, wShw string
+		locks, auto        bool
+		screen, phones     bool
+	}{
+		{MultipleChoice, "", "", "", "", "", "", true, false, true, true},
+		{MultipleChoice, "manual", "lock", "both", "", "", "", true, false, true, true},
+		{MultipleChoice, "auto", "show", "screen", "auto", "show", "screen", false, true, true, false},
+		{WordCloud, "auto", "lock", "phones", "auto", "", "phones", true, true, false, true},
+		// Content slides only show the clock: lock and show both store "".
+		{Content, "auto", "lock", "", "auto", "", "", false, true, true, true},
+		{Content, "", "show", "phones", "", "", "phones", false, false, false, true},
+	}
+	for i, c := range cases {
+		s := timerSlide(c.ty, 60)
+		s.TimerStart, s.TimerEnd, s.TimerShow = c.start, c.end, c.show
+		if err := NormalizeSlide(&s, 0); err != nil {
+			t.Fatalf("case %d: %v", i, err)
+		}
+		if s.TimerStart != c.wStart || s.TimerEnd != c.wEnd || s.TimerShow != c.wShw {
+			t.Fatalf("case %d: stored %q %q %q", i, s.TimerStart, s.TimerEnd, s.TimerShow)
+		}
+		if s.TimerLocks() != c.locks || s.TimerAuto() != c.auto || s.TimerOnScreen() != c.screen || s.TimerOnPhones() != c.phones {
+			t.Fatalf("case %d: locks=%v auto=%v screen=%v phones=%v", i, s.TimerLocks(), s.TimerAuto(), s.TimerOnScreen(), s.TimerOnPhones())
+		}
+	}
+	// Without a countdown the options are dropped.
+	s := timerSlide(OpenText, 0)
+	s.TimerStart, s.TimerEnd, s.TimerShow = "auto", "show", "phones"
+	if err := NormalizeSlide(&s, 0); err != nil || s.TimerStart != "" || s.TimerEnd != "" || s.TimerShow != "" {
+		t.Fatalf("options without a countdown: %+v %v", s, err)
+	}
+	if s.HasTimer() || s.TimerLocks() || s.TimerOnScreen() || s.TimerOnPhones() || s.TimerAuto() {
+		t.Fatal("a slide without a countdown has none")
+	}
+}
+
+func TestCountdown_SecurityRejectsUnknownOptions(t *testing.T) {
+	for _, c := range []struct{ field, start, end, show string }{
+		{"timer_start", "later", "", ""},
+		{"timer_start", "AUTO", "", ""},
+		{"timer_end", "", "explode", ""},
+		{"timer_end", "", "<script>", ""},
+		{"timer_show", "", "", "everywhere"},
+		{"timer_show", "", "", " both"},
+	} {
+		for _, ty := range []SlideType{MultipleChoice, Content} {
+			s := timerSlide(ty, 60)
+			s.TimerStart, s.TimerEnd, s.TimerShow = c.start, c.end, c.show
+			err := NormalizeSlide(&s, 2)
+			if !IsValidation(err) || !strings.Contains(err.Error(), "slides[2]."+c.field) {
+				t.Fatalf("%s %+v accepted: %v", ty, c, err)
+			}
+		}
+	}
+}
+
+func TestCountdown_LogicOldDecksLoadUnchanged(t *testing.T) {
+	// A deck saved before the options existed loads and saves byte for byte.
+	in := `{"type":"word_cloud","title":"Q","timer":30}`
+	var s Slide
+	if err := json.Unmarshal([]byte(in), &s); err != nil {
+		t.Fatal(err)
+	}
+	if err := NormalizeSlide(&s, 0); err != nil {
+		t.Fatal(err)
+	}
+	j, _ := json.Marshal(s)
+	for _, k := range []string{"timer_start", "timer_end", "timer_show"} {
+		if strings.Contains(string(j), k) {
+			t.Fatalf("defaults must be omitted: %s", j)
+		}
+	}
+	if !s.TimerLocks() || s.TimerAuto() || !s.TimerOnScreen() || !s.TimerOnPhones() {
+		t.Fatalf("old timer semantics changed: %+v", s)
+	}
+}
+
 func TestHiddenTimer_LogicYAMLAndJSONRoundTrip(t *testing.T) {
 	p := Presentation{Title: "Deck", Slides: []Slide{
-		{Type: WordCloud, Title: "Words", Hidden: true, Timer: 45},
+		{Type: WordCloud, Title: "Words", Hidden: true, Timer: 45, TimerStart: "auto", TimerEnd: "show", TimerShow: "phones"},
 		{Type: Content, Title: "Intro", Hidden: true},
 		{Type: OpenText, Title: "Visible"},
 	}}
@@ -82,6 +180,9 @@ func TestHiddenTimer_LogicYAMLAndJSONRoundTrip(t *testing.T) {
 	}
 	if err := Normalize(&back); err != nil {
 		t.Fatal(err)
+	}
+	if b := back.Slides[0]; b.TimerStart != "auto" || b.TimerEnd != "show" || b.TimerShow != "phones" {
+		t.Fatalf("countdown options lost: %+v", b)
 	}
 	if !back.Slides[0].Hidden || back.Slides[0].Timer != 45 || !back.Slides[1].Hidden || back.Slides[2].Hidden {
 		t.Fatalf("round trip = %+v", back.Slides)

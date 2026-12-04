@@ -337,6 +337,31 @@ func (s *Server) handleRespond(w http.ResponseWriter, r *http.Request, sess *liv
 	s.writeReceipt(w, r, rc, c)
 }
 
+// handleCountdown starts (once) the participant's own countdown on a
+// self-paced slide and returns its server-side deadline. Calling it again
+// returns the same deadline; the body carries only the slide id (unknown
+// fields such as a client start time are refused).
+func (s *Server) handleCountdown(w http.ResponseWriter, r *http.Request, sess *live.Session, pid string) {
+	if s.lim.respond != nil && !s.lim.respond.Allow(pid) {
+		w.Header().Set("Retry-After", "2")
+		writeErr(w, http.StatusTooManyRequests, "rate_limited", "slow down a little")
+		return
+	}
+	var in struct {
+		SlideID string `json:"slide_id"`
+	}
+	if err := decode(w, r, 1024, &in); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	v, err := sess.OpenCountdown(pid, in.SlideID)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, v)
+}
+
 // writeReceipt answers an accepted answer. In durable mode (c != nil) it
 // waits for the answer's commit, at most live.commit_timeout: 200 with
 // "saved": true once committed; 202 ("accepted, not saved yet") when the

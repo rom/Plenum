@@ -212,13 +212,37 @@ Presenter controls:
 * **Next / previous question:** the server holds the presentation state. A phone that joins late or reconnects immediately sees the current question.
 * **Hide results until you reveal them:** set *hide results* for the whole presentation, or toggle results per slide.
 * **Lock voting:** freezes results while you discuss them.
-* **Voting timer:** give any interactive question except a quiz a timer (10 seconds to 30 minutes) in the editor. In the console, **Start timer**, **Pause timer**, **+30 s** and **Reset timer** control it; the countdown is shown on the big screen, in the console and on every phone. When it reaches zero the server closes voting automatically, even if your laptop is offline. **+30 s** or **Restart timer** afterwards reopens voting. Timers apply in presenter pace only; quiz time limits work as before.
+* **Countdown:** put a clock on any slide except a quiz question, from 10 seconds to 30 minutes, to close voting or to time a break or a discussion (see [Countdown](#countdown)).
 * **Reset:** starts a new round for the current slide. Earlier answers are archived, not shown.
 * **Start / stop:** before you start, and after you stop, participants see "Waiting for the presenter".
 
 ![The presenter console during a multiple-choice question: the header shows the join code, 24 joined with the team sizes, and the buttons Edit slides, Open audience screen, Phone remote and Embed link. The main area shows the live bar chart (Wednesday 50 percent) with a voting timer at 56 seconds, and the buttons Previous, Hide results, Close voting and Reset answers. On the right: the Big screen card with Projector mode and text size, Up next, Speaker notes and the slide list with response counts.](screenshots/usage/presenter-live-results.png)
 
 *The presenter console with live results, a running voting timer, speaker notes and what comes next.*
+
+### Countdown
+
+Any slide except a quiz question can have a countdown: a question ("one minute to vote") as well as a content slide ("Break: 5 minutes", "Discuss with your neighbour"). Set it under **Countdown** in the editor, in seconds (10 seconds to 30 minutes; presets of 15 s to 5 min on questions and 1 to 15 min on content slides). Quiz questions keep their own [time limit](#quiz). Once a slide has a countdown, three options appear:
+
+| Option | Choices (default first) | What it does |
+|---|---|---|
+| **Starts** (`timer_start`) | *When I start it* (`manual`), *When the slide opens* (`auto`) | Manual: the countdown waits, paused at its full time, until you start it. Automatic: it starts when you open the slide (or start the session on it). |
+| **At zero** (`timer_end`) | *Close answers* (`lock`), *Only show the clock* (`show`) | Close answers: the server closes voting at zero, exactly like **Close voting**, even if your laptop is offline. Only show the clock: answers stay open. A content slide always only shows the clock. |
+| **Shown on** (`timer_show`) | *Big screen and phones* (`both`), *Big screen only* (`screen`), *Phones only* (`phones`) | Where the audience sees the clock. The presenter console always shows it (with *Shown on phones only* next to it when the big screen does not). |
+
+**While presenting**, the console and the [phone remote](#phone-remote) have **Start timer** / **Pause timer**, **+30 s** and **Reset timer** for every slide with a countdown, and `T` starts or pauses it. **+30 s** or **Restart timer** after zero reopens voting on a slide that closed it; on a slide that only shows the clock they never unlock voting you closed by hand. The countdown is corrected for each device's clock, so the big screen and all phones show the same time. Countdown ticks and the time-up sound follow **Settings → Sound** ([Sound](#sound)), and the [progress meter](#progress-on-participant-screens) can hide while a countdown runs.
+
+**In a self-paced survey** ([audience pace](#self-paced-surveys-audience-pace)) a countdown on a question that starts *when the slide opens* runs for each participant on their own phone, from when they open the question. A countdown you start yourself is not used there, and *Shown on* does not apply (the phone is the only place). With *Close answers*:
+
+* the server measures the time on its own clock from when it first hears that the phone opened the question; it refuses answers that arrive later than the countdown plus 3 seconds for network latency (`409 time_up`). The phone's clock is never trusted;
+* the phone shows **Time's up!** with *Your time for this question is over. You can continue with the next one.*, and the participant goes on with **Next**. An answer sent in time stays, also when its receipt is confirmed later;
+* **offline**: the phone starts its own clock when it cannot reach the server, and tells the server once it can. An answer saved on the phone while offline counts when it reaches the server within the participant's time as the server measures it; if it arrives later, the phone says *Not sent: time ran out*. If the server never heard that the question was opened, the answer itself starts the clock and is accepted;
+* opening the question again, in another tab or after a reload, never restarts the clock; [resetting the slide](#presenting) starts a new round with a new countdown for everyone. The participants' clocks are kept in the server's memory: after a server restart, a participant's clock starts again when they next open the question.
+* a longer countdown, *Only show the clock* or no countdown, saved in the editor while the survey runs, applies at once to everyone, also to participants whose time had already run out.
+
+Content slides are not part of a self-paced survey on phones; a countdown on one runs on the big screen, from the console, as in presenter pace.
+
+**Accessibility:** the clock has a text alternative ("2:05 left", "Time is up – voting is closed"), screen readers hear it every five minutes on long countdowns, each minute in the last five, and at 30, 10 and 5 seconds and zero, never every second; the last-seconds pulse stops with *reduce motion*. Some participants need more time: choose a generous time, use **+30 s** or **Reset timer** when someone asks, or choose *Only show the clock* (see [ACCESSIBILITY](ACCESSIBILITY.md#known-limitations)).
 
 ### Ask a follow-up
 
@@ -256,7 +280,7 @@ You need the right to edit the presentation *and* to present it (owner, co-owner
 | `H` | Hide / show the join bar (code and QR) |
 | `F` | Full screen |
 | `Q` | Open the Q&A panel |
-| `T` | Start / pause the voting timer |
+| `T` | Start / pause the countdown |
 | `C` | Projector mode on / off (high contrast on the big screen) |
 | `J` | Show / hide the full-screen join QR code on the big screen |
 | `+` / `-` / `0` | Zoom the big screen in / out in steps (50–300 %), `0` resets |
@@ -283,7 +307,7 @@ Both are saved with the presentation and reach every open big screen at once, so
 
 ### Phone remote
 
-Click **Phone remote** in the presenter console and scan the QR code with your phone. The phone shows big **Previous / Next** buttons, start/stop, show/hide results, close voting, reveal and restart timer for quizzes, big screen zoom (− / + / reset), the slide title, your speaker notes, the next slide, the number of participants online, and the audience questions with **Approve**, **Mark answered** and **Hide**. Destructive actions (reset, delete) stay in the console. If you may also edit the presentation, the phone has **Ask follow-up** as well ([without suggestions](#ask-a-follow-up)).
+Click **Phone remote** in the presenter console and scan the QR code with your phone. The phone shows big **Previous / Next** buttons, start/stop, show/hide results, close voting, reveal and restart timer for quizzes, the countdown with **Start timer** / **Pause timer**, **+30 s** and **Reset timer**, big screen zoom (− / + / reset), the slide title, your speaker notes, the next slide, the number of participants online, and the audience questions with **Approve**, **Mark answered** and **Hide**. Destructive actions (reset, delete) stay in the console. If you may also edit the presentation, the phone has **Ask follow-up** as well ([without suggestions](#ask-a-follow-up)).
 
 * The link is personal: it acts as you, for this one presentation only, and is valid for 12 hours (`auth.remote_ttl`). If your account is disabled or loses the right to present, the link stops working at once.
 * **Revoke all remote links** in the same dialog invalidates every remote link of the presentation immediately (also after a server restart). Create a new one afterwards.
@@ -497,7 +521,7 @@ Options:
 * **Count:** *Questions only* (default; every interactive slide, quizzes included, whatever its type) or *All slides*. Hidden slides are never counted, and nothing about them is sent to phones.
 * **Position on phones:** *Top* (under the header) or *Bottom* (after the question, above the reactions). Before the session starts, including the countdown to a [scheduled start](#scheduled-and-recurring-sessions), no meter is shown.
 * **Show on the big screen too:** a compact meter at the bottom centre of the big screen, away from the join bar (presenter pace).
-* **Hide while a quiz countdown runs:** for quizzes where the meter would distract.
+* **Hide while a countdown runs:** while a quiz countdown or a slide [countdown](#countdown) runs (in a self-paced survey, the participant's own), where the meter would distract.
 
 How progress is counted:
 
@@ -670,7 +694,7 @@ A presentation can play sound on the big screen, on participants' phones, or bot
 **Where sounds are set**
 
 * **Slide editor → Sound:** a **Sound when the slide opens** (once) and a **Soundtrack for this slide**, which replaces the background track while the slide is shown. Each has **Plays on** (*Big screen*, *Phones*, *Big screen and phones*) and a **Volume**; soundtracks can **repeat** and **fade in/out** (0–10 seconds). With a background track, **No background track on this slide** makes the slide silent.
-* **Settings → Sound:** a **Background track** that continues across slide changes (unless a slide has its own soundtrack or silence), and **Sounds for live events**, each off or on per target: countdown ticks in the last five seconds of a quiz or voting timer, time up, the correct answer revealed (phones play a different sound for a right and a wrong answer), the leaderboard, a new Q&A question (presenter console only), the phone's own answer received (a subtle pop, phones only) and reactions (big screen only, at most one sound every 1.5 seconds).
+* **Settings → Sound:** a **Background track** that continues across slide changes (unless a slide has its own soundtrack or silence), and **Sounds for live events**, each off or on per target: countdown ticks in the last five seconds of a quiz or a slide [countdown](#countdown), time up, the correct answer revealed (phones play a different sound for a right and a wrong answer), the leaderboard, a new Q&A question (presenter console only), the phone's own answer received (a subtle pop, phones only) and reactions (big screen only, at most one sound every 1.5 seconds).
 * Give uploaded sounds a **title**, and a **transcript** when they contain speech: it is shown next to the sound controls on phones, the big screen and the presenter console.
 
 Nothing plays in the editor unless you press **Preview**.

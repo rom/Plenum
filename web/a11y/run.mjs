@@ -1354,6 +1354,65 @@ async function main() {
       await api(op, srv.url, 'POST', `/api/v1/presentations/${survey.id}/live`, { action: 'stop' });
       await progCtx.close();
 
+      // Countdowns: the editor's options, a break on a content slide (big
+      // screen and phone), a running and an expired countdown on a phone, and
+      // a self-paced question whose own countdown has run out.
+      const cdDeck = await api(op, srv.url, 'POST', '/api/v1/presentations/import', {
+        title: 'Countdown check',
+        slides: [
+          { type: 'content', title: 'Break: 5 minutes', body: 'Coffee is in the hall.', timer: 300, timer_start: 'auto' },
+          { type: 'content', title: 'Discuss with your neighbour', timer: 10, timer_start: 'auto', timer_show: 'phones' },
+          { type: 'multiple_choice', title: 'Ready to go on?', options: [{ id: 'o0', label: 'Yes' }, { id: 'o1', label: 'No' }], timer: 60, timer_end: 'show', timer_show: 'screen' },
+        ],
+      });
+      await page.goto(srv.url + '/edit/' + cdDeck.id);
+      await page.waitForSelector('main');
+      await page.getByText('Ready to go on?', { exact: true }).first().click();
+      await page.waitForSelector('.timer-opts input[name=timer-end]');
+      await check(page, 'editor: countdown options (question)', { settle: 400 });
+      await page.getByText('Break: 5 minutes', { exact: true }).first().click();
+      await page.waitForSelector('.timer-opts input[name=timer-start][value=auto]:checked');
+      await check(page, 'editor: countdown options (content slide)', { settle: 400 });
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${cdDeck.id}/live`, { action: 'start' });
+      const cdCtx = await browser.newContext({ ...ctxOpts, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+      const cdPhone = await cdCtx.newPage();
+      await cdPhone.goto(srv.url + '/j/' + cdDeck.code);
+      const cdNick = cdPhone.locator('dialog[open]');
+      if (await cdNick.count()) await cdPhone.keyboard.press('Escape');
+      await cdPhone.waitForSelector('.qhead .tm[role=timer]');
+      await check(cdPhone, 'participant: countdown running on a content slide', { settle: 600 });
+      const cdScreen = await op.newPage();
+      await cdScreen.goto(srv.url + '/screen/' + cdDeck.id);
+      await cdScreen.waitForSelector('.cclock .tm[role=timer]');
+      await check(cdScreen, 'screen: countdown on a content slide (break)', { settle: 600 });
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${cdDeck.id}/live`, { action: 'next' });
+      await cdPhone.waitForSelector('.qhead .tm.up', { timeout: 20000 });
+      await check(cdPhone, 'participant: countdown expired on a content slide', { settle: 600 });
+      await page.goto(srv.url + '/present/' + cdDeck.id);
+      await page.waitForSelector('.timer-ctl');
+      await check(page, 'presenter: countdown shown on phones only', { settle: 600 });
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${cdDeck.id}/live`, { action: 'next' });
+      await cdScreen.waitForSelector('.head .tm[role=timer]');
+      await check(cdScreen, 'screen: countdown on a question (big screen only)', { settle: 600 });
+      await cdScreen.close();
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${cdDeck.id}/live`, { action: 'stop' });
+      const cdSurvey = await api(op, srv.url, 'POST', '/api/v1/presentations/import', {
+        title: 'Timed survey',
+        settings: { pace: 'audience' },
+        slides: [
+          { type: 'multiple_choice', title: 'Quick: which colour?', options: [{ id: 'o0', label: 'Red' }, { id: 'o1', label: 'Blue' }], timer: 10, timer_start: 'auto' },
+          { type: 'open_text', title: 'Anything else?' },
+        ],
+      });
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${cdSurvey.id}/live`, { action: 'start' });
+      await cdPhone.goto(srv.url + '/j/' + cdSurvey.code);
+      await cdPhone.waitForSelector('.audience .qhead .tm[role=timer]');
+      await check(cdPhone, 'participant: self-paced countdown running', { settle: 600 });
+      await cdPhone.waitForSelector('[data-countdown=up]', { timeout: 20000 });
+      await check(cdPhone, 'participant: self-paced countdown expired (time is up, continue)', { settle: 600 });
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${cdSurvey.id}/live`, { action: 'stop' });
+      await cdCtx.close();
+
       // Audience language: a Finnish presentation presented from an English
       // interface. The big screen and the phone are in Finnish (texts, lang
       // attributes and accessible names); the presenter's own full-screen and

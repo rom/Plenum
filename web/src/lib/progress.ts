@@ -182,9 +182,21 @@ export function gauge(p: Progress, r = 40, cx = 50, cy = 50): { angle: number; x
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
-/** Whether the meter is hidden right now: during a running quiz countdown when the presenter asked for that. */
-export function hiddenNow(s: ProgressSettings, slideType: string | undefined, quiz: { revealed: boolean } | undefined | null): boolean {
-  return !!s.hide_countdown && slideType === 'quiz' && !!quiz && !quiz.revealed;
+/**
+ * Whether the meter is hidden right now: while a countdown runs, when the
+ * presenter asked for that. That is a quiz countdown, or a running slide
+ * countdown (the presenter's clock, or a participant's own clock in a
+ * self-paced survey).
+ */
+export function hiddenNow(
+  s: ProgressSettings,
+  slideType: string | undefined,
+  quiz: { revealed: boolean } | undefined | null,
+  timer?: { running: boolean } | null,
+): boolean {
+  if (!s.hide_countdown) return false;
+  if (slideType === 'quiz') return !!quiz && !quiz.revealed;
+  return !!timer?.running;
 }
 
 /** A sample for the settings previews: question 3 of 8. */

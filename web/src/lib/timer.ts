@@ -1,14 +1,18 @@
-// Voting timer helpers (see internal/live/timer.go). The server owns the
+// Countdown helpers (see internal/live/timer.go). The server owns the
 // countdown; clients only display it, correcting for clock skew with the
 // frame's server_time.
 
-import type { TimerView } from './types';
+import { isInteractive } from './slides';
+import type { CountdownView, Slide, SlideType, TimerView } from './types';
 
 /** Allowed timer range in seconds (model.MinTimer / model.MaxTimer). */
 export const timerLimits = { min: 10, max: 30 * 60 };
 
 /** Preset durations offered in the editor, in seconds. */
 export const timerPresets = [15, 30, 60, 120, 300];
+
+/** Longer presets offered on content slides (breaks, group work). */
+export const contentPresets = [60, 300, 600, 900];
 
 /**
  * Whole seconds left on a timer. While running, the server deadline is
@@ -45,11 +49,13 @@ export function parseTimer(input: string | number): number | undefined | null {
 }
 
 /**
- * Seconds at which the screen-reader announcement should fire: at each
- * full minute, at 30, 10 and 5 seconds and when time is up.
+ * Seconds at which the screen-reader announcement should fire: every five
+ * minutes on a long countdown, each full minute from five minutes left, at
+ * 30, 10 and 5 seconds and when time is up. Never every second.
  */
 export function timerMilestone(seconds: number): boolean {
-  return seconds === 0 || seconds === 5 || seconds === 10 || seconds === 30 || (seconds > 0 && seconds % 60 === 0);
+  if (seconds === 0 || seconds === 5 || seconds === 10 || seconds === 30) return true;
+  return seconds > 0 && seconds % (seconds > 300 ? 300 : 60) === 0;
 }
 
 /** Index of the next (dir 1) or previous (dir -1) slide that is not hidden, or -1. */
@@ -57,4 +63,111 @@ export function visibleStep(index: number, dir: 1 | -1, count: number, hidden: r
   const skip = new Set(hidden);
   for (let i = index + dir; i >= 0 && i < count; i += dir) if (!skip.has(i)) return i;
   return -1;
+}
+
+// ---------- countdown options (model/timer.go) ----------
+
+type Timed = Pick<Slide, 'type' | 'timer' | 'timer_start' | 'timer_end' | 'timer_show'>;
+
+/** Whether a slide type can carry a countdown: every type except a quiz question. */
+export function timerAllowed(type: SlideType | undefined): boolean {
+  return !!type && type !== 'quiz';
+}
+
+/** Whether the slide has a countdown. */
+export function hasTimer(s: Timed | undefined): boolean {
+  return !!s && !!s.timer && s.timer > 0 && timerAllowed(s.type);
+}
+
+/** Whether answers lock at zero (questions, unless they only show the clock). */
+export function timerLocks(s: Timed | undefined): boolean {
+  return hasTimer(s) && isInteractive(s!.type) && s!.timer_end !== 'show';
+}
+
+/** Whether the countdown starts by itself when the slide opens. */
+export function timerAuto(s: Timed | undefined): boolean {
+  return hasTimer(s) && s!.timer_start === 'auto';
+}
+
+/** Whether the big screen shows the countdown. */
+export function timerOnScreen(s: Timed | undefined): boolean {
+  return hasTimer(s) && s!.timer_show !== 'phones';
+}
+
+/** Whether phones show the countdown. */
+export function timerOnPhones(s: Timed | undefined): boolean {
+  return hasTimer(s) && s!.timer_show !== 'screen';
+}
+
+/**
+ * Whether a slide runs a countdown per participant in a self-paced survey:
+ * an automatic countdown on a question (shown on the phone wherever the
+ * editor says, because there is no shared big screen for it).
+ */
+export function selfTimed(s: Timed | undefined): boolean {
+  return timerAuto(s) && isInteractive(s!.type) && s!.type !== 'quiz';
+}
+
+/**
+ * Sets one countdown option on a slide, storing the default as absent (the
+ * server does the same), and drops the options when there is no countdown.
+ */
+export function setTimerOption(s: Timed, key: 'timer_start' | 'timer_end' | 'timer_show', value: string): void {
+  const defaults: Record<typeof key, string> = { timer_start: 'manual', timer_end: 'lock', timer_show: 'both' };
+  const rec = s as Record<string, unknown>;
+  if (value === defaults[key] || value === '') delete rec[key];
+  else rec[key] = value;
+  cleanTimerOptions(s);
+}
+
+/** Drops countdown options that mean nothing on the slide (no countdown; "show" on content). */
+export function cleanTimerOptions(s: Timed): void {
+  const rec = s as Record<string, unknown>;
+  if (!hasTimer(s)) {
+    delete rec.timer_start;
+    delete rec.timer_end;
+    delete rec.timer_show;
+  } else if (!isInteractive(s.type)) delete rec.timer_end;
+}
+
+/** A countdown the phone knows: the server's, or a local estimate while offline. */
+export interface PhoneCountdown extends CountdownView {
+  /** Client clock when server_time was read. */
+  client_at: number;
+  /** Started on the phone because the server could not be reached. */
+  local?: boolean;
+}
+
+/** Wraps a server countdown with the moment it arrived. */
+export function received(cd: CountdownView, clientAt: number): PhoneCountdown {
+  return { ...cd, client_at: clientAt };
+}
+
+/**
+ * A countdown started on the phone while the server cannot be reached. The
+ * server starts its own when it first hears from the phone (the opening or
+ * the answer), which is never earlier than this one.
+ */
+export function localCountdown(slideId: string, duration: number, lock: boolean, now: number): PhoneCountdown {
+  return { slide_id: slideId, duration, started_at: now, deadline: now + duration * 1000, server_time: now, client_at: now, lock, local: true };
+}
+
+/** The phone's countdown as a TimerView for SlideTimer (running until the deadline). */
+export function countdownTimer(cd: PhoneCountdown, now: number): TimerView {
+  const left = cd.deadline - (now + (cd.server_time - cd.client_at));
+  const running = left > 0;
+  return {
+    duration: cd.duration,
+    running,
+    deadline: running ? cd.deadline : undefined,
+    remaining: Math.max(0, left),
+    expired: !running,
+    auto: true,
+    lock: !!cd.lock,
+  };
+}
+
+/** Whether the phone's countdown has run out. */
+export function countdownOver(cd: PhoneCountdown | undefined, now: number): boolean {
+  return !!cd && cd.deadline - (now + (cd.server_time - cd.client_at)) <= 0;
 }

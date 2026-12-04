@@ -8,6 +8,7 @@
   import { app, errorText, toast, uiTheme } from '../state/app.svelte';
   import { t } from '../state/i18n.svelte';
   import Icon from '../components/Icon.svelte';
+  import SlideTimer from '../components/SlideTimer.svelte';
   import FollowUpDialog from '../components/FollowUpDialog.svelte';
   import JoinQRImage from '../components/JoinQRImage.svelte';
   import { formatCode, joinURL } from '../lib/code';
@@ -209,6 +210,22 @@
       <button class="btn" type="button" aria-pressed={phoneQR} onclick={() => (phoneQR = !phoneQR)}><Icon name="phone" />{t('joincode.showOnPhone')}</button>
     </div>
 
+    {#if frame.timer && st.active}
+      {@const tm = frame.timer}
+      <div class="tools rtimer" role="group" aria-label={t('timer.controls')}>
+        <SlideTimer timer={tm} serverTime={frame.server_time} announce={false} />
+        {#if tm.running}
+          <button class="btn" type="button" disabled={busy} onclick={() => act('timer_pause')}><Icon name="pause" />{t('timer.pause')}</button>
+        {:else}
+          <button class="btn" type="button" disabled={busy} onclick={() => act('timer_start')}><Icon name="timer" />{tm.expired ? t('timer.restart') : t('timer.start')}</button>
+        {/if}
+        <button class="btn" type="button" disabled={busy} onclick={() => act('timer_add')} title={t('timer.addLabel')}><Icon name="plus" />{t('timer.add')}</button>
+        {#if tm.running || tm.expired || tm.remaining !== tm.duration * 1000}
+          <button class="btn" type="button" disabled={busy} onclick={() => act('timer_stop')}><Icon name="stop" />{t('timer.stop')}</button>
+        {/if}
+      </div>
+    {/if}
+
     {#if phoneQR}
       <section id="phone-qr" class="card phoneqr" aria-labelledby="phoneqr-h">
         <h2 id="phoneqr-h">{frame.join?.qr_only ? t('joincode.scan') : t('joincode.current', { code: formatCode(frame.code) })}</h2>
@@ -301,6 +318,7 @@
   .huge { min-height: 88px; font-size: 1.25rem; font-weight: 800; justify-content: center; }
   .tools { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.5rem; }
   .tools .btn { min-height: 52px; justify-content: center; }
+  .rtimer { align-items: center; }
   .card h2 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 0.5rem; display: flex; align-items: center; gap: 0.4rem; }
   .notes { white-space: pre-line; font-size: 1.15rem; margin: 0; }
   .upnext { margin: 0.6rem 0 0; font-weight: 650; }
