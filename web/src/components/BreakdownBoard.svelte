@@ -5,35 +5,36 @@
   // scales) and does not update by itself.
   import { cellText, mergedNames, rowLabel, type Breakdown } from '../lib/breakdown';
   import { formatNumber } from '../lib/format';
-  import { t } from '../state/i18n.svelte';
+  import { audienceT } from '../state/audience.svelte';
+  const ta = audienceT();
 
   let { bd, lang }: { bd: Breakdown; lang: string } = $props();
-  const tx = () => ({ noAnswer: t('breakdown.noAnswer'), other: t('breakdown.other'), total: t('breakdown.total') });
+  const tx = () => ({ noAnswer: ta('breakdown.noAnswer'), other: ta('breakdown.other'), total: ta('breakdown.total') });
   let rows = $derived([...bd.rows, bd.total]);
   const num = (v: number | undefined) => (v === undefined || v === null ? '–' : formatNumber(v, lang, 1));
 </script>
 
 <div class="board">
-  <h1>{t('breakdown.caption', { target: bd.statement_label ? `${bd.target.title} – ${bd.statement_label}` : bd.target.title, source: bd.source.title })}</h1>
+  <h1>{ta('breakdown.caption', { target: bd.statement_label ? `${bd.target.title} – ${bd.statement_label}` : bd.target.title, source: bd.source.title })}</h1>
   {#if bd.suppressed}
-    <p class="note">{t('breakdown.suppressed', { min: bd.min_group })}</p>
+    <p class="note">{ta('breakdown.suppressed', { min: bd.min_group })}</p>
   {:else}
     <table>
       <thead>
         <tr>
-          <th scope="col">{t('breakdown.group')}</th>
+          <th scope="col">{ta('breakdown.group')}</th>
           {#each bd.columns as c (c.id)}<th scope="col" class="num">{c.label}</th>{/each}
-          <th scope="col" class="num">{t('breakdown.n')}</th>
+          <th scope="col" class="num">{ta('breakdown.n')}</th>
           {#if bd.kind === 'scale'}
-            <th scope="col" class="num">{t('breakdown.mean')}</th>
-            <th scope="col" class="num">{t('breakdown.median')}</th>
+            <th scope="col" class="num">{ta('breakdown.mean')}</th>
+            <th scope="col" class="num">{ta('breakdown.median')}</th>
           {/if}
         </tr>
       </thead>
       <tbody>
         {#each rows as r (r.key)}
           <tr class={r.kind}>
-            <th scope="row">{rowLabel(r, tx())}{#if r.kind === 'other' && r.merged?.length}<span class="merged">{mergedNames(r, t('breakdown.noAnswer'))}</span>{/if}</th>
+            <th scope="row">{rowLabel(r, tx())}{#if r.kind === 'other' && r.merged?.length}<span class="merged">{mergedNames(r, ta('breakdown.noAnswer'))}</span>{/if}</th>
             {#each bd.columns as c, j (c.id)}<td class="num">{cellText(r, j, bd.kind === 'scale' ? 'count' : 'row', lang)}</td>{/each}
             <td class="num">{formatNumber(r.n, lang)}</td>
             {#if bd.kind === 'scale'}
@@ -44,7 +45,7 @@
         {/each}
       </tbody>
     </table>
-    <p class="note">{bd.kind === 'scale' ? t('breakdown.boardScale', { min: bd.min_group }) : t('breakdown.boardChoice', { min: bd.min_group })}</p>
+    <p class="note">{bd.kind === 'scale' ? ta('breakdown.boardScale', { min: bd.min_group }) : ta('breakdown.boardChoice', { min: bd.min_group })}</p>
   {/if}
 </div>
 

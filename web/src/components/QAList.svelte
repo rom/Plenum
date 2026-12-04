@@ -2,8 +2,9 @@
   import { flip } from 'svelte/animate';
   import type { QuestionView } from '../lib/types';
   import Icon from './Icon.svelte';
-  import { t } from '../state/i18n.svelte';
+  import { audienceT, tPresenter } from '../state/audience.svelte';
   import { publicReplies } from '../lib/qa';
+  const ta = audienceT();
 
   let {
     questions,
@@ -26,7 +27,7 @@
 </script>
 
 {#if questions.length === 0}
-  <p class="empty muted">{t('part.noQuestions')}</p>
+  <p class="empty muted">{ta('part.noQuestions')}</p>
 {:else}
   <ul class="qa {size}">
     {#each questions.slice(0, max) as q (q.id)}
@@ -35,29 +36,29 @@
           {@const on = myVotes?.has(q.id) ?? false}
           <!-- The visible count is part of the accessible name (WCAG 2.5.3). -->
           <button class="vote" class:on type="button" aria-pressed={on} onclick={() => onvote?.(q.id, !on)}>
-            <Icon name="thumbs-up" size={20} /><span>{q.votes}</span><span class="sr-only">{on ? t('part.removeUpvote') : t('part.upvote')}</span>
+            <Icon name="thumbs-up" size={20} /><span>{q.votes}</span><span class="sr-only">{on ? ta('part.removeUpvote') : ta('part.upvote')}</span>
           </button>
         {:else}
-          <div class="vote static" aria-label="{q.votes} {t('a11y.votes')}"><Icon name="thumbs-up" size={18} /><span>{q.votes}</span></div>
+          <div class="vote static" aria-label="{q.votes} {ta('a11y.votes')}"><Icon name="thumbs-up" size={18} /><span>{q.votes}</span></div>
         {/if}
         <div class="body">
           <p>{q.body}</p>
           <div class="meta">
             {#if q.nickname}<span>{q.nickname}</span>{/if}
-            {#if q.status === 'answered'}<span class="pill ok">{t('part.answeredQ')}</span>{/if}
-            {#if q.status === 'pending'}<span class="pill">{t('present.pending')}</span>{/if}
-            {#if followup && q.followup && q.followup !== 'answered'}<span class="pill">{t('qa.follow.' + q.followup)}</span>{/if}
+            {#if q.status === 'answered'}<span class="pill ok">{ta('part.answeredQ')}</span>{/if}
+            {#if q.status === 'pending'}<span class="pill">{ta('present.pending')}</span>{/if}
+            {#if followup && q.followup && q.followup !== 'answered'}<span class="pill">{ta('qa.follow.' + q.followup)}</span>{/if}
           </div>
           {#each publicReplies(q.replies) as r (r.id)}
             <!-- Only public answers are shown here, even when the frame holds private notes. -->
-            <p class="answer"><span class="sr-only">{t('qa.publicAnswer')}: </span>{r.body}</p>
+            <p class="answer"><span class="sr-only">{ta('qa.publicAnswer')}: </span>{r.body}</p>
           {/each}
           {#if moderate}
             <div class="row mod">
-              {#if q.status !== 'visible'}<button class="btn sm" type="button" onclick={() => moderate?.(q.id, 'visible')}>{q.status === 'pending' ? t('present.approve') : t('present.show')}</button>{/if}
-              {#if q.status !== 'answered'}<button class="btn sm" type="button" onclick={() => moderate?.(q.id, 'answered')}><Icon name="check" size={16} />{t('present.markAnswered')}</button>{/if}
-              {#if q.status !== 'hidden'}<button class="btn sm" type="button" onclick={() => moderate?.(q.id, 'hidden')}><Icon name="eye-off" size={16} />{t('present.hide')}</button>{/if}
-              <button class="btn sm danger icon" type="button" aria-label={t('present.deleteQuestion')} onclick={() => moderate?.(q.id, 'delete')}><Icon name="trash" size={16} /></button>
+              {#if q.status !== 'visible'}<button class="btn sm" type="button" onclick={() => moderate?.(q.id, 'visible')}>{q.status === 'pending' ? tPresenter('present.approve') : tPresenter('present.show')}</button>{/if}
+              {#if q.status !== 'answered'}<button class="btn sm" type="button" onclick={() => moderate?.(q.id, 'answered')}><Icon name="check" size={16} />{tPresenter('present.markAnswered')}</button>{/if}
+              {#if q.status !== 'hidden'}<button class="btn sm" type="button" onclick={() => moderate?.(q.id, 'hidden')}><Icon name="eye-off" size={16} />{tPresenter('present.hide')}</button>{/if}
+              <button class="btn sm danger icon" type="button" aria-label={tPresenter('present.deleteQuestion')} onclick={() => moderate?.(q.id, 'delete')}><Icon name="trash" size={16} /></button>
             </div>
           {/if}
         </div>

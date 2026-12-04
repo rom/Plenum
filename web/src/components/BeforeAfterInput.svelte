@@ -1,7 +1,8 @@
 <script lang="ts">
   import type { Answer, BeforeAfterValue, Slide } from '../lib/types';
   import { scaleValues } from '../lib/exercises';
-  import { t } from '../state/i18n.svelte';
+  import { audienceT } from '../state/audience.svelte';
+  const ta = audienceT();
 
   // Before/after: the same question at two points in the session. The
   // phone sends {number} (scale, confidence) or {choices} (one option);
@@ -18,8 +19,8 @@
 </script>
 
 <div class="ba">
-  <p class="phase" class:after>{t(after ? 'part.afterPhase' : 'part.beforePhase')}</p>
-  {#if after && beforeText}<p class="hint">{t('part.beforeYouSaid', { answer: beforeText })}</p>{/if}
+  <p class="phase" class:after>{ta(after ? 'part.afterPhase' : 'part.beforePhase')}</p>
+  {#if after && beforeText}<p class="hint">{ta('part.beforeYouSaid', { answer: beforeText })}</p>{/if}
   {#if slide.format === 'choice'}
     <div class="choices" role="group" aria-label={slide.title}>
       {#each slide.options ?? [] as o (o.id)}

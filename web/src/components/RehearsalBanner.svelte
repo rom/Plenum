@@ -1,20 +1,22 @@
 <script lang="ts">
   import type { RehearsalMode } from '../lib/types';
-  import { t } from '../state/i18n.svelte';
+  import { audienceLang, audienceT } from '../state/audience.svelte';
   import Icon from './Icon.svelte';
+  const ta = audienceT();
+  const audience = audienceLang();
 
   // A persistent "Rehearsal" / "Demo" banner. On the phone it also says that
   // answers are not kept; on the big screen it stays visible to the room.
   let { mode, variant = 'console' }: { mode: RehearsalMode; variant?: 'console' | 'screen' | 'phone' } = $props();
-  const label = $derived(mode === 'demo' ? t('rehearsal.badgeDemo') : t('rehearsal.badge'));
+  const label = $derived(mode === 'demo' ? ta('rehearsal.badgeDemo') : ta('rehearsal.badge'));
 </script>
 
-<div class="rb {variant} {mode}" role="note">
+<div class="rb {variant} {mode}" role="note" lang={audience()}>
   <span class="badge"><Icon name="sparkles" size={variant === 'screen' ? 22 : 16} />{label}</span>
   {#if variant === 'phone'}
-    <span class="txt">{mode === 'demo' ? t('rehearsal.phoneDemo') : t('rehearsal.phone')}</span>
+    <span class="txt">{mode === 'demo' ? ta('rehearsal.phoneDemo') : ta('rehearsal.phone')}</span>
   {:else if variant === 'screen'}
-    <span class="txt">{t('rehearsal.screen')}</span>
+    <span class="txt">{ta('rehearsal.screen')}</span>
   {/if}
 </div>
 

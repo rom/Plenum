@@ -1,9 +1,10 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import type { Answer, Slide } from '../lib/types';
-  import { t } from '../state/i18n.svelte';
+  import { audienceT } from '../state/audience.svelte';
   import { optionsFor } from '../lib/slides';
   import Icon from './Icon.svelte';
+  const ta = audienceT();
 
   let { slide, previous, busy = false, disabled = false, participant = '', onsubmit }: { slide: Slide; previous?: Answer; busy?: boolean; disabled?: boolean; participant?: string; onsubmit: (a: Answer) => void } = $props();
 
@@ -31,7 +32,7 @@
 </script>
 
 <div class="imgchoice" role="group" aria-label={slide.title}>
-  {#if multi}<p class="hint">{t('part.chooseUpTo', { count: limit })}</p>{/if}
+  {#if multi}<p class="hint">{ta('part.chooseUpTo', { count: limit })}</p>{/if}
   <div class="grid" class:few={opts.length <= 2}>
     {#each opts as o (o.id)}
       <button type="button" class="pic" class:sel={selected(o.id)} aria-pressed={selected(o.id)} disabled={disabled || busy} onclick={() => pick(o.id)}>
@@ -45,7 +46,7 @@
   </div>
   {#if multi}
     <button class="btn primary xl" type="button" disabled={chosen.length === 0 || busy || disabled} onclick={() => onsubmit({ choices: chosen })}>
-      {busy ? t('part.sending') : t('part.submit')}
+      {busy ? ta('part.sending') : ta('part.submit')}
     </button>
   {/if}
 </div>

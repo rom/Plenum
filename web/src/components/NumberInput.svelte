@@ -2,7 +2,8 @@
   import type { Answer, Slide } from '../lib/types';
   import { sliderUsable, snapToStep } from '../lib/interactive';
   import { parseNumber } from '../lib/slides';
-  import { t } from '../state/i18n.svelte';
+  import { audienceT } from '../state/audience.svelte';
+  const ta = audienceT();
 
   let { slide, previous, busy = false, disabled = false, onsubmit }: { slide: Slide; previous?: Answer; busy?: boolean; disabled?: boolean; onsubmit: (a: Answer) => void } = $props();
 
@@ -26,7 +27,7 @@
 </script>
 
 <form class="num" onsubmit={submit}>
-  <label for="num-in" class="hint">{t('part.numberHint', { min, max })}</label>
+  <label for="num-in" class="hint">{ta('part.numberHint', { min, max })}</label>
   <div class="row-in">
     <input
       id="num-in"
@@ -47,12 +48,12 @@
     {#if slide.unit}<span class="unit">{slide.unit}</span>{/if}
   </div>
   {#if sliderUsable(min, max, step)}
-    <input class="slider" type="range" {min} {max} {step} value={value ?? (min + max) / 2} aria-label={t('part.numberSlider')} {disabled}
+    <input class="slider" type="range" {min} {max} {step} value={value ?? (min + max) / 2} aria-label={ta('part.numberSlider')} {disabled}
       oninput={(e) => (raw = (e.currentTarget as HTMLInputElement).value)} />
     <div class="ends" aria-hidden="true"><span>{min}</span><span>{max}</span></div>
   {/if}
-  <p id="num-err" class="err" aria-live="polite">{raw.trim() && !valid ? t('part.numberInvalid', { min, max, step }) : ''}</p>
-  <button class="btn primary xl" type="submit" disabled={!valid || busy || disabled}>{busy ? t('part.sending') : t('part.submit')}</button>
+  <p id="num-err" class="err" aria-live="polite">{raw.trim() && !valid ? ta('part.numberInvalid', { min, max, step }) : ''}</p>
+  <button class="btn primary xl" type="submit" disabled={!valid || busy || disabled}>{busy ? ta('part.sending') : ta('part.submit')}</button>
 </form>
 
 <style>

@@ -2,7 +2,8 @@
   import type { OptionResult } from '../lib/types';
   import { barFraction, roundPercents } from '../lib/chart';
   import AnimatedNumber from './AnimatedNumber.svelte';
-  import { t } from '../state/i18n.svelte';
+  import { audienceT } from '../state/audience.svelte';
+  const ta = audienceT();
 
   let { options, chart = 'bars', size = 'md', lang = 'en' }: { options: OptionResult[]; chart?: string; size?: 'sm' | 'md' | 'lg'; lang?: string } = $props();
 
@@ -41,8 +42,8 @@
     </ul>
   {/if}
   <table class="sr-only">
-    <caption>{t('a11y.resultsTable')}</caption>
-    <thead><tr><th>{t('a11y.option')}</th><th>{t('a11y.votes')}</th><th>{t('a11y.percent')}</th></tr></thead>
+    <caption>{ta('a11y.resultsTable')}</caption>
+    <thead><tr><th>{ta('a11y.option')}</th><th>{ta('a11y.votes')}</th><th>{ta('a11y.percent')}</th></tr></thead>
     <tbody>
       {#each options as o, i (o.id)}<tr><td>{name(o)}</td><td>{o.count}</td><td>{pcts[i]}%</td></tr>{/each}
     </tbody>

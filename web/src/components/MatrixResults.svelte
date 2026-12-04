@@ -3,7 +3,8 @@
   import { matrixToPercent } from '../lib/interactive';
   import { pos100 } from '../lib/exercises';
   import { formatNumber } from '../lib/format';
-  import { t } from '../state/i18n.svelte';
+  import { audienceT } from '../state/audience.svelte';
+  const ta = audienceT();
 
   // Two-axis positioning results: each item at its mean with a cross over
   // the middle half of the placements (interquartile range) on each axis,
@@ -32,8 +33,8 @@
 <div class="mx {size}">
   {#if size !== 'sm'}
     <div class="tools">
-      {#if plane?.dots?.length}<label class="check"><input type="checkbox" bind:checked={dots} />{t('results.showDots')}</label>{/if}
-      <label class="check"><input type="checkbox" bind:checked={table} />{t('results.showTable')}</label>
+      {#if plane?.dots?.length}<label class="check"><input type="checkbox" bind:checked={dots} />{ta('results.showDots')}</label>{/if}
+      <label class="check"><input type="checkbox" bind:checked={table} />{ta('results.showTable')}</label>
     </div>
   {/if}
   <div class="wrap">
@@ -78,12 +79,12 @@
     </div>
     <span class="xlab" aria-hidden="true"><span class="end">{slide.x_min_label ?? ''}</span><strong>{xLabel} →</strong><span class="end">{slide.x_max_label ?? ''}</span></span>
   </div>
-  {#if plane?.more}<p class="note">{t('results.moreDots', { count: plane.more })}</p>{/if}
+  {#if plane?.more}<p class="note">{ta('results.moreDots', { count: plane.more })}</p>{/if}
   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-  <div class:sr-only={!table} class="tbl" tabindex={table ? 0 : undefined} role={table ? 'region' : undefined} aria-label={table ? t('results.positionTable', { x: xLabel, y: yLabel }) : undefined}>
+  <div class:sr-only={!table} class="tbl" tabindex={table ? 0 : undefined} role={table ? 'region' : undefined} aria-label={table ? ta('results.positionTable', { x: xLabel, y: yLabel }) : undefined}>
     <table class="data">
-      <caption>{t('results.positionTable', { x: xLabel, y: yLabel })}</caption>
-      <thead><tr><th scope="col">{t('a11y.option')}</th><th scope="col" class="num">{xLabel}</th><th scope="col" class="num">{t('results.middleHalf')}</th><th scope="col" class="num">{yLabel}</th><th scope="col" class="num">{t('results.middleHalf')}</th><th scope="col" class="num">{t('a11y.count')}</th></tr></thead>
+      <caption>{ta('results.positionTable', { x: xLabel, y: yLabel })}</caption>
+      <thead><tr><th scope="col">{ta('a11y.option')}</th><th scope="col" class="num">{xLabel}</th><th scope="col" class="num">{ta('results.middleHalf')}</th><th scope="col" class="num">{yLabel}</th><th scope="col" class="num">{ta('results.middleHalf')}</th><th scope="col" class="num">{ta('a11y.count')}</th></tr></thead>
       <tbody>
         {#each items as it (it.id)}
           <tr><th scope="row">{name(it)}</th><td class="num">{it.count ? f(it.x) : '–'}</td><td class="num">{it.count ? `${f(it.x_q1)}–${f(it.x_q3)}` : '–'}</td><td class="num">{it.count ? f(it.y) : '–'}</td><td class="num">{it.count ? `${f(it.y_q1)}–${f(it.y_q3)}` : '–'}</td><td class="num">{it.count}</td></tr>
@@ -92,8 +93,8 @@
     </table>
     {#if plane && total}
       <table class="data">
-        <caption>{t('results.quadrantCounts')}</caption>
-        <tbody>{#each [0, 1, 2, 3] as q (q)}<tr><th scope="row">{quadrants[q] || t('editor.quadrant.' + q)}</th><td class="num">{plane.quadrants[q] ?? 0}</td></tr>{/each}</tbody>
+        <caption>{ta('results.quadrantCounts')}</caption>
+        <tbody>{#each [0, 1, 2, 3] as q (q)}<tr><th scope="row">{quadrants[q] || ta('editor.quadrant.' + q)}</th><td class="num">{plane.quadrants[q] ?? 0}</td></tr>{/each}</tbody>
       </table>
     {/if}
   </div>

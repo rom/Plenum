@@ -1,7 +1,8 @@
 <script lang="ts">
   import type { Answer, PairPick, Slide } from '../lib/types';
   import { pairwiseSchedule } from '../lib/exercises';
-  import { t } from '../state/i18n.svelte';
+  import { audienceT } from '../state/audience.svelte';
+  const ta = audienceT();
 
   // Pairwise comparison: one pair per round, the participant picks the one
   // they prefer. The pairs come from the shared per-participant schedule
@@ -30,8 +31,8 @@
     winners = next;
     if (round < pairs.length - 1) {
       round++;
-      announce = t('part.chosePair', { item: label(id) }) + ' ' + t('part.roundOf', { n: round + 1, count: pairs.length });
-    } else announce = t('part.chosePair', { item: label(id) });
+      announce = ta('part.chosePair', { item: label(id) }) + ' ' + ta('part.roundOf', { n: round + 1, count: pairs.length });
+    } else announce = ta('part.chosePair', { item: label(id) });
   }
   function submit() {
     const out: PairPick[] = pairs.map(([a, b], i) => ({ a, b, winner: winners[i] }));
@@ -40,15 +41,15 @@
 </script>
 
 {#if !pair}
-  <p class="hint">{t('part.notReady')}</p>
+  <p class="hint">{ta('part.notReady')}</p>
 {:else}
   <div class="pw">
-    <p class="progress">{t('part.roundOf', { n: round + 1, count: pairs.length })}</p>
-    <p class="hint">{t('part.pairwiseHint')}</p>
-    <div class="pair" role="group" aria-label={t('part.roundOf', { n: round + 1, count: pairs.length })}>
+    <p class="progress">{ta('part.roundOf', { n: round + 1, count: pairs.length })}</p>
+    <p class="hint">{ta('part.pairwiseHint')}</p>
+    <div class="pair" role="group" aria-label={ta('part.roundOf', { n: round + 1, count: pairs.length })}>
       {#each pair as id, k (id)}
         {@const o = opt(id)}
-        {#if k === 1}<span class="vs" aria-hidden="true">{t('part.versus')}</span>{/if}
+        {#if k === 1}<span class="vs" aria-hidden="true">{ta('part.versus')}</span>{/if}
         <button type="button" class="side" class:sel={winners[round] === id} aria-pressed={winners[round] === id} {disabled} onclick={() => choose(id)}>
           {#if o?.image}<img src={o.image} alt={o.label ? '' : o.alt} />{/if}
           {#if o?.label}<span>{o.label}</span>{/if}
@@ -56,11 +57,11 @@
       {/each}
     </div>
     <div class="row">
-      <button class="btn" type="button" disabled={round === 0} onclick={() => (round = round - 1)}>{t('part.previousRound')}</button>
+      <button class="btn" type="button" disabled={round === 0} onclick={() => (round = round - 1)}>{ta('part.previousRound')}</button>
       {#if round < pairs.length - 1 && winners[round]}
-        <button class="btn" type="button" onclick={() => (round = round + 1)}>{t('part.nextRound')}</button>
+        <button class="btn" type="button" onclick={() => (round = round + 1)}>{ta('part.nextRound')}</button>
       {/if}
-      <button class="btn primary big spacer" type="button" disabled={!complete || busy || disabled} onclick={submit}>{busy ? t('part.sending') : t('part.submit')}</button>
+      <button class="btn primary big spacer" type="button" disabled={!complete || busy || disabled} onclick={submit}>{busy ? ta('part.sending') : ta('part.submit')}</button>
     </div>
     <p class="sr-only" aria-live="polite">{announce}</p>
   </div>

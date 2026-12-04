@@ -19,8 +19,9 @@
   import { signInURL, ssoResult } from '../lib/org';
   import type { ParticipantAccessInfo, Answer, JoinResponse, MyAnswers, ParticipantFrame, QuestionView, Receipt, RehearsalMode, Slide } from '../lib/types';
   import RehearsalBanner from '../components/RehearsalBanner.svelte';
-  import { overrideLang, t, lang } from '../state/i18n.svelte';
-  import { app, errorText } from '../state/app.svelte';
+  import { overrideLang } from '../state/i18n.svelte';
+  import { audienceLang, audienceT, provideAudience } from '../state/audience.svelte';
+  import { app } from '../state/app.svelte';
   import { download } from '../lib/compliance';
   import { decorationOf, loadThemes } from '../state/themes.svelte';
   import AnswerForm from '../components/AnswerForm.svelte';
@@ -54,6 +55,16 @@
   let phase = $state<Phase>(code ? 'joining' : 'invalid');
   let token = '';
   let frame = $state<ParticipantFrame | null>(null);
+  // The phone is the audience's: everything on it is in the presentation's
+  // language (the whole interface follows it once joined, see join()).
+  provideAudience(() => frame?.settings.language);
+  const ta = audienceT();
+  const alang = audienceLang();
+  // The presenter can change the language during the session.
+  $effect(() => {
+    const l = frame?.settings.language;
+    if (l) overrideLang(l);
+  });
   // Rehearsal or demo run: the phone says answers are not kept.
   let joinedRehearsal = $state<RehearsalMode | ''>('');
   // A scheduled start of this presentation (countdown on the waiting page).
@@ -105,8 +116,8 @@
     try {
       const q = format === 'json' ? '' : '?format=' + encodeURIComponent(format);
       await download(`/api/v1/live/${code}/export${q}`, 'plenum-my-answers.' + format, headers());
-    } catch (e) {
-      exportError = errorText(e, t('common.error'));
+    } catch {
+      exportError = ta('common.error');
     }
   }
   // Last frame on the phone: an offline reload shows the question again.
@@ -152,7 +163,7 @@
       }
       if (e instanceof ApiError && e.code === 'full') {
         phase = 'error';
-        message = t('part.full');
+        message = ta('part.full');
         return;
       }
       // Network trouble or rate limiting: keep trying with jittered backoff.
@@ -171,7 +182,7 @@
   async function rejoin() {
     stream?.stop();
     store.clearToken(code);
-    message = t('part.rejoin');
+    message = ta('part.rejoin');
     await join();
     message = '';
   }
@@ -192,7 +203,7 @@
           message = '';
           if (f.slide.type === 'qa') tab = 'qa';
           else if (isInteractive(f.slide.type)) tab = 'vote';
-          app.announce = t('a11y.newSlide', { title: f.slide.title });
+          app.announce = ta('a11y.newSlide', { title: f.slide.title });
         }
         if (f.slide?.type === 'quiz' && f.quiz?.revealed && confirmed[f.slide.id] === f.slide.round) refreshMine(2000);
       },
@@ -278,7 +289,7 @@
   function accepted(a: QueuedAction, result: unknown) {
     if (a.kind !== 'respond') return;
     applyReceipt(a, result as Receipt);
-    app.announce = t('receipt.sent') + ' ' + t('receipt.sentPending');
+    app.announce = ta('receipt.sent') + ' ' + ta('receipt.sentPending');
   }
 
   /** Shows the server's view of an applied answer (accepted or settled). */
@@ -308,11 +319,11 @@
       applyReceipt(a, rc);
       // A quiz answer puts a player without a team into one: show it.
       if (frame?.settings.teams?.enabled && !mine.team) refreshMine(1000);
-      app.announce = isSaved(rc) ? t('receipt.saved') : t('receipt.sent') + ' ' + t('receipt.sentFast');
+      app.announce = isSaved(rc) ? ta('receipt.saved') : ta('receipt.sent') + ' ' + ta('receipt.sentFast');
       if (navigator.vibrate) navigator.vibrate(30);
       answeredCount++;
     } else if (a.kind === 'ask') {
-      message = (result as QuestionView).status === 'pending' ? t('part.askPending') : t('part.askSent');
+      message = (result as QuestionView).status === 'pending' ? ta('part.askPending') : ta('part.askSent');
       app.announce = message;
     } else if (a.kind === 'nickname') {
       mine.nickname = (result as { nickname: string }).nickname;
@@ -335,7 +346,7 @@
   };
 
   function dropped(a: QueuedAction, reason: string) {
-    const why = t(dropReasons[reason] ?? 'queue.reasonInvalid');
+    const why = ta(dropReasons[reason] ?? 'queue.reasonInvalid');
     if (a.kind === 'respond') {
       const m = a.meta as RespondMeta;
       if (reason === 'already_answered' || reason === 'superseded') {
@@ -344,9 +355,9 @@
         if (reason === 'already_answered') refreshMine();
         return;
       }
-      message = t('queue.notSent', { reason: why });
+      message = ta('queue.notSent', { reason: why });
     } else if (a.kind === 'ask') {
-      message = t('queue.questionNotSent', { reason: why });
+      message = ta('queue.questionNotSent', { reason: why });
     } else if (a.kind === 'vote') {
       const { id, on } = a.meta as { id: string; on: boolean };
       mine.votes = on ? mine.votes.filter((v) => v !== id) : mine.votes.includes(id) ? mine.votes : [...mine.votes, id];
@@ -354,7 +365,7 @@
     } else if (a.kind === 'nickname') {
       if (reason === 'rejected') {
         showNick = true;
-        message = t('part.rejected');
+        message = ta('part.rejected');
       }
       return;
     }
@@ -364,7 +375,7 @@
   /** Queues an action; false (and a message) when the queue is full or not ready. */
   function queue(kind: QueuedAction['kind'], path: string, body: unknown, opts: { slot?: string; meta?: Record<string, unknown> } = {}) {
     if (outbox?.enqueue(kind, path, body, opts)) return true;
-    message = t('part.error');
+    message = ta('part.error');
     return false;
   }
 
@@ -381,7 +392,7 @@
     if (slide.type === 'before_after') phaseSent = { ...phaseSent, [slide.id + ':' + ph]: slide.round ?? 0 };
     if (!queue('respond', '/respond', { slide_id: slide.id, answer }, { slot, meta })) return;
     editing = null;
-    app.announce = sendingNow ? t('part.sending') : t('receipt.waiting') + '. ' + t('receipt.waitingSub');
+    app.announce = sendingNow ? ta('part.sending') : ta('receipt.waiting') + '. ' + ta('receipt.waitingSub');
   }
 
   function ask(e: SubmitEvent) {
@@ -389,7 +400,7 @@
     if (!qaText.trim()) return;
     if (!queue('ask', '/questions', { text: qaText, anonymous: qaAnon })) return;
     qaText = '';
-    message = online && conn === 'open' ? t('part.sending') : t('queue.questionSaved');
+    message = online && conn === 'open' ? ta('part.sending') : ta('queue.questionSaved');
     app.announce = message;
   }
 
@@ -413,9 +424,9 @@
       mine.team = r.team;
       teamLater = true;
       teamOpen = false;
-      app.announce = t('teams.joined', { team: teamById(settings?.teams, r.team)?.name ?? '' });
+      app.announce = ta('teams.joined', { team: teamById(settings?.teams, r.team)?.name ?? '' });
     } catch (e) {
-      message = e instanceof ApiError && e.code === 'teams_locked' ? t('teams.locked') : t('part.error');
+      message = e instanceof ApiError && e.code === 'teams_locked' ? ta('teams.locked') : ta('part.error');
       app.announce = message;
       teamLater = true;
       teamOpen = false;
@@ -497,7 +508,7 @@
   });
   const serverNow = $derived(qaNow + skew);
   const qaAsk = $derived(qaCanAsk(settings, serverNow, !!frame?.active));
-  const qaLine = $derived(settings?.qa_enabled ? qaStatus(settings, serverNow, lang()) : null);
+  const qaLine = $derived(settings?.qa_enabled ? qaStatus(settings, serverNow, alang()) : null);
   /** Q&A is offered outside the live session: within the opening hours or as a published follow-up list. */
   const qaOffline = $derived(!!settings?.qa_enabled && !frame?.active && (qaAsk || !!frame?.questions?.length));
   const followupShown = $derived(!!settings?.qa_publish_followup && !frame?.active);
@@ -616,46 +627,46 @@
     <div class="confirm" in:fly={{ y: 20, duration: 350 }} data-receipt={st}>
       {#if waiting}
         <div class="tick waiting" aria-hidden="true"><Icon name="upload" size={40} /></div>
-        <h2>{sendingNow ? t('part.sending') : t('receipt.waiting')}</h2>
-        <p class="muted">{t('receipt.waitingSub')}</p>
-        {#if !queueDurable}<p class="muted">{t('queue.keepOpen')}</p>{/if}
+        <h2>{sendingNow ? ta('part.sending') : ta('receipt.waiting')}</h2>
+        <p class="muted">{ta('receipt.waitingSub')}</p>
+        {#if !queueDurable}<p class="muted">{ta('queue.keepOpen')}</p>{/if}
       {:else if st === 'sent'}
         <div class="tick sent" aria-hidden="true"><Icon name="send" size={40} /></div>
-        <h2>{t('receipt.sent')}</h2>
-        <p class="muted">{fastMode ? t('receipt.sentFast') : t('receipt.sentPending')}</p>
+        <h2>{ta('receipt.sent')}</h2>
+        <p class="muted">{fastMode ? ta('receipt.sentFast') : ta('receipt.sentPending')}</p>
       {:else}
         <div class="tick" aria-hidden="true"><Icon name="check" size={46} /></div>
-        <h2>{t('receipt.saved')}</h2>
+        <h2>{ta('receipt.saved')}</h2>
       {/if}
-      {#if pending[s.id] && !waiting}<p class="muted">{t('part.pending')}</p>{/if}
+      {#if pending[s.id] && !waiting}<p class="muted">{ta('part.pending')}</p>{/if}
       {#if waiting}
         <!-- the outcome is shown once the server acknowledges -->
       {:else if s.type === 'quiz'}
         {@const grade = mine.answers[s.id]?.grade}
-        {#if quizResult === 'right'}<p class="verdict right">{t('part.correct')} 🎉</p>{:else if quizResult === 'partial'}<p class="verdict partial">{t('part.partlyCorrect', { score: mine.quiz?.[s.id]?.score ?? 0 })}</p>{:else if quizResult === 'wrong'}<p class="verdict wrong">{t('part.wrong')}</p>{:else if quizResult === 'grading' && !grade}<p class="muted">{t('part.awaitingGrade')}</p>{/if}
-        {#if grade?.comment}<p class="grade-comment"><strong>{t('part.gradeComment')}</strong> {grade.comment}</p>{/if}
-        {#if quizResult && mine.score}<p class="score">{t('part.yourScore', { score: mine.score })}</p>{/if}
+        {#if quizResult === 'right'}<p class="verdict right">{ta('part.correct')} 🎉</p>{:else if quizResult === 'partial'}<p class="verdict partial">{ta('part.partlyCorrect', { score: mine.quiz?.[s.id]?.score ?? 0 })}</p>{:else if quizResult === 'wrong'}<p class="verdict wrong">{ta('part.wrong')}</p>{:else if quizResult === 'grading' && !grade}<p class="muted">{ta('part.awaitingGrade')}</p>{/if}
+        {#if grade?.comment}<p class="grade-comment"><strong>{ta('part.gradeComment')}</strong> {grade.comment}</p>{/if}
+        {#if quizResult && mine.score}<p class="score">{ta('part.yourScore', { score: mine.score })}</p>{/if}
       {:else if frame?.settings.pace !== 'audience'}
-        <p class="muted">{frame?.locked ? t('part.locked') : multiEntry ? '' : t('part.registeredSub')}</p>
+        <p class="muted">{frame?.locked ? ta('part.locked') : multiEntry ? '' : ta('part.registeredSub')}</p>
       {/if}
       <div class="row center-row">
         {#if multiEntry && remainingFor(s) > 0 && !frame?.locked}
-          <button class="btn big" type="button" onclick={() => (editing = s.id)}><Icon name="plus" />{t('part.addAnother')}</button>
+          <button class="btn big" type="button" onclick={() => (editing = s.id)}><Icon name="plus" />{ta('part.addAnother')}</button>
         {:else if !multiEntry && s.type !== 'quiz' && !frame?.locked}
-          <button class="btn" type="button" onclick={() => (editing = s.id)}>{t('part.change')}</button>
+          <button class="btn" type="button" onclick={() => (editing = s.id)}>{ta('part.change')}</button>
         {/if}
       </div>
       {#if frame?.settings.pace !== 'audience'}
-        <p class="waiting"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>{t('part.waitingNext')}</p>
+        <p class="waiting"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>{ta('part.waitingNext')}</p>
       {/if}
     </div>
   {:else if frame?.locked && frame.settings.pace !== 'audience'}
-    <div class="confirm"><div class="tick lock" aria-hidden="true"><Icon name="lock" size={40} /></div><h2>{t('part.locked')}</h2><p class="waiting">{t('part.waitingNext')}</p></div>
+    <div class="confirm"><div class="tick lock" aria-hidden="true"><Icon name="lock" size={40} /></div><h2>{ta('part.locked')}</h2><p class="waiting">{ta('part.waitingNext')}</p></div>
   {:else if s.type === 'quiz' && frame?.quiz?.revealed}
-    <div class="confirm"><div class="tick lock" aria-hidden="true"><Icon name="timer" size={40} /></div><h2>{t('part.timeUp')}</h2><p class="waiting">{t('part.waitingNext')}</p></div>
+    <div class="confirm"><div class="tick lock" aria-hidden="true"><Icon name="timer" size={40} /></div><h2>{ta('part.timeUp')}</h2><p class="waiting">{ta('part.waitingNext')}</p></div>
   {:else}
     {#key s.id + ':' + (s.round ?? 0) + ':' + phaseOf(s)}
-      <AnswerForm slide={s} lang={lang()} participant={store.get('pid:' + code) ?? ''} previous={previousAnswer(s)} remaining={multiEntry ? remainingFor(s) : undefined} onsubmit={(a) => respond(s, a)} />
+      <AnswerForm slide={s} lang={alang()} participant={store.get('pid:' + code) ?? ''} previous={previousAnswer(s)} remaining={multiEntry ? remainingFor(s) : undefined} onsubmit={(a) => respond(s, a)} />
     {/key}
   {/if}
 {/snippet}
@@ -674,18 +685,18 @@
         <strong>{frame?.title ?? ''}</strong>
         <span class="muted">{formatCode(code)}</span>
         {#if myTeam}
-          <button class="teambadge" type="button" onclick={() => (teamOpen = true)} disabled={teamSet?.assign === 'auto' || frame?.teams_locked} aria-label={t('teams.yourTeam', { team: myTeam.name })}>
+          <button class="teambadge" type="button" onclick={() => (teamOpen = true)} disabled={teamSet?.assign === 'auto' || frame?.teams_locked} aria-label={ta('teams.yourTeam', { team: myTeam.name })}>
             <i style:background={myTeam.color} aria-hidden="true"></i>{myTeam.name}
           </button>
         {/if}
       </div>
     </div>
-    <div class="conn {conn}" role="status" aria-label={(conn === 'open' ? t('conn.live') : conn === 'polling' ? t('conn.polling') : t('conn.reconnecting')) + (queued.length ? ' — ' + t('queue.waiting', { count: queued.length }) : '')}>
+    <div class="conn {conn}" role="status" aria-label={(conn === 'open' ? ta('conn.live') : conn === 'polling' ? ta('conn.polling') : ta('conn.reconnecting')) + (queued.length ? ' — ' + ta('queue.waiting', { count: queued.length }) : '')}>
       <Icon name={online ? 'wifi' : 'wifi-off'} size={18} />
-      <span>{conn === 'open' ? t('conn.live') : conn === 'polling' ? t('conn.polling') : conn === 'connecting' ? t('conn.connecting') : t('conn.reconnecting')}</span>
-      {#if queued.length}<span class="qcount" title={t('queue.waiting', { count: queued.length })}><Icon name="upload" size={14} />{queued.length}</span>{/if}
+      <span>{conn === 'open' ? ta('conn.live') : conn === 'polling' ? ta('conn.polling') : conn === 'connecting' ? ta('conn.connecting') : ta('conn.reconnecting')}</span>
+      {#if queued.length}<span class="qcount" title={ta('queue.waiting', { count: queued.length })}><Icon name="upload" size={14} />{queued.length}</span>{/if}
     </div>
-    <button class="tsize" type="button" aria-expanded={textOpen} aria-controls="tsize-panel" aria-label={t('part.textSize')} title={t('part.textSize')} onclick={() => (textOpen = !textOpen)}><Icon name="text" size={20} /></button>
+    <button class="tsize" type="button" aria-expanded={textOpen} aria-controls="tsize-panel" aria-label={ta('part.textSize')} title={ta('part.textSize')} onclick={() => (textOpen = !textOpen)}><Icon name="text" size={20} /></button>
   </header>
   <div id="tsize-panel" class="tsize-panel" hidden={!textOpen} inert={showNick} onkeydown={(e) => e.key === 'Escape' && (textOpen = false)} role="presentation">
     <ZoomControls
@@ -693,11 +704,11 @@
       zoom={textSize}
       min={PHONE_STEPS[0]}
       max={PHONE_STEPS[PHONE_STEPS.length - 1]}
-      label={t('part.textSize')}
-      inLabel={t('part.textLarger')}
-      outLabel={t('part.textSmaller')}
-      resetLabel={t('part.textReset')}
-      nowLabel={t('part.textSizeNow', { zoom: textSize })}
+      label={ta('part.textSize')}
+      inLabel={ta('part.textLarger')}
+      outLabel={ta('part.textSmaller')}
+      resetLabel={ta('part.textReset')}
+      nowLabel={ta('part.textSizeNow', { zoom: textSize })}
       canReset={textSize !== ZOOM_DEFAULT}
       onstep={(d) => setTextSize(stepZoom(PHONE_STEPS, textSize, d))}
       onreset={() => setTextSize(ZOOM_DEFAULT)}
@@ -708,19 +719,19 @@
   {#if soundy}<div class="soundbar" inert={showNick}><SoundControls sound={phoneSound} variant="phone" idPrefix="part-snd" /></div>{/if}
   {#if !online || retrying || (queueWaiting && queued.length)}
     <div class="banner" role="status" transition:fade>
-      {!online ? t('part.offline') : queueWaiting && queued.length ? t('queue.waiting', { count: queued.length }) : t('part.retrying')}
+      {!online ? ta('part.offline') : queueWaiting && queued.length ? ta('queue.waiting', { count: queued.length }) : ta('part.retrying')}
     </div>
   {/if}
 
   {#if meter && progSet?.position !== 'bottom'}
-    <div class="pmeter top"><ProgressMeter progress={meter} design={progSet!.design} lang={lang()} announceKey={meterKey} /></div>
+    <div class="pmeter top"><ProgressMeter progress={meter} design={progSet!.design} lang={alang()} announceKey={meterKey} /></div>
   {/if}
 
   {#if frame && settings?.qa_enabled && phase === 'ready' && (frame.active || qaOffline)}
     <div class="tabs" role="tablist" inert={showNick} aria-label={frame.title}>
-      <button role="tab" type="button" aria-selected={tab === 'vote'} onclick={() => (tab = 'vote')}><Icon name="bars" size={18} />{t('part.vote')}</button>
+      <button role="tab" type="button" aria-selected={tab === 'vote'} onclick={() => (tab = 'vote')}><Icon name="bars" size={18} />{ta('part.vote')}</button>
       <button role="tab" type="button" aria-selected={tab === 'qa'} onclick={() => (tab = 'qa')}>
-        <Icon name="question" size={18} />{t('part.qa')}
+        <Icon name="question" size={18} />{ta('part.qa')}
         {#if frame.questions?.length}<span class="badge">{frame.questions.length}</span>{/if}
       </button>
     </div>
@@ -728,58 +739,58 @@
 
   <main id="main" tabindex="-1" class="pbody" inert={showNick}>
     {#if phase === 'invalid'}
-      <div class="state"><h1>{t('home.invalid')}</h1><a class="btn primary big" href="/">{t('common.goHome')}</a></div>
+      <div class="state"><h1>{ta('home.invalid')}</h1><a class="btn primary big" href="/">{ta('common.goHome')}</a></div>
     {:else if phase === 'notfound'}
-      <div class="state"><div class="tick lock" aria-hidden="true"><Icon name="search" size={40} /></div><h1>{t('home.notFound')}</h1><a class="btn primary big" href="/">{t('common.back')}</a></div>
+      <div class="state"><div class="tick lock" aria-hidden="true"><Icon name="search" size={40} /></div><h1>{ta('home.notFound')}</h1><a class="btn primary big" href="/">{ta('common.back')}</a></div>
     {:else if phase === 'signin'}
       <section class="state signin" aria-labelledby="signin-h">
         <div class="tick lock" aria-hidden="true"><Icon name="lock" size={40} /></div>
-        <h1 id="signin-h">{access?.participant_access === 'lti' ? t('part.lti.title') : t('part.sso.title')}</h1>
+        <h1 id="signin-h">{access?.participant_access === 'lti' ? ta('part.lti.title') : ta('part.sso.title')}</h1>
         {#if access?.title}<p><strong>{access.title}</strong></p>{/if}
         {#if access?.participant_access === 'lti'}
-          <p role="alert">{t('part.lti.required')}</p>
-          <p class="muted">{t('part.lti.help')}</p>
+          <p role="alert">{ta('part.lti.required')}</p>
+          <p class="muted">{ta('part.lti.help')}</p>
         {:else}
-        {#if ssoReturn === 'denied'}<p class="error-text" role="alert">{t('part.sso.denied')}</p>
-        {:else if ssoReturn === 'failed'}<p class="error-text" role="alert">{t('part.sso.failed')}</p>{/if}
+        {#if ssoReturn === 'denied'}<p class="error-text" role="alert">{ta('part.sso.denied')}</p>
+        {:else if ssoReturn === 'failed'}<p class="error-text" role="alert">{ta('part.sso.failed')}</p>{/if}
         {#if access && !access.available}
-          <p role="alert">{t('part.sso.unavailable')}</p>
+          <p role="alert">{ta('part.sso.unavailable')}</p>
         {:else}
-          <p>{t('part.sso.intro', { provider: access?.provider || 'SSO' })}</p>
+          <p>{ta('part.sso.intro', { provider: access?.provider || 'SSO' })}</p>
           <div class="shared">
-            <h2>{t('part.sso.sharedTitle')}</h2>
+            <h2>{ta('part.sso.sharedTitle')}</h2>
             <ul>
-              <li>{t('part.sso.shared1')}</li>
-              {#if access?.domains?.length}<li>{t('part.sso.sharedDomains', { list: access.domains.join(', ') })}</li>{/if}
-              {#if access?.groups_required}<li>{t('part.sso.sharedGroups')}</li>{/if}
-              <li>{t('part.sso.shared2')}</li>
-              <li>{t('part.sso.shared3')}</li>
+              <li>{ta('part.sso.shared1')}</li>
+              {#if access?.domains?.length}<li>{ta('part.sso.sharedDomains', { list: access.domains.join(', ') })}</li>{/if}
+              {#if access?.groups_required}<li>{ta('part.sso.sharedGroups')}</li>{/if}
+              <li>{ta('part.sso.shared2')}</li>
+              <li>{ta('part.sso.shared3')}</li>
             </ul>
-            {#if access?.privacy_url}<p><a href={access.privacy_url} target="_blank" rel="noopener noreferrer">{t('part.sso.privacy')}</a></p>{/if}
+            {#if access?.privacy_url}<p><a href={access.privacy_url} target="_blank" rel="noopener noreferrer">{ta('part.sso.privacy')}</a></p>{/if}
           </div>
-          <a class="btn primary big" href={signInURL(code)}><Icon name="lock" size={20} />{t('part.sso.continue', { provider: access?.provider || 'SSO' })}</a>
+          <a class="btn primary big" href={signInURL(code)}><Icon name="lock" size={20} />{ta('part.sso.continue', { provider: access?.provider || 'SSO' })}</a>
         {/if}
         {/if}
       </section>
     {:else if phase === 'error'}
-      <div class="state"><h1>{message}</h1><button class="btn primary big" onclick={join}>{t('common.retry')}</button></div>
+      <div class="state"><h1>{message}</h1><button class="btn primary big" onclick={join}>{ta('common.retry')}</button></div>
     {:else if !frame}
       <div class="state" aria-busy="true">
-        <span class="spinner big-spin"></span><p>{t('part.joining')}</p>
-        {#if queuedAnswers}<p class="muted" role="status">{t('queue.savedCount', { count: queuedAnswers })}</p>{/if}
+        <span class="spinner big-spin"></span><p>{ta('part.joining')}</p>
+        {#if queuedAnswers}<p class="muted" role="status">{ta('queue.savedCount', { count: queuedAnswers })}</p>{/if}
       </div>
     {:else if tab === 'qa' && settings?.qa_enabled}
       <section class="qa-section" aria-labelledby="qa-h">
-        <h1 id="qa-h" class="qtitle">{slide?.type === 'qa' && frame.active ? slide.title : followupShown && !qaAsk ? t('qa.followupTitle') : t('part.ask')}</h1>
-        {#if qaLine}<p class="qaline" role="status"><Icon name="timer" size={16} />{t(qaLine.key, qaLine.params)}</p>{/if}
+        <h1 id="qa-h" class="qtitle">{slide?.type === 'qa' && frame.active ? slide.title : followupShown && !qaAsk ? ta('qa.followupTitle') : ta('part.ask')}</h1>
+        {#if qaLine}<p class="qaline" role="status"><Icon name="timer" size={16} />{ta(qaLine.key, qaLine.params)}</p>{/if}
         {#if qaAsk}
         <form class="ask" onsubmit={ask}>
-          <label class="sr-only" for="qa-text">{t('part.askPlaceholder')}</label>
-          <textarea id="qa-text" bind:value={qaText} rows="3" maxlength="600" placeholder={t('part.askPlaceholder')}></textarea>
+          <label class="sr-only" for="qa-text">{ta('part.askPlaceholder')}</label>
+          <textarea id="qa-text" bind:value={qaText} rows="3" maxlength="600" placeholder={ta('part.askPlaceholder')}></textarea>
           <div class="row">
-            <label class="check"><input type="checkbox" bind:checked={qaAnon} />{t('part.askAnon')}</label>
+            <label class="check"><input type="checkbox" bind:checked={qaAnon} />{ta('part.askAnon')}</label>
             <span class="spacer"></span>
-            <button class="btn primary big" type="submit" disabled={!qaText.trim()}><Icon name="send" />{t('part.submit')}</button>
+            <button class="btn primary big" type="submit" disabled={!qaText.trim()}><Icon name="send" />{ta('part.submit')}</button>
           </div>
         </form>
         {/if}
@@ -793,26 +804,26 @@
         {#if schedule?.status === 'upcoming'}
           <ScheduleCountdown {code} {headers} initial={schedule} />
         {:else}
-          <p class="waiting">{t('part.waitingStart')}</p>
+          <p class="waiting">{ta('part.waitingStart')}</p>
         {/if}
-        {#if mine.nickname && settings?.nicknames}<p class="muted">{t('part.youAre', { name: mine.nickname })}</p>{/if}
+        {#if mine.nickname && settings?.nicknames}<p class="muted">{ta('part.youAre', { name: mine.nickname })}</p>{/if}
         {#if qaOffline}
-          {#if qaLine}<p class="qaline">{t(qaLine.key, qaLine.params)}</p>{/if}
-          <button class="btn primary big" type="button" onclick={() => (tab = 'qa')}><Icon name="question" />{qaAsk ? t('part.ask') : t('qa.followupTitle')}</button>
+          {#if qaLine}<p class="qaline">{ta(qaLine.key, qaLine.params)}</p>{/if}
+          <button class="btn primary big" type="button" onclick={() => (tab = 'qa')}><Icon name="question" />{qaAsk ? ta('part.ask') : ta('qa.followupTitle')}</button>
         {/if}
         {#if teamSet?.enabled && teamSet.assign !== 'auto' && !mine.team && !frame.teams_locked}
-          <button class="btn primary big" type="button" onclick={() => (teamOpen = true)}>{t('teams.pick')}</button>
+          <button class="btn primary big" type="button" onclick={() => (teamOpen = true)}>{ta('teams.pick')}</button>
         {/if}
       </div>
     {:else if settings?.pace === 'audience'}
       <section class="audience">
-        <p class="muted">{t('part.audienceIntro')}</p>
+        <p class="muted">{ta('part.audienceIntro')}</p>
         {#if audienceSlides.length === 0 || doneCount === audienceSlides.length && audienceIndex >= audienceSlides.length}
-          <div class="state"><div class="tick" aria-hidden="true"><Icon name="check" size={46} /></div><h1>{t('part.allDone')}</h1></div>
+          <div class="state"><div class="tick" aria-hidden="true"><Icon name="check" size={46} /></div><h1>{ta('part.allDone')}</h1></div>
         {:else if curAudience}
           {#if !progSet}
             <div class="progress" aria-hidden="true"><span style:width="{(doneCount / audienceSlides.length) * 100}%"></span></div>
-            <p class="qof">{t('part.questionOf', { n: audienceIndex + 1, total: audienceSlides.length })}</p>
+            <p class="qof">{ta('part.questionOf', { n: audienceIndex + 1, total: audienceSlides.length })}</p>
           {/if}
           {#key curAudience.id}
             <h1 class="qtitle" in:fly={{ x: 30, duration: 300 }}>{curAudience.title}</h1>
@@ -821,9 +832,9 @@
             {@render answering(curAudience)}
           {/key}
           <div class="row nav">
-            <button class="btn big" type="button" disabled={audienceIndex === 0} onclick={() => (audienceIndex = Math.max(0, audienceIndex - 1))}><Icon name="chevron-left" />{t('part.previous')}</button>
+            <button class="btn big" type="button" disabled={audienceIndex === 0} onclick={() => (audienceIndex = Math.max(0, audienceIndex - 1))}><Icon name="chevron-left" />{ta('part.previous')}</button>
             <span class="spacer"></span>
-            <button class="btn big primary" type="button" onclick={() => (audienceIndex = audienceIndex + 1)}>{audienceIndex + 1 >= audienceSlides.length ? t('part.thanks') : t('part.next')}<Icon name="chevron-right" /></button>
+            <button class="btn big primary" type="button" onclick={() => (audienceIndex = audienceIndex + 1)}>{audienceIndex + 1 >= audienceSlides.length ? ta('part.thanks') : ta('part.next')}<Icon name="chevron-right" /></button>
           </div>
         {/if}
         {#if message}<p class="msg" role="alert">{message}</p>{/if}
@@ -848,41 +859,41 @@
             {@render answering(slide)}
             {#if message}<p class="msg" role="alert">{message}</p>{/if}
             {#if frame.results && frame.results_visible && (answeredNow(slide) || frame.locked)}
-              <div class="phone-results" aria-label={t('part.results')}>
-                <h2 class="h-small">{t('part.results')}</h2>
-                <ResultsView {slide} results={frame.results} size="sm" lang={lang()} revealed={!!frame.quiz?.revealed || slide.correct_value !== undefined} />
+              <div class="phone-results" aria-label={ta('part.results')}>
+                <h2 class="h-small">{ta('part.results')}</h2>
+                <ResultsView {slide} results={frame.results} size="sm" lang={alang()} revealed={!!frame.quiz?.revealed || slide.correct_value !== undefined} />
               </div>
             {/if}
           {:else if slide.type === 'content'}
             {#if slide.body}<p class="qbody pre">{slide.body}</p>{/if}
-            {#if slide.data_chart}<div class="phone-chart"><DataChartView chart={slide.data_chart} size="sm" lang={lang()} /></div>{/if}
-            <p class="waiting"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>{t('part.waitingNext')}</p>
+            {#if slide.data_chart}<div class="phone-chart"><DataChartView chart={slide.data_chart} size="sm" lang={alang()} /></div>{/if}
+            <p class="waiting"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>{ta('part.waitingNext')}</p>
           {:else if slide.type === 'leaderboard'}
-            <ResultsView {slide} results={frame.results} size="sm" lang={lang()} myTeam={mine.team} />
-            {#if mine.score}<p class="score center-text">{t('part.yourScore', { score: mine.score })}</p>{/if}
+            <ResultsView {slide} results={frame.results} size="sm" lang={alang()} myTeam={mine.team} />
+            {#if mine.score}<p class="score center-text">{ta('part.yourScore', { score: mine.score })}</p>{/if}
           {:else if slide.type === 'qa'}
-            <button class="btn primary xl" type="button" onclick={() => (tab = 'qa')}>{t('part.ask')}</button>
+            <button class="btn primary xl" type="button" onclick={() => (tab = 'qa')}>{ta('part.ask')}</button>
           {/if}
         </section>
       {/key}
     {:else}
-      <div class="state"><p class="waiting">{t('part.waitingNext')}</p></div>
+      <div class="state"><p class="waiting">{ta('part.waitingNext')}</p></div>
     {/if}
   </main>
 
   {#if meter && progSet?.position === 'bottom'}
-    <div class="pmeter bottom"><ProgressMeter progress={meter} design={progSet.design} lang={lang()} announceKey={meterKey} /></div>
+    <div class="pmeter bottom"><ProgressMeter progress={meter} design={progSet.design} lang={alang()} announceKey={meterKey} /></div>
   {/if}
 
   {#if phase === 'ready' && frame && !frame.active}
-    <div class="mydata"><button class="linkish" type="button" onclick={() => downloadMine()}><Icon name="download" size={16} />{t('part.downloadMine')}</button> <MoreFormats small formats={extraFormats} onpick={(f) => downloadMine(f)} /></div>
+    <div class="mydata"><button class="linkish" type="button" onclick={() => downloadMine()}><Icon name="download" size={16} />{ta('part.downloadMine')}</button> <MoreFormats small formats={extraFormats} onpick={(f) => downloadMine(f)} /></div>
     {#if exportError}<p class="mydata" role="alert">{exportError}</p>{/if}
   {/if}
 
   {#if settings?.reactions && frame?.active && phase === 'ready'}
-    <footer class="reacts" inert={showNick} aria-label={t('part.react')}>
+    <footer class="reacts" inert={showNick} aria-label={ta('part.react')}>
       {#each reactions as [k, e] (k)}
-        <button type="button" aria-label={t('reaction.' + k)} onclick={(ev) => { react(k); (ev.currentTarget as HTMLElement).animate([{ transform: 'scale(1)' }, { transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: 300 }); }}>{e}</button>
+        <button type="button" aria-label={ta('reaction.' + k)} onclick={(ev) => { react(k); (ev.currentTarget as HTMLElement).animate([{ transform: 'scale(1)' }, { transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: 300 }); }}>{e}</button>
       {/each}
     </footer>
   {/if}
@@ -890,8 +901,8 @@
   {#if askTeam && teamSet}
     <div class="nick-overlay" role="dialog" aria-modal="true" aria-labelledby="team-h" transition:fade>
       <div class="card nick">
-        <h2 id="team-h">{t('teams.pick')}</h2>
-        <p class="muted">{t('teams.pickHint')}</p>
+        <h2 id="team-h">{ta('teams.pick')}</h2>
+        <p class="muted">{ta('teams.pickHint')}</p>
         <div class="team-grid">
           {#each teamSet.teams ?? [] as tm (tm.id)}
             <button class="team-btn" type="button" disabled={teamBusy} onclick={() => pickTeam(tm.id)} style:--team={tm.color}>
@@ -899,7 +910,7 @@
             </button>
           {/each}
         </div>
-        <div class="row"><span class="spacer"></span><button class="btn" type="button" onclick={laterTeam}>{t('teams.later')}</button></div>
+        <div class="row"><span class="spacer"></span><button class="btn" type="button" onclick={laterTeam}>{ta('teams.later')}</button></div>
       </div>
     </div>
   {/if}
@@ -907,15 +918,15 @@
   {#if showNick}
     <div class="nick-overlay" role="dialog" aria-modal="true" aria-labelledby="nick-h" tabindex="-1" transition:fade onkeydown={(e) => e.key === 'Escape' && saveNick()}>
       <form class="card nick" onsubmit={saveNick}>
-        <h2 id="nick-h">{t('part.nickname')}</h2>
-        <p class="muted">{t('part.nicknameHint')}</p>
-        <label class="sr-only" for="nick">{t('part.nickname')}</label>
+        <h2 id="nick-h">{ta('part.nickname')}</h2>
+        <p class="muted">{ta('part.nicknameHint')}</p>
+        <label class="sr-only" for="nick">{ta('part.nickname')}</label>
         <!-- svelte-ignore a11y_autofocus -->
         <input id="nick" bind:value={nick} maxlength="32" autocomplete="nickname" autofocus />
         <div class="row">
-          <button class="btn" type="button" onclick={() => saveNick()}>{t('common.cancel')}</button>
+          <button class="btn" type="button" onclick={() => saveNick()}>{ta('common.cancel')}</button>
           <span class="spacer"></span>
-          <button class="btn primary big" type="submit">{t('part.nicknameSave')}</button>
+          <button class="btn primary big" type="submit">{ta('part.nicknameSave')}</button>
         </div>
       </form>
     </div>
