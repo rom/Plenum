@@ -201,7 +201,7 @@ func (s *Store) DeletePresentation(ctx context.Context, id string) error {
 }
 
 // DeleteResults removes all participant data of a presentation (responses,
-// text entries, Q&A, participants) and its session history — used for
+// text entries, Q&A, participants, countdown starts) and its session history — used for
 // "erase results" and GDPR. Frozen result sharing snapshots are copies of
 // that data and are erased in the same transaction.
 func (s *Store) DeleteResults(ctx context.Context, id string) error {
@@ -209,7 +209,7 @@ func (s *Store) DeleteResults(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	for _, t := range []string{"responses", "answer_keys", "text_entries", "qa_votes", "qa_replies", "qa_question_labels", "qa_questions", "participants", "presentation_sessions", "participant_sso", "lti_learners"} {
+	for _, t := range []string{"responses", "answer_keys", "countdown_starts", "text_entries", "qa_votes", "qa_replies", "qa_question_labels", "qa_questions", "participants", "presentation_sessions", "participant_sso", "lti_learners"} {
 		if _, err := tx.ExecContext(ctx, s.d.rebind(`DELETE FROM `+t+` WHERE presentation_id=?`), id); err != nil {
 			tx.Rollback()
 			return err
