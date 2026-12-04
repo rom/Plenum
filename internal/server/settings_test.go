@@ -568,3 +568,16 @@ func TestSettings_UnitHelpers(t *testing.T) {
 		t.Fatalf("%s", b)
 	}
 }
+
+// admin_settings.poll_interval sets how often the watcher checks the
+// stored version.
+func TestSettings_PollIntervalFromConfig(t *testing.T) {
+	e := newEnv(t, func(c *config.Config) { c.AdminSettings.PollInterval = 750 * time.Millisecond })
+	if e.srv.settings.poll != 750*time.Millisecond {
+		t.Fatalf("poll %v", e.srv.settings.poll)
+	}
+	e = newEnv(t, func(c *config.Config) { c.AdminSettings.PollInterval = 0 })
+	if e.srv.settings.poll != 2*time.Second {
+		t.Fatalf("an unset interval must fall back to 2s, got %v", e.srv.settings.poll)
+	}
+}

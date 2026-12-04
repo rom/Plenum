@@ -507,3 +507,6 @@ admin_settings:
   # Keys or whole sections only this file may set, e.g. [auth, rbac,
   # cluster, mail.host].
   locked: []
+  # How often each node checks whether the stored settings changed (on
+  # another node, or with `plenum settings reset`). 500ms to 5m.
+  poll_interval: 2s

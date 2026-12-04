@@ -607,7 +607,7 @@ The participant routes use `withParticipant`: join code → presentation → ses
 3. Create the bootstrap admin if the user table is empty.
 4. Bind the listener and load TLS.
 5. **Apply the sandbox:** no_new_privs → drop capabilities → Landlock → seccomp. Nothing after this point needs new files outside the allowed paths, new privileges, or `execve`.
-6. Serve. Notify systemd (`READY=1`). The maintenance job (retention, trash purge, approval expiry, audit anchor) runs every `purge_interval`; the settings watcher checks the admin settings version every two seconds.
+6. Serve. Notify systemd (`READY=1`). The maintenance job (retention, trash purge, approval expiry, audit anchor) runs every `purge_interval`; the settings watcher checks the admin settings version every `admin_settings.poll_interval` (2 s by default).
 7. On SIGTERM: `STOPPING=1`; in cluster mode drain the live manager (see [Scale-out](#scale-out)); cancel the base context (this ends SSE streams), `http.Server.Shutdown`, close the live manager (flush), close the bus and the database.
 
 ## Server settings (Admin → Settings)
@@ -640,7 +640,7 @@ config.Default() ← file ← overlay (config_overlay rows) → finalize/validat
   moderation filter and breakdown threshold, the mail sender. Keys marked
   *restart* keep the value the process started with and are reported as
   pending.
-* **Cluster.** Each node polls the version every two seconds and, when it
+* **Cluster.** Each node polls the version every `admin_settings.poll_interval` (two seconds by default) and, when it
   changed, loads the overlay, validates it against its own file and
   applies it the same way. `plenum settings reset` writes the overlay
   without a version check; running nodes pick it up the same way.
