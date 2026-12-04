@@ -323,3 +323,37 @@ func TestSourceMisc(t *testing.T) {
 		t.Fatal(keys)
 	}
 }
+
+// Every key, section and read-only reason has a label and help text in
+// every language of the admin interface (Admin → Settings).
+func TestSchemaTranslated(t *testing.T) {
+	files, _ := filepath.Glob("../../web/src/i18n/*.json")
+	if len(files) < 5 {
+		t.Fatalf("translations not found: %v", files)
+	}
+	for _, f := range files {
+		raw, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var d map[string]string
+		if err := json.Unmarshal(raw, &d); err != nil {
+			t.Fatal(f, err)
+		}
+		need := []string{}
+		for _, s := range Sections() {
+			need = append(need, "settings.s."+s)
+		}
+		for _, fl := range Schema() {
+			need = append(need, "settings.k."+fl.Key, "settings.h."+fl.Key)
+			if fl.ReadOnly != "" {
+				need = append(need, "settings.ro."+fl.ReadOnly)
+			}
+		}
+		for _, k := range need {
+			if strings.TrimSpace(d[k]) == "" {
+				t.Errorf("%s: missing %s", filepath.Base(f), k)
+			}
+		}
+	}
+}

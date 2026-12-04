@@ -17,14 +17,14 @@
   import TrashPanel from '../components/admin/TrashPanel.svelte';
   import ApprovalsPanel from '../components/admin/ApprovalsPanel.svelte';
   import IntegrityPanel from '../components/admin/IntegrityPanel.svelte';
-  import DemoSetting from '../components/DemoSetting.svelte';
+  import SettingsPanel from '../components/admin/SettingsPanel.svelte';
   import UsagePanel from '../components/admin/UsagePanel.svelte';
   import { deleteOutcome, download } from '../lib/compliance';
 
   // Global admins have users.manage; unit admins users.manage.unit (their
   // units only, enforced by the server).
   const manages = can('users.manage') || can('users.manage.unit');
-  let tab = $state<'users' | 'units' | 'groups' | 'audit' | 'overview' | 'integrations' | 'lms' | 'holds' | 'trash' | 'approvals' | 'integrity' | 'usage'>(manages ? 'users' : 'audit');
+  let tab = $state<'users' | 'units' | 'groups' | 'audit' | 'overview' | 'integrations' | 'lms' | 'holds' | 'trash' | 'approvals' | 'integrity' | 'usage' | 'settings'>(manages ? 'users' : 'audit');
   let unitsView = $state<UnitsView | null>(null);
   const unitOpts = $derived(unitOptions(unitsView?.units ?? []));
   let users = $state<User[]>([]);
@@ -146,6 +146,7 @@
     {#if can('legal.hold')}<button role="tab" aria-selected={tab === 'holds'} onclick={() => (tab = 'holds')}><Icon name="lock" size={18} />{t('admin.holds')}</button>{/if}
     {#if can('users.manage')}<button role="tab" aria-selected={tab === 'trash'} onclick={() => (tab = 'trash')}><Icon name="trash" size={18} />{t('admin.trash')}</button>{/if}
     {#if can('users.manage')}<button role="tab" aria-selected={tab === 'approvals'} onclick={() => (tab = 'approvals')}><Icon name="check" size={18} />{t('admin.approvals')}</button>{/if}
+    {#if can('system.settings')}<button role="tab" aria-selected={tab === 'settings'} onclick={() => (tab = 'settings')}><Icon name="settings" size={18} />{t('settings.tab')}</button>{/if}
     {#if can('audit.read')}<button role="tab" aria-selected={tab === 'integrity'} onclick={() => (tab = 'integrity')}><Icon name="shield" size={18} />{t('admin.integrity')}</button>{/if}
   </div>
 
@@ -232,8 +233,9 @@
     {:else if tab === 'integrity'}
       <IntegrityPanel />
     {:else if tab === 'usage'}
-      {#if can('users.manage')}<DemoSetting />{/if}
       <UsagePanel />
+    {:else if tab === 'settings'}
+      <SettingsPanel />
     {:else if overview}
       {@const o = overview}
       <div class="tiles">
