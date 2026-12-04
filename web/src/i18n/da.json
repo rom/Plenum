@@ -3424,5 +3424,7 @@
  "settings.k.admin_settings.enabled": "Indstillinger i administrationsgrænsefladen",
  "settings.h.admin_settings.enabled": "Om denne side må ændre indstillinger.",
  "settings.k.admin_settings.locked": "Låste indstillinger",
- "settings.h.admin_settings.locked": "Nøgler eller afsnit, kun konfigurationsfilen må angive."
+ "settings.h.admin_settings.locked": "Nøgler eller afsnit, kun konfigurationsfilen må angive.",
+ "settings.k.admin_settings.poll_interval": "Hvor ofte ændringer tjekkes",
+ "settings.h.admin_settings.poll_interval": "Hvor ofte hver server tjekker, om indstillingerne er ændret på en anden server eller fra kommandolinjen."
 }
