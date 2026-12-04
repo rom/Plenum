@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { art } from '../lib/artimg';
   import type { Area, PinMark, QuizResult, Slide } from '../lib/types';
   import { pct } from '../lib/pinquiz';
   import { formatNumber } from '../lib/format';
@@ -26,7 +27,7 @@
 
 <div class="pq {size}">
   <div class="board" class:blank={!slide.image}>
-    {#if slide.image}<img src={slide.image} alt={slide.image_alt || slide.title} draggable="false" />{/if}
+    {#if slide.image}<img use:art={slide.image} alt={slide.image_alt || slide.title} draggable="false" />{/if}
     {#each areas as a, i (i)}
       <span class="area" class:circle={a.shape === 'circle'} style:left="{(a.x - a.w / 2) * 100}%" style:top="{(a.y - a.h / 2) * 100}%" style:width="{a.w * 100}%" style:height="{a.h * 100}%" aria-hidden="true"><b>{i + 1}</b></span>
     {/each}

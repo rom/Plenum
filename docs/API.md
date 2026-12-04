@@ -1372,6 +1372,21 @@ Use the returned `url` (`/media/<id>`) in `slide.image`, `option.image`, `settin
 
 Videos and audio files are served from a shared in-memory cache bounded by `media.video.cache_bytes` (least recently used first out) with `Accept-Ranges`, `Range`/`If-Range`, `HEAD`, an `ETag` and the same sandboxing headers as images, so players can seek and many viewers share one copy. All uploads are CSRF-protected and audited (`media.upload` with `kind`).
 
+### Picture library references
+
+`slide.image`, `option.image`, `option.match_image` and `settings.logo` also accept a picture from the built-in library instead of an upload (not `settings.background`). The grammar is strict and every reference has one canonical form:
+
+```
+icon:<id>[?color=<color>][&size=<size>]     clipart:<id>[?size=<size>]
+```
+
+* `id`: an existing library item (1–40 of `a–z`, `0–9` and single hyphens), such as `rocket`, `moose` or `team-highfive`; the ids are listed in `internal/art/icons.json` and `internal/art/clipart.json` and never change
+* `color` (icons only): `accent`, `text`, `muted` or six lowercase hex digits such as `0a7c86`; leave it out for the default, the theme's `primary` colour
+* `size`: `s` or `l`; leave it out for the default, `m`
+* parameters in this order, each once, at most 80 characters in all
+
+Anything else with an `icon:` or `clipart:` prefix (an unknown id, `color=primary`, upper-case hex, a `#`, parameters in another order or on clipart) is `400 invalid` with the field's path. Phones and the big screen receive the reference unchanged and draw the picture in the presentation's theme; result exports draw a library logo as a PNG.
+
 ---
 
 ## Administration
@@ -1754,9 +1769,10 @@ Teams lock when the quiz starts: a quiz slide is open in a running session, or a
 | `type` | all | `multiple_choice`, `image_choice`, `yes_no`, `word_cloud`, `open_text`, `fill_blanks`, `scale`, `nps`, `ranking`, `points`, `number`, `slider`, `matrix`, `categorize`, `pin`, `form`, `quadrant_notes`, `prediction`, `before_after`, `best_worst`, `pairwise`, `quiz`, `leaderboard`, `qa`, `content` |
 | `title` | all | required for interactive types, ≤ 300 characters |
 | `body` | all | ≤ 4000 characters, multi-line |
-| `image` | all | media ref |
+| `image` | all | media ref or a [picture library reference](#picture-library-references) |
+| `image_alt` | all | text alternative of `image`, one line ≤ 300 characters; empty marks the picture as decorative; dropped when there is no `image` |
 | `notes` | all | speaker notes (presenter only), ≤ 8000 characters |
-| `options` | multiple choice (1–30), image choice (2–12), quiz (2–8), ranking (2–20), scale statements (1–20), points (2–20), matrix items (1–20) | `[{id, label, image?, alt?}]`; image choice needs `image` and `alt` (≤ 300 characters) on every option, `label` is optional |
+| `options` | multiple choice (1–30), image choice (2–12), quiz (2–8), ranking (2–20), scale statements (1–20), points (2–20), matrix items (1–20) | `[{id, label, image?, alt?}]` (`image`: media ref or library reference); image choice needs `image` and `alt` (≤ 300 characters) on every option, `label` is optional |
 | `multi_select`, `max_choices` | multiple choice, image choice | `max_choices` defaults to the option count |
 | `correct`, `time_limit`, `points` | quiz | choice and true/false: exactly 1 correct option ID; 5–300 s (default 20; graded free text 5–900 s, default 60); 10–10000 points (default 1000) |
 | `quiz_kind` | quiz | empty (choice), `true_false`, `type_answer`, `order`, `number`, `match`, `categorize`, `graded`, `pin` |

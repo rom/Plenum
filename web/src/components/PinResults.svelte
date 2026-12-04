@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { art } from '../lib/artimg';
   import type { Point } from '../lib/types';
   import { heatCells } from '../lib/interactive';
   import { audienceT } from '../state/audience.svelte';
@@ -11,7 +12,7 @@
 
 <div class="pr {size}">
   <div class="board" class:blank={!image}>
-    {#if image}<img src={image} {alt} draggable="false" />{/if}
+    {#if image}<img use:art={image} {alt} draggable="false" />{/if}
     <svg viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
       <defs><filter id="blur-{uid}" x="-0.2" y="-0.2" width="1.4" height="1.4"><feGaussianBlur stdDeviation="0.025" /></filter></defs>
       <g filter="url(#blur-{uid})">

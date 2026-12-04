@@ -48,6 +48,9 @@ h3 { font-size: 1.1rem; }
 p { margin: 0 0 1em; }
 a { color: var(--primary); text-underline-offset: 0.18em; }
 img { max-width: 100%; }
+/* Pictures from the library (lib/artimg.ts) are square drawings with their
+   own margin: always show them whole, never cropped to fill a box. */
+img[data-art] { object-fit: contain !important; }
 small, .muted { color: var(--muted); }
 
 :focus { outline: none; }

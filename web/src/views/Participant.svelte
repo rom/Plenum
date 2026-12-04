@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { art } from '../lib/artimg';
   import { onDestroy, untrack } from 'svelte';
   import { fade, fly } from 'svelte/transition';
   import { api, ApiError } from '../lib/api';
@@ -746,7 +747,7 @@
 >
   <header class="phead" inert={showNick}>
     <div class="pinfo">
-      {#if settings?.logo}<img class="plogo" src={settings.logo} alt="" />{:else}<img class="plogo" src="/logo-mark.svg" alt="" />{/if}
+      {#if settings?.logo}<img class="plogo" use:art={settings.logo} alt="" />{:else}<img class="plogo" src="/logo-mark.svg" alt="" />{/if}
       <div class="ptitle">
         <strong>{frame?.title ?? ''}</strong>
         <span class="muted">{formatCode(code)}</span>
@@ -897,7 +898,7 @@
               {#if curTimer && curCountdown}<SlideTimer timer={curTimer} serverTime={curCountdown.server_time} skew={cdSkew(curCountdown)} />{/if}
             </div>
             {#if curAudience.body}<p class="qbody">{curAudience.body}</p>{/if}
-            {#if curAudience.image && !pinBoard(curAudience)}<img class="qimg" src={curAudience.image} alt="" />{/if}
+            {#if curAudience.image && !pinBoard(curAudience)}<img class="qimg" use:art={curAudience.image} alt={curAudience.image_alt ?? ''} />{/if}
             {@render answering(curAudience)}
           {/key}
           <div class="row nav">
@@ -921,7 +922,7 @@
             {/if}
           </div>
           {#if slide.body && slide.type !== 'content'}<p class="qbody">{slide.body}</p>{/if}
-          {#if slide.image && !pinBoard(slide)}<img class="qimg" src={slide.image} alt="" />{/if}
+          {#if slide.image && !pinBoard(slide)}<img class="qimg" use:art={slide.image} alt={slide.image_alt ?? ''} />{/if}
           {#if slide.video}<div class="qvideo"><VideoPlayer video={slide.video} mode="phone" info={app.info?.video} /></div>{/if}
 
           {#if isInteractive(slide.type)}

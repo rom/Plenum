@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { art } from '../lib/artimg';
   import type { Option, Slide } from '../lib/types';
   import { api } from '../lib/api';
   import { localID, move } from '../lib/slides';
@@ -6,13 +7,17 @@
   import { toast } from '../state/app.svelte';
   import { t } from '../state/i18n.svelte';
   import Icon from './Icon.svelte';
+  import ArtPicker from './ArtPicker.svelte';
 
   // Editor for the pictures of an image choice slide: each option has an
-  // uploaded image, required alt text and an optional label.
+  // uploaded image or a library picture, required alt text and an optional
+  // label.
   let { slide, changed }: { slide: Slide; changed: () => void } = $props();
 
   const opts = $derived(slide.options ?? []);
   let busy = $state('');
+  let artOpen = $state(false);
+  let artIdx = $state(0);
 
   function update(i: number, patch: Partial<Option>) {
     slide.options = opts.map((o, k) => (k === i ? { ...o, ...patch } : o));
@@ -53,11 +58,12 @@
   {#each opts as o, i (o.id)}
     <div class="io">
       <div class="pic">
-        {#if o.image}<img src={o.image} alt="" />{:else}<Icon name="image" size={28} />{/if}
+        {#if o.image}<img use:art={o.image} alt="" />{:else}<Icon name="image" size={28} />{/if}
         <label class="btn sm upload">
           <Icon name="upload" size={16} />{busy === o.id ? t('editor.uploading') : o.image ? t('editor.replaceImage') : t('editor.upload')}
           <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" class="sr-only" aria-label="{t('editor.upload')} {t('editor.imageN', { n: i + 1 })}" onchange={(e) => upload(e, i)} />
         </label>
+        <button class="btn sm lib" type="button" onclick={() => { artIdx = i; artOpen = true; }}><Icon name="palette" size={16} />{t('art.open')}<span class="sr-only">: {t('editor.imageN', { n: i + 1 })}</span></button>
       </div>
       <div class="texts">
         <label class="field"><span>{t('editor.altText')} <small class="req">*</small></span>
@@ -76,6 +82,7 @@
   {/each}
   <button class="btn sm" type="button" disabled={opts.length >= MAX_IMAGE_OPTIONS} onclick={add}><Icon name="plus" size={16} />{t('editor.addImage')}</button>
 </fieldset>
+{#if artOpen && opts[artIdx]}<ArtPicker bind:open={artOpen} value={opts[artIdx].image ?? ''} alt={opts[artIdx].alt ?? ''} onpick={(ref, alt) => update(artIdx, { image: ref, alt })} />{/if}
 
 <style>
   .imgopts { border: 0; padding: 0; margin: 0; display: grid; gap: 0.7rem; }
@@ -86,7 +93,7 @@
   /* Only the thumbnail and the empty-picture placeholder, not the icon in the upload button. */
   .pic > img, .pic > :global(svg) { width: 6.5rem; height: 4.9rem; object-fit: cover; border-radius: var(--radius-sm); background: var(--surface-2); }
   .pic > :global(svg) { padding: 1.4rem; color: var(--muted); }
-  .upload { cursor: pointer; position: relative; max-width: 100%; white-space: normal; text-align: center; padding-inline: 0.5rem; }
+  .upload, .lib { cursor: pointer; position: relative; max-width: 100%; white-space: normal; text-align: center; padding-inline: 0.5rem; }
   .upload:focus-within { box-shadow: var(--focus); }
   .texts { display: grid; gap: 0.4rem; min-width: 0; }
   .acts { display: grid; gap: 0.2rem; }

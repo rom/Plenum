@@ -154,6 +154,7 @@ Also available:
 * **Workshop exercises:** prediction → reveal → reflection, before/after, best–worst choice, pairwise comparison and a confidence rating with any answer.
 * **Quiz kinds:** choice, true or false, type the answer, correct order, matching pairs, closest number, sort into groups and graded free text.
 * **Content slides** with text, pictures, video with captions, sound and data charts (columns, bars, line, pie, scatter, radar, funnel, gauge, waterfall, table and more).
+* **Picture library:** 234 icons and 64 clipart illustrations that take on the presentation's theme colours, searchable in five languages ([USAGE](docs/USAGE.md#picture-library)).
 
 [USAGE.md](docs/USAGE.md#question-types) describes each type and its options.
 
@@ -229,4 +230,4 @@ Version 0.1.0 (the MVP) is released. The roadmap items of v0.2 to v0.7 and the f
 
 ## Licence
 
-[MIT](LICENSE) © Plenum contributors. To report a security issue, see [SECURITY.md](SECURITY.md).
+[MIT](LICENSE) © Plenum contributors. The icons and clipart of the picture library were drawn for Plenum and are under the same licence ([internal/art/NOTICE.md](internal/art/NOTICE.md)). To report a security issue, see [SECURITY.md](SECURITY.md).

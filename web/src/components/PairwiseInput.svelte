@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { art } from '../lib/artimg';
   import type { Answer, PairPick, Slide } from '../lib/types';
   import { pairwiseSchedule } from '../lib/exercises';
   import { audienceT } from '../state/audience.svelte';
@@ -51,7 +52,7 @@
         {@const o = opt(id)}
         {#if k === 1}<span class="vs" aria-hidden="true">{ta('part.versus')}</span>{/if}
         <button type="button" class="side" class:sel={winners[round] === id} aria-pressed={winners[round] === id} {disabled} onclick={() => choose(id)}>
-          {#if o?.image}<img src={o.image} alt={o.label ? '' : o.alt} />{/if}
+          {#if o?.image}<img use:art={o.image} alt={o.label ? '' : o.alt} />{/if}
           {#if o?.label}<span>{o.label}</span>{/if}
         </button>
       {/each}

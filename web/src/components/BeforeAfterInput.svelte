@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { art } from '../lib/artimg';
   import type { Answer, BeforeAfterValue, Slide } from '../lib/types';
   import { scaleValues } from '../lib/exercises';
   import { audienceT } from '../state/audience.svelte';
@@ -25,7 +26,7 @@
     <div class="choices" role="group" aria-label={slide.title}>
       {#each slide.options ?? [] as o (o.id)}
         <button type="button" class="choice" class:sel={current?.choice === o.id} aria-pressed={current?.choice === o.id} disabled={disabled || busy} onclick={() => onsubmit({ choices: [o.id] })}>
-          {#if o.image}<img src={o.image} alt={o.label ? '' : o.alt} />{/if}<span class="lbl">{o.label}</span>
+          {#if o.image}<img use:art={o.image} alt={o.label ? '' : o.alt} />{/if}<span class="lbl">{o.label}</span>
         </button>
       {/each}
     </div>

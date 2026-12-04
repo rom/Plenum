@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="60" cy="60" r="54" fill="var(--art-soft,#e7ecff)"/>
+  <circle cx="32" cy="30" r="12" fill="var(--art-2,#e8590c)"/>
+  <circle cx="88" cy="30" r="12" fill="var(--art-2,#e8590c)"/>
+  <line x1="36" y1="90" x2="28" y2="106" stroke="var(--art-dark,#343a40)" stroke-width="5"/>
+  <line x1="84" y1="90" x2="92" y2="106" stroke="var(--art-dark,#343a40)" stroke-width="5"/>
+  <circle cx="60" cy="64" r="38" fill="var(--art-white,#ffffff)" stroke="var(--art-1,#3b5bdb)" stroke-width="8"/>
+  <path d="M60 32v5M60 91v5M28 64h5M87 64h5" fill="none" stroke="var(--art-muted,#868e96)" stroke-width="3"/>
+  <line x1="60" y1="64" x2="60" y2="42" stroke="var(--art-dark,#343a40)" stroke-width="5"/>
+  <line x1="60" y1="64" x2="76" y2="72" stroke="var(--art-dark,#343a40)" stroke-width="5"/>
+  <circle cx="60" cy="64" r="4" fill="var(--art-2,#e8590c)"/>
+</svg>

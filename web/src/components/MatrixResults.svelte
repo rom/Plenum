@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { art } from '../lib/artimg';
   import type { MatrixResult, PlaneResult, Slide } from '../lib/types';
   import { matrixToPercent } from '../lib/interactive';
   import { pos100 } from '../lib/exercises';
@@ -82,7 +83,7 @@
         {@const pc = matrixToPercent(it)}
         <div class="dot" class:flip={pc.left > 60} style:left="{pc.left}%" style:top="{pc.top}%" style:--c="var(--chart-{(i % 6) + 1})">
           <span class="n">{i + 1}</span>
-          <span class="tag">{#if it.image}<img src={it.image} alt="" />{/if}{name(it)}</span>
+          <span class="tag">{#if it.image}<img use:art={it.image} alt="" />{/if}{name(it)}</span>
         </div>
       {/each}
     </div>

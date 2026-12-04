@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { art } from '../lib/artimg';
   import { portal } from '../lib/portal';
   import { onDestroy } from 'svelte';
   import { flip } from 'svelte/animate';
@@ -26,6 +27,8 @@
   import FlowOverview from '../components/FlowOverview.svelte';
   import TeamsEditor from '../components/TeamsEditor.svelte';
   import ImageOptionsEditor from '../components/ImageOptionsEditor.svelte';
+  import ArtPicker from '../components/ArtPicker.svelte';
+  import { setArtContext } from '../state/artctx.svelte';
   import SliderEditor from '../components/SliderEditor.svelte';
   import QuestionEditor from '../components/QuestionEditor.svelte';
   import ExerciseEditor from '../components/ExerciseEditor.svelte';
@@ -610,6 +613,30 @@
   let aiEnabled = $state(false);
   aiStatus(api).then((s) => (aiEnabled = s.enabled));
 
+  // The picture library for the slide picture and the logo; pickers in the
+  // option editors preview in the same theme and language.
+  let artOpen = $state(false);
+  let artFor = $state<'slide' | 'logo'>('slide');
+  $effect(() => {
+    if (pres) setArtContext(pres.settings);
+  });
+  function openArt(target: 'slide' | 'logo') {
+    artFor = target;
+    artOpen = true;
+  }
+  function pickArt(ref: string, alt: string) {
+    if (!pres) return;
+    if (artFor === 'logo') {
+      setSetting('logo', ref);
+      return;
+    }
+    const s = pres.slides[sel];
+    if (!s) return;
+    s.image = ref;
+    s.image_alt = alt;
+    changed();
+  }
+
   function setSetting<K extends keyof Settings>(k: K, v: Settings[K]) {
     if (!pres) return;
     pres.settings[k] = v;
@@ -708,6 +735,7 @@
     {#if perms?.actions.present !== false}<ScheduleDialog bind:open={scheduleOpen} id={pres.id} title={pres.title} />{/if}
     <ShareDialog bind:open={shareOpen} presentationId={pres.id} title={pres.title} />
     {#if useInOpen}<UseInDialog bind:open={useInOpen} id={pres.id} code={pres.code ?? ''} />{/if}
+    {#if artOpen}<ArtPicker bind:open={artOpen} value={artFor === 'logo' ? (pres.settings.logo ?? '') : (pres.slides[sel]?.image ?? '')} alt={artFor === 'logo' ? '' : (pres.slides[sel]?.image_alt ?? '')} allowDecorative withAlt={artFor !== 'logo'} onpick={pickArt} />{/if}
     {#if catOpen}<CataloguePanel bind:open={catOpen} presentationId={pres.id} position={sel} oninsert={insertFromCatalogue} />{/if}
     {#if catSaveOpen}<SaveToCatalogueDialog bind:open={catSaveOpen} {pres} {sel} mode={catSaveMode} />{/if}
     {#if catUpdates.length && !readonly}
@@ -1018,9 +1046,16 @@
               {#if !(slide.type === 'quiz' && slide.quiz_kind === 'pin')}
               <div class="field"><span class="label">{t('editor.image')}</span>
                 {#if slide.image}
-                  <div class="imgrow"><img src={slide.image} alt={t('editor.imageAlt')} /><button class="btn sm danger" onclick={() => { slide.image = ''; changed(); }}><Icon name="trash" size={16} />{t('editor.remove')}</button></div>
+                  <div class="imgrow"><img use:art={slide.image} alt={t('editor.imageAlt')} /><button class="btn sm" type="button" onclick={() => openArt('slide')}><Icon name="palette" size={16} />{t('art.open')}<span class="sr-only">: {t('editor.image')}</span></button><button class="btn sm danger" onclick={() => { slide.image = ''; slide.image_alt = ''; changed(); }}><Icon name="trash" size={16} />{t('editor.remove')}</button></div>
+                  <label class="field imgalt"><span>{t('editor.altText')} <small class="muted">({t('common.optional')})</small></span>
+                    <input value={slide.image_alt ?? ''} maxlength="300" aria-describedby="slide-img-alt-hint" oninput={(e) => { slide.image_alt = (e.currentTarget as HTMLInputElement).value; changed(); }} />
+                    <small class="hint" id="slide-img-alt-hint">{t('editor.imageAltHint')}</small>
+                  </label>
                 {:else}
-                  <label class="btn sm upload"><Icon name="image" size={16} />{uploading === 'slide' ? t('editor.uploading') : t('editor.upload')}<input type="file" accept="image/png,image/jpeg,image/gif,image/webp" class="sr-only" onchange={(e) => upload(e, (u) => (slide.image = u), 'slide')} /></label>
+                  <div class="imgrow">
+                    <label class="btn sm upload"><Icon name="image" size={16} />{uploading === 'slide' ? t('editor.uploading') : t('editor.upload')}<input type="file" accept="image/png,image/jpeg,image/gif,image/webp" class="sr-only" onchange={(e) => upload(e, (u) => { slide.image = u; slide.image_alt = ''; }, 'slide')} /></label>
+                    <button class="btn sm" type="button" onclick={() => openArt('slide')}><Icon name="palette" size={16} />{t('art.open')}<span class="sr-only">: {t('editor.image')}</span></button>
+                  </div>
                 {/if}
               </div>
               {/if}
@@ -1097,9 +1132,12 @@
               {@const val = pres.settings[key as 'background' | 'logo']}
               <div class="field"><span class="label">{t(label)}</span>
                 {#if val}
-                  <div class="imgrow"><img src={val} alt="" /><button class="btn sm danger" onclick={() => setSetting(key as 'background', '')}><Icon name="trash" size={16} />{t('editor.remove')}</button></div>
+                  <div class="imgrow"><img use:art={val} alt="" />{#if key === 'logo'}<button class="btn sm" type="button" onclick={() => openArt('logo')}><Icon name="palette" size={16} />{t('art.open')}<span class="sr-only">: {t(label)}</span></button>{/if}<button class="btn sm danger" onclick={() => setSetting(key as 'background', '')}><Icon name="trash" size={16} />{t('editor.remove')}</button></div>
                 {:else}
-                  <label class="btn sm upload"><Icon name="image" size={16} />{uploading === key ? t('editor.uploading') : t('editor.upload')}<input type="file" accept="image/png,image/jpeg,image/gif,image/webp" class="sr-only" onchange={(e) => upload(e, (u) => setSetting(key as 'background', u), key)} /></label>
+                  <div class="imgrow">
+                    <label class="btn sm upload"><Icon name="image" size={16} />{uploading === key ? t('editor.uploading') : t('editor.upload')}<input type="file" accept="image/png,image/jpeg,image/gif,image/webp" class="sr-only" onchange={(e) => upload(e, (u) => setSetting(key as 'background', u), key)} /></label>
+                    {#if key === 'logo'}<button class="btn sm" type="button" onclick={() => openArt('logo')}><Icon name="palette" size={16} />{t('art.open')}<span class="sr-only">: {t(label)}</span></button>{/if}
+                  </div>
                 {/if}
               </div>
             {/each}
@@ -1244,7 +1282,8 @@
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 0.7rem; }
   .small input { max-width: 120px; }
   .seg-wrap { display: flex; flex-wrap: wrap; gap: 0.3rem; }
-  .imgrow { display: flex; align-items: center; gap: 0.6rem; }
+  .imgrow { display: flex; align-items: center; flex-wrap: wrap; gap: 0.6rem; }
+  .imgalt { margin-top: 0.5rem; }
   .imgrow img { width: 96px; height: 60px; object-fit: cover; border-radius: var(--radius-sm); border: 1px solid var(--border); }
   .upload { cursor: pointer; justify-self: start; }
   .problems { color: var(--danger); font-weight: 600; font-size: 0.9rem; padding-left: 1.1rem; }

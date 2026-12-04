@@ -279,3 +279,14 @@ describe('v0.7 question and quiz types', () => {
     expect(sampleResults(quizOfKind(base, 'true_false', t)).options).toHaveLength(2);
   });
 });
+
+describe('slide pictures and their alt text', () => {
+  it('keep the picture and its alt text when the type or quiz kind changes', () => {
+    const c = { ...newSlide('content', t), image: 'icon:rocket?size=l', image_alt: 'A rocket' };
+    const mc = convertSlide(c, 'multiple_choice', t);
+    expect([mc.image, mc.image_alt]).toEqual(['icon:rocket?size=l', 'A rocket']);
+    const q = quizOfKind({ ...mc, type: 'quiz' }, 'true_false', t);
+    expect([q.image, q.image_alt]).toEqual(['icon:rocket?size=l', 'A rocket']);
+    expect(quizOfKind(q, 'pin', t).image_alt).toBe('A rocket');
+  });
+});

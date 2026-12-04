@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="60" cy="60" r="54" fill="var(--art-soft,#e7ecff)"/>
+  <rect x="42" y="34" width="10" height="40" fill="var(--art-4,#f59f00)"/>
+  <path d="M42 34l5-12 5 12Z" fill="var(--art-skin,#f1c7a5)"/>
+  <path d="M45.5 26 47 22l1.5 4Z" fill="var(--art-dark,#343a40)"/>
+  <rect x="56" y="24" width="10" height="50" fill="var(--art-2,#e8590c)"/>
+  <path d="M56 24l5-12 5 12Z" fill="var(--art-skin,#f1c7a5)"/>
+  <path d="M59.5 16 61 12l1.5 4Z" fill="var(--art-dark,#343a40)"/>
+  <rect x="70" y="38" width="10" height="36" fill="var(--art-3,#2f9e44)"/>
+  <path d="M70 38l5-12 5 12Z" fill="var(--art-skin,#f1c7a5)"/>
+  <path d="M73.5 30 75 26l1.5 4Z" fill="var(--art-dark,#343a40)"/>
+  <rect x="82" y="30" width="8" height="44" rx="1" fill="var(--art-sun,#ffd43b)"/>
+  <path d="M82 38h4M82 46h4M82 54h4M82 62h4" fill="none" stroke="var(--art-dark,#343a40)" stroke-width="1.5"/>
+  <path d="M34 62h52l-4 44H38Z" fill="var(--art-1,#3b5bdb)"/>
+  <rect x="32" y="60" width="56" height="8" rx="3" fill="var(--art-1,#3b5bdb)"/>
+  <path d="M42 78v18" fill="none" stroke="var(--art-white,#ffffff)" stroke-width="3" opacity="0.5"/>
+</svg>

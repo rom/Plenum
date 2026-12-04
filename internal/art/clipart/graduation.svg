@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="60" cy="60" r="54" fill="var(--art-soft,#e7ecff)"/>
+  <path d="M34 54v18c0 10 52 10 52 0V54L60 64Z" fill="var(--art-dark,#343a40)"/>
+  <path d="M60 26 108 46 60 66 12 46Z" fill="var(--art-dark,#343a40)"/>
+  <path d="M60 30 98 46" fill="none" stroke="var(--art-muted,#868e96)" stroke-width="2" opacity="0.6"/>
+  <polyline points="60,46 94,56 94,76" fill="none" stroke="var(--art-4,#f59f00)" stroke-width="3"/>
+  <path d="M90 76h8l2 10h-12Z" fill="var(--art-4,#f59f00)"/>
+  <circle cx="60" cy="46" r="3" fill="var(--art-4,#f59f00)"/>
+  <rect x="24" y="90" width="64" height="14" rx="7" fill="var(--art-white,#ffffff)"/>
+  <rect x="50" y="88" width="10" height="18" fill="var(--art-2,#e8590c)"/>
+  <circle cx="82" cy="97" r="5" fill="var(--art-stone,#dee2e6)"/>
+</svg>
