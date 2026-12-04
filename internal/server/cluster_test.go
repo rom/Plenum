@@ -140,7 +140,11 @@ func (c *cluster) add(name string) *node {
 	var handler atomic.Pointer[http.Handler]
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { (*handler.Load()).ServeHTTP(w, r) }))
 	cfg.Cluster.AdvertiseURL = ts.URL
-	st, err := store.Open(context.Background(), c.driver, c.dsn, store.Options{MaxOpenConns: 8})
+	// Keep idle connections as a real node does (database.max_idle_conns):
+	// without them every statement opens a new connection, which for SQLite
+	// under -race takes long enough that most 200 ms lease renewals time
+	// out, and the owner answers "busy" for seconds at a time.
+	st, err := store.Open(context.Background(), c.driver, c.dsn, store.Options{MaxOpenConns: 8, MaxIdleConns: cfg.Database.MaxIdleConns})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,6 +175,10 @@ func (c *cluster) add(name string) *node {
 		}
 		b.Close()
 		st.Close()
+		if t.Failed() {
+			// The nodes' logs say why (a late renewal, a lost lease...).
+			t.Logf("node %s log:\n%s", name, n.logText())
+		}
 	})
 	c.nodes = append(c.nodes, n)
 	return n

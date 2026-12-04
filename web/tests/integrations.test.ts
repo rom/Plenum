@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   downloadsFor,
+  fixMessage,
   flagOf,
   googleTarget,
   groupKey,
@@ -77,6 +78,18 @@ describe('set-up checks', () => {
     expect(testMessage({ status: 'fail', detail: 'unreachable' }).key).toBe('check.test.unreachable');
     expect(testMessage({ status: 'fail', detail: '<script>' }).key).toBe('check.test.failed');
     expect(testMessage({ status: 'fail' }).key).toBe('check.test.failed');
+  });
+  it('maps a failing check to its fix message', () => {
+    expect(fixMessage({ id: 'hsts', status: 'warn', doc: '' })).toEqual({ key: 'check.hsts.fix', params: { detail: '' } });
+    expect(fixMessage({ id: 'tls_cert', status: 'warn', doc: '', detail: '12' })).toEqual({ key: 'check.tls_cert.fix', params: { detail: '12' } });
+    expect(fixMessage({ id: 'tls_cert', status: 'warn', doc: '', detail: 'tls: private key does not match public key', fix: 'not_loaded', params: { days: '40' } })).toEqual({
+      key: 'check.tls_cert.not_loaded',
+      params: { days: '40', detail: 'tls: private key does not match public key' },
+    });
+    expect(fixMessage({ id: 'tls_cert', status: 'fail', doc: '', detail: 'unreadable', fix: 'unreadable' }).key).toBe('check.tls_cert.unreadable');
+    // A detail in params cannot replace the check's own detail; odd fix names fall back.
+    expect(fixMessage({ id: 'x', status: 'fail', doc: '', detail: 'd', params: { detail: 'other' } }).params.detail).toBe('d');
+    expect(fixMessage({ id: 'x', status: 'fail', doc: '', fix: '../evil' }).key).toBe('check.x.fix');
   });
 });
 

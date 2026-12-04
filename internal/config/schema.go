@@ -335,6 +335,7 @@ var schemaTable = []Field{
 
 	{Key: "admin_settings.enabled", ReadOnly: ROOperator},
 	{Key: "admin_settings.locked", ReadOnly: ROOperator},
+	{Key: "admin_settings.poll_interval", ReadOnly: ROOperator},
 }
 
 var (

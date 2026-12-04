@@ -35,6 +35,20 @@ Using another port? `sudo semanage port -a -t plenum_port_t -p tcp 9090`.
 Behind nginx: `sudo setsebool -P httpd_can_network_connect 1`, or use the
 `plenum_tcp_connect(httpd_t)` interface from a local module.
 
+## Built-in TLS
+
+With `server.tls`, Plenum reads the certificate and key at start and again
+whenever a renewal replaces them. The policy allows reading files labelled
+`cert_t` (`miscfiles_read_generic_certs`), as `/etc/pki` is. Check the
+label of your certificate directory with `ls -Zd`; if it is not `cert_t`,
+label it, including certbot's `archive/` directory, which the `live/`
+links point into:
+
+```bash
+sudo semanage fcontext -a -t cert_t '/srv/tls(/.*)?'
+sudo restorecon -Rv /srv/tls
+```
+
 ## When something is denied
 
 ```bash

@@ -17,10 +17,12 @@ import (
 	"time"
 
 	"github.com/rom/plenum/internal/auth"
+	"github.com/rom/plenum/internal/certreload"
 	"github.com/rom/plenum/internal/config"
 	"github.com/rom/plenum/internal/integrations/googletest"
 	"github.com/rom/plenum/internal/model"
 	"github.com/rom/plenum/internal/store"
+	"github.com/rom/plenum/internal/testtls"
 )
 
 func checksOf(t *testing.T, c *client) (checksReport, map[string]checkResult) {
@@ -277,23 +279,23 @@ func TestCertCheck_Boundary(t *testing.T) {
 	dir := t.TempDir()
 	now := time.Now()
 	for days, want := range map[int]string{100: checkPass, 20: checkWarn, 3: checkFail, -2: checkFail} {
-		if st, _ := certCheck(writeCert(t, dir, now.Add(time.Duration(days)*24*time.Hour+time.Hour)), now); st != want {
-			t.Errorf("%d days: %s, want %s", days, st, want)
+		if r := certCheck(writeCert(t, dir, now.Add(time.Duration(days)*24*time.Hour+time.Hour)), nil, now); r.Status != want || r.Fix != "" {
+			t.Errorf("%d days: %+v, want %s", days, r, want)
 		}
 	}
-	if st, d := certCheck("", now); st != checkPass || d != "" {
+	if r := certCheck("", nil, now); r.Status != checkPass || r.Detail != "" {
 		t.Fatal("no cert file")
 	}
 	bad := filepath.Join(dir, "bad.pem")
 	_ = os.WriteFile(bad, []byte("not pem"), 0o600)
 	for _, f := range []string{bad, filepath.Join(dir, "missing.pem")} {
-		if st, d := certCheck(f, now); st != checkFail || d != "unreadable" {
-			t.Errorf("%s: %s %s", f, st, d)
+		if r := certCheck(f, nil, now); r.Status != checkFail || r.Detail != "unreadable" || r.Fix != "unreadable" {
+			t.Errorf("%s: %+v", f, r)
 		}
 	}
 	junk := filepath.Join(dir, "junk.pem")
 	_ = os.WriteFile(junk, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: []byte("junk")}), 0o600)
-	if st, _ := certCheck(junk, now); st != checkFail {
+	if r := certCheck(junk, nil, now); r.Status != checkFail {
 		t.Fatal("junk certificate")
 	}
 	// Through the endpoint.
@@ -303,6 +305,88 @@ func TestCertCheck_Boundary(t *testing.T) {
 	_, got := checksOf(t, e.admin)
 	if got["tls_cert"].Status != checkWarn || got["tls_cert"].Detail != "10" && got["tls_cert"].Detail != "9" {
 		t.Fatalf("%+v", got["tls_cert"])
+	}
+}
+
+// writePair writes a certificate valid for days and its key.
+func writePair(t *testing.T, cert, key string, days int) *testtls.Cert {
+	t.Helper()
+	c, err := testtls.NewUntil(time.Now().Add(time.Duration(days)*24*time.Hour + time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.WriteFiles(cert, key); err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+// The check reports the certificate being served, not the file: a renewal
+// that could not be loaded leaves the old one in use.
+func TestCertCheck_ServedVersusOnDisk(t *testing.T) {
+	dir := t.TempDir()
+	cert, key := filepath.Join(dir, "cert.pem"), filepath.Join(dir, "key.pem")
+	writePair(t, cert, key, 20)
+	rl, err := certreload.New(certreload.Options{CertFile: cert, KeyFile: key, Interval: time.Hour})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := newEnv(t, func(c *config.Config) { c.Server.TLS.CertFile, c.Server.TLS.KeyFile = cert, key })
+	e.srv.SetServedCert(rl)
+	_, got := checksOf(t, e.admin)
+	if c := got["tls_cert"]; c.Status != checkWarn || c.Fix != "" || (c.Detail != "20" && c.Detail != "19") {
+		t.Fatalf("served: %+v", c)
+	}
+
+	// A good renewal on disk: the check loads it and reports it.
+	writePair(t, cert, key, 90)
+	bump(t, cert, key)
+	_, got = checksOf(t, e.admin)
+	if c := got["tls_cert"]; c.Status != checkPass || c.Fix != "" || (c.Detail != "90" && c.Detail != "89") {
+		t.Fatalf("renewed: %+v", c)
+	}
+
+	// A broken renewal (key missing from the pair): the file would pass,
+	// but the served certificate is still the 90-day one and the check
+	// says the new one is not loaded.
+	other := writePair(t, filepath.Join(dir, "o.pem"), filepath.Join(dir, "o.key"), 300)
+	if err := os.WriteFile(cert, other.PEM, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	bump(t, cert)
+	_, got = checksOf(t, e.admin)
+	c := got["tls_cert"]
+	if c.Status != checkWarn || c.Fix != "not_loaded" || c.Params["days"] == "" || c.Detail == "" || strings.Contains(c.Detail, "BEGIN") {
+		t.Fatalf("not loaded: %+v", c)
+	}
+	if d := c.Params["days"]; d != "90" && d != "89" {
+		t.Fatalf("days %s", d)
+	}
+
+	// Served certificate about to expire and the renewal broken: fail.
+	r := certCheck(cert, rl, time.Now().Add(88*24*time.Hour))
+	if r.Status != checkFail || r.Fix != "not_loaded" {
+		t.Fatalf("%+v", r)
+	}
+	// With the proxy terminating TLS the check passes as before.
+	if r := certCheck("", rl, time.Now()); r.Status != checkPass || r.Fix != "" {
+		t.Fatalf("%+v", r)
+	}
+}
+
+// bump moves files' modification time forward, so a rewrite within one
+// clock tick is still a change.
+func bump(t *testing.T, files ...string) {
+	t.Helper()
+	for _, f := range files {
+		fi, err := os.Stat(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		mt := fi.ModTime().Add(2 * time.Second)
+		if err := os.Chtimes(f, mt, mt); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 
