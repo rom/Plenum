@@ -10,7 +10,7 @@
 // The measuring is separated from the DOM (FitTarget) so it can be tested.
 
 /** The smallest zoom fit-to-space applies (smaller text is unreadable). */
-export const MIN_FIT_ZOOM = 0.3;
+export const MIN_FIT_ZOOM = 0.2;
 
 /** Measurements in the box's own CSS pixels (at its current zoom). */
 export interface FitBox {

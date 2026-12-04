@@ -1440,8 +1440,9 @@ async function main() {
       await api(op, srv.url, 'POST', `/api/v1/presentations/${tall.id}/live`, { action: 'goto', index: 1 });
       for (let i = 0; i < 12; i++) await say('respond', tallCrowd[i], { slide_id: tall.slides[1].id, answer: { text: `Answer number ${i + 1}: more time for group work, shorter meetings and a quiet room for focused work.` } });
       for (let i = 0; i < 8; i++) await say('questions', tallCrowd[i], { text: `Question ${i + 1}: will the new timetable apply to part-time staff as well, and from when?`, anonymous: true });
-      const fitCtx = await browser.newContext({ ...ctxOpts, viewport: { width: 1280, height: 720 } });
-      const fitScreen = await fitCtx.newPage();
+      // The presenter's own context (the big screen needs the sign-in).
+      const fitScreen = await op.newPage();
+      await fitScreen.setViewportSize({ width: 1280, height: 720 });
       fitScreen.on('pageerror', (e) => console.log('   page error:', e.message));
       const fitBad = [];
       for (const scale of [100, 175]) {
@@ -1480,7 +1481,7 @@ async function main() {
         console.log('FAIL ' + fitBad.join('\n     '));
       }
       await api(op, srv.url, 'POST', `/api/v1/presentations/${tall.id}/live`, { action: 'stop' });
-      await fitCtx.close();
+      await fitScreen.close();
 
       // Audience language: a Finnish presentation presented from an English
       // interface. The big screen and the phone are in Finnish (texts, lang
