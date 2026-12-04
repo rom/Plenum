@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CrosswordGrid, Slide } from '../src/lib/types';
-import { bingoCard, bingoCells, bingoLines, bingoLineSquares, bingoWon, clueOrder, crosswordCells, duration, isPuzzle, lineCells, lineText, puzzleLetters, spelledWord } from '../src/lib/puzzles';
-import { isInteractive, newSlide, puzzleProblems, slideProblems, slideTypes, typeIcon } from '../src/lib/slides';
+import { bingoCard, bingoCells, bingoLines, bingoLineSquares, bingoWon, clueOrder, crosswordCells, duration, isPuzzle, jigsawBackground, jigsawPlaced, jigsawStart, lineCells, lineText, puzzleLetters, spelledWord } from '../src/lib/puzzles';
+import { isInteractive, newSlide, pinBoard, puzzleProblems, slideProblems, slideTypes, typeIcon } from '../src/lib/slides';
 import { sampleResults } from '../src/lib/sample';
 
 const tr = (k: string) => k;
@@ -189,5 +189,53 @@ describe('word search', () => {
     expect(r.parts).toHaveLength(3);
     expect(r.word_grid?.words?.map((w) => w.id)).toEqual(['a']);
     expect(sampleResults(ws()).puzzle?.word_grid).toBeUndefined();
+  });
+});
+
+describe('jigsaw', () => {
+  const jg = (over: Partial<Slide> = {}): Slide =>
+    ({ id: 'fixed', type: 'jigsaw', title: 'J', image: '/media/aaaaaaaaaaaaaaaa', image_alt: 'A boat', jigsaw_size: 3, ...over }) as Slide;
+  it('starts from the server shuffle exactly (internal/model/jigsaw_test.go)', () => {
+    expect(jigsawStart(jg(), 'pid')).toEqual({ pieces: [4, 2, 6, 1, 0, 8, 7, 3, 5] });
+    expect(jigsawStart(jg({ rotation: true }), 'pid')).toEqual({ pieces: [4, 2, 6, 1, 0, 8, 7, 3, 5], turns: [1, 1, 1, 2, 1, 1, 3, 2, 3] });
+    expect(jigsawStart(jg({ type: 'bingo' }), 'pid').pieces).toEqual([]);
+    expect(jigsawStart(jg({ jigsaw_size: 1 }), 'pid').pieces).toEqual([]);
+  });
+  it('never starts solved and differs between players', () => {
+    const seen = new Set<string>();
+    for (let i = 0; i < 200; i++) {
+      const { pieces } = jigsawStart(jg({ jigsaw_size: 2 }), 'p' + i);
+      expect([...pieces].sort()).toEqual([0, 1, 2, 3]);
+      expect(pieces.every((p, k) => p === k)).toBe(false);
+      seen.add(pieces.join());
+    }
+    expect(seen.size).toBeGreaterThan(5);
+  });
+  it('knows placed pieces and cuts the picture', () => {
+    expect(jigsawPlaced([0, 2, 1], undefined, 0)).toBe(true);
+    expect(jigsawPlaced([0, 2, 1], [1, 0, 0], 0)).toBe(false);
+    expect(jigsawPlaced([0, 2, 1], [0, 0, 0], 1)).toBe(false);
+    const bg = jigsawBackground('/media/a"b', 3, 5);
+    expect(bg).toContain('url("/media/ab")');
+    expect(bg).toContain('background-size: 300% 300%');
+    expect(bg).toContain('background-position: 100% 50%');
+    expect(jigsawBackground('/x', 1, 0)).toContain('0% 0%');
+  });
+  it('is in the editor and reports problems', () => {
+    expect(slideTypes).toContain('jigsaw');
+    expect(typeIcon.jigsaw).toBe('jigsaw');
+    expect(isInteractive('jigsaw') && isPuzzle('jigsaw') && pinBoard(jg())).toBe(true);
+    const s = newSlide('jigsaw', tr);
+    expect(s.jigsaw_size).toBe(4);
+    expect(puzzleProblems(s)).toEqual(['editor.problem.jigsawImage']);
+    expect(puzzleProblems(jg())).toEqual([]);
+    expect(puzzleProblems(jg({ image_alt: ' ', jigsaw_size: 7, points: 20000 }))).toEqual(['editor.problem.puzzlePoints', 'editor.problem.imageAlt', 'editor.problem.jigsawSize']);
+  });
+  it('has sample results', () => {
+    const r = sampleResults(jg()).puzzle!;
+    expect(r.size).toBe(3);
+    expect(r.parts).toHaveLength(9);
+    expect(r.parts.some((p) => p.shown) && r.parts.some((p) => !p.shown)).toBe(true);
+    expect(sampleResults(jg({ jigsaw_size: undefined })).puzzle?.parts).toHaveLength(16);
   });
 });

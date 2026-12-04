@@ -25,6 +25,7 @@ export type SlideType =
   | 'crossword'
   | 'bingo'
   | 'word_search'
+  | 'jigsaw'
   | 'quiz'
   | 'leaderboard'
   | 'qa'
@@ -227,6 +228,11 @@ export interface Slide {
   grid_size?: number;
   backwards?: boolean;
   word_grid?: WordGrid;
+  /** Jigsaw: pieces per side (3–6) and whether pieces start turned. */
+  jigsaw_size?: number;
+  rotation?: boolean;
+  /** Live (participant frames): the most points a puzzle gives (faster finishers get more). */
+  puzzle_points?: number;
 }
 
 export type BingoMode = 'classic' | 'buzzword';
@@ -297,6 +303,8 @@ export interface PuzzleResult {
   win?: BingoWin;
   called?: string[];
   word_grid?: WordGrid;
+  /** Jigsaw: pieces per side (parts are the slots, row by row). */
+  size?: number;
 }
 
 /** Target that ends a self-paced survey (internal/model/branching.go). */
@@ -977,6 +985,9 @@ export interface Answer {
   done_at?: number;
   start_at?: number;
   finds?: GridFind[];
+  /** Jigsaw: the piece in each slot (row by row) and its quarter turns clockwise. */
+  pieces?: number[];
+  turns?: number[];
 }
 
 export interface BestWorstPick {

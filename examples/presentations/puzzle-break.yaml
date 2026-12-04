@@ -1,6 +1,7 @@
 # Puzzle break: a crossword that fills in on the big screen as words are
-# solved, a word search, a classic bingo the presenter calls, and a
-# buzzword bingo whose terms come from the audience's own word cloud.
+# solved, a word search, a jigsaw race for points, a classic bingo the
+# presenter calls, and a buzzword bingo whose terms come from the
+# audience's own word cloud.
 title: Puzzle break
 settings:
   theme: sky
@@ -36,6 +37,13 @@ slides:
       - label: Wolverine
       - label: Seal
       - label: Arctic fox
+  - type: jigsaw
+    title: Put the lighthouse back together
+    image: /static/examples/lighthouse.svg
+    image_alt: A red and white lighthouse on a rocky shore, with a small boat, blue sea, two gulls and a yellow sun
+    jigsaw_size: 4
+    points: 1000
+    timer: 180
   - type: bingo
     title: Nordic bingo
     card_size: 3

@@ -1,6 +1,7 @@
 package export
 
-// Export of the puzzle types (crossword, bingo) in sheets and reports.
+// Export of the puzzle types (crossword, bingo, word search, jigsaw) in
+// sheets and reports.
 
 import (
 	"fmt"
@@ -13,7 +14,7 @@ import (
 )
 
 func init() {
-	for _, t := range []model.SlideType{model.Crossword, model.Bingo, model.WordSearch} {
+	for _, t := range []model.SlideType{model.Crossword, model.Bingo, model.WordSearch, model.Jigsaw} {
 		RegisterBlocks(t, puzzleBlocks)
 	}
 }
@@ -21,15 +22,15 @@ func init() {
 // puzzleLabel holds report texts for the puzzle types in a language.
 type puzzleLabel struct {
 	Players, Completed, Clue, Answer, Solved, Term, Marked, Called, Winners, Finished, Time, Grid, Bingos string
-	Word, Found, Letters                                                                                  string
+	Word, Found, Letters, Picture, Placed                                                                 string
 }
 
 var puzzleLabels = map[string]puzzleLabel{
-	"en": {"Players", "Completed", "Clue", "Answer", "Solved by", "Term", "Marked by", "Called", "Bingo winners", "Finished first", "Time", "Crossword", "Bingos", "Word", "Found by", "Letter grid"},
-	"sv": {"Spelare", "Klara", "Ledtråd", "Svar", "Löst av", "Ord", "Markerat av", "Utropat", "Bingovinnare", "Först klara", "Tid", "Korsord", "Bingor", "Ord", "Hittat av", "Bokstavsrutnät"},
-	"nb": {"Spillere", "Ferdige", "Hint", "Svar", "Løst av", "Ord", "Markert av", "Ropt opp", "Bingovinnere", "Først ferdige", "Tid", "Kryssord", "Bingoer", "Ord", "Funnet av", "Bokstavrutenett"},
-	"da": {"Spillere", "Færdige", "Ledetråd", "Svar", "Løst af", "Ord", "Markeret af", "Råbt op", "Bingovindere", "Først færdige", "Tid", "Krydsord", "Bingoer", "Ord", "Fundet af", "Bogstavgitter"},
-	"fi": {"Pelaajat", "Valmiit", "Vihje", "Vastaus", "Ratkaisseet", "Sana", "Merkinneet", "Huudettu", "Bingon voittajat", "Ensimmäisenä valmiit", "Aika", "Ristikko", "Bingot", "Sana", "Löytäneet", "Kirjainruudukko"},
+	"en": {"Players", "Completed", "Clue", "Answer", "Solved by", "Term", "Marked by", "Called", "Bingo winners", "Finished first", "Time", "Crossword", "Bingos", "Word", "Found by", "Letter grid", "Picture", "Pieces placed correctly (players per slot)"},
+	"sv": {"Spelare", "Klara", "Ledtråd", "Svar", "Löst av", "Ord", "Markerat av", "Utropat", "Bingovinnare", "Först klara", "Tid", "Korsord", "Bingor", "Ord", "Hittat av", "Bokstavsrutnät", "Bild", "Rätt lagda bitar (spelare per plats)"},
+	"nb": {"Spillere", "Ferdige", "Hint", "Svar", "Løst av", "Ord", "Markert av", "Ropt opp", "Bingovinnere", "Først ferdige", "Tid", "Kryssord", "Bingoer", "Ord", "Funnet av", "Bokstavrutenett", "Bilde", "Riktig lagte brikker (spillere per plass)"},
+	"da": {"Spillere", "Færdige", "Ledetråd", "Svar", "Løst af", "Ord", "Markeret af", "Råbt op", "Bingovindere", "Først færdige", "Tid", "Krydsord", "Bingoer", "Ord", "Fundet af", "Bogstavgitter", "Billede", "Korrekt lagte brikker (spillere pr. plads)"},
+	"fi": {"Pelaajat", "Valmiit", "Vihje", "Vastaus", "Ratkaisseet", "Sana", "Merkinneet", "Huudettu", "Bingon voittajat", "Ensimmäisenä valmiit", "Aika", "Ristikko", "Bingot", "Sana", "Löytäneet", "Kirjainruudukko", "Kuva", "Oikein asetetut palat (pelaajia per paikka)"},
 }
 
 func puzzleLabelsFor(lang string) puzzleLabel {
@@ -124,6 +125,15 @@ func puzzleBlocks(sl *model.Slide, r *live.Results, rl Labels, lang string) []Bl
 			t.Rows = append(t.Rows, []string{clip(p.Label, 40), fmt.Sprintf("%d (%s)", p.Count, pct(percentOf(p.Count, pr.Players)))})
 		}
 		out = append(out, t)
+	case model.Jigsaw:
+		out[0].Rows = append(out[0].Rows, []string{l.Picture, clip(sl.ImageAlt, 120)})
+		if n := pr.Size; n > 0 && len(pr.Parts) == n*n {
+			rows := make([][]string, n)
+			for i, p := range pr.Parts {
+				rows[i/n] = append(rows[i/n], fmt.Sprintf("%d (%s)", p.Count, pct(percentOf(p.Count, pr.Players))))
+			}
+			out = append(out, Block{Kind: KindTable, Title: l.Placed, Rows: rows})
+		}
 	case model.Bingo:
 		parts := append([]live.PuzzlePart(nil), pr.Parts...)
 		sort.SliceStable(parts, func(i, j int) bool { return parts[i].Count > parts[j].Count })
@@ -196,6 +206,13 @@ func describePuzzle(sl *model.Slide, a model.Answer) (string, bool) {
 				out = append(out, id) // a word from an answer pool
 			}
 		}
+	case model.Jigsaw:
+		n := sl.JigsawSize * sl.JigsawSize
+		state := "✗"
+		if a.DoneAt > 0 {
+			state = "✓ " + durationText(a.DoneAt-a.StartAt)
+		}
+		out = append(out, fmt.Sprintf("%d/%d %s", len(a.Solved), n, state))
 	default:
 		return "", false
 	}
@@ -213,6 +230,10 @@ func summaryPuzzle(n string, sl *model.Slide, r *live.Results) ([][]string, bool
 	rows := [][]string{row("Players", strconv.Itoa(pr.Players), "", ""), row("Completed", strconv.Itoa(pr.Completed), "", f1(percentOf(pr.Completed, pr.Players)))}
 	for _, p := range pr.Parts {
 		item := p.Label
+		if sl.Type == model.Jigsaw && pr.Size > 0 {
+			k, _ := strconv.Atoi(p.ID)
+			item = fmt.Sprintf("piece %d,%d", k/pr.Size+1, k%pr.Size+1)
+		}
 		if p.Called {
 			item += " (called)"
 		}

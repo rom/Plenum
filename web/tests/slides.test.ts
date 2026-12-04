@@ -17,8 +17,9 @@ describe('slides', () => {
       expect(s.type).toBe(ty);
       expect(s.id).toMatch(/^[A-Za-z0-9_-]{1,32}$/);
       expect(typeIcon[ty]).toBeTruthy();
-      // A new image choice slide waits for its pictures to be uploaded.
+      // A new image choice slide or jigsaw waits for its pictures to be uploaded.
       if (ty === 'image_choice') expect(slideProblems(s)).toEqual(['editor.problem.optionImage', 'editor.problem.optionAlt']);
+      else if (ty === 'jigsaw') expect(slideProblems(s)).toEqual(['editor.problem.jigsawImage']);
       else if (ty !== 'content' && ty !== 'leaderboard') expect(slideProblems(s)).toEqual([]);
     }
   });

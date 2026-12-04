@@ -254,6 +254,7 @@ function deck(image, video) {
       { type: 'crossword', title: 'Nordic capitals', options: [{ label: 'Capital of Norway', match: 'Oslo' }, { label: 'Capital of Sweden', match: 'Stockholm' }, { label: 'Capital of Finland', match: 'Helsinki' }] },
       { type: 'bingo', title: 'Meeting bingo', card_size: 3, options: opt('Synergy', 'Agile', 'Pivot', 'Scale', 'Cloud', 'Lean', 'Disrupt', 'Growth', 'Impact') },
       { type: 'word_search', title: 'Find the fruit', grid_size: 8, options: opt('Apple', 'Pear', 'Plum', 'Kiwi', 'Lime') },
+      { type: 'jigsaw', title: 'Put the square together', image, image_alt: 'A grey square', jigsaw_size: 3, rotation: true, points: 500 },
       { type: 'quiz', title: 'Capital of Denmark?', options: opt('Aarhus', 'Copenhagen'), correct: ['o1'], confidence: true },
       { type: 'leaderboard', title: '' },
       { type: 'qa', title: 'Questions' },
@@ -767,6 +768,19 @@ async function main() {
             await phone.locator('main .ws details input[type=number]').last().fill('1');
             await phone.locator('main .ws details button[type=submit]').click();
           },
+          jigsaw: async () => {
+            // Keyboard: pick a piece, move, swap, turn; then a tap swap.
+            const piece = phone.locator('main .jg .piece').first();
+            await piece.focus();
+            await phone.keyboard.press('Enter');
+            await phone.keyboard.press('ArrowRight');
+            await check(phone, 'participant: jigsaw with a piece picked');
+            await phone.keyboard.press('Enter');
+            await phone.keyboard.press('r');
+            await phone.locator('main .jg .tools input[type=checkbox]').check();
+            await phone.locator('main .jg .piece').nth(4).click();
+            await phone.locator('main .jg .piece').nth(8).click();
+          },
           bingo: async () => {
             await phone.locator('main .card button.sq').first().click();
             await phone.locator('main .card button.sq').nth(1).focus();
@@ -887,6 +901,13 @@ async function main() {
           await phone.waitForTimeout(1200);
           await check(phone, 'participant: word_search revealed');
           await check(screen, 'screen: word_search revealed');
+        } else if (s.type === 'jigsaw') {
+          await check(screen, 'screen: jigsaw');
+          await check(page, 'presenter: jigsaw');
+          await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'puzzle_reveal', status: 'on' });
+          await phone.waitForTimeout(1200);
+          await check(phone, 'participant: jigsaw revealed');
+          await check(screen, 'screen: jigsaw revealed');
         } else if (s.type === 'bingo') {
           await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'bingo_call' });
           await phone.waitForTimeout(1200);

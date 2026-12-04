@@ -8,6 +8,7 @@ package analytics
 import (
 	"github.com/rom/plenum/internal/model"
 	"github.com/rom/plenum/internal/store"
+	"strconv"
 )
 
 func aggregatePuzzle(q *Question, sl *model.Slide, resp []store.Response) {
@@ -17,6 +18,12 @@ func aggregatePuzzle(q *Question, sl *model.Slide, resp []store.Response) {
 	for _, o := range sl.Options {
 		labels[o.ID] = o.Label
 		order = append(order, o.ID)
+	}
+	for k := 0; k < sl.JigsawSize*sl.JigsawSize && sl.Type == model.Jigsaw; k++ {
+		// A jigsaw's parts are its slots, "row,column" from 1.
+		id := strconv.Itoa(k)
+		labels[id] = strconv.Itoa(k/sl.JigsawSize+1) + "," + strconv.Itoa(k%sl.JigsawSize+1)
+		order = append(order, id)
 	}
 	done := 0
 	for _, r := range resp {
