@@ -129,7 +129,7 @@ func (s *Server) handleListReports(w http.ResponseWriter, r *http.Request) {
 		out = append(out, defView(d))
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"reports": out, "can_edit": auth.Allowed(sub, auth.ActWrite),
-		"sections": reportSections, "ai": s.ai.Enabled() && !p.Settings.AIOptOut})
+		"sections": reportSections, "ai": s.d().ai.Enabled() && !p.Settings.AIOptOut})
 }
 
 type reportInput struct {
@@ -509,7 +509,7 @@ func (s *Server) aiSummary(r *http.Request, rp *reportParts) (*ai.Summary, bool)
 	var m ai.Meta
 	err := s.aiGate(r, rp.p)
 	if err == nil {
-		sum, m, err = s.ai.Summarize(r.Context(), ai.SummaryInput{Title: rp.p.Title, Items: items, Language: rp.lang})
+		sum, m, err = s.d().ai.Summarize(r.Context(), ai.SummaryInput{Title: rp.p.Title, Items: items, Language: rp.lang})
 	}
 	meta := s.aiDone(r, "summary", "presentation", rp.p.ID, m, len(items), err)
 	if err != nil {

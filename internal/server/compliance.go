@@ -35,13 +35,13 @@ type complianceState struct {
 	lastAnchor time.Time
 }
 
-func (s *Server) initCompliance(d Deps) {
-	n := s.cfg.Compliance.DSAR.PerUserPerHour
+func (s *Server) initCompliance(d *dynamic) {
+	n := d.cfg.Compliance.DSAR.PerUserPerHour
 	if n < 1 {
 		n = 5
 	}
-	s.comp = &complianceState{
-		key:        d.AuditKey,
+	d.comp = &complianceState{
+		key:        s.auditKey,
 		dsar:       s.rl.New("dsar", float64(n)/60, n, 10000),
 		partExport: s.rl.New("part_export", 6, 3, 100000),
 		auditExp:   s.rl.New("audit_export", 1, 5, 1000),
@@ -84,7 +84,7 @@ func (s *Server) userHeld(w http.ResponseWriter, r *http.Request, action, userID
 }
 
 func (s *Server) trashUntil() int64 {
-	return s.now().UnixMilli() + int64(s.cfg.Compliance.Deletion.TrashDays)*s.dayMS()
+	return s.now().UnixMilli() + int64(s.cfg().Compliance.Deletion.TrashDays)*s.dayMS()
 }
 
 // interceptPresentationDelete runs before a presentation is deleted. It
@@ -94,7 +94,7 @@ func (s *Server) interceptPresentationDelete(w http.ResponseWriter, r *http.Requ
 	if s.presHeld(w, r, "presentation.delete", p.ID) {
 		return true
 	}
-	if !s.cfg.Compliance.Deletion.SoftDelete {
+	if !s.cfg().Compliance.Deletion.SoftDelete {
 		return false
 	}
 	it := &store.TrashItem{TargetID: p.ID, OwnerID: p.OwnerID, Label: p.Title, DeletedBy: principalFrom(r.Context()).user.ID, PurgeAt: s.trashUntil()}
@@ -115,7 +115,7 @@ func (s *Server) interceptErase(w http.ResponseWriter, r *http.Request, p *model
 	if s.presHeld(w, r, "results.erase", p.ID) {
 		return true
 	}
-	if !s.cfg.Compliance.Deletion.FourEyes.ResultsErase {
+	if !s.cfg().Compliance.Deletion.FourEyes.ResultsErase {
 		return false
 	}
 	s.requestApproval(w, r, actionResultsErase, "presentation", p.ID, p.Title)
@@ -128,11 +128,11 @@ func (s *Server) interceptUserDelete(w http.ResponseWriter, r *http.Request, u *
 	if s.userHeld(w, r, "user.delete", u.ID) {
 		return true
 	}
-	if s.cfg.Compliance.Deletion.FourEyes.UserDelete {
+	if s.cfg().Compliance.Deletion.FourEyes.UserDelete {
 		s.requestApproval(w, r, actionUserDelete, "user", u.ID, u.Email)
 		return true
 	}
-	if !s.cfg.Compliance.Deletion.SoftDelete {
+	if !s.cfg().Compliance.Deletion.SoftDelete {
 		return false
 	}
 	if err := s.trashUser(r.Context(), r, u); err != nil {
@@ -276,14 +276,14 @@ type retentionView struct {
 }
 
 func (s *Server) retentionOf(ctx context.Context, presID string) (retentionView, error) {
-	rb := s.cfg.Compliance.Retention
-	v := retentionView{GlobalDays: s.cfg.Privacy.RetentionDays, MinDays: rb.MinDays, MaxDays: rb.MaxDays,
+	rb := s.cfg().Compliance.Retention
+	v := retentionView{GlobalDays: s.cfg().Privacy.RetentionDays, MinDays: rb.MinDays, MaxDays: rb.MaxDays,
 		AllowOverride: rb.AllowOverride, AllowForever: rb.AllowKeepForever}
 	d, err := s.store.GetRetention(ctx, presID)
 	if err != nil {
 		return v, err
 	}
-	v.Days, v.EffectiveDays = d, s.cfg.RetentionDays(d)
+	v.Days, v.EffectiveDays = d, s.cfg().RetentionDays(d)
 	v.Held, err = s.store.PresentationHeld(ctx, presID)
 	return v, err
 }
@@ -313,7 +313,7 @@ func (s *Server) handleSetRetention(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	rb := s.cfg.Compliance.Retention
+	rb := s.cfg().Compliance.Retention
 	switch {
 	case in.Days != store.RetentionInherit && !rb.AllowOverride:
 		writeErr(w, http.StatusConflict, "retention_locked", "your administrator does not allow per-presentation retention")
@@ -445,7 +445,7 @@ func (s *Server) requestApproval(w http.ResponseWriter, r *http.Request, action,
 	}
 	req := &store.DeletionRequest{ID: model.NewID(), Action: action, TargetType: targetType, TargetID: targetID, Label: label,
 		Reason: textutil.Line(r.URL.Query().Get("reason"), 500), RequestedBy: principalFrom(r.Context()).user.ID, RequestedAt: now,
-		ExpiresAt: now + s.cfg.Compliance.Deletion.FourEyes.Expiry.Milliseconds()}
+		ExpiresAt: now + s.cfg().Compliance.Deletion.FourEyes.Expiry.Milliseconds()}
 	if err := s.store.CreateRequest(r.Context(), req); err != nil {
 		s.fail(w, r, err)
 		return
@@ -573,7 +573,7 @@ func (s *Server) executeApproved(ctx context.Context, r *http.Request, req *stor
 	if err != nil {
 		return err
 	}
-	if s.cfg.Compliance.Deletion.SoftDelete {
+	if s.cfg().Compliance.Deletion.SoftDelete {
 		return s.trashUser(ctx, r, u)
 	}
 	if err := s.store.DeleteUser(ctx, u.ID); err != nil {
@@ -588,7 +588,7 @@ func (s *Server) executeApproved(ctx context.Context, r *http.Request, req *stor
 // purgeRetention applies global and per-presentation retention, skipping
 // presentations under legal hold.
 func (s *Server) purgeRetention(ctx context.Context, now int64) {
-	n, err := s.store.PurgeResults(ctx, now, s.cfg.RetentionDays)
+	n, err := s.store.PurgeResults(ctx, now, s.cfg().RetentionDays)
 	if err != nil {
 		s.log.Error("retention purge failed", "err", err)
 		return
@@ -633,16 +633,16 @@ func (s *Server) complianceMaintenance(ctx context.Context, now time.Time) {
 // anchorAudit logs the chain head at INFO once per anchor interval so
 // external log storage keeps checkpoints of the chain.
 func (s *Server) anchorAudit(ctx context.Context, now time.Time) {
-	iv := s.cfg.Compliance.Audit.AnchorInterval
+	iv := s.cfg().Compliance.Audit.AnchorInterval
 	if iv <= 0 {
 		return
 	}
-	s.comp.mu.Lock()
-	due := s.comp.lastAnchor.IsZero() || now.Sub(s.comp.lastAnchor) >= iv
+	s.d().comp.mu.Lock()
+	due := s.d().comp.lastAnchor.IsZero() || now.Sub(s.d().comp.lastAnchor) >= iv
 	if due {
-		s.comp.lastAnchor = now
+		s.d().comp.lastAnchor = now
 	}
-	s.comp.mu.Unlock()
+	s.d().comp.mu.Unlock()
 	if !due {
 		return
 	}

@@ -53,25 +53,25 @@ type googleImport struct {
 	pkceKey []byte
 }
 
-func (s *Server) initGoogleImport(secret []byte) {
-	g := s.cfg.Integrations.Google
+func (s *Server) initGoogleImport(d *dynamic) {
+	g := d.cfg.Integrations.Google
 	if !g.Enabled() {
 		return
 	}
-	m := hmac.New(sha256.New, secret)
+	m := hmac.New(sha256.New, s.secret)
 	m.Write([]byte("plenum google-import pkce"))
-	s.google = &googleImport{
+	d.google = &googleImport{
 		pkceKey: m.Sum(nil),
 		client: &integrations.GoogleClient{
 			ClientID: g.ClientID, ClientSecret: g.ClientSecret, Scope: g.ScopeURL(), RedirectURL: s.googleRedirectURL(),
-			Fetcher: &integrations.Fetcher{AllowedHosts: integrations.GoogleHosts, MaxBytes: s.integ.fetcher.MaxBytes,
-				Timeout: s.cfg.Integrations.PresentFrom.Timeout},
+			Fetcher: &integrations.Fetcher{AllowedHosts: integrations.GoogleHosts, MaxBytes: d.integ.fetcher.MaxBytes,
+				Timeout: d.cfg.Integrations.PresentFrom.Timeout},
 		},
 	}
 }
 
 func (s *Server) googleRedirectURL() string {
-	return strings.TrimRight(s.cfg.Server.PublicURL, "/") + googleRedirectPath
+	return strings.TrimRight(s.settings.boot.Server.PublicURL, "/") + googleRedirectPath
 }
 
 // verifier derives the PKCE code verifier of a state (43 characters of
@@ -95,7 +95,7 @@ type googleStateDoc struct {
 // handleGoogleImportStart begins an import: it checks the link, stores
 // the state and returns Google's consent page.
 func (s *Server) handleGoogleImportStart(w http.ResponseWriter, r *http.Request) {
-	if s.google == nil {
+	if s.d().google == nil {
 		writeErr(w, http.StatusNotFound, "not_configured", "importing with a Google account is not set up")
 		return
 	}
@@ -108,7 +108,7 @@ func (s *Server) handleGoogleImportStart(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	pr := principalFrom(r.Context())
-	if s.integ.presentLim != nil && !s.integ.presentLim.Allow(pr.user.ID) {
+	if s.d().integ.presentLim != nil && !s.d().integ.presentLim.Allow(pr.user.ID) {
 		w.Header().Set("Retry-After", "10")
 		writeErr(w, http.StatusTooManyRequests, "rate_limited", "too many imports, try again shortly")
 		return
@@ -135,16 +135,16 @@ func (s *Server) handleGoogleImportStart(w http.ResponseWriter, r *http.Request)
 		s.fail(w, r, err)
 		return
 	}
-	s.audit(r.Context(), r, "", "google_import.start", "user", pr.user.ID, "success", map[string]any{"scope": s.cfg.Integrations.Google.Scope})
+	s.audit(r.Context(), r, "", "google_import.start", "user", pr.user.ID, "success", map[string]any{"scope": s.cfg().Integrations.Google.Scope})
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, map[string]any{"auth_url": s.google.client.AuthCodeURL(state, s.google.verifier(state)),
+	writeJSON(w, http.StatusOK, map[string]any{"auth_url": s.d().google.client.AuthCodeURL(state, s.d().google.verifier(state)),
 		"expires_at": now.Add(googleStateTTL).UnixMilli()})
 }
 
 // handleGoogleImportFinish completes an import with the code Google sent
 // back to /import/google.
 func (s *Server) handleGoogleImportFinish(w http.ResponseWriter, r *http.Request) {
-	if s.google == nil {
+	if s.d().google == nil {
 		writeErr(w, http.StatusNotFound, "not_configured", "importing with a Google account is not set up")
 		return
 	}
@@ -191,10 +191,10 @@ func (s *Server) handleGoogleImportFinish(w http.ResponseWriter, r *http.Request
 		deny(http.StatusBadRequest, "state_invalid", "this sign-in has expired or was already used; start the import again", "bad_state")
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), s.cfg.Integrations.PresentFrom.Timeout)
+	ctx, cancel := context.WithTimeout(r.Context(), s.cfg().Integrations.PresentFrom.Timeout)
 	defer cancel()
-	g := s.google.client
-	token, err := g.Exchange(ctx, in.Code, s.google.verifier(in.State))
+	g := s.d().google.client
+	token, err := g.Exchange(ctx, in.Code, s.d().google.verifier(in.State))
 	if err != nil {
 		s.googleImportFailed(w, r, err)
 		return
@@ -236,7 +236,7 @@ func (s *Server) googleImportFailed(w http.ResponseWriter, r *http.Request, err 
 		code, msg = "google_token", "Google did not accept the sign-in; start the import again"
 	case errors.Is(err, integrations.ErrGoogleAccess):
 		status, code, msg, outcome = http.StatusForbidden, "google_no_access", "Google did not let Plenum open this file with your account", "denied"
-		if s.cfg.Integrations.Google.Scope == "drive.file" {
+		if s.cfg().Integrations.Google.Scope == "drive.file" {
 			msg = "Google lets Plenum open only presentations you open with Plenum from Google Drive (Open with, Plenum)"
 		}
 	case errors.Is(err, integrations.ErrNotSlides), errors.Is(err, errNotPPTX):

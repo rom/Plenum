@@ -98,7 +98,7 @@ func (s *Server) scimLoad(ctx context.Context) (*scimSnapshot, error) {
 	if err != nil {
 		return nil, err
 	}
-	groups, err := s.scim.groups.ListSCIMGroups(ctx)
+	groups, err := s.d().scim.groups.ListSCIMGroups(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -186,7 +186,7 @@ func (s *Server) scimWriteUser(w http.ResponseWriter, r *http.Request, status in
 		s.scimFail(w, r, err)
 		return
 	}
-	groups, err := s.scim.groups.UserSCIMGroups(r.Context(), u.ID)
+	groups, err := s.d().scim.groups.UserSCIMGroups(r.Context(), u.ID)
 	if err != nil {
 		s.scimFail(w, r, err)
 		return
@@ -444,7 +444,7 @@ func (s *Server) scimCreateUser(w http.ResponseWriter, r *http.Request, actor st
 		s.scimFail(w, r, err)
 		return
 	}
-	u := &store.User{ID: model.NewID(), Email: m.email, Name: textutil.Line(m.displayName(), 120), Role: s.cfg.SCIM.DefaultRole, Disabled: !m.active}
+	u := &store.User{ID: model.NewID(), Email: m.email, Name: textutil.Line(m.displayName(), 120), Role: s.cfg().SCIM.DefaultRole, Disabled: !m.active}
 	if err := s.store.CreateUser(ctx, u); err != nil {
 		s.scimFail(w, r, err)
 		return
@@ -520,7 +520,7 @@ func (s *Server) scimDeleteUser(w http.ResponseWriter, r *http.Request, u *store
 		s.scimFail(w, r, err)
 		return
 	}
-	if s.cfg.SCIM.DeleteMode == "delete" {
+	if s.cfg().SCIM.DeleteMode == "delete" {
 		if err := s.store.DeleteUser(ctx, u.ID); err != nil {
 			s.scimFail(w, r, err)
 			return

@@ -658,7 +658,7 @@ func (s *Server) shareViewOf(ctx context.Context, x store.ResultShare, names map
 }
 
 func (s *Server) shareURL(tok string) string {
-	return strings.TrimRight(s.cfg.Server.PublicURL, "/") + "/s/" + tok
+	return strings.TrimRight(s.cfg().Server.PublicURL, "/") + "/s/" + tok
 }
 
 func (s *Server) handleListResultShares(w http.ResponseWriter, r *http.Request) {
@@ -676,8 +676,8 @@ func (s *Server) handleListResultShares(w http.ResponseWriter, r *http.Request) 
 	for _, x := range list {
 		out = append(out, s.shareViewOf(r.Context(), x, names))
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"links": out, "embed_enabled": s.cfg.Integrations.Embed.Enabled,
-		"max_expiry_days": MaxShareExpiryDays, "max_leaderboard": MaxLeaderboardSize, "min_group": max(s.cfg.Privacy.MinGroupSize, 1)})
+	writeJSON(w, http.StatusOK, map[string]any{"links": out, "embed_enabled": s.cfg().Integrations.Embed.Enabled,
+		"max_expiry_days": MaxShareExpiryDays, "max_leaderboard": MaxLeaderboardSize, "min_group": max(s.cfg().Privacy.MinGroupSize, 1)})
 }
 
 func (s *Server) handleCreateResultShare(w http.ResponseWriter, r *http.Request) {
@@ -707,7 +707,7 @@ func (s *Server) handleCreateResultShare(w http.ResponseWriter, r *http.Request)
 		s.fail(w, r, err)
 		return
 	}
-	if sp.Embed && !s.cfg.Integrations.Embed.Enabled {
+	if sp.Embed && !s.cfg().Integrations.Embed.Enabled {
 		sp.Embed = false
 	}
 	now := s.now()
@@ -791,7 +791,7 @@ type shareAccess struct {
 
 // openShare resolves a token. It writes the error response itself.
 func (s *Server) openShare(w http.ResponseWriter, r *http.Request, tok string) (*shareAccess, bool) {
-	if s.lim.shareView != nil && !s.lim.shareView.Allow(s.clientIP(r)) {
+	if s.d().lim.shareView != nil && !s.d().lim.shareView.Allow(s.clientIP(r)) {
 		w.Header().Set("Retry-After", "10")
 		writeErr(w, http.StatusTooManyRequests, "rate_limited", "too many requests")
 		return nil, false
@@ -930,7 +930,7 @@ func (s *Server) handleSharedResults(w http.ResponseWriter, r *http.Request) {
 		Theme: set.Theme, Font: set.Font, Primary: set.PrimaryColor, Accent: set.AccentColor, Doc: doc}
 	if a.spec.ShowCode && !a.p.Archived {
 		out.Code = a.p.Code
-		out.JoinURL = strings.TrimRight(s.cfg.Server.PublicURL, "/") + "/j/" + a.p.Code
+		out.JoinURL = strings.TrimRight(s.cfg().Server.PublicURL, "/") + "/j/" + a.p.Code
 	}
 	writeJSON(w, http.StatusOK, out)
 }
@@ -963,14 +963,14 @@ func (s *Server) handleSharedResultsPDF(w http.ResponseWriter, r *http.Request) 
 // link allows it; it is never indexed and never sends a Referer.
 func (s *Server) handleSharePage(w http.ResponseWriter, r *http.Request) {
 	shareHeaders(w)
-	if s.lim.shareView != nil && !s.lim.shareView.Allow(s.clientIP(r)) {
+	if s.d().lim.shareView != nil && !s.d().lim.shareView.Allow(s.clientIP(r)) {
 		w.Header().Set("Retry-After", "10")
 		writeErr(w, http.StatusTooManyRequests, "rate_limited", "too many requests")
 		return
 	}
-	if s.cfg.Integrations.Embed.Enabled {
+	if s.cfg().Integrations.Embed.Enabled {
 		if a, code := s.resolveShare(r.Context(), r.PathValue("token")); code == "" && a.spec.Embed {
-			w.Header().Set("Content-Security-Policy", s.integ.cspEmbed)
+			w.Header().Set("Content-Security-Policy", s.d().integ.cspEmbed)
 		}
 	}
 	s.handleStatic(w, r)

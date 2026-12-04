@@ -201,9 +201,9 @@ func (s *Server) handleRemoteCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u := principalFrom(r.Context()).user
-	exp := s.now().Add(s.cfg.Auth.RemoteTTL)
+	exp := s.now().Add(s.cfg().Auth.RemoteTTL)
 	tok := s.signRemote(p.ID, u.ID, sess.RemoteKey(), exp)
-	link := strings.TrimRight(s.cfg.Server.PublicURL, "/") + "/remote#" + tok
+	link := strings.TrimRight(s.cfg().Server.PublicURL, "/") + "/remote#" + tok
 	svg, err := qrcode.SVG(link, "", "")
 	if err != nil {
 		s.fail(w, r, err)

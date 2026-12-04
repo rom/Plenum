@@ -460,7 +460,9 @@ func (f *Field) Copy(dst, src *Config) {
 }
 
 // IsSet reports whether a secret (or any value) is non-empty.
-func (f *Field) IsSet(c *Config) bool { return !f.value(c).IsZero() && !(f.isCollection() && f.value(c).Len() == 0) }
+func (f *Field) IsSet(c *Config) bool {
+	return !f.value(c).IsZero() && !(f.isCollection() && f.value(c).Len() == 0)
+}
 
 func (f *Field) isCollection() bool {
 	k := f.typ.Kind()

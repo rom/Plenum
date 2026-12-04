@@ -116,7 +116,7 @@ func (s *Server) withEmbedStream(h func(http.ResponseWriter, *http.Request, *emb
 
 func (s *Server) embedAuth(h func(http.ResponseWriter, *http.Request, *embedCtx), relay bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if !s.cfg.Integrations.Embed.Enabled {
+		if !s.cfg().Integrations.Embed.Enabled {
 			writeErr(w, http.StatusNotFound, "not_found", "embedding is disabled")
 			return
 		}
@@ -138,7 +138,7 @@ func (s *Server) embedAuth(h func(http.ResponseWriter, *http.Request, *embedCtx)
 }
 
 func (s *Server) handleEmbedCreate(w http.ResponseWriter, r *http.Request) {
-	if !s.cfg.Integrations.Embed.Enabled {
+	if !s.cfg().Integrations.Embed.Enabled {
 		writeErr(w, http.StatusNotFound, "not_found", "embedding is disabled")
 		return
 	}
@@ -152,9 +152,9 @@ func (s *Server) handleEmbedCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u := principalFrom(r.Context()).user
-	exp := s.now().Add(s.cfg.Integrations.EmbedTTL)
+	exp := s.now().Add(s.cfg().Integrations.EmbedTTL)
 	tok := s.signEmbed(p.ID, u.ID, sess.EmbedKey(), exp)
-	base := strings.TrimRight(s.cfg.Server.PublicURL, "/")
+	base := strings.TrimRight(s.cfg().Server.PublicURL, "/")
 	s.audit(r.Context(), r, "", "embed.create", "presentation", p.ID, "success", map[string]any{"expires_at": exp.UnixMilli()})
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusCreated, embedLink{URL: base + "/embed#" + tok, Token: tok, ExpiresAt: exp.UnixMilli(),
@@ -214,7 +214,7 @@ func (s *Server) handleQRPNG(w http.ResponseWriter, r *http.Request, raw string)
 		writeErr(w, http.StatusNotFound, "not_found", "not found")
 		return
 	}
-	img, err := qrcode.PNG(strings.TrimRight(s.cfg.Server.PublicURL, "/") + "/j/" + code)
+	img, err := qrcode.PNG(strings.TrimRight(s.cfg().Server.PublicURL, "/") + "/j/" + code)
 	if err != nil {
 		s.fail(w, r, err)
 		return

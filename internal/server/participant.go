@@ -92,14 +92,14 @@ func (s *Server) sessionByCode(ctx context.Context, code string) (*live.Session,
 func (s *Server) withParticipantSource(h func(http.ResponseWriter, *http.Request, live.FrameSource)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ip := s.clientIP(r)
-		if s.lim.codeMiss.Exhausted(ip) {
+		if s.d().lim.codeMiss.Exhausted(ip) {
 			w.Header().Set("Retry-After", "30")
 			writeErr(w, http.StatusTooManyRequests, "rate_limited", "too many wrong codes, please wait a moment")
 			return
 		}
 		miss := func(err error) {
 			if errors.Is(err, store.ErrNotFound) || errors.Is(err, live.ErrNotFound) {
-				s.lim.codeMiss.Allow(ip)
+				s.d().lim.codeMiss.Allow(ip)
 			}
 			s.fail(w, r, err)
 		}
@@ -158,7 +158,7 @@ func (s *Server) audienceSession(w http.ResponseWriter, r *http.Request, code st
 // finds its session when the token belongs to it.
 func (s *Server) audienceSessionTok(w http.ResponseWriter, r *http.Request, code, tok string) (*live.Session, bool) {
 	ip := s.clientIP(r)
-	if s.lim.codeMiss.Exhausted(ip) {
+	if s.d().lim.codeMiss.Exhausted(ip) {
 		w.Header().Set("Retry-After", "30")
 		writeErr(w, http.StatusTooManyRequests, "rate_limited", "too many wrong codes, please wait a moment")
 		return nil, false
@@ -171,7 +171,7 @@ func (s *Server) audienceSessionTok(w http.ResponseWriter, r *http.Request, code
 	}
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) || errors.Is(err, live.ErrNotFound) {
-			s.lim.codeMiss.Allow(ip)
+			s.d().lim.codeMiss.Allow(ip)
 		}
 		s.fail(w, r, err)
 		return nil, false
@@ -222,7 +222,7 @@ type joinResponse struct {
 }
 
 func (s *Server) handleJoin(w http.ResponseWriter, r *http.Request) {
-	if s.lim.join != nil && !s.lim.join.Allow(s.clientIP(r)) {
+	if s.d().lim.join != nil && !s.d().lim.join.Allow(s.clientIP(r)) {
 		w.Header().Set("Retry-After", "5")
 		writeErr(w, http.StatusTooManyRequests, "rate_limited", "too many people joining from your network, retrying…")
 		return
@@ -308,7 +308,7 @@ func (s *Server) withParticipant(h func(http.ResponseWriter, *http.Request, *liv
 }
 
 func (s *Server) handleRespond(w http.ResponseWriter, r *http.Request, sess *live.Session, pid string) {
-	if s.lim.respond != nil && !s.lim.respond.Allow(pid) {
+	if s.d().lim.respond != nil && !s.d().lim.respond.Allow(pid) {
 		w.Header().Set("Retry-After", "2")
 		writeErr(w, http.StatusTooManyRequests, "rate_limited", "slow down a little")
 		return
@@ -322,7 +322,7 @@ func (s *Server) handleRespond(w http.ResponseWriter, r *http.Request, sess *liv
 		SlideID string       `json:"slide_id"`
 		Answer  model.Answer `json:"answer"`
 	}
-	if err := decode(w, r, s.cfg.Server.MaxBodyBytes, &in); err != nil {
+	if err := decode(w, r, s.cfg().Server.MaxBodyBytes, &in); err != nil {
 		s.fail(w, r, err)
 		return
 	}
@@ -351,7 +351,7 @@ func (s *Server) writeReceipt(w http.ResponseWriter, r *http.Request, rc *live.R
 		writeJSON(w, http.StatusOK, rc)
 		return
 	}
-	wait := s.cfg.Live.CommitTimeout
+	wait := s.cfg().Live.CommitTimeout
 	if wait <= 0 {
 		wait = live.DefaultCommitTimeout
 	}
@@ -388,7 +388,7 @@ func (s *Server) handleState(w http.ResponseWriter, r *http.Request, sess *live.
 }
 
 func (s *Server) handleNickname(w http.ResponseWriter, r *http.Request, sess *live.Session, pid string) {
-	if s.lim.qa != nil && !s.lim.qa.Allow("nick:"+pid) {
+	if s.d().lim.qa != nil && !s.d().lim.qa.Allow("nick:"+pid) {
 		writeErr(w, http.StatusTooManyRequests, "rate_limited", "slow down a little")
 		return
 	}
@@ -408,7 +408,7 @@ func (s *Server) handleNickname(w http.ResponseWriter, r *http.Request, sess *li
 }
 
 func (s *Server) handleAsk(w http.ResponseWriter, r *http.Request, sess *live.Session, pid string) {
-	if s.lim.qa != nil && !s.lim.qa.Allow(pid) {
+	if s.d().lim.qa != nil && !s.d().lim.qa.Allow(pid) {
 		w.Header().Set("Retry-After", "10")
 		writeErr(w, http.StatusTooManyRequests, "rate_limited", "you are asking very quickly — wait a moment")
 		return
@@ -438,7 +438,7 @@ func (s *Server) handleAsk(w http.ResponseWriter, r *http.Request, sess *live.Se
 }
 
 func (s *Server) handleUpvote(w http.ResponseWriter, r *http.Request, sess *live.Session, pid string) {
-	if s.lim.upvote != nil && !s.lim.upvote.Allow(pid) {
+	if s.d().lim.upvote != nil && !s.d().lim.upvote.Allow(pid) {
 		writeErr(w, http.StatusTooManyRequests, "rate_limited", "slow down a little")
 		return
 	}
@@ -458,7 +458,7 @@ func (s *Server) handleUpvote(w http.ResponseWriter, r *http.Request, sess *live
 }
 
 func (s *Server) handleReact(w http.ResponseWriter, r *http.Request, sess *live.Session, pid string) {
-	if s.lim.react != nil && !s.lim.react.Allow(pid) {
+	if s.d().lim.react != nil && !s.d().lim.react.Allow(pid) {
 		writeErr(w, http.StatusTooManyRequests, "rate_limited", "slow down a little")
 		return
 	}
@@ -484,7 +484,7 @@ func (s *Server) handleReact(w http.ResponseWriter, r *http.Request, sess *live.
 // ended) unless the session moves to another node (cluster mode), in which
 // case the response just ends and the client reconnects.
 func (s *Server) stream(w http.ResponseWriter, r *http.Request, sess live.FrameSource, a live.Audience) {
-	if s.streams.Add(1) > int64(s.cfg.Server.MaxStreams) {
+	if s.streams.Add(1) > int64(s.cfg().Server.MaxStreams) {
 		s.streams.Add(-1)
 		w.Header().Set("Retry-After", "5")
 		writeErr(w, http.StatusServiceUnavailable, "busy", "server busy, retrying")
@@ -549,7 +549,7 @@ func (s *Server) handleQR(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusNotFound, "not_found", "not found")
 		return
 	}
-	svg, err := qrcode.SVG(strings.TrimRight(s.cfg.Server.PublicURL, "/")+"/j/"+code, "", "")
+	svg, err := qrcode.SVG(strings.TrimRight(s.cfg().Server.PublicURL, "/")+"/j/"+code, "", "")
 	if err != nil {
 		s.fail(w, r, err)
 		return

@@ -22,9 +22,6 @@ import (
 	"github.com/rom/plenum/internal/textutil"
 )
 
-// settingDemoDisabled turns demo runs off for the organisation ("1").
-const settingDemoDisabled = "rehearsal.demo_disabled"
-
 // rehearsalState is the server's sandbox, created on first use.
 type rehearsalState struct {
 	once sync.Once
@@ -35,14 +32,14 @@ type rehearsalState struct {
 // sandbox returns the node's sandbox, starting it on first use.
 func (s *Server) sandbox() *live.Sandbox {
 	s.reh.once.Do(func() {
-		c := s.cfg.Rehearsal
+		c := s.cfg().Rehearsal
 		b := live.NewSandbox(live.SandboxConfig{
-			Engine: live.Config{BroadcastInterval: s.cfg.Live.BroadcastInterval, HeartbeatInterval: s.cfg.Live.HeartbeatInterval,
-				MaxOpenTextPerSlide: s.cfg.Live.MaxOpenTextPerSlide, MaxQuestionsPerSession: s.cfg.Live.MaxQuestionsPerSession,
-				ProfanityMode: moderation.Mode(s.cfg.Moderation.ProfanityFilter)},
+			Engine: live.Config{BroadcastInterval: s.cfg().Live.BroadcastInterval, HeartbeatInterval: s.cfg().Live.HeartbeatInterval,
+				MaxOpenTextPerSlide: s.cfg().Live.MaxOpenTextPerSlide, MaxQuestionsPerSession: s.cfg().Live.MaxQuestionsPerSession,
+				ProfanityMode: moderation.Mode(s.cfg().Moderation.ProfanityFilter)},
 			MaxSynthetic: c.MaxSyntheticPerServer, MaxPerRun: c.MaxSyntheticPerRun, MaxRuns: c.MaxRuns,
 			MaxDuration: c.MaxDuration, RealJoiners: c.RealJoiners,
-		}, moderation.New(s.cfg.Moderation.ExtraWords, s.cfg.Moderation.AllowWords), s.log)
+		}, moderation.New(s.cfg().Moderation.ExtraWords, s.cfg().Moderation.AllowWords), s.log)
 		b.OnExpire = func(run *live.Run, sum *live.Summary) {
 			s.audit(context.Background(), nil, "system", "rehearsal.end", "presentation", run.PresentationID, "success",
 				map[string]any{"run": run.ID, "mode": string(run.Mode), "reason": "expired", "seconds": int(sum.Seconds),
@@ -88,10 +85,7 @@ func (s *Server) rehearsalByCode(code string) *live.Session {
 	return b.ByCode(normalizeCode(code))
 }
 
-func (s *Server) demoEnabled(ctx context.Context) bool {
-	v, err := s.store.GetSetting(ctx, settingDemoDisabled)
-	return err == nil && v != "1"
-}
+func (s *Server) demoEnabled(context.Context) bool { return s.cfg().Rehearsal.DemoEnabled }
 
 // rehearsalCode picks a join code for a run that no real presentation and
 // no other run uses. It starts with the real code (when that leaves room
@@ -146,7 +140,7 @@ func infoOf(run *live.Run) rehearsalInfo {
 
 // handleRehearsalSettings tells the web app what may be offered.
 func (s *Server) handleRehearsalSettings(w http.ResponseWriter, r *http.Request) {
-	c := s.cfg.Rehearsal
+	c := s.cfg().Rehearsal
 	writeJSON(w, http.StatusOK, map[string]any{"enabled": c.Enabled, "demo_enabled": c.Enabled && s.demoEnabled(r.Context()),
 		"max_participants": c.MaxSyntheticPerRun, "default_participants": min(live.DefaultSimParticipants, c.MaxSyntheticPerRun),
 		"default_skill": live.DefaultSimSkill, "real_joiners": c.RealJoiners})
@@ -164,15 +158,10 @@ func (s *Server) handlePutDemoSettings(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	v := "1"
-	if in.DemoEnabled {
-		v = "0"
-	}
-	if err := s.store.PutSetting(r.Context(), settingDemoDisabled, v, principalFrom(r.Context()).user.ID); err != nil {
-		s.fail(w, r, err)
+	if !s.putSetting(w, r, "rehearsal.demo_enabled", in.DemoEnabled) {
 		return
 	}
-	s.audit(r.Context(), r, "", "rehearsal.settings", "setting", settingDemoDisabled, "success", map[string]any{"demo_enabled": in.DemoEnabled})
+	s.audit(r.Context(), r, "", "rehearsal.settings", "setting", "rehearsal.demo_enabled", "success", map[string]any{"demo_enabled": in.DemoEnabled})
 	writeJSON(w, http.StatusOK, map[string]any{"demo_enabled": in.DemoEnabled})
 }
 
@@ -193,7 +182,7 @@ func (s *Server) handleStartRehearsal(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	c := s.cfg.Rehearsal
+	c := s.cfg().Rehearsal
 	if !c.Enabled {
 		writeErr(w, http.StatusForbidden, "rehearsal_disabled", "rehearsals are turned off on this server")
 		return
@@ -243,7 +232,7 @@ func (s *Server) handleStartRehearsal(w http.ResponseWriter, r *http.Request) {
 	}
 	allow := in.AllowJoin == nil || *in.AllowJoin
 	u := principalFrom(r.Context()).user
-	if s.rehLim != nil && !s.rehLim.Allow(u.ID) {
+	if s.d().rehLim != nil && !s.d().rehLim.Allow(u.ID) {
 		w.Header().Set("Retry-After", "120")
 		writeErr(w, http.StatusTooManyRequests, "rate_limited", "you have started many rehearsals; please wait a little")
 		return

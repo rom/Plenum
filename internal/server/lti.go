@@ -62,38 +62,38 @@ type ltiState struct {
 // re-reading the key table (to notice a rotation on another node).
 const keyCacheTTL = time.Minute
 
-func (s *Server) initLTI(secret []byte) {
-	// The participant token signer exists even when LTI is off so tokens
-	// keep their meaning across restarts that toggle it.
-	s.ltiPart = auth.NewSigner(secret, "lti-participant")
-	if !s.cfg.LTI.Enabled {
+func (s *Server) initLTI(d *dynamic) {
+	if !d.cfg.LTI.Enabled {
 		return
 	}
-	l := &ltiState{master: secret, signer: auth.NewSigner(secret, "lti"), subject: auth.NewSigner(secret, "lti-subject"),
+	l := &ltiState{master: s.secret, signer: auth.NewSigner(s.secret, "lti"), subject: auth.NewSigner(s.secret, "lti-subject"),
 		http: &http.Client{Timeout: 15 * time.Second}, keysets: map[string]*lti.KeySet{}}
+	if s.ltiHTTP != nil {
+		l.http = s.ltiHTTP
+	}
 	l.services = &lti.Services{HTTP: l.http, Key: s.ltiActiveKey, Now: func() time.Time { return s.now() }}
-	if s.cfg.RateLimit.Enabled {
-		rate := s.cfg.LTI.LaunchesPerMinutePerIP
+	if d.cfg.RateLimit.Enabled {
+		rate := d.cfg.LTI.LaunchesPerMinutePerIP
 		l.lim = s.rl.New("lti", rate, int(rate/4)+5, 100000)
 	}
-	s.lti = l
-	s.refreshLTICSP(context.Background())
+	d.lti = l
 }
 
 // SetLTIHTTPClient replaces the client used to reach platforms (tests).
 func (s *Server) SetLTIHTTPClient(c *http.Client) {
-	if s.lti != nil {
-		s.lti.http = c
-		s.lti.services.HTTP = c
-		s.lti.mu.Lock()
-		s.lti.keysets = map[string]*lti.KeySet{}
-		s.lti.mu.Unlock()
+	s.ltiHTTP = c
+	if l := s.d().lti; l != nil {
+		l.http = c
+		l.services.HTTP = c
+		l.mu.Lock()
+		l.keysets = map[string]*lti.KeySet{}
+		l.mu.Unlock()
 	}
 }
 
 // ltiEnabled answers 404 when LTI is off.
 func (s *Server) ltiEnabled(w http.ResponseWriter) bool {
-	if s.lti == nil {
+	if s.d().lti == nil {
 		writeErr(w, http.StatusNotFound, "disabled", "the LMS integration (LTI) is not enabled")
 		return false
 	}
@@ -102,7 +102,7 @@ func (s *Server) ltiEnabled(w http.ResponseWriter) bool {
 
 // ltiLimit applies the per-IP rate limit of the platform-facing endpoints.
 func (s *Server) ltiLimit(w http.ResponseWriter, r *http.Request) bool {
-	if s.lti.lim != nil && !s.lti.lim.Allow(s.clientIP(r)) {
+	if s.d().lti.lim != nil && !s.d().lti.lim.Allow(s.clientIP(r)) {
 		w.Header().Set("Retry-After", "10")
 		writeErr(w, http.StatusTooManyRequests, "rate_limited", "too many requests")
 		return false
@@ -115,7 +115,7 @@ func (s *Server) ltiLimit(w http.ResponseWriter, r *http.Request) bool {
 // ltiActiveKey returns the newest active tool key, creating the first one
 // when there is none.
 func (s *Server) ltiActiveKey(ctx context.Context) (*lti.ToolKey, error) {
-	l := s.lti
+	l := s.d().lti
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.key != nil && s.now().Sub(l.keyAt) < keyCacheTTL {
@@ -158,7 +158,7 @@ func (s *Server) newLTIKey(ctx context.Context) (*lti.ToolKey, error) {
 	if err != nil {
 		return nil, err
 	}
-	sealed, err := tk.Seal(s.lti.master)
+	sealed, err := tk.Seal(s.d().lti.master)
 	if err != nil {
 		return nil, err
 	}
@@ -180,7 +180,7 @@ func (s *Server) publishedKeys(ctx context.Context) ([]store.LTIKey, error) {
 	if err != nil {
 		return nil, err
 	}
-	cut := s.now().Add(-s.cfg.LTI.KeyOverlap).UnixMilli()
+	cut := s.now().Add(-s.cfg().LTI.KeyOverlap).UnixMilli()
 	out := []store.LTIKey{}
 	for _, k := range keys {
 		if k.Status == store.LTIKeyActive || k.RetiredAt >= cut {
@@ -193,7 +193,7 @@ func (s *Server) publishedKeys(ctx context.Context) ([]store.LTIKey, error) {
 // handleLTIJWKS serves the tool's public keys (/lti/jwks and
 // /.well-known/jwks.json).
 func (s *Server) handleLTIJWKS(w http.ResponseWriter, r *http.Request) {
-	if s.lti == nil {
+	if s.d().lti == nil {
 		http.NotFound(w, r)
 		return
 	}
@@ -240,9 +240,9 @@ func (s *Server) handleLTIRotateKey(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	s.lti.mu.Lock()
-	s.lti.key, s.lti.keyAt = tk, s.now()
-	s.lti.mu.Unlock()
+	s.d().lti.mu.Lock()
+	s.d().lti.key, s.d().lti.keyAt = tk, s.now()
+	s.d().lti.mu.Unlock()
 	s.audit(r.Context(), r, "", "lti.key_rotate", "lti_key", tk.KID, "success", nil)
 	s.handleLTITool(w, r)
 }
@@ -279,29 +279,33 @@ func (s *Server) ltiOrigins(ctx context.Context) []string {
 }
 
 // refreshLTICSP rebuilds the policy of the LTI views.
-func (s *Server) refreshLTICSP(ctx context.Context) {
+func (s *Server) refreshLTICSP(ctx context.Context) { s.refreshLTICSPFor(ctx, s.d()) }
+
+// refreshLTICSPFor computes the LTI views' policy for a (new) dynamic
+// state; d.lti must not be nil.
+func (s *Server) refreshLTICSPFor(ctx context.Context, d *dynamic) {
 	origins := s.ltiOrigins(ctx)
 	anc := []string{"'self'"}
-	if s.cfg.Integrations.Embed.Enabled {
-		anc = append(anc, s.cfg.Integrations.FrameAncestors...)
+	if d.cfg.Integrations.Embed.Enabled {
+		anc = append(anc, d.cfg.Integrations.FrameAncestors...)
 	}
 	anc = append(anc, origins...)
-	csp := deriveCSP(s.csp, anc, nil)
+	csp := deriveCSP(d.csp, anc, nil)
 	csp = strings.Replace(csp, "form-action 'self'", strings.Join(append([]string{"form-action 'self'"}, origins...), " "), 1)
-	s.lti.csp.Store(&csp)
+	d.lti.csp.Store(&csp)
 }
 
 // embedCSP is the policy of the frameable views (/embed/...): the
 // integrations' frame ancestors, plus the LMS platforms when LTI is on.
 // Every other route keeps server.frame_ancestors ('none' by default).
 func (s *Server) embedCSP() string {
-	if s.lti != nil {
-		if p := s.lti.csp.Load(); p != nil {
+	if s.d().lti != nil {
+		if p := s.d().lti.csp.Load(); p != nil {
 			return *p
 		}
 	}
-	if s.cfg.Integrations.Embed.Enabled {
-		return s.integ.cspEmbed
+	if s.cfg().Integrations.Embed.Enabled {
+		return s.d().integ.cspEmbed
 	}
 	return ""
 }
@@ -350,7 +354,7 @@ func (s *Server) ltiURL(field, raw string, required bool) (string, error) {
 	if err != nil || u.Host == "" || u.User != nil || u.Fragment != "" || len(raw) > 2000 {
 		return "", ltiVerr(field, "must be an absolute URL")
 	}
-	if u.Scheme != "https" && !(u.Scheme == "http" && s.cfg.LTI.AllowInsecureURLs) {
+	if u.Scheme != "https" && !(u.Scheme == "http" && s.cfg().LTI.AllowInsecureURLs) {
 		return "", ltiVerr(field, "must use https")
 	}
 	return raw, nil
@@ -407,7 +411,7 @@ func (s *Server) ltiPlatformFrom(ctx context.Context, in ltiPlatformInput, p *st
 		if o == "" || slices.Contains(p.FrameOrigins, o) {
 			continue
 		}
-		if !originRe.MatchString(o) && !(s.cfg.LTI.AllowInsecureURLs && strings.HasPrefix(o, "http://") && lti.Origin(o) == o) {
+		if !originRe.MatchString(o) && !(s.cfg().LTI.AllowInsecureURLs && strings.HasPrefix(o, "http://") && lti.Origin(o) == o) {
 			return ltiVerr("frame_origins", "an origin is https://host or https://host:port")
 		}
 		p.FrameOrigins = append(p.FrameOrigins, o)
@@ -558,14 +562,14 @@ func (s *Server) handleLTIDeletePlatform(w http.ResponseWriter, r *http.Request)
 }
 
 func (s *Server) forgetLTIPlatform(id string) {
-	s.lti.mu.Lock()
-	for k := range s.lti.keysets {
+	s.d().lti.mu.Lock()
+	for k := range s.d().lti.keysets {
 		if strings.HasPrefix(k, id+" ") {
-			delete(s.lti.keysets, k)
+			delete(s.d().lti.keysets, k)
 		}
 	}
-	s.lti.mu.Unlock()
-	s.lti.services.Forget(id)
+	s.d().lti.mu.Unlock()
+	s.d().lti.services.Forget(id)
 }
 
 // ltiToolInfo are the values an administrator pastes into the LMS.
@@ -594,7 +598,7 @@ func (s *Server) ltiToolInfo(ctx context.Context) (ltiToolInfo, error) {
 	if s.publicURL != nil {
 		host = s.publicURL.Hostname()
 	}
-	info := ltiToolInfo{Enabled: true, PublicURL: strings.TrimRight(s.cfg.Server.PublicURL, "/"),
+	info := ltiToolInfo{Enabled: true, PublicURL: strings.TrimRight(s.cfg().Server.PublicURL, "/"),
 		HTTPS: s.publicURL != nil && s.publicURL.Scheme == "https", Domain: host,
 		LoginURL: s.publicPath("/lti/login"), LaunchURL: s.publicPath("/lti/launch"), DeepLinkURL: s.publicPath("/lti/launch"),
 		JWKSURL: s.publicPath("/lti/jwks"), JWKSWellKnown: s.publicPath("/.well-known/jwks.json"),
@@ -609,7 +613,7 @@ func (s *Server) ltiToolInfo(ctx context.Context) (ltiToolInfo, error) {
 	}
 	info.Keys = keys
 	info.ToolConfiguration = s.ltiClientMetadata()
-	name := s.cfg.Branding.ProductName
+	name := s.cfg().Branding.ProductName
 	info.CanvasConfiguration = map[string]any{
 		"title": name, "description": name + " live polls and quizzes", "oidc_initiation_url": info.LoginURL,
 		"target_link_uri": info.LaunchURL, "public_jwk_url": info.JWKSURL, "scopes": ltiScopes(),
@@ -634,7 +638,7 @@ func (s *Server) ltiClientMetadata() map[string]any {
 	if s.publicURL != nil {
 		host = s.publicURL.Hostname()
 	}
-	name := s.cfg.Branding.ProductName
+	name := s.cfg().Branding.ProductName
 	launch := s.publicPath("/lti/launch")
 	return map[string]any{
 		"application_type": "web", "response_types": []string{"id_token"}, "grant_types": []string{"implicit", "client_credentials"},
@@ -653,7 +657,7 @@ func (s *Server) ltiClientMetadata() map[string]any {
 }
 
 func (s *Server) handleLTITool(w http.ResponseWriter, r *http.Request) {
-	if s.lti == nil {
+	if s.d().lti == nil {
 		writeJSON(w, http.StatusOK, map[string]any{"enabled": false})
 		return
 	}
@@ -709,7 +713,7 @@ const (
 func (s *Server) ltiSeal(t ltiTicket, ttl time.Duration) string {
 	t.E = s.now().Add(ttl).Unix()
 	b, _ := json.Marshal(t)
-	return s.lti.signer.Sign(base64.RawURLEncoding.EncodeToString(b))
+	return s.d().lti.signer.Sign(base64.RawURLEncoding.EncodeToString(b))
 }
 
 var errLTITicket = errors.New("lti: invalid or expired ticket")
@@ -717,7 +721,7 @@ var errLTITicket = errors.New("lti: invalid or expired ticket")
 // ltiOpen verifies a ticket of a kind; with once, its one-time id is
 // recorded so it cannot be used again.
 func (s *Server) ltiOpen(ctx context.Context, raw, kind string, once bool) (*ltiTicket, error) {
-	payload, err := s.lti.signer.Verify(raw)
+	payload, err := s.d().lti.signer.Verify(raw)
 	if err != nil {
 		return nil, errLTITicket
 	}

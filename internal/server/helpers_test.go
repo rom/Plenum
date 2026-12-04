@@ -77,7 +77,7 @@ func newEnv(t *testing.T, opts ...envOpt) *env {
 	if cfg.Mail.Host != "" {
 		mailer = mem
 	}
-	srv := New(Deps{Config: cfg, Store: st, Live: lm, Log: log, Secret: []byte("0123456789abcdef0123456789abcdef"),
+	srv := New(Deps{Config: cfg, Source: testSource(cfg), Store: st, Live: lm, Log: log, Secret: []byte("0123456789abcdef0123456789abcdef"),
 		Templates: []Template{{ID: "tpl", Presentation: tpl}}, Version: "test", Mailer: mailer})
 	ts := httptest.NewServer(srv)
 	e := &env{t: t, cfg: cfg, st: st, lm: lm, srv: srv, ts: ts, logs: logs, db: dbPath, logMu: &sw.mu, mail: mem}
@@ -350,4 +350,16 @@ func flipLast(tok string) string {
 		c = 'B'
 	}
 	return tok[:len(tok)-1] + string(c)
+}
+
+// testSource is the configuration file of a test server: the test's
+// configuration, with the shortcuts tests take that the file rules do not
+// allow (very short broadcast intervals, a cluster on SQLite) set back.
+// Those keys only apply after a restart, so the running server keeps the
+// test's values.
+func testSource(cfg *config.Config) *config.Source {
+	c := *cfg
+	c.Live.BroadcastInterval = max(c.Live.BroadcastInterval, 50*time.Millisecond)
+	c.Cluster = config.Default().Cluster
+	return config.SourceOf(&c)
 }

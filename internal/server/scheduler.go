@@ -44,10 +44,10 @@ const (
 
 // runScheduler runs the scheduler until ctx ends.
 func (s *Server) runScheduler(ctx context.Context) {
-	if !s.cfg.Scheduler.Enabled {
+	if !s.cfg().Scheduler.Enabled {
 		return
 	}
-	t := time.NewTicker(s.cfg.Scheduler.Interval)
+	t := time.NewTicker(s.cfg().Scheduler.Interval)
 	defer t.Stop()
 	s.schedulerTick(ctx)
 	for {
@@ -120,8 +120,8 @@ func (s *Server) materialise(ctx context.Context, x *store.Schedule, now time.Ti
 	if err != nil {
 		return err
 	}
-	from := later(time.UnixMilli(x.UpdatedAt), now.Add(-s.cfg.Scheduler.CatchUpWindow))
-	to := now.Add(s.cfg.Scheduler.Lookahead)
+	from := later(time.UnixMilli(x.UpdatedAt), now.Add(-s.cfg().Scheduler.CatchUpWindow))
+	to := now.Add(s.cfg().Scheduler.Lookahead)
 	put := func(key int64, start time.Time) error {
 		o := &store.Occurrence{ScheduleID: x.ID, PresentationID: x.PresentationID, Key: key, Version: x.Version, StartsAt: start.UnixMilli()}
 		if e := sp.End(start); !e.IsZero() {
@@ -170,7 +170,7 @@ func (s *Server) materialise(ctx context.Context, x *store.Schedule, now time.Ti
 			// version was saved. The key is the version: once per edit.
 			if rs.EndedAt > x.UpdatedAt {
 				start := time.UnixMilli(rs.EndedAt).Add(off)
-				if !start.Before(now.Add(-s.cfg.Scheduler.CatchUpWindow)) {
+				if !start.Before(now.Add(-s.cfg().Scheduler.CatchUpWindow)) {
 					return put(-x.Version, start)
 				}
 				return nil
@@ -198,7 +198,7 @@ func (s *Server) catchUp(sp *schedule.Spec) string {
 	if sp.CatchUp != "" {
 		return sp.CatchUp
 	}
-	return s.cfg.Scheduler.CatchUp
+	return s.cfg().Scheduler.CatchUp
 }
 
 // openDue opens the occurrences whose start has come.
@@ -228,7 +228,7 @@ func (s *Server) openDue(ctx context.Context, byID map[string]*store.Schedule, n
 		if err != nil {
 			continue
 		}
-		late := now.Sub(time.UnixMilli(o.StartsAt)) > s.cfg.Scheduler.Grace
+		late := now.Sub(time.UnixMilli(o.StartsAt)) > s.cfg().Scheduler.Grace
 		over := o.EndsAt > 0 && o.EndsAt <= nowMS
 		if over || late && (s.catchUp(sp) == schedule.CatchUpSkip || o.StartsAt < latest[o.ScheduleID]) {
 			if ok, _ := s.store.MoveOccurrence(ctx, o.ID, o.Status, store.OccMissed, nowMS); ok {
@@ -423,7 +423,7 @@ func formatWhen(t time.Time, sp *schedule.Spec) string {
 // sendReminders sends the reminders that are due. Each is claimed in the
 // database first, so it goes out once whatever the number of nodes.
 func (s *Server) sendReminders(ctx context.Context, byID map[string]*store.Schedule, now time.Time) {
-	if !s.mailer.enabled {
+	if !s.mailer.enabled.Load() {
 		return
 	}
 	due, err := s.store.DueReminders(ctx, now.UnixMilli(), 50)
@@ -455,7 +455,7 @@ func (s *Server) sendReminders(ctx context.Context, byID map[string]*store.Sched
 		when := formatWhen(time.UnixMilli(o.StartsAt), sp)
 		for j := range recs {
 			cal, unsub := s.recipientLinks(&recs[j])
-			msg := mail.Render(mail.KindScheduleReminder, mailLang(recs[j].Lang), mail.Data{Product: s.cfg.Branding.ProductName,
+			msg := mail.Render(mail.KindScheduleReminder, mailLang(recs[j].Lang), mail.Data{Product: s.cfg().Branding.ProductName,
 				Title: p.Title, When: when, Link: s.link("/j/" + p.Code), Calendar: cal, Unsubscribe: unsub})
 			msg.To = recs[j].Email
 			s.sched.mail.send(msg)
@@ -483,7 +483,7 @@ func (s *Server) inviteRecipient(r interface{ Context() context.Context }, p *mo
 		}
 	}
 	cal, unsub := s.recipientLinks(rec)
-	msg := mail.Render(mail.KindScheduleInvite, mailLang(rec.Lang), mail.Data{Product: s.cfg.Branding.ProductName,
+	msg := mail.Render(mail.KindScheduleInvite, mailLang(rec.Lang), mail.Data{Product: s.cfg().Branding.ProductName,
 		Title: p.Title, When: when, Link: s.link("/j/" + p.Code), Calendar: cal, Unsubscribe: unsub})
 	msg.To = rec.Email
 	if s.sched.mail.send(msg) {
@@ -494,14 +494,14 @@ func (s *Server) inviteRecipient(r interface{ Context() context.Context }, p *mo
 // notifyPresenter tells the owner that a presenter-paced occurrence opened
 // its waiting room.
 func (s *Server) notifyPresenter(ctx context.Context, p *model.Presentation, o *store.Occurrence, sp *schedule.Spec) {
-	if !s.mailer.enabled {
+	if !s.mailer.enabled.Load() {
 		return
 	}
 	u, err := s.store.GetUser(ctx, p.OwnerID)
 	if err != nil || u.Disabled {
 		return
 	}
-	msg := mail.Render(mail.KindScheduleStart, mailLang(p.Settings.Language), mail.Data{Product: s.cfg.Branding.ProductName,
+	msg := mail.Render(mail.KindScheduleStart, mailLang(p.Settings.Language), mail.Data{Product: s.cfg().Branding.ProductName,
 		Title: p.Title, When: formatWhen(time.UnixMilli(o.StartsAt), sp), Link: s.link("/present/" + p.ID)})
 	msg.To = u.Email
 	s.sched.mail.send(msg)
@@ -524,7 +524,7 @@ const mailQueueMax = 5000
 
 func (m *mailPump) init(s *Server) {
 	m.s = s
-	m.gap = time.Minute / time.Duration(max(s.cfg.Scheduler.MailsPerMinute, 1))
+	m.gap = time.Minute / time.Duration(max(s.cfg().Scheduler.MailsPerMinute, 1))
 }
 
 // send queues msg and reports whether it was accepted.

@@ -315,7 +315,7 @@ func mpegDuration(b []byte) (secs float64, adts, ok bool) {
 
 // handleAudioUpload accepts an audio file as the raw request body.
 func (s *Server) handleAudioUpload(w http.ResponseWriter, r *http.Request) {
-	ac := s.cfg.Media.Audio
+	ac := s.cfg().Media.Audio
 	if !ac.UploadsEnabled() {
 		writeErr(w, http.StatusForbidden, "disabled", "audio uploads are disabled on this server")
 		return
@@ -348,6 +348,6 @@ func (s *Server) handleAudioUpload(w http.ResponseWriter, r *http.Request) {
 
 // audioInfo tells the editor what audio features are available.
 func (s *Server) audioInfo() map[string]any {
-	ac := s.cfg.Media.Audio
+	ac := s.cfg().Media.Audio
 	return map[string]any{"upload": ac.UploadsEnabled(), "max_bytes": ac.MaxBytes, "max_seconds": ac.MaxSeconds, "builtin": model.BuiltinSounds}
 }

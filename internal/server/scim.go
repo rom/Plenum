@@ -40,26 +40,37 @@ type scimState struct {
 	groups store.SCIMGroupDirectory
 }
 
-func (s *Server) initSCIM() {
-	c := s.cfg.SCIM
+func (s *Server) initSCIM(d *dynamic) {
+	c := d.cfg.SCIM
 	if !c.Enabled {
 		return
 	}
-	st := &scimState{groups: s.store,
+	st := &scimState{groups: s.scimGroupDir(),
 		lim:   s.rl.New("scim", c.RequestsPerMinute, int(c.RequestsPerMinute/4)+10, 1024),
 		fails: s.rl.New("scim_auth_fail", 10, 10, 100000)}
 	for _, t := range c.Tokens {
 		st.tokens = append(st.tokens, scimToken{name: t.Name, hash: sha256.Sum256([]byte(t.Token))})
 	}
-	s.scim = st
+	d.scim = st
 }
 
 // SetSCIMGroupDirectory points SCIM group storage elsewhere (for example a
 // richer group model); nil keeps the built-in tables.
 func (s *Server) SetSCIMGroupDirectory(g store.SCIMGroupDirectory) {
-	if s.scim != nil && g != nil {
-		s.scim.groups = g
+	if g == nil {
+		return
 	}
+	s.scimDir.Store(&g)
+	if sc := s.d().scim; sc != nil {
+		sc.groups = g
+	}
+}
+
+func (s *Server) scimGroupDir() store.SCIMGroupDirectory {
+	if g := s.scimDir.Load(); g != nil {
+		return *g
+	}
+	return s.store
 }
 
 func (s *Server) scimBase() string { return s.publicPath("/scim/v2") }
@@ -142,26 +153,26 @@ func decodeSCIM(w http.ResponseWriter, r *http.Request, v any) error {
 
 // handleSCIM authenticates, rate-limits and routes /scim/v2/ requests.
 func (s *Server) handleSCIM(w http.ResponseWriter, r *http.Request) {
-	if s.scim == nil {
+	if s.d().scim == nil {
 		scimErr(w, http.StatusNotFound, "", "SCIM provisioning is not enabled")
 		return
 	}
 	ip := s.clientIP(r)
-	if s.scim.fails.Exhausted(ip) {
+	if s.d().scim.fails.Exhausted(ip) {
 		w.Header().Set("Retry-After", "60")
 		scimErr(w, http.StatusTooManyRequests, "", "too many failed authentications")
 		return
 	}
-	name, ok := s.scim.authenticate(r)
+	name, ok := s.d().scim.authenticate(r)
 	if !ok {
-		if s.scim.fails.Allow(ip) {
+		if s.d().scim.fails.Allow(ip) {
 			s.audit(r.Context(), r, "scim", "scim.auth", "scim", "", "failure", nil)
 		}
 		w.Header().Set("WWW-Authenticate", `Bearer realm="scim"`)
 		scimErr(w, http.StatusUnauthorized, "", "a valid bearer token is required")
 		return
 	}
-	if !s.scim.lim.Allow(name) {
+	if !s.d().scim.lim.Allow(name) {
 		w.Header().Set("Retry-After", "5")
 		scimErr(w, http.StatusTooManyRequests, "", "too many requests")
 		return
@@ -452,7 +463,7 @@ func parsePatchPath(p string) (*scim.Path, error) {
 // memberships changed: the most privileged mapped group wins, otherwise
 // scim.default_role. The last enabled administrator is never demoted.
 func (s *Server) scimRecomputeRoles(ctx context.Context, r *http.Request, userIDs []string, actor string) {
-	mapping := s.cfg.SCIM.GroupRoleMapping
+	mapping := s.cfg().SCIM.GroupRoleMapping
 	if len(mapping) == 0 {
 		return
 	}
@@ -467,12 +478,12 @@ func (s *Server) scimRecomputeRoles(ctx context.Context, r *http.Request, userID
 		if err != nil {
 			continue
 		}
-		groups, err := s.scim.groups.UserSCIMGroups(ctx, id)
+		groups, err := s.d().scim.groups.UserSCIMGroups(ctx, id)
 		if err != nil {
 			s.log.Error("scim role recompute failed", "err", err)
 			continue
 		}
-		role, best := s.cfg.SCIM.DefaultRole, 0
+		role, best := s.cfg().SCIM.DefaultRole, 0
 		for _, g := range groups {
 			for name, mr := range mapping {
 				if strings.EqualFold(name, g.DisplayName) && rank[mr] > best {

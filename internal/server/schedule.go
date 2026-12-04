@@ -51,8 +51,8 @@ type scheduleState struct {
 
 func (s *Server) initSchedule(secret []byte) {
 	st := &s.sched
-	st.node = s.cfg.Cluster.NodeID
-	if !s.cfg.Cluster.Enabled || st.node == "" {
+	st.node = s.cfg().Cluster.NodeID
+	if !s.cfg().Cluster.Enabled || st.node == "" {
 		st.node = "n-" + model.NewID()
 	}
 	st.unsubscribe = auth.NewSigner(secret, "schedule-unsubscribe")
@@ -60,7 +60,7 @@ func (s *Server) initSchedule(secret []byte) {
 	// Invitations: at most 300 addresses per user and hour, so a
 	// presenter cannot use Plenum to send bulk mail.
 	st.invites = s.rl.New("schedule_invite", 5, 300, 100000)
-	if s.cfg.RateLimit.Enabled {
+	if s.cfg().RateLimit.Enabled {
 		st.public = s.rl.New("schedule_link", 30, 10, 100000)
 	}
 	st.mail.init(s)
@@ -202,8 +202,8 @@ func (s *Server) occurrenceList(r *http.Request, x *store.Schedule, sp *schedule
 }
 
 func (s *Server) writeSchedule(w http.ResponseWriter, r *http.Request, p *model.Presentation, sub auth.Subject) {
-	resp := scheduleResponse{Occurrences: []occurrenceView{}, Mail: s.mailer.enabled, CanEdit: auth.Allowed(sub, auth.ActPresent),
-		CatchUp: s.cfg.Scheduler.CatchUp, Enabled: s.cfg.Scheduler.Enabled, ServerTime: s.now().UnixMilli()}
+	resp := scheduleResponse{Occurrences: []occurrenceView{}, Mail: s.mailer.enabled.Load(), CanEdit: auth.Allowed(sub, auth.ActPresent),
+		CatchUp: s.cfg().Scheduler.CatchUp, Enabled: s.cfg().Scheduler.Enabled, ServerTime: s.now().UnixMilli()}
 	x, err := s.store.ScheduleOf(r.Context(), p.ID)
 	switch {
 	case errors.Is(err, store.ErrNotFound):
@@ -508,7 +508,7 @@ func (s *Server) writeICS(w http.ResponseWriter, r *http.Request, p *model.Prese
 	w.Header().Set("Content-Type", "text/calendar; charset=utf-8")
 	w.Header().Set("Content-Disposition", `attachment; filename="`+safeFilename(p.Title)+`.ics"`)
 	w.Header().Set("Cache-Control", "no-store")
-	_, _ = w.Write(schedule.ICS(s.cfg.Branding.ProductName, events, s.now()))
+	_, _ = w.Write(schedule.ICS(s.cfg().Branding.ProductName, events, s.now()))
 }
 
 // ---- recipients ----
@@ -539,7 +539,7 @@ func (s *Server) handleListRecipients(w http.ResponseWriter, r *http.Request) {
 	if list == nil {
 		list = []store.ScheduleRecipient{}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"recipients": list, "mail": s.mailer.enabled, "max": store.MaxScheduleRecipients})
+	writeJSON(w, http.StatusOK, map[string]any{"recipients": list, "mail": s.mailer.enabled.Load(), "max": store.MaxScheduleRecipients})
 }
 
 // handleAddRecipients adds addresses and sends each new one an invitation
@@ -593,7 +593,7 @@ func (s *Server) handleAddRecipients(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		added++
-		if s.mailer.enabled && s.sched.invites.Allow(me.ID) {
+		if s.mailer.enabled.Load() && s.sched.invites.Allow(me.ID) {
 			s.inviteRecipient(r, p, x, rec)
 		}
 	}

@@ -725,13 +725,13 @@ func TestResultShare_SecurityEmbedFrameAndRateLimit(t *testing.T) {
 		t.Fatal("embed flag")
 	}
 	c := e.client()
-	if csp := c.raw("GET", "/s/"+framed.Token, nil, nil).header.Get("Content-Security-Policy"); csp != e.srv.integ.cspEmbed {
+	if csp := c.raw("GET", "/s/"+framed.Token, nil, nil).header.Get("Content-Security-Policy"); csp != e.srv.d().integ.cspEmbed {
 		t.Fatalf("framed csp: %s", csp)
 	}
-	if csp := c.raw("GET", "/s/"+plain.Token, nil, nil).header.Get("Content-Security-Policy"); csp != e.srv.csp {
+	if csp := c.raw("GET", "/s/"+plain.Token, nil, nil).header.Get("Content-Security-Policy"); csp != e.srv.d().csp {
 		t.Fatalf("plain csp: %s", csp)
 	}
-	if csp := c.raw("GET", "/s/"+flipLast(framed.Token), nil, nil).header.Get("Content-Security-Policy"); csp != e.srv.csp {
+	if csp := c.raw("GET", "/s/"+flipLast(framed.Token), nil, nil).header.Get("Content-Security-Policy"); csp != e.srv.d().csp {
 		t.Fatalf("bad token csp: %s", csp)
 	}
 	limited := 0

@@ -121,7 +121,7 @@ func (s *Server) addStarterContent(ctx context.Context, u *store.User) (int, err
 // claim in app_settings makes it happen on one node only, and never again
 // after an administrator removed the items.
 func (s *Server) SeedStarterCatalogue(ctx context.Context) error {
-	if !s.cfg.Catalogue.StarterContent {
+	if !s.cfg().Catalogue.StarterContent {
 		return nil
 	}
 	if v, err := s.store.GetSetting(ctx, store.SettingCatalogueStarter); err != nil || v != "" {

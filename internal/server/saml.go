@@ -20,47 +20,25 @@ const (
 )
 
 // initSSO sets up the SAML service provider and SCIM provisioning.
-func (s *Server) initSSO(d Deps) {
-	s.samlSigner = auth.NewSigner(d.Secret, "saml-state")
-	if c := s.cfg.Auth.SAML; c.Enabled {
-		sp, err := auth.NewSAML(c, s.cfg.SAMLEntityID(), s.cfg.SAMLACSURL())
+func (s *Server) initSSO(d *dynamic) {
+	if c := d.cfg.Auth.SAML; c.Enabled {
+		sp, err := auth.NewSAML(c, d.cfg.SAMLEntityID(), d.cfg.SAMLACSURL())
 		if err != nil {
-			s.ssoErr = err
+			d.ssoErr = err
 			s.log.Error("saml setup failed", "err", err)
 		} else {
-			s.saml = sp
+			d.saml = sp
 		}
 	}
-	s.initSCIM()
+	s.initSCIM(d)
 }
 
 // SSOError reports a SAML setup failure (unreadable SP key or metadata
 // file) so startup can stop instead of running without the login method.
-func (s *Server) SSOError() error { return s.ssoErr }
+func (s *Server) SSOError() error { return s.d().ssoErr }
 
-// runSAMLRefresh re-reads IdP metadata until ctx ends (the first fetch of
-// a metadata URL happens immediately).
-func (s *Server) runSAMLRefresh(ctx context.Context) {
-	if s.saml == nil {
-		return
-	}
-	if s.cfg.Auth.SAML.IDPMetadataURL != "" {
-		s.refreshSAML(ctx)
-	}
-	t := time.NewTicker(s.cfg.Auth.SAML.MetadataRefresh)
-	defer t.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-			s.refreshSAML(ctx)
-		}
-	}
-}
-
-func (s *Server) refreshSAML(ctx context.Context) {
-	if err := s.saml.Refresh(ctx, s.now()); err != nil {
+func (s *Server) refreshSAML(ctx context.Context, sp *auth.SAML) {
+	if err := sp.Refresh(ctx, s.now()); err != nil {
 		s.log.Error("saml metadata refresh failed (keeping the previous metadata)", "err", err)
 	}
 }
@@ -73,11 +51,11 @@ func (s *Server) purgeSSO(ctx context.Context) {
 }
 
 func (s *Server) handleSAMLMetadata(w http.ResponseWriter, r *http.Request) {
-	if s.saml == nil {
+	if s.d().saml == nil {
 		writeErr(w, http.StatusNotFound, "disabled", "SAML single sign-on is not configured")
 		return
 	}
-	b, err := s.saml.SPMetadata()
+	b, err := s.d().saml.SPMetadata()
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -91,13 +69,13 @@ func (s *Server) handleSAMLMetadata(w http.ResponseWriter, r *http.Request) {
 // request ID is stored server-side (single use) and, with a random
 // RelayState, bound to the browser in a signed cookie.
 func (s *Server) handleSAMLStart(w http.ResponseWriter, r *http.Request) {
-	if s.saml == nil {
+	if s.d().saml == nil {
 		writeErr(w, http.StatusNotFound, "disabled", "SAML single sign-on is not configured")
 		return
 	}
 	now := s.now()
 	id, relay := auth.NewSAMLRequestID(), auth.RandomToken(16)
-	u, err := s.saml.AuthnRequestURL(r.Context(), id, relay, now)
+	u, err := s.d().saml.AuthnRequestURL(r.Context(), id, relay, now)
 	if err == nil {
 		err = s.store.CreateSAMLRequest(r.Context(), id, now.Add(samlRequestTTL).UnixMilli())
 	}
@@ -118,7 +96,7 @@ func (s *Server) handleSAMLStart(w http.ResponseWriter, r *http.Request) {
 // CSRF token check (the IdP posts it); instead the RelayState must match
 // the signed cookie and InResponseTo a stored, unused request ID.
 func (s *Server) handleSAMLACS(w http.ResponseWriter, r *http.Request) {
-	if s.saml == nil {
+	if s.d().saml == nil {
 		writeErr(w, http.StatusNotFound, "disabled", "SAML single sign-on is not configured")
 		return
 	}
@@ -127,7 +105,7 @@ func (s *Server) handleSAMLACS(w http.ResponseWriter, r *http.Request) {
 		s.audit(r.Context(), r, "", "auth.login", "user", "", "failure", map[string]any{"method": "saml", "reason": reason})
 		http.Redirect(w, r, "/login?error="+reason, http.StatusSeeOther)
 	}
-	if s.lim.login != nil && !s.lim.login.Allow("saml:"+s.clientIP(r)) {
+	if s.d().lim.login != nil && !s.d().lim.login.Allow("saml:"+s.clientIP(r)) {
 		w.Header().Set("Retry-After", "30")
 		writeErr(w, http.StatusTooManyRequests, "rate_limited", "too many attempts, wait a moment")
 		return
@@ -163,7 +141,7 @@ func (s *Server) handleSAMLACS(w http.ResponseWriter, r *http.Request) {
 		fail("sso_state", errors.New("unknown or already used request"))
 		return
 	}
-	a, err := s.saml.ParseResponse(r.Context(), r.PostForm.Get("SAMLResponse"), reqID, now)
+	a, err := s.d().saml.ParseResponse(r.Context(), r.PostForm.Get("SAMLResponse"), reqID, now)
 	if err != nil {
 		if errors.Is(err, auth.ErrSAMLUnavailable) {
 			fail("sso_unavailable", err)
@@ -172,17 +150,17 @@ func (s *Server) handleSAMLACS(w http.ResponseWriter, r *http.Request) {
 		fail("sso_failed", err)
 		return
 	}
-	exp := a.Expires.Add(s.cfg.Auth.SAML.ClockSkew)
+	exp := a.Expires.Add(s.cfg().Auth.SAML.ClockSkew)
 	if err := s.store.RecordSAMLAssertion(r.Context(), a.Issuer, a.ID, exp.UnixMilli()); err != nil {
 		fail("sso_replay", err)
 		return
 	}
-	id, err := s.saml.Identity(a)
+	id, err := s.d().saml.Identity(a)
 	if err != nil {
 		fail("sso_account", err)
 		return
 	}
-	u, err := s.upsertSSOUser(r.Context(), id, s.cfg.Auth.SAML.LinkByEmail)
+	u, err := s.upsertSSOUser(r.Context(), id, s.cfg().Auth.SAML.LinkByEmail)
 	if err != nil {
 		fail("sso_account", err)
 		return
@@ -204,7 +182,7 @@ func (s *Server) handleSAMLACS(w http.ResponseWriter, r *http.Request) {
 // group role mapping is configured, SCIM is authoritative for the users it
 // provisioned and the login keeps their role.
 func (s *Server) ssoRole(ctx context.Context, u *store.User, loginRole string) string {
-	if s.cfg.SCIM.Enabled && len(s.cfg.SCIM.GroupRoleMapping) > 0 {
+	if s.cfg().SCIM.Enabled && len(s.cfg().SCIM.GroupRoleMapping) > 0 {
 		if _, err := s.store.GetSCIMUser(ctx, u.ID); err == nil {
 			return u.Role
 		}
@@ -214,36 +192,36 @@ func (s *Server) ssoRole(ctx context.Context, u *store.User, loginRole string) s
 
 // ssoStatus is the SAML/SCIM part of the admin overview.
 func (s *Server) ssoStatus() map[string]any {
-	out := map[string]any{"saml": map[string]any{"enabled": s.cfg.Auth.SAML.Enabled}, "scim": map[string]any{"enabled": s.cfg.SCIM.Enabled}}
-	if s.saml != nil {
-		idp, refreshed, lastErr := s.saml.Status()
-		m := map[string]any{"enabled": true, "name": s.saml.Name(), "entity_id": s.saml.EntityID(), "acs_url": s.saml.ACSURL(),
+	out := map[string]any{"saml": map[string]any{"enabled": s.cfg().Auth.SAML.Enabled}, "scim": map[string]any{"enabled": s.cfg().SCIM.Enabled}}
+	if s.d().saml != nil {
+		idp, refreshed, lastErr := s.d().saml.Status()
+		m := map[string]any{"enabled": true, "name": s.d().saml.Name(), "entity_id": s.d().saml.EntityID(), "acs_url": s.d().saml.ACSURL(),
 			"metadata_url": s.publicPath("/api/v1/auth/saml/metadata"), "idp_entity_id": idp, "last_error": lastErr}
 		if !refreshed.IsZero() {
 			m["metadata_refreshed"] = refreshed.UnixMilli()
 		}
 		out["saml"] = m
-	} else if s.ssoErr != nil {
-		out["saml"] = map[string]any{"enabled": true, "last_error": s.ssoErr.Error()}
+	} else if s.d().ssoErr != nil {
+		out["saml"] = map[string]any{"enabled": true, "last_error": s.d().ssoErr.Error()}
 	}
-	if s.scim != nil {
-		names := make([]string, 0, len(s.scim.tokens))
-		for _, t := range s.scim.tokens {
+	if s.d().scim != nil {
+		names := make([]string, 0, len(s.d().scim.tokens))
+		for _, t := range s.d().scim.tokens {
 			names = append(names, t.name)
 		}
 		out["scim"] = map[string]any{"enabled": true, "base_url": s.scimBase(), "tokens": names,
-			"delete_mode": s.cfg.SCIM.DeleteMode, "group_role_mapping": len(s.cfg.SCIM.GroupRoleMapping) > 0}
+			"delete_mode": s.cfg().SCIM.DeleteMode, "group_role_mapping": len(s.cfg().SCIM.GroupRoleMapping) > 0}
 	}
 	return out
 }
 
 func (s *Server) publicPath(p string) string {
-	return strings.TrimRight(s.cfg.Server.PublicURL, "/") + p
+	return strings.TrimRight(s.cfg().Server.PublicURL, "/") + p
 }
 
 func (s *Server) samlName() string {
-	if s.saml == nil {
+	if s.d().saml == nil {
 		return ""
 	}
-	return s.saml.Name()
+	return s.d().saml.Name()
 }

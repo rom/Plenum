@@ -88,7 +88,7 @@ func ltiParseForm(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *Server) handleLTILogin(w http.ResponseWriter, r *http.Request) {
-	if s.lti == nil {
+	if s.d().lti == nil {
 		http.NotFound(w, r)
 		return
 	}
@@ -113,7 +113,7 @@ func (s *Server) handleLTILogin(w http.ResponseWriter, r *http.Request) {
 		s.ltiFail(w, r, "deployment", errors.New("unknown deployment"))
 		return
 	}
-	if lti.Origin(req.TargetLinkURI) != lti.Origin(s.cfg.Server.PublicURL) {
+	if lti.Origin(req.TargetLinkURI) != lti.Origin(s.cfg().Server.PublicURL) {
 		s.ltiFail(w, r, "login", errors.New("target_link_uri is not this tool"))
 		return
 	}
@@ -134,7 +134,7 @@ func (s *Server) ltiStartLogin(w http.ResponseWriter, r *http.Request, p *store.
 		s.ltiFail(w, r, "platform", err)
 		return
 	}
-	http.SetCookie(w, &http.Cookie{Name: ltiStateCookie, Value: s.lti.signer.Sign("st~" + id), Path: ltiCookiePath,
+	http.SetCookie(w, &http.Cookie{Name: ltiStateCookie, Value: s.d().lti.signer.Sign("st~" + id), Path: ltiCookiePath,
 		MaxAge: int(ltiStateTTL.Seconds()), HttpOnly: true, Secure: true, SameSite: http.SameSiteNoneMode, Partitioned: true})
 	http.Redirect(w, r, u, http.StatusFound)
 }
@@ -145,7 +145,7 @@ func (s *Server) ltiCookieState(r *http.Request) (string, bool) {
 	if err != nil {
 		return "", false
 	}
-	v, err := s.lti.signer.Verify(c.Value)
+	v, err := s.d().lti.signer.Verify(c.Value)
 	if err != nil {
 		return "", false
 	}
@@ -155,7 +155,7 @@ func (s *Server) ltiCookieState(r *http.Request) (string, bool) {
 // handleLTIRelogin restarts a login whose state cookie was blocked, in a
 // new top-level window.
 func (s *Server) handleLTIRelogin(w http.ResponseWriter, r *http.Request) {
-	if s.lti == nil {
+	if s.d().lti == nil {
 		http.NotFound(w, r)
 		return
 	}
@@ -188,18 +188,18 @@ func (s *Server) clearLTICookie(w http.ResponseWriter) {
 // ltiPlatform is what id_token validation needs, with a cached key set.
 func (s *Server) ltiPlatform(p *store.LTIPlatform) lti.Platform {
 	key := p.ID + " " + p.JWKSURL
-	s.lti.mu.Lock()
-	ks, ok := s.lti.keysets[key]
+	s.d().lti.mu.Lock()
+	ks, ok := s.d().lti.keysets[key]
 	if !ok {
-		ks = &lti.KeySet{URL: p.JWKSURL, Client: s.lti.http, Now: s.now}
-		s.lti.keysets[key] = ks
+		ks = &lti.KeySet{URL: p.JWKSURL, Client: s.d().lti.http, Now: s.now}
+		s.d().lti.keysets[key] = ks
 	}
-	s.lti.mu.Unlock()
+	s.d().lti.mu.Unlock()
 	return lti.Platform{Issuer: p.Issuer, ClientID: p.ClientID, Deployments: p.Deployments, Keys: ks}
 }
 
 func (s *Server) handleLTILaunch(w http.ResponseWriter, r *http.Request) {
-	if s.lti == nil {
+	if s.d().lti == nil {
 		http.NotFound(w, r)
 		return
 	}
@@ -294,13 +294,13 @@ func ltiReason(err error) string {
 // ltiLinkID derives the id of a resource link (stable per platform,
 // deployment and resource link id).
 func (s *Server) ltiLinkID(platformID, deployment, resourceLink string) string {
-	return s.lti.subject.Pseudonym("link", platformID, deployment, resourceLink)
+	return s.d().lti.subject.Pseudonym("link", platformID, deployment, resourceLink)
 }
 
 // ltiLinkPresentation verifies the plenum_link custom parameter of a
 // deep-linked resource link and returns its presentation.
 func (s *Server) ltiLinkPresentation(platformID, v string) string {
-	payload, err := s.lti.signer.Verify(v)
+	payload, err := s.d().lti.signer.Verify(v)
 	if err != nil {
 		return ""
 	}
@@ -414,7 +414,7 @@ func (s *Server) ltiDeepLinkLaunch(r *http.Request, p *store.LTIPlatform, l *lti
 // generic name.
 func (s *Server) ltiInstructor(r *http.Request, p *store.LTIPlatform, l *lti.Launch) (*store.User, string, error) {
 	ctx := r.Context()
-	subject := s.lti.subject.Pseudonym("sub", p.ID, l.Subject)
+	subject := s.d().lti.subject.Pseudonym("sub", p.ID, l.Subject)
 	uid, err := s.store.GetLTIAccount(ctx, p.ID, subject)
 	if err == nil {
 		u, err := s.store.GetUser(ctx, uid)
@@ -437,7 +437,7 @@ func (s *Server) ltiInstructor(r *http.Request, p *store.LTIPlatform, l *lti.Lau
 		existing, err := s.store.GetUserByEmail(ctx, email)
 		switch {
 		case err == nil:
-			if !p.LinkByEmail || !s.cfg.Auth.OIDC.LinkByEmail || existing.Role == auth.RoleAdmin || existing.Disabled {
+			if !p.LinkByEmail || !s.cfg().Auth.OIDC.LinkByEmail || existing.Role == auth.RoleAdmin || existing.Disabled {
 				s.audit(ctx, r, "lti:"+p.Name, "lti.account_link", "user", existing.ID, "denied", map[string]any{"platform": p.Name})
 				return nil, "account_exists", errors.New("an account with this e-mail exists and may not be linked")
 			}
@@ -748,7 +748,7 @@ func (s *Server) handleLTIDeepLink(w http.ResponseWriter, r *http.Request, c *lt
 		title = textutil.Line(pres.Title, 200)
 	}
 	item := lti.ContentItem{Type: lti.TypeResourceLink, Title: title, URL: s.publicPath("/lti/launch"),
-		Custom: map[string]string{ltiCustomLink: s.lti.signer.Sign("dl~" + pres.ID + "~" + c.p.ID)}}
+		Custom: map[string]string{ltiCustomLink: s.d().lti.signer.Sign("dl~" + pres.ID + "~" + c.p.ID)}}
 	if in.Gradable {
 		if ref.MaxPoints == 0 {
 			writeErr(w, http.StatusConflict, "no_quiz", "this presentation has no quiz questions to grade")

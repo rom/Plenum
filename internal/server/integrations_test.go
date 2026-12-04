@@ -26,7 +26,7 @@ func testIntegrationFS() fs.FS { return integrationsrc.FS() }
 
 func TestIntegrations_LogicFilesAndPackages(t *testing.T) {
 	e := newEnv(t, func(c *config.Config) { c.Server.PublicURL = "https://plenum.example.org" })
-	e.srv.initIntegrations(testIntegrationFS())
+	e.srv.d().integ.fs = testIntegrationFS()
 	c := e.client()
 	r := c.do("GET", "/integrations/powerpoint/manifest.xml", nil)
 	if r.code != 200 || !strings.HasPrefix(r.header.Get("Content-Type"), "application/xml") {
@@ -76,7 +76,7 @@ func TestIntegrations_SecurityPaths(t *testing.T) {
 	if r := c.do("GET", "/integrations/teams/manifest.json", nil); r.code != 404 {
 		t.Fatalf("no sources: %d", r.code)
 	}
-	e.srv.integ.fs = testIntegrationFS()
+	e.srv.d().integ.fs = testIntegrationFS()
 	for _, p := range []string{"/integrations/", "/integrations/teams", "/integrations/teams/", "/integrations/nope/x.js",
 		"/integrations/teams/missing.js", "/integrations/zoom/vendor", "/integrations/teams/../../go.mod",
 		"/integrations/%2e%2e/embed.go", "/integrations/embed.go", "/integrations/teams/.hidden"} {
@@ -96,7 +96,7 @@ func TestIntegrations_NegativeDisabled(t *testing.T) {
 		c.Integrations.Zoom.Enabled = false
 		c.Integrations.GoogleSlides.Enabled = false
 	})
-	e.srv.integ.fs = testIntegrationFS()
+	e.srv.d().integ.fs = testIntegrationFS()
 	for _, p := range []string{"/integrations/teams/manifest.json", "/integrations/teams/plenum-teams.zip", "/integrations/powerpoint/content.html",
 		"/integrations/zoom/index.html", "/integrations/google-slides/Code.gs", "/integrations/shared/common.js"} {
 		if r := e.client().do("GET", p, nil); r.code != 404 {
@@ -127,7 +127,7 @@ func TestIntegrations_LogicAdminOverview(t *testing.T) {
 			t.Errorf("%s: %+v", i.ID, i)
 		}
 	}
-	e.srv.integ.fs = testIntegrationFS()
+	e.srv.d().integ.fs = testIntegrationFS()
 	e.admin.do("GET", "/api/v1/admin/integrations", nil).json(t, &o)
 	ids := map[string]integrationInfo{}
 	for _, i := range o.Integrations {
@@ -140,7 +140,7 @@ func TestIntegrations_LogicAdminOverview(t *testing.T) {
 		t.Fatalf("teams: %+v", ids["teams"])
 	}
 	// A broken manifest shows as invalid with the reason.
-	e.srv.integ.fs = brokenFS{testIntegrationFS()}
+	e.srv.d().integ.fs = brokenFS{testIntegrationFS()}
 	e.admin.do("GET", "/api/v1/admin/integrations", nil).json(t, &o)
 	for _, i := range o.Integrations {
 		if i.ID == "teams" && (i.Valid || i.Error == "") {
@@ -214,7 +214,7 @@ func newPresentFromEnv(t *testing.T, opts ...envOpt) *presentFromEnv {
 	}))
 	t.Cleanup(up.Close)
 	pe.upstream = up
-	f := e.srv.integ.fetcher
+	f := e.srv.d().integ.fetcher
 	f.AllowedHosts = []string{"example.com", "docs.example.com", "*.example.com"}
 	f.Resolver = dnsMap{"example.com": "127.0.0.1", "docs.example.com": "127.0.0.1", "metadata.example.com": "169.254.169.254"}
 	f.AddrAllowed = func(ip netip.Addr) bool { return ip.Unmap().IsLoopback() }
@@ -254,7 +254,7 @@ func TestPresentFrom_LogicImportsDeck(t *testing.T) {
 func TestPresentFrom_LogicGoogleSlidesLink(t *testing.T) {
 	pe := newPresentFromEnv(t)
 	// A Google Slides editor link is turned into its PowerPoint export.
-	f := pe.srv.integ.fetcher
+	f := pe.srv.d().integ.fetcher
 	f.AllowedHosts = append(f.AllowedHosts, "docs.google.com")
 	u, _ := f.CheckURL("https://docs.google.com/presentation/d/abcdefghijklmnop/edit#slide=id.p")
 	if got := integrations.ExportURL(u).Path; got != "/presentation/d/abcdefghijklmnop/export/pptx" {
@@ -326,7 +326,7 @@ func TestPresentFrom_SecurityAuthzAndInput(t *testing.T) {
 	if r := pe.admin.do("POST", "/api/v1/present-from", map[string]any{"url": "https://example.com/" + strings.Repeat("a", 2100)}); r.code != 400 {
 		t.Fatalf("long url: %d", r.code)
 	}
-	pe.srv.integ.presentLim = ratelimit.New(1, 1, 10)
+	pe.srv.d().integ.presentLim = ratelimit.New(1, 1, 10)
 	pe.admin.do("POST", "/api/v1/present-from", body)
 	if r := pe.admin.do("POST", "/api/v1/present-from", body); r.code != 429 {
 		t.Fatalf("rate limit: %d", r.code)
@@ -348,7 +348,7 @@ func TestPresentFrom_ResilienceTimeout(t *testing.T) {
 	}))
 	defer slow.Close()
 	defer close(release)
-	pe.srv.integ.fetcher.RootCAs = slow.Client().Transport.(*http.Transport).TLSClientConfig.RootCAs
+	pe.srv.d().integ.fetcher.RootCAs = slow.Client().Transport.(*http.Transport).TLSClientConfig.RootCAs
 	start := time.Now()
 	r := pe.admin.do("POST", "/api/v1/present-from", map[string]any{"url": "https://example.com:" + port(slow) + "/deck.pptx"})
 	if r.code != 502 || time.Since(start) > 3*time.Second {

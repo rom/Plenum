@@ -151,7 +151,7 @@ func (s *Server) handleListPresentations(w http.ResponseWriter, r *http.Request)
 // seconds.
 func (s *Server) defaultPresentation(title, lang string) *model.Presentation {
 	p := &model.Presentation{Title: title}
-	p.Settings = model.Settings{Theme: s.cfg.Branding.DefaultTheme, Font: s.cfg.Branding.DefaultFont, Language: lang,
+	p.Settings = model.Settings{Theme: s.cfg().Branding.DefaultTheme, Font: s.cfg().Branding.DefaultFont, Language: lang,
 		QAEnabled: true, ShowJoinBar: true, Reactions: true}
 	return p
 }
@@ -170,7 +170,7 @@ func (s *Server) createPresentation(w http.ResponseWriter, r *http.Request, p *m
 		s.fail(w, r, err)
 		return
 	}
-	if err := s.store.CreatePresentation(r.Context(), p, s.cfg.Live.CodeLength); err != nil {
+	if err := s.store.CreatePresentation(r.Context(), p, s.cfg().Live.CodeLength); err != nil {
 		s.fail(w, r, err)
 		return
 	}

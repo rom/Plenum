@@ -107,7 +107,7 @@ func (s *Server) handleListGallery(w http.ResponseWriter, r *http.Request) {
 		out = append(out, g)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"templates": out, "categories": TemplateCategories, "languages": model.Langs,
-		"can_publish": s.rbac.Can(u.Role, auth.PermTemplatePublish), "can_manage": s.rbac.Can(u.Role, auth.PermTemplateManage)})
+		"can_publish": s.d().rbac.Can(u.Role, auth.PermTemplatePublish), "can_manage": s.d().rbac.Can(u.Role, auth.PermTemplateManage)})
 }
 
 // checkMedia makes sure every uploaded image a template refers to exists,
@@ -143,7 +143,7 @@ func (s *Server) checkMedia(ctx context.Context, p *model.Presentation) error {
 // visible to everybody in the organisation.
 func (s *Server) handlePublishTemplate(w http.ResponseWriter, r *http.Request) {
 	u := principalFrom(r.Context()).user
-	if !s.rbac.Can(u.Role, auth.PermTemplatePublish) {
+	if !s.d().rbac.Can(u.Role, auth.PermTemplatePublish) {
 		s.audit(r.Context(), r, "", "access.denied", "permission", string(auth.PermTemplatePublish), "denied", nil)
 		writeErr(w, http.StatusForbidden, "forbidden", "you do not have permission to do this")
 		return
@@ -277,8 +277,8 @@ func (s *Server) handleUnpublishTemplate(w http.ResponseWriter, r *http.Request)
 	if !ok {
 		return
 	}
-	own := t.PublisherID == u.ID && s.rbac.Can(u.Role, auth.PermTemplatePublish)
-	if !own && !s.rbac.Can(u.Role, auth.PermTemplateManage) {
+	own := t.PublisherID == u.ID && s.d().rbac.Can(u.Role, auth.PermTemplatePublish)
+	if !own && !s.d().rbac.Can(u.Role, auth.PermTemplateManage) {
 		writeErr(w, http.StatusNotFound, "not_found", "not found")
 		return
 	}

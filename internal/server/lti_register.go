@@ -88,7 +88,7 @@ func (s *Server) ltiGetJSON(ctx context.Context, method, rawURL, bearer string, 
 	if bearer != "" {
 		req.Header.Set("Authorization", "Bearer "+bearer)
 	}
-	resp, err := s.lti.http.Do(req)
+	resp, err := s.d().lti.http.Do(req)
 	if err != nil {
 		return err
 	}
@@ -138,7 +138,7 @@ func registerLang(r *http.Request) string {
 func (s *Server) registerResult(w http.ResponseWriter, r *http.Request, frameOrigin string, ok bool, reason string) {
 	lang := registerLang(r)
 	tx := registerTexts[lang]
-	name := s.cfg.Branding.ProductName
+	name := s.cfg().Branding.ProductName
 	title, text := tx[0], fmt.Sprintf(tx[1], name)
 	status := http.StatusOK
 	if !ok {
@@ -164,7 +164,7 @@ func (s *Server) handleLTIRegisterJS(w http.ResponseWriter, r *http.Request) {
 
 // handleLTIRegister performs dynamic registration.
 func (s *Server) handleLTIRegister(w http.ResponseWriter, r *http.Request) {
-	if s.lti == nil {
+	if s.d().lti == nil {
 		http.NotFound(w, r)
 		return
 	}

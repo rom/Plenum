@@ -153,7 +153,7 @@ func (c *cluster) add(name string) *node {
 		MaxOpenTextPerSlide: 100, MaxQuestionsPerSession: 100,
 		Cluster: &live.ClusterConfig{NodeID: name, Addr: ts.URL, LeaseTTL: clusterTTL, Leases: st, Bus: b, Key: bus.DeriveKey(clusterSecret)},
 	}, st, moderation.New(nil, nil), log)
-	srv := New(Deps{Config: cfg, Store: st, Live: lm, Log: log, Secret: clusterSecret, Version: "test"})
+	srv := New(Deps{Config: cfg, Source: testSource(cfg), Store: st, Live: lm, Log: log, Secret: clusterSecret, Version: "test"})
 	if err := srv.ClusterError(); err != nil {
 		t.Fatal(err)
 	}
