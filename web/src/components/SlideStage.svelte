@@ -73,6 +73,9 @@
   const showResults = $derived(!!slide && (slide.type === 'leaderboard' || (resultsVisible && isInteractive(slide.type))));
   const qrOnly = $derived(!!join?.qr_only && !!join.url);
   const visibleQs = $derived(questions.filter((q) => q.status === 'visible' || q.status === 'answered'));
+  // The countdown, unless it is shown on phones only (the console has its
+  // own clock for that).
+  const showTimer = $derived(!!timer && !!slide && slide.type !== 'quiz' && slide.timer_show !== 'phones');
 </script>
 
 {#snippet player(s: Slide)}
@@ -95,6 +98,9 @@
   {#if settings.logo}<img class="logo" src={settings.logo} alt="" />{/if}
 
   <div class="frame body" data-frame={settings.frame}>
+    {#if active && showTimer && slide?.type === 'content'}
+      <div class="cclock"><SlideTimer timer={timer!} {serverTime} big={!preview} announce={!preview} /></div>
+    {/if}
     {#if !active}
       <div class="hero">
         <h1 class="title">{title}</h1>
@@ -142,8 +148,8 @@
         {#if slide.type === 'quiz' && quiz && !quiz.revealed}
           <Countdown {quiz} {serverTime} limit={slide.time_limit ?? 20} big={!preview} />
         {/if}
-        {#if timer && slide.type !== 'quiz'}
-          <SlideTimer {timer} {serverTime} big={!preview} announce={!preview} />
+        {#if showTimer}
+          <SlideTimer timer={timer!} {serverTime} big={!preview} announce={!preview} />
         {/if}
       </header>
       <div class="main">
@@ -212,6 +218,7 @@
   .hero { display: grid; place-content: center; text-align: center; height: 100%; gap: 2cqh; grid-row: 1 / -1; }
   .hero .title { font-size: clamp(16px, 6cqw, 130px); }
   .sub { font-size: clamp(12px, 2.6cqw, 52px); color: var(--muted); margin: 0; }
+  .cclock { position: absolute; top: 2.4cqh; right: 3cqw; z-index: 2; }
   .content { display: grid; align-content: center; gap: 3cqw; height: 100%; grid-row: 1 / -1; }
   .content.with-image { grid-template-columns: 1fr 1fr; align-items: center; }
   .content .img { width: 100%; max-height: 70cqh; }

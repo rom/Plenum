@@ -55,6 +55,11 @@ describe('progress settings', () => {
     expect(hiddenNow(s, 'quiz', undefined)).toBe(false);
     expect(hiddenNow(s, 'multiple_choice', { revealed: false })).toBe(false);
     expect(hiddenNow(withDefaults({ enabled: true }), 'quiz', { revealed: false })).toBe(false);
+    // Slide countdowns: hidden while one runs, on any slide type.
+    expect(hiddenNow(s, 'content', null, { running: true })).toBe(true);
+    expect(hiddenNow(s, 'multiple_choice', undefined, { running: false })).toBe(false);
+    expect(hiddenNow(s, 'multiple_choice', undefined, null)).toBe(false);
+    expect(hiddenNow(withDefaults({ enabled: true }), 'content', null, { running: true })).toBe(false);
   });
 });
 

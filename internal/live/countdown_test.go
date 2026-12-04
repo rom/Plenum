@@ -295,3 +295,31 @@ func TestCountdown_LogicSelfPacedFramesCarryOptions(t *testing.T) {
 		t.Fatalf("slides lack countdown options: %+v", f.Slides[:2])
 	}
 }
+
+func TestCountdown_EdgeEditedLiveExtendsTime(t *testing.T) {
+	// WCAG 2.2.1: a longer countdown, "only show the clock" or no countdown,
+	// saved while the survey runs, applies at once to everyone.
+	p := surveyDeck()
+	_, s, ck, _ := started(t, p)
+	pid := join(t, s, 1)[0]
+	if _, err := s.OpenCountdown(pid, "q1"); err != nil {
+		t.Fatal(err)
+	}
+	ck.add(2 * time.Minute)
+	if _, err := s.Respond(pid, "q1", choose("a")); !errors.Is(err, ErrTimeUp) {
+		t.Fatalf("late answer: %v", err)
+	}
+	longer := surveyDeck()
+	longer.Slides[0].Timer = 600
+	s.UpdatePresentation(longer)
+	if _, err := s.Respond(pid, "q1", choose("a")); err != nil {
+		t.Fatalf("a longer countdown must apply at once: %v", err)
+	}
+	ck.add(10 * time.Minute)
+	show := surveyDeck()
+	show.Slides[0].TimerEnd = model.TimerEndShow
+	s.UpdatePresentation(show)
+	if _, err := s.Respond(pid, "q1", choose("b")); err != nil {
+		t.Fatalf("show-only must accept answers: %v", err)
+	}
+}

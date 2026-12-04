@@ -141,8 +141,14 @@ export interface Slide {
   branching?: Branching;
   /** Skipped by next/previous and not offered in audience pace. */
   hidden?: boolean;
-  /** Voting countdown in seconds (non-quiz interactive slides). */
+  /** Countdown in seconds (any slide except a quiz question, see lib/timer.ts). */
   timer?: number;
+  /** When the countdown starts: absent = the presenter starts it. */
+  timer_start?: 'auto';
+  /** What happens at zero: absent = lock answers on questions, show the clock on content slides. */
+  timer_end?: 'show';
+  /** Where the countdown is shown: absent = big screen and phones. */
+  timer_show?: 'screen' | 'phones';
   /** Slider: distance from the target that counts as close (default 5 % of the range). */
   tolerance?: number;
   video?: Video;
@@ -335,7 +341,7 @@ export interface Folder {
   count: number;
 }
 
-/** Voting countdown of the current slide (see internal/live/timer.go). */
+/** Countdown of the current slide (see internal/live/timer.go). */
 export interface TimerView {
   duration: number;
   running: boolean;
@@ -343,6 +349,22 @@ export interface TimerView {
   /** Milliseconds left as of the frame's server_time. */
   remaining: number;
   expired?: boolean;
+  /** Started by itself when the slide opened. */
+  auto?: boolean;
+  /** Answers lock at zero (otherwise the clock is only shown). */
+  lock?: boolean;
+  /** Shown in one place only. */
+  show?: 'screen' | 'phones';
+}
+
+/** A participant's own countdown on a self-paced slide (server Unix ms). */
+export interface CountdownView {
+  slide_id: string;
+  duration: number;
+  started_at: number;
+  deadline: number;
+  server_time: number;
+  lock?: boolean;
 }
 
 export interface OptionResult {
@@ -858,6 +880,8 @@ export interface MyAnswers {
   unsaved?: string[];
   /** How the participant did on each quiz question, once revealed. */
   quiz?: Record<string, QuizOutcome>;
+  /** Self-paced surveys: the participant's own countdowns by slide id. */
+  countdowns?: Record<string, CountdownView>;
 }
 
 export interface QuizOutcome {

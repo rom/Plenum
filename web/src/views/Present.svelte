@@ -15,6 +15,7 @@
   import { t, lang } from '../state/i18n.svelte';
   import { presenterLive } from '../state/presenter.svelte';
   import SlideStage from '../components/SlideStage.svelte';
+  import SlideTimer from '../components/SlideTimer.svelte';
   import QAModerator from '../components/QAModerator.svelte';
   import type { Person } from '../lib/qa';
   import OpenTextWall from '../components/OpenTextWall.svelte';
@@ -385,6 +386,11 @@
           {/if}
           {#if tm && st.active}
             <div class="timer-ctl" role="group" aria-label={t('timer.controls')}>
+              {#if tm.show === 'phones'}
+                <!-- not on the big screen (or its preview): the console's own clock -->
+                <SlideTimer timer={tm} serverTime={f.server_time} announce={false} />
+                <small class="muted">{t('timer.phonesOnly')}</small>
+              {/if}
               {#if tm.running}
                 <button class="btn" onclick={() => act('timer_pause')}><Icon name="pause" />{t('timer.pause')}</button>
               {:else}
@@ -607,7 +613,7 @@
   .strip button.hid { color: var(--muted); border-style: dashed; border-color: var(--border); }
   .strip button.hid .st { font-style: italic; }
   .hid-icon { display: inline-flex; color: var(--muted); }
-  .timer-ctl { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+  .timer-ctl { display: flex; gap: 0.35rem; flex-wrap: wrap; align-items: center; }
   .strip .n { width: 1.4rem; color: var(--muted); font-weight: 800; text-align: center; }
   .strip .st { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .mtabs { display: flex; gap: 0.2rem; border-bottom: 1px solid var(--border); padding: 0 0.6rem; }
