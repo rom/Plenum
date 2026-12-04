@@ -90,6 +90,19 @@ type PublicSlide struct {
 	Rounds     int    `json:"rounds,omitempty"`
 	Confidence bool   `json:"confidence,omitempty"`
 	Phase      string `json:"phase,omitempty"`
+
+	// Puzzle types (see model/puzzles.go and puzzles.go). The crossword
+	// grid comes without its letters until revealed; Called are the called
+	// bingo terms; Revealed is set once the presenter shows the solution.
+	Crossword  *model.CrosswordGrid `json:"crossword,omitempty"`
+	SolveShare int                  `json:"solve_share,omitempty"`
+	CardSize   int                  `json:"card_size,omitempty"`
+	FreeCenter bool                 `json:"free_center,omitempty"`
+	BingoMode  string               `json:"bingo_mode,omitempty"`
+	BingoWin   string               `json:"bingo_win,omitempty"`
+	PoolFrom   string               `json:"pool_from,omitempty"`
+	Called     []string             `json:"called,omitempty"`
+	Revealed   bool                 `json:"revealed,omitempty"`
 }
 
 // hideAnswers returns a copy of a slide without anything that gives the
@@ -105,7 +118,16 @@ func hideAnswers(s *model.Slide, seed string) model.Slide {
 	if s.IsQuiz(model.QuizOrder) {
 		c.Options = shuffled(seed, s.ID, s.Options)
 	}
-	if s.IsQuiz(model.QuizMatch) || s.IsQuiz(model.QuizCategorize) {
+	if s.Crossword != nil {
+		g := *s.Crossword
+		g.Entries = make([]model.CrossEntry, len(s.Crossword.Entries))
+		for i, e := range s.Crossword.Entries {
+			e.Answer = ""
+			g.Entries[i] = e
+		}
+		c.Crossword = &g
+	}
+	if s.IsQuiz(model.QuizMatch) || s.IsQuiz(model.QuizCategorize) || s.Type == model.Crossword {
 		c.Options = make([]model.Option, len(s.Options))
 		for i, o := range s.Options {
 			o.Match, o.MatchImage, o.MatchAlt = "", "", ""
@@ -138,6 +160,8 @@ func publicSlide(s *model.Slide, round int, revealed bool, seed string) PublicSl
 		Shuffle: s.Shuffle, Cloze: s.Cloze, Categories: s.Categories, Right: right, CloudLayout: s.CloudLayout,
 		Preset: s.Preset, XMinLabel: s.XMinLabel, XMaxLabel: s.XMaxLabel, YMinLabel: s.YMinLabel, YMaxLabel: s.YMaxLabel,
 		Steps: s.Steps, Format: s.Format, SetSize: s.SetSize, Rounds: s.Rounds, Confidence: s.Confidence,
+		Crossword: s.Crossword, SolveShare: s.SolveShare, CardSize: s.CardSize, FreeCenter: s.FreeCenter,
+		BingoMode: s.BingoMode, BingoWin: s.BingoWin, PoolFrom: s.PoolFrom,
 	}
 	if revealed {
 		p.Correct = s.Correct
@@ -373,6 +397,7 @@ func (s *Session) participantFrame() *ParticipantFrame {
 				ps := publicSlide(sl, s.state.Rounds[sl.ID], s.revealedState(sl), s.state.QuizSeed)
 				ps.Branching = sl.Branching
 				ps.Phase = s.phase(sl)
+				s.publicPuzzle(sl, &ps)
 				f.Slides = append(f.Slides, ps)
 			}
 		}
@@ -380,6 +405,7 @@ func (s *Session) participantFrame() *ParticipantFrame {
 		revealed := s.revealedState(cur)
 		ps := publicSlide(cur, s.state.Rounds[cur.ID], revealed, s.state.QuizSeed)
 		ps.Phase = s.phase(cur)
+		s.publicPuzzle(cur, &ps)
 		f.Slide = &ps
 		f.Quiz = s.quizView(cur)
 		if cur.TimerOnPhones() {
@@ -417,7 +443,7 @@ func (s *Session) presenterFrame() *PresenterFrame {
 	f.State.Rounds, f.State.HiddenWords, f.State.Teams = nil, nil, nil
 	f.State.MergeWords, f.State.Unmerged = nil, nil
 	f.State.RemoteKey, f.State.EmbedKey, f.State.QuizSeed = "", "", ""
-	f.State.Phases = nil
+	f.State.Phases, f.State.Puzzles = nil, nil
 	f.TeamSizes = s.teamSizes()
 	for i := range s.pres.Slides {
 		sl := &s.pres.Slides[i]
@@ -426,7 +452,7 @@ func (s *Session) presenterFrame() *PresenterFrame {
 		}
 	}
 	if cur := s.current(); cur != nil {
-		c := *cur
+		c := *s.puzzleSlide(cur)
 		f.Slide = &c
 		f.Results = s.results(cur, false)
 		f.Quiz = s.quizView(cur)

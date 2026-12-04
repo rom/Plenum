@@ -242,6 +242,9 @@ var csvColumns = map[string]string{
 	"confidence": "confidence", "ask_confidence": "confidence",
 	"areas": "areas", "correct_areas": "areas", "hotspots": "areas",
 	"image_alt": "image_alt", "alt": "image_alt", "alt_text": "image_alt", "image_description": "image_alt",
+	"card_size": "card_size", "card": "card_size", "free_center": "free_center", "free_centre": "free_center", "free_square": "free_center",
+	"bingo_mode": "bingo_mode", "bingo_variant": "bingo_mode", "bingo_win": "bingo_win", "win": "bingo_win",
+	"solve_share": "solve_share", "share_to_solve": "solve_share",
 }
 
 var typeAliases = map[string]model.SlideType{
@@ -409,6 +412,8 @@ func importCSVRows(p *model.Presentation, rows []TableRow, sheet string, res *Im
 			st = t
 		} else if t, isEx := exerciseAliases[typ]; isEx {
 			st = t
+		} else if t, isPz := puzzleAliases[typ]; isPz {
+			st = t
 		} else if typ == "" {
 			switch {
 			case len(opts) > 0 && len(correct) > 0:
@@ -465,6 +470,14 @@ func importCSVRows(p *model.Presentation, rows []TableRow, sheet string, res *Im
 			getr := func(name string) string { return get(r, name) }
 			issue := func(col, format string, a ...any) { res.issue(&res.Errors, r, sheet, col, format, a...) }
 			if !csvExercise(&s, correct, splitList(get(r, "categories")), getr, issue) {
+				continue
+			}
+		}
+		if st.IsPuzzle() {
+			newType = true
+			getr := func(name string) string { return get(r, name) }
+			issue := func(col, format string, a ...any) { res.issue(&res.Errors, r, sheet, col, format, a...) }
+			if !csvPuzzle(&s, opts, getr, issue) {
 				continue
 			}
 		}

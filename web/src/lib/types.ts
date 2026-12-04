@@ -22,6 +22,8 @@ export type SlideType =
   | 'before_after'
   | 'best_worst'
   | 'pairwise'
+  | 'crossword'
+  | 'bingo'
   | 'quiz'
   | 'leaderboard'
   | 'qa'
@@ -206,6 +208,69 @@ export interface Slide {
   confidence?: boolean;
   /** Live phase (participant frames). */
   phase?: Phase;
+  /** Puzzles: share of players (%) who must solve a part before the big screen shows it (0: the first). */
+  solve_share?: number;
+  /** Crossword: the grid the server lays out (letters only for presenters and once revealed). */
+  crossword?: CrosswordGrid;
+  /** Bingo: squares per side (3–5), free centre, variant and what wins. */
+  card_size?: number;
+  free_center?: boolean;
+  bingo_mode?: BingoMode;
+  bingo_win?: BingoWin;
+  /** Bingo: take the terms from the answers to an earlier word cloud or open text slide. */
+  pool_from?: string;
+  /** Live (participant frames): the called bingo terms and whether the solution is revealed. */
+  called?: string[];
+  revealed?: boolean;
+}
+
+export type BingoMode = 'classic' | 'buzzword';
+export type BingoWin = 'line' | 'full';
+
+/** One answer in a crossword grid (internal/model/puzzles.go). */
+export interface CrossEntry {
+  id: string;
+  number: number;
+  down?: boolean;
+  row: number;
+  col: number;
+  length: number;
+  /** Grid letters: presenters, solved words on the big screen, everyone after the reveal. */
+  answer?: string;
+}
+export interface CrosswordGrid {
+  width: number;
+  height: number;
+  entries: CrossEntry[];
+}
+
+/** One part of a puzzle's shared board (internal/live/puzzles.go). */
+export interface PuzzlePart {
+  id: string;
+  label: string;
+  count: number;
+  shown?: boolean;
+  called?: boolean;
+  value?: string;
+}
+export interface Finisher {
+  name: string;
+  at: number;
+  ms: number;
+}
+export interface PuzzleResult {
+  players: number;
+  need: number;
+  revealed?: boolean;
+  completed: number;
+  parts: PuzzlePart[];
+  finishers?: Finisher[];
+  crossword?: CrosswordGrid;
+  card_size?: number;
+  free_center?: boolean;
+  mode?: BingoMode;
+  win?: BingoWin;
+  called?: string[];
 }
 
 /** Target that ends a self-paced survey (internal/model/branching.go). */
@@ -670,6 +735,7 @@ export interface Results {
   best_worst?: BWResult[];
   pairwise?: PairResult[];
   confidence?: ConfidenceResult;
+  puzzle?: PuzzleResult;
 }
 
 export type FollowStatus = 'open' | 'in_progress' | 'answered' | 'wont_answer';
@@ -875,6 +941,15 @@ export interface Answer {
   /** Before/after: kept by the server from the "number" or "choices" sent in each phase. */
   before?: BeforeAfterValue;
   after?: BeforeAfterValue;
+  /** Crossword: typed answers by clue id (merged by the server). */
+  clues?: Record<string, string>;
+  /** Bingo: marked term ids and the claim (stored answers: an accepted bingo). */
+  marks?: string[];
+  bingo?: boolean;
+  /** Set by the server: solved clues, when the puzzle was completed (or the bingo accepted). */
+  solved?: string[];
+  done_at?: number;
+  start_at?: number;
 }
 
 export interface BestWorstPick {
@@ -936,6 +1011,8 @@ export interface Receipt {
   /** "durable": saved tells whether the answer is stored; "fast": accepted only. */
   durability?: Durability;
   saved?: boolean;
+  /** Puzzles: the stored answer as the server decided it. */
+  answer?: Answer;
 }
 
 export interface User {

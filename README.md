@@ -152,6 +152,7 @@ Also available:
 
 * **Questions:** multiple choice (bars, columns, donut, pie, dots), image choice, yes/no, Net Promoter Score, fill in the blanks, 100 points, number, slider with a hidden target, pin on an image with a heat map, categorise and forms.
 * **Workshop exercises:** prediction → reveal → reflection, before/after, best–worst choice, pairwise comparison and a confidence rating with any answer.
+* **Puzzles:** a crossword that fills in on the big screen as words are solved, and bingo (classic with called terms, or buzzword) with a shuffled card per player.
 * **Quiz kinds:** choice, true or false, type the answer, correct order, matching pairs, closest number, sort into groups and graded free text.
 * **Content slides** with text, pictures, video with captions, sound and data charts (columns, bars, line, pie, scatter, radar, funnel, gauge, waterfall, table and more).
 

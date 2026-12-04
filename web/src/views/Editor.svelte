@@ -29,6 +29,7 @@
   import SliderEditor from '../components/SliderEditor.svelte';
   import QuestionEditor from '../components/QuestionEditor.svelte';
   import ExerciseEditor from '../components/ExerciseEditor.svelte';
+  import PuzzleEditor from '../components/PuzzleEditor.svelte';
   import VideoEditor from '../components/VideoEditor.svelte';
   import SlideSoundEditor from '../components/SlideSoundEditor.svelte';
   import SoundSettingsEditor from '../components/SoundSettingsEditor.svelte';
@@ -866,6 +867,7 @@
                 </fieldset>
               {/if}
               {#key slide.id + ':' + restored}<ExerciseEditor {slide} {changed} lang={pres.settings.language} />{/key}
+              {#key slide.id + ':' + restored}<PuzzleEditor {slide} {changed} slides={pres.slides} />{/key}
 
               {#if slide.type === 'image_choice'}
                 {#key slide.id + ':' + restored}<ImageOptionsEditor {slide} {changed} />{/key}

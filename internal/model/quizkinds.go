@@ -252,7 +252,10 @@ func clearQuiz(s *Slide) {
 		}
 	}
 	if k != QuizTypeAnswer && k != QuizGraded {
-		s.Accepted, s.Fuzzy = nil, false
+		s.Accepted = nil
+		if s.Type != Crossword {
+			s.Fuzzy = false
+		}
 	}
 	if k != QuizOrder && k != QuizMatch && k != QuizPin {
 		s.PartialCredit = false
@@ -263,7 +266,7 @@ func clearQuiz(s *Slide) {
 	if s.Type == Quiz && k != QuizChoice && k != QuizTrueFalse {
 		s.Correct = nil
 	}
-	if k != QuizMatch && k != QuizCategorize {
+	if k != QuizMatch && k != QuizCategorize && s.Type != Crossword {
 		for i := range s.Options {
 			s.Options[i].Match = ""
 		}

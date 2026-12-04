@@ -62,6 +62,9 @@ type State struct {
 	// before/after ("after") slides by slide id; absent is the first
 	// phase.
 	Phases map[string]string `json:"phases,omitempty"`
+	// Puzzles holds the live state of puzzle slides by slide id (see
+	// puzzles.go).
+	Puzzles map[string]*PuzzleState `json:"puzzles,omitempty"`
 }
 
 func (st *State) normalize(slides int) {
@@ -88,6 +91,9 @@ func (st *State) normalize(slides int) {
 	}
 	if st.Phases == nil {
 		st.Phases = map[string]string{}
+	}
+	if st.Puzzles == nil {
+		st.Puzzles = map[string]*PuzzleState{}
 	}
 	if st.QuizSeed == "" {
 		st.QuizSeed = newRemoteKey()
@@ -569,6 +575,9 @@ func (s *Session) results(sl *model.Slide, audience bool) *Results {
 	d := s.data(sl.ID)
 	r := tally(sl, d, hiddenSet(s.state.HiddenWords[sl.ID]), reveal, audience)
 	s.exerciseResults(sl, d, r, reveal || (!audience && sl.Type == model.Quiz), audience)
+	if sl.Type.IsPuzzle() {
+		s.puzzleResults(sl, d, r)
+	}
 	s.moderateForm(r, audience)
 	s.moderateQuestion(r, audience)
 	s.groupWords(sl, r, audience)

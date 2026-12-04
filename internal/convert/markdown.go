@@ -151,6 +151,7 @@ func slideConfig(s model.Slide) string {
 	for _, k := range mdVisible {
 		delete(m, k)
 	}
+	delete(m, "crossword") // rebuilt from the clues
 	if dc, ok := m["data_chart"].(map[string]any); ok {
 		delete(dc, "labels")
 		delete(dc, "series") // written as the table
@@ -435,7 +436,8 @@ func splitRow(row string) []string {
 func usesOptions(t model.SlideType) bool {
 	switch t {
 	case model.MultipleChoice, model.Quiz, model.Ranking, model.Scale, model.Points, model.Matrix, model.ImageChoice,
-		model.YesNo, model.Categorize, model.Prediction, model.BeforeAfter, model.BestWorst, model.Pairwise:
+		model.YesNo, model.Categorize, model.Prediction, model.BeforeAfter, model.BestWorst, model.Pairwise,
+		model.Crossword, model.Bingo:
 		return true
 	}
 	return false

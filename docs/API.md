@@ -298,6 +298,7 @@ Which `answer` field to send depends on the slide type (see [Answer](#answer)). 
 
 * `remaining`: how many more word-cloud or open-text entries this participant may submit.
 * `pending: true`: text moderation is on, so the entry waits for approval before it appears.
+* `answer` (puzzle types only): the answer as the server stored it, so the phone can show it: a crossword's merged `clues` with the `solved` clue ids, a bingo's `marks` with `bingo: true` only when a claimed bingo was accepted (a refused claim is not an error: the receipt says `bingo` false), and the server's `start_at` / `done_at` times.
 * `version`: the session version once the answer is applied; the first realtime frame with a `version` at least this high includes it (used by `plenum-loadtest` to measure the vote round trip).
 * `next` (audience pace only): the slide the server sends this participant to after this answer, or `"@end"` when the survey is over.
 
@@ -933,6 +934,9 @@ Editors with the presentation open receive the change as a normal saved revision
 | `split_word` / `join_word` | `word` | Keep a spelling out of merging, or merge it again (at most 200 per slide; cleared by `reset`) |
 | `question_status` | `target` (question ID), `status` (`visible`/`hidden`/`pending`/`answered`) | Moderate a Q&A question |
 | `question_delete` | `target` | Delete a question and its votes |
+| `puzzle_reveal` | `status` (`on`/`off`) | Crossword: show the whole solution on the big screen and the phones (and results), or hide it again. Phones can no longer change answers while it is shown. `400 bad_action` on other slides |
+| `bingo_call` | `target?` (term id) | Classic bingo: call a term (`target`), or a random term not called yet without one. Calling an unknown or already called term, or calling in a buzzword bingo, is `400 bad_action` |
+| `bingo_uncall` | `target` (term id) | Classic bingo: take a call back (bingos already won stay won) |
 | `grade` | `slide?` (slide ID, default the current slide), `target` (answer key from `results.quiz.grading[].key`), `status` (`correct`/`partial`/`incorrect`), `points` (partial: 1 to the slide's points − 1), `comment?` (longer than 500 characters is cut) | Grade a graded free-text quiz answer: correct earns the slide's points, incorrect 0, partial `points`; no speed bonus. Can be changed later and used after moving on. Audited as `live.grade` (slide, answer key, status and points; never the comment); not available to phone remotes. Errors: `bad_action` (not a graded quiz slide), `not_found` (unknown answer key, or the slide was reset), `invalid` (status, points or comment). |
 
 Quiz timing:
@@ -1751,7 +1755,7 @@ Teams lock when the quiz starts: a quiz slide is open in a running session, or a
 | Field | Applies to | Rules |
 |---|---|---|
 | `id` | all | `[A-Za-z0-9_-]{1,32}`, generated if empty, unique |
-| `type` | all | `multiple_choice`, `image_choice`, `yes_no`, `word_cloud`, `open_text`, `fill_blanks`, `scale`, `nps`, `ranking`, `points`, `number`, `slider`, `matrix`, `categorize`, `pin`, `form`, `quadrant_notes`, `prediction`, `before_after`, `best_worst`, `pairwise`, `quiz`, `leaderboard`, `qa`, `content` |
+| `type` | all | `multiple_choice`, `image_choice`, `yes_no`, `word_cloud`, `open_text`, `fill_blanks`, `scale`, `nps`, `ranking`, `points`, `number`, `slider`, `matrix`, `categorize`, `pin`, `form`, `quadrant_notes`, `prediction`, `before_after`, `best_worst`, `pairwise`, `crossword`, `bingo`, `quiz`, `leaderboard`, `qa`, `content` |
 | `title` | all | required for interactive types, ≤ 300 characters |
 | `body` | all | ≤ 4000 characters, multi-line |
 | `image` | all | media ref |
@@ -1787,6 +1791,8 @@ Teams lock when the quiz starts: a quiz slide is open in a running session, or a
 | `format`, `scale_min`, `scale_max`, `min_label`, `max_label`, `options`, `correct` | before_after | `format` `scale` (as for scale, default 1–5), `confidence` (1–5 with confidence end labels) or `choice` (2–30 options, at most one `correct`) |
 | `options`, `set_size`, `rounds`, `min_label`, `max_label` | best_worst | 3–20 items; `set_size` 3–min(items, 8) (default: all items up to 6, else 4); `rounds` 1–15 (default ⌈2 × items / set_size⌉, 1 when every round shows all items); `max_label` / `min_label` name *best* and *worst* (defaults in the presentation's language). Items with an `image` need `alt` |
 | `options`, `rounds` | pairwise | 3–20 items; `rounds` 1–min(pairs, 40) (default min(pairs, 10)). Items with an `image` need `alt` |
+| `options`, `fuzzy`, `solve_share` | crossword | 2–30 clues: `label` is the clue (≤ 200 characters), `match` the answer: 2–20 letters in any alphabet (å, ä, ö, æ, ø, …); spaces, hyphens and apostrophes are allowed and left out of the grid, anything else → `400`. `fuzzy` also accepts answers with missing accents or a small typo. `solve_share` 0–100: a word appears on the big screen when that percentage of the players solved it (0, the default: the first correct answer). The server lays out the grid (`crossword`, read-only: `{width, height, entries:[{id, number, down, row, col, length, answer}]}`); the layout is deterministic, interlocks words where it can and places words that cannot cross any other apart, at most 60 × 60 squares |
+| `options`, `card_size`, `free_center`, `bingo_mode`, `bingo_win`, `pool_from` | bingo | `card_size` 3, 4 (default) or 5; `free_center` (odd sizes only); `bingo_mode` `classic` (default: the presenter calls terms) or `buzzword` (bingos accepted as claimed); `bingo_win` `line` (default: a row, column or diagonal) or `full`. Terms in `options` (labels ≤ 60 characters, unique ignoring case and accents, at most 75); without `pool_from` there must be enough for a card (`card_size²`, minus one with a free centre). `pool_from` names an earlier `word_cloud` or `open_text` slide: its most common visible answers become the terms (topped up with `options`) when the bingo slide is first shown, and stay frozen until a `reset` |
 | `confidence` | quiz (choice, `true_false`), multiple choice, image choice, yes/no | ask for an optional 1–4 confidence rating with the answer |
 | `options[].match_image`, `options[].match_alt` | quiz `match` | a picture as the right-hand side of a pair (`match_alt` ≤ 300 characters required with it); `match` may then be empty |
 | `max_pins` | pin | 1–10 (default 1); the pin image is `image` (optional: without one, participants pin on a blank grid) |
@@ -1806,6 +1812,8 @@ Prediction slides send `correct`, `correct_value`, `tolerance` and `explanation`
 `PublicSlide` omits `notes` and `hidden`, and includes `correct` only after a quiz is revealed and `correct_value` (and a slider's `tolerance`) only after a number or slider slide is revealed. It includes `video` only when `video.on_phones` is true. It adds `round`.
 
 Before a quiz is revealed, `PublicSlide` (and the big screen's slide) also leaves out `accepted`, `fuzzy`, `explanation`, `tolerance`, the `match` of every option and, for an order quiz, the correct order: the options come in a per-session shuffled order. A matching quiz instead lists its right-hand items in `right` (`[{id, label}]`, shuffled, with ids derived per session from a secret, so ids reveal nothing). After the reveal the slide is sent complete.
+
+Puzzle slides: a crossword's `PublicSlide` (and the big screen's slide) leaves out the answers (`match` of every option, `answer` of every grid entry, `fuzzy`) until `puzzle_reveal`; its `revealed` is then true. A bingo's `PublicSlide` carries the terms as played (a frozen answer pool as options with ids `pool-1`, `pool-2`, …) and `called`, the called term ids in order.
 
 `video`:
 
@@ -1885,7 +1893,13 @@ Unknown options, statements or fields are rejected, so deleting them requires re
 | `before_after` | `number` or `choices` | `{"number":4}` (a whole number on the scale) or `{"choices":["b"]}`. The server stores it as `before` or `after` according to the live phase and merges it with the other phase; `GET …/me` returns `{"before":{"number":2},"after":{"number":4}}` (`choice` instead of `number` for the choice format). Clients must not send `before`/`after` themselves (`400`) |
 | `best_worst` | `picks` | `{"picks":[{"best":"o2","worst":"o5"},…]}`: exactly `rounds` picks in schedule order; `best` ≠ `worst`, both from that round's set (see [Schedules](#bestworst-and-pairwise-schedules)) |
 | `pairwise` | `pairs` | `{"pairs":[{"a":"o4","b":"o2","winner":"o4"},…]}`: exactly the participant's scheduled pairs (`rounds`, or all pairs if fewer), each once; `winner` is `a` or `b` |
+| `crossword` | `clues` | `{"clues":{"o3":"Stockholm"}}`: clue id → typed answer (≤ 80 characters, at most one per clue); merged with the earlier answer (an empty string clears a clue). Matching ignores case, spaces and hyphens (and, with `fuzzy`, accents and small typos). The server sets `solved`, `start_at` and, once every clue is solved, `done_at`; after `puzzle_reveal` answers get `409 locked` |
+| `bingo` | `marks`, `bingo` | `{"marks":["o2","o7"],"bingo":true}`: the marked term ids, all on the participant's own card (else `400`), replacing the earlier marks; `bingo: true` claims a win, which the server checks (a line or the full card, in classic bingo with only called terms). Free squares count as marked. A win is kept once accepted |
 | any slide with `confidence` | `confidence` | added to the answer: `{"choices":["y"],"confidence":3}`, 1–4 (3 and 4 count as confident); omitted or 0 means not rated |
+
+#### Bingo cards
+
+Every participant's card is a shuffle of the terms (the slide's `options`, or the frozen answer pool sent in the public slide), computed the same way by the server (`model.BingoCard` in `internal/model/puzzles.go`) and the web app (`bingoCard` in `web/src/lib/puzzles.ts`): seed the generator below with `participant + "\0" + slide id + "\0bingo"`, shuffle the term ids with Fisher–Yates from the end (`j = next() mod (i + 1)`), take the first `card_size²` (minus one with a free centre) row by row, leave the centre square (index `⌊n²/2⌋`) free when `free_center` is set and fill missing squares with free squares.
 
 #### Best–worst and pairwise schedules
 
@@ -1950,6 +1964,7 @@ A test pins the result: with six items `o1`…`o6`, `set_size` 3, 4 rounds, slid
 * Before/after: `shift: {format, phase, before, after, paired, min_group, suppressed?, changed?, up?, same?, down?, mean_shift?, transitions?}`. `before`/`after` are `{count, counts, mean?, correct?}` (counts per scale value from `scale_min`, or per option). `paired` counts participants with both answers; with fewer than `min_group` the per-person fields are left out and `suppressed` is true. `transitions[i][j]` counts before value *i* → after value *j*; cells below `min_group` are `-1`.
 * Best–worst: `best_worst: [{id, label, image?, alt?, shown, best, worst, score}]`, `score = (best − worst) / shown` from −1 to 1, sorted by score.
 * Pairwise: `pairwise: [{id, label, image?, alt?, wins, comparisons, win_rate, strength}]`, sorted by `strength`: the Bradley–Terry strength (Hunter's MM algorithm over all comparisons, with one virtual win and loss per item against a strength-1 item) as a percentage of the sum over all items. `win_rate` is wins / comparisons in percent.
+* Puzzles: `puzzle: {players, need, revealed, completed, parts, finishers, crossword?, card_size?, free_center?, mode?, win?, called?}`. `parts` has one entry per clue or term: `{id, label, count, shown?, called?, value?}`: for a crossword `count` is how many solved the clue, `shown` whether it is on the big screen (`count` ≥ `need`, or after the reveal) and `value` its answer when shown; `crossword` is the grid with only the shown answers filled in. For a bingo `count` is how many marked the term and `called` whether it was called. `completed` counts finished crosswords or bingos, and `finishers` (`{name, at, ms}`) lists them in order with the time since the slide opened (presenter pace) or since the participant's first answer (self-paced).
 * Confidence (slides with `confidence`): `confidence: {rated, levels, options?, grid?}`: `levels` counts ratings 1–4, `options` the mean rating of those who chose each option, `grid` (`confident_right`, `confident_wrong`, `unsure_right`, `unsure_wrong`) on quizzes, sent with the correct answer (presenters always, the audience after the reveal).
 * Pin: the most recent 1000 pins and a 20 × 20 density grid over all pins.
 * Form: per field, `options` for choice, checkbox (`true`/`false`) and rating fields, `stats` for number and rating fields, `texts` (newest first, at most 50 per field and 300 per form) for text and date fields. E-mail fields only report `count` (`hidden: true`). With text moderation on, `moderated` is true: participants never receive free-text answers and the big screen hides them; presenters see them in the results page and export.

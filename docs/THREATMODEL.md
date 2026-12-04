@@ -316,6 +316,17 @@ The exercise types add these participant inputs, all on the existing authenticat
 
 Presenter-side, the `phase` control needs present rights (or a phone remote token) like `reveal`; note moderation is the audited `entry_status`. Images on positioning, best–worst and pairwise items and on matching pairs must carry alt text, which the server checks.
 
+### Puzzle inputs (v0.8)
+
+The puzzle types add these participant inputs, all on the existing authenticated `respond` route (participant token, per-participant rate limit, body limit, strict JSON decoding). Answers to puzzles replace the participant's earlier answer, so repeating them never adds rows to the results:
+
+| Input | Limits and checks |
+|---|---|
+| Crossword `clues` | known clue ids only, at most one value per clue, each ≤ 80 characters; checked on the server against answers the phone never receives before `puzzle_reveal`; refused (`409 locked`) after the reveal |
+| Bingo `marks`, `bingo` | at most `card_size²` unique ids, each on the participant's own card (recomputed on the server from the participant id); a claim is checked against the card, the win rule and, in classic bingo, the called terms; free squares are computed, never sent |
+
+Presenter-side, `puzzle_reveal`, `bingo_call` and `bingo_uncall` need present rights like `reveal`. Presenter limits: 2–30 crossword clues of 2–20 letters and a grid of at most 60 × 60 squares; 3 × 3 to 5 × 5 bingo cards, at most 75 terms of at most 60 characters.
+
 ### Sound and uploaded audio
 
 Audio adds a file type to the media upload path (B0, operators only), files served publicly by unguessable id, and sound played on participants' phones.
@@ -477,6 +488,11 @@ A question with an automatic countdown that closes answers runs one deadline per
 | AB104 | An attacker sends a link to `/login?next=//evil.example` (or `/\evil.example`, `/%2F%2Fevil.example`, `https://…`, `javascript:…`, encoded line breaks, a very long value), or changes the `next` in an SSO start, the IdP's callback or the state cookie, so that a user who signs in lands on a phishing page | `next` must be a same-origin path (single leading `/`, no scheme, host, backslash, `//` in the decoded path, control characters or encoded line breaks, at most 2048 characters, not `/login`), checked by the login page and again by the server for OIDC and SAML; for SSO it lives only in the HMAC-signed state cookie, so the IdP's response cannot change it and a changed cookie fails (`sso_state`); anything refused falls back to `/dashboard` (tested) |
 | AB105 | A participant in a pin quiz reads the correct areas from the slide data, or sends several pins, a pin outside the image or NaN to hit an area | `areas` are left out of the public slide until the reveal (tested); the server alone scores; answers must be exactly one finite point within 0–1, anything else is `400 invalid` |
 | AB106 | A presenter sends thousands of areas, huge or out-of-image ones, or a script in the alt text, to slow scoring or break the screen | At most 10 areas, each 0.01–1 of the image and wholly inside it, numbers checked as finite; the alt text is a single line of at most 300 characters and is rendered as text only |
+| AB1XX | A participant claims *Bingo!* without having one: marks terms not on their card, marks every square, or claims before the terms were called | Marks must be on the participant's own card, which the server derives from the participant id (a forged card is refused with `400`); the claim is checked on the server with the same rule as the phone (a line or the full card, free squares counted) and in classic bingo only called squares count; a refused claim is stored as no bingo. Buzzword bingo accepts claims by design (documented): the presenter sees the winners' nicknames and can reset the slide |
+| AB1XX | A script floods a bingo or crossword with answers (marking and unmarking, guessing clue after clue) to spam the results or brute-force the crossword | Every answer replaces the previous one, so results count each participant once; the per-participant rate limit and body limit of `respond` apply; at most `card_size²` marks and one ≤ 80-character value per clue; guessing a crossword word needs the right letters in the right count, and solving it only reveals it to that player |
+| AB1XX | A participant reads the crossword answers from the slide data, results or the receipt before the reveal | The public slide and the big screen's slide leave out the answer of every clue and grid entry and `fuzzy`; the results fill in only words already shown on the big screen; the receipt carries the participant's own answers and solved clue ids, never the solution (tested) |
+| AB1XX | A participant pushes offensive text onto the big screen through a bingo that takes its terms from a word cloud or open text slide | The pool takes only entries visible on the source slide (moderated, filtered and hidden words stay out), each ≤ 60 characters, at most 75; it is frozen when the bingo slide opens, so later answers cannot change the cards; a `reset` of the bingo slide takes the pool again |
+| AB1XX | A presenter (or an imported file) sends a crossword or bingo that is too large or degenerate to slow the server or break the screen | At most 30 clues of 2–20 letters, a 60 × 60 grid, at most 75 bingo terms of at most 60 characters; the layout is a bounded greedy search (tested with 30 words); anything else is `400` |
 
 ## Review cadence
 

@@ -1,0 +1,62 @@
+package convert
+
+// CSV import of the puzzle types (see docs/USAGE.md, "Importing
+// questions"): a crossword's options are "clue = answer", a bingo's are
+// its terms.
+
+import (
+	"strings"
+
+	"github.com/rom/plenum/internal/model"
+	"github.com/rom/plenum/internal/textutil"
+)
+
+// puzzleAliases maps CSV type names of the puzzle types.
+var puzzleAliases = map[string]model.SlideType{
+	"crossword": model.Crossword, "crossword_puzzle": model.Crossword, "korsord": model.Crossword, "kryssord": model.Crossword,
+	"krydsord": model.Crossword, "ristikko": model.Crossword,
+	"bingo": model.Bingo, "buzzword_bingo": model.Bingo, "bullshit_bingo": model.Bingo,
+}
+
+// csvPuzzle fills the settings of a puzzle type from a CSV row. It reports
+// false (after recording an error) when the row is unusable.
+func csvPuzzle(s *model.Slide, opts []string, get func(string) string, issue func(col, format string, a ...any)) bool {
+	switch s.Type {
+	case model.Crossword:
+		for i, o := range opts {
+			l, r, ok := splitPair(o)
+			if !ok || r == "" {
+				issue("options", "write each clue as \"clue = answer\" (%q)", textutil.Line(o, 40))
+				return false
+			}
+			s.Options[i].Label, s.Options[i].Match = l, r
+		}
+		s.Fuzzy = parseBool(get("fuzzy"))
+	case model.Bingo:
+		if v := get("card_size"); v != "" {
+			// "4", "4x4" and "4×4" all mean four squares per side.
+			side, _, _ := strings.Cut(strings.NewReplacer("×", "x", "X", "x").Replace(v), "x")
+			n, ok := parseInt(side)
+			if !ok {
+				issue("card_size", "give 3, 4 or 5")
+				return false
+			}
+			s.CardSize = n
+		}
+		s.FreeCenter = parseBool(get("free_center"))
+		s.BingoMode = strings.ToLower(strings.TrimSpace(get("bingo_mode")))
+		if strings.Contains(strings.ToLower(get("type")), "buzz") || strings.Contains(strings.ToLower(get("type")), "bullshit") {
+			s.BingoMode = model.BingoBuzzword
+		}
+		s.BingoWin = strings.ToLower(strings.TrimSpace(get("bingo_win")))
+	}
+	if v := get("solve_share"); v != "" {
+		n, ok := parseInt(strings.TrimSuffix(strings.TrimSpace(v), "%"))
+		if !ok {
+			issue("solve_share", "%q is not a whole number", textutil.Line(v, 40))
+			return false
+		}
+		s.SolveShare = n
+	}
+	return true
+}

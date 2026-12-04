@@ -4,6 +4,7 @@
   import { api, ApiError } from '../lib/api';
   import { backoffDelay } from '../lib/backoff';
   import { normalizeCode, formatCode } from '../lib/code';
+  import { isPuzzle } from '../lib/puzzles';
   import { brandingVars, styleString } from '../lib/color';
   import { LiveStream, realtimeOptions, type ConnState } from '../lib/sse';
   import { openQueueStore, Outbox, type QueuedAction } from '../lib/outbox';
@@ -300,7 +301,8 @@
       mine.entries = { ...mine.entries, [m.slideId]: m.max - rc.remaining };
       pending = { ...pending, [m.slideId]: !!rc.pending };
     } else {
-      mine.answers = { ...mine.answers, [m.slideId]: (a.body as { answer: Answer }).answer };
+      // Puzzles: the server decides (merged clues, solved words, an accepted bingo).
+      mine.answers = { ...mine.answers, [m.slideId]: rc?.answer ?? (a.body as { answer: Answer }).answer };
     }
   }
 
@@ -587,6 +589,7 @@
   let phaseSent = $state<Record<string, number>>({});
   /** Whether the participant is done with the slide in its current phase. */
   function doneNow(s: Slide): boolean {
+    if (isPuzzle(s.type)) return false; // the puzzle stays open while it is played
     if (s.type === 'prediction' && s.phase === 'reflect') return remainingFor(s) < (s.max_entries ?? 1);
     if (s.type === 'before_after') {
       const ph = phaseOf(s);

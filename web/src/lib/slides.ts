@@ -3,10 +3,12 @@ import type { FieldKind, FormField, Option, QuizKind, Slide, SlideType } from '.
 import { chartProblems } from './datachart';
 import { mediaProblems } from './media';
 import { soundProblems } from './sound';
+import { bingoCells, MAX_BINGO_TERMS, MAX_CROSSWORD_LETTERS, MAX_CROSSWORD_WORDS, MIN_CROSSWORD_WORDS, puzzleLetters } from './puzzles';
 
 export const slideTypes: SlideType[] = [
   'multiple_choice', 'image_choice', 'yes_no', 'word_cloud', 'open_text', 'fill_blanks', 'scale', 'nps', 'ranking', 'points', 'number', 'slider', 'matrix',
-  'categorize', 'pin', 'form', 'quadrant_notes', 'prediction', 'before_after', 'best_worst', 'pairwise', 'quiz', 'leaderboard', 'qa', 'content',
+  'categorize', 'pin', 'form', 'quadrant_notes', 'prediction', 'before_after', 'best_worst', 'pairwise', 'crossword', 'bingo', 'quiz', 'leaderboard',
+  'qa', 'content',
 ];
 
 /** Limits of the exercise types (internal/model/exercises.go). */
@@ -43,6 +45,8 @@ export const typeIcon: Record<SlideType, string> = {
   before_after: 'shift',
   best_worst: 'updown',
   pairwise: 'versus',
+  crossword: 'crossword',
+  bingo: 'bingo',
   quiz: 'trophy',
   leaderboard: 'podium',
   qa: 'question',
@@ -54,7 +58,7 @@ export function isInteractive(t: SlideType | undefined): boolean {
     t === 'multiple_choice' || t === 'word_cloud' || t === 'open_text' || t === 'scale' || t === 'ranking' || t === 'quiz' ||
     t === 'points' || t === 'number' || t === 'matrix' || t === 'pin' || t === 'form' || t === 'image_choice' || t === 'slider' ||
     t === 'yes_no' || t === 'nps' || t === 'fill_blanks' || t === 'categorize' || t === 'quadrant_notes' || t === 'prediction' ||
-    t === 'before_after' || t === 'best_worst' || t === 'pairwise'
+    t === 'before_after' || t === 'best_worst' || t === 'pairwise' || t === 'crossword' || t === 'bingo'
   );
 }
 
@@ -276,6 +280,16 @@ export function newSlide(type: SlideType, t: (k: string) => string): Slide {
         ...base, title: t('editor.default.bestWorst'), options: opt(5).map((o, i) => ({ ...o, label: `${t('editor.item')} ${i + 1}` })), set_size: 3, rounds: 4,
         max_label: t('bestWorst.most'), min_label: t('bestWorst.least'),
       };
+    case 'crossword':
+      return {
+        ...base, title: t('editor.default.crossword'),
+        options: [1, 2, 3].map((n) => ({ id: localID('o'), label: t(`editor.default.clue${n}`), match: t(`editor.default.answer${n}`) })),
+      };
+    case 'bingo':
+      return {
+        ...base, title: t('editor.default.bingo'), card_size: 3, bingo_mode: 'classic', bingo_win: 'line',
+        options: Array.from({ length: 9 }, (_, i) => ({ id: localID('o'), label: `${t('bingo.term')} ${i + 1}` })),
+      };
     case 'pairwise':
       return { ...base, title: t('editor.default.pairwise'), options: opt(4).map((o, i) => ({ ...o, label: `${t('editor.item')} ${i + 1}` })), rounds: 6 };
     case 'form':
@@ -331,6 +345,7 @@ export function slideProblems(s: Slide): string[] {
     if (opts.some((o) => o.image && !o.label.trim() && !(o.alt ?? '').trim()) && (s.type === 'matrix' || s.type === 'best_worst' || s.type === 'pairwise')) p.push('editor.problem.optionAlt');
   }
   p.push(...exerciseProblems(s));
+  p.push(...puzzleProblems(s));
   if (s.type === 'content' && s.data_chart) p.push(...chartProblems(s.data_chart));
   const kind = s.type === 'quiz' ? (s.quiz_kind ?? '') : undefined;
   if ((kind === '' || kind === 'true_false') && !(s.correct && s.correct.some((c) => opts.some((o) => o.id === c)))) p.push('editor.problem.correct');
@@ -369,6 +384,30 @@ export function slideProblems(s: Slide): string[] {
     if (fields.some((f) => !f.label.trim())) p.push('editor.problem.fieldLabel');
     if (fields.some((f) => (f.kind === 'single_choice' || f.kind === 'multi_choice') && ((f.options ?? []).length < 2 || f.options!.some((o) => !o.label.trim()))))
       p.push('editor.problem.fieldOptions');
+  }
+  return p;
+}
+
+/** Problems of the puzzle types (the server's rules in internal/model/puzzles.go). */
+export function puzzleProblems(s: Slide): string[] {
+  const p: string[] = [];
+  const opts = s.options ?? [];
+  const share = s.solve_share ?? 0;
+  if (share < 0 || share > 100) p.push('editor.problem.solveShare');
+  if (s.type === 'crossword') {
+    if (opts.length < MIN_CROSSWORD_WORDS || opts.length > MAX_CROSSWORD_WORDS) p.push('editor.problem.clues');
+    if (opts.some((o) => !o.label.trim())) p.push('editor.problem.clueText');
+    if (opts.some((o) => {
+      const w = puzzleLetters(o.match ?? '');
+      return w === null || [...w].length < 2 || [...w].length > MAX_CROSSWORD_LETTERS;
+    })) p.push('editor.problem.clueAnswer');
+  }
+  if (s.type === 'bingo') {
+    if (!s.pool_from && opts.length < bingoCells(s)) p.push('editor.problem.bingoTerms');
+    if (opts.length > MAX_BINGO_TERMS) p.push('editor.problem.tooManyTerms');
+    if (opts.some((o) => !o.label.trim())) p.push('editor.problem.emptyOption');
+    const keys = opts.map((o) => o.label.trim().toLowerCase()).filter((k) => k);
+    if (new Set(keys).size !== keys.length) p.push('editor.problem.duplicateTerms');
   }
   return p;
 }

@@ -104,6 +104,9 @@ type Results struct {
 	BestWorst  []BWResult        `json:"best_worst,omitempty"`
 	Pairwise   []PairResult      `json:"pairwise,omitempty"`
 	Confidence *ConfidenceResult `json:"confidence,omitempty"`
+
+	// Puzzle types (see puzzles.go): the shared board.
+	Puzzle *PuzzleResult `json:"puzzle,omitempty"`
 }
 
 // MaxWords bounds the number of distinct words sent to clients.

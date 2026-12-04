@@ -432,5 +432,8 @@ func (s *Session) revealedState(sl *model.Slide) bool {
 	if sl.Type == model.Prediction {
 		return s.phase(sl) == model.PhaseReflect
 	}
+	if sl.Type.IsPuzzle() {
+		return s.puzzleRevealed(sl)
+	}
 	return s.revealedFor(sl)
 }

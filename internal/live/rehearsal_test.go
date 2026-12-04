@@ -29,6 +29,12 @@ func allTypesDeck() *model.Presentation {
 		Options: []model.Option{opt("a", "A"), opt("b", "B"), opt("c", "C")}},
 		model.Slide{ID: "d_img", Type: model.ImageChoice, Title: "Img", Options: []model.Option{{ID: "i1", Label: "One", Image: "/media/aaaaaaaaaaaaaaaa", Alt: "one"}, {ID: "i2", Label: "Two", Image: "/media/bbbbbbbbbbbbbbbb", Alt: "two"}}},
 		model.Slide{ID: "d_sl", Type: model.Slider, Title: "Slider", MinValue: 0, MaxValue: 10, Step: 0.5})
+	for _, sl := range puzzleDeck().Slides {
+		if sl.Type.IsPuzzle() && sl.PoolFrom == "" {
+			sl.ID = "e_" + sl.ID
+			p.Slides = append(p.Slides, sl)
+		}
+	}
 	if err := model.Normalize(p); err != nil {
 		panic(err)
 	}
