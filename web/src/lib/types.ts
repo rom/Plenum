@@ -949,6 +949,8 @@ export interface User {
   disabled: boolean;
   created_at: number;
   last_login: number;
+  /** Appearance of the application chosen by the user ("" or absent: the organisation default). */
+  ui_theme?: string;
   /** Home unit (administration lists only). */
   unit_id?: string;
   admin_units?: string[];
@@ -970,6 +972,8 @@ export interface Info {
   accent_color: string;
   default_theme: string;
   default_font: string;
+  /** Organisation default appearance of the application ("system" or a theme name). */
+  app_theme?: string;
   background_image: string;
   support_url: string;
   privacy_url: string;

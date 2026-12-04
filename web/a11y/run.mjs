@@ -1683,6 +1683,22 @@ async function main() {
       await page.goto(srv.url + '/account');
       await page.waitForSelector('main');
       await check(page, 'account');
+      // Appearance of the app: a light, a dark and the high-contrast theme
+      // on the account page (with its theme previews) and the dashboard, then
+      // back to "match system" for the rest of the run.
+      for (const look of ['autumn', 'ocean', 'contrast']) {
+        await page.locator(`#appearance input[value=${look}]`).check();
+        await page.waitForFunction((v) => document.documentElement.dataset.theme === v, look);
+        await check(page, `account: appearance ${look}`, { settle: 400 });
+        await page.goto(srv.url + '/dashboard');
+        await page.waitForSelector('main');
+        await check(page, `dashboard: appearance ${look}`, { settle: 600 });
+        await page.goto(srv.url + '/account');
+        await page.waitForSelector('#appearance');
+      }
+      await api(op, srv.url, 'PUT', '/api/v1/auth/appearance', { theme: '' });
+      await page.goto(srv.url + '/account');
+      await page.waitForSelector('#appearance');
       await page.goto(srv.url + '/admin');
       await page.waitForSelector('main');
       await check(page, 'admin', { settle: 800 });
