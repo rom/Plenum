@@ -713,7 +713,8 @@ export interface ParticipantFrame {
   slide_index: number;
   slide_count: number;
   slide?: Slide;
-  slides?: Slide[];
+  /** Self-paced: revision of the questions; each phone fetches its own window (see lib/readahead.ts). */
+  deck?: string;
   locked: boolean;
   results_visible: boolean;
   results?: Results;

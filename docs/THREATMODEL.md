@@ -350,8 +350,20 @@ A question with an automatic countdown that closes answers runs one deadline per
 | Tampering | Restarting the clock by opening the question again, from another tab or after a reload | The first opening in a slide's round fixes the start; later calls return the same deadline (tested); only the presenter's `reset` starts a new round |
 | Spoofing | Opening or answering as another participant to burn their time | Countdowns are keyed by the participant id behind the participant token, like answers |
 | Denial of service | Flooding `/countdown` to grow server memory | Shares the per-participant answer rate limit; at most one start per participant and timed slide, bounded by `live.max_participants` and the deck size; kept in memory only |
-| Information disclosure | Reading questions before starting the clock | Self-paced phones receive every question at once (as before), so a participant can read ahead and open a question later; the countdown limits the time between opening (or the first answer) and answering, not reading. Use presenter pace when that matters |
+| Information disclosure | Reading questions before starting the clock | Self-paced phones receive only the questions they have reached plus a read-ahead of two along each branch (see *Self-paced read-ahead* below), so a participant can read one or two questions ahead and open them later; the countdown limits the time between opening (or the first answer) and answering, not reading. Use presenter pace when that matters |
 | Repudiation | "My answer was on time" | The phone shows *Not sent: time ran out* for an answer refused as late, and an answer accepted in time stays confirmed on resends (idempotency keys) |
+
+### Self-paced read-ahead
+
+In a self-paced survey the participant frame is broadcast to everyone (and relayed between nodes), so it carries no questions, only their revision. Each phone fetches its own window with `POST /api/v1/live/{code}/ahead` (B0/B1, participant token): the questions it has reached, the one it is on, and two more along every branch from there.
+
+| STRIDE | Threat | Mitigation |
+|---|---|---|
+| Information disclosure | Reading the whole survey, or the branches one is not on, from the snapshot JSON or the network traffic before reaching them | Frames carry no questions; a window grows only from a question the participant was given or has answered, by two steps per request, which is no more than tapping *Next* (self-paced surveys let people skip). Branches the participant's answers do not lead to stay on the server beyond that read-ahead. Ids of the questions (`order`) are sent, their content is not |
+| Information disclosure | Reading correct answers early (predictions, before/after, revealed numbers) | The window uses the same projection as presenter pace (`publicSlide`): correct options and values, accepted answers, explanations and tolerances are stripped until revealed; quizzes are never self-paced (tested) |
+| Tampering | Asking for a window at a question far ahead, or with extra fields such as a larger read-ahead | `at` outside the participant's grants moves the window by one read-ahead only; the body accepts only `at` (unknown fields are `400`); the read-ahead size is fixed on the server |
+| Denial of service | Flooding `/ahead` | Shares the per-participant answer rate limit; the grant set is bounded by the deck size, kept in memory only and rebuilt from answers after a restart |
+| Spoofing | Reading another participant's window | Windows are keyed by the participant id behind the participant token |
 
 ### Server settings in the admin interface (v0.8)
 
@@ -458,7 +470,7 @@ A question with an automatic countdown that closes answers runs one deadline per
 | AB88 | A compromised operator account with `system.overview` uses the set-up tests to probe the network | The tests have fixed targets (own `public_url`, Google's token endpoint), a 5 s timeout and are audited as `integrations.check_test` |
 | AB89 | A script uses the public status probe to sweep join codes or to watch when sessions start | Code lookups count against the per-IP join limit and the wrong-code budget (AB5), returning `429` once spent; without a code the probe returns only configuration flags |
 | AB90 | A participant in a timed self-paced survey changes the phone's clock, or sends a forged start time, to answer after the countdown | The deadline is measured on the server from the first opening or answer; requests with extra fields are refused (`400`); late answers get `409 time_up` (3 s grace for latency) |
-| AB91 | A participant skips the opening call and answers whenever they like, or reopens the question to restart the clock | Without an opening the first answer starts the clock, so the time to change an answer is still bounded; reopening returns the same deadline. Reading ahead is possible in self-paced mode (documented residual risk above) |
+| AB91 | A participant skips the opening call and answers whenever they like, or reopens the question to restart the clock | Without an opening the first answer starts the clock, so the time to change an answer is still bounded; reopening returns the same deadline. Reading one or two questions ahead is possible in self-paced mode (documented residual risk above) |
 | AB92 | A participant queues answers offline and replays them after the deadline, or resends an old answer with a new idempotency key | Only a resend of an answer accepted in time (same key) is confirmed; anything new that arrives after the server's deadline is refused as `time_up`, whatever the phone says about when it was written |
 | AB93 | A unit administrator, or a presenter given `catalogue.review`, opens Admin → Settings or calls the settings API | `system.settings` is admin-only and cannot be granted; the tab is not shown and every endpoint answers `403` (tested for presenters, analysts and unit admins) |
 | AB94 | A page on another site makes a signed-in administrator's browser save settings | CSRF token and same-origin check on every write (tested); the session cookie is `SameSite=Strict` |
@@ -468,6 +480,7 @@ A question with an automatic countdown that closes answers runs one deadline per
 | AB98 | A script repeats settings changes to flood the audit log or keep nodes rebuilding their components | Changes are rate limited per administrator (`429`), limited to 500 keys each, and components are only rebuilt when their own settings change |
 | AB99 | Two administrators edit at the same time and one silently undoes the other's security change | Every change names the version it was based on; a stale one is refused (`409 stale`) and the editor offers to reload |
 | AB100 | A stored set that one node's file makes invalid (or that this node cannot decrypt) takes the cluster down | Nodes apply a new version only if it validates with their own file; otherwise they keep running and log once. Undecryptable secrets fall back to the file value with an error in the log |
+| AB101 | A participant in a self-paced survey (or someone watching the network) reads the snapshot JSON to see every later question, or the branches meant for other answers, before reaching them | The broadcast frame carries no questions, only a revision; each phone gets the questions it has reached plus two more along each of its branches (`POST …/ahead`), grown only from a question it was given or answered, never with answers before the reveal (tested in `live/ahead_test.go` and `server/ahead_test.go`) |
 
 ## Review cadence
 

@@ -230,17 +230,20 @@ type QuizView struct {
 
 // ParticipantFrame is broadcast to all participants.
 type ParticipantFrame struct {
-	Type           string         `json:"type"`
-	Version        uint64         `json:"version"`
-	ServerTime     int64          `json:"server_time"`
-	Title          string         `json:"title"`
-	Code           string         `json:"code"`
-	Settings       PublicSettings `json:"settings"`
-	Active         bool           `json:"active"`
-	SlideIndex     int            `json:"slide_index"`
-	SlideCount     int            `json:"slide_count"`
-	Slide          *PublicSlide   `json:"slide,omitempty"`
-	Slides         []PublicSlide  `json:"slides,omitempty"`
+	Type       string         `json:"type"`
+	Version    uint64         `json:"version"`
+	ServerTime int64          `json:"server_time"`
+	Title      string         `json:"title"`
+	Code       string         `json:"code"`
+	Settings   PublicSettings `json:"settings"`
+	Active     bool           `json:"active"`
+	SlideIndex int            `json:"slide_index"`
+	SlideCount int            `json:"slide_count"`
+	Slide      *PublicSlide   `json:"slide,omitempty"`
+	// Deck is the revision of the self-paced questions (audience pace);
+	// phones fetch their own read-ahead window when it changes (see
+	// ahead.go). The questions themselves are never broadcast.
+	Deck           string         `json:"deck,omitempty"`
 	Locked         bool           `json:"locked"`
 	ResultsVisible bool           `json:"results_visible"`
 	Results        *Results       `json:"results,omitempty"`
@@ -361,15 +364,9 @@ func (s *Session) participantFrame() *ParticipantFrame {
 		return f
 	}
 	if set.Pace == "audience" {
-		for i := range s.pres.Slides {
-			sl := &s.pres.Slides[i]
-			if sl.Type.Interactive() && sl.Type != model.Quiz && !sl.Hidden {
-				ps := publicSlide(sl, s.state.Rounds[sl.ID], s.revealedState(sl), s.state.QuizSeed)
-				ps.Branching = sl.Branching
-				ps.Phase = s.phase(sl)
-				f.Slides = append(f.Slides, ps)
-			}
-		}
+		// Frames go to everyone: no questions here, only their revision.
+		// Each phone fetches its own window (Session.Ahead, ahead.go).
+		f.Deck = s.deckRev()
 	} else if cur := s.current(); cur != nil {
 		revealed := s.revealedState(cur)
 		ps := publicSlide(cur, s.state.Rounds[cur.ID], revealed, s.state.QuizSeed)

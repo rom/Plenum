@@ -12,8 +12,7 @@
   import { loadFrame, saveFrame } from '../lib/framecache';
   import { isInteractive } from '../lib/slides';
   import { phaseOf } from '../lib/exercises';
-  import { END_SURVEY, surveyPath } from '../lib/branching';
-  import { canShuffleQuestions, questionOrder } from '../lib/catalogue';
+  import { aheadPath, loadAhead, mergeAhead, nextOnPath, pathTotal, saveAhead, type AheadView } from '../lib/readahead';
   import { teamById } from '../lib/teams';
   import { nextBoundary, qaCanAsk, qaStatus } from '../lib/qa';
   import { signInURL, ssoResult } from '../lib/org';
@@ -56,6 +55,9 @@
   let phase = $state<Phase>(code ? 'joining' : 'invalid');
   let token = '';
   let frame = $state<ParticipantFrame | null>(null);
+  // Self-paced: the phone's own window onto the questions (read-ahead, see
+  // lib/readahead.ts). Frames carry no questions, only their revision.
+  let ahead = $state<AheadView | null>(null);
   // The phone is the audience's: everything on it is in the presentation's
   // language (the whole interface follows it once joined, see join()).
   provideAudience(() => frame?.settings.language);
@@ -170,6 +172,7 @@
       // Network trouble or rate limiting: keep trying with jittered backoff.
       // Meanwhile show the last known question so answers can be queued.
       if (!frame) frame = loadFrame<ParticipantFrame>(frameKV, code);
+      if (!ahead) ahead = loadAhead(frameKV, code);
       phase = 'joining';
       retrying = true;
       setTimeout(join, (e as ApiError & { retryAfter?: number }).retryAfter ?? backoffDelay(joinAttempt++));
@@ -472,6 +475,7 @@
     document.removeEventListener('visibilitychange', onVisible);
     stream?.stop();
     clearTimeout(mineTimer);
+    clearTimeout(aheadTimer);
     window.removeEventListener('online', onOnline);
     window.removeEventListener('offline', onOffline);
     overrideLang(null);
@@ -538,23 +542,70 @@
   };
   const sendingNow = $derived(online && conn === 'open');
   const queuedAnswers = $derived(queued.filter((a) => a.kind === 'respond' && !a.accepted).length);
-  const allAudience = $derived(frame?.slides ?? []);
-  /** The participant's way through a self-paced survey (skip logic), from their own answers. */
-  const audiencePath = $derived.by(() => {
-    const path = surveyPath(allAudience, (id) => {
+  const allAudience = $derived(ahead?.slides ?? []);
+  /** The participant's way through a self-paced survey (skip logic, their own order), from their own answers, as far as the phone has the questions. */
+  const known = $derived(
+    aheadPath(ahead, (id) => {
       const s = allAudience.find((x) => x.id === id);
       return s ? previousAnswer(s) : undefined;
-    });
-    // Shuffled questions: each participant has their own order (never
-    // with skip logic, which depends on the order).
-    return settings?.shuffle_questions && canShuffleQuestions(allAudience) ? questionOrder(path, allAudience, store.get('pid:' + code) ?? '') : path;
-  });
+    }),
+  );
+  const audiencePath = $derived(known.path);
   const audienceSlides = $derived(audiencePath.map((id) => allAudience.find((s) => s.id === id)!).filter(Boolean));
-  const curAudience = $derived(audienceSlides[Math.min(audienceIndex, Math.max(0, audienceSlides.length - 1))]);
+  /** Questions on the path in all (estimated with skip logic or before the rest has arrived). */
+  const audienceTotal = $derived(pathTotal(known, ahead?.path ?? []));
+  /** Past the questions the phone has: the next one arrives from the server. */
+  const atEdge = $derived(!!known.stop && audienceIndex >= audienceSlides.length);
+  const curAudience = $derived(atEdge ? undefined : audienceSlides[Math.min(audienceIndex, Math.max(0, audienceSlides.length - 1))]);
   function localNext(slideId: string): string {
-    const i = audiencePath.indexOf(slideId);
-    return i >= 0 && i + 1 < audiencePath.length ? audiencePath[i + 1] : END_SURVEY;
+    return nextOnPath(known, slideId);
   }
+  let aheadBusy = false;
+  let aheadAgain: string | null = null;
+  async function fetchAhead(at: string) {
+    if (!token || destroyed || settings?.pace !== 'audience' || !frame?.active) return;
+    if (aheadBusy) {
+      aheadAgain = at;
+      return;
+    }
+    aheadBusy = true;
+    try {
+      const v = await api.post<AheadView>(`/api/v1/live/${encodeURIComponent(code)}/ahead`, { at }, headers());
+      ahead = mergeAhead(ahead, v);
+      saveAhead(frameKV, code, ahead);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) rejoin();
+      // Otherwise (offline, rate limited, the session closed) the phone
+      // keeps its window and asks again on the next move or reconnect.
+    } finally {
+      aheadBusy = false;
+    }
+    if (aheadAgain !== null) {
+      const next = aheadAgain;
+      aheadAgain = null;
+      void fetchAhead(next);
+    }
+  }
+  // Ask for the window when the questions change (spread over 2 s, so an
+  // edit does not make every phone ask at once), on every move and when the
+  // connection is back; at the edge, again once more questions arrived.
+  // Only primitive values are tracked: frames arrive many times a second.
+  const deckNow = $derived(frame?.deck ?? '');
+  /** The server can be asked (stream open, or polling while it cannot be). */
+  const reachable = $derived(online && (conn === 'open' || conn === 'polling'));
+  const selfPacedLive = $derived(phase === 'ready' && settings?.pace === 'audience' && !!frame?.active);
+  const curId = $derived(curAudience?.id ?? '');
+  const edgeKey = $derived(atEdge ? (audiencePath.at(-1) ?? '') + ':' + allAudience.length : '');
+  let aheadTimer: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => {
+    if (!selfPacedLive || !reachable) return;
+    const stale = deckNow !== untrack(() => ahead?.deck);
+    const at = edgeKey ? edgeKey.slice(0, edgeKey.lastIndexOf(':')) : curId;
+    const first = !untrack(() => ahead);
+    clearTimeout(aheadTimer);
+    aheadTimer = setTimeout(() => void fetchAhead(at), first ? 0 : stale ? Math.random() * 2000 : 200);
+    return () => clearTimeout(aheadTimer);
+  });
   const teamSet = $derived(settings?.teams);
   const myTeam = $derived(teamById(teamSet, mine.team));
   const askTeam = $derived(!!teamSet?.enabled && teamSet.assign !== 'auto' && !frame?.teams_locked && (teamOpen || (!mine.team && !teamLater)) && !showNick && phase === 'ready');
@@ -563,12 +614,12 @@
   // position in presenter pace; in a self-paced survey the participant's own
   // path and answers, an estimate when skip logic can still change the path.
   const progSet = $derived(progressSettings(settings?.progress));
-  const hasSkipLogic = $derived(allAudience.some((s) => !!s.branching && (!!s.branching.rules?.length || !!s.branching.otherwise)));
+  const hasSkipLogic = $derived(!!ahead?.branching);
   const meter = $derived.by(() => {
     if (!progSet || !frame?.active || phase !== 'ready' || tab === 'qa') return null;
     if (settings?.pace === 'audience') {
       if (hiddenNow(progSet, curAudience?.type, null, curTimer)) return null;
-      return selfPaced(audienceIndex, audienceSlides.length, doneCount, hasSkipLogic);
+      return selfPaced(audienceIndex, audienceTotal, doneCount, hasSkipLogic);
     }
     if (hiddenNow(progSet, slide?.type, frame.quiz, frame.timer)) return null;
     return fromView(frame.progress, progSet.count);
@@ -884,12 +935,19 @@
     {:else if settings?.pace === 'audience'}
       <section class="audience">
         <p class="muted">{ta('part.audienceIntro')}</p>
-        {#if audienceSlides.length === 0 || doneCount === audienceSlides.length && audienceIndex >= audienceSlides.length}
+        {#if !ahead || (atEdge && audienceSlides.length === 0)}
+          <div class="state" role="status" data-ahead="loading"><p class="waiting"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>{reachable ? ta('part.loadingNext') : ta('part.nextOffline')}</p></div>
+        {:else if !known.stop && (audienceSlides.length === 0 || doneCount === audienceSlides.length && audienceIndex >= audienceSlides.length)}
           <div class="state"><div class="tick" aria-hidden="true"><Icon name="check" size={46} /></div><h1>{ta('part.allDone')}</h1></div>
+        {:else if atEdge}
+          <div class="state" role="status" data-ahead="edge"><p class="waiting"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>{reachable ? ta('part.loadingNext') : ta('part.nextOffline')}</p></div>
+          <div class="row nav">
+            <button class="btn big" type="button" onclick={() => (audienceIndex = audienceSlides.length - 1)}><Icon name="chevron-left" />{ta('part.previous')}</button>
+          </div>
         {:else if curAudience}
           {#if !progSet}
-            <div class="progress" aria-hidden="true"><span style:width="{(doneCount / audienceSlides.length) * 100}%"></span></div>
-            <p class="qof">{ta('part.questionOf', { n: audienceIndex + 1, total: audienceSlides.length })}</p>
+            <div class="progress" aria-hidden="true"><span style:width="{(doneCount / audienceTotal) * 100}%"></span></div>
+            <p class="qof">{ta('part.questionOf', { n: audienceIndex + 1, total: audienceTotal })}</p>
           {/if}
           {#key curAudience.id}
             <div class="qhead" in:fly={{ x: 30, duration: 300 }}>
@@ -903,7 +961,7 @@
           <div class="row nav">
             <button class="btn big" type="button" disabled={audienceIndex === 0} onclick={() => (audienceIndex = Math.max(0, audienceIndex - 1))}><Icon name="chevron-left" />{ta('part.previous')}</button>
             <span class="spacer"></span>
-            <button class="btn big primary" type="button" onclick={() => (audienceIndex = audienceIndex + 1)}>{audienceIndex + 1 >= audienceSlides.length ? ta('part.thanks') : ta('part.next')}<Icon name="chevron-right" /></button>
+            <button class="btn big primary" type="button" onclick={() => (audienceIndex = audienceIndex + 1)}>{audienceIndex + 1 >= audienceSlides.length && !known.stop ? ta('part.thanks') : ta('part.next')}<Icon name="chevron-right" /></button>
           </div>
         {/if}
         {#if message}<p class="msg" role="alert">{message}</p>{/if}

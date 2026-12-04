@@ -128,8 +128,13 @@ func TestRespond_NumberAudiencePaceSecurity(t *testing.T) {
 	p.Settings.Pace = "audience"
 	_, s, _, _ := started(t, p)
 	b, _ := json.Marshal(s.ParticipantSnapshot())
-	if strings.Contains(string(b), "correct_value") || strings.Contains(string(b), "437") || !strings.Contains(string(b), `"max_value":1000`) {
+	if strings.Contains(string(b), "correct_value") || strings.Contains(string(b), "437") {
 		t.Fatalf("audience frame: %s", b)
+	}
+	// The phone's own window (read-ahead) has the question, not its answer.
+	b, _ = json.Marshal(aheadAll(t, s, join(t, s, 1)[0]))
+	if strings.Contains(string(b), "correct_value") || strings.Contains(string(b), "437") || !strings.Contains(string(b), `"max_value":1000`) {
+		t.Fatalf("audience window: %s", b)
 	}
 }
 

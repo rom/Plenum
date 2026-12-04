@@ -288,11 +288,15 @@ func TestCountdown_LogicReplayAndResetAndMine(t *testing.T) {
 func TestCountdown_LogicSelfPacedFramesCarryOptions(t *testing.T) {
 	_, s, _, _ := started(t, surveyDeck())
 	f := s.ParticipantSnapshot()
-	if f.Timer != nil || len(f.Slides) != 3 {
-		t.Fatalf("self-paced frame: timer=%+v slides=%d", f.Timer, len(f.Slides))
+	if f.Timer != nil || f.Deck == "" {
+		t.Fatalf("self-paced frame: timer=%+v deck=%q", f.Timer, f.Deck)
 	}
-	if f.Slides[0].Timer != 60 || f.Slides[0].TimerStart != model.TimerStartAuto || f.Slides[1].TimerEnd != model.TimerEndShow {
-		t.Fatalf("slides lack countdown options: %+v", f.Slides[:2])
+	all := aheadAll(t, s, join(t, s, 1)[0])
+	if len(all) != 3 {
+		t.Fatalf("self-paced slides=%d", len(all))
+	}
+	if all[0].Timer != 60 || all[0].TimerStart != model.TimerStartAuto || all[1].TimerEnd != model.TimerEndShow {
+		t.Fatalf("slides lack countdown options: %+v", all[:2])
 	}
 }
 

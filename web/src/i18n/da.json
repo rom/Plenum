@@ -1369,6 +1369,8 @@
  "part.useSliders": "Brug skydere i stedet",
  "part.vote": "Stem",
  "part.waitingNext": "Venter på næste spørgsmål",
+ "part.loadingNext": "Henter næste spørgsmål …",
+ "part.nextOffline": "Næste spørgsmål hentes, når du er online igen.",
  "part.waitingStart": "Venter på at oplægsholderen starter",
  "part.wordPlaceholder": "Ét ord eller en kort sætning",
  "part.wordsLeft.one": "{count} ord tilbage",
