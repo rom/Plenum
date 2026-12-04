@@ -285,6 +285,8 @@ export interface LtiGrade {
   grading_progress?: string;
   attempts?: number;
   last_error?: string;
+  /** Why the last attempt failed: see GRADE_REASONS. */
+  reason?: string;
   sent_at?: number;
   queued_at?: number;
 }
@@ -322,6 +324,8 @@ export interface LtiStatus {
   max: number;
   questions: number;
   counts: Record<string, number> | null;
+  /** How often a grade is tried before it is marked failed. */
+  max_attempts?: number;
 }
 
 export interface LtiRosterEntry {
@@ -344,6 +348,20 @@ export function gradeStatusKey(l: Pick<LtiLearnerView, 'status' | 'pending_manua
     default:
       return 'lti.grades.status.not_sent';
   }
+}
+
+const GRADE_REASONS = ['unavailable', 'rejected', 'newer', 'link', 'interrupted'] as const;
+
+/** The i18n key explaining why a grade is not in the gradebook yet ('' when there is nothing to explain). */
+export function gradeReasonKey(l: Pick<LtiLearnerView, 'status' | 'grade'>): string {
+  if (l.status !== 'failed' && l.status !== 'pending') return '';
+  const r = l.grade?.reason ?? '';
+  return (GRADE_REASONS as readonly string[]).includes(r) ? 'lti.grades.reason.' + r : '';
+}
+
+/** Whether a pending grade waits for another attempt after a failed one. */
+export function gradeRetrying(l: Pick<LtiLearnerView, 'status' | 'grade' | 'next_at'>): boolean {
+  return l.status === 'pending' && (l.grade?.attempts ?? 0) > 0 && !!l.grade?.last_error && (l.next_at ?? 0) > 0;
 }
 
 /** The score as a percentage of the maximum (one decimal). */
