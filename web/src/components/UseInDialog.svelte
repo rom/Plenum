@@ -7,6 +7,7 @@
   import type { EmbedLink } from '../lib/types';
   import { app, errorText, toast } from '../state/app.svelte';
   import { lang, t } from '../state/i18n.svelte';
+  import { formatDate } from '../lib/format';
   import Modal from './Modal.svelte';
   import Icon from './Icon.svelte';
   import JoinQRImage from './JoinQRImage.svelte';
@@ -65,7 +66,7 @@
     document.getElementById('usein-tab-' + n)?.focus();
   }
 
-  const fmt = (ms: number) => new Intl.DateTimeFormat(lang(), { dateStyle: 'medium' }).format(ms);
+  const fmt = (ms: number) => formatDate(ms, lang());
   const join = $derived(code ? joinURL(base, code) : '');
   const urls = $derived<Record<string, string>>({
     embed: link?.url ?? '',

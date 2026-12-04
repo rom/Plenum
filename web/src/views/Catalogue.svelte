@@ -5,7 +5,7 @@
   // approved → retired), per-question statistics, import and export.
   import { api } from '../lib/api';
   import type { CatalogueDetail, CatalogueItem, CatalogueList, CatalogueStats, Presentation } from '../lib/types';
-  import { maxDifficulty, parseTags, pct, seconds } from '../lib/catalogue';
+  import { maxDifficulty, parseTags, pct, seconds, statusLine } from '../lib/catalogue';
   import { relativeTime } from '../lib/format';
   import { languageNames, supported } from '../lib/i18n';
   import { errorText, navigate, toast } from '../state/app.svelte';
@@ -227,7 +227,7 @@
         <h2 id="cat-detail-title" tabindex="-1">{item.title}</h2>
         <dl class="meta">
           <dt>{t('catalogue.kind')}</dt><dd>{t('catalogue.kind.' + item.kind)}{#if item.slide_type && item.kind === 'question'} · {t('type.' + item.slide_type)}{/if}</dd>
-          <dt>{t('catalogue.status')}</dt><dd>{t('catalogue.status.' + item.status)} · v{item.version}{#if item.approved_version} ({t('catalogue.approvedV', { n: item.approved_version })}){/if}</dd>
+          <dt>{t('catalogue.status')}</dt><dd>{statusLine(item, t)}</dd>
           <dt>{t('catalogue.scope')}</dt><dd>{t('catalogue.scope.' + item.scope)}{#if detail.unit_name}: {detail.unit_name}{/if}</dd>
           <dt>{t('catalogue.owner')}</dt><dd>{item.owner_name || t('collab.someone')}</dd>
           {#if item.difficulty}<dt>{t('catalogue.difficulty')}</dt><dd>{item.difficulty} / {maxDifficulty}</dd>{/if}
@@ -247,7 +247,7 @@
           <a class="btn sm ghost" href={exportHref([item.id], 'yaml')} download><Icon name="download" size={16} />YAML</a>
           <MoreFormats small formats={extraFormats} href={(f) => exportHref([item.id], f)} context={item.title} />
           {#if item.can_manage && item.status !== 'retired'}<button class="btn sm ghost" type="button" disabled={busy} onclick={() => act('retire')}>{t('catalogue.action.retire')}</button>{/if}
-          {#if item.can_manage}<button class="btn sm danger" type="button" onclick={remove}><Icon name="trash" size={16} />{t('editor.delete')}</button>{/if}
+          {#if item.can_manage}<button class="btn sm danger" type="button" onclick={remove}><Icon name="trash" size={16} />{t('catalogue.delete')}</button>{/if}
         </div>
 
         {#if item.can_review}

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { charCount, clamp, formatDateTime, formatNumber, formatPercent, initials, locale, relativeTime, remainingSeconds, truncate } from '../src/lib/format';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { charCount, clamp, formatDate, formatDateTime, formatNumber, formatPercent, formatTime, initials, locale, relativeTime, remainingSeconds, truncate } from '../src/lib/format';
 
 describe('format', () => {
   it('clamps including NaN', () => {
@@ -27,6 +29,42 @@ describe('format', () => {
   it('formats dates', () => {
     expect(formatDateTime(0)).toBe('–');
     expect(formatDateTime(Date.UTC(2026, 0, 2, 3, 4))).toMatch(/2026/);
+  });
+  // English is en-GB: a 24-hour clock and day before month, not the US format.
+  it('formats times and dates with the conventions of the language', () => {
+    const at = new Date(2026, 11, 4, 8, 24).getTime();
+    const pm = new Date(2026, 11, 4, 20, 24).getTime();
+    expect(formatTime(at, 'en')).toBe('08:24');
+    expect(formatTime(pm, 'en')).toBe('20:24');
+    expect(formatTime(pm, 'en')).not.toMatch(/AM|PM/i);
+    expect(formatTime(pm, 'sv')).toBe('20:24');
+    expect(formatTime(pm, 'fi')).toBe('20.24');
+    expect(formatTime(0)).toBe('–');
+    expect(formatDate(at, 'en')).toBe('4 Dec 2026');
+    expect(formatDate(at, 'sv')).toBe('4 dec. 2026');
+    expect(formatDate(0)).toBe('–');
+    expect(formatDateTime(pm, 'en')).toBe('4 Dec 2026, 20:24');
+    expect(formatDateTime(pm, 'en', 'short')).toBe('04/12/2026, 20:24');
+  });
+  // Regression: dates and times go through these helpers, never through
+  // Intl.DateTimeFormat(lang) (plain "en" is US English) or the browser's
+  // own locale (toLocale…String()).
+  it('no component formats dates or times by itself', () => {
+    const src = join(__dirname, '../src');
+    const files: string[] = [];
+    const walk = (d: string) => {
+      for (const n of readdirSync(d)) {
+        const p = join(d, n);
+        if (statSync(p).isDirectory()) walk(p);
+        else if (/\.(ts|svelte)$/.test(n)) files.push(p);
+      }
+    };
+    walk(src);
+    const bad = files.filter((f) => {
+      const code = readFileSync(f, 'utf8');
+      return /toLocale(Date|Time)?String\(|Intl\.DateTimeFormat\((lang|alang|ta|lng)\b|(dateStyle|timeStyle)/.test(code) && !f.endsWith(join('lib', 'format.ts')) && !f.endsWith(join('lib', 'schedule.ts')) && !f.endsWith(join('lib', 'qa.ts'));
+    });
+    expect(bad.map((f) => f.slice(src.length + 1))).toEqual([]);
   });
   it('relative time ranges', () => {
     const now = 1_000_000_000_000;
