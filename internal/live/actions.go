@@ -126,6 +126,8 @@ func (s *Session) respond(pid, slideID string, raw model.Answer, key string) (*R
 		}
 	} else if err := s.checkPath(pid, sl.ID); err != nil {
 		return nil, w, err
+	} else if err := s.selfDeadline(pid, sl, s.m.now().UnixMilli()); err != nil {
+		return nil, w, err
 	}
 	if (sl.Type == model.Number || sl.Type == model.Slider) && s.revealedFor(sl) {
 		// Once the correct value is shown, guesses are closed.
@@ -249,6 +251,9 @@ type MyAnswers struct {
 	Unsaved    []string   `json:"unsaved,omitempty"`
 	// Quiz is the outcome of each answered quiz question, once revealed.
 	Quiz map[string]QuizOutcome `json:"quiz,omitempty"`
+	// Countdowns are the participant's own countdowns in a self-paced
+	// survey, by slide id.
+	Countdowns map[string]*CountdownView `json:"countdowns,omitempty"`
 }
 
 // QuizOutcome is how a participant did on one quiz question: fully
@@ -304,6 +309,9 @@ func (s *Session) Mine(pid string) (*MyAnswers, error) {
 		out.Path = s.path(pid)
 	}
 	out.Team = s.teamOf(pid)
+	if s.audiencePaced() {
+		out.Countdowns = s.myCountdowns(s.participants[pid])
+	}
 	out.Durability = s.durability()
 	if out.Durability == DurabilityDurable {
 		out.Unsaved = s.unsaved(pid)

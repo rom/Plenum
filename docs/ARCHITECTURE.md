@@ -111,7 +111,7 @@ sequenceDiagram
 * Frames are complete snapshots rather than deltas. Clients never need to reconcile missed updates.
 * Heartbeat `ping` frames go out every 20 s when nothing else is pending.
 * Quiz deadlines are evaluated in `tick` (`autoReveal`), so the reveal happens on time even when nobody votes.
-* Voting-timer deadlines (`internal/live/timer.go`) are evaluated in `tick` and again before every answer (`autoExpire`), so the server locks the slide at the deadline even between ticks and even when no presenter is connected. The deadline is part of the persisted `State`, so a restart keeps it. The clock is injectable (`Manager.now`), which makes the tests deterministic.
+* Countdown deadlines (`internal/live/timer.go`) are evaluated in `tick` and again before every answer (`autoExpire`), so the server locks the slide at the deadline (unless the slide only shows the clock) even between ticks and even when no presenter is connected. The deadline is part of the persisted `State`, so a restart keeps it. In a self-paced survey an automatic countdown runs per participant instead: its start (server clock, per slide and round) is kept in memory on the participant record, set by `POST /live/{code}/countdown` or the first answer, and checked in `respond` (`selfDeadline`, 3 s grace). The clock is injectable (`Manager.now`), which makes the tests deterministic.
 * Hidden slides are skipped by `next`/`prev` (`visibleStep`); `goto` can still reach them. The presenter frame lists their indexes in `hidden_slides`.
 
 ### Q&A moderation and the participant projection

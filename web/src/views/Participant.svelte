@@ -17,7 +17,8 @@
   import { teamById } from '../lib/teams';
   import { nextBoundary, qaCanAsk, qaStatus } from '../lib/qa';
   import { signInURL, ssoResult } from '../lib/org';
-  import type { ParticipantAccessInfo, Answer, JoinResponse, MyAnswers, ParticipantFrame, QuestionView, Receipt, RehearsalMode, Slide } from '../lib/types';
+  import type { ParticipantAccessInfo, Answer, CountdownView, JoinResponse, MyAnswers, ParticipantFrame, QuestionView, Receipt, RehearsalMode, Slide } from '../lib/types';
+  import { countdownOver, countdownTimer, localCountdown, received, selfTimed, timerLocks, type PhoneCountdown } from '../lib/timer';
   import RehearsalBanner from '../components/RehearsalBanner.svelte';
   import { overrideLang } from '../state/i18n.svelte';
   import { audienceLang, audienceT, provideAudience } from '../state/audience.svelte';
@@ -565,8 +566,11 @@
   const hasSkipLogic = $derived(allAudience.some((s) => !!s.branching && (!!s.branching.rules?.length || !!s.branching.otherwise)));
   const meter = $derived.by(() => {
     if (!progSet || !frame?.active || phase !== 'ready' || tab === 'qa') return null;
-    if (settings?.pace === 'audience') return selfPaced(audienceIndex, audienceSlides.length, doneCount, hasSkipLogic);
-    if (hiddenNow(progSet, slide?.type, frame.quiz)) return null;
+    if (settings?.pace === 'audience') {
+      if (hiddenNow(progSet, curAudience?.type, null, curTimer)) return null;
+      return selfPaced(audienceIndex, audienceSlides.length, doneCount, hasSkipLogic);
+    }
+    if (hiddenNow(progSet, slide?.type, frame.quiz, frame.timer)) return null;
     return fromView(frame.progress, progSet.count);
   });
   const meterKey = $derived(settings?.pace === 'audience' ? (curAudience?.id ?? '') : (slide?.id ?? ''));
@@ -596,12 +600,70 @@
   // sound", a tap that also satisfies the browser's autoplay rules).
   const phoneSound = soundDirector('phone');
   let answeredCount = $state(0);
+  // Self-paced countdowns: each participant's own clock per question, from
+  // when the server first heard that this phone opened it (the server
+  // enforces it; the phone only shows it). Keyed by slide and round.
+  let countdowns = $state<Record<string, PhoneCountdown>>({});
+  const cdAsking = new Set<string>();
+  const cdRefused = new Set<string>();
+  let cdNow = $state(Date.now());
+  const cdKey = (s: Slide) => s.id + ':' + (s.round ?? 0);
+  const selfPacedNow = $derived(settings?.pace === 'audience');
+  // A reloaded phone shows the same clock as before.
+  $effect(() => {
+    const m = mine.countdowns;
+    if (!m) return;
+    untrack(() => {
+      const next = { ...countdowns };
+      for (const [id, cd] of Object.entries(m)) {
+        const s = allAudience.find((x) => x.id === id);
+        if (s) next[cdKey(s)] = received(cd, Date.now());
+      }
+      countdowns = next;
+    });
+  });
+  async function openCountdown(s: Slide, k: string) {
+    if (cdAsking.has(k) || cdRefused.has(k) || !token) return;
+    cdAsking.add(k);
+    try {
+      const r = await api.post<CountdownView>(`/api/v1/live/${encodeURIComponent(code)}/countdown`, { slide_id: s.id }, headers());
+      countdowns = { ...countdowns, [k]: received(r, Date.now()) };
+    } catch (e) {
+      // Refused (no participant clock here): keep the phone's own estimate.
+      // Network trouble: ask again when the connection is back.
+      if (e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 429 && e.status !== 401) cdRefused.add(k);
+    } finally {
+      cdAsking.delete(k);
+    }
+  }
+  $effect(() => {
+    const s = curAudience;
+    if (!s || !selfPacedNow || !frame?.active || phase !== 'ready' || !selfTimed(s)) return;
+    const k = cdKey(s);
+    void conn; // ask again once the connection is back
+    const have = untrack(() => countdowns[k]);
+    if (have && !have.local) return;
+    if (!have) countdowns = { ...untrack(() => countdowns), [k]: localCountdown(s.id, s.timer ?? 0, timerLocks(s), Date.now()) };
+    void openCountdown(s, k);
+  });
+  const curCountdown = $derived(selfPacedNow && curAudience && selfTimed(curAudience) ? countdowns[cdKey(curAudience)] : undefined);
+  $effect(() => {
+    if (!curCountdown) return;
+    cdNow = Date.now();
+    const h = setInterval(() => (cdNow = Date.now()), 500);
+    return () => clearInterval(h);
+  });
+  const curTimer = $derived(curCountdown ? countdownTimer(curCountdown, cdNow) : undefined);
+  const cdSkew = (cd: PhoneCountdown) => cd.server_time - cd.client_at;
+  /** A self-paced question whose countdown locks has run out on this phone. */
+  const selfTimeUp = (s: Slide) => selfPacedNow && selfTimed(s) && timerLocks(s) && countdownOver(countdowns[cdKey(s)], cdNow);
   const soundSlide = $derived(settings?.pace === 'audience' ? curAudience : slide);
   const soundy = $derived(phase === 'ready' && !!frame && hasSound(settings?.sound, [soundSlide], 'phone'));
   $effect(() => {
     if (!frame) return;
     phoneSound.update({
-      settings: settings?.sound, slide: soundSlide, active: frame.active, quiz: frame.quiz, timer: frame.timer, skew: frame.server_time - Date.now(),
+      settings: settings?.sound, slide: soundSlide, active: frame.active, quiz: frame.quiz,
+      timer: selfPacedNow ? curTimer : frame.timer, skew: selfPacedNow && curCountdown ? cdSkew(curCountdown) : frame.server_time - Date.now(),
       answered: answeredCount, verdict: quizResult, remoteMuted: !!frame.sound_muted,
     });
   });
@@ -650,7 +712,9 @@
         <p class="muted">{frame?.locked ? ta('part.locked') : multiEntry ? '' : ta('part.registeredSub')}</p>
       {/if}
       <div class="row center-row">
-        {#if multiEntry && remainingFor(s) > 0 && !frame?.locked}
+        {#if selfTimeUp(s)}
+          <!-- the participant's time for this question is over -->
+        {:else if multiEntry && remainingFor(s) > 0 && !frame?.locked}
           <button class="btn big" type="button" onclick={() => (editing = s.id)}><Icon name="plus" />{ta('part.addAnother')}</button>
         {:else if !multiEntry && s.type !== 'quiz' && !frame?.locked}
           <button class="btn" type="button" onclick={() => (editing = s.id)}>{ta('part.change')}</button>
@@ -660,6 +724,8 @@
         <p class="waiting"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>{ta('part.waitingNext')}</p>
       {/if}
     </div>
+  {:else if selfTimeUp(s)}
+    <div class="confirm" data-countdown="up"><div class="tick lock" aria-hidden="true"><Icon name="timer" size={40} /></div><h2>{ta('part.timeUp')}</h2><p class="muted">{ta('countdown.continue')}</p></div>
   {:else if frame?.locked && frame.settings.pace !== 'audience'}
     <div class="confirm"><div class="tick lock" aria-hidden="true"><Icon name="lock" size={40} /></div><h2>{ta('part.locked')}</h2><p class="waiting">{ta('part.waitingNext')}</p></div>
   {:else if s.type === 'quiz' && frame?.quiz?.revealed}
@@ -826,7 +892,10 @@
             <p class="qof">{ta('part.questionOf', { n: audienceIndex + 1, total: audienceSlides.length })}</p>
           {/if}
           {#key curAudience.id}
-            <h1 class="qtitle" in:fly={{ x: 30, duration: 300 }}>{curAudience.title}</h1>
+            <div class="qhead" in:fly={{ x: 30, duration: 300 }}>
+              <h1 class="qtitle">{curAudience.title}</h1>
+              {#if curTimer && curCountdown}<SlideTimer timer={curTimer} serverTime={curCountdown.server_time} skew={cdSkew(curCountdown)} />{/if}
+            </div>
             {#if curAudience.body}<p class="qbody">{curAudience.body}</p>{/if}
             {#if curAudience.image && curAudience.type !== 'pin'}<img class="qimg" src={curAudience.image} alt="" />{/if}
             {@render answering(curAudience)}

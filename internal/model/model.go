@@ -155,9 +155,16 @@ type Slide struct {
 	// Hidden slides are skipped by next/previous and never offered to
 	// participants in audience pace; the presenter can still jump to them.
 	Hidden bool `json:"hidden,omitempty" yaml:"hidden,omitempty"`
-	// Timer is an optional countdown in seconds (MinTimer–MaxTimer) for
-	// non-quiz interactive slides; voting locks when it runs out.
-	Timer int `json:"timer,omitempty" yaml:"timer,omitempty"`
+	// Timer is an optional countdown in seconds (MinTimer–MaxTimer) on
+	// any slide except a quiz question (see timer.go). TimerStart is
+	// "auto" to start it when the slide opens (empty: the presenter starts
+	// it); TimerEnd is "show" to only show the clock at zero (empty: lock
+	// answers on questions); TimerShow is "screen" or "phones" to show it
+	// in one place only (empty: both).
+	Timer      int    `json:"timer,omitempty" yaml:"timer,omitempty"`
+	TimerStart string `json:"timer_start,omitempty" yaml:"timer_start,omitempty"`
+	TimerEnd   string `json:"timer_end,omitempty" yaml:"timer_end,omitempty"`
+	TimerShow  string `json:"timer_show,omitempty" yaml:"timer_show,omitempty"`
 	// Tolerance (sliders): how far from the target still counts as close;
 	// nil means 5 % of the range (see media.go).
 	Tolerance *float64 `json:"tolerance,omitempty" yaml:"tolerance,omitempty"`

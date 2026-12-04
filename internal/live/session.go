@@ -99,6 +99,9 @@ type participant struct {
 	joined   int64
 	lastSeen int64
 	keys     []*keyRec // recent answer keys (durable.go)
+	// countdowns are the participant's own countdowns on self-paced
+	// slides, by slide id (timer.go). Kept in memory only.
+	countdowns map[string]countdownStart
 }
 
 type question struct {

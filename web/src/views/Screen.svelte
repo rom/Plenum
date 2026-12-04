@@ -42,7 +42,7 @@
   const progSet = $derived(progressSettings(f?.settings.progress));
   const meter = $derived.by(() => {
     if (!f || !progSet?.on_screen || !f.state.active || qaWall || f.overlay || f.state.join_qr) return null;
-    if (hiddenNow(progSet, f.slide?.type, f.quiz)) return null;
+    if (hiddenNow(progSet, f.slide?.type, f.quiz, f.slide?.timer_show === 'phones' ? null : f.timer)) return null;
     return fromView(f.progress, progSet.count);
   });
 
@@ -80,7 +80,7 @@
   $effect(() => {
     if (!f) return;
     sound.update({
-      settings: f.settings.sound, slide: f.slide, active: f.state.active, revealed: f.state.revealed, quiz: f.quiz, timer: f.timer,
+      settings: f.settings.sound, slide: f.slide, active: f.state.active, revealed: f.state.revealed, quiz: f.quiz, timer: f.slide?.timer_show === 'phones' ? undefined : f.timer,
       skew: f.server_time - Date.now(), reactions: Object.values(f.reactions ?? {}).reduce((a, b) => a + b, 0), remoteMuted: !!f.state.sound_muted,
     });
     if (soundy && !probed) {

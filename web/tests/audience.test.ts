@@ -153,7 +153,7 @@ describe('rendered audience views follow the audience language', () => {
     ({ newSlide } = await import('../src/lib/slides'));
     ({ sampleResults } = await import('../src/lib/sample'));
     mods = {};
-    for (const n of ['SlideStage', 'AnswerForm', 'ResultsView', 'QAList', 'RehearsalBanner', 'BreakdownBoard', 'JoinBar', 'ScheduleCountdown', 'Leaderboard'])
+    for (const n of ['SlideStage', 'AnswerForm', 'ResultsView', 'QAList', 'RehearsalBanner', 'BreakdownBoard', 'JoinBar', 'ScheduleCountdown', 'Leaderboard', 'SlideTimer'])
       mods[n] = await import(`../src/components/${n}.svelte`);
     mods.InAudience = await import('./fixtures/InAudience.svelte');
   });
@@ -246,6 +246,35 @@ describe('rendered audience views follow the audience language', () => {
       ];
       html.forEach((h, i) => expect(leaks(h, phrases), `view ${i}`).toEqual([]));
       expect(textOf(html[3])).toContain(tIn(l, 'rehearsal.phone'));
+    });
+  }
+
+  for (const l of ['fi', 'sv'] as Lang[]) {
+    it(`countdowns: running, paused, locked and show-only, on the screen and phones (${l})`, () => {
+      const phrases = englishPhrases(l);
+      const now = Date.now();
+      const views = [
+        { duration: 300, running: true, deadline: now + 125_000, remaining: 125_000, auto: true },
+        { duration: 60, running: false, remaining: 42_000 },
+        { duration: 60, running: false, remaining: 0, expired: true, lock: true },
+        { duration: 300, running: false, remaining: 0, expired: true },
+      ];
+      const html = views.map((timer) => inAudience(l, 'SlideTimer', { timer, serverTime: now }));
+      html.forEach((h, i) => expect(leaks(h, phrases), `timer ${i}`).toEqual([]));
+      expect(html[0]).toContain('role="timer"');
+      expect(html[0]).toContain(tIn(l, 'timer.left', { time: '2:05' }));
+      expect(html[1]).toContain(tIn(l, 'timer.paused', { time: '0:42' }));
+      expect(html[2]).toContain(tIn(l, 'timer.up'));
+      expect(html[3]).toContain(tIn(l, 'timer.upShow'));
+      expect(html[3]).toContain('0:00');
+      // A content slide (a break) shows its countdown on the big screen,
+      // unless it is for phones only.
+      const brk = { ...slideIn(l, 'multiple_choice'), type: 'content', title: 'Tauko', timer: 300, timer_start: 'auto' } as Slide;
+      const shown = stage({ slide: brk, settings: settings(l), active: true, timer: views[0], serverTime: now });
+      expect(shown).toContain('role="timer"');
+      expect(leaks(shown, phrases)).toEqual([]);
+      const phonesOnly = stage({ slide: { ...brk, timer_show: 'phones' }, settings: settings(l), active: true, timer: views[0], serverTime: now });
+      expect(phonesOnly).not.toContain('role="timer"');
     });
   }
 

@@ -29,6 +29,7 @@ The rules Plenum follows are described in [DESIGN.md](DESIGN.md#accessibility-wc
 * **resize text (1.4.4) and reflow (1.4.10) on the phone:** a text size control in the participant view (80–200 %, labelled − / + / reset buttons, the new size announced in a live region, remembered on the device) on top of browser and pinch zoom; the layout uses `rem` units and container queries, so at 200 % text on a 320 px wide screen nothing scrolls sideways (checked on every slide type by the automated run); on wide screens the participant page widens and enlarges text and touch targets instead of staying a narrow column;
 * **big screen zoom** in steps from 50 to 300 % for the back row (console buttons, `+` / `-` / `0`, the phone remote, and controls on the screen itself that appear on mouse movement or keyboard focus), announced to screen readers;
 * every theme checked for 4.5:1 text contrast and 3:1 non-text contrast (`web/tests/color.test.ts`), plus a high-contrast theme and the Atkinson Hyperlegible font;
+* **countdowns** on slides have a text alternative (`role="timer"` with "2:05 left" or "Time is up – voting is closed") and are announced politely at a few points (every five minutes on long countdowns, each minute in the last five, at 30, 10 and 5 seconds and at zero), never every second; the last-seconds pulse stops with reduced motion; time limits can be extended or turned off (see [Known limitations](#known-limitations));
 * `prefers-reduced-motion` honoured, `lang` set for the UI and for presentation content, specific error messages linked to their fields;
 * the UI in English, Swedish, Norwegian, Danish and Finnish; everything the audience sees (big screen, phones, embeds, shared results), including accessible names, tables and announcements, is in the presentation's language and marked with its `lang` (language of parts, 3.1.2), while the presenter's own controls stay in the presenter's language;
 * sound (soundtracks and effects) is not meant to carry information on its own: every cue goes with something visible (a new slide, the countdown, the reveal). Phones are silent until the participant turns sound on; every device that plays sound has mute (which stops tracks) and a volume control independent of the system volume (1.4.2 Audio Control); spoken tracks can have a transcript shown next to the controls (1.2.1); the big screen asks for one click when the browser blocks autoplay, with the button focused.
@@ -53,6 +54,7 @@ The rules Plenum follows are described in [DESIGN.md](DESIGN.md#accessibility-wc
 | Results and sharing | results with more export formats and the report builder, breakdowns, analytics with two sessions, result links (list and dialog in several languages) and the recipients' page live, frozen, revoked, invalid and expired |
 | Catalogue, scheduling and integrations | the catalogue page, item details and dialogs; the schedule dialog, upcoming starts, the countdown before a scheduled start and the unsubscribe page; **Use in…**, the integration set-up checks, the Google Slides import and the PowerPoint add-in's states; the themed confirmation dialog |
 | Audience language | the big screen and a phone with a Finnish audience under an English interface |
+| Countdown | the editor's countdown options on a question and on a content slide; a phone with a running and an expired countdown on a content slide; the big screen with a countdown on a content slide (a break) and on a question; the console with a countdown shown on phones only; a self-paced question with a running countdown and after the participant's time is up |
 | Sound | the editor's slide sound and presentation sound settings, the presenter console's sound card, the big screen's enable-sound overlay and its sound controls with a transcript, and the phone's sound opt-in, sound on and muted-by-presenter states |
 
 Every view is checked in the light and (with `A11Y_THEME=dark`) the dark UI theme. Violations with impact **serious** or **critical** fail the run; *moderate* and *minor* ones are printed as warnings (`A11Y_FAIL_ON=moderate` makes those fail too).
@@ -86,6 +88,7 @@ Automated tools find roughly a third of accessibility problems. They complement,
 | A slide's own picture (the image of a content or question slide, and the image under *Pin on image*) has no text alternative field and is treated as decorative (`alt=""`). Option pictures have one, and it is required for image choice and for picture items in positioning, best–worst, pairwise and matching pairs. | 1.1.1 | Describe the slide picture in the slide text. A text alternative field for slide pictures is still open. |
 | *Pin on image* asks where on a picture something is. Pins can be placed and moved with the keyboard, but the task itself depends on seeing the picture. | 1.1.1, 1.3.3 | Offer the same question as multiple choice when the audience may include blind participants. |
 | Quiz questions have a time limit set by the presenter (5–300 s; graded free text up to 900 s). Live quizzes fall under WCAG's real-time exception, but short limits can exclude participants who need more time. | 2.2.1 | Use a generous time limit, or a multiple-choice slide with *reveal* instead of a timed quiz. |
+| A slide [countdown](USAGE.md#countdown) (10 s–30 min) can close answers at zero, in presenter pace for everyone and in a self-paced survey for each participant. In presenter pace this is a live event (real-time exception), and the presenter can extend it at any time: **+30 s** (repeatable, up to 30 minutes), **Pause timer**, **Reset timer** or **Restart timer**, also after zero, which reopens voting, and **Open voting** after it closed. In a self-paced survey the participant cannot extend their own time while it runs. | 2.2.1 | Choose a generous time, or **At zero: Only show the clock** (answers stay open; the clock only informs), or no countdown at all. In a self-paced survey, a longer countdown, *Only show the clock* or no countdown, saved in the editor while the survey runs, applies at once to everyone, also to participants whose time had run out (their answers are accepted again). Phones say *Your time for this question is over* and let the participant continue. |
 | The word cloud on the big screen is a visual layout. | 1.3.1 | Screen-reader users get the words and counts as a table; the presenter can also show results as a list. |
 | Operators can set any brand colours and background images, and Plenum cannot check every combination. | 1.4.3, 1.4.11 | Check custom colours (see [operator responsibilities](#operator-responsibilities)); the built-in themes are tested. |
 | Results exports (XLSX, CSV, Word, RTF, SVG, JPG) and documents generated from them have not been audited for accessibility; PDF reports declare their language but are not tagged (PDF/UA). | – | Use the results page with assistive technology; an audit is planned together with the external audit of the app. |
@@ -101,7 +104,7 @@ Accessibility of a Plenum installation also depends on how it is run and what is
 
 * Keep the built-in themes, or check that custom `primary_color`, `accent_color` and background images keep 4.5:1 contrast for text.
 * Write meaningful slide titles and options; describe information-carrying pictures in the slide text.
-* Prefer generous quiz time limits, and enable Q&A so participants can ask in writing.
+* Prefer generous quiz time limits and countdowns (or countdowns that only show the clock), extend them with **+30 s** when someone needs more time, and enable Q&A so participants can ask in writing.
 * Publish an accessibility statement for your installation (below) and link it from your privacy or support page (`branding.support_url`).
 
 ## Tillgänglighetsredogörelse (mall på svenska)
@@ -147,7 +150,7 @@ Det innehåll som beskrivs nedan är på ett eller annat sätt inte helt tillgä
 
 * Bilder på bilder och svarsalternativ saknar textalternativ och behandlas som dekoration. Information som bara finns i en bild når därför inte den som använder skärmläsare (WCAG 1.1.1). [Beskriv hur ni hanterar det, t.ex. att bildens innehåll alltid beskrivs i texten.]
 * Frågetypen ”pin på bild” förutsätter att man kan se bilden, även om nålar kan placeras med tangentbordet (WCAG 1.1.1, 1.3.3).
-* Tidsbegränsade quizfrågor kan vara svåra för den som behöver mer tid. Tidsgränsen sätts av presentatören (WCAG 2.2.1).
+* Tidsbegränsade quizfrågor och nedräkningar som stänger svaren kan vara svåra för den som behöver mer tid. Tidsgränsen sätts av presentatören, som under en presentation kan förlänga den eller välja att bara visa klockan; i en enkät i egen takt kan deltagaren inte själv förlänga tiden (WCAG 2.2.1).
 * Exporterade resultatfiler (Excel, CSV) har inte granskats för tillgänglighet.
 * [Lägg till brister som gäller er installation, t.ex. egna färger, logotyper eller innehåll.]
 
@@ -194,7 +197,7 @@ The content listed below is non-accessible for the following reasons.
 
 * Pictures on slides and answer options have no text alternative and are treated as decorative, so information shown only in a picture is not available to screen-reader users (WCAG 1.1.1). [Describe your mitigation, e.g. picture content is always described in the slide text.]
 * The "pin on image" question type depends on seeing the picture, although pins can be placed with the keyboard (WCAG 1.1.1, 1.3.3).
-* Timed quiz questions can be hard for people who need more time; the presenter sets the limit (WCAG 2.2.1).
+* Timed quiz questions and countdowns that close answers can be hard for people who need more time. The presenter sets the limit and can extend it while presenting, or only show the clock; in a self-paced survey participants cannot extend their own time (WCAG 2.2.1).
 * Exported results files (Excel, CSV) have not been evaluated for accessibility.
 * [Add issues specific to your installation, e.g. custom colours, logos or content.]
 

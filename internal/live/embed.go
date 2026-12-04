@@ -89,6 +89,9 @@ func (s *Session) screenFrame() *PresenterFrame {
 			f.Slide = &h
 		}
 		f.Slide.Notes = ""
+		if !cur.TimerOnScreen() {
+			f.Timer = nil // shown on phones only
+		}
 		f.Results = nil
 		if s.state.ResultsVisible || cur.Type == model.Leaderboard {
 			f.Results = s.results(cur, true)

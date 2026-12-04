@@ -11,7 +11,7 @@
   import { fontById, fontsByCategory } from '../lib/fonts';
   import { themeStyleChanges, type StyleKey } from '../lib/themestyle';
   import { History, undoShortcut, type Step } from '../lib/history';
-  import { formatClock, parseTimer, timerLimits, timerPresets } from '../lib/timer';
+  import { cleanTimerOptions, contentPresets, formatClock, parseTimer, setTimerOption, timerAllowed, timerLimits, timerPresets } from '../lib/timer';
   import { app, can, errorText, toast } from '../state/app.svelte';
   import { lang, t, tIn } from '../state/i18n.svelte';
   import { decorationOf, loadThemes, themes } from '../state/themes.svelte';
@@ -527,6 +527,12 @@
     timerInvalid = n === null;
     if (n === null) return;
     slide.timer = n;
+    cleanTimerOptions(slide);
+    changed();
+  }
+  function setTimerOpt(key: 'timer_start' | 'timer_end' | 'timer_show', value: string) {
+    if (!slide) return;
+    setTimerOption(slide, key, value);
     changed();
   }
   function listKey(e: KeyboardEvent, i: number) {
@@ -959,7 +965,9 @@
                 </div>
               {/if}
 
-              {#if isInteractive(slide.type) && slide.type !== 'quiz'}
+              {#if timerAllowed(slide.type)}
+                {@const question = isInteractive(slide.type)}
+                {@const presets = question ? timerPresets : contentPresets}
                 <fieldset class="group timer-field">
                   <legend>{t('editor.timer')} <small class="muted">({t('common.optional')})</small></legend>
                   <div class="row timer-row">
@@ -969,9 +977,37 @@
                   </div>
                   <div class="seg-wrap">
                     <button class="btn sm" class:on={!slide.timer} aria-pressed={!slide.timer} onclick={() => setTimer('')}>{t('editor.timerOff')}</button>
-                    {#each timerPresets as p (p)}<button class="btn sm" class:on={slide.timer === p} aria-pressed={slide.timer === p} onclick={() => setTimer(p)}>{formatClock(p)}</button>{/each}
+                    {#each presets as p (p)}<button class="btn sm" class:on={slide.timer === p} aria-pressed={slide.timer === p} onclick={() => setTimer(p)}>{formatClock(p)}</button>{/each}
                   </div>
                   <small id="timer-hint" class="hint" class:error-text={timerInvalid} role={timerInvalid ? 'alert' : undefined}>{timerInvalid ? t('editor.timerInvalid', { min: timerLimits.min, max: timerLimits.max }) : t('editor.timerHint')}</small>
+                  {#if slide.timer}
+                    <div class="timer-opts">
+                      <fieldset class="topt">
+                        <legend>{t('editor.timerStart')}</legend>
+                        {#each ['manual', 'auto'] as v (v)}
+                          <label class="check"><input type="radio" name="timer-start" value={v} checked={(slide.timer_start ?? 'manual') === v} onchange={() => setTimerOpt('timer_start', v)} />{t('editor.timerStart.' + v)}</label>
+                        {/each}
+                      </fieldset>
+                      <fieldset class="topt">
+                        <legend>{t('editor.timerEnd')}</legend>
+                        {#if question}
+                          {#each ['lock', 'show'] as v (v)}
+                            <label class="check"><input type="radio" name="timer-end" value={v} checked={(slide.timer_end ?? 'lock') === v} onchange={() => setTimerOpt('timer_end', v)} />{t('editor.timerEnd.' + v)}</label>
+                          {/each}
+                        {:else}
+                          <p class="hint">{t('editor.timerEnd.content')}</p>
+                        {/if}
+                      </fieldset>
+                      <fieldset class="topt">
+                        <legend>{t('editor.timerShow')}</legend>
+                        {#each ['both', 'screen', 'phones'] as v (v)}
+                          <label class="check"><input type="radio" name="timer-show" value={v} checked={(slide.timer_show ?? 'both') === v} onchange={() => setTimerOpt('timer_show', v)} />{t('editor.timerShow.' + v)}</label>
+                        {/each}
+                      </fieldset>
+                    </div>
+                    {#if question && pres.settings.pace === 'audience'}<p class="hint">{t('editor.timerSelfPaced')}</p>{/if}
+                    {#if question && slide.timer_end !== 'show'}<p class="hint">{t('editor.timerTime')}</p>{/if}
+                  {/if}
                 </fieldset>
               {/if}
 
@@ -1173,6 +1209,10 @@
   .timer-row { display: flex; align-items: center; gap: 0.4rem; margin: 0.3rem 0; }
   .timer-row input { max-width: 120px; }
   .timer-field { margin-bottom: 1rem; }
+  .timer-opts { display: flex; flex-wrap: wrap; gap: 0.4rem 1.5rem; margin-top: 0.6rem; }
+  .topt { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 0.15rem; align-content: start; }
+  .topt legend { font-weight: 650; font-size: 0.92rem; padding: 0; margin-bottom: 0.2rem; }
+  .topt .hint { max-width: 22rem; margin: 0; }
   .previews { display: grid; gap: 0.8rem; min-width: 0; }
   .pv-tabs { display: flex; gap: 0.3rem; flex-wrap: wrap; }
   .pv { display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 1rem; align-items: start; }
