@@ -174,7 +174,7 @@ It asserts that (a) every answer whose receipt said saved is in the database, (b
 
 ### Accessibility tests
 
-`web/a11y/run.mjs` (`npm run a11y`) builds the web app and the server, starts the server on a free port with a throwaway SQLite database, and drives it with Playwright (Chromium). It runs [axe-core](https://github.com/dequelabs/axe-core) with the WCAG 2.0/2.1 A and AA rules on the join and login pages, the dashboard and its dialogs, the editor, the presenter console, the big screen, the results, account and admin pages, and the participant view for every slide type (unanswered and, for several types, answered). Violations with impact *serious* or *critical* fail the run; *moderate* and *minor* ones are warnings.
+`web/a11y/run.mjs` (`npm run a11y`) builds the web app and the server, starts the server on a free port with a throwaway SQLite database, and drives it with Playwright (Chromium). It runs [axe-core](https://github.com/dequelabs/axe-core) with the WCAG 2.0/2.1 A and AA rules on the join and login pages, the dashboard and its dialogs, the editor, the presenter console, the big screen, the results, account and admin pages, and the participant view for every slide type (unanswered and, for several types, answered). Violations with impact *serious* or *critical* fail the run; *moderate* and *minor* ones are warnings. The big screen in projector mode is checked with axe for the light theme (content, results, chart and quiz countdown), and every text on the stage, SVG chart labels and the countdown included, is measured against the colour behind it for every theme (axe cannot measure text in SVG and only flags a 1:1 ratio for review).
 
 ```bash
 cd web

@@ -1486,6 +1486,102 @@ async function main() {
       await api(op, srv.url, 'POST', `/api/v1/presentations/${tall.id}/live`, { action: 'stop' });
       await fitScreen.close();
 
+      // Projector mode: the big screen's high-contrast variant. With the
+      // light theme the stage must be white with black text (it once let
+      // the black screen behind show through, so the title was black on
+      // black). axe checks the light theme on a content slide, a results
+      // slide, a chart and a quiz countdown; axe cannot measure text in SVG
+      // (chart labels, the countdown) and reports a 1:1 ratio only as "needs
+      // review", so every text on the stage is also measured here against
+      // the colour actually behind it, for every theme.
+      const projDeck = await api(op, srv.url, 'POST', '/api/v1/presentations/import', {
+        title: 'Projector check',
+        settings: { theme: 'light', show_join_bar: true },
+        slides: [
+          { type: 'content', title: 'Welcome to the meeting', body: 'Body text for the audience.' },
+          { type: 'multiple_choice', title: 'Which day suits you?', body: 'Pick one', options: [{ id: 'o0', label: 'Monday' }, { id: 'o1', label: 'Wednesday' }, { id: 'o2', label: 'Friday' }] },
+          { type: 'content', title: 'Visitors per month', body: 'Source: the front desk', data_chart: { type: 'column', labels: ['January', 'February', 'March', 'April'], series: [{ name: 'Visitors', values: [120, 340, 260, 410] }] } },
+          { type: 'quiz', title: 'What is 2 + 2?', options: [{ id: 'o0', label: '3' }, { id: 'o1', label: '4' }], correct: ['o1'], time_limit: 600 },
+        ],
+      });
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${projDeck.id}/live`, { action: 'start' });
+      Object.assign(projDeck, await api(op, srv.url, 'GET', `/api/v1/presentations/${projDeck.id}`));
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${projDeck.id}/live`, { action: 'goto', index: 1 });
+      for (let i = 0; i < 3; i++) {
+        const j = await fetch(srv.url + '/api/v1/join', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: projDeck.code }) }).then((r) => r.json());
+        await fetch(`${srv.url}/api/v1/live/${projDeck.code}/respond`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Participant': j.token }, body: JSON.stringify({ slide_id: projDeck.slides[1].id, answer: { choices: ['o' + (i % 2)] } }) });
+      }
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${projDeck.id}/live`, { action: 'show_results' });
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${projDeck.id}/projector`, { enabled: true });
+      const themeNames = (await api(op, srv.url, 'GET', '/api/v1/themes')).map((t) => t.name);
+      const projScreen = await op.newPage();
+      await projScreen.setViewportSize({ width: 1280, height: 720 });
+      projScreen.on('pageerror', (e) => console.log('   page error:', e.message));
+      const projBad = [];
+      for (const [idx, kind] of [[0, 'content'], [1, 'results'], [2, 'chart'], [3, 'quiz countdown']]) {
+        await api(op, srv.url, 'POST', `/api/v1/presentations/${projDeck.id}/live`, { action: 'goto', index: idx });
+        await projScreen.goto(srv.url + '/screen/' + projDeck.id);
+        await projScreen.waitForSelector('[data-projector] .stage .title');
+        await check(projScreen, `screen: projector mode, light theme, ${kind}`, { settle: 800 });
+        // The other themes: the stage's theme is switched in place (the
+        // boosted colours apply by attribute), which keeps this quick.
+        for (const theme of themeNames) {
+          const bad = await projScreen.evaluate((theme) => {
+            const stage = document.querySelector('[data-projector] .stage');
+            stage.setAttribute('data-theme', theme);
+            const cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+            const rgba = (c) => {
+              cv.clearRect(0, 0, 1, 1);
+              cv.fillStyle = '#000';
+              cv.fillStyle = c;
+              cv.fillRect(0, 0, 1, 1);
+              const d = cv.getImageData(0, 0, 1, 1).data;
+              return [d[0], d[1], d[2], d[3] / 255];
+            };
+            const over = (top, under) => top.slice(0, 3).map((v, i) => v * top[3] + under[i] * (1 - top[3])).concat(1);
+            const lum = (c) => 0.2126 * ch(c[0]) + 0.7152 * ch(c[1]) + 0.0722 * ch(c[2]);
+            const ch = (v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+            const ratio = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+            const out = [];
+            if (rgba(getComputedStyle(stage).backgroundColor)[3] < 1) out.push('the stage has no solid background');
+            for (const el of stage.querySelectorAll('*')) {
+              if (el.closest('.sr-only, .qr-overlay, [data-fit-hidden]')) continue;
+              const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+              if (!own) continue;
+              const r = el.getBoundingClientRect();
+              const cs = getComputedStyle(el);
+              if (!r.width || !r.height || cs.visibility === 'hidden') continue;
+              const svgText = el instanceof SVGElement;
+              const fg = rgba(svgText ? cs.fill : cs.color);
+              if (fg[3] === 0) continue;
+              // The colour behind: the nearest backgrounds up to the stage,
+              // composited over each other.
+              const layers = [];
+              for (let p = el; p && p !== stage.parentElement; p = p.parentElement) {
+                if (p instanceof SVGElement) continue;
+                const b = rgba(getComputedStyle(p).backgroundColor);
+                if (b[3] > 0) layers.push(b);
+                if (b[3] === 1) break;
+              }
+              const bg = layers.reverse().reduce((u, t) => over(t, u), [0, 0, 0, 1]);
+              const size = parseFloat(cs.fontSize);
+              const large = size >= 24 || (size >= 18.66 && parseInt(cs.fontWeight, 10) >= 700);
+              const v = ratio(over(fg, bg), bg);
+              if (v < (large ? 3 : 4.5)) out.push(`"${el.textContent.trim().slice(0, 30)}" (${el.tagName.toLowerCase()}.${[...el.classList].join('.')}) ${v.toFixed(2)}:1`);
+            }
+            return out;
+          }, theme);
+          if (bad.length) projBad.push(`${theme}, ${kind}: ${bad.join(', ')}`);
+        }
+      }
+      if (projBad.length) {
+        failed = true;
+        results.push({ page: 'screen: projector mode contrast', url: projScreen.url(), violations: [{ id: 'projector-contrast', impact: 'serious', help: projBad.join('; '), nodes: [] }] });
+        console.log('FAIL screen: projector mode contrast\n     ' + projBad.join('\n     '));
+      } else console.log(`ok   screen: projector mode contrast (${themeNames.length} themes, 4 slides)`);
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${projDeck.id}/live`, { action: 'stop' });
+      await projScreen.close();
+
       // Audience language: a Finnish presentation presented from an English
       // interface. The big screen and the phone are in Finnish (texts, lang
       // attributes and accessible names); the presenter's own full-screen and
