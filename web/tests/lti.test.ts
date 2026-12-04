@@ -5,6 +5,8 @@ import {
   canSendGrades,
   deepLinkForm,
   emptyPlatformForm,
+  gradeReasonKey,
+  gradeRetrying,
   gradeStatusKey,
   lines,
   LTI_ERRORS,
@@ -98,6 +100,22 @@ describe('grades', () => {
       expect(dict[gradeStatusKey({ status: s, pending_manual: 0 })], s).toBeTruthy();
     }
     expect(gradeStatusKey({ status: 'weird' as never, pending_manual: 0 })).toBe('lti.grades.status.not_sent');
+  });
+  it('explains failures and pending retries', () => {
+    for (const r of ['unavailable', 'rejected', 'newer', 'link', 'interrupted']) {
+      const key = gradeReasonKey({ status: 'failed', grade: { reason: r } });
+      expect(dict[key], r).toBeTruthy();
+    }
+    expect(gradeReasonKey({ status: 'pending', grade: { reason: 'unavailable' } })).toBe('lti.grades.reason.unavailable');
+    expect(gradeReasonKey({ status: 'sent', grade: { reason: 'rejected' } })).toBe('');
+    expect(gradeReasonKey({ status: 'failed', grade: { reason: 'odd' } })).toBe('');
+    expect(gradeReasonKey({ status: 'failed', grade: {} })).toBe('');
+    const waiting = { status: 'pending' as const, grade: { attempts: 2, last_error: 'HTTP 503' }, next_at: 5 };
+    expect(gradeRetrying(waiting)).toBe(true);
+    expect(gradeRetrying({ ...waiting, grade: { attempts: 0 } })).toBe(false);
+    expect(gradeRetrying({ ...waiting, status: 'failed' })).toBe(false);
+    expect(gradeRetrying({ ...waiting, next_at: undefined })).toBe(false);
+    expect(dict['lti.grades.retry'] && dict['lti.grades.retried'] && dict['lti.grades.retrying']).toBeTruthy();
   });
   it('computes percentages and whether grades can be sent', () => {
     expect(percent(1, 3)).toBe(33.3);

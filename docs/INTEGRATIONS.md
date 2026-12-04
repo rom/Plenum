@@ -290,7 +290,9 @@ Grades measure **correctness, not speed**: each visible quiz question is worth i
 * At the **end of a session** (Stop), Plenum queues the grade of every learner who answered, for every gradable link (an activity added by deep linking with a gradebook column, or marked gradable by the teacher).
 * **Results → Grades in the learning platform → Send grades to LMS** queues them again at any time, for example after grading free-text answers.
 * Graded free-text answers that are not graded yet are sent with `gradingProgress: PendingManual` (the gradebook shows "needs grading"); once they are graded, the next send replaces the score with a `FullyGraded` one.
-* A background worker sends queued grades with an OAuth token from the platform (client credentials with a signed JWT assertion) and creates the line item if the link has none. Failures are retried with exponential backoff (15 s, doubling up to 1 h, with jitter) up to `lti.grade_max_attempts`; 4xx answers other than 401 and 429 fail at once. The panel shows each learner's status (*Sending*, *In the gradebook*, *Not delivered* with the platform's error). In a cluster each grade is claimed by one node.
+* A background worker sends queued grades with an OAuth token from the platform (client credentials with a signed JWT assertion) and creates the line item if the link has none. Failures are retried with exponential backoff (15 s, doubling up to 1 h, with jitter) up to `lti.grade_max_attempts`; 4xx answers other than 401 and 429, and links that cannot be graded (registration switched off, no gradebook access), fail at once. The panel shows each learner's status (*Sending*, *In the gradebook*, *Not delivered*) with the reason in plain words, when a failed attempt is tried again ("Attempt 2 of 8 failed. Next try at …") and the platform's error; **Retry failed grades** queues the grades that were not delivered again with the score they had.
+* **Delivery survives restarts and crashes.** The queue is in the database (`lti_learners`), not in memory. The worker runs as soon as the server starts and then every 5 seconds. Before sending, a node claims the grade for 2 minutes and counts the attempt; if the node dies while sending, the grade is due again when the claim runs out (attempts cut short by restarts count towards the limit, so a grade cannot loop forever). A node that shuts down normally hands its claims back at once. In a cluster each grade is claimed by exactly one node. A grade queued again while an older score is being sent (for example **Send grades to LMS** right after the session ended) is never marked as delivered with the old score: the newer score is sent next.
+* **Sending twice is safe.** An AGS score replaces the learner's result on the line item; it is not added to it. If a node dies after the platform accepted a score but before Plenum recorded it, the same score is posted again after the restart and the gradebook shows the same grade. Each attempt carries its own timestamp (platforms ignore or refuse a score older than the result they hold, and some compare with the time they stored it). If the platform answers `409` because it already holds a newer result, the grade is marked *Not delivered* ("already has a newer grade") and **Retry failed grades** sends it again as the newest.
 
 ### Embedding and cookies
 
@@ -365,7 +367,7 @@ sequenceDiagram
 | `public_url` | Public address uses https | fail | Set `server.public_url` to the https address users open. **Test**: `unreachable` (DNS, firewall, proxy), `HTTP <n>` (a proxy answers instead of Plenum), clock skew over 2 minutes (NTP). |
 | `hsts` | HSTS is on | warn | Turn on `server.hsts` once https works. |
 | `clock` | Clock is plausible | fail | The clock is before the build date (or 2026-01-01): turn on NTP. Signed links and sign-ins depend on it. |
-| `tls_cert` | TLS certificate is valid long enough | warn under 30 days, fail under 7 days or unreadable | Renew `server.tls.cert_file` and restart. Passes when TLS ends at a proxy. |
+| `tls_cert` | TLS certificate is valid long enough | warn under 30 days, fail under 7 days; warn (or worse) when renewed files could not be loaded | Reports the certificate Plenum is serving, not just the file. Renew the files; no restart needed ([TLS certificate](#tls-certificate)). Passes when TLS ends at a proxy. |
 | `embed_links` | Embed links are on | fail | `integrations.embed.enabled: true`. PowerPoint, Teams and Zoom show the big screen through embed links. |
 | `sources` | Integration files are built in | fail | The binary was built without `integrations/`; use a release or `make build`. |
 | `powerpoint_enabled`, `google_slides_enabled`, `teams_enabled`, `zoom_enabled` | … is on | warn | Turned off in `integrations.<vendor>.enabled`; the vendor's other checks are skipped. |
@@ -382,6 +384,18 @@ sequenceDiagram
 | `zoom_https` | Zoom gets https with HSTS | fail | https `server.public_url` and `server.hsts: true`. |
 | `lti_https` | Learning platforms get https | fail | LTI 1.3 needs https (only shown with `lti.enabled`). |
 | `lti_platforms` | A learning platform is registered | warn | Register the LMS under Admin → LMS (LTI) ([Set up](#set-up)). |
+
+### TLS certificate
+
+Only when Plenum terminates TLS itself (`server.tls.cert_file` and `key_file`); with a reverse proxy the check passes and the proxy's certificate is the one to watch.
+
+The check looks at the files first (so a renewal written a moment ago is loaded now) and then reports the certificate that handshakes actually get:
+
+* **Expires in *n* days** (warn under 30, fail under 7): renew it, for example with certbot or your ACME client. Plenum loads the new files within 30 seconds, or at once on `systemctl reload plenum` (`SIGHUP`); there is no need to restart.
+* **The certificate files changed but cannot be loaded** (warn, or fail when the served certificate has under 7 days left): the detail is the reason, for example `tls: private key does not match public key` (the certificate and key are from different renewals, or the key was not written yet), `permission denied` (the `plenum` user cannot read the new key; certbot writes keys readable by root only, so give the group read access or copy the pair with a deploy hook), or `no such file or directory`. Plenum keeps serving the previous certificate and tries again every 30 seconds; the log has the same error (`tls: the certificate files changed but cannot be loaded`). Fix the files and select **Check again**.
+* **Cannot be read**: the certificate file could not be read and no pair is loaded; check the path and its permissions.
+
+With a sandbox (AppArmor, SELinux, Landlock), the certificate's directory and the directory its symlink leads to must stay readable; see `deploy/apparmor/README.md` and `deploy/selinux/README.md`.
 
 What presenters see, and why:
 

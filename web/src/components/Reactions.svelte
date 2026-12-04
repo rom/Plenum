@@ -31,16 +31,20 @@
   onDestroy(() => timers.forEach(clearTimeout));
 </script>
 
-<div class="reactions" aria-hidden="true">
-  {#each bubbles as b (b.id)}
-    <span
-      style:left="{b.x}%"
-      style:animation-duration="{b.d}s"
-      style:animation-delay="{b.delay}s"
-      style:font-size="{b.s}rem"
-      onanimationend={() => (bubbles = pool.remove(b.id))}>{b.e}</span>
-  {/each}
-</div>
+<!-- The layer covers the whole stage: it is only there while bubbles fly,
+     so contrast checkers see the stage behind the text otherwise. -->
+{#if bubbles.length}
+  <div class="reactions" aria-hidden="true">
+    {#each bubbles as b (b.id)}
+      <span
+        style:left="{b.x}%"
+        style:animation-duration="{b.d}s"
+        style:animation-delay="{b.delay}s"
+        style:font-size="{b.s}rem"
+        onanimationend={() => (bubbles = pool.remove(b.id))}>{b.e}</span>
+    {/each}
+  </div>
+{/if}
 
 <style>
   .reactions { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 20; }

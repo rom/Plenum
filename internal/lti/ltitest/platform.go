@@ -40,8 +40,13 @@ type Platform struct {
 	ToolJWKS string
 	// ToolClient fetches the tool's JWKS (defaults to http.DefaultClient).
 	ToolClient *http.Client
-	// FailScores makes the next n score posts fail with HTTP 503.
+	// FailScores makes the next n score posts fail with HTTP FailStatus
+	// (503 when 0).
 	FailScores int
+	FailStatus int
+	// ScoreHook, when set, runs at the start of every score post (before
+	// the platform locks its state, so it may call the platform).
+	ScoreHook func()
 
 	mu        sync.Mutex
 	lineItems map[string]*lti.LineItem
@@ -302,10 +307,20 @@ func (p *Platform) handleScore(w http.ResponseWriter, r *http.Request) {
 	}
 	id := p.Server.URL + "/lineitems/" + r.PathValue("id")
 	p.mu.Lock()
+	hook := p.ScoreHook
+	p.mu.Unlock()
+	if hook != nil {
+		hook()
+	}
+	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.FailScores > 0 {
 		p.FailScores--
-		w.WriteHeader(http.StatusServiceUnavailable)
+		status := p.FailStatus
+		if status == 0 {
+			status = http.StatusServiceUnavailable
+		}
+		w.WriteHeader(status)
 		return
 	}
 	if _, ok := p.lineItems[id]; !ok {
@@ -319,6 +334,20 @@ func (p *Platform) handleScore(w http.ResponseWriter, r *http.Request) {
 	}
 	p.scores[id] = append(p.scores[id], sc)
 	w.WriteHeader(http.StatusOK)
+}
+
+// SetScoreHook sets ScoreHook while the platform may be serving.
+func (p *Platform) SetScoreHook(fn func()) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.ScoreHook = fn
+}
+
+// FailNext makes the next n score posts fail with the given status.
+func (p *Platform) FailNext(n, status int) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.FailScores, p.FailStatus = n, status
 }
 
 // Scores returns the scores posted to a line item.

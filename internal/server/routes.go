@@ -166,6 +166,7 @@ func (s *Server) routes() http.Handler {
 	// LMS links and grade passback (present access).
 	mux.HandleFunc("GET /api/v1/presentations/{id}/lti", full(s.handleLTIStatus))
 	mux.HandleFunc("POST /api/v1/presentations/{id}/lti/grades", full(s.handleLTISendGrades))
+	mux.HandleFunc("POST /api/v1/presentations/{id}/lti/grades/retry", full(s.handleLTIRetryGrades))
 	mux.HandleFunc("GET /api/v1/presentations/{id}/lti/roster", full(s.handleLTIRoster))
 	mux.HandleFunc("GET /api/v1/presentations/{id}/results", full(s.handleResults))
 	mux.HandleFunc("GET /api/v1/presentations/{id}/results/export/{format}", full(s.handleExportResults))

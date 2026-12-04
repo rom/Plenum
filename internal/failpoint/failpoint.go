@@ -25,6 +25,16 @@ const (
 	ReceiptBeforeWrite = "server/receipt/before-write"
 )
 
+// Names of the failpoints in LMS grade passback.
+const (
+	// LTIBeforeScore: a grade is claimed and about to be posted to the
+	// platform; nothing has reached it yet.
+	LTIBeforeScore = "server/lti/before-score"
+	// LTIAfterScore: the platform accepted a score, but the outcome is
+	// not recorded yet (the grade still reads pending and claimed).
+	LTIAfterScore = "server/lti/after-score"
+)
+
 var (
 	armed atomic.Bool
 	mu    sync.RWMutex
