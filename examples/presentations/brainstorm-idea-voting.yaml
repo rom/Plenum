@@ -1,0 +1,82 @@
+# Brainstorming with idea voting: diverge with timed open answers, warm up
+# with a word cloud, converge with dot voting and best–worst scaling, then
+# place the shortlist on effort and impact.
+title: Brainstorming with idea voting
+settings:
+  theme: rainbow
+  font: nunito
+  frame: rounded
+  layout: classic
+  reactions: true
+  text_moderation: true
+  results_on_phones: true
+  language: en
+slides:
+  - type: content
+    title: Let's brainstorm
+    body: |
+      Ground rules: quantity before quality, build on each other's ideas, no criticism yet.
+      First we collect, then we vote.
+    notes: Write the challenge in one sentence on the next slide's title, for example "How might we make our customers' first week easier?"
+  - type: word_cloud
+    title: What words come to mind when you think about the challenge?
+    max_entries: 3
+    merge_words: true
+  - type: open_text
+    title: "How might we…? Share as many ideas as you can"
+    max_entries: 10
+    max_length: 200
+    layout: cards
+    timer: 300
+    timer_start: auto
+    notes: Five minutes of silent brainstorming. Approve ideas as they come in so everyone can build on them.
+  - type: content
+    title: Break – stretch your legs
+    body: We'll group the ideas into a shortlist while you take a short break.
+    timer: 300
+  - type: points
+    title: Spend 10 dots on the ideas you like best
+    budget: 10
+    options:
+      - label: Idea 1
+      - label: Idea 2
+      - label: Idea 3
+      - label: Idea 4
+      - label: Idea 5
+      - label: Idea 6
+    notes: Replace the options with the shortlist before the session starts again.
+  - type: best_worst
+    title: Which idea is most and least promising?
+    options:
+      - label: Idea 1
+      - label: Idea 2
+      - label: Idea 3
+      - label: Idea 4
+      - label: Idea 5
+      - label: Idea 6
+    set_size: 3
+    rounds: 4
+  - type: matrix
+    title: Place the top ideas on effort and impact
+    preset: effort_impact
+    steps: 5
+    quadrants: [Quick wins, Big bets, Fill-ins, Not now]
+    options:
+      - label: Idea 1
+      - label: Idea 2
+      - label: Idea 3
+      - label: Idea 4
+  - type: multiple_choice
+    title: Which idea would you like to work on?
+    multi_select: true
+    max_choices: 2
+    options:
+      - label: Idea 1
+      - label: Idea 2
+      - label: Idea 3
+      - label: Idea 4
+  - type: content
+    title: Great work!
+    body: |
+      Every idea is in the export, not only the winners.
+      Next step: small teams turn the top ideas into experiments.
