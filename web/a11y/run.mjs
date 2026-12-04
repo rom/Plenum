@@ -290,6 +290,7 @@ async function soundChecks(browser, op, srv, ctxOpts) {
       sound: {
         background: { src: track.url, target: 'both', loop: true, title: 'Calm theme', transcript: 'Instrumental music, no words.' },
         events: { countdown: 'both', time_up: 'both', reveal: 'both', leaderboard: 'screen', qa_question: 'console', answer: 'phones', reaction: 'screen' },
+        effects: { reveal: 'library:fanfare' },
       },
     },
     slides: [
@@ -301,6 +302,16 @@ async function soundChecks(browser, op, srv, ctxOpts) {
   await ed.goto(srv.url + '/edit/' + pres.id);
   await ed.waitForSelector('.snd-ed');
   await check(ed, 'editor: slide sound (opening sound and soundtrack)', { settle: 600 });
+  // The sound library browser of an empty sound field (slide 2), on effects and on music.
+  await ed.locator('#slide-item-1').click();
+  await ed.getByRole('button', { name: 'Browse the sound library' }).first().click();
+  await ed.waitForSelector('.slib li');
+  await check(ed, 'editor: sound library browser (effects)', { settle: 400 });
+  await ed.locator('.slib .kinds button', { hasText: 'Music' }).click();
+  await check(ed, 'editor: sound library browser (music)', { settle: 400 });
+  await ed.locator('.slib .kinds button', { hasText: 'Organisation' }).click();
+  await check(ed, 'editor: sound library browser (organisation)', { settle: 600 });
+  await ed.locator('#slide-item-0').click();
   await ed.getByRole('tab', { name: 'Settings' }).click();
   await ed.waitForSelector('.snd-set table');
   await check(ed, 'editor: sound settings (background track and events)');
@@ -630,6 +641,12 @@ async function main() {
       await qrScreen.goto(srv.url + '/screen/' + pres.id);
       await qrScreen.waitForSelector('.qr-overlay img');
       await check(qrScreen, 'screen: join QR overlay', { settle: 600 });
+      // The presenter enlarges the join QR code on the big screen (this window only).
+      await qrScreen.locator('.qr-overlay button.qz-open').click();
+      await qrScreen.waitForSelector('dialog.qz[open]');
+      await check(qrScreen, 'screen: enlarged join QR', { settle: 400 });
+      await qrScreen.keyboard.press('Escape');
+      await qrScreen.waitForSelector('dialog.qz', { state: 'detached' });
       await qrScreen.close();
       await page.locator('header button', { hasText: 'Show QR' }).click();
       await page.waitForSelector('.stage-box .qr-overlay', { state: 'detached' });
@@ -1388,6 +1405,23 @@ async function main() {
       await progPhone.waitForSelector('.pmeter.bottom [role=progressbar]');
       await check(progPhone, 'participant: progress meter (self-paced, skip logic)', { settle: 400 });
       await api(op, srv.url, 'POST', `/api/v1/presentations/${survey.id}/live`, { action: 'stop' });
+      // Self-paced read-ahead: the phone holds only the next questions; past
+      // them while offline it says the next one loads once back online.
+      const longSurvey = await api(op, srv.url, 'POST', '/api/v1/presentations/import', {
+        title: 'Read-ahead survey',
+        settings: { pace: 'audience' },
+        slides: ['One', 'Two', 'Three', 'Four', 'Five'].map((n, i) => ({ id: 'r' + i, type: 'yes_no', title: `Question ${n}?` })),
+      });
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${longSurvey.id}/live`, { action: 'start' });
+      await progPhone.goto(srv.url + '/j/' + longSurvey.code);
+      await progPhone.waitForSelector('.audience .qhead');
+      await progCtx.setOffline(true);
+      for (let i = 0; i < 3; i++) await progPhone.locator('.audience .nav .btn.primary').click();
+      await progPhone.waitForSelector('.audience [data-ahead=edge]');
+      await check(progPhone, 'participant: self-paced, next question waits for the network', { settle: 300 });
+      await progCtx.setOffline(false);
+      await progPhone.waitForSelector('.audience .qhead', { timeout: 20000 });
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${longSurvey.id}/live`, { action: 'stop' });
       await progCtx.close();
 
       // Countdowns: the editor's options, a break on a content slide (big
@@ -1669,6 +1703,22 @@ async function main() {
       await page.goto(srv.url + '/account');
       await page.waitForSelector('main');
       await check(page, 'account');
+      // Appearance of the app: a light, a dark and the high-contrast theme
+      // on the account page (with its theme previews) and the dashboard, then
+      // back to "match system" for the rest of the run.
+      for (const look of ['autumn', 'ocean', 'contrast']) {
+        await page.locator(`#appearance input[value=${look}]`).check();
+        await page.waitForFunction((v) => document.documentElement.dataset.theme === v, look);
+        await check(page, `account: appearance ${look}`, { settle: 400 });
+        await page.goto(srv.url + '/dashboard');
+        await page.waitForSelector('main');
+        await check(page, `dashboard: appearance ${look}`, { settle: 600 });
+        await page.goto(srv.url + '/account');
+        await page.waitForSelector('#appearance');
+      }
+      await api(op, srv.url, 'PUT', '/api/v1/auth/appearance', { theme: '' });
+      await page.goto(srv.url + '/account');
+      await page.waitForSelector('#appearance');
       await page.goto(srv.url + '/admin');
       await page.waitForSelector('main');
       await check(page, 'admin', { settle: 800 });

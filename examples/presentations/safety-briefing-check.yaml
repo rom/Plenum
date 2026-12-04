@@ -1,0 +1,95 @@
+# Safety briefing with a knowledge check: the essentials of fire safety,
+# a short quiz with explanations (choice, true or false, put in order and
+# type the answer), confidence before and after, and reported hazards.
+title: Safety briefing with knowledge check
+settings:
+  theme: camouflage
+  font: atkinson
+  frame: card
+  layout: classic
+  results_on_phones: true
+  text_moderation: true
+  language: en
+slides:
+  - type: content
+    title: Safety briefing
+    body: |
+      Fifteen minutes that matter: how to raise the alarm, how to get out and how to help others.
+      We end with a short knowledge check. It is anonymous – it shows us what to repeat, not who got it wrong.
+    notes: Add your own site's assembly point, first aiders and fire wardens to the next slide.
+  - type: before_after
+    title: How confident are you that you know what to do if the fire alarm goes off?
+    format: confidence
+    notes: Run the "before" round now and the "after" round once the quiz is done.
+  - type: content
+    title: If you discover a fire
+    body: |
+      1. Raise the alarm – shout "Fire!" and press the nearest call point.
+      2. Call the emergency number and give the address.
+      3. Leave by the nearest safe exit. Never use the lift.
+      4. Go to the assembly point and stay until you are told it is safe.
+      Only fight a small fire if you are trained and your escape route stays clear behind you.
+  - type: quiz
+    title: What should you do first when you discover a fire?
+    time_limit: 20
+    shuffle: true
+    options:
+      - {id: a, label: Try to put it out}
+      - {id: b, label: Raise the alarm}
+      - {id: c, label: Collect your belongings}
+      - {id: d, label: Open the windows}
+    correct: [b]
+    explanation: Raising the alarm first gets everyone moving and brings help. Opening windows feeds the fire with oxygen.
+  - type: quiz
+    quiz_kind: true_false
+    title: In a fire, the lift is the quickest safe way out of a tall building.
+    time_limit: 15
+    correct: ["false"]
+    explanation: Lifts can stop between floors or open onto the fire floor. Always use the stairs unless the fire service tells you otherwise.
+  - type: quiz
+    title: Which of these is NOT part of the fire triangle?
+    time_limit: 20
+    shuffle: true
+    options:
+      - {id: heat, label: Heat}
+      - {id: fuel, label: Fuel}
+      - {id: oxygen, label: Oxygen}
+      - {id: water, label: Water}
+    correct: [water]
+    explanation: A fire needs heat, fuel and oxygen. Take one away and the fire goes out.
+  - type: quiz
+    quiz_kind: order
+    title: Put the steps for using a fire extinguisher in order (PASS)
+    time_limit: 30
+    partial_credit: true
+    options:
+      - label: Pull the pin
+      - label: Aim at the base of the fire
+      - label: Squeeze the handle
+      - label: Sweep from side to side
+    explanation: Pull, Aim, Squeeze, Sweep. Aim at the base of the flames, not the top.
+  - type: quiz
+    quiz_kind: true_false
+    title: Water is safe to use on a fire in an electrical appliance that is still plugged in.
+    time_limit: 15
+    correct: ["false"]
+    explanation: Water conducts electricity. Cut the power if you safely can and use a CO₂ extinguisher.
+  - type: quiz
+    quiz_kind: type_answer
+    title: Which number reaches the emergency services from any phone in the European Union?
+    time_limit: 20
+    accepted: ["112"]
+    explanation: 112 works free of charge in every EU country, also from mobile phones.
+  - type: yes_no
+    title: Do you know where your nearest assembly point is?
+    dont_know: true
+  - type: open_text
+    title: Have you noticed a hazard at work that we should look at?
+    body: Blocked exits, trailing cables, missing signs – anything that worries you.
+    max_entries: 3
+    max_length: 280
+  - type: content
+    title: Stay safe
+    body: |
+      Thank you for taking part.
+      Report hazards as soon as you see them – a quick report today can prevent an accident tomorrow.

@@ -1,0 +1,129 @@
+# Sports trivia night: a team quiz with every kind of quiz question, from
+# put in order and categorise to number guesses, with sounds and two
+# leaderboards.
+title: Sports trivia night
+settings:
+  theme: summer
+  font: montserrat
+  frame: rounded
+  layout: focus
+  nicknames: true
+  reactions: true
+  profanity: mask
+  language: en
+  teams:
+    enabled: true
+    assign: auto
+    scoring: average
+    teams:
+      - {id: red, name: Red Rockets}
+      - {id: blue, name: Blue Sharks}
+      - {id: green, name: Green Giants}
+  sound:
+    events:
+      countdown: screen
+      time_up: screen
+      reveal: both
+      leaderboard: screen
+slides:
+  - type: content
+    title: Sports trivia night
+    body: |
+      Pick a nickname – you'll be put in a team automatically.
+      Answer fast: correct answers score more the quicker you are.
+  - type: quiz
+    title: How many rings are there in the Olympic symbol?
+    time_limit: 15
+    options:
+      - {id: a, label: "4"}
+      - {id: b, label: "5"}
+      - {id: c, label: "6"}
+      - {id: d, label: "7"}
+    correct: [b]
+    explanation: Five interlocking rings – blue, yellow, black, green and red – designed by Pierre de Coubertin.
+  - type: quiz
+    quiz_kind: type_answer
+    title: In which city were the first modern Olympic Games held in 1896?
+    time_limit: 20
+    accepted: [Athens, Athina, Athína]
+    fuzzy: true
+  - type: quiz
+    quiz_kind: true_false
+    title: A volleyball team has six players on the court.
+    time_limit: 15
+    correct: ["true"]
+    explanation: Six players per team are on the court at a time in indoor volleyball; beach volleyball is played in pairs.
+  - type: quiz
+    quiz_kind: match
+    title: Match the word with its sport
+    time_limit: 40
+    partial_credit: true
+    options:
+      - {label: Shuttlecock, match: Badminton}
+      - {label: Puck, match: Ice hockey}
+      - {label: Peloton, match: Cycling}
+      - {label: House, match: Curling}
+  - type: quiz
+    quiz_kind: order
+    title: Put the tennis Grand Slams in calendar order, starting in January
+    time_limit: 30
+    partial_credit: true
+    options:
+      - label: Australian Open
+      - label: French Open
+      - label: Wimbledon
+      - label: US Open
+  - type: leaderboard
+    title: Halfway leaderboard
+  - type: quiz
+    quiz_kind: number
+    title: How long is a marathon, in kilometres?
+    time_limit: 25
+    min_value: 20
+    max_value: 60
+    step: 0.1
+    unit: km
+    correct_value: 42.2
+    tolerance: 1
+    explanation: 42.195 km. The distance was fixed in 1921, based on the course of the 1908 London Olympics.
+  - type: quiz
+    quiz_kind: categorize
+    title: Summer or winter Olympic sport?
+    time_limit: 40
+    categories:
+      - {id: summer, label: Summer Olympics}
+      - {id: winter, label: Winter Olympics}
+    options:
+      - {label: Biathlon, match: winter}
+      - {label: Rowing, match: summer}
+      - {label: Skeleton, match: winter}
+      - {label: Fencing, match: summer}
+      - {label: Curling, match: winter}
+      - {label: Handball, match: summer}
+  - type: quiz
+    title: How many players does each team have on the ice during normal play in ice hockey?
+    time_limit: 20
+    options:
+      - {id: a, label: "5"}
+      - {id: b, label: "6"}
+      - {id: c, label: "7"}
+      - {id: d, label: "11"}
+    correct: [b]
+    explanation: Six – five skaters and a goaltender.
+  - type: quiz
+    title: How long is a regular football (soccer) match, without stoppage time and extra time?
+    time_limit: 20
+    options:
+      - {id: a, label: 60 minutes}
+      - {id: b, label: 80 minutes}
+      - {id: c, label: 90 minutes}
+      - {id: d, label: 100 minutes}
+    correct: [c]
+    explanation: Two halves of 45 minutes.
+  - type: leaderboard
+    title: Final leaderboard
+  - type: content
+    title: Thanks for playing!
+    body: |
+      Congratulations to the champions.
+      Same time next month – bring your friends.

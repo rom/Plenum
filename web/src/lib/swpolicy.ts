@@ -14,7 +14,7 @@ export const SHELL_URL = '/';
 export const OFFLINE_URL = '/offline.html';
 
 /** Static files precached besides the hashed assets of the entry page. */
-export const STATIC_FILES = [SHELL_URL, OFFLINE_URL, '/theme.css', '/manifest.webmanifest', '/favicon.svg', '/logo-mark.svg', '/icon-192.png'];
+export const STATIC_FILES = [SHELL_URL, OFFLINE_URL, '/theme.css', '/theme-boot.js', '/manifest.webmanifest', '/favicon.svg', '/logo-mark.svg', '/icon-192.png'];
 
 export type Strategy = 'bypass' | 'participant' | 'asset' | 'static';
 

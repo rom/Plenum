@@ -1,0 +1,70 @@
+# Trivselstjek (dansk): et kort, anonymt tjek af trivsel og energi med en
+# vejrtrækningspause på et minut (nedtælling på en indholdsside), og hvor
+# man kan få hjælp. Fritekst modereres.
+title: Trivselstjek
+settings:
+  theme: lavender
+  font: nunito
+  frame: rounded
+  layout: classic
+  results_on_phones: true
+  text_moderation: true
+  profanity: mask
+  language: da
+slides:
+  - type: content
+    title: Trivselstjek
+    body: |
+      Et kort, anonymt tjek af, hvordan vi har det.
+      Der er ingen rigtige eller forkerte svar, og ingen kan se, hvem der har svaret hvad.
+  - type: multiple_choice
+    title: Hvordan har du det i dag?
+    chart: donut
+    options:
+      - label: 😀 Rigtig godt
+      - label: 🙂 Godt
+      - label: 😐 Okay
+      - label: 😕 Ikke så godt
+      - label: 😣 Skidt
+  - type: content
+    title: Et minuts pause
+    body: |
+      Luk øjnene, hvis du har lyst.
+      Træk vejret roligt ind gennem næsen i fire sekunder, og pust langsomt ud i seks.
+      Fortsæt, til uret står på nul.
+    timer: 60
+    timer_start: auto
+  - type: word_cloud
+    title: Hvad giver dig energi i hverdagen?
+    max_entries: 3
+    merge_words: true
+  - type: scale
+    title: Hvor ofte har du oplevet dette de seneste to uger?
+    scale_min: 1
+    scale_max: 5
+    min_label: Aldrig
+    max_label: Hele tiden
+    options:
+      - label: Jeg har haft overskud
+      - label: Jeg har sovet godt
+      - label: Jeg har følt mig stresset
+      - label: Jeg har haft nogen at tale med
+  - type: slider
+    title: Hvor meget energi har du lige nu?
+    min_value: 0
+    max_value: 10
+    step: 1
+    min_label: Helt flad
+    max_label: Fuld af energi
+  - type: yes_no
+    title: Ved du, hvor du kan få hjælp, hvis du får det svært?
+    dont_know: true
+  - type: open_text
+    title: Hvad kunne gøre din hverdag lidt bedre?
+    max_entries: 2
+    max_length: 280
+  - type: content
+    title: Pas godt på dig selv
+    body: |
+      Tak, fordi du var med.
+      Har du brug for at tale med nogen, så kontakt din leder, en kollega du stoler på, eller jeres medarbejderrådgivning. Ring 112, hvis det er akut.

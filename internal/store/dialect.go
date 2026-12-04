@@ -280,7 +280,13 @@ var migrations = [][]string{
 	// Start times of per-participant countdowns in self-paced surveys
 	// (migration 21, see countdowns.go).
 	countdownStartsMigration,
-	// Translation groups of catalogue items (migration 22, see
+	// Each user's appearance (colour theme of the application; migration
+	// 22, see users.go).
+	uiThemeMigration,
+	// The organisation's sound library: uploads shared with everybody
+	// (migration 23, see orgsounds.go).
+	orgSoundsMigration,
+	// Translation groups of catalogue items (migration 24, see
 	// catalogue_translations.go).
 	catalogueTranslationsMigration,
 }

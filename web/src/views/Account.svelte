@@ -6,6 +6,7 @@
   import Shell from '../components/Shell.svelte';
   import Icon from '../components/Icon.svelte';
   import TrashPanel from '../components/admin/TrashPanel.svelte';
+  import AppearancePicker from '../components/AppearancePicker.svelte';
   import { download } from '../lib/compliance';
 
   let current = $state('');
@@ -114,6 +115,7 @@
         <button class="btn primary" onclick={exportMine} disabled={exporting} aria-busy={exporting}><Icon name="download" size={18} />{t('dsar.download')}</button>
       </section>
     </div>
+    <AppearancePicker />
     <section class="trash">
       <h2><Icon name="trash" /> {t('trash.mine')}</h2>
       <TrashPanel scope="mine" />

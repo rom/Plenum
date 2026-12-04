@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/rom/plenum/internal/auth"
+	"github.com/rom/plenum/internal/config"
 	"github.com/rom/plenum/internal/model"
 	"github.com/rom/plenum/internal/qrcode"
 	"github.com/rom/plenum/internal/store"
@@ -390,6 +391,31 @@ func (s *Server) handlePassword(w http.ResponseWriter, r *http.Request) {
 	_ = s.store.CreateSession(r.Context(), p.session)
 	s.audit(r.Context(), r, "", "auth.password_change", "user", p.user.ID, "success", nil)
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// handleAppearance stores the signed-in user's appearance: the colour theme
+// of the application itself ("system", "light", "dark", "contrast" or any
+// other theme name), or "" for the organisation default
+// (branding.app_theme). Presentations keep their own theme.
+func (s *Server) handleAppearance(w http.ResponseWriter, r *http.Request) {
+	p := principalFrom(r.Context())
+	var in struct {
+		Theme string `json:"theme"`
+	}
+	if err := decode(w, r, 512, &in); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if in.Theme != "" && !config.ValidAppTheme(in.Theme) {
+		writeErr(w, http.StatusBadRequest, "invalid_theme", "unknown theme")
+		return
+	}
+	if err := s.store.SetUITheme(r.Context(), p.user.ID, in.Theme); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	p.user.UITheme = in.Theme
+	writeJSON(w, http.StatusOK, map[string]string{"ui_theme": in.Theme, "app_theme": s.cfg().Branding.AppTheme})
 }
 
 // OIDC flow: start sets a signed, short-lived cookie with state, nonce and

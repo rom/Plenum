@@ -1,0 +1,113 @@
+# Tiedemessut (suomi): tiedevisa, jossa on monta eri visatyyppiä,
+# ennustus pudotuskokeesta, pistetaulu, yleisöäänestys suosikkiprojekteista
+# ja sanapilvi. Sopii koululaisille: kirosanat estetään.
+title: Tiedemessut
+settings:
+  theme: playful
+  font: nunito
+  frame: rounded
+  layout: focus
+  nicknames: true
+  reactions: true
+  text_moderation: true
+  profanity: block
+  language: fi
+  sound:
+    events:
+      countdown: screen
+      reveal: screen
+      leaderboard: screen
+slides:
+  - type: content
+    title: Tervetuloa tiedemessuille!
+    body: |
+      Liity koodilla ja valitse nimimerkki.
+      Ensin pieni tiedevisa – nopeat oikeat vastaukset tuovat eniten pisteitä!
+  - type: prediction
+    title: Höyhen ja vasara pudotetaan yhtä aikaa ilmattomassa tilassa. Kumpi osuu maahan ensin?
+    options:
+      - {id: feather, label: Höyhen}
+      - {id: hammer, label: Vasara}
+      - {id: same, label: Ne osuvat maahan yhtä aikaa}
+    correct: [same]
+    explanation: Ilman ilmanvastusta kaikki kappaleet putoavat samalla kiihtyvyydellä. Apollo 15 -astronautti David Scott näytti tämän Kuussa vuonna 1971.
+  - type: quiz
+    title: Mikä on kullan kemiallinen merkki?
+    time_limit: 20
+    shuffle: true
+    options:
+      - {id: au, label: Au}
+      - {id: ag, label: Ag}
+      - {id: go, label: Go}
+      - {id: gd, label: Gd}
+    correct: [au]
+    explanation: Au tulee kullan latinankielisestä nimestä aurum. Ag on hopea ja Gd gadolinium.
+  - type: quiz
+    quiz_kind: true_false
+    title: Merenpinnan tasolla vesi kiehuu 100 celsiusasteessa.
+    time_limit: 15
+    correct: ["true"]
+    explanation: Normaalissa ilmanpaineessa kyllä. Korkealla vuorilla ilmanpaine on pienempi, joten vesi kiehuu alemmassa lämpötilassa.
+  - type: quiz
+    quiz_kind: order
+    title: Järjestä planeetat Auringosta alkaen
+    time_limit: 30
+    partial_credit: true
+    options:
+      - label: Merkurius
+      - label: Venus
+      - label: Maa
+      - label: Mars
+      - label: Jupiter
+  - type: quiz
+    quiz_kind: number
+    title: Kuinka monta luuta aikuisen ihmisen luurangossa on?
+    time_limit: 25
+    min_value: 100
+    max_value: 400
+    step: 1
+    correct_value: 206
+    tolerance: 10
+    explanation: Aikuisella on yleensä 206 luuta. Vastasyntyneellä niitä on enemmän, koska osa luista luutuu kasvaessa yhteen.
+  - type: quiz
+    quiz_kind: type_answer
+    title: Mikä kaasu muodostaa suurimman osan maapallon ilmakehästä?
+    time_limit: 25
+    accepted: [typpi, typpikaasu, N2]
+    fuzzy: true
+    explanation: Typpeä on noin 78 % ilmasta ja happea noin 21 %.
+  - type: quiz
+    quiz_kind: categorize
+    title: Nisäkäs vai ei?
+    time_limit: 40
+    categories:
+      - {id: mammal, label: Nisäkäs}
+      - {id: other, label: Ei nisäkäs}
+    options:
+      - {label: Valas, match: mammal}
+      - {label: Lepakko, match: mammal}
+      - {label: Delfiini, match: mammal}
+      - {label: Pingviini, match: other}
+      - {label: Hai, match: other}
+      - {label: Krokotiili, match: other}
+  - type: leaderboard
+    title: Visan pistetaulu
+  - type: points
+    title: Jaa 10 pistettä suosikkiprojekteillesi
+    budget: 10
+    options:
+      - label: Projekti A
+      - label: Projekti B
+      - label: Projekti C
+      - label: Projekti D
+      - label: Projekti E
+    notes: Vaihda vaihtoehdoiksi messujen projektien nimet.
+  - type: word_cloud
+    title: Mitä haluaisit itse tutkia?
+    max_entries: 2
+    merge_words: true
+  - type: content
+    title: Kiitos käynnistä!
+    body: |
+      Onnea visan voittajalle ja kaikille tutkijoille.
+      Yleisön suosikkiprojekti palkitaan messujen päätteeksi.
