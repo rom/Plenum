@@ -48,6 +48,13 @@ func samlStart(t *testing.T, c *client) (reqID, relay string, cookie *http.Cooki
 	if r.code != http.StatusFound {
 		t.Fatalf("start: %d %s", r.code, r.body)
 	}
+	return parseSAMLStart(t, r)
+}
+
+// parseSAMLStart reads the request ID, relay state and state cookie from a
+// /start response.
+func parseSAMLStart(t *testing.T, r resp) (reqID, relay string, cookie *http.Cookie) {
+	t.Helper()
 	loc, _ := url.Parse(r.header.Get("Location"))
 	raw, _ := base64.StdEncoding.DecodeString(loc.Query().Get("SAMLRequest"))
 	xml, err := io.ReadAll(flate.NewReader(bytes.NewReader(raw)))

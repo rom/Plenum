@@ -48,6 +48,25 @@ func aggregateQuiz(q *Question, sl *model.Slide, resp []store.Response) {
 	if sl.QuizKind == model.QuizCategorize {
 		q.Sorted = sortedItems(sl, resp)
 	}
+	if sl.QuizKind == model.QuizPin {
+		q.Sorted = areaItems(sl, resp)
+	}
+}
+
+// areaItems counts, for every correct area of a pin quiz, the pins inside
+// it ("area:N", 1-based) and the share of respondents.
+func areaItems(sl *model.Slide, resp []store.Response) []Item {
+	out := make([]Item, len(sl.Areas))
+	for i, a := range sl.Areas {
+		n := 0
+		for _, r := range resp {
+			if len(r.Answer.Pins) == 1 && a.Contains(r.Answer.Pins[0]) {
+				n++
+			}
+		}
+		out[i] = Item{ID: fmt.Sprintf("area:%d", i+1), Label: fmt.Sprintf("%d: %s", i+1, model.AreaText(a)), Count: n, Value: pct(n, len(resp)), Correct: true}
+	}
+	return out
 }
 
 // aggregateQuestion handles NPS, categorise and fill-in-the-blanks.
@@ -158,6 +177,20 @@ func questionValues(sl *model.Slide, q *Question, open bool) []Value {
 	case model.Quiz:
 		if sl.QuizKind == model.QuizCategorize {
 			out = append(out, sortedValues(sl, q, open)...)
+		}
+		if sl.QuizKind == model.QuizPin {
+			for i, a := range sl.Areas {
+				id := fmt.Sprintf("area:%d", i+1)
+				v := Value{Key: "pin_" + id, Item: fmt.Sprintf("%d: %s", i+1, model.AreaText(a)), Metric: MetricShare}
+				if open {
+					for _, it := range q.Sorted {
+						if it.ID == id {
+							v.Value = fp(it.Value)
+						}
+					}
+				}
+				out = append(out, v)
+			}
 		}
 		if sl.QuizKind == model.QuizNumber {
 			v := Value{Key: "number", Metric: MetricMean}

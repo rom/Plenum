@@ -31,6 +31,8 @@ func questionPres() *model.Presentation {
 			Options: []model.Option{{ID: "cat", Label: "Cat", Match: "m"}, {ID: "owl", Label: "Owl", Match: "b"}}},
 		{ID: "gr", Type: model.Quiz, QuizKind: model.QuizGraded, Title: "Explain"},
 		{ID: "tf", Type: model.Quiz, QuizKind: model.QuizTrueFalse, Title: "True?", Correct: []string{model.TrueID}, Explanation: "Yes it is."},
+		{ID: "pq", Type: model.Quiz, QuizKind: model.QuizPin, Title: "Where?", Image: "/media/abcdefgh", ImageAlt: "A map",
+			Areas: []model.Area{{Shape: model.AreaCircle, X: 0.5, Y: 0.5, W: 0.2, H: 0.2}, {Shape: model.AreaRect, X: 0.2, Y: 0.2, W: 0.1, H: 0.1}}},
 	}}
 	if err := model.Normalize(p); err != nil {
 		panic(err)
@@ -51,6 +53,8 @@ func questionResults() map[string]*live.Results {
 		"cq": {Respondents: 1, Quiz: &live.QuizResult{Kind: model.QuizCategorize, Correct: ip(0), Partial: ip(1)}, Sorted: []live.SortResult{{ID: "cat", Label: "Cat", Count: 1, Counts: []int{1, 0}, Match: "m", Right: 1}}},
 		"gr": {Respondents: 2, Quiz: &live.QuizResult{Kind: model.QuizGraded, Correct: ip(1), Partial: ip(1), Pending: 0, Answers: []live.AnswerGroup{{Text: "Light", Count: 1}}}},
 		"tf": {Respondents: 1, Options: []live.OptionResult{{ID: "true", Label: "Sant", Count: 1, Percent: 100, Correct: true}, {ID: "false", Label: "Falskt"}}},
+		"pq": {Respondents: 4, Quiz: &live.QuizResult{Kind: model.QuizPin, Correct: ip(3), Partial: ip(0), AreaHits: []int{2, 1},
+			Pins: []live.PinMark{{X: 0.5, Y: 0.5, Hit: live.HitCorrect}, {X: 0.55, Y: 0.5, Hit: live.HitCorrect}, {X: 0.2, Y: 0.2, Hit: live.HitCorrect}, {X: 0.9, Y: 0.9, Hit: live.HitWrong}}}},
 	}
 }
 
@@ -66,6 +70,7 @@ func TestBuild_NewTypes(t *testing.T) {
 		{SlideID: "gr", ParticipantID: "y", Answer: model.Answer{Text: "Sun", Grade: &model.Grade{Status: model.GradeCorrect, Points: 1000, Auto: true}}, Score: 1000},
 		{SlideID: "gr", ParticipantID: "z", Answer: model.Answer{Text: "?"}},
 		{SlideID: "gr", ParticipantID: "old", Round: 7, Answer: model.Answer{Text: "old round"}},
+		{SlideID: "pq", ParticipantID: "x", Answer: model.Answer{Pins: []model.Point{{X: 0.5, Y: 0.55}}}, Score: 900},
 	}}
 	sheets := Build(p, res, map[string]int{}, questionResults())
 	var all strings.Builder
@@ -85,6 +90,9 @@ func TestBuild_NewTypes(t *testing.T) {
 		"Not graded yet|0", "Partly correct|1", "Explanation: Yes it is.",
 		"|9|", "I like [coffee] and [___].", "Sweden → Oslo", "=Light [partial: close]", "Sun [correct, auto]",
 		"partial|300|close", "correct (auto)|1000", "|?|pending|0|",
+		"quiz:pin|Where?|Area 1: circle at x 50 %, y 50 % (20 × 20 %) ✓|2||50", "Area 2: rect at x 20 %, y 20 % (10 × 10 %) ✓|1||25",
+		"Outside every area|1||25", "Correct answer: circle at x 50 %, y 50 % (20 × 20 %); rect at x 20 %, y 20 % (10 × 10 %)",
+		"|x 50 %, y 55 %|900|",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("missing %q", want)
@@ -139,6 +147,11 @@ func TestBuildReport_NewTypes(t *testing.T) {
 	if b := byTitle["True?"].Blocks; b[len(b)-1].Kind != KindList {
 		t.Fatalf("choice quiz explanation %+v", b)
 	}
+	pq := byTitle["Where?"].Blocks
+	if len(pq) != 3 || pq[0].Kind != KindPlot || len(pq[0].Points) != 4 || pq[0].Points[3].Y > 0.11 || pq[1].Kind != KindTable ||
+		pq[1].Head[1] != "Nålar" || pq[1].Rows[0][0] != "Rätt område 1 ✓" || pq[1].Rows[0][1] != "2 (50 %)" || pq[1].Rows[2][0] != "Utanför alla områden" || pq[2].Kind != KindStats {
+		t.Fatalf("pin quiz blocks %+v", pq)
+	}
 	var buf bytes.Buffer
 	if err := WritePDF(&buf, rep); err != nil {
 		t.Fatal(err)
@@ -150,8 +163,17 @@ func TestBuildReport_NewTypes(t *testing.T) {
 	}
 	readPPTX(t, buf.Bytes())
 	buf.Reset()
-	if err := WriteMarkdown(&buf, rep); err != nil || !strings.Contains(buf.String(), "coffee") {
+	if err := WriteMarkdown(&buf, rep); err != nil || !strings.Contains(buf.String(), "coffee") || !strings.Contains(buf.String(), "Rätt område 2") {
 		t.Fatal(err)
+	}
+	for name, write := range map[string]func(*bytes.Buffer) error{
+		"docx": func(b *bytes.Buffer) error { return WriteDOCX(b, rep) },
+		"rtf":  func(b *bytes.Buffer) error { return WriteRTF(b, rep) },
+	} {
+		buf.Reset()
+		if err := write(&buf); err != nil || buf.Len() == 0 {
+			t.Fatalf("%s: %v", name, err)
+		}
 	}
 	if l := questionLabels["xx"]; l.NPS != "" {
 		t.Fatal("unknown language")

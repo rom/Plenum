@@ -365,8 +365,9 @@ type Question struct {
 	Quiz          *Quiz           `json:"quiz,omitempty"`
 	Num           *NumberStat     `json:"number_stat,omitempty"`
 	// NPS (net promoter score questions), Sorted (categorise: how often an
-	// item went into a category, "item:category") and Blanks (fill in the
-	// blanks: the top answers per blank, "blank:word").
+	// item went into a category, "item:category"; pin quiz: the pins in
+	// each correct area, "area:N") and Blanks (fill in the blanks: the top
+	// answers per blank, "blank:word").
 	NPS    *NPSStat `json:"nps,omitempty"`
 	Sorted []Item   `json:"sorted,omitempty"`
 	Blanks []Item   `json:"blanks,omitempty"`

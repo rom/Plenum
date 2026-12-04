@@ -17,7 +17,7 @@ export const MAX_PAIR_ROUNDS = 40;
 export const MAX_MATRIX_STEPS = 11;
 
 /** Quiz variants in the order the editor offers them ('' is the classic choice quiz). */
-export const quizKinds: QuizKind[] = ['', 'true_false', 'type_answer', 'order', 'number', 'match', 'categorize', 'graded'];
+export const quizKinds: QuizKind[] = ['', 'true_false', 'type_answer', 'order', 'number', 'match', 'categorize', 'graded', 'pin'];
 
 export const fieldKinds: FieldKind[] = ['short_text', 'long_text', 'number', 'email', 'single_choice', 'multi_choice', 'checkbox', 'date', 'rating'];
 
@@ -56,6 +56,14 @@ export function isInteractive(t: SlideType | undefined): boolean {
     t === 'yes_no' || t === 'nps' || t === 'fill_blanks' || t === 'categorize' || t === 'quadrant_notes' || t === 'prediction' ||
     t === 'before_after' || t === 'best_worst' || t === 'pairwise'
   );
+}
+
+/**
+ * Whether the slide image is the board participants pin on (pin poll and
+ * pin quiz): it is then part of the question, not a decoration.
+ */
+export function pinBoard(s: Slide | undefined): boolean {
+  return !!s && (s.type === 'pin' || (s.type === 'quiz' && s.quiz_kind === 'pin'));
 }
 
 /** Slide types whose options are edited as a list in the editor. */
@@ -164,6 +172,9 @@ export function quizOfKind(base: Slide, kind: QuizKind, t: (k: string) => string
       const cats = opt(2, 'editor.category');
       return { ...out, categories: cats, options: opt(4, 'editor.item').map((o, i) => ({ ...o, match: cats[i % 2].id })) };
     }
+    case 'pin':
+      // The areas are added once the image is there (circles need its shape).
+      return { ...out, image_alt: base.image_alt ?? '', areas: base.quiz_kind === 'pin' ? (base.areas ?? []) : [] };
   }
 }
 
@@ -328,6 +339,11 @@ export function slideProblems(s: Slide): string[] {
     const keys = opts.map((o) => (o.match ?? '').trim().toLowerCase() || (o.match_image ? 'image:' + o.match_image : ''));
     if (keys.some((k) => !k) || new Set(keys).size !== keys.length) p.push('editor.problem.pairs');
     if (opts.some((o) => o.match_image && !(o.match ?? '').trim() && !(o.match_alt ?? '').trim())) p.push('editor.problem.matchAlt');
+  }
+  if (kind === 'pin') {
+    if (!s.image) p.push('editor.problem.pinImage');
+    else if (!(s.image_alt ?? '').trim()) p.push('editor.problem.imageAlt');
+    if (!(s.areas ?? []).length) p.push('editor.problem.pinAreas');
   }
   if (s.type === 'categorize' || kind === 'categorize') {
     const cats = s.categories ?? [];

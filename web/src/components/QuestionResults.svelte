@@ -5,6 +5,7 @@
   import { audienceT } from '../state/audience.svelte';
   import WordCloud from './WordCloud.svelte';
   import NumberResults from './NumberResults.svelte';
+  import PinQuizResults from './PinQuizResults.svelte';
   import Icon from './Icon.svelte';
   const ta = audienceT();
 
@@ -85,6 +86,8 @@
         {/each}
       </tbody>
     </table>
+  {:else if kind === 'pin'}
+    <PinQuizResults {slide} quiz={q} respondents={results.respondents} {size} {lang} />
   {:else if kind === 'number' && results.number}
     <NumberResults result={results.number} unit={slide.unit} step={slide.step} {lang} {size} showCorrect={revealed} />
   {:else if (kind === 'type_answer' || kind === 'graded') && q}
@@ -117,7 +120,7 @@
     </ol>
   {/if}
 
-  {#if slide.type === 'quiz' && q && q.correct !== undefined}
+  {#if slide.type === 'quiz' && q && q.correct !== undefined && kind !== 'pin'}
     <p class="summary">{ta('results.quizSummary', { correct: q.correct, partial: q.partial ?? 0, total: results.respondents })}</p>
   {/if}
 </div>

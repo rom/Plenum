@@ -401,13 +401,15 @@ func (s *Server) handleOIDCStart(w http.ResponseWriter, r *http.Request) {
 	}
 	state, nonce, verifier := auth.RandomToken(16), auth.RandomToken(16), auth.RandomToken(32)
 	exp := s.now().Add(10 * time.Minute).Unix()
-	payload := strings.Join([]string{state, nonce, verifier, itoa(exp)}, "~")
+	// The return path is bound to this login attempt in the signed cookie;
+	// nothing from the IdP's response can change it.
+	payload := strings.Join([]string{state, nonce, verifier, itoa(exp), startReturn(r)}, "~")
 	http.SetCookie(w, &http.Cookie{Name: oidcCookie, Value: s.oidcSigner.Sign(payload), Path: "/api/v1/auth/oidc",
 		MaxAge: 600, HttpOnly: true, Secure: s.cfg().Auth.CookieSecure, SameSite: http.SameSiteLaxMode})
 	u, err := s.d().oidc.AuthURL(r.Context(), state, nonce, verifier)
 	if err != nil {
 		s.log.Error("oidc start failed", "err", err)
-		http.Redirect(w, r, "/login?error=sso_unavailable", http.StatusFound)
+		http.Redirect(w, r, loginErrorURL("sso_unavailable", safeReturnPath(r.URL.Query().Get("next"))), http.StatusFound)
 		return
 	}
 	http.Redirect(w, r, u, http.StatusFound)
@@ -423,10 +425,11 @@ func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 	if s.participantSSOCallback(w, r) {
 		return // a participant sign-in (exam mode), see participant_sso.go
 	}
+	next := defaultReturn // from the verified state cookie only
 	fail := func(reason string, err error) {
 		s.log.Warn("oidc login failed", "reason", reason, "err", err)
 		s.audit(r.Context(), r, "", "auth.login", "user", "", "failure", map[string]any{"method": "oidc", "reason": reason})
-		http.Redirect(w, r, "/login?error="+reason, http.StatusFound)
+		http.Redirect(w, r, loginErrorURL(reason, next), http.StatusFound)
 	}
 	http.SetCookie(w, &http.Cookie{Name: oidcCookie, Value: "", Path: "/api/v1/auth/oidc", MaxAge: -1, HttpOnly: true, Secure: s.cfg().Auth.CookieSecure, SameSite: http.SameSiteLaxMode})
 	c, err := r.Cookie(oidcCookie)
@@ -440,10 +443,11 @@ func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	parts := strings.Split(payload, "~")
-	if len(parts) != 4 || parts[0] != r.URL.Query().Get("state") {
+	if len(parts) != 5 || parts[0] != r.URL.Query().Get("state") {
 		fail("sso_state", errors.New("state mismatch"))
 		return
 	}
+	next = stateReturn(parts[4])
 	var exp int64
 	if json.Unmarshal([]byte(parts[3]), &exp) != nil || s.now().Unix() > exp {
 		fail("sso_expired", errors.New("state expired"))
@@ -472,7 +476,7 @@ func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.audit(r.Context(), r, u.Email, "auth.login", "user", u.ID, "success", map[string]any{"method": "oidc", "mfa": id.MFA})
-	http.Redirect(w, r, "/dashboard", http.StatusFound)
+	http.Redirect(w, r, next, http.StatusFound)
 }
 
 // upsertOIDCUser links an identity to a user (by subject, then e-mail) and

@@ -94,6 +94,8 @@ func TestMarkdown_NewTypesRoundTrip(t *testing.T) {
 			Options: []model.Option{{Label: "Cat", Match: "m"}, {Label: "Owl", Match: "b"}}},
 		{Type: model.Quiz, QuizKind: model.QuizGraded, Title: "Explain", Shuffle: false},
 		{Type: model.MultipleChoice, Title: "Shuffled?", Shuffle: true, Options: []model.Option{{Label: "a"}, {Label: "b"}}},
+		{Type: model.Quiz, QuizKind: model.QuizPin, Title: "Where?", Image: "/media/abcdefgh", ImageAlt: "A map", PartialCredit: true,
+			Areas: []model.Area{{Shape: model.AreaCircle, X: 0.5, Y: 0.5, W: 0.2, H: 0.3}, {Shape: model.AreaRect, X: 0.1, Y: 0.1, W: 0.1, H: 0.1}}},
 	}}
 	if err := model.Normalize(p); err != nil {
 		t.Fatal(err)
@@ -110,5 +112,40 @@ func TestMarkdown_NewTypesRoundTrip(t *testing.T) {
 	b, _ := json.Marshal(q.Slides)
 	if string(a) != string(b) {
 		t.Fatalf("round trip differs\n%s\n%s\n%s", a, b, md)
+	}
+}
+
+func TestImportQuestions_PinQuizCSV(t *testing.T) {
+	csv := strings.Join([]string{
+		"type;title;image;alt;areas;correct;partial_credit",
+		"pin_quiz;Var ligger Visby?;/media/abcdefgh;En karta över Gotland;circle 0,5 0,4 0,1 | rect 0.2 0.2 0.1 0.2;;ja",
+		"hotspot;Var?;/media/abcdefgh;Karta;;circle 0.5 0.5 0.2;",
+		"pin_quiz;Fel form;/media/abcdefgh;Karta;star 0.5 0.5 0.1;;",
+		"pin_quiz;Fel tal;/media/abcdefgh;Karta;circle x 0.5 0.1;;",
+		"pin_quiz;För få tal;/media/abcdefgh;Karta;rect 0.5 0.5 0.1;;",
+		"pin_quiz;Tomt;/media/abcdefgh;Karta;;;",
+		"pin_quiz;Ingen alt;/media/abcdefgh;;circle 0.5 0.5 0.1;;",
+	}, "\n") + "\n"
+	res, err := ImportQuestions(FormatCSV, []byte(csv), "t", "sv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := res.Presentation.Slides
+	if len(s) != 2 || len(res.Errors) != 5 {
+		t.Fatalf("slides %+v errors %+v", s, res.Errors)
+	}
+	a := s[0]
+	if a.QuizKind != model.QuizPin || a.ImageAlt != "En karta över Gotland" || !a.PartialCredit || len(a.Areas) != 2 ||
+		a.Areas[0] != (model.Area{Shape: model.AreaCircle, X: 0.5, Y: 0.4, W: 0.1, H: 0.1}) || a.Areas[1].Shape != model.AreaRect || a.Areas[1].H != 0.2 {
+		t.Fatalf("pin quiz %+v", a)
+	}
+	if len(s[1].Areas) != 1 || s[1].Areas[0].W != 0.2 {
+		t.Fatalf("areas from the correct column %+v", s[1])
+	}
+	if _, err := parseArea(""); err == nil {
+		t.Fatal("empty area")
+	}
+	if a, err := parseArea("Rectangle 0.5 0.5 0.2 0.1"); err != nil || a.Shape != model.AreaRect {
+		t.Fatalf("rectangle alias %+v %v", a, err)
 	}
 }
