@@ -1,6 +1,7 @@
 <script lang="ts">
   import { app, linkHandler, loadInfo, loadMe, navigate } from './state/app.svelte';
   import { needsAuth } from './lib/router';
+  import { currentReturn } from './lib/returnpath';
   import { t } from './state/i18n.svelte';
   import Home from './views/Home.svelte';
   import Participant from './views/Participant.svelte';
@@ -43,14 +44,17 @@
       return;
     }
     authChecked = false;
+    // The page to come back to after signing in, path and query (such as a
+    // Google Drive "Open with" link), taken before anything navigates.
+    const back = currentReturn();
     (async () => {
       const me = app.meLoaded && app.me ? app.me : await loadMe();
-      if (!me) {
-        navigate('/login?next=' + encodeURIComponent(location.pathname), true);
-        return;
-      }
-      if (me.mfa_pending) {
-        navigate('/login?next=' + encodeURIComponent(location.pathname), true);
+      // This effect runs again when loadMe settles; only the check for the
+      // route still shown may redirect (else the login page would become
+      // the return address).
+      if (app.route.name !== name || location.pathname + location.search !== back) return;
+      if (!me || me.mfa_pending) {
+        navigate('/login?next=' + encodeURIComponent(back), true);
         return;
       }
       authChecked = true;
@@ -68,6 +72,10 @@
   {#key app.route.params.code}<Participant code={app.route.params.code} />{/key}
 {:else if lazy[app.route.name]}
   {#if !needsAuth(app.route.name) || authChecked}
+    <!-- A new route starts a new await block, so the previous view is not
+         mounted again with the new route's address while the next view
+         loads (a login page made then would lose its return address). -->
+    {#key app.route.name}
     {#await lazy[app.route.name]()}
       <div class="center loading" aria-busy="true"><span class="spinner"></span><span class="sr-only">{t('common.loading')}</span></div>
     {:then mod}
@@ -77,6 +85,7 @@
     {:catch}
       <div class="center loading"><p>{t('common.error')}</p><button class="btn" onclick={() => location.reload()}>{t('common.retry')}</button></div>
     {/await}
+    {/key}
   {:else}
     <div class="center loading" aria-busy="true"><span class="spinner"></span></div>
   {/if}

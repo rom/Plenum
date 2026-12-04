@@ -387,13 +387,23 @@ async function main() {
       await page.press('#code', 'Enter');
       await check(page, 'join (invalid code error)');
 
-      await page.goto(srv.url + '/login');
+      // Sign in the way a presenter does from Google Drive's "Open with"
+      // while signed out: the login page keeps the address with its query
+      // and returns there afterwards.
+      const driveOpen = '/import/google?state=' + encodeURIComponent(JSON.stringify({ ids: ['abcdefghijklmnopqrstuvwxyz'], action: 'open' }));
+      await page.goto(srv.url + driveOpen);
+      await page.waitForURL(/\/login\?next=/);
+      if (new URL(page.url()).searchParams.get('next') !== driveOpen) throw new Error('login page lost the return address: ' + page.url());
       await page.waitForSelector('input[type=email], input[type=password]');
       await check(page, 'login');
       await page.fill('input[type=email]', srv.email);
       await page.fill('input[type=password]', srv.password);
       await page.press('input[type=password]', 'Enter');
-      await page.waitForURL(/dashboard/);
+      await page.waitForURL(/\/import\/google/);
+      await page.waitForSelector('main .card button.primary');
+      await check(page, 'google import: open with after sign-in', { settle: 600 });
+      await page.goto(srv.url + '/dashboard');
+      await page.waitForSelector('main');
 
       const media = await api(op, srv.url, 'POST', '/api/v1/media', null, PNG);
       const clip = await api(op, srv.url, 'POST', '/api/v1/media/video', null, MP4, 'video/mp4');

@@ -129,9 +129,19 @@ The deployment directory provides defence outside the process (paths as created 
 * **Link handling:** the token is in the URL fragment (`/reset-password#token=…`), which browsers never send to the server or in `Referer`; the page removes it from the address bar on load.
 * **E-mail transport:** STARTTLS is mandatory in `starttls` mode (no downgrade), certificates are verified, credentials are never sent unencrypted to a remote host, header fields are checked for line breaks, and messages contain no tracking pixels or remote content. Delivery happens in the background with bounded concurrency; failures are logged with the recipient's domain only.
 
+### Return address after sign-in
+
+A page that needs a signed-in user sends the browser to `/login?next=<path and query>`, so the user comes back to the same page, query included (for example a Google Drive **Open with** link, `/import/google?state=…`). Because `next` comes from the address bar, it is checked as an open-redirect risk, on the login page (`web/src/lib/returnpath.ts`) and again on the server for single sign-on (`internal/server/returnpath.go`), with the same rules:
+
+* It must be a path on Plenum's own origin: it starts with exactly one `/`, has no scheme or host, and resolves to the page's origin.
+* At most 2048 characters of printable ASCII: no spaces, control characters, backslashes or raw Unicode. The decoded path may not contain `//` or `\` (so `/%2F%2Fevil` is refused), and nothing may decode to a control character (no encoded line breaks).
+* The fragment is dropped and `/login` itself is refused. Anything else falls back to `/dashboard`.
+
+Password login and the MFA steps keep the checked address on the page. For OIDC and SAML, the login page passes it to `/start?next=`; the server checks it and stores it in that login attempt's HMAC-signed state cookie, never in the `state` or `RelayState` sent to the identity provider. After the callback it is read only from the verified cookie and checked once more, so neither the IdP's response nor a changed cookie can move it. A failed SSO login returns to the login page with the same `next`.
+
 ### OIDC
 
-* Authorization code flow with **PKCE S256**, a **nonce**, and a random **state**. The state, nonce, PKCE verifier and a 10-minute expiry are kept in an HMAC-signed, `HttpOnly`, `SameSite=Lax` cookie scoped to `/api/v1/auth/oidc`. The server stores no state, and the cookie is deleted on callback.
+* Authorization code flow with **PKCE S256**, a **nonce**, and a random **state**. The state, nonce, PKCE verifier, a 10-minute expiry and the [return address](#return-address-after-sign-in) are kept in an HMAC-signed, `HttpOnly`, `SameSite=Lax` cookie scoped to `/api/v1/auth/oidc`. The server stores no state, and the cookie is deleted on callback.
 * ID tokens are verified by `go-oidc`: signature via JWKS, issuer, audience and expiry. The nonce is then compared.
 * **Identity:**
   * An `email` claim is required. `email_verified: false` is refused, and `allowed_domains` is enforced.
@@ -145,7 +155,7 @@ Plenum is a SAML service provider for SP-initiated login: an AuthnRequest over H
 
 * **Metadata:** the IdP's entity ID, SSO endpoint and signing certificates come from `idp_metadata_file`, or from `idp_metadata_url` (https only). The URL is fetched only at startup and every `metadata_refresh`, never because of a request. Fetches have a 10 s timeout, a 1 MiB limit, TLS ≥ 1.2, at most 3 https-only redirects, and at most one retry a minute while no copy is loaded. A failed refresh keeps the last good metadata and shows the error in **Admin → Overview**. Several signing certificates are accepted at once, so the IdP can roll over its certificate. Metadata signatures and `validUntil` are not checked: protect the file, or rely on TLS to the IdP's URL.
 * **Request state (login CSRF and replay):**
-  * `/start` creates a random request ID (160 bits) and stores it in the database for 10 minutes. It sets an HMAC-signed, `HttpOnly`, `Secure`, `SameSite=None` cookie at `/api/v1/auth/saml` that binds the request ID, a random RelayState and the expiry.
+  * `/start` creates a random request ID (160 bits) and stores it in the database for 10 minutes. It sets an HMAC-signed, `HttpOnly`, `Secure`, `SameSite=None` cookie at `/api/v1/auth/saml` that binds the request ID, a random RelayState, the expiry and the [return address](#return-address-after-sign-in).
   * The ACS requires the cookie, compares RelayState in constant time, requires the Response's and the SubjectConfirmationData's `InResponseTo` to be that request ID, and **consumes** the stored ID (single use).
   * The assertion ID is also recorded until it expires (keyed by `sha256(issuer, ID)`), so a captured assertion cannot be replayed even with a fresh request.
   * The ACS takes no CSRF token, because the IdP's page posts it cross-site; the bindings above replace it. It shares the login rate limit per IP.

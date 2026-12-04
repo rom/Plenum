@@ -150,6 +150,7 @@ flowchart LR
 | Threat | Mitigation | Residual risk |
 |---|---|---|
 | Login CSRF and code injection | State in a signed cookie, PKCE S256, nonce check | – |
+| T: open redirect after sign-in through `next` | The return address is checked on the login page and again on the server, kept only in the signed state cookie and never taken from the IdP (AB101) | – |
 | Token substitution | go-oidc verifies issuer, audience, expiry and signature | – |
 | Privilege via claims | Roles come only from `role_mapping` entries the admin configured; re-evaluated on every login | IdP group administration becomes part of the trust base |
 | **Account linking by e-mail** | First SSO login links to an existing local account with the same e-mail, unless that account is bound to another subject; `email_verified=false` is refused; `allowed_domains` | If the IdP lets users choose unverified e-mail addresses *and* omits `email_verified`, a user could take over a not-yet-linked local account with that address. Mitigation: use an IdP that verifies e-mail, set `allowed_domains`, or set `auth.oidc.link_by_email: false` to refuse linking. |
@@ -468,6 +469,7 @@ A question with an automatic countdown that closes answers runs one deadline per
 | AB98 | A script repeats settings changes to flood the audit log or keep nodes rebuilding their components | Changes are rate limited per administrator (`429`), limited to 500 keys each, and components are only rebuilt when their own settings change |
 | AB99 | Two administrators edit at the same time and one silently undoes the other's security change | Every change names the version it was based on; a stale one is refused (`409 stale`) and the editor offers to reload |
 | AB100 | A stored set that one node's file makes invalid (or that this node cannot decrypt) takes the cluster down | Nodes apply a new version only if it validates with their own file; otherwise they keep running and log once. Undecryptable secrets fall back to the file value with an error in the log |
+| AB101 | An attacker sends a link to `/login?next=//evil.example` (or `/\evil.example`, `/%2F%2Fevil.example`, `https://…`, `javascript:…`, encoded line breaks, a very long value), or changes the `next` in an SSO start, the IdP's callback or the state cookie, so that a user who signs in lands on a phishing page | `next` must be a same-origin path (single leading `/`, no scheme, host, backslash, `//` in the decoded path, control characters or encoded line breaks, at most 2048 characters, not `/login`), checked by the login page and again by the server for OIDC and SAML; for SSO it lives only in the HMAC-signed state cookie, so the IdP's response cannot change it and a changed cookie fails (`sso_state`); anything refused falls back to `/dashboard` (tested) |
 
 ## Review cadence
 

@@ -4,11 +4,12 @@
   import { app, loadMe, navigate, uiTheme } from '../state/app.svelte';
   import { t, lang } from '../state/i18n.svelte';
   import Icon from '../components/Icon.svelte';
+  import { returnTarget, ssoStartURL } from '../lib/returnpath';
 
   const params = new URLSearchParams(location.search);
-  const nextRaw = params.get('next') ?? '/dashboard';
-  // Only allow local paths as redirect targets (no open redirects).
-  const next = /^\/(?!\/)[\w\-/]*$/.test(nextRaw) ? nextRaw : '/dashboard';
+  // Path and query to return to (such as a Google Drive "Open with" link);
+  // only same-origin paths are accepted (no open redirects).
+  const next = returnTarget(params.get('next'));
   let step = $state<'password' | 'mfa' | 'enroll' | 'checking' | 'forgot' | 'sent'>('checking');
   let email = $state('');
   let password = $state('');
@@ -31,6 +32,7 @@
 
   (async () => {
     const me = await loadMe();
+    if (app.route.name !== 'login') return; // signed in meanwhile and gone on
     if (me) route(me);
     else step = 'password';
   })();
@@ -96,11 +98,11 @@
       {:else if step === 'password'}
         <h1>{t('login.title')}</h1>
         {#if app.info?.oidc}
-          <a class="btn big sso" href="/api/v1/auth/oidc/start"><Icon name="shield" />{t('login.sso', { name: app.info.oidc })}</a>
+          <a class="btn big sso" href={ssoStartURL('/api/v1/auth/oidc/start', next)}><Icon name="shield" />{t('login.sso', { name: app.info.oidc })}</a>
           {#if app.info.local_login && !app.info.saml}<div class="or"><span>{t('login.or')}</span></div>{/if}
         {/if}
         {#if app.info?.saml}
-          <a class="btn big sso" href="/api/v1/auth/saml/start"><Icon name="shield" />{t('login.sso', { name: app.info.saml })}</a>
+          <a class="btn big sso" href={ssoStartURL('/api/v1/auth/saml/start', next)}><Icon name="shield" />{t('login.sso', { name: app.info.saml })}</a>
           {#if app.info.local_login}<div class="or"><span>{t('login.or')}</span></div>{/if}
         {/if}
         {#if app.info?.local_login !== false}

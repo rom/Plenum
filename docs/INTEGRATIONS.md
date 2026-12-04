@@ -175,7 +175,9 @@ The Google Picker would allow `drive.file` with pasted links, but it needs Googl
 
 All requests to Google go through the same SSRF-safe downloader as "Present in Plenum", limited to `accounts.google.com`, `oauth2.googleapis.com`, `www.googleapis.com` and `*.googleusercontent.com`; the access token is not sent along when Google redirects the download to another host. Starts are rate-limited like "Present in Plenum" (6 per minute per user) and audited as `google_import.start`, `google_import.finish` (refusals) and `google_import.fetch` (with the outcome).
 
-**Limits.** When the presenter is not signed in to Plenum, the login page drops the Google parameters, so a Drive **Open with** must be repeated after signing in. Decks over `integrations.present_from.max_bytes` fail with `too_large`; decks that Google refuses to export (Google has its own export size limit) fail with `fetch_failed` or `google_no_access`.
+When the presenter is not signed in to Plenum, a Drive **Open with** goes through the login page (password, MFA or single sign-on) and then continues with the import: the login page keeps the address with its Google parameters as the return address (see [SECURITY.md](SECURITY.md#return-address-after-sign-in)).
+
+**Limits.** Decks over `integrations.present_from.max_bytes` fail with `too_large`; decks that Google refuses to export (Google has its own export size limit) fail with `fetch_failed` or `google_no_access`.
 
 ## Microsoft Teams meeting app
 
