@@ -43,4 +43,16 @@ func TestImportQuestions_PuzzlesCSV(t *testing.T) {
 			t.Errorf("%s: no error", r)
 		}
 	}
+
+	ws := "type,title,options,grid_size,backwards\nordjakt,Hitta,fika | bulle | kanelbulle,12x12,ja\nword search,Bad,fika,99,\nword_search,Bad,fika,big,\n"
+	res, err = ImportQuestions(FormatCSV, []byte(ws), "t", "sv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Presentation.Slides) != 1 || len(res.Errors) != 2 {
+		t.Fatalf("word search import %+v %+v", res.Presentation.Slides, res.Errors)
+	}
+	if w := res.Presentation.Slides[0]; w.Type != model.WordSearch || w.GridSize != 12 || !w.Backwards || w.WordGrid == nil || len(w.Options) != 3 {
+		t.Fatalf("word search %+v", w)
+	}
 }

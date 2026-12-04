@@ -152,6 +152,7 @@ func slideConfig(s model.Slide) string {
 		delete(m, k)
 	}
 	delete(m, "crossword") // rebuilt from the clues
+	delete(m, "word_grid") // rebuilt from the words
 	if dc, ok := m["data_chart"].(map[string]any); ok {
 		delete(dc, "labels")
 		delete(dc, "series") // written as the table
@@ -437,7 +438,7 @@ func usesOptions(t model.SlideType) bool {
 	switch t {
 	case model.MultipleChoice, model.Quiz, model.Ranking, model.Scale, model.Points, model.Matrix, model.ImageChoice,
 		model.YesNo, model.Categorize, model.Prediction, model.BeforeAfter, model.BestWorst, model.Pairwise,
-		model.Crossword, model.Bingo:
+		model.Crossword, model.Bingo, model.WordSearch:
 		return true
 	}
 	return false

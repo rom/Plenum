@@ -6,6 +6,7 @@
   import { audienceT } from '../state/audience.svelte';
   import Confetti from './Confetti.svelte';
   import CrosswordBoard from './CrosswordBoard.svelte';
+  import WordGridBoard from './WordGridBoard.svelte';
   const ta = audienceT();
 
   // The shared board of a puzzle slide on the big screen: a crossword
@@ -55,7 +56,7 @@
   <p class="stats">
     <span><strong>{result.players}</strong> {ta('puzzle.players', { count: result.players })}</span>
     <span><strong>{result.completed}</strong> {slide.type === 'bingo' ? ta('bingo.bingos', { count: result.completed }) : ta('puzzle.completed', { count: result.completed })}</span>
-    {#if slide.type === 'crossword'}<span><strong>{shown.size}</strong>/{result.parts.length} {ta('crossword.wordsShown')}</span>{/if}
+    {#if slide.type === 'crossword' || slide.type === 'word_search'}<span><strong>{shown.size}</strong>/{result.parts.length} {ta('crossword.wordsShown')}</span>{/if}
     {#if slide.type === 'bingo' && classic}<span><strong>{called.size}</strong> {ta('bingo.calledN', { count: called.size })}</span>{/if}
   </p>
 
@@ -81,6 +82,18 @@
           {/each}
         </div>
       {/if}
+    </div>
+  {:else if slide.type === 'word_search' && result.word_grid}
+    <div class="cw">
+      <div class="board"><WordGridBoard grid={result.word_grid} places={result.word_grid.words ?? []} {fresh} label={ta('wordSearch.boardLabel', { shown: shown.size, total: result.parts.length })} /></div>
+      <ul class="found-list">
+        {#each result.parts as p (p.id)}
+          <li class:shown={p.shown}>
+            <span class="txt">{#if p.shown}<s>{p.label}</s>{:else}{p.label}{/if}</span>
+            <span class="cnt">{p.count} <small>({pct(p.count)})</small><span class="sr-only"> {ta('wordSearch.foundBy', { count: p.count })}</span></span>
+          </li>
+        {/each}
+      </ul>
     </div>
   {:else if slide.type === 'bingo'}
     {#if classic && lastCalled}
@@ -125,6 +138,9 @@
   .val { color: var(--primary); letter-spacing: 0.06em; }
   .num { font-weight: 800; color: var(--primary); }
   .cnt small { color: var(--muted); }
+  .found-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.25em; align-content: start; }
+  .found-list li { display: flex; justify-content: space-between; gap: 0.6em; font-weight: 650; }
+  .found-list li:not(.shown) .txt { color: var(--muted); }
   .last { margin: 0; font-size: 1.3em; }
   .last span { color: var(--muted); }
   .heat { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 0.3em; }

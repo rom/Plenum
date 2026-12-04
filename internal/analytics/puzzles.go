@@ -39,7 +39,7 @@ func aggregatePuzzle(q *Question, sl *model.Slide, resp []store.Response) {
 		}
 	}
 	for _, id := range order {
-		q.Options = append(q.Options, Item{ID: id, Label: labels[id], Count: counts[id], Value: pct(counts[id], len(resp)), Correct: sl.Type == model.Crossword})
+		q.Options = append(q.Options, Item{ID: id, Label: labels[id], Count: counts[id], Value: pct(counts[id], len(resp)), Correct: sl.Type != model.Bingo})
 	}
 	q.Sorted = append(q.Sorted, Item{ID: "completed", Label: "completed", Count: done, Value: pct(done, len(resp))})
 }

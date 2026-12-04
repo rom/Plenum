@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -16,6 +17,7 @@ func TestParticipant_PuzzleFlow(t *testing.T) {
 		{ID: "cw", Type: model.Crossword, Title: "Capitals", Options: []model.Option{o("no", "Norway", "Oslo"), o("se", "Sweden", "Stockholm")}},
 		{ID: "bg", Type: model.Bingo, Title: "Bingo", CardSize: 3, Options: []model.Option{o("a", "A", ""), o("b", "B", ""), o("c", "C", ""),
 			o("d", "D", ""), o("e", "E", ""), o("f", "F", ""), o("g", "G", ""), o("h", "H", ""), o("i", "I", "")}},
+		{ID: "ws", Type: model.WordSearch, Title: "Find", GridSize: 7, Options: []model.Option{o("w1", "fika", ""), o("w2", "bulle", "")}},
 	}})
 	e.admin.control(p.ID, live.Control{Action: "start"})
 	a := e.join(p.Code)
@@ -89,5 +91,21 @@ func TestParticipant_PuzzleFlow(t *testing.T) {
 	}
 	if pr := res.Slides[0].Results.Puzzle; pr == nil || pr.Parts[0].Count != 1 {
 		t.Fatalf("crossword results %+v", pr)
+	}
+
+	// Word search: the positions stay on the server; finds are checked.
+	e.admin.control(p.ID, live.Control{Action: "next"})
+	if st := a.do("GET", "/api/v1/live/"+p.Code+"/state", nil); !strings.Contains(string(st.body), `"rows"`) || strings.Contains(string(st.body), `"row2"`) {
+		t.Fatalf("word grid: %s", st.body)
+	}
+	w := p.Slides[2].WordGrid.Words[1]
+	r = send("ws", fmt.Sprintf(`{"finds":[{"r":%d,"c":%d,"r2":%d,"c2":%d},{"r":0,"c":0,"r2":0,"c2":1}]}`, w.Row2, w.Col2, w.Row, w.Col))
+	rc = live.Receipt{}
+	r.json(t, &rc)
+	if r.code != 200 || len(rc.Answer.Solved) != 1 || rc.Answer.Solved[0] != "w2" {
+		t.Fatalf("find: %d %s", r.code, r.body)
+	}
+	if r := send("ws", `{"finds":[{"r":9,"c":0,"r2":0,"c2":0}]}`); r.code != 400 {
+		t.Fatalf("outside the grid: %d", r.code)
 	}
 }

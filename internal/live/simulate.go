@@ -702,7 +702,7 @@ func (sm *Simulator) gen(sl *model.Slide, r *rand.Rand, i int, p *simProfile, se
 		}
 	case model.Form:
 		return sm.genForm(sl, r, i)
-	case model.Crossword, model.Bingo:
+	case model.Crossword, model.Bingo, model.WordSearch:
 		return sm.genPuzzle(sl, r, i)
 	default:
 		return a, false
@@ -974,8 +974,9 @@ func (sm *Simulator) publish() {
 
 // genPuzzle draws participant i's progress on a puzzle: a crossword with
 // most clues right (by ability), a bingo card with about half its squares
-// marked and a claim when that makes a line. Bingo slides that take their
-// terms from an earlier slide's answers are skipped (their cards only
+// marked and a claim when that makes a line, or up to five words found in
+// a word search. Bingo and word search slides that take their terms from
+// an earlier slide's answers are skipped (their cards and grids only
 // exist in the live session).
 func (sm *Simulator) genPuzzle(sl *model.Slide, r *rand.Rand, i int) (model.Answer, bool) {
 	var a model.Answer
@@ -1005,6 +1006,16 @@ func (sm *Simulator) genPuzzle(sl *model.Slide, r *rand.Rand, i int) (model.Answ
 		}
 		a.Bingo = sl.BingoMode == model.BingoBuzzword && model.BingoWon(sl, card, marked, nil)
 		return a, true
+	case model.WordSearch:
+		if sl.WordGrid == nil || sl.PoolFrom != "" {
+			return a, false
+		}
+		for _, w := range sl.WordGrid.Words {
+			if len(a.Finds) < model.MaxFindsPerAnswer && r.Float64() < sm.ability[i] {
+				a.Finds = append(a.Finds, model.GridFind{Row: w.Row, Col: w.Col, Row2: w.Row2, Col2: w.Col2})
+			}
+		}
+		return a, len(a.Finds) > 0
 	}
 	return a, false
 }

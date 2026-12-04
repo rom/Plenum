@@ -1,6 +1,6 @@
 # Puzzle break: a crossword that fills in on the big screen as words are
-# solved, a classic bingo the presenter calls, and a buzzword bingo whose
-# terms come from the audience's own word cloud.
+# solved, a word search, a classic bingo the presenter calls, and a
+# buzzword bingo whose terms come from the audience's own word cloud.
 title: Puzzle break
 settings:
   theme: sky
@@ -24,6 +24,18 @@ slides:
         match: Reykjavik
       - label: The northern lights, in Latin
         match: Aurora borealis
+  - type: word_search
+    title: Find the Nordic animals
+    grid_size: 10
+    backwards: true
+    options:
+      - label: Moose
+      - label: Reindeer
+      - label: Lynx
+      - label: Puffin
+      - label: Wolverine
+      - label: Seal
+      - label: Arctic fox
   - type: bingo
     title: Nordic bingo
     card_size: 3

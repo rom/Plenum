@@ -27,6 +27,7 @@
   import Modal from '../components/Modal.svelte';
   import EmbedDialog from '../components/EmbedDialog.svelte';
   import UseInDialog from '../components/UseInDialog.svelte';
+  import { isPuzzle } from '../lib/puzzles';
   import PuzzleControls from '../components/PuzzleControls.svelte';
   import Icon from '../components/Icon.svelte';
   import VideoControls from '../components/VideoControls.svelte';
@@ -377,7 +378,7 @@
                 <button class="btn primary" onclick={() => act('reveal')}><Icon name="sparkles" />{t('present.revealAnswer')}</button>
               {/if}
             {/if}
-            {#if slide.type === 'crossword' || slide.type === 'bingo'}
+            {#if isPuzzle(slide.type)}
               <PuzzleControls {slide} result={f.results?.puzzle} {act} />
             {/if}
             {#if slide.type === 'before_after'}

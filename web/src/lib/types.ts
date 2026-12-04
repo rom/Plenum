@@ -24,6 +24,7 @@ export type SlideType =
   | 'pairwise'
   | 'crossword'
   | 'bingo'
+  | 'word_search'
   | 'quiz'
   | 'leaderboard'
   | 'qa'
@@ -223,6 +224,10 @@ export interface Slide {
   /** Live (participant frames): the called bingo terms and whether the solution is revealed. */
   called?: string[];
   revealed?: boolean;
+  /** Word search: grid side (6–16), words may run backwards, and the server's grid (word places only for presenters or after the reveal). */
+  grid_size?: number;
+  backwards?: boolean;
+  word_grid?: WordGrid;
 }
 
 export type BingoMode = 'classic' | 'buzzword';
@@ -238,6 +243,26 @@ export interface CrossEntry {
   length: number;
   /** Grid letters: presenters, solved words on the big screen, everyone after the reveal. */
   answer?: string;
+}
+export interface WordPlace {
+  id: string;
+  row: number;
+  col: number;
+  row2: number;
+  col2: number;
+}
+export interface WordGrid {
+  size: number;
+  rows: string[];
+  words?: WordPlace[];
+}
+/** A word marked in a word search: both end cells, or a word id and one end cell (typed). */
+export interface GridFind {
+  r: number;
+  c: number;
+  r2?: number;
+  c2?: number;
+  word?: string;
 }
 export interface CrosswordGrid {
   width: number;
@@ -272,6 +297,7 @@ export interface PuzzleResult {
   mode?: BingoMode;
   win?: BingoWin;
   called?: string[];
+  word_grid?: WordGrid;
 }
 
 /** Target that ends a self-paced survey (internal/model/branching.go). */
@@ -952,6 +978,7 @@ export interface Answer {
   solved?: string[];
   done_at?: number;
   start_at?: number;
+  finds?: GridFind[];
 }
 
 export interface BestWorstPick {
