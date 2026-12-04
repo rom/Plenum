@@ -29,9 +29,17 @@ export function takeEmbedToken(hash: string, stored: string | null): { token: st
 }
 
 /** The HTML snippet a presenter pastes into an intranet page or LMS. */
-export function iframeSnippet(url: string, title: string): string {
+export function iframeSnippet(url: string, title: string, sound = false): string {
   const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  return `<iframe src="${esc(url)}" title="${esc(title)}" width="960" height="540" style="border:0" allow="fullscreen"></iframe>`;
+  return `<iframe src="${esc(url)}" title="${esc(title)}" width="960" height="540" style="border:0" allow="${sound ? 'autoplay; fullscreen' : 'fullscreen'}"></iframe>`;
+}
+
+/** Adds the "sound" option to an embed link (before its #token). */
+export function withSound(url: string, sound: boolean): string {
+  if (!sound) return url;
+  const i = url.indexOf('#');
+  const [base, frag] = i < 0 ? [url, ''] : [url.slice(0, i), url.slice(i)];
+  return base + (base.includes('?') ? '&' : '?') + 'sound=1' + frag;
 }
 
 /**

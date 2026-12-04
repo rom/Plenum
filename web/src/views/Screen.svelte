@@ -18,6 +18,9 @@
   import { fromView, hiddenNow, progressSettings } from '../lib/progress';
   import { brandingVars, styleString } from '../lib/color';
   import { decorationOf } from '../state/themes.svelte';
+  import SoundControls from '../components/SoundControls.svelte';
+  import { soundDirector } from '../state/sound.svelte';
+  import { hasSound } from '../lib/sound';
 
   // The audience screen: what the projector shows. It follows the presenter
   // stream but only reveals results when the presenter has made them visible.
@@ -61,6 +64,24 @@
   onDestroy(() => {
     live.stop();
     clearTimeout(idleTimer);
+    sound.stop();
+  });
+
+  // Sound on the big screen: follows the frames; a click enables it when
+  // the browser blocks autoplay.
+  const sound = soundDirector('screen');
+  const soundy = $derived(!!f && hasSound(f.settings.sound, [f.slide], 'screen'));
+  let probed = false;
+  $effect(() => {
+    if (!f) return;
+    sound.update({
+      settings: f.settings.sound, slide: f.slide, active: f.state.active, revealed: f.state.revealed, quiz: f.quiz, timer: f.timer,
+      skew: f.server_time - Date.now(), reactions: Object.values(f.reactions ?? {}).reduce((a, b) => a + b, 0), remoteMuted: !!f.state.sound_muted,
+    });
+    if (soundy && !probed) {
+      probed = true;
+      void sound.probe();
+    }
   });
 
   function fullscreen() {
@@ -167,6 +188,7 @@
       />
     {/if}
   </div>
+  {#if soundy}<SoundControls {sound} variant="screen" {idle} />{/if}
 </div>
 
 <style>

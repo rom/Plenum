@@ -1,0 +1,182 @@
+<script lang="ts">
+  // Edits one sound: a built-in effect or an uploaded audio file (MP3,
+  // M4A/AAC, Ogg or WAV, from the upload or the user's earlier uploads),
+  // where it plays, how loud, looping and fades for tracks, and a title and
+  // transcript. Nothing plays in the editor unless the author presses
+  // "Preview".
+  import { onDestroy } from 'svelte';
+  import { api, ApiError } from '../lib/api';
+  import { formatMB } from '../lib/media';
+  import { BUILTIN_PREFIX, BUILTIN_SOUNDS, builtinName, DEFAULT_VOLUME, MAX_FADE_MS, MAX_TRANSCRIPT, SoundEngine, type Sound, type SoundTarget } from '../lib/sound';
+  import type { AudioInfo } from '../lib/types';
+  import { toast } from '../state/app.svelte';
+  import { t } from '../state/i18n.svelte';
+  import Icon from './Icon.svelte';
+
+  let {
+    value,
+    onchange,
+    label,
+    kind = 'cue',
+    info,
+    hint = '',
+  }: { value: Sound | undefined; onchange: (s: Sound | undefined) => void; label: string; kind?: 'cue' | 'track'; info?: AudioInfo | null; hint?: string } = $props();
+
+  const uid = $props.id();
+  let busy = $state(false);
+  let library = $state<{ id: string; mime: string; size: number; created_at: number }[] | null>(null);
+  let preview: SoundEngine | null = null;
+  let playing = $state(false);
+  const name = $derived(value ? builtinName(value.src) : null);
+
+  async function loadLibrary() {
+    if (library) return;
+    try {
+      const all = await api.get<{ id: string; mime: string; size: number; created_at: number }[]>('/api/v1/media');
+      library = all.filter((m) => m.mime.startsWith('audio/'));
+    } catch {
+      library = [];
+    }
+  }
+  $effect(() => {
+    if (!value && info?.upload !== false) void loadLibrary();
+  });
+
+  function set(s: Sound | undefined) {
+    stopPreview();
+    onchange(s);
+  }
+  function patch(p: Partial<Sound>) {
+    if (value) onchange({ ...value, ...p });
+  }
+
+  async function upload(e: Event) {
+    const input = e.currentTarget as HTMLInputElement;
+    const f = input.files?.[0];
+    input.value = '';
+    if (!f) return;
+    if (info && f.size > info.max_bytes) {
+      toast(t('sound.tooLarge', { size: formatMB(info.max_bytes) }), 'error');
+      return;
+    }
+    busy = true;
+    try {
+      const r = await api.request<{ url: string; duration: number }>('/api/v1/media/audio', { method: 'POST', raw: f, contentType: f.type || 'application/octet-stream' });
+      set({ src: r.url, target: 'screen', volume: DEFAULT_VOLUME, loop: kind === 'track', title: f.name.replace(/\.[a-z0-9]+$/i, '').slice(0, 200) });
+      library = null;
+    } catch (err) {
+      const code = err instanceof ApiError ? err.code : '';
+      toast(
+        code === 'too_long'
+          ? t('sound.tooLong', { minutes: Math.round((info?.max_seconds ?? 0) / 60) })
+          : err instanceof ApiError && err.status === 413
+            ? t('sound.tooLarge', { size: formatMB(info?.max_bytes ?? 0) })
+            : err instanceof ApiError && err.status === 415
+              ? t('sound.unsupported')
+              : t('editor.uploadError'),
+        'error',
+      );
+    } finally {
+      busy = false;
+    }
+  }
+
+  function pickBuiltin(n: string) {
+    if (n) set({ src: BUILTIN_PREFIX + n, target: 'screen', volume: DEFAULT_VOLUME });
+  }
+  function pickFile(id: string) {
+    if (id) set({ src: '/media/' + id, target: 'screen', volume: DEFAULT_VOLUME, loop: kind === 'track' });
+  }
+
+  function startPreview() {
+    if (!value) return;
+    stopPreview();
+    preview = new SoundEngine({ enabled: true });
+    void preview.unlock();
+    if (name) preview.play(value);
+    else preview.setTrack({ ...value, loop: false });
+    playing = true;
+  }
+  function stopPreview() {
+    preview?.stop();
+    preview = null;
+    playing = false;
+  }
+  onDestroy(stopPreview);
+
+  const secs = (ms?: number) => (ms ? ms / 1000 : 0);
+  const ms = (v: string) => Math.round(Math.min(MAX_FADE_MS / 1000, Math.max(0, Number(v) || 0)) * 1000) || undefined;
+</script>
+
+<fieldset class="sfield">
+  <legend>{label} <small class="muted">({t('common.optional')})</small></legend>
+  {#if hint}<p class="hint">{hint}</p>{/if}
+  {#if value}
+    <p class="current"><Icon name="music" size={18} />{name ? t('sound.builtin.' + name) : value.title || t('sound.uploaded')}</p>
+    <div class="row">
+      {#if playing}
+        <button class="btn sm" type="button" onclick={stopPreview}><Icon name="stop" size={16} />{t('sound.stopPreview')}</button>
+      {:else}
+        <button class="btn sm" type="button" onclick={startPreview}><Icon name="play" size={16} />{t('sound.preview')}</button>
+      {/if}
+      <button class="btn sm danger" type="button" onclick={() => set(undefined)}><Icon name="trash" size={16} />{t('sound.remove')}</button>
+    </div>
+    <label class="field small"><span>{t('sound.target')}</span>
+      <select value={value.target ?? 'screen'} onchange={(e) => patch({ target: (e.currentTarget as HTMLSelectElement).value as SoundTarget })}>
+        {#each ['screen', 'phones', 'both'] as tg (tg)}<option value={tg}>{t('sound.target.' + tg)}</option>{/each}
+      </select>
+    </label>
+    <label class="field small"><span>{t('sound.volume')} ({value.volume ?? DEFAULT_VOLUME} %)</span>
+      <input type="range" min="1" max="100" step="1" value={value.volume ?? DEFAULT_VOLUME} oninput={(e) => patch({ volume: Number((e.currentTarget as HTMLInputElement).value) })} />
+    </label>
+    {#if kind === 'track' && !name}
+      <label class="check"><input type="checkbox" checked={value.loop ?? false} onchange={(e) => patch({ loop: (e.currentTarget as HTMLInputElement).checked || undefined })} />{t('sound.loop')}</label>
+      <div class="row">
+        <label class="field small"><span>{t('sound.fadeIn')}</span><input type="number" min="0" max={MAX_FADE_MS / 1000} step="0.5" value={secs(value.fade_in)} onchange={(e) => patch({ fade_in: ms((e.currentTarget as HTMLInputElement).value) })} /></label>
+        <label class="field small"><span>{t('sound.fadeOut')}</span><input type="number" min="0" max={MAX_FADE_MS / 1000} step="0.5" value={secs(value.fade_out)} onchange={(e) => patch({ fade_out: ms((e.currentTarget as HTMLInputElement).value) })} /></label>
+      </div>
+    {/if}
+    {#if !name}
+      <label class="field"><span>{t('sound.titleLabel')}</span><input value={value.title ?? ''} maxlength="200" oninput={(e) => patch({ title: (e.currentTarget as HTMLInputElement).value || undefined })} /></label>
+      <label class="field"><span>{t('sound.transcript')}</span>
+        <textarea rows="3" maxlength={MAX_TRANSCRIPT} value={value.transcript ?? ''} aria-describedby="{uid}-tr" oninput={(e) => patch({ transcript: (e.currentTarget as HTMLTextAreaElement).value || undefined })}></textarea>
+        <small class="hint" id="{uid}-tr">{t('sound.transcriptHint')}</small>
+      </label>
+    {/if}
+  {:else}
+    <div class="row">
+      {#if kind === 'cue'}
+        <label class="field small"><span>{t('sound.builtinLabel')}</span>
+          <select value="" onchange={(e) => pickBuiltin((e.currentTarget as HTMLSelectElement).value)}>
+            <option value="">{t('sound.choose')}</option>
+            {#each BUILTIN_SOUNDS as b (b)}<option value={b}>{t('sound.builtin.' + b)}</option>{/each}
+          </select>
+        </label>
+      {/if}
+      {#if library?.length}
+        <label class="field small"><span>{t('sound.library')}</span>
+          <select value="" onchange={(e) => pickFile((e.currentTarget as HTMLSelectElement).value)}>
+            <option value="">{t('sound.choose')}</option>
+            {#each library as m, i (m.id)}<option value={m.id}>{t('sound.libraryItem', { n: library.length - i, size: formatMB(m.size), date: new Date(m.created_at).toLocaleDateString() })}</option>{/each}
+          </select>
+        </label>
+      {/if}
+    </div>
+    {#if info?.upload !== false}
+      <label class="btn sm upload"><Icon name="upload" size={16} />{busy ? t('editor.uploading') : t('sound.upload')}<input type="file" accept="audio/mpeg,audio/mp4,audio/aac,audio/ogg,audio/wav,audio/x-wav,.mp3,.m4a,.aac,.ogg,.oga,.opus,.wav" class="sr-only" onchange={upload} /></label>
+      <p class="hint">{t('sound.uploadHint', { size: formatMB(info?.max_bytes ?? 0) })}</p>
+    {/if}
+  {/if}
+</fieldset>
+
+<style>
+  .sfield { border: 0; padding: 0; margin: 0 0 1rem; display: grid; gap: 0.4rem; }
+  legend { font-weight: 650; padding: 0; margin-bottom: 0.3rem; }
+  .current { display: flex; align-items: center; gap: 0.4rem; margin: 0; font-weight: 650; }
+  .row { display: flex; gap: 0.4rem; align-items: end; flex-wrap: wrap; }
+  .row .field { margin-bottom: 0; }
+  .upload { cursor: pointer; position: relative; justify-self: start; }
+  .upload:focus-within { box-shadow: var(--focus); }
+  .hint { margin: 0; }
+  input[type='range'] { accent-color: var(--primary); }
+</style>

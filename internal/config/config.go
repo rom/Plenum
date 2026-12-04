@@ -262,6 +262,8 @@ type Media struct {
 	MaxBytes int64 `yaml:"max_bytes"`
 	// Video configures video uploads and embeds (see video.go).
 	Video Video `yaml:"video"`
+	// Audio configures audio uploads (see audio.go).
+	Audio Audio `yaml:"audio"`
 }
 
 // Branding configures organisation wide look and feel.
@@ -426,7 +428,7 @@ func Default() *Config {
 			MinGroupSize:          5,
 			BreakdownMinGroupSize: 5,
 		},
-		Media: Media{MaxBytes: 5 << 20, Video: defaultVideo()},
+		Media: Media{MaxBytes: 5 << 20, Video: defaultVideo(), Audio: defaultAudio()},
 		Branding: Branding{
 			ProductName:  "Plenum",
 			PrimaryColor: "#5B5BF7",
@@ -757,6 +759,7 @@ func (c *Config) finalize() error {
 	c.finalizeMail(add)
 	c.finalizeAI(add)
 	c.finalizeVideo(add)
+	c.finalizeAudio(add)
 	c.finalizeIntegrations(add)
 	c.validateRBAC(add)
 	c.finalizeSSO(add)

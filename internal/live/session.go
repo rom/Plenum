@@ -51,6 +51,10 @@ type State struct {
 	EmbedKey string `json:"embed_key,omitempty"`
 	// JoinQR shows the join QR code full screen on the big screen.
 	JoinQR bool `json:"join_qr,omitempty"`
+	// SoundMuted silences the big screen; PhonesMuted tells phones to
+	// stop playing sound (see sound.go in model).
+	SoundMuted  bool `json:"sound_muted,omitempty"`
+	PhonesMuted bool `json:"phones_muted,omitempty"`
 	// QuizSeed keys the opaque ids and shuffled order of quiz items
 	// (order and matching quizzes). Never sent to clients.
 	QuizSeed string `json:"quiz_seed,omitempty"`
