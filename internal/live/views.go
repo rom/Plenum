@@ -42,6 +42,10 @@ type PublicSlide struct {
 	YLabel       string            `json:"y_label,omitempty"`
 	Quadrants    []string          `json:"quadrants,omitempty"`
 	MaxPins      int               `json:"max_pins,omitempty"`
+	// ImageAlt describes the image of a pin quiz; Areas are its correct
+	// areas, sent only once revealed.
+	ImageAlt string       `json:"image_alt,omitempty"`
+	Areas    []model.Area `json:"areas,omitempty"`
 	// Branching is sent in self-paced mode so phones can follow the same
 	// path offline; the server still checks every answer against it.
 	Branching *model.Branching `json:"branching,omitempty"`
@@ -90,13 +94,14 @@ type PublicSlide struct {
 
 // hideAnswers returns a copy of a slide without anything that gives the
 // answer away before the reveal: correct options, values and accepted
-// answers, explanations, correct pairs and categories, and the stored
+// answers, explanations, correct pairs and categories, the correct areas
+// of a pin quiz, and the stored
 // (correct) order of an order quiz. seed keys the shuffled order and the
 // opaque ids of matching items.
 func hideAnswers(s *model.Slide, seed string) model.Slide {
 	c := *s
 	c.Correct, c.CorrectValue, c.Accepted, c.Explanation, c.Fuzzy = nil, nil, nil, "", false
-	c.Tolerance = nil
+	c.Tolerance, c.Areas = nil, nil
 	if s.IsQuiz(model.QuizOrder) {
 		c.Options = shuffled(seed, s.ID, s.Options)
 	}
@@ -127,6 +132,7 @@ func publicSlide(s *model.Slide, round int, revealed bool, seed string) PublicSl
 		DataChart: s.DataChart,
 		Fields:    s.Fields, Budget: s.Budget, MinValue: s.MinValue, MaxValue: s.MaxValue, Step: s.Step,
 		Unit: s.Unit, XLabel: s.XLabel, YLabel: s.YLabel, Quadrants: s.Quadrants, MaxPins: s.MaxPins,
+		ImageAlt: s.ImageAlt, Areas: s.Areas,
 		Timer: s.Timer, TimerStart: s.TimerStart, TimerEnd: s.TimerEnd, TimerShow: s.TimerShow,
 		QuizKind: s.QuizKind, Accepted: s.Accepted, PartialCredit: s.PartialCredit, Explanation: s.Explanation,
 		Shuffle: s.Shuffle, Cloze: s.Cloze, Categories: s.Categories, Right: right, CloudLayout: s.CloudLayout,

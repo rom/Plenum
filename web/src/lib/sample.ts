@@ -3,6 +3,7 @@
 import type { Results, Slide } from './types';
 import { hash } from './wordcloud';
 import { sliderTolerance } from './media';
+import { contains, samplePins } from './pinquiz';
 
 const sampleWords = ['inspiring', 'teamwork', 'growth', 'clarity', 'fun', 'focus', 'energy', 'trust', 'speed', 'quality', 'learning', 'balance'];
 
@@ -46,6 +47,12 @@ function sampleBase(s: Slide): Results {
         return { ...base, quiz: { ...quiz, items: opts.map((o, i) => ({ id: o.id, label: o.label || '…', match: o.match, right: 22 - n(i, 8) })) } };
       case 'categorize':
         return { ...base, quiz, sorted: sorted() };
+      case 'pin': {
+        const areas = s.areas ?? [];
+        const pins = samplePins(areas);
+        const correct = pins.filter((p) => p.hit === 'correct').length;
+        return { ...base, quiz: { ...quiz, correct, pins, area_hits: areas.map((a) => pins.filter((p) => contains(a, p)).length) } };
+      }
       case 'number': {
         const lo = s.min_value ?? 0;
         const hi = s.max_value ?? 100;

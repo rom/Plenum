@@ -18,6 +18,8 @@ func newTypeSlides(t *testing.T) []model.Slide {
 		{ID: "nu", Type: model.Quiz, QuizKind: model.QuizNumber, Title: "Num", MaxValue: 10, Step: 1, CorrectValue: f(5)},
 		{ID: "cq", Type: model.Quiz, QuizKind: model.QuizCategorize, Title: "Cat", Categories: []model.Option{{ID: "m", Label: "M"}, {ID: "b", Label: "B"}}, Options: []model.Option{{ID: "x", Label: "X", Match: "m"}, {ID: "y", Label: "Y", Match: "b"}}},
 		{ID: "yn", Type: model.YesNo, Title: "YN"},
+		{ID: "pq", Type: model.Quiz, QuizKind: model.QuizPin, Title: "Where?", Image: "/media/abcdefgh", ImageAlt: "Map",
+			Areas: []model.Area{{Shape: model.AreaCircle, X: 0.5, Y: 0.5, W: 0.2, H: 0.2}, {Shape: model.AreaRect, X: 0.2, Y: 0.2, W: 0.2, H: 0.2}}},
 	}}
 	if err := model.Normalize(p); err != nil {
 		t.Fatal(err)
@@ -84,6 +86,22 @@ func TestAggregate_NewTypes(t *testing.T) {
 	q = aggregate(&sl[6], 7, []store.Response{resp("a", model.Answer{Choices: []string{model.YesID}}, 0)}, nil, 1, 1)
 	if len(q.Options) != 2 || q.Options[0].Value != 100 {
 		t.Fatalf("yes/no %+v", q.Options)
+	}
+
+	pin := func(x, y float64) model.Answer { return model.Answer{Pins: []model.Point{{X: x, Y: y}}} }
+	q = aggregate(&sl[7], 8, []store.Response{resp("a", pin(0.5, 0.5), 1000), resp("b", pin(0.15, 0.25), 800), resp("c", pin(0.9, 0.9), 0), resp("d", model.Answer{}, 0)}, nil, 4, 1)
+	if q.Quiz == nil || q.Quiz.Correct != 2 || q.Quiz.CorrectShare != 50 || len(q.Sorted) != 2 || q.Sorted[0].Count != 1 || q.Sorted[1].Value != 25 || !q.Sorted[1].Correct || q.Sorted[0].ID != "area:1" {
+		t.Fatalf("pin quiz %+v %+v", q.Quiz, q.Sorted)
+	}
+	vs = Values(&sl[7], &q)
+	var areaVals []Value
+	for _, v := range vs {
+		if v.Key == "pin_area:1" || v.Key == "pin_area:2" {
+			areaVals = append(areaVals, v)
+		}
+	}
+	if len(areaVals) != 2 || *areaVals[1].Value != 25 {
+		t.Fatalf("pin quiz values %+v", vs)
 	}
 
 	// Suppressed groups yield the keys without values.

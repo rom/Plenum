@@ -26,6 +26,9 @@ func quizOf(kind string) Slide {
 	case QuizCategorize:
 		s.Categories = []Option{{ID: "m", Label: "Mammal"}, {ID: "b", Label: "Bird"}}
 		s.Options = []Option{{ID: "x", Label: "Cat", Match: "m"}, {ID: "y", Label: "Owl", Match: "b"}, {ID: "z", Label: "Dog", Match: "m"}}
+	case QuizPin:
+		s.Image, s.ImageAlt = "/media/abcdefgh", "A map of the Nordic countries"
+		s.Areas = []Area{{Shape: AreaCircle, X: 0.5, Y: 0.4, W: 0.2, H: 0.2}}
 	}
 	return s
 }

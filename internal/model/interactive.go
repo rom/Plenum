@@ -410,20 +410,11 @@ func normalizeMatrixAnswer(s *Slide, a Answer) (Answer, error) {
 }
 
 func normalizePinAnswer(s *Slide, a Answer) (Answer, error) {
-	if len(a.Pins) == 0 {
-		return Answer{}, verr("pins", "place a pin")
+	pins, err := normalizePins(a.Pins, s.MaxPins)
+	if err != nil {
+		return Answer{}, err
 	}
-	if len(a.Pins) > s.MaxPins {
-		return Answer{}, verr("pins", "at most %d pins", s.MaxPins)
-	}
-	out := Answer{Pins: make([]Point, 0, len(a.Pins))}
-	for _, p := range a.Pins {
-		if !finite(p.X) || !finite(p.Y) || p.X < 0 || p.Y < 0 || p.X > 1 || p.Y > 1 {
-			return Answer{}, verr("pins", "pins must be inside the image")
-		}
-		out.Pins = append(out.Pins, Point{X: roundTo(p.X, 1e4), Y: roundTo(p.Y, 1e4)})
-	}
-	return out, nil
+	return Answer{Pins: pins}, nil
 }
 
 func normalizeFormAnswer(s *Slide, a Answer) (Answer, error) {

@@ -812,6 +812,23 @@ func (sm *Simulator) genQuiz(sl *model.Slide, r *rand.Rand, i int, p *simProfile
 			// Phones send the opaque right-hand ids of the session.
 			a.Buckets[o.ID] = token(seed, sl.ID, "match/"+sl.Options[perm[j]].ID)
 		}
+	case model.QuizPin:
+		if len(sl.Areas) == 0 {
+			return a, false
+		}
+		// Right answers land in an area, the others near one of the
+		// crowd's favourite spots.
+		c := model.Point{X: sl.Areas[0].X, Y: sl.Areas[0].Y}
+		spread := 0.0
+		if right {
+			ar := sl.Areas[r.IntN(len(sl.Areas))]
+			c, spread = model.Point{X: ar.X, Y: ar.Y}, math.Min(ar.W, ar.H)/5
+		} else if len(p.spots) > 0 {
+			c, spread = p.spots[r.IntN(len(p.spots))], 0.08
+		} else {
+			spread = 0.2
+		}
+		a.Pins = []model.Point{{X: snap(c.X+r.NormFloat64()*spread, 0, 1, 0.0001), Y: snap(c.Y+r.NormFloat64()*spread, 0, 1, 0.0001)}}
 	case model.QuizCategorize:
 		if len(sl.Categories) == 0 {
 			return a, false

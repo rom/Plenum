@@ -574,7 +574,7 @@ Accessibility: every design is a progress bar for screen readers with its value 
 | **Net Promoter Score** | Picks 0–10 on a row of radio buttons ("How likely are you to recommend…") | The score (% promoters 9–10 minus % detractors 0–6, from −100 to +100), the split into detractors, passives and promoters, the mean and a 0–10 histogram | End labels; skip logic on a range such as 0–6 |
 | **Fill in the blanks** | Completes a sentence: one labelled text box per blank, inline in the sentence | One word cloud per blank (horizontal, mixed or vertical words), with an accessible table each | `cloze`: the sentence, with `___` (three or more underscores) for each of 1–10 blanks; `max_length` per blank 1–100 (default 40) |
 | **Categorise** | Puts each item into one of the groups (a radio group per item: works with arrow keys, screen readers and touch) | A table: for each item, the share of people who put it in each group | 2–6 groups (`categories`), 2–20 items (`options`) |
-| **Quiz** | Answers against a timer: picks an option, says true or false, types the answer, puts items in order, guesses a number, matches pairs, sorts items into groups or writes a graded answer (see [Quiz](#quiz)) | Countdown, then the correct answer, the distribution and the explanation | 5–300 s (graded: up to 900 s), points, `quiz_kind`, `explanation` |
+| **Quiz** | Answers against a timer: picks an option, says true or false, types the answer, puts items in order, guesses a number, matches pairs, sorts items into groups, places a pin on an image or writes a graded answer (see [Quiz](#quiz)) | Countdown, then the correct answer, the distribution and the explanation | 5–300 s (graded: up to 900 s), points, `quiz_kind`, `explanation` |
 | **Leaderboard** | – | Top 10 by quiz score | – |
 | **Q&A** | Asks and upvotes questions | The most upvoted questions | moderation |
 | **Content** | Reads (and sees the chart, if any) | Heading, text, image and an optional data chart | `data_chart` (see below) |
@@ -786,8 +786,11 @@ Choose the **Quiz type** (`quiz_kind`) in the editor. Every type uses the same t
 | **Matching pairs** | `match` | Chooses the partner of each of 2–8 items from a radio group (keyboard, screen reader and touch); a partner used twice moves to the newer choice | Every pair is right | With `partial_credit`: the share of right pairs |
 | **Sort into groups** | `categorize` | Puts each of 2–20 items into one of 2–6 groups | Every item is in its group | Always, per item |
 | **Graded free text** | `graded` | Writes a longer answer (up to `max_length`, default 500 characters) | You grade it (below) | You choose the points |
+| **Pin on the image** | `pin` | Places one pin on the slide's image by tapping, or with **Add pin** and the arrow keys (Shift for bigger steps); the position is announced (for example *Pin at 20% from the left, 15% from the top (top left)*) and **Send my pin** sends it | The pin lies inside any of the 1–10 correct `areas` (circles or rectangles; a pin on the edge counts) | With `partial_credit`: full points at the edge of the nearest area, then linearly fewer down to 0 a quarter of the image away |
 
 Phones never see which partner belongs to which item in a matching quiz (the partners have random ids for each session) or the correct order before the reveal.
+
+**Pin on the image.** Upload the image under *Image to pin on* and describe it in the required alt text (up to 300 characters): phones and the big screen read it out. Then add circles or rectangles with **Add circle** and **Add rectangle** and place them three ways: drag an area (or its corner handle) on the image; focus it and use the arrow keys to move it, Ctrl or Alt with an arrow (or + and −) to resize it and Delete to remove it, with Shift for bigger steps; or type its position and size in percent of the image in the fields below. Circles stay round on the image. While the question runs, phones and the big screen show only the image: the server sends the areas and the pins after the reveal. Then the big screen shows the areas (numbered, dashed) and every pin as a round tick (inside an area), a diamond (close, with partial credit) or a square cross (outside), so the verdicts differ in shape and symbol, not only colour, with the counts in a legend and in a table for screen readers. Reports draw the pins with the area counts; exports list each pin as `x 42 %, y 17 %` and the areas as text.
 
 **Grading free-text answers.** Answers that match one of the optional `accepted` answers (same matching as *Type the answer*, including `fuzzy`) are graded *correct* automatically and earn the speed bonus. All other answers wait in the presenter console's **Grading** tab, newest first, without names. For each answer choose **Correct** (the slide's points), **Partly** (1 to points − 1) or **Incorrect** (0), add an optional comment and save; you can change a grade at any time, also after moving on. Manual grades do not include a speed bonus. The leaderboard, team scores, the results page and the exports update as you grade. After the reveal each participant sees their verdict, points and your comment on the phone. Graded answers never appear on the big screen. Every grade is written to the audit log.
 
@@ -1223,7 +1226,9 @@ The first non-empty row is a header that names the columns. Column names are cas
 | `min`, `max`, `unit` | | Number questions and closest-number quizzes: range and unit |
 | `categories` | `buckets` | Categorise and sort-into-groups quizzes: the groups, separated by `\|` |
 | `explanation` | | Quiz: shown after the reveal |
-| `partial_credit` | | Order and matching quizzes: `yes` gives points for partly correct answers |
+| `partial_credit` | | Order, matching and pin quizzes: `yes` gives points for partly correct answers |
+| `areas` | `correct_areas`, `hotspots` | Pin quizzes: the correct areas separated by `\|`, each `circle X Y DIAMETER` or `rect X Y WIDTH HEIGHT` in percent of the image (centre, from the top left), for example `circle 40 60 10 \| rect 80 20 10 15` |
+| `image_alt` | `alt`, `alt_text`, `image_description` | Pin quizzes: the required description of the image |
 | `fuzzy` | `typo_tolerance` | Type-the-answer and graded quizzes: `yes` accepts small typos |
 | `dont_know` | `don't_know` | Yes/No: `yes` adds *Don't know* |
 | `tags` | `tag` | [Catalogue](#content-catalogue) import: tags separated by `\|`, `;` or `,` |
@@ -1250,6 +1255,7 @@ The first non-empty row is a header that names the columns. Column names are cas
 * `matching_pairs` (`match`, `matching`, `pairs`): `options` are pairs written `Sweden = Stockholm` (or `->`, `→`).
 * `categorize_quiz` (`categorise_quiz`, `sort_quiz`): `options` are `Item = Group`, groups in `categories`.
 * `graded` (`graded_text`, `essay`): optional auto-accepted answers in `correct`.
+* `pin_quiz` (`pin_on_image_quiz`, `hotspot`, `hotspot_quiz`): the picture in `image`, its description in `image_alt`, the correct areas in `areas` (or `correct`).
 * `matrix` (`positioning`, `two_axis`, `2x2`): items in `options`; `preset`, `x_label`, `y_label`, `steps`.
 * `quadrant_notes` (`quadrants`, `swot`, `retro`, `quadrant_brainstorm`): a `preset` or four areas in `categories`.
 * `prediction` (`predict`): options with the actual answer in `correct`, or `format` `number` with `min`, `max` and the actual value in `correct`; the reveal text in `explanation`.

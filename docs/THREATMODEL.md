@@ -468,6 +468,8 @@ A question with an automatic countdown that closes answers runs one deadline per
 | AB98 | A script repeats settings changes to flood the audit log or keep nodes rebuilding their components | Changes are rate limited per administrator (`429`), limited to 500 keys each, and components are only rebuilt when their own settings change |
 | AB99 | Two administrators edit at the same time and one silently undoes the other's security change | Every change names the version it was based on; a stale one is refused (`409 stale`) and the editor offers to reload |
 | AB100 | A stored set that one node's file makes invalid (or that this node cannot decrypt) takes the cluster down | Nodes apply a new version only if it validates with their own file; otherwise they keep running and log once. Undecryptable secrets fall back to the file value with an error in the log |
+| AB101 | A participant in a pin quiz reads the correct areas from the slide data, or sends several pins, a pin outside the image or NaN to hit an area | `areas` are left out of the public slide until the reveal (tested); the server alone scores; answers must be exactly one finite point within 0–1, anything else is `400 invalid` |
+| AB102 | A presenter sends thousands of areas, huge or out-of-image ones, or a script in the alt text, to slow scoring or break the screen | At most 10 areas, each 0.01–1 of the image and wholly inside it, numbers checked as finite; the alt text is a single line of at most 300 characters and is rendered as text only |
 
 ## Review cadence
 

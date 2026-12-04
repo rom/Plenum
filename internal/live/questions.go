@@ -96,6 +96,57 @@ type QuizResult struct {
 	// Graded free text: answers still to grade, and the queue.
 	Pending int         `json:"pending,omitempty"`
 	Grading []GradeItem `json:"grading,omitempty"`
+	// Pin quiz: the pins (newest MaxPinsShown) with how each scored, and
+	// how many pins landed in each correct area. Sent to presenters, and
+	// to the audience only once revealed, so nobody can copy the crowd.
+	Pins     []PinMark `json:"pins,omitempty"`
+	AreaHits []int     `json:"area_hits,omitempty"`
+}
+
+// Verdicts of a pin in a pin quiz.
+const (
+	HitCorrect = "correct"
+	HitPartial = "partial"
+	HitWrong   = "wrong"
+)
+
+// PinMark is one participant's pin in a pin quiz and its verdict
+// (HitCorrect, HitPartial or HitWrong).
+type PinMark struct {
+	X   float64 `json:"x"`
+	Y   float64 `json:"y"`
+	Hit string  `json:"hit"`
+}
+
+// tallyPinQuiz lists the pins of a pin quiz with their verdicts and counts
+// the pins inside each correct area (a pin in overlapping areas counts in
+// each).
+func tallyPinQuiz(s *model.Slide, resp []*store.Response) ([]PinMark, []int) {
+	hits := make([]int, len(s.Areas))
+	var pins []PinMark
+	for _, x := range resp {
+		if len(x.Answer.Pins) != 1 {
+			continue
+		}
+		p := x.Answer.Pins[0]
+		m := PinMark{X: p.X, Y: p.Y, Hit: HitWrong}
+		switch c := model.QuizCredit(s, x.Answer); {
+		case c >= 1:
+			m.Hit = HitCorrect
+		case c > 0:
+			m.Hit = HitPartial
+		}
+		for i, a := range s.Areas {
+			if a.Contains(p) {
+				hits[i]++
+			}
+		}
+		pins = append(pins, m)
+	}
+	if len(pins) > MaxPinsShown {
+		pins = pins[len(pins)-MaxPinsShown:]
+	}
+	return pins, hits
 }
 
 // answerKey is the pseudonymous handle of a participant's answer.
@@ -357,6 +408,10 @@ func tallyQuiz(r *Results, s *model.Slide, resp []*store.Response, showCorrect, 
 		}
 	case model.QuizCategorize:
 		r.Sorted = tallySorted(s, resp, showCorrect)
+	case model.QuizPin:
+		if showCorrect {
+			q.Pins, q.AreaHits = tallyPinQuiz(s, resp)
+		}
 	case model.QuizNumber:
 		r.Number = tallyNumber(s, resp)
 		r.Number.Bins = rangeBins(s, resp)
