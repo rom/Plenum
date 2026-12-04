@@ -1287,6 +1287,9 @@ async function readme(srv, browser) {
   const settingsTab = page.getByRole('tab', { name: 'Settings', exact: true });
   if (await settingsTab.count()) {
     await settingsTab.click();
+    // Open at a section with editable settings rather than the server
+    // section, which shows the test server's random port.
+    await page.getByRole('link', { name: 'Moderation', exact: true }).click();
     await rshot(page, 'admin-settings', { settle: 1200 });
   } else console.log('   (no Admin → Settings tab yet: admin-settings.png skipped)');
   await op.close();

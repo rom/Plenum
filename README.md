@@ -117,7 +117,9 @@ Share results with people who have no account through a result link, live or fro
 
 Administrators manage the organisation in one place: settings, users and roles, units and groups with delegated administrators, single sign-on (OIDC, SAML) and SCIM provisioning, the audit log, legal holds and data requests, retention, integrations with their set-up checks, and the usage dashboard.
 
-<!-- admin-settings screenshot: added when the settings tab lands -->
+![Administration, Settings tab: the Moderation section with the profanity filter set to "mask", the lists of extra and allowed words, and for each setting its key, help text, default and value in the configuration file; below it the Privacy and retention section, and a bar with "Save changes" at the bottom.](docs/screenshots/readme/admin-settings.png)
+
+*Admin → Settings: change the server's configuration without editing the file or restarting.*
 
 ![Administration, Integrations tab: the set-up checks with a summary "15 passed, 4 warnings, 4 failed", the failed check "Public address uses https" with a guide link, an HSTS warning and passed checks.](docs/screenshots/readme/admin-integrations.png)
 
