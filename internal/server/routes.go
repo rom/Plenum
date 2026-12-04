@@ -273,6 +273,9 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/v1/media/audio", p(auth.PermMediaUpload, s.handleAudioUpload))
 	mux.HandleFunc("GET /api/v1/media", p(auth.PermMediaUpload, s.handleListMedia))
 	mux.HandleFunc("DELETE /api/v1/media/{id}", p(auth.PermMediaUpload, s.handleDeleteMedia))
+	mux.HandleFunc("GET /api/v1/sounds/org", p(auth.PermMediaUpload, s.handleListOrgSounds))
+	mux.HandleFunc("POST /api/v1/sounds/org", p(auth.PermMediaUpload, s.handleShareOrgSound))
+	mux.HandleFunc("DELETE /api/v1/sounds/org/{id}", p(auth.PermMediaUpload, s.handleUnshareOrgSound))
 
 	// Administration.
 	// Global admins and unit admins (scope checked per object, see org.go).

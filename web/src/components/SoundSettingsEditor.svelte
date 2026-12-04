@@ -1,8 +1,11 @@
 <script lang="ts">
   // The presentation's sound: a background track that continues across
-  // slides, and short sounds for live events, each on or off per target.
+  // slides, and short sounds for live events, each on or off per target and
+  // with its default effect or one chosen from the sound library.
   import { onDestroy } from 'svelte';
-  import { DEFAULT_EVENTS, EVENT_TARGETS, SOUND_EVENTS, SoundEngine, type SoundEvent, type SoundSettings, type Sound } from '../lib/sound';
+  import { BUILTIN_PREFIX, DEFAULT_EVENTS, EVENT_EFFECT, EVENT_TARGETS, SOUND_EVENTS, type SoundEvent, type SoundSettings, type Sound } from '../lib/sound';
+  import { EFFECT_CATEGORIES, LIBRARY, librarySrc, nameKey } from '../lib/soundlib/index';
+  import { previewer } from '../lib/soundpreview';
   import type { AudioInfo, Settings } from '../lib/types';
   import { t } from '../state/i18n.svelte';
   import Icon from './Icon.svelte';
@@ -12,12 +15,21 @@
   const uid = $props.id();
 
   const events = $derived(settings.sound?.events ?? {});
+  const effects = $derived(settings.sound?.effects ?? {});
+  const libEffects = EFFECT_CATEGORIES.map((c) => ({ c, items: LIBRARY.filter((x) => x.kind === 'effect' && x.category === c) }));
   const anyEvent = $derived(Object.keys(events).length > 0);
 
   function store(next: SoundSettings) {
     if (next.events && Object.keys(next.events).length === 0) delete next.events;
-    settings.sound = next.background || next.events ? next : undefined;
+    if (next.effects && Object.keys(next.effects).length === 0) delete next.effects;
+    settings.sound = next.background || next.events || next.effects ? next : undefined;
     changed();
+  }
+  function setEffect(ev: SoundEvent, src: string) {
+    const fx = { ...(settings.sound?.effects ?? {}) };
+    if (src) fx[ev] = src;
+    else delete fx[ev];
+    store({ ...(settings.sound ?? {}), effects: fx });
   }
   function setBackground(s: Sound | undefined) {
     const next: SoundSettings = { ...(settings.sound ?? {}), background: s };
@@ -31,18 +43,11 @@
     store({ ...(settings.sound ?? {}), events: e });
   }
   function toggleEvents(on: boolean) {
-    store({ ...(settings.sound ?? {}), events: on ? { ...DEFAULT_EVENTS } : {} });
+    store({ ...(settings.sound ?? {}), events: on ? { ...DEFAULT_EVENTS } : {}, effects: on ? settings.sound?.effects : {} });
   }
 
-  let preview: SoundEngine | null = null;
-  const effectOf: Record<SoundEvent, Parameters<SoundEngine['effect']>[0]> = {
-    countdown: 'tick', time_up: 'gong', reveal: 'success', leaderboard: 'drumroll', qa_question: 'chime', answer: 'pop', reaction: 'pop',
-  };
-  function previewEvent(ev: SoundEvent) {
-    preview ??= new SoundEngine({ enabled: true });
-    void preview.unlock().then(() => preview?.effect(effectOf[ev]));
-  }
-  onDestroy(() => preview?.stop());
+  const eventSrc = (ev: SoundEvent) => effects[ev] || BUILTIN_PREFIX + EVENT_EFFECT[ev];
+  onDestroy(() => previewer.stop());
 </script>
 
 <fieldset class="group snd-set">
@@ -53,7 +58,7 @@
   {#if anyEvent}
     <table class="evts">
       <caption class="sr-only">{t('sound.events')}</caption>
-      <thead><tr><th scope="col">{t('sound.event')}</th><th scope="col">{t('sound.playOn')}</th><th scope="col"><span class="sr-only">{t('sound.preview')}</span></th></tr></thead>
+      <thead><tr><th scope="col">{t('sound.event')}</th><th scope="col">{t('sound.playOn')}</th><th scope="col">{t('sound.eventSound')}</th><th scope="col"><span class="sr-only">{t('sound.preview')}</span></th></tr></thead>
       <tbody>
         {#each SOUND_EVENTS as ev (ev)}
           <tr>
@@ -64,7 +69,18 @@
                 {#each EVENT_TARGETS[ev] as tg (tg)}<option value={tg}>{t('sound.target.' + tg)}</option>{/each}
               </select>
             </td>
-            <td><button class="btn sm ghost icon" type="button" aria-label={t('sound.previewEvent', { event: t('sound.event.' + ev) })} title={t('sound.preview')} onclick={() => previewEvent(ev)}><Icon name="play" size={16} /></button></td>
+            <td>
+              <select aria-label={t('sound.eventSoundFor', { event: t('sound.event.' + ev) })} value={effects[ev] ?? ''} onchange={(e) => setEffect(ev, (e.currentTarget as HTMLSelectElement).value)}>
+                <option value="">{t('sound.eventDefault', { name: t('sound.builtin.' + EVENT_EFFECT[ev]) })}</option>
+                {#if effects[ev] && !effects[ev]?.startsWith('library:')}<option value={effects[ev]}>{t('sound.uploaded')}</option>{/if}
+                {#each libEffects as g (g.c)}
+                  <optgroup label={t('soundlib.cat.' + g.c)}>
+                    {#each g.items as x (x.id)}<option value={librarySrc(x.id)}>{t(nameKey(x.id))}</option>{/each}
+                  </optgroup>
+                {/each}
+              </select>
+            </td>
+            <td><button class="btn sm ghost icon" type="button" aria-label={t('sound.previewEvent', { event: t('sound.event.' + ev) })} title={t('sound.preview')} onclick={() => previewer.play(eventSrc(ev))}><Icon name="play" size={16} /></button></td>
           </tr>
         {/each}
       </tbody>
@@ -78,5 +94,6 @@
   .evts { border-collapse: collapse; width: 100%; margin: 0.3rem 0; }
   .evts th, .evts td { text-align: left; padding: 0.25rem 0.4rem 0.25rem 0; font-weight: normal; }
   .evts thead th { font-weight: 650; font-size: 0.9rem; color: var(--muted); }
-  .evts select { min-width: 9rem; }
+  .evts select { min-width: 9rem; max-width: 100%; }
+  .snd-set { overflow-x: auto; }
 </style>

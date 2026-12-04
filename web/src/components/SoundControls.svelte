@@ -7,6 +7,7 @@
   // click-to-enable overlay.
   import type { SoundDirector } from '../state/sound.svelte';
   import { audienceT } from '../state/audience.svelte';
+  import { libraryId } from '../lib/soundlib/index';
   import Icon from './Icon.svelte';
 
   let {
@@ -35,6 +36,8 @@
   $effect(() => {
     if (gated) enableBtn?.focus();
   });
+  // A library track is named in the audience's language.
+  const libTrack = $derived(sound.track ? libraryId(sound.track.src) : null);
   const status = $derived(
     !sound.on ? ta('sound.statusOff') : sound.remoteMuted ? ta('sound.remoteMuted') : sound.blocked ? ta('sound.statusBlocked') : sound.muted ? ta('sound.statusMuted') : ta('sound.statusOn'),
   );
@@ -70,10 +73,10 @@
   {/if}
   <span class="sr-only" role="status">{status}</span>
   {#if sound.remoteMuted && sound.on}<span class="note">{ta('sound.remoteMuted')}</span>{/if}
-  {#if sound.track && (sound.track.title || sound.track.transcript)}
+  {#if sound.track && (sound.track.title || sound.track.transcript || libTrack)}
     <details class="tr">
-      <summary><Icon name="music" size={16} />{sound.track.title || ta('sound.track')}</summary>
-      {#if sound.track.transcript}<p class="transcript">{sound.track.transcript}</p>{:else}<p class="muted">{ta('sound.noTranscript')}</p>{/if}
+      <summary><Icon name="music" size={16} />{sound.track.title || (libTrack ? ta('soundlib.name.' + libTrack) : ta('sound.track'))}</summary>
+      {#if sound.track.transcript}<p class="transcript">{sound.track.transcript}</p>{:else if libTrack}<p class="muted">{ta('soundlib.desc.' + libTrack)}</p>{:else}<p class="muted">{ta('sound.noTranscript')}</p>{/if}
     </details>
   {/if}
 </div>

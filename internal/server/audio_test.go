@@ -304,6 +304,42 @@ func TestSoundSettings_SecurityThirdPartyRefused(t *testing.T) {
 	}
 }
 
+// Library sounds ("library:<id>") survive an import, a YAML export and
+// a re-import, and unknown library ids are refused.
+func TestSoundLibrary_ImportExportRoundTrip(t *testing.T) {
+	e := newEnv(t)
+	pres := e.user("snd3@example.com", auth.RolePresenter)
+	doc := map[string]any{"title": "Library", "slides": []map[string]any{
+		{"type": "content", "title": "x", "sound": map[string]any{"open": map[string]any{"src": "library:fanfare", "target": "both"}, "track": map[string]any{"src": "library:lofi", "loop": true}}},
+	}, "settings": map[string]any{"sound": map[string]any{
+		"background": map[string]any{"src": "library:calm"},
+		"events":     map[string]any{"reveal": "both"},
+		"effects":    map[string]any{"reveal": "library:tada"},
+	}}}
+	var p model.Presentation
+	r := pres.do("POST", "/api/v1/presentations/import", doc)
+	r.json(t, &p)
+	if r.code != 201 {
+		t.Fatalf("%d %s", r.code, r.body)
+	}
+	y := pres.raw("GET", "/api/v1/presentations/"+p.ID+"/document", nil, nil)
+	if y.code != 200 || !strings.Contains(string(y.body), "library:lofi") || !strings.Contains(string(y.body), "library:tada") {
+		t.Fatalf("export %d %s", y.code, y.body)
+	}
+	var back model.Presentation
+	r = pres.raw("POST", "/api/v1/presentations/import", bytes.NewReader(y.body), map[string]string{"Content-Type": "application/yaml"})
+	r.json(t, &back)
+	ss := back.Settings.Sound
+	if r.code != 201 || ss == nil || ss.Background.Src != "library:calm" || ss.Effects["reveal"] != "library:tada" ||
+		back.Slides[0].Sound.Open.Src != "library:fanfare" || back.Slides[0].Sound.Track.Src != "library:lofi" {
+		t.Fatalf("re-import %d %s", r.code, r.body)
+	}
+	doc["settings"] = map[string]any{"sound": map[string]any{"effects": map[string]any{"reveal": "library:siren"}}}
+	if r := pres.do("POST", "/api/v1/presentations/import", doc); r.code != 400 || !strings.Contains(string(r.body), "effects.reveal") {
+		t.Fatalf("unknown library id accepted: %d %s", r.code, r.body)
+	}
+}
+
 func TestMP4Box_Boundary(t *testing.T) {
 	// A 64-bit size, a box running to the end (size 0) and a short one.
 	large := append(binary.BigEndian.AppendUint32(nil, 1), "moov"...)

@@ -280,4 +280,7 @@ var migrations = [][]string{
 	// Start times of per-participant countdowns in self-paced surveys
 	// (migration 21, see countdowns.go).
 	countdownStartsMigration,
+	// The organisation's sound library: uploads shared with everybody
+	// (migration 22, see orgsounds.go).
+	orgSoundsMigration,
 }

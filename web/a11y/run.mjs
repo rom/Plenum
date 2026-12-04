@@ -290,6 +290,7 @@ async function soundChecks(browser, op, srv, ctxOpts) {
       sound: {
         background: { src: track.url, target: 'both', loop: true, title: 'Calm theme', transcript: 'Instrumental music, no words.' },
         events: { countdown: 'both', time_up: 'both', reveal: 'both', leaderboard: 'screen', qa_question: 'console', answer: 'phones', reaction: 'screen' },
+        effects: { reveal: 'library:fanfare' },
       },
     },
     slides: [
@@ -301,6 +302,16 @@ async function soundChecks(browser, op, srv, ctxOpts) {
   await ed.goto(srv.url + '/edit/' + pres.id);
   await ed.waitForSelector('.snd-ed');
   await check(ed, 'editor: slide sound (opening sound and soundtrack)', { settle: 600 });
+  // The sound library browser of an empty sound field (slide 2), on effects and on music.
+  await ed.locator('#slide-item-1').click();
+  await ed.getByRole('button', { name: 'Browse the sound library' }).first().click();
+  await ed.waitForSelector('.slib li');
+  await check(ed, 'editor: sound library browser (effects)', { settle: 400 });
+  await ed.locator('.slib .kinds button', { hasText: 'Music' }).click();
+  await check(ed, 'editor: sound library browser (music)', { settle: 400 });
+  await ed.locator('.slib .kinds button', { hasText: 'Organisation' }).click();
+  await check(ed, 'editor: sound library browser (organisation)', { settle: 600 });
+  await ed.locator('#slide-item-0').click();
   await ed.getByRole('tab', { name: 'Settings' }).click();
   await ed.waitForSelector('.snd-set table');
   await check(ed, 'editor: sound settings (background track and events)');

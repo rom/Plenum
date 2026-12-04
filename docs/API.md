@@ -1702,7 +1702,7 @@ Also `revision` (bumped by every save) and `collab` (per-part change stamps); se
 | `position` | `top` (default) or `bottom` on phones |
 | `on_screen` | also show the meter on the big screen (bottom centre, presenter pace) |
 | `hide_countdown` | hide the meter while a quiz countdown runs |
-| `sound` | `SoundSettings` | `{background?, events?}`: a background `Sound` that continues across slides, and event sounds; see [Sound](#sound) |
+| `sound` | `SoundSettings` | `{background?, events?, effects?}`: a background `Sound` that continues across slides, event sounds and their chosen effects; see [Sound](#sound) |
 
 
 ### Sound
@@ -1711,7 +1711,7 @@ A `Sound` is `{src, target?, volume?, loop?, fade_in?, fade_out?, title?, transc
 
 | Field | Rules |
 |---|---|
-| `src` | `/media/<id>` of an uploaded audio file, or `builtin:<name>` with `name` one of `applause`, `chime`, `drumroll`, `fail`, `gong`, `pop`, `success`, `tick`, `whoosh` (synthesised by the web app). Any other address, including third-party URLs, → `400 invalid` |
+| `src` | `/media/<id>` of an uploaded audio file, `builtin:<name>` with `name` one of `applause`, `chime`, `drumroll`, `fail`, `gong`, `pop`, `success`, `tick`, `whoosh`, or `library:<id>` with an id of the [sound library](#sound-library) (both synthesised by the web app). Any other address, including third-party URLs, → `400 invalid` |
 | `target` | `screen` (default), `phones` or `both` |
 | `volume` | 1–100, default 80 (relative to the device's own volume control) |
 | `loop` | repeat while shown (tracks; always false for `slide.sound.open`) |
@@ -1730,6 +1730,20 @@ A `Sound` is `{src, target?, volume?, loop?, fade_in?, fade_out?, title?, transc
 | `qa_question` | `console` | a chime on the presenter console when a new question arrives |
 | `answer` | `phones` | a soft pop when the phone's own answer is received |
 | `reaction` | `screen` | a pop for reactions, at most one per 1.5 seconds |
+
+`SoundSettings.effects` optionally maps an event to the source it plays instead of the default (`{"reveal": "library:fanfare"}`), with the same `src` rules as a `Sound`; an unknown event or source → `400 invalid`, an empty value is dropped. A phone plays a chosen `reveal` sound only for a right answer.
+
+#### Sound library
+
+The library ids are stable and never reused (`internal/model/sound.go` and `web/src/lib/soundlib/index.ts` list them; a test keeps both in step). Effects: `alarm`, `applause`, `bell`, `birds`, `boing`, `buzzer`, `cheer`, `chime`, `click`, `coin`, `correct`, `countdown`, `cymbal`, `ding`, `drumroll`, `fanfare`, `gameshow`, `gong`, `harp`, `heartbeat`, `levelup`, `notification`, `pageturn`, `pop`, `rain`, `riser`, `sadtrombone`, `shutter`, `sparkle`, `sting`, `tada`, `thunder`, `ticktock`, `typing`, `waves`, `whistle`, `whoosh`, `wrong`. Music loops: `calm`, `chiptune`, `cinematic`, `energetic`, `festive`, `focus`, `folk`, `lofi`, `lounge`, `playful`, `sunny`, `tension`, `thinking`.
+
+#### Organisation sounds
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /api/v1/sounds/org` | `media.upload` | `{sounds: [{id, title, kind, added_by, added_by_name, created_at, mime, size, mine, can_remove}], can_share, kinds}`, newest first. Use `/media/<id>` as the `src`. |
+| `POST /api/v1/sounds/org` | `media.upload` + `template.publish` | `{id, title, kind}`: share one of your uploaded audio files (admins: any) as `effect` or `music` with a title (one line, ≤ 200 characters) → `201`. `404` for other people's or non-audio media, `409 conflict` when shared already, `409 limit` at 500 sounds, `403 forbidden` without `template.publish` (audited as `access.denied`). Audited as `sound.share`. |
+| `DELETE /api/v1/sounds/org/{id}` | `template.manage`, or `template.publish` for your own | `204`; the upload stays. Other people's shares answer `404`. Audited as `sound.unshare`. |
 
 The presenter frame carries everything; the participant frame only the background, slide sounds and events that play on phones. Cues are derived by each client from the frames it already receives (slide changes, `quiz`, `timer`, `state.revealed`, questions, reactions); there is no separate sound channel. Embed pages play sound only with `?sound=1` in the embed link.
 
