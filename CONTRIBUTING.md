@@ -35,11 +35,11 @@ Run against PostgreSQL or MariaDB by setting `PLENUM_TEST_POSTGRES_DSN` or `PLEN
 * Keep PRs focused.
 * Describe the user-visible change and how you tested it.
 * Update the documentation in `docs/` when behaviour, the API or configuration changes. `docs/API.md` and `docs/CONFIG.md` must match the code.
-* When a change alters a view shown in `docs/USAGE.md`, regenerate the screenshots (see below) and commit the ones that changed.
+* When a change alters a view shown in `docs/USAGE.md` or `README.md`, regenerate the screenshots (see below) and commit the ones that changed.
 
 ## Screenshots and diagrams
 
-The screenshots in `docs/USAGE.md` live in `docs/screenshots/usage/` and are generated, never edited by hand:
+The screenshots in `docs/USAGE.md` live in `docs/screenshots/usage/`, those in `README.md` in `docs/screenshots/readme/`. Both sets are generated, never edited by hand:
 
 ```bash
 cd web && npm ci            # once
@@ -50,7 +50,8 @@ make screenshots            # or: cd web && npm run screenshots
 
 * It uses the committed `web/dist`, so run `npm run build` first when you changed the web app.
 * `PLENUM_BIN=…` reuses a built server, `SHOTS_ONLY=dashboard,results` writes only some screenshots, `SHOTS_OUT=dir` writes elsewhere, and `SHOTS_RAW=1` skips the optimisation.
-* Use descriptive alt text and a short caption for every screenshot, and keep the total size small (the current set is under 2 MB).
+* The README pictures are made last, from their own fictional team day: desktop views at 1280×800 and phones at 390×844, both with device scale factor 2, several of them combined into one picture. `README_ONLY=1` makes only these and `SHOTS_README_OUT=dir` writes them elsewhere. A picture of a view that does not exist yet (such as an administration tab from another branch) is skipped with a message.
+* Use descriptive alt text and a short caption for every screenshot, and keep the total size small (each set is under 2 MB).
 
 Diagrams are [Mermaid](https://mermaid.js.org/) blocks (```` ```mermaid ````), which GitHub draws. Keep them small, give each an `accTitle` and `accDescr`, and put a one-sentence summary in the text before it so the information is not only in the picture. Check that they parse and render:
 

@@ -61,7 +61,7 @@ config-check: build ## Validate every sample configuration
 loadtest: build ## Load test a running server: make loadtest CODE=123456 N=2000
 	$(BIN)/plenum-loadtest -url $${URL:-http://localhost:8080} -code $(CODE) -participants $${N:-1000}
 
-screenshots: ## Regenerate the USAGE.md screenshots in docs/screenshots/usage (Playwright + Chromium)
+screenshots: ## Regenerate the USAGE.md and README.md screenshots in docs/screenshots (Playwright + Chromium)
 	cd web && npm run screenshots
 
 dev: ## Run Go server + Vite dev server (hot reload) — Linux and macOS

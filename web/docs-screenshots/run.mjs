@@ -7,13 +7,23 @@
 //
 //   npm run screenshots            (or: make screenshots from the repo root)
 //
+// It also writes the pictures of the README to docs/screenshots/readme/ (the
+// "README" section at the end of this file): the steps of a session, the
+// question types on the big screen and a phone side by side, and other
+// features. Pictures that show several screens are put together in the
+// browser itself (see compose), so no image library is needed.
+//
 // Options (environment): PLENUM_BIN (use this server binary instead of
 // building one), SHOTS_OUT (write somewhere else than docs/screenshots/usage),
-// SHOTS_ONLY=name,name (only write these screenshots; the seeding still runs),
-// SHOTS_RAW=1 (skip the PNG optimisation).
+// SHOTS_README_OUT (the same for docs/screenshots/readme), README_ONLY=1
+// (only the README pictures, which is quicker), SHOTS_ONLY=name,name (only
+// write these screenshots; the seeding still runs), SHOTS_RAW=1 (skip the
+// PNG optimisation).
 //
-// Desktop views are captured at 1440×900 CSS pixels with deviceScaleFactor 2,
-// phone views with Playwright's Pixel 7 emulation. Afterwards every PNG is
+// USAGE desktop views are captured at 1440×900 CSS pixels with
+// deviceScaleFactor 2, phone views with Playwright's Pixel 7 emulation; the
+// README uses 1280×800 (big screen 1280×720) and 390×844 phones, both with
+// deviceScaleFactor 2. Afterwards every PNG is
 // scaled down and palette-quantised by optimise.py (needs python3 with
 // Pillow) or pngquant, whichever is available, to keep the repository small.
 //
@@ -33,6 +43,8 @@ import { chromium, devices } from 'playwright';
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, '..', '..');
 const out = resolve(process.env.SHOTS_OUT || join(repo, 'docs', 'screenshots', 'usage'));
+const readmeOut = resolve(process.env.SHOTS_README_OUT || join(repo, 'docs', 'screenshots', 'readme'));
+const README_ONLY = !!process.env.README_ONLY;
 const only = process.env.SHOTS_ONLY ? new Set(process.env.SHOTS_ONLY.split(',').map((s) => s.trim())) : null;
 const written = [];
 const PUBLIC_URL = 'http://live.example.org';
@@ -190,7 +202,7 @@ function pick(i, weighted) {
 async function shot(page, name, opts = {}) {
   if (only && !only.has(name)) return;
   await page.waitForTimeout(opts.settle ?? 600);
-  const file = join(out, name + '.png');
+  const file = join(opts.dir ?? out, name + '.png');
   if (opts.locator) await opts.locator.screenshot({ path: file, animations: 'disabled' });
   else await page.screenshot({ path: file, fullPage: !!opts.fullPage, animations: 'disabled' });
   written.push(file);
@@ -328,8 +340,11 @@ const IDEAS = [
 // ---------------------------------------------------------------- main
 
 async function main() {
-  mkdirSync(out, { recursive: true });
-  if (!only) for (const f of readdirSync(out)) if (f.endsWith('.png')) rmSync(join(out, f));
+  const dirs = README_ONLY ? [readmeOut] : [out, readmeOut];
+  for (const d of dirs) {
+    mkdirSync(d, { recursive: true });
+    if (!only) for (const f of readdirSync(d)) if (f.endsWith('.png')) rmSync(join(d, f));
+  }
   const srv = await startServer();
   // Ctrl+C or a kill still stops the server and removes its data directory.
   for (const sig of ['SIGINT', 'SIGTERM']) {
@@ -347,13 +362,14 @@ async function main() {
     throw e;
   }
   try {
-    await run(srv, browser);
+    if (!README_ONLY) await run(srv, browser);
+    await readme(srv, browser);
   } finally {
     await browser.close().catch(() => {});
     srv.stop();
   }
   optimise();
-  console.log(`\n${written.length} screenshot(s) in ${out}`);
+  console.log(`\n${written.length} screenshot(s) in ${dirs.join(' and ')}`);
 }
 
 async function run(srv, browser) {
@@ -693,6 +709,586 @@ async function run(srv, browser) {
   await examPhone.waitForSelector('.signin');
   await shot(examPhone, 'phone-exam-sign-in', { settle: 800 });
   await examCtx.close();
+  await op.close();
+}
+
+// ================================================================ README
+//
+// The pictures of README.md, in docs/screenshots/readme/. They follow one
+// fictional team day (create → present → participate → analyse → share),
+// then show the question types and other features. Several screens side by
+// side (big screen and phone, or a row of phones) are put together by
+// compose(), which lays the captures out in a browser page and screenshots
+// it, so no image library is needed.
+
+const rshot = (page, name, opts = {}) => shot(page, name, { ...opts, dir: readmeOut });
+
+// capture returns a PNG of the page (or a locator) without writing it.
+async function capture(page, opts = {}) {
+  await page.waitForTimeout(opts.settle ?? 600);
+  return (opts.locator ?? page).screenshot({ animations: 'disabled' });
+}
+
+const pngSize = (buf) => ({ w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) });
+
+// compose writes one picture of several captures. Each part is
+// {buf, kind: 'screen' | 'phone' | 'page'}. In a row (the default) every
+// part is shown `height` CSS pixels high; with `cols` the parts are laid out
+// in a grid, each `cellWidth` wide. Phones get a dark frame, screens a
+// shadow, so the result reads as devices on a neutral background.
+async function compose(browser, name, parts, { height = 640, gap = 36, pad = 36, cols = 0, cellWidth = 600, bg = '#e8ebf2' } = {}) {
+  if (only && !only.has(name)) return;
+  const frame = 8;
+  const items = parts.map(({ buf, kind = 'screen' }) => {
+    const { w, h } = pngSize(buf);
+    const border = kind === 'phone' ? frame : 0;
+    const dispW = cols ? cellWidth : Math.round((height * w) / h);
+    const dispH = cols ? Math.round((cellWidth * h) / w) : height;
+    return { src: 'data:image/png;base64,' + buf.toString('base64'), kind, border, dispW, dispH };
+  });
+  let width, rows;
+  if (cols) {
+    width = pad * 2 + cols * cellWidth + (cols - 1) * gap;
+    rows = [];
+    for (let i = 0; i < items.length; i += cols) rows.push(items.slice(i, i + cols));
+  } else {
+    width = pad * 2 + items.reduce((s, it) => s + it.dispW + it.border * 2, 0) + (items.length - 1) * gap;
+    rows = [items];
+  }
+  const tall = rows.reduce((s, r) => s + Math.max(...r.map((it) => it.dispH + it.border * 2)), 0) + (rows.length - 1) * gap + pad * 2;
+  const img = (it) =>
+    `<img src="${it.src}" style="display:block;width:${it.dispW}px;height:${it.dispH}px;border-radius:${it.kind === 'phone' ? 30 : 10}px;` +
+    `${it.border ? `border:${it.border}px solid #1c1f2a;` : ''}box-shadow:0 12px 32px rgba(20,24,40,.22)">`;
+  const html =
+    `<html><body style="margin:0;background:${bg}"><div id="c" style="width:${width}px;padding:${pad}px;box-sizing:border-box;display:flex;flex-direction:column;gap:${gap}px">` +
+    rows.map((r) => `<div style="display:flex;gap:${gap}px;align-items:center;justify-content:center">${r.map(img).join('')}</div>`).join('') +
+    '</div></body></html>';
+  const p = await browser.newPage({ viewport: { width, height: tall }, deviceScaleFactor: 2 });
+  await p.setContent(html);
+  await p.waitForFunction(() => [...document.images].every((i) => i.complete && i.naturalWidth > 0));
+  const file = join(readmeOut, name + '.png');
+  await p.locator('#c').screenshot({ path: file });
+  await p.close();
+  written.push(file);
+  console.log('  wrote', name + '.png');
+}
+
+function teamDayDeck() {
+  return {
+    title: 'Team day: planning the next quarter',
+    settings: {
+      theme: 'nordic',
+      language: 'en',
+      show_join_bar: true,
+      qa_enabled: true,
+      reactions: true,
+      nicknames: true,
+      results_on_phones: true,
+      teams: {
+        enabled: true,
+        assign: 'auto',
+        scoring: 'average',
+        teams: [
+          { id: 'lynx', name: 'Lynx', color: '#2563EB' },
+          { id: 'puffins', name: 'Puffins', color: '#DC2626' },
+          { id: 'otters', name: 'Otters', color: '#059669' },
+        ],
+      },
+    },
+    slides: [
+      { id: 'welcome', type: 'content', title: 'Welcome to the team day', body: 'Scan the QR code or go to the address at the top and type the code. Answers are anonymous.' },
+      { id: 'meetup', type: 'multiple_choice', title: 'Where should we hold the summer meetup?', options: opt('By the lake', 'In the old town', 'At the office', 'Online'), timer: 60 },
+      { id: 'word', type: 'word_cloud', title: 'One word for the past quarter', max_entries: 3, merge_words: true },
+      { id: 'start', type: 'open_text', title: 'What should we start doing?', max_entries: 2 },
+      { id: 'rate', type: 'scale', title: 'How are things going?', scale_min: 1, scale_max: 5, min_label: 'Poorly', max_label: 'Very well', options: [{ id: 'load', label: 'Workload' }, { id: 'spirit', label: 'Team spirit' }] },
+      { id: 'rank', type: 'ranking', title: 'Rank our priorities for next quarter', options: opt('Faster onboarding', 'Fewer meetings', 'Better documentation', 'Customer visits', 'Training') },
+      {
+        id: 'matrix', type: 'matrix', title: 'Place the ideas: effort and impact', preset: 'effort_impact',
+        x_label: 'Effort', y_label: 'Expected impact', x_min_label: 'Low', x_max_label: 'High', y_min_label: 'Low', y_max_label: 'High',
+        options: [{ id: 'cal', label: 'Shared calendar' }, { id: 'intra', label: 'New intranet' }, { id: 'demo', label: 'Weekly demo' }, { id: 'mentor', label: 'Mentoring' }, { id: 'quiet', label: 'Quiet hours' }],
+      },
+      { id: 'swot', type: 'quadrant_notes', title: 'Our team: a quick SWOT', preset: 'swot' },
+      { id: 'q1', type: 'quiz', title: 'Which is the largest ocean on Earth?', options: opt('Atlantic', 'Indian', 'Pacific', 'Arctic'), correct: ['o2'], time_limit: 30, points: 1000, explanation: 'The Pacific covers about a third of the surface of the Earth.' },
+      { id: 'q2', type: 'quiz', quiz_kind: 'true_false', title: 'Sunlight takes about eight minutes to reach the Earth.', correct: ['true'], time_limit: 20, points: 1000 },
+      { id: 'board', type: 'leaderboard', title: 'Leaderboard' },
+      { id: 'qa', type: 'qa', title: 'Questions for the planning team' },
+      { id: 'break', type: 'content', title: 'Break: 5 minutes', body: 'Coffee and fruit are in the hall.', timer: 300, timer_start: 'auto' },
+    ],
+  };
+}
+
+const PSEUDONYMS = ['Brave Otter', 'Calm Heron', 'Swift Fox', 'Quiet Lynx', 'Merry Seal', 'Bold Puffin', 'Keen Hare', 'Wise Owl', 'Sunny Elk', 'Lucky Wren', 'Clever Mink', 'Happy Moose', 'Gentle Bear', 'Busy Beaver', 'Proud Eagle', 'Shy Deer', 'Jolly Crane', 'Steady Ox', 'Witty Crow', 'Nimble Stoat', 'Patient Toad', 'Bright Finch', 'Sly Marten', 'Kind Badger', 'Brisk Swan', 'Fair Robin', 'Warm Vole', 'Cosy Hedgehog'];
+const QUARTER = ['teamwork', 'busy', 'growth', 'learning', 'busy', 'progress', 'focus', 'teamwork', 'hectic', 'fun', 'growth', 'busy', 'change', 'teamwork', 'momentum', 'learning', 'calm', 'growth', 'progress', 'teamwork', 'deadlines', 'fun'];
+const START = [
+  'A short demo every Friday',
+  'Pair new colleagues with a buddy',
+  'Agenda sent before every meeting',
+  'Quiet hours on Wednesday mornings',
+  'Visit a customer once a month',
+  'Write down decisions in one place',
+  'Lunch together once a week',
+  'Celebrate finished projects',
+  'Rotate who chairs the weekly meeting',
+];
+const SWOT_NOTES = [
+  ['a1', 'Helpful colleagues'], ['a1', 'Strong domain knowledge'], ['a1', 'We ship often'],
+  ['a2', 'Too many meetings'], ['a2', 'Onboarding takes long'],
+  ['a3', 'New customers in the north'], ['a3', 'Training budget'],
+  ['a4', 'Key people are overloaded'], ['a4', 'Tight deadlines in spring'],
+];
+// Three questions fit on a 1280×720 big screen (more run over the title).
+const QUESTIONS = [['Will the summer meetup be in June?', 11], ['Who owns the new onboarding plan?', 7], ['Can we try quiet hours before deciding?', 4]];
+
+async function readme(srv, browser) {
+  const { url } = srv;
+  console.log('README pictures');
+  const proxy = { server: srv.direct };
+  const desktop = { proxy, viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2, reducedMotion: 'reduce', colorScheme: 'light', locale: 'en-GB' };
+  const phoneOpts = { ...devices['Pixel 7'], proxy, viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, reducedMotion: 'reduce', colorScheme: 'light', locale: 'en-GB' };
+  const op = await browser.newContext(desktop);
+  const page = await op.newPage();
+  page.on('pageerror', (e) => console.log('   page error:', e.message));
+  await page.goto(url + '/login');
+  await page.fill('input[type=email]', srv.email);
+  await page.fill('input[type=password]', srv.password);
+  await page.press('input[type=password]', 'Enter');
+  await page.waitForURL(/dashboard/);
+  const call = (method, path, body) => api(op, url, method, path, body);
+
+  // A big screen (the presenter's session, so a page of the same context).
+  const openScreen = async (id, path = '/screen/') => {
+    const s = await op.newPage();
+    s.on('pageerror', (e) => console.log('   screen error:', e.message));
+    await s.setViewportSize({ width: 1280, height: 720 });
+    await s.goto(url + path + id);
+    await s.waitForSelector('.screen-root');
+    // The zoom and full-screen tools hide 2.5 s after the last mouse move.
+    await s.waitForTimeout(3000);
+    return s;
+  };
+  // A phone that joins by link and picks a nickname if asked.
+  const joinPhone = async (code, nickname = 'Curious Badger', opts = {}) => {
+    const ctx = await browser.newContext({ ...phoneOpts, ...opts });
+    const ph = await ctx.newPage();
+    ph.on('pageerror', (e) => console.log('   phone error:', e.message));
+    await ph.goto(url + '/j/' + code);
+    await ph.waitForSelector('main');
+    const nick = ph.locator('[role=dialog][aria-modal=true]');
+    await nick.first().waitFor({ timeout: 4000 }).catch(() => {});
+    if (await nick.count()) {
+      await nick.locator('input').first().fill(nickname);
+      await nick.locator('button.primary').first().click();
+      await ph.waitForSelector('[role=dialog][aria-modal=true]', { state: 'detached' }).catch(() => {});
+    }
+    return { ctx, ph };
+  };
+
+  await call('POST', '/api/v1/catalogue/starter', {}).catch((e) => console.log('   (starter content)', e.message));
+  const day = await call('POST', '/api/v1/presentations/import', teamDayDeck());
+  const full = await call('GET', `/api/v1/presentations/${day.id}`);
+  const code = full.code;
+  const idx = (id) => full.slides.findIndex((s) => s.id === id);
+  const live = (action, extra = {}) => call('POST', `/api/v1/presentations/${day.id}/live`, { action, ...extra });
+
+  // ===================================================== 1. create
+  await page.goto(url + '/dashboard');
+  await page.waitForSelector('.pcard');
+  await page.click('.create .tile:nth-child(2)');
+  await page.waitForSelector('dialog[open] .tpl');
+  await rshot(page, 'create-templates', { settle: 1200 });
+  await page.keyboard.press('Escape');
+
+  await page.goto(url + '/edit/' + day.id);
+  await page.waitForSelector('main aside.list');
+  await page.getByText('Where should we hold the summer meetup?', { exact: true }).first().click();
+  await page.waitForTimeout(800);
+  await page.locator('.addwrap button.primary').click();
+  await page.waitForSelector('.addmenu');
+  await rshot(page, 'create-editor', { settle: 800 });
+  await page.keyboard.press('Escape');
+  await page.mouse.click(5, 5);
+
+  // ===================================================== 2. present and participate
+  await live('start');
+  const crowdTokens = await crowd(url, code, PSEUDONYMS.length, PSEUDONYMS);
+  const screen = await openScreen(day.id);
+  await live('goto', { index: idx('welcome') });
+  await rshot(screen, 'present-big-screen', { settle: 3000 });
+
+  // The participant's steps: join with the code, answer, see it saved.
+  const { ctx: phoneCtx, ph: phone } = await (async () => {
+    const ctx = await browser.newContext(phoneOpts);
+    const ph = await ctx.newPage();
+    ph.on('pageerror', (e) => console.log('   phone error:', e.message));
+    return { ctx, ph };
+  })();
+  await phone.goto(url + '/');
+  await phone.waitForSelector('#code');
+  await phone.fill('#code', code.slice(0, 3) + ' ' + code.slice(3));
+  const pJoin = await capture(phone);
+  await phone.press('#code', 'Enter');
+  await phone.waitForSelector('main');
+  const nick = phone.locator('[role=dialog][aria-modal=true]');
+  await nick.first().waitFor({ timeout: 5000 }).catch(() => {});
+  if (await nick.count()) {
+    await nick.locator('input').first().fill('Curious Badger');
+    await nick.locator('button.primary').first().click();
+    await phone.waitForSelector('[role=dialog][aria-modal=true]', { state: 'detached' }).catch(() => {});
+  }
+  await live('goto', { index: idx('meetup') });
+  await live('timer_start');
+  await phone.waitForSelector('main button.choice');
+  await phone.evaluate(() => document.activeElement?.blur());
+  const pQuestion = await capture(phone, { settle: 1000 });
+  for (let i = 0; i < crowdTokens.length; i++) await answer(url, code, crowdTokens[i], 'meetup', { choices: [pick(i, [['o0', 11], ['o1', 7], ['o2', 3], ['o3', 5]])] });
+  await phone.locator('main button.choice').first().click();
+  const pSaved = await capture(phone, { settle: 1800 });
+  await compose(browser, 'participate-phone', [{ buf: pJoin, kind: 'phone' }, { buf: pQuestion, kind: 'phone' }, { buf: pSaved, kind: 'phone' }], { height: 760 });
+  const sMeetup = await capture(screen, { settle: 1500 });
+  await compose(browser, 'hero', [{ buf: sMeetup }, { buf: pSaved, kind: 'phone' }]);
+
+  // The console is taller than 800 px: show it down to the slide controls.
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await page.goto(url + '/present/' + day.id);
+  await page.waitForSelector('main');
+  await rshot(page, 'present-console', { settle: 1800 });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  // "Use in…": PowerPoint, Google Slides, Teams and Zoom.
+  await page.locator('header button', { hasText: 'Use in…' }).click();
+  await page.waitForSelector('dialog[open] #usein-panel');
+  await rshot(page, 'integrations-use-in', { settle: 1000 });
+  await page.keyboard.press('Escape');
+  await live('timer_stop');
+
+  // ===================================================== 3. question types
+  // Each type: the phone before answering, then the big screen with the
+  // crowd's answers.
+  const variant = async (name, slide, answerAll, beforePhone) => {
+    await live('goto', { index: idx(slide) });
+    await phone.waitForTimeout(1200);
+    if (beforePhone) await beforePhone();
+    const p = await capture(phone, { settle: 800 });
+    await answerAll();
+    const s = await capture(screen, { settle: 2000 });
+    await compose(browser, name, [{ buf: s }, { buf: p, kind: 'phone' }]);
+  };
+
+  await variant('type-word-cloud', 'word', async () => {
+    for (let i = 0; i < crowdTokens.length; i++) await answer(url, code, crowdTokens[i], 'word', { words: [QUARTER[i % QUARTER.length], QUARTER[(i * 5 + 3) % QUARTER.length]] });
+  }, async () => {
+    const box = phone.locator('main input[type=text], main input:not([type])').first();
+    if (await box.count()) await box.fill('teamwork');
+  });
+
+  await variant('type-open-text', 'start', async () => {
+    for (let i = 0; i < 6; i++) await answer(url, code, crowdTokens[i], 'start', { text: START[i] });
+  }, async () => {
+    await phone.locator('main textarea').first().fill('Shorter stand-ups').catch(() => {});
+  });
+
+  await variant('type-scale', 'rate', async () => {
+    for (let i = 0; i < crowdTokens.length; i++) await answer(url, code, crowdTokens[i], 'rate', { scores: { load: 2 + (i % 3), spirit: 3 + (i % 3 === 0 ? 2 : 1) } });
+  });
+
+  const RANKS = [['o0', 'o2', 'o1', 'o4', 'o3'], ['o2', 'o0', 'o4', 'o1', 'o3'], ['o0', 'o1', 'o2', 'o3', 'o4'], ['o4', 'o0', 'o2', 'o3', 'o1']];
+  await variant('type-ranking', 'rank', async () => {
+    for (let i = 0; i < crowdTokens.length; i++) await answer(url, code, crowdTokens[i], 'rank', { order: RANKS[i % RANKS.length] });
+  });
+
+  const CENTRES = { cal: [2.5, 6.5], intra: [8.5, 5], demo: [3, 8], mentor: [5.5, 7.5], quiet: [1.5, 4] };
+  await variant('type-positioning', 'matrix', async () => {
+    for (let i = 0; i < crowdTokens.length; i++) {
+      const positions = {};
+      for (const [k, [x, y]] of Object.entries(CENTRES)) {
+        const jx = (((i * 37 + k.length * 11) % 21) - 10) / 6;
+        const jy = (((i * 53 + k.length * 7) % 21) - 10) / 6;
+        positions[k] = { x: Math.min(10, Math.max(0, +(x + jx).toFixed(1))), y: Math.min(10, Math.max(0, +(y + jy).toFixed(1))) };
+      }
+      await answer(url, code, crowdTokens[i], 'matrix', { positions });
+    }
+  });
+
+  await variant('type-swot', 'swot', async () => {
+    for (let i = 0; i < SWOT_NOTES.length; i++) await answer(url, code, crowdTokens[i], 'swot', { area: SWOT_NOTES[i][0], text: SWOT_NOTES[i][1] });
+  });
+
+  // Quiz in teams: the countdown, then the leaderboard.
+  await live('goto', { index: idx('q1') });
+  await phone.waitForSelector('main button.choice');
+  for (let i = 0; i < crowdTokens.length; i++) {
+    const right = [true, i % 2 === 0, i % 4 === 0][i % 3];
+    await answer(url, code, crowdTokens[i], 'q1', { choices: [right ? 'o2' : pick(i, [['o0', 2], ['o1', 1], ['o3', 1]])] });
+    if (i % 5 === 0) await sleep(250);
+  }
+  const pQuiz = await capture(phone, { settle: 1500 });
+  const sQuiz = await capture(screen, { settle: 300 });
+  await phone.locator('main button.choice').nth(2).click();
+  await live('reveal');
+  const pReveal = await capture(phone, { settle: 2000 });
+  await compose(browser, 'type-quiz', [{ buf: sQuiz }, { buf: pQuiz, kind: 'phone' }, { buf: pReveal, kind: 'phone' }]);
+  await live('goto', { index: idx('q2') });
+  await phone.waitForSelector('main button.choice');
+  for (let i = 0; i < crowdTokens.length; i++) {
+    const right = [true, i % 3 === 0, i % 2 === 0][i % 3];
+    await answer(url, code, crowdTokens[i], 'q2', { choices: [right ? 'true' : 'false'] });
+    if (i % 5 === 0) await sleep(200);
+  }
+  await phone.locator('main button.choice').first().click();
+  await live('reveal');
+  await live('goto', { index: idx('board') });
+  const pBoard = await capture(phone, { settle: 2000 });
+  const sBoard = await capture(screen, { settle: 2500 });
+  await compose(browser, 'type-quiz-teams', [{ buf: sBoard }, { buf: pBoard, kind: 'phone' }]);
+
+  // Q&A with upvotes.
+  const asked = [];
+  for (const [i, [text]] of QUESTIONS.entries()) asked.push(await pjson(url, `/api/v1/live/${code}/questions`, { text, anonymous: true }, crowdTokens[i]));
+  let voter = QUESTIONS.length;
+  for (const [q, [, votes]] of QUESTIONS.entries()) {
+    for (let v = 0; v < votes; v++) await pjson(url, `/api/v1/live/${code}/questions/${asked[q].id}/vote`, { on: true }, crowdTokens[voter++ % crowdTokens.length]).catch(() => {});
+  }
+  await live('question_status', { target: asked[2].id, status: 'answered' }).catch(() => {});
+  await variant('type-qa', 'qa', async () => {});
+
+  // A countdown on a content slide (v0.8): a break.
+  await live('goto', { index: idx('break') });
+  await phone.getByRole('tab', { name: /Vote/ }).click().catch(() => {});
+  const pBreak = await capture(phone, { settle: 2500 });
+  const sBreak = await capture(screen, { settle: 300 });
+  await compose(browser, 'countdown-break', [{ buf: sBreak }, { buf: pBreak, kind: 'phone' }]);
+  await live('goto', { index: idx('meetup') });
+
+  // ===================================================== 4. rehearsal
+  await page.goto(url + '/edit/' + day.id);
+  await page.waitForSelector('main aside.list');
+  await page.getByRole('button', { name: 'Rehearse', exact: true }).click();
+  await page.waitForSelector('dialog[open] input[type=number]');
+  await page.locator('dialog[open]').getByRole('checkbox', { name: 'Open the big screen too' }).uncheck();
+  await page.locator('dialog[open] input[type=number]').fill('60');
+  await page.locator('dialog[open]').getByRole('button', { name: 'Start' }).click();
+  await page.waitForURL(/\/rehearse\//);
+  await page.waitForSelector('.rbar');
+  const rid = decodeURIComponent(new URL(page.url()).pathname.split('/')[2]);
+  const runBase = '/api/v1/rehearsals/' + encodeURIComponent(rid);
+  await call('POST', runBase + '/live', { action: 'goto', index: idx('rank') });
+  await call('POST', runBase + '/live', { action: 'show_results' }).catch(() => {});
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await rshot(page, 'rehearsal', { settle: 6000 });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole('button', { name: 'End rehearsal' }).click();
+  await page.waitForSelector('dialog[open] #ask-title');
+  await page.locator('dialog[open]:has(#ask-title)').getByRole('button', { name: 'End rehearsal' }).click();
+  await page.waitForSelector('dialog[open] table');
+  await page.locator('dialog[open]').getByRole('button', { name: 'Done' }).click();
+  await page.waitForURL(/\/dashboard/);
+
+  await screen.close();
+  await phoneCtx.close();
+  await live('stop');
+
+  // ===================================================== 5. analyse and share
+  await page.goto(url + '/results/' + day.id);
+  await page.waitForSelector('main');
+  await page.waitForSelector('.bd select');
+  const rateLabel = await page.locator('.bd select').nth(1).locator('option', { hasText: 'How are things going?' }).first().textContent().catch(() => null);
+  if (rateLabel) await page.locator('.bd select').nth(1).selectOption({ label: rateLabel.trim() });
+  await page.waitForSelector('.bd figure svg, .bd table', { timeout: 8000 }).catch(() => {});
+  await rshot(page, 'analyse-breakdown', { settle: 1200 });
+  // Further down: a chart per question.
+  await page.evaluate(() => {
+    document.querySelector('main ol > li.card')?.scrollIntoView({ block: 'start' });
+    window.scrollBy(0, -96);
+  });
+  await rshot(page, 'analyse-results', { settle: 1200 });
+
+  const link = await call('POST', `/api/v1/presentations/${day.id}/result-links`, {
+    label: 'For the intranet', mode: 'frozen', expires_in_days: 90, sessions: ['latest'],
+    questions: true, open_text: true, qa: true, leaderboard: 'anonymous', leaderboard_size: 3,
+  });
+  const anon = await browser.newContext(desktop);
+  const rp = await anon.newPage();
+  rp.on('pageerror', (e) => console.log('   recipient error:', e.message));
+  await rp.goto(url + '/s/' + link.token);
+  await rp.waitForSelector('.shared .top h1');
+  await rshot(rp, 'share-result-link', { settle: 1800 });
+  await anon.close();
+
+  // ===================================================== 6. reuse and plan
+  await page.goto(url + '/catalogue');
+  await page.waitForSelector('main li.item button.open');
+  await page.locator('main li.item button.open').first().click();
+  await page.waitForTimeout(1200);
+  await page.evaluate(() => {
+    document.querySelector('main li.item')?.scrollIntoView({ block: 'start' });
+    window.scrollBy(0, -330);
+  });
+  await rshot(page, 'reuse-catalogue', { settle: 800 });
+
+  const weekly = await call('POST', '/api/v1/presentations/import', {
+    title: 'Weekly check-in',
+    settings: { theme: 'nordic', pace: 'audience' },
+    slides: [
+      { type: 'multiple_choice', title: 'How was your week?', options: opt('Good', 'Busy', 'Hard') },
+      { type: 'open_text', title: 'Anything the team should know?' },
+    ],
+  });
+  const startDay = new Date(Date.now() + 3 * 86400e3).toISOString().slice(0, 10);
+  await call('PUT', `/api/v1/presentations/${weekly.id}/schedule`, {
+    timezone: 'Europe/Stockholm',
+    start: { kind: 'absolute', at: startDay + 'T09:00' },
+    recurrence: { freq: 'weekly', weekdays: ['MO'], count: 10 },
+    duration_minutes: 24 * 60,
+    reminder_minutes: 30,
+    label: 'Check-in',
+  });
+  await call('POST', `/api/v1/presentations/${weekly.id}/schedule/recipients`, { emails: ['team-north@example.org', 'team-south@example.org'], lang: 'en' }).catch(() => {});
+  await page.goto(url + '/edit/' + weekly.id);
+  await page.waitForSelector('main aside.list');
+  await page.setViewportSize({ width: 1280, height: 1100 });
+  await page.getByRole('button', { name: 'Schedule', exact: true }).click();
+  await page.waitForSelector('dialog[open] table');
+  // Down to the list of upcoming starts.
+  await page.evaluate(() => document.querySelector('dialog[open] table')?.scrollIntoView({ block: 'end' }));
+  await rshot(page, 'schedule', { settle: 1000 });
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  // ===================================================== 7. variants
+  // Self-paced survey and progress meter designs.
+  const progressParts = [];
+  const surveyDeck = await call('POST', '/api/v1/presentations/import', {
+    title: 'Workplace survey',
+    settings: { theme: 'light', pace: 'audience', progress: { enabled: true, design: 'steps' } },
+    slides: [
+      { id: 'commute', type: 'yes_no', title: 'Do you usually come to the office by car?', branching: { rules: [{ option: 'no', goto: 'desk' }] } },
+      { id: 'km', type: 'number', title: 'How many kilometres a week?', min_value: 0, max_value: 1000 },
+      { id: 'desk', type: 'scale', title: 'How happy are you with your workplace?', options: [{ id: 'desk', label: 'Desk' }, { id: 'light', label: 'Light' }, { id: 'noise', label: 'Noise' }], min_label: 'Not at all', max_label: 'Very' },
+      { id: 'more', type: 'open_text', title: 'What would make work easier?' },
+    ],
+  });
+  await call('POST', `/api/v1/presentations/${surveyDeck.id}/live`, { action: 'start' });
+  {
+    const { ctx, ph } = await joinPhone(surveyDeck.code, 'Curious Badger', { viewport: { width: 390, height: 640 } });
+    await ph.waitForSelector('.pmeter [role=progressbar]').catch(() => {});
+    // Answer the first question so the meter moves on.
+    await ph.locator('main button.choice').first().click().catch(() => {});
+    await ph.waitForTimeout(800);
+    await ph.getByRole('button', { name: /Next/ }).click().catch(() => {});
+    await ph.waitForTimeout(800);
+    progressParts.push({ buf: await capture(ph, { settle: 1000 }), kind: 'phone' });
+    await ctx.close();
+  }
+  await call('POST', `/api/v1/presentations/${surveyDeck.id}/live`, { action: 'stop' });
+  for (const design of ['ring', 'road', 'gauge']) {
+    const d = await call('POST', '/api/v1/presentations/import', {
+      title: 'Course evaluation',
+      settings: { theme: 'light', progress: { enabled: true, design, position: design === 'road' ? 'bottom' : 'top' } },
+      slides: [
+        { type: 'content', title: 'Thank you for taking part' },
+        { type: 'multiple_choice', title: 'How did you hear about the course?', options: opt('Colleague', 'Intranet', 'Newsletter') },
+        { type: 'scale', title: 'How useful was the course?', options: [{ id: 's0', label: 'Overall' }], min_label: 'Not useful', max_label: 'Very useful' },
+        { type: 'yes_no', title: 'Would you take a follow-up course?' },
+        { type: 'open_text', title: 'What should we improve?' },
+        { type: 'word_cloud', title: 'One word about the course' },
+      ],
+    });
+    await call('POST', `/api/v1/presentations/${d.id}/live`, { action: 'start' });
+    await call('POST', `/api/v1/presentations/${d.id}/live`, { action: 'goto', index: 3 });
+    const { ctx, ph } = await joinPhone(d.code, 'Curious Badger', { viewport: { width: 390, height: 640 } });
+    await ph.waitForSelector(`.pmeter [role=progressbar][data-design=${design}]`, { timeout: 10000 }).catch(() => console.log('   (no progress meter for', design + ')'));
+    progressParts.push({ buf: await capture(ph, { settle: 1000 }), kind: 'phone' });
+    await ctx.close();
+    await call('POST', `/api/v1/presentations/${d.id}/live`, { action: 'stop' });
+  }
+  await compose(browser, 'survey-progress', progressParts, { height: 600 });
+
+  // Audience language: a Finnish presentation, presented from an English
+  // interface, on a phone set to English.
+  const fi = await call('POST', '/api/v1/presentations/import', {
+    title: 'Henkilöstöpäivä',
+    settings: { theme: 'winter', language: 'fi', results_on_phones: true, show_join_bar: true },
+    slides: [{ id: 'fi1', type: 'multiple_choice', title: 'Mikä päivä sopii seuraavalle työpajalle?', options: opt('Maanantai', 'Keskiviikko', 'Perjantai') }],
+  });
+  await call('POST', `/api/v1/presentations/${fi.id}/live`, { action: 'start' });
+  const fiCrowd = await crowd(url, fi.code, 14);
+  for (let i = 0; i < fiCrowd.length; i++) await answer(url, fi.code, fiCrowd[i], 'fi1', { choices: [pick(i, [['o0', 3], ['o1', 7], ['o2', 4]])] });
+  {
+    const fiScreen = await openScreen(fi.id);
+    const { ctx, ph } = await joinPhone(fi.code, 'Ahkera Orava');
+    await ph.waitForSelector('main button.choice');
+    await ph.locator('main button.choice').nth(1).click();
+    const p = await capture(ph, { settle: 1800 });
+    const s = await capture(fiScreen, { settle: 800 });
+    await compose(browser, 'audience-language', [{ buf: s }, { buf: p, kind: 'phone' }]);
+    await ctx.close();
+    await fiScreen.close();
+  }
+  await call('POST', `/api/v1/presentations/${fi.id}/live`, { action: 'stop' });
+
+  // Accessibility on phones: text size 200 %, and sound that stays off
+  // until the participant turns it on.
+  const a11y = await call('POST', '/api/v1/presentations/import', {
+    title: 'Lunch vote',
+    settings: { theme: 'light', sound: { events: { countdown: 'both', time_up: 'both', reveal: 'both', answer: 'phones' } } },
+    slides: [{ id: 'lunch', type: 'multiple_choice', title: 'What should we have at the summer party?', options: opt('Barbecue', 'Picnic', 'Pizza', 'Something else') }],
+  });
+  await call('POST', `/api/v1/presentations/${a11y.id}/live`, { action: 'start' });
+  {
+    const parts = [];
+    const { ctx, ph } = await joinPhone(a11y.code);
+    await ph.waitForSelector('main button.choice');
+    parts.push({ buf: await capture(ph, { settle: 800 }), kind: 'phone' });
+    const soundOn = ph.locator('.soundbar button', { hasText: 'Turn on sound' });
+    if (await soundOn.count()) {
+      await soundOn.click();
+      await ph.waitForSelector('.soundbar input[type=range]').catch(() => {});
+      await ph.locator('.soundbar details summary').click().catch(() => {});
+      parts.push({ buf: await capture(ph, { settle: 800 }), kind: 'phone' });
+      await ph.locator('.soundbar details summary').click().catch(() => {});
+    } else console.log('   (no sound controls on the phone)');
+    await ph.locator('button.tsize').click();
+    for (let i = 0; i < 5; i++) await ph.locator('#tsize-panel button[aria-label="Larger text"]').click();
+    await ph.waitForFunction(() => document.documentElement.style.getPropertyValue('--pz') === '2').catch(() => {});
+    await ph.locator('button.tsize').click();
+    parts.push({ buf: await capture(ph, { settle: 800 }), kind: 'phone' });
+    await compose(browser, 'phone-accessibility', parts, { height: 700 });
+    await ctx.close();
+  }
+  await call('POST', `/api/v1/presentations/${a11y.id}/live`, { action: 'stop' });
+
+  // Themes: the same question in six of the themes.
+  const themeParts = [];
+  for (const theme of ['light', 'midnight', 'sakura', 'academic', 'retro', 'forest']) {
+    const t = await call('POST', '/api/v1/presentations/import', {
+      title: 'Theme ' + theme,
+      settings: { theme, show_join_bar: true },
+      slides: [{ id: 't1', type: 'multiple_choice', title: 'Which session did you like best?', options: opt('Keynote', 'Workshops', 'Panel', 'Networking') }],
+    });
+    await call('POST', `/api/v1/presentations/${t.id}/live`, { action: 'start' });
+    const tc = await crowd(url, t.code, 12);
+    for (let i = 0; i < tc.length; i++) await answer(url, t.code, tc[i], 't1', { choices: [pick(i, [['o0', 3], ['o1', 6], ['o2', 2], ['o3', 4]])] });
+    const s = await openScreen(t.id);
+    themeParts.push({ buf: await capture(s, { settle: 1500 }) });
+    await s.close();
+    await call('POST', `/api/v1/presentations/${t.id}/live`, { action: 'stop' });
+    await call('DELETE', `/api/v1/presentations/${t.id}`).catch(() => {});
+  }
+  await compose(browser, 'themes', themeParts, { cols: 3, cellWidth: 640, gap: 28 });
+
+  // ===================================================== 8. administration
+  await page.goto(url + '/admin');
+  await page.waitForSelector('main');
+  await page.getByRole('tab', { name: 'Integrations' }).click();
+  await page.waitForSelector('[role=tabpanel] table');
+  await page.waitForSelector('.checks .summary').catch(() => {});
+  await rshot(page, 'admin-integrations', { settle: 1000 });
+  // Admin → Settings arrives on another branch: picture it only when the
+  // tab exists.
+  const settingsTab = page.getByRole('tab', { name: 'Settings', exact: true });
+  if (await settingsTab.count()) {
+    await settingsTab.click();
+    await rshot(page, 'admin-settings', { settle: 1200 });
+  } else console.log('   (no Admin → Settings tab yet: admin-settings.png skipped)');
   await op.close();
 }
 
