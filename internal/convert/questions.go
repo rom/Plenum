@@ -4,6 +4,7 @@ package convert
 // and of the quiz variants (see docs/USAGE.md, "Importing questions").
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/rom/plenum/internal/model"
@@ -19,6 +20,7 @@ var quizAliases = map[string]string{
 	"match": model.QuizMatch, "matching": model.QuizMatch, "matching_pairs": model.QuizMatch, "pairs": model.QuizMatch,
 	"categorize_quiz": model.QuizCategorize, "categorise_quiz": model.QuizCategorize, "sort_quiz": model.QuizCategorize,
 	"graded": model.QuizGraded, "graded_text": model.QuizGraded, "graded_free_text": model.QuizGraded, "essay": model.QuizGraded,
+	"pin_quiz": model.QuizPin, "pin_on_image_quiz": model.QuizPin, "hotspot": model.QuizPin, "hotspot_quiz": model.QuizPin,
 }
 
 // newTypeAliases maps CSV type names of the new poll types.
@@ -109,6 +111,52 @@ func csvNewType(s *model.Slide, opts, correct, cats []string, get func(string) s
 			}
 			s.Options[i].Label, s.Options[i].Match = l, id
 		}
+	case s.QuizKind == model.QuizPin:
+		s.Options = nil
+		s.ImageAlt = get("image_alt")
+		list := splitList(get("areas"))
+		if len(list) == 0 {
+			list = correct
+		}
+		for _, a := range list {
+			ar, err := parseArea(a)
+			if err != nil {
+				issue("areas", "%v (%q)", err, textutil.Line(a, 40))
+				return false
+			}
+			s.Areas = append(s.Areas, ar)
+		}
 	}
 	return true
+}
+
+// parseArea reads a correct area of a pin quiz: "circle x y w [h]" or
+// "rect x y w h", the centre and size as shares (0–1) of the image's
+// width and height. A circle without h has h = w.
+func parseArea(text string) (model.Area, error) {
+	f := strings.Fields(strings.ToLower(text))
+	if len(f) == 0 {
+		return model.Area{}, fmt.Errorf("write each area as \"circle x y size\" or \"rect x y width height\"")
+	}
+	a := model.Area{Shape: f[0]}
+	if a.Shape == "rectangle" {
+		a.Shape = model.AreaRect
+	}
+	nums := make([]float64, 0, 4)
+	for _, v := range f[1:] {
+		n, ok := parseNumber(v)
+		if !ok {
+			return model.Area{}, fmt.Errorf("%q is not a number", textutil.Line(v, 20))
+		}
+		nums = append(nums, n)
+	}
+	switch {
+	case a.Shape == model.AreaCircle && len(nums) == 3:
+		a.X, a.Y, a.W, a.H = nums[0], nums[1], nums[2], nums[2]
+	case (a.Shape == model.AreaCircle || a.Shape == model.AreaRect) && len(nums) == 4:
+		a.X, a.Y, a.W, a.H = nums[0], nums[1], nums[2], nums[3]
+	default:
+		return model.Area{}, fmt.Errorf("write each area as \"circle x y size\" or \"rect x y width height\"")
+	}
+	return a, nil
 }

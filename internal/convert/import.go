@@ -240,6 +240,8 @@ var csvColumns = map[string]string{
 	"rounds": "rounds", "set_size": "set_size", "items_per_round": "set_size", "steps": "steps",
 	"x_label": "x_label", "x_axis": "x_label", "horizontal_axis": "x_label", "y_label": "y_label", "y_axis": "y_label", "vertical_axis": "y_label",
 	"confidence": "confidence", "ask_confidence": "confidence",
+	"areas": "areas", "correct_areas": "areas", "hotspots": "areas",
+	"image_alt": "image_alt", "alt": "image_alt", "alt_text": "image_alt", "image_description": "image_alt",
 }
 
 var typeAliases = map[string]model.SlideType{

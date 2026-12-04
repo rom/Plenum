@@ -46,7 +46,7 @@ export type ExerciseFormat = 'choice' | 'number' | 'scale' | 'confidence';
 export type Phase = 'predict' | 'reflect' | 'before' | 'after';
 
 /** Quiz variants (internal/model/quizkinds.go); "" is the classic choice quiz. */
-export type QuizKind = '' | 'true_false' | 'type_answer' | 'order' | 'number' | 'match' | 'categorize' | 'graded';
+export type QuizKind = '' | 'true_false' | 'type_answer' | 'order' | 'number' | 'match' | 'categorize' | 'graded' | 'pin';
 
 /** Orientation of words in a word cloud; "" means mixed. */
 export type CloudLayout = '' | 'horizontal' | 'mixed' | 'vertical';
@@ -100,6 +100,19 @@ export interface Point {
   y: number;
 }
 
+/**
+ * A correct area of a pin quiz: a rectangle or a circle (an ellipse that
+ * fills the w × h box) centred on x, y. All values are shares (0..1) of the
+ * image's width (x, w) and height (y, h).
+ */
+export interface Area {
+  shape: 'circle' | 'rect';
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 /** A form answer value: text, number, yes/no or option ids. */
 export type FieldValue = string | number | boolean | string[];
 
@@ -136,6 +149,9 @@ export interface Slide {
   y_label?: string;
   quadrants?: string[];
   max_pins?: number;
+  /** Pin quiz: the image's text alternative and the correct areas (sent to phones only after the reveal). */
+  image_alt?: string;
+  areas?: Area[];
   data_chart?: DataChart;
   merge_words?: boolean;
   branching?: Branching;
@@ -604,6 +620,12 @@ export interface GradeItem {
   grade?: Grade;
   at: number;
 }
+/** One pin of a pin quiz with its verdict. */
+export interface PinMark {
+  x: number;
+  y: number;
+  hit: 'correct' | 'partial' | 'wrong';
+}
 export interface QuizResult {
   kind: QuizKind;
   correct?: number;
@@ -612,6 +634,9 @@ export interface QuizResult {
   items?: ItemResult[];
   pending?: number;
   grading?: GradeItem[];
+  /** Pin quiz: the pins and the pins per correct area (presenters, and everyone after the reveal). */
+  pins?: PinMark[];
+  area_hits?: number[];
 }
 export interface Results {
   slide_id: string;

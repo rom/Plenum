@@ -234,6 +234,10 @@ function deck(image, video) {
         type: 'quiz', quiz_kind: 'match', title: 'Match the pictures',
         options: [{ label: 'Square', match_image: image, match_alt: 'A grey square' }, { label: 'Word', match: 'Text' }],
       },
+      {
+        type: 'quiz', quiz_kind: 'pin', title: 'Where is the corner?', image, image_alt: 'A small grey square',
+        areas: [{ shape: 'circle', x: 0.5, y: 0.5, w: 0.3, h: 0.3 }, { shape: 'rect', x: 0.85, y: 0.15, w: 0.2, h: 0.2 }], partial_credit: true,
+      },
       // Exercise types and two-axis positioning.
       {
         type: 'matrix', title: 'Prioritise the work', preset: 'effort_impact', steps: 5,
@@ -498,7 +502,7 @@ async function main() {
         'Which day suits you?', 'Sign up', 'What is 2 + 2?', 'Which picture do you like?', 'How warm is it?', 'Watch this',
         'Coffee break now?', 'Would you recommend us?', 'Complete the sentence', 'Sort the food', 'Vertical words', 'The sun is a star.',
         'Capital of Norway?', 'Order the numbers', 'How many legs has a spider?', 'Match the capitals', 'Mammal or bird?', 'Explain photosynthesis',
-        'Match the pictures', 'Prioritise the work', 'Our SWOT', 'How many people came?', 'Guess the share in %', 'How confident are you with fractions?',
+        'Match the pictures', 'Where is the corner?', 'Prioritise the work', 'Our SWOT', 'How many people came?', 'Guess the share in %', 'How confident are you with fractions?',
         'Most and least important', 'Which matters more?', 'Capital of Denmark?',
       ]) {
         const item = page.getByText(label, { exact: true }).first();
@@ -754,6 +758,16 @@ async function main() {
             await submit();
           },
           'quiz:order': submit,
+          // The pin quiz by keyboard only: add a pin, move it, confirm.
+          'quiz:pin': async () => {
+            await phone.locator('main .pinput .row button').first().click();
+            const pin = phone.locator('main .pinput button.pin').first();
+            await pin.focus();
+            await phone.keyboard.press('ArrowRight');
+            await phone.keyboard.press('ArrowDown');
+            await check(phone, 'participant: quiz:pin with a pin placed (not sent)');
+            await submit();
+          },
           'quiz:number': async () => {
             await phone.locator('#num-in').fill('7');
             await submit();

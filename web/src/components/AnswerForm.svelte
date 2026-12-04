@@ -169,6 +169,8 @@
     </div>
     <button class="btn primary xl" type="submit" disabled={!text.trim() || left < 0 || busy || disabled}><Icon name="send" />{busy ? ta('part.sending') : ta('part.submit')}</button>
   </form>
+{:else if slide.type === 'quiz' && kind === 'pin'}
+  <PinInput {slide} {previous} {busy} {disabled} {onsubmit} quiz />
 {:else if slide.type === 'quiz' && kind === 'number'}
   <NumberInput {slide} {previous} {busy} {disabled} {onsubmit} />
 {:else if slide.type === 'quiz' && kind === 'order'}

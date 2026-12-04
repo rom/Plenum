@@ -2,7 +2,8 @@ package export
 
 // Export of the yes/no, NPS, fill-in-the-blanks and categorise polls and
 // of the quiz variants (typed answers, order, number guess, matching
-// pairs, categorisation, graded free text), in sheets and reports.
+// pairs, categorisation, graded free text, pin on image), in sheets and
+// reports.
 
 import (
 	"fmt"
@@ -115,6 +116,17 @@ func summaryQuestion(n string, sl *model.Slide, r *live.Results) ([][]string, bo
 		if sl.QuizKind == model.QuizGraded {
 			rows = append(rows, row("Not graded yet", strconv.Itoa(q.Pending), "", ""))
 		}
+		if sl.QuizKind == model.QuizPin {
+			for i, n := range q.AreaHits {
+				if i < len(sl.Areas) {
+					rows = append(rows, row(fmt.Sprintf("Area %d: %s ✓", i+1, model.AreaText(sl.Areas[i])), strconv.Itoa(n), "", f1(percentOf(n, r.Respondents))))
+				}
+			}
+			if q.Correct != nil {
+				out := r.Respondents - *q.Correct
+				rows = append(rows, row("Outside every area", strconv.Itoa(out), "", f1(percentOf(out, r.Respondents))))
+			}
+		}
 		if len(rows) == 0 {
 			rows = append(rows, row("", strconv.Itoa(r.Respondents), "", ""))
 		}
@@ -163,6 +175,12 @@ func correctText(sl *model.Slide) string {
 			}
 		}
 		return model.QuizAnswerText(sl, model.Answer{Buckets: b})
+	case model.QuizPin:
+		out := make([]string, len(sl.Areas))
+		for i, a := range sl.Areas {
+			out[i] = model.AreaText(a)
+		}
+		return strings.Join(out, "; ")
 	}
 	return ""
 }
@@ -222,14 +240,22 @@ func gradingSheet(p *model.Presentation, res *store.Results, rounds map[string]i
 // questionLabel holds report texts for the new types in a language.
 type questionLabel struct {
 	NPS, Promoters, Passives, Detractors, Blank, Correct, Partial, Pending, Explanation, Position string
+	// Pin quiz: a correct area, the column of pins in it, and pins
+	// outside every area.
+	Area, Pins, Outside string
 }
 
 var questionLabels = map[string]questionLabel{
-	"en": {"Net Promoter Score", "Promoters", "Passives", "Detractors", "Blank %d", "Correct", "Partly correct", "Not graded yet", "Explanation", "Average position"},
-	"sv": {"Net Promoter Score", "Ambassadörer", "Passiva", "Kritiker", "Lucka %d", "Rätt", "Delvis rätt", "Ej rättade", "Förklaring", "Medelplacering"},
-	"nb": {"Net Promoter Score", "Ambassadører", "Passive", "Kritikere", "Luke %d", "Riktig", "Delvis riktig", "Ikke vurdert", "Forklaring", "Gjennomsnittlig plassering"},
-	"da": {"Net Promoter Score", "Ambassadører", "Passive", "Kritikere", "Hul %d", "Rigtigt", "Delvist rigtigt", "Ikke bedømt", "Forklaring", "Gennemsnitlig placering"},
-	"fi": {"Net Promoter Score", "Suosittelijat", "Passiiviset", "Arvostelijat", "Aukko %d", "Oikein", "Osittain oikein", "Arvioimatta", "Selitys", "Keskimääräinen sijoitus"},
+	"en": {"Net Promoter Score", "Promoters", "Passives", "Detractors", "Blank %d", "Correct", "Partly correct", "Not graded yet", "Explanation", "Average position",
+		"Correct area %d", "Pins", "Outside every area"},
+	"sv": {"Net Promoter Score", "Ambassadörer", "Passiva", "Kritiker", "Lucka %d", "Rätt", "Delvis rätt", "Ej rättade", "Förklaring", "Medelplacering",
+		"Rätt område %d", "Nålar", "Utanför alla områden"},
+	"nb": {"Net Promoter Score", "Ambassadører", "Passive", "Kritikere", "Luke %d", "Riktig", "Delvis riktig", "Ikke vurdert", "Forklaring", "Gjennomsnittlig plassering",
+		"Riktig område %d", "Nåler", "Utenfor alle områder"},
+	"da": {"Net Promoter Score", "Ambassadører", "Passive", "Kritikere", "Hul %d", "Rigtigt", "Delvist rigtigt", "Ikke bedømt", "Forklaring", "Gennemsnitlig placering",
+		"Rigtigt område %d", "Nåle", "Uden for alle områder"},
+	"fi": {"Net Promoter Score", "Suosittelijat", "Passiiviset", "Arvostelijat", "Aukko %d", "Oikein", "Osittain oikein", "Arvioimatta", "Selitys", "Keskimääräinen sijoitus",
+		"Oikea alue %d", "Merkit", "Kaikkien alueiden ulkopuolella"},
 }
 
 // newTypeBlocks returns report blocks for the new types, or false.
@@ -315,9 +341,44 @@ func newTypeBlocks(sl *model.Slide, r *live.Results, rl Labels, lang string) ([]
 		if r.Number != nil {
 			out = append(out, numberBlocks(sl, r.Number, rl)...)
 		}
+		if sl.QuizKind == model.QuizPin {
+			out = append(out, pinQuizBlocks(sl, r, l)...)
+		}
 		return append(out, quizStats(sl, r, l)...), true
 	}
 	return nil, false
+}
+
+// pinQuizBlocks shows the pins of a pin quiz as a plot and how many
+// landed in each correct area.
+func pinQuizBlocks(sl *model.Slide, r *live.Results, l questionLabel) []Block {
+	q := r.Quiz
+	var out []Block
+	if len(q.Pins) > 0 {
+		b := Block{Kind: KindPlot}
+		for _, pt := range q.Pins {
+			if len(b.Points) == MaxReportPoints {
+				b.More = len(q.Pins) - MaxReportPoints
+				break
+			}
+			b.Points = append(b.Points, PlotPoint{X: pt.X, Y: 1 - pt.Y})
+		}
+		out = append(out, b)
+	}
+	if len(q.AreaHits) > 0 {
+		t := Block{Kind: KindTable, Head: []string{"", l.Pins}}
+		for i, n := range q.AreaHits {
+			if i < len(sl.Areas) {
+				t.Rows = append(t.Rows, []string{fmt.Sprintf(l.Area, i+1) + " ✓", fmt.Sprintf("%d (%s)", n, pct(percentOf(n, r.Respondents)))})
+			}
+		}
+		if q.Correct != nil {
+			n := r.Respondents - *q.Correct
+			t.Rows = append(t.Rows, []string{l.Outside, fmt.Sprintf("%d (%s)", n, pct(percentOf(n, r.Respondents)))})
+		}
+		out = append(out, t)
+	}
+	return out
 }
 
 // quizStats lists how many answered correctly and the explanation.

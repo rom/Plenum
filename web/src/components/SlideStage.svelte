@@ -3,7 +3,7 @@
   import { app } from '../state/app.svelte';
   import VideoPlayer from './VideoPlayer.svelte';
   import { brandingVars, styleString } from '../lib/color';
-  import { isInteractive } from '../lib/slides';
+  import { isInteractive, pinBoard } from '../lib/slides';
   import { audienceLang, audienceT, provideAudience } from '../state/audience.svelte';
   import { decorationOf, loadThemes } from '../state/themes.svelte';
   import ResultsView from './ResultsView.svelte';
@@ -161,7 +161,7 @@
       </header>
       <div class="main">
         {#if slide.video}<div class="vid side">{@render player(slide)}</div>
-        {:else if slide.image && layout === 'split' && slide.type !== 'pin'}<img src={slide.image} alt="" class="img side" />{/if}
+        {:else if slide.image && layout === 'split' && !pinBoard(slide)}<img src={slide.image} alt="" class="img side" />{/if}
         <div class="res" use:fit={{ key: fitKey, items: isWall ? ':is(.wall, .qa) > li' : undefined, onhidden: (n) => (dropped = n) }}>
           {#if slide.type === 'qa'}
             <QAList questions={visibleQs} size="lg" max={preview ? 3 : 8} />
@@ -180,7 +180,7 @@
             <p class="more">{ta('screen.more', { count: dropped })}</p>
           {/if}
         </div>
-        {#if slide.image && !slide.video && layout !== 'split' && slide.type !== 'pin'}<img src={slide.image} alt="" class="img corner" />{/if}
+        {#if slide.image && !slide.video && layout !== 'split' && !pinBoard(slide)}<img src={slide.image} alt="" class="img corner" />{/if}
       </div>
       {#if isInteractive(slide.type) && showResults}
         <div class="foot"><Icon name="users" size={18} /> {ta('screen.votes', { count: results?.respondents ?? respondents })}</div>

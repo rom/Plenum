@@ -1740,10 +1740,11 @@ Teams lock when the quiz starts: a quiz slide is open in a running session, or a
 | `options` | multiple choice (1–30), image choice (2–12), quiz (2–8), ranking (2–20), scale statements (1–20), points (2–20), matrix items (1–20) | `[{id, label, image?, alt?}]`; image choice needs `image` and `alt` (≤ 300 characters) on every option, `label` is optional |
 | `multi_select`, `max_choices` | multiple choice, image choice | `max_choices` defaults to the option count |
 | `correct`, `time_limit`, `points` | quiz | choice and true/false: exactly 1 correct option ID; 5–300 s (default 20; graded free text 5–900 s, default 60); 10–10000 points (default 1000) |
-| `quiz_kind` | quiz | empty (choice), `true_false`, `type_answer`, `order`, `number`, `match`, `categorize`, `graded` |
+| `quiz_kind` | quiz | empty (choice), `true_false`, `type_answer`, `order`, `number`, `match`, `categorize`, `graded`, `pin` |
 | `explanation` | quiz | ≤ 1000 characters, shown after the reveal |
 | `accepted`, `fuzzy` | quiz `type_answer` (1–20 required), `graded` (0–20) | accepted answers, each ≤ 200 characters, matched ignoring case, accents and punctuation; `fuzzy` also accepts small typos |
-| `partial_credit` | quiz `order`, `match` | points for partly correct answers |
+| `partial_credit` | quiz `order`, `match`, `pin` | points for partly correct answers (pin: full points at the edge of the nearest area, linearly fewer down to 0 at 0.25 of the image away) |
+| `image`, `image_alt`, `areas` | quiz `pin` | `image` required; `image_alt` required, ≤ 300 characters; 1–10 `areas` `{shape, x, y, w, h}`: `shape` `circle` (default; an ellipse filling the `w` × `h` box) or `rect`, centre `x`, `y` and full width `w` and height `h` as shares of the image (0–1 from the top left, rounded to 4 decimals), `w` and `h` 0.01–1, wholly inside the image. A pin inside any area (edges included) is correct. `areas` are left out of `PublicSlide` until the reveal |
 | `options[].match` | quiz `match` (2–8 pairs: the right-hand text, distinct), quiz `categorize` (2–20 items: the correct category id) | |
 | `categories` | `categorize`, quiz `categorize` | 2–6 `{id, label}` |
 | `min_value`, `max_value`, `step`, `unit`, `correct_value`, `tolerance` | quiz `number` | as for number; `correct_value` required; optional `tolerance` ≥ 0 |
@@ -1849,6 +1850,7 @@ Unknown options, statements or fields are rejected, so deleting them requires re
 | `quiz` (`type_answer`, `graded`) | `text` | `{"text":"Oslo"}` (≤ `max_length`; profanity filter applies) |
 | `quiz` (`order`) | `order` | `{"order":["c","a","b"]}` (every item exactly once) |
 | `quiz` (`number`) | `number` | as for `number` |
+| `quiz` (`pin`) | `pins` | `{"pins":[{"x":0.42,"y":0.17}]}` (exactly one point, 0–1 relative to the image, origin top left, rounded to 4 decimals) |
 | `quiz` (`match`) | `buckets` | `{"buckets":{"sweden":"<right id>"}}` (left option id → the id of a right-hand item from `PublicSlide.right`; each right-hand item at most once) |
 
 `grade` and `elapsed_ms` (milliseconds from the start of a quiz question to the answer, used for catalogue statistics) are set by the server only (an answer sent with them has them removed). Participants see their own grade in `GET …/me` after the reveal.

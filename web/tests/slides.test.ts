@@ -194,6 +194,8 @@ describe('v0.7 question and quiz types', () => {
       expect(q.explanation).toBe('Because.');
       expect(q.quiz_kind ?? '').toBe(k);
       if (k === 'type_answer') expect(slideProblems(q)).toEqual(['editor.problem.accepted']);
+      // A pin quiz needs its image before areas can be marked on it.
+      else if (k === 'pin') expect(slideProblems(q)).toEqual(['editor.problem.pinImage', 'editor.problem.pinAreas']);
       else expect(slideProblems(q), k).toEqual([]);
       expect(hasOptionList('quiz', k)).toBe(k === '' || k === 'order');
       expect(sampleResults(q).type).toBe('quiz');
