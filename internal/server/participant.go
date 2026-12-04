@@ -340,7 +340,11 @@ func (s *Server) handleRespond(w http.ResponseWriter, r *http.Request, sess *liv
 // handleCountdown starts (once) the participant's own countdown on a
 // self-paced slide and returns its server-side deadline. Calling it again
 // returns the same deadline; the body carries only the slide id (unknown
-// fields such as a client start time are refused).
+// fields such as a client start time are refused). The start is stored
+// so that a restart or another cluster node keeps the deadline; in durable
+// mode the answer waits for that write, at most live.commit_timeout. The
+// countdown runs either way: a write that did not finish in time or failed
+// is sent again on the next open or answer.
 func (s *Server) handleCountdown(w http.ResponseWriter, r *http.Request, sess *live.Session, pid string) {
 	if lim := s.d().lim.respond; lim != nil && !lim.Allow(pid) {
 		w.Header().Set("Retry-After", "2")
@@ -354,10 +358,17 @@ func (s *Server) handleCountdown(w http.ResponseWriter, r *http.Request, sess *l
 		s.fail(w, r, err)
 		return
 	}
-	v, err := sess.OpenCountdown(pid, in.SlideID)
+	v, c, err := sess.OpenCountdownDurable(pid, in.SlideID)
 	if err != nil {
 		s.fail(w, r, err)
 		return
+	}
+	if c != nil {
+		wait := s.cfg().Live.CommitTimeout
+		if wait <= 0 {
+			wait = live.DefaultCommitTimeout
+		}
+		_, _ = c.Wait(r.Context(), wait)
 	}
 	writeJSON(w, http.StatusOK, v)
 }
