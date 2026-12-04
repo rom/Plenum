@@ -1562,6 +1562,8 @@
  "qa.unmerge": "Fortryd sammenlægning",
  "qa.unmerged": "Sammenlægningen er fortrudt",
  "qa.visibility": "Hvem kan se det",
+ "qrzoom.show": "Vis QR-koden til at deltage i større format",
+ "qrzoom.title": "QR-kode til at deltage, forstørret",
  "queue.keepOpen": "Hold siden åben, indtil det er sendt.",
  "queue.notSent": "Dit svar blev ikke sendt: {reason}",
  "queue.questionNotSent": "Dit spørgsmål blev ikke sendt: {reason}",

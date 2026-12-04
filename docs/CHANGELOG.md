@@ -10,6 +10,12 @@ All notable changes to Plenum are listed here. The format follows
 Everything since 0.1.0: the v0.2 to v0.7 items of the [roadmap](ROADMAP.md) and the first v0.8 items, not yet released under a version number. Most items name the roadmap version they belong to or their pull request. Under *Added*, the v0.8 items come first, then the v0.7 items in the order of the roadmap's v0.7 section; the earlier items follow.
 
 ### Added
+- **Enlarge a join QR code (v0.9):** presenters and administrators click a join QR code (or press Enter or Space on it) to show it as large as the window allows, for people at the back of the room or beside a small screen, see [USAGE](USAGE.md#session-code-and-qr-only-joining):
+  - every join QR code shown to them: the big screen's join bar, the QR-only start screen and the full-screen *Show QR* overlay, the presenter console's slide preview, the change-code dialog, **Use in…** and the phone remote's *Show join QR here*
+  - a full-window overlay in the theme around the QR code (the presentation's on the stage, the app's elsewhere) with the QR code dark on white with its quiet zone, scaled without blurring, and the join link and code in large text underneath
+  - closes with Esc, the close button or a click beside the QR code; the focus stays in the overlay and returns to the QR code afterwards; presenter shortcuts (Space for the next slide, …) are paused while it is open
+  - only in the window where it is opened: nothing is sent to the server, so the phones, the console and other windows do not change; participants' views (phones, embeds, shared results) keep a plain image
+  - the clickable QR code is a button named *Show the join QR code larger*; texts in five languages
 - **Countdowns on any slide (v0.8):** the voting timer becomes a countdown with options, see [USAGE](USAGE.md#countdown):
   - any slide except a quiz question can have one, content slides included ("Break: 5 minutes", "Discuss with your neighbour"); quiz time limits are unchanged
   - new slide fields `timer_start` (`manual` or `auto`: start when the slide opens), `timer_end` (`lock` answers at zero, or only `show` the clock; content slides always only show it) and `timer_show` (`both`, `screen` or `phones`), validated as enums, stored only when not the default and dropped without a countdown, so existing decks load and save unchanged; no migration

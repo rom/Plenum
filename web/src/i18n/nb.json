@@ -1562,6 +1562,8 @@
  "qa.unmerge": "Angre sammenslåing",
  "qa.unmerged": "Sammenslåingen er angret",
  "qa.visibility": "Hvem kan se det",
+ "qrzoom.show": "Vis QR-koden for å bli med i større format",
+ "qrzoom.title": "QR-kode for å bli med, forstørret",
  "queue.keepOpen": "Hold siden åpen til det er sendt.",
  "queue.notSent": "Svaret ditt ble ikke sendt: {reason}",
  "queue.questionNotSent": "Spørsmålet ditt ble ikke sendt: {reason}",

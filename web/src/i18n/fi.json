@@ -1562,6 +1562,8 @@
  "qa.unmerge": "Peru yhdistäminen",
  "qa.unmerged": "Yhdistäminen peruttu",
  "qa.visibility": "Kuka sen näkee",
+ "qrzoom.show": "Näytä liittymisen QR-koodi suurempana",
+ "qrzoom.title": "Liittymisen QR-koodi suurennettuna",
  "queue.keepOpen": "Pidä sivu auki, kunnes se on lähetetty.",
  "queue.notSent": "Vastaustasi ei lähetetty: {reason}",
  "queue.questionNotSent": "Kysymystäsi ei lähetetty: {reason}",
