@@ -20,7 +20,7 @@ func (s *Session) filterMode() moderation.Mode {
 	case "mask", "block", "off":
 		return moderation.Mode(s.pres.Settings.Profanity)
 	}
-	return s.m.cfg.ProfanityMode
+	return s.m.mod.Load().mode
 }
 
 // Join registers a participant. If pid is unknown (or empty) a new
@@ -59,7 +59,7 @@ func (s *Session) SetNickname(pid, name string) (string, error) {
 		return "", ErrNotParticipant
 	}
 	name = textutil.Line(name, model.MaxNicknameRune)
-	if s.m.filter.Contains(name) {
+	if s.m.mod.Load().filter.Contains(name) {
 		return "", ErrRejected
 	}
 	if !s.m.w.enqueue(store.PutParticipant{P: store.Participant{PresentationID: s.pres.ID, ID: pid, Nickname: name, CreatedAt: p.joined}}) {
@@ -166,7 +166,7 @@ func (s *Session) respond(pid, slideID string, raw model.Answer, key string) (*R
 			if pending {
 				status = store.StatusPending
 			}
-			out, rejected, modified := s.m.filter.Apply(mode, b)
+			out, rejected, modified := s.m.mod.Load().filter.Apply(mode, b)
 			if rejected {
 				return nil, w, ErrRejected
 			}
@@ -334,7 +334,7 @@ func (s *Session) ask(pid, text string, anonymous bool, key string) (*QuestionVi
 	if body == "" {
 		return nil, &model.ValidationError{Field: "text", Message: "enter a question"}
 	}
-	out, rejected, _ := s.m.filter.Apply(s.filterMode(), body)
+	out, rejected, _ := s.m.mod.Load().filter.Apply(s.filterMode(), body)
 	if rejected {
 		return nil, ErrRejected
 	}

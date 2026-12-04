@@ -1468,3 +1468,32 @@ func TestPublicSettingsOf(t *testing.T) {
 		t.Fatal("moderation settings leak to participants")
 	}
 }
+
+// An administrator changes the word list and the default mode at runtime:
+// the next answer is filtered by the new settings.
+func TestSetModeration_Live(t *testing.T) {
+	m, s, _, _ := started(t, deck())
+	goTo(t, s, "ot")
+	pid := join(t, s, 1)[0]
+	if _, err := s.Respond(pid, "ot", model.Answer{Text: "pineapple pizza"}); err != nil {
+		t.Fatal(err)
+	}
+	m.SetModeration(moderation.New([]string{"pineapple"}, nil), moderation.ModeBlock)
+	if _, err := s.Respond(pid, "ot", model.Answer{Text: "pineapple again"}); !errors.Is(err, ErrRejected) {
+		t.Fatalf("new word list not applied: %v", err)
+	}
+	if !m.Offensive("pineapple") {
+		t.Fatal("join code vetting uses the old list")
+	}
+	m.SetModeration(moderation.New(nil, nil), "")
+	if s.filterMode() != moderation.ModeMask {
+		t.Fatal("empty mode should mean mask")
+	}
+	m.SetMinGroup(9)
+	s.mu.Lock()
+	k := s.minGroup()
+	s.mu.Unlock()
+	if k != 9 {
+		t.Fatalf("min group %d", k)
+	}
+}

@@ -449,7 +449,7 @@ func (s *Session) filterText(sl *model.Slide, a *model.Answer) error {
 		if t == "" {
 			return t, nil
 		}
-		out, rejected, _ := s.m.filter.Apply(mode, t)
+		out, rejected, _ := s.m.mod.Load().filter.Apply(mode, t)
 		if rejected {
 			return "", ErrRejected
 		}
