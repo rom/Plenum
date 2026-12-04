@@ -1509,6 +1509,20 @@ Organisation-wide defaults (product name, logo, colours, default theme and font,
 
 The editor previews the phone view and the big-screen view side by side while you edit.
 
+### Appearance of the app
+
+The themes above are for presentations. Plenum itself (the dashboard, editor, presenter console, catalogue, account, admin and sign-in pages) has its own appearance, which each person chooses in **Account → Appearance**:
+
+* **Match system** (the default): light or dark, as your device is set, and it changes when your device does.
+* **Light**, **Dark** or **High contrast** (white and yellow on black).
+* Any other theme (Autumn, Spring, Summer, Winter, Nordic, …), shown as small previews in the theme's own colours with their names.
+
+The choice is saved to your account, so it follows you to every computer, and it is remembered on the device, so pages open in it right away without flashing light first. The sign-in page shows the choice of the last person who signed in on the device (its light and dark versions are the sign-in page's own lavender and midnight). The sun/moon button in the header still switches quickly between light, dark and match system. Every theme passes the same WCAG 2.1 AA contrast checks as for presentations.
+
+The slide previews, the big screen, embeds and the participants' phones always use the presentation's theme, whatever you choose here.
+
+Administrators set the default for everyone who has not chosen yet under **Admin → Settings → Branding → Default appearance of the app** (`branding.app_theme`, see [CONFIG](CONFIG.md#branding)).
+
 ---
 
 ## Languages

@@ -19,6 +19,8 @@ import (
 	"time"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/rom/plenum/internal/theme"
 )
 
 // MaxConfigBytes bounds the size of a configuration file.
@@ -285,6 +287,11 @@ type Branding struct {
 	ImageOrigins    []string `yaml:"image_origins"`
 	SupportURL      string   `yaml:"support_url"`
 	PrivacyURL      string   `yaml:"privacy_url"`
+	// AppTheme is the organisation default appearance of the application
+	// itself (dashboard, editor, presenter console, admin, account, login)
+	// for users who have not chosen one: "system" (light or dark, as the
+	// device prefers), or a theme name. Presentations keep their own theme.
+	AppTheme string `yaml:"app_theme"`
 }
 
 // Hardening configures in-process sandboxing on Linux.
@@ -446,6 +453,7 @@ func Default() *Config {
 			AccentColor:  "#FF7A59",
 			DefaultTheme: "light",
 			DefaultFont:  "inter",
+			AppTheme:     AppThemeSystem,
 		},
 		Integrations: defaultIntegrations(),
 		LTI:          defaultLTI(),
@@ -742,6 +750,9 @@ func (c *Config) finalizeWith(rd secretReader) error {
 			add("branding: invalid colour %q (use #RRGGBB)", col)
 		}
 	}
+	if !ValidAppTheme(c.Branding.AppTheme) {
+		add("branding.app_theme: must be system or a theme name (%s)", strings.Join(theme.Names(), ", "))
+	}
 	for _, o := range append(append([]string{}, c.Branding.FontOrigins...), c.Branding.ImageOrigins...) {
 		u, err := url.Parse(o)
 		if err != nil || u.Scheme != "https" || u.Host == "" || u.Path != "" || strings.ContainsAny(o, " ;'\"") {
@@ -843,4 +854,20 @@ func redactURL(s string) string {
 		u.User = url.UserPassword(u.User.Username(), "REDACTED")
 	}
 	return u.String()
+}
+
+// AppThemeSystem is the appearance that follows the device: light or dark.
+const AppThemeSystem = "system"
+
+// AppThemes lists the appearances of the application: "system" first, then
+// every theme of internal/theme.
+func AppThemes() []string { return append([]string{AppThemeSystem}, theme.Names()...) }
+
+// ValidAppTheme reports whether v is an appearance of the application.
+func ValidAppTheme(v string) bool {
+	if v == AppThemeSystem {
+		return true
+	}
+	_, ok := theme.Get(v)
+	return ok
 }

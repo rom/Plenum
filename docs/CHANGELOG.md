@@ -10,6 +10,13 @@ All notable changes to Plenum are listed here. The format follows
 Everything since 0.1.0: the v0.2 to v0.7 items of the [roadmap](ROADMAP.md) and the first v0.8 items, not yet released under a version number. Most items name the roadmap version they belong to or their pull request. Under *Added*, the v0.8 items come first, then the v0.7 items in the order of the roadmap's v0.7 section; the earlier items follow.
 
 ### Added
+- **Appearance of the app (v0.9):** colour themes for Plenum itself, see [USAGE](USAGE.md#appearance-of-the-app) and [CONFIG](CONFIG.md#branding):
+  - **Account → Appearance**: *Match system* (light or dark as the device prefers, the default), *Light*, *Dark*, *High contrast* and every other theme (Autumn, Spring, Summer, Winter, Nordic, …) as a grid of previews drawn in each theme's own colours, with translated names; radio buttons, so arrow keys move between them
+  - applies to the dashboard, editor, presenter console, catalogue, account, admin and sign-in pages; slide previews, the big screen, embeds, shared results and the participants' phones keep the presentation's theme
+  - the themes are the server's (`internal/theme`, `/theme.css`, contrast-checked there): no colour is repeated in the app; the header's sun/moon button still cycles light, dark and match system
+  - saved per user on the server (`PUT /api/v1/auth/appearance`, new column `users.ui_theme`, migration 22 for SQLite, PostgreSQL and MySQL/MariaDB) and cached on the device; a small script (`/theme-boot.js`, allowed by the existing CSP) applies it before the first paint, so pages do not flash light; the sign-in page follows the last choice on the device; a light or dark choice made with the header button before is moved to the account once
+  - organisation default for everyone who has not chosen: `branding.app_theme` (`system` by default), also in **Admin → Settings** with translated theme names; `app_theme` in `GET /api/v1/info`
+  - names of all 39 themes and the new texts in five languages; threat model AB1XX
 - **Countdowns on any slide (v0.8):** the voting timer becomes a countdown with options, see [USAGE](USAGE.md#countdown):
   - any slide except a quiz question can have one, content slides included ("Break: 5 minutes", "Discuss with your neighbour"); quiz time limits are unchanged
   - new slide fields `timer_start` (`manual` or `auto`: start when the slide opens), `timer_end` (`lock` answers at zero, or only `show` the clock; content slides always only show it) and `timer_show` (`both`, `screen` or `phones`), validated as enums, stored only when not the default and dropped without a countdown, so existing decks load and save unchanged; no migration

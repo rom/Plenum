@@ -287,6 +287,10 @@ branding:
   default_theme: light
   # inter | atkinson | fraunces | space | system | mono
   default_font: inter
+  # Default appearance of the app itself (not of presentations) for people
+  # who have not chosen one in Account → Appearance: system (light or dark,
+  # as the device prefers) or a theme name, e.g. light, dark, contrast, nordic.
+  app_theme: system
   background_image: ""
   # External origins allowed in CSP for custom fonts / images (https://host).
   font_origins: []
