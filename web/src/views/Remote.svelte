@@ -219,7 +219,7 @@
         {:else}
           <button class="btn" type="button" disabled={busy} onclick={() => act('timer_start')}><Icon name="timer" />{tm.expired ? t('timer.restart') : t('timer.start')}</button>
         {/if}
-        <button class="btn" type="button" disabled={busy} onclick={() => act('timer_add')} aria-label={t('timer.addLabel')}><Icon name="plus" />{t('timer.add')}</button>
+        <button class="btn" type="button" disabled={busy} onclick={() => act('timer_add')} title={t('timer.addLabel')}><Icon name="plus" />{t('timer.add')}</button>
         {#if tm.running || tm.expired || tm.remaining !== tm.duration * 1000}
           <button class="btn" type="button" disabled={busy} onclick={() => act('timer_stop')}><Icon name="stop" />{t('timer.stop')}</button>
         {/if}
