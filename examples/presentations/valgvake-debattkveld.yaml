@@ -1,0 +1,99 @@
+# Valgvake og debattkveld (norsk bokmål): hva som er viktigst for
+# publikum, hvilken side de heller mot før og etter debatten, spørsmål til
+# debattantene, en quiz om Stortinget med poengtavle og en gjetning på
+# valgdeltakelsen.
+title: Valgvake og debattkveld
+settings:
+  theme: midnight
+  font: space
+  frame: neon
+  layout: focus
+  nicknames: true
+  reactions: true
+  qa_enabled: true
+  qa_moderation: true
+  text_moderation: true
+  profanity: mask
+  show_join_bar: true
+  language: nb
+slides:
+  - type: content
+    title: Velkommen til debattkveld!
+    body: |
+      Bli med ved å skrive koden øverst på skjermen.
+      Du kan sende spørsmål til debattantene hele kvelden – stem fram dem du vil ha svar på.
+  - type: word_cloud
+    title: Hvilken sak er viktigst for deg i dette valget?
+    max_entries: 2
+    merge_words: true
+  - type: before_after
+    title: Hvilken side heller du mot i kveldens debattspørsmål?
+    format: choice
+    options:
+      - label: For
+      - label: Mot
+      - label: Usikker
+    notes: Ta "før"-runden nå og "etter"-runden rett etter debatten, og vis hvor mange som skiftet mening.
+  - type: qa
+    title: Spørsmål til debattantene
+  - type: multiple_choice
+    title: Hvem argumenterte best i kveld?
+    chart: columns
+    options:
+      - label: Debattant 1
+      - label: Debattant 2
+      - label: Debattant 3
+      - label: Debattant 4
+    notes: Bytt ut med navnene på debattantene.
+  - type: content
+    title: "Quiz: Kan du Stortinget?"
+    body: Raske riktige svar gir flest poeng. Velg et kallenavn hvis du vil være med på poengtavla.
+  - type: quiz
+    title: Hvor mange representanter har Stortinget?
+    time_limit: 20
+    shuffle: true
+    options:
+      - {id: a, label: "150"}
+      - {id: b, label: "165"}
+      - {id: c, label: "169"}
+      - {id: d, label: "199"}
+    correct: [c]
+    explanation: Stortinget har hatt 169 representanter siden valget i 2005. Et flertall er altså 85.
+  - type: quiz
+    quiz_kind: true_false
+    title: Stortinget kan oppløses, slik at det blir nyvalg før valgperioden er over.
+    time_limit: 20
+    correct: ["false"]
+    explanation: Grunnloven åpner ikke for å oppløse Stortinget. Det velges for fire år av gangen, uansett hva som skjer.
+  - type: quiz
+    quiz_kind: number
+    title: Hvilket år fikk kvinner i Norge alminnelig stemmerett ved stortingsvalg?
+    time_limit: 30
+    min_value: 1850
+    max_value: 1950
+    step: 1
+    correct_value: 1913
+    tolerance: 3
+    explanation: Alminnelig stemmerett for kvinner ble vedtatt i 1913. Fra 1907 hadde noen kvinner stemmerett, avhengig av inntekt.
+  - type: quiz
+    quiz_kind: type_answer
+    title: Hva kalles lederen av Stortinget?
+    time_limit: 25
+    accepted: [stortingspresident, stortingspresidenten]
+    fuzzy: true
+  - type: leaderboard
+    title: Poengtavle
+  - type: slider
+    title: Hva tror du valgdeltakelsen blir?
+    min_value: 50
+    max_value: 100
+    step: 1
+    unit: "%"
+    min_label: Lav
+    max_label: Høy
+    notes: Ta vare på resultatet og sammenlign med den faktiske valgdeltakelsen på valgnatta.
+  - type: content
+    title: Takk for i kveld!
+    body: |
+      Husk å stemme – forhåndsstemme eller på valgdagen.
+      Spørsmål vi ikke rakk, sender vi videre til partiene.

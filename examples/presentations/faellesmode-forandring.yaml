@@ -1,0 +1,74 @@
+# Fællesmøde om forandring (dansk): stemningen før og efter, forståelse
+# for hvorfor, hvad medarbejderne har brug for, start/stop/fortsæt,
+# modererede spørgsmål til ledelsen og en offentlig opfølgningsliste.
+title: Fællesmøde om forandring
+settings:
+  theme: corporate
+  font: worksans
+  frame: card
+  layout: split
+  reactions: true
+  text_moderation: true
+  qa_enabled: true
+  qa_moderation: true
+  qa_publish_followup: true
+  language: da
+slides:
+  - type: content
+    title: Velkommen til fællesmødet
+    body: |
+      I dag fortæller vi om forandringerne, hvorfor de sker, og hvad de betyder for dig.
+      Alle svar er anonyme – sig det, som det er.
+  - type: word_cloud
+    title: Hvilket ord beskriver bedst, hvordan du har det med forandringen?
+    max_entries: 1
+    merge_words: true
+  - type: before_after
+    title: Hvor tryg er du ved, hvad forandringen betyder for dig?
+    format: confidence
+    notes: Tag "før"-runden nu og "efter"-runden lige inden afslutningen.
+  - type: content
+    title: Hvad ændrer sig – og hvad gør ikke?
+    body: |
+      • Hvorfor vi ændrer os
+      • Hvad der ændrer sig for dig
+      • Hvad der ikke ændrer sig
+      • Tidsplan og næste skridt
+    notes: Udskift punkterne med jeres egne budskaber.
+  - type: yes_no
+    title: Forstår du, hvorfor vi laver denne forandring?
+    dont_know: true
+  - type: scale
+    title: Hvor enig er du?
+    scale_min: 1
+    scale_max: 5
+    min_label: Helt uenig
+    max_label: Helt enig
+    options:
+      - label: Jeg ved, hvor jeg kan få svar på mine spørgsmål
+      - label: Jeg føler mig hørt
+      - label: Ledelsen kommunikerer åbent om forandringen
+  - type: ranking
+    title: Hvad har du mest brug for i den kommende tid?
+    options:
+      - label: Klar besked om tidsplanen
+      - label: Mere tid med min leder
+      - label: Oplæring i de nye arbejdsgange
+      - label: Mulighed for løbende at give feedback
+      - label: Ro til at lande i det nye
+  - type: quadrant_notes
+    title: Hvad skal vi begynde, stoppe og fortsætte med undervejs?
+    preset: start_stop
+    max_entries: 4
+  - type: qa
+    title: Spørg ledelsen
+  - type: open_text
+    title: Hvad er det vigtigste, vi skal huske, når vi gennemfører forandringen?
+    max_entries: 2
+    max_length: 280
+    layout: cards
+  - type: content
+    title: Tak for i dag
+    body: |
+      Vi besvarer alle spørgsmål – også dem, vi ikke nåede i dag – på opfølgningslisten inden for en uge.
+      Vi gentager målingen om tre måneder.

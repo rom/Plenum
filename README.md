@@ -21,7 +21,7 @@ People join from their own phone with a code or QR code, in the browser: no app,
 
 ### 1. Create
 
-Start from one of **28 built-in templates** (all-hands, classroom, retrospective, decision workshop, trivia night and more), from your organisation's templates and content catalogue, or from an empty presentation. Import slides from PowerPoint, an outline, Markdown, CSV or Excel. The editor shows a live preview of the phone and the big screen, and has undo and redo, hidden slides, speaker notes, timers and co-editing.
+Start from one of **48 built-in templates** in five languages (all-hands, classroom, retrospective, decision workshop, onboarding, sprint review, safety briefing, trivia night and more), from your organisation's templates and content catalogue, or from an empty presentation. Import slides from PowerPoint, an outline, Markdown, CSV or Excel. The editor shows a live preview of the phone and the big screen, and has undo and redo, hidden slides, speaker notes, timers and co-editing.
 
 ![The Templates dialog with Built-in and Organisation tabs, a search field and cards for templates such as "All-hands pulse", "Product launch" and "Annual board meeting", each with a preview in its own theme and its number of slides, language, theme, font and slide types.](docs/screenshots/readme/create-templates.png)
 
