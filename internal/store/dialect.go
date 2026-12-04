@@ -283,4 +283,7 @@ var migrations = [][]string{
 	// Each user's appearance (colour theme of the application; migration
 	// 22, see users.go).
 	uiThemeMigration,
+	// The organisation's sound library: uploads shared with everybody
+	// (migration 23, see orgsounds.go).
+	orgSoundsMigration,
 }
