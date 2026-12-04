@@ -69,6 +69,8 @@ Under the recommended systemd unit the service already starts without capabiliti
   * name resolution: `/etc/resolv.conf`, `/etc/hosts`, `/etc/nsswitch.conf`, `/etc/gai.conf`, `/run/systemd/resolve`
   * time zones: `/etc/localtime`, `/usr/share/zoneinfo`
   * other: `/etc/mime.types`, `/dev/urandom`, `/dev/null`, `/proc/self`
+  * the SAML files (`idp_metadata_file`, `sp_cert_file`, `sp_key_file`), re-read on `metadata_refresh`
+  * with built-in TLS, the directory of `server.tls.cert_file` and `key_file` and the directory each currently links to (certbot's `archive/`), so that renewals, which add or rename files there, can be loaded
   * anything in `hardening.read_only_paths`
 * **Read-write access:** `hardening.data_dir`, the SQLite directory, the temporary directory, and `hardening.read_write_paths`.
 * **Rule details:** paths that do not exist are skipped. Regular files get only file rights; directories get directory rights. Executing files is not granted anywhere.
@@ -355,7 +357,7 @@ The signed-in Google Slides import (`integrations.google`, off by default; see [
 
 ### Integration set-up checks and status probe
 
-`GET /api/v1/admin/integrations/checks` (system administrators) reads the configuration, the TLS certificate file and the packages built in memory; it makes no network request. The two optional tests (`POST …/checks/{check}/test`) have fixed targets (the server's own `public_url` health check and Google's token endpoint with a code that cannot work), a 5 s timeout, need CSRF and are audited. `GET /api/v1/integrations/status` is public and cookie-less (`Access-Control-Allow-Origin: *`) so the add-ins and the Google Slides add-on can show clear states; it returns only on/off flags and, for a join code, whether the presentation runs, with the same rate limits as joining (AB88, AB89).
+`GET /api/v1/admin/integrations/checks` (system administrators) reads the configuration, the TLS certificate being served (and looks at the certificate files for a renewal), and the packages built in memory; it makes no network request. The two optional tests (`POST …/checks/{check}/test`) have fixed targets (the server's own `public_url` health check and Google's token endpoint with a code that cannot work), a 5 s timeout, need CSRF and are audited. `GET /api/v1/integrations/status` is public and cookie-less (`Access-Control-Allow-Origin: *`) so the add-ins and the Google Slides add-on can show clear states; it returns only on/off flags and, for a join code, whether the presentation runs, with the same rate limits as joining (AB88, AB89).
 
 ### Learning platforms (LTI 1.3)
 

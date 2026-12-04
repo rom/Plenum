@@ -69,6 +69,7 @@ flowchart LR
 | `internal/redis` | Small stdlib Redis client (RESP2, pooling, TLS, AUTH/ACL, pub/sub with reconnect, scripts), reusable for shared rate limits; `redistest` is a fake server |
 | `internal/nats` | Small stdlib NATS core client (publish/subscribe, reconnect, TLS, user/password or token); `natstest` is a fake server |
 | `internal/auditchain` | Audit hash chain (canonical encoding, verification), signed export ZIP (JSONL, manifest, Ed25519 signature), key files |
+| `internal/certreload` | Built-in TLS key pair that follows renewals of its files (mtime, size, inode; symlink swaps), keeping the served pair when a new one does not load |
 | `internal/harden` | Linux sandbox (no_new_privs, capabilities, Landlock, seccomp); no-op elsewhere |
 | `examples` | Embedded example presentations, which double as templates |
 | `web` | Svelte 5 + Vite single page app; `web/dist` is embedded by `web/embed.go` |
@@ -606,7 +607,7 @@ The participant routes use `withParticipant`: join code → presentation → ses
 2. Open the database and run migrations. Lay the [admin settings](#server-settings-admin--settings) stored there over the file and validate the result (an invalid set falls back to the file with an error in the log). Build the logger.
    Migrations run forward only, one transaction each, under a database lock on PostgreSQL and MySQL so cluster nodes that start together do not race; a schema newer than the binary is refused (see [UPGRADING.md](UPGRADING.md#database-migrations)). Load templates. Create the live manager and the HTTP server.
 3. Create the bootstrap admin if the user table is empty.
-4. Bind the listener and load TLS.
+4. Bind the listener and load TLS. With `server.tls`, `internal/certreload` serves the pair through `tls.Config.GetCertificate`: it looks at both files at most every 30 s (and on `SIGHUP`) and swaps in a renewed pair only when it loads completely; otherwise the previous pair stays and the `tls_cert` set-up check reports the reason.
 5. **Apply the sandbox:** no_new_privs → drop capabilities → Landlock → seccomp. Nothing after this point needs new files outside the allowed paths, new privileges, or `execve`.
 6. Serve. Notify systemd (`READY=1`). The maintenance job (retention, trash purge, approval expiry, audit anchor) runs every `purge_interval`; the settings watcher checks the admin settings version every `admin_settings.poll_interval` (2 s by default).
 7. On SIGTERM: `STOPPING=1`; in cluster mode drain the live manager (see [Scale-out](#scale-out)); cancel the base context (this ends SSE streams), `http.Server.Shutdown`, close the live manager (flush), close the bus and the database.

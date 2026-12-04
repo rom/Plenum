@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"github.com/rom/plenum/internal/buildinfo"
+	"github.com/rom/plenum/internal/certreload"
 	"github.com/rom/plenum/internal/integrations"
 	"github.com/rom/plenum/internal/textutil"
 )
@@ -48,6 +49,10 @@ type checkResult struct {
 	Doc    string `json:"doc"`
 	// Test is true when the administrator can run an outbound test.
 	Test bool `json:"test,omitempty"`
+	// Fix names another message than the check's usual one
+	// (check.<id>.<fix>); Params are its values besides Detail.
+	Fix    string            `json:"fix,omitempty"`
+	Params map[string]string `json:"params,omitempty"`
 }
 
 type checkGroup struct {
@@ -152,23 +157,42 @@ func clockCheck(now time.Time, build string) (string, string) {
 	return checkPass, now.UTC().Format(time.RFC3339)
 }
 
-func certCheck(file string, now time.Time) (string, string) {
+// certCheck reports on the certificate Plenum serves. With a reloader
+// (Plenum terminates TLS) that is the pair in use, which can differ from
+// the files: a renewal that could not be loaded leaves the previous pair
+// in use, and the check says so.
+func certCheck(file string, rl *certreload.Reloader, now time.Time) checkResult {
 	if file == "" {
 		// TLS ends at a reverse proxy; its certificate is checked there.
-		return checkPass, ""
+		return checkResult{Status: checkPass}
 	}
-	exp, err := certExpiry(file)
-	if err != nil {
-		return checkFail, "unreadable"
+	var exp time.Time
+	var pending error
+	if rl != nil {
+		st := rl.Check()
+		exp, pending = st.Leaf.NotAfter, st.Pending
+	} else {
+		var err error
+		if exp, err = certExpiry(file); err != nil {
+			return checkResult{Status: checkFail, Detail: "unreadable", Fix: "unreadable"}
+		}
 	}
 	days := int(exp.Sub(now).Hours() / 24)
+	r := checkResult{Status: checkPass, Detail: fmt.Sprint(days)}
 	switch {
 	case days < 7:
-		return checkFail, fmt.Sprint(days)
+		r.Status = checkFail
 	case days < 30:
-		return checkWarn, fmt.Sprint(days)
+		r.Status = checkWarn
 	}
-	return checkPass, fmt.Sprint(days)
+	if pending != nil {
+		if r.Status == checkPass {
+			r.Status = checkWarn
+		}
+		r.Detail, r.Fix = textutil.Line(pending.Error(), 300), "not_loaded"
+		r.Params = map[string]string{"days": fmt.Sprint(days)}
+	}
+	return r
 }
 
 // memResponse captures an in-process response of an integration file.
@@ -231,8 +255,9 @@ func (s *Server) integrationChecks(ctx context.Context) checksReport {
 	add("hsts", pass(cfg.Server.HSTS, checkWarn), "", "before-you-start")
 	st, d := clockCheck(now, buildinfo.Get(s.version).Date)
 	add("clock", st, d, "troubleshooting")
-	st, d = certCheck(cfg.Server.TLS.CertFile, now)
-	add("tls_cert", st, d, "troubleshooting")
+	tc := certCheck(cfg.Server.TLS.CertFile, s.servedCert.Load(), now)
+	c := add("tls_cert", tc.Status, tc.Detail, "tls-certificate")
+	c.Fix, c.Params = tc.Fix, tc.Params
 	add("embed_links", pass(in.Embed.Enabled, checkFail), "", "embed-links")
 	add("sources", pass(s.d().integ.fs != nil, checkFail), "", "troubleshooting")
 
