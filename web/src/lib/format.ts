@@ -57,10 +57,13 @@ export function relativeTime(ms: number, now: number, lang = 'en'): string {
   return rtf.format(Math.round(diff / 86400), 'day');
 }
 
-/** Seconds remaining until deadline, corrected for server clock skew. */
+/**
+ * Seconds remaining until deadline, corrected for server clock skew. A clock
+ * reading taken before the server time arrived counts as the arrival time.
+ */
 export function remainingSeconds(deadline: number, serverTime: number, clientAtServerTime: number, nowClient: number): number {
   const skew = serverTime - clientAtServerTime;
-  const ms = deadline - (nowClient + skew);
+  const ms = deadline - (Math.max(nowClient, clientAtServerTime) + skew);
   return Math.max(0, Math.ceil(ms / 1000));
 }
 
