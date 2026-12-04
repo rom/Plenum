@@ -179,22 +179,17 @@ func (c *cluster) add(name string) *node {
 // client returns a client of the shared operator session aimed at n.
 func (c *cluster) client(n *node) *client {
 	return &client{e: n.env, hc: &http.Client{Jar: c.jar, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
-		headers: map[string]string{}, csrf: c.csrf}
+		headers: map[string]string{}, csrf: c.csrf, retryBusy: true}
 }
 
 // participant joins through n.
 func (c *cluster) join(n *node, code string) *participant {
 	c.t.Helper()
-	cl := &client{e: n.env, hc: &http.Client{}, headers: map[string]string{}}
-	// A 503 "busy" is the documented answer while the owner's lease renewal
-	// is late (the 600 ms test lease lapses on an overloaded CI runner);
-	// clients retry it, and so does this helper, for a bounded time.
+	// retryBusy: a 503 "busy" is the documented answer while the owner's
+	// lease renewal is late (the 600 ms test lease lapses on an overloaded
+	// CI runner); clients retry it, and so does this one, for a bounded time.
+	cl := &client{e: n.env, hc: &http.Client{}, headers: map[string]string{}, retryBusy: true}
 	r := cl.do("POST", "/api/v1/join", map[string]string{"code": code})
-	for deadline := time.Now().Add(5 * time.Second); r.code == http.StatusServiceUnavailable &&
-		strings.Contains(string(r.body), `"busy"`) && time.Now().Before(deadline); {
-		time.Sleep(50 * time.Millisecond)
-		r = cl.do("POST", "/api/v1/join", map[string]string{"code": code})
-	}
 	if r.code != 200 {
 		c.t.Fatalf("join via %s: %d %s", n.name, r.code, r.body)
 	}
@@ -206,7 +201,7 @@ func (c *cluster) join(n *node, code string) *participant {
 
 // on aims a participant at another node.
 func (p *participant) on(n *node) *participant {
-	cl := &client{e: n.env, hc: p.hc, headers: p.headers}
+	cl := &client{e: n.env, hc: p.hc, headers: p.headers, retryBusy: true}
 	return &participant{client: cl, code: p.code, token: p.token, id: p.id}
 }
 
