@@ -2,6 +2,7 @@
   import { api, ApiError } from '../lib/api';
   import type { Me } from '../lib/types';
   import { app, loadMe, navigate, uiTheme } from '../state/app.svelte';
+  import { loginTheme } from '../lib/uitheme';
   import { t, lang } from '../state/i18n.svelte';
   import Icon from '../components/Icon.svelte';
   import { returnTarget, ssoStartURL } from '../lib/returnpath';
@@ -89,7 +90,7 @@
   }
 </script>
 
-<div class="login stage" data-theme={uiTheme() === 'dark' ? 'midnight' : 'lavender'} data-decoration="aurora">
+<div class="login stage" data-theme={loginTheme(uiTheme())} data-decoration="aurora">
   <main id="main" tabindex="-1">
     <a class="brand" href="/"><img src={app.info?.logo_url || '/logo-mark.svg'} alt="" width="44" height="44" /><span>{app.info?.product_name ?? 'Plenum'}</span></a>
     <div class="card box">

@@ -44,6 +44,33 @@ One template per style theme. Each uses the theme of the same name with its sugg
 | Cinematic | [`cinematic-movie-night.yaml`](presentations/cinematic-movie-night.yaml) | Film club: vote on the film, rate it, favourite scene |
 | Organic | [`organic-sustainability-workshop.yaml`](presentations/organic-sustainability-workshop.yaml) | Sustainability workshop: quiz, habits, ideas, commitments |
 
+### More templates
+
+Templates for further occasions, in all five audience languages (the presentation's `language` setting).
+
+| Scenario | Presentation | Language | What it shows |
+|---|---|---|---|
+| **New starter onboarding** | [`new-starter-onboarding.yaml`](presentations/new-starter-onboarding.yaml) | English | Welcome, an introduction form, learning preferences, where to find answers, what is still unclear, Q&A; progress meter |
+| **Conference keynote** | [`conference-keynote-qa.yaml`](presentations/conference-keynote-qa.yaml) | English | Large-audience warm-up, prior-knowledge slider, before/after readiness, moderated Q&A with upvotes, keynote rating |
+| **University lecture** | [`university-lecture-recap.yaml`](presentations/university-lecture-recap.yaml) | English | Descriptive statistics recap quiz (choice, true/false, type the answer, number, matching) with leaderboard and the unclear points |
+| **Team health check** | [`team-health-check.yaml`](presentations/team-health-check.yaml) | English | Red-to-green ratings on nine areas, trend, best–worst choice of what to improve, four Ls board, psychological safety |
+| **Sprint review** | [`sprint-review.yaml`](presentations/sprint-review.yaml) | English | Burndown chart, demo feedback, backlog on value/risk positioning, pairwise comparison, stakeholder Q&A |
+| **Customer feedback session** | [`customer-feedback-session.yaml`](presentations/customer-feedback-session.yaml) | English | NPS, 100 points for the roadmap, desirability/feasibility positioning, frustrations ranking, optional follow-up form |
+| **Safety briefing** | [`safety-briefing-check.yaml`](presentations/safety-briefing-check.yaml) | English | Fire safety essentials with a knowledge check (choice, true/false, PASS in order, emergency number), confidence before/after, hazards |
+| **Wedding or party quiz** | [`party-quiz-game.yaml`](presentations/party-quiz-game.yaml) | English | Two teams, love and wedding trivia, sounds for countdown, reveal and leaderboard, wishes for the hosts |
+| **Brainstorming** | [`brainstorm-idea-voting.yaml`](presentations/brainstorm-idea-voting.yaml) | English | Timed silent brainstorm, break countdown, dot voting, best–worst, effort/impact positioning |
+| **Event feedback survey** | [`event-feedback-survey.yaml`](presentations/event-feedback-survey.yaml) | English | Self-paced survey with a road progress meter: NPS, sessions attended, ratings, keep and change |
+| **Sales kickoff** | [`sales-kickoff.yaml`](presentations/sales-kickoff.yaml) | English | Regional teams, target guess, sales fundamentals quiz with team leaderboard and sounds, investment points, leadership Q&A |
+| **Sports trivia** | [`sports-trivia-night.yaml`](presentations/sports-trivia-night.yaml) | English | Automatic teams, every kind of quiz question (order, match, categorise, number), two leaderboards |
+| **Parent–teacher evening** | [`foraldramote-skola.yaml`](presentations/foraldramote-skola.yaml) | Swedish | How the children are doing, term priorities, how parents want information, moderated questions to the teachers |
+| **Lesson exit ticket** | [`exit-ticket-lektion.yaml`](presentations/exit-ticket-lektion.yaml) | Swedish | Self-paced end-of-lesson check: understanding, fill in the blank, pace, the question still open |
+| **Book club** | [`bokklubb.yaml`](presentations/bokklubb.yaml) | Norwegian | How far everyone got, the book in one word, characters on two axes, a 1–6 dice score, discussion questions with votes |
+| **Election or debate night** | [`valgvake-debattkveld.yaml`](presentations/valgvake-debattkveld.yaml) | Norwegian | Key issues, for/against before and after the debate, questions to the panel, a quiz about the Storting with leaderboard |
+| **Change-management town hall** | [`faellesmode-forandring.yaml`](presentations/faellesmode-forandring.yaml) | Danish | Feelings and confidence before/after, why we change, needs, start/stop/continue, questions to leadership with a public follow-up list |
+| **Wellbeing check-in** | [`trivselstjek.yaml`](presentations/trivselstjek.yaml) | Danish | Anonymous mood and energy check with a one-minute breathing countdown and where to find help |
+| **Course kickoff** | [`kurssin-aloitus.yaml`](presentations/kurssin-aloitus.yaml) | Finnish | Expectations, prior knowledge before/after, how people learn, study hours, topic points, questions about the course |
+| **Science fair** | [`tiedemessut.yaml`](presentations/tiedemessut.yaml) | Finnish | Feather-and-hammer prediction, science quiz of several kinds with sounds and leaderboard, visitor vote for favourite projects |
+
 ### Working side by side with PowerPoint, Teams or Zoom
 
 1. Open the presentation in Plenum and choose **Present**. You get two windows:

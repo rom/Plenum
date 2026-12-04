@@ -28,9 +28,13 @@ func (s *Session) answerOf(pid, slideID string) *model.Answer {
 }
 
 // path returns the self-paced slides participant pid visits, decided by the
-// server from their own recorded answers. Caller holds s.mu.
+// server from their own recorded answers: model.SurveyPath over the
+// questions phones are offered (hidden slides left out, in the
+// participant's own order when questions are shuffled), the same walk the
+// phone runs. Caller holds s.mu.
 func (s *Session) path(pid string) []string {
-	return model.SurveyPath(s.pres, func(id string) *model.Answer { return s.answerOf(pid, id) })
+	order := s.paceOrder(pid)
+	return s.pacePath(pid, order, positions(s, order))
 }
 
 // checkPath refuses answers to slides off the participant's path. Without

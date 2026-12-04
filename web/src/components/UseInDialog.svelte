@@ -11,12 +11,14 @@
   import Modal from './Modal.svelte';
   import Icon from './Icon.svelte';
   import JoinQRImage from './JoinQRImage.svelte';
+  import { provideQRZoom } from '../state/qrzoom';
 
   // "Use in…": how to show this presentation in PowerPoint, Google Slides,
   // Teams or Zoom, with the links to paste, the join QR code and the
   // packages to download. The embed link is created like the embed dialog
   // does (lib/embed.ts) and only when a tab needs it.
   let { open = $bindable(false), id, code, tab = $bindable<UseInTab>('powerpoint') }: { open?: boolean; id: string; code: string; tab?: UseInTab } = $props();
+  provideQRZoom();
 
   let link = $state<EmbedLink | null>(null);
   let linkState = $state<'loading' | 'ready' | 'revoked' | 'error'>('loading');
@@ -133,7 +135,7 @@
       </div>
       {#if join}
         <figure class="qr">
-          <JoinQRImage url={join} size={160} />
+          <JoinQRImage url={join} {code} size={160} />
           <figcaption>{t('usein.qrCaption')}</figcaption>
         </figure>
       {/if}

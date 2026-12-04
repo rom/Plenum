@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { app, linkHandler, loadInfo, loadMe, navigate } from './state/app.svelte';
+  import { app, linkHandler, loadInfo, loadMe, navigate, syncThemePref, uiTheme } from './state/app.svelte';
+  import { documentTheme } from './lib/uitheme';
   import { needsAuth } from './lib/router';
   import { currentReturn } from './lib/returnpath';
   import { t } from './state/i18n.svelte';
@@ -8,6 +9,17 @@
   import ConfirmHost from './components/ConfirmHost.svelte';
 
   loadInfo();
+
+  // The appearance: follow the account and the organisation default, and
+  // colour the whole document on the application's own pages (audience
+  // pages keep the presentation's theme). public/theme-boot.js did the
+  // same before the first paint.
+  $effect(() => syncThemePref());
+  $effect(() => {
+    const v = documentTheme(app.route.name, uiTheme());
+    if (v) document.documentElement.setAttribute('data-theme', v);
+    else document.documentElement.removeAttribute('data-theme');
+  });
 
   // Operator views are code-split so the participant bundle stays tiny.
   const lazy: Record<string, () => Promise<{ default: any }>> = {

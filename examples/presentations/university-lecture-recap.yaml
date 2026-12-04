@@ -1,0 +1,102 @@
+# University lecture with a recap quiz: a quick confidence check, the key
+# ideas, then a recap quiz that uses several quiz kinds (choice, true or
+# false, type the answer, number and matching) and ends with the muddiest
+# point. Topic: descriptive statistics.
+title: "Lecture recap: descriptive statistics"
+settings:
+  theme: mono
+  font: sourceserif
+  frame: card
+  layout: classic
+  nicknames: true
+  results_on_phones: true
+  language: en
+  progress:
+    enabled: true
+    design: numbers
+    hide_countdown: true
+slides:
+  - type: content
+    title: Descriptive statistics
+    body: |
+      Mean, median, spread and why outliers matter.
+      We finish with a short recap quiz. Answer anonymously or pick a nickname.
+  - type: multiple_choice
+    title: How comfortable are you with averages and spread?
+    options:
+      - label: Very comfortable
+      - label: Mostly fine
+      - label: Not quite there yet
+      - label: This is all new to me
+  - type: content
+    title: Key ideas
+    body: |
+      • The mean is pulled by outliers; the median is not.
+      • The standard deviation is the typical distance of the values from the mean.
+      • Look at the distribution before you choose how to summarise it.
+  - type: quiz
+    title: What is the median of 2, 3, 7, 8 and 100?
+    time_limit: 30
+    shuffle: true
+    options:
+      - {id: a, label: "3"}
+      - {id: b, label: "7"}
+      - {id: c, label: "8"}
+      - {id: d, label: "24"}
+    correct: [b]
+    explanation: Sort the values and take the middle one, 7. The mean is 24 because the outlier 100 pulls it up.
+  - type: quiz
+    quiz_kind: true_false
+    title: Adding one very large outlier to a data set moves the median more than the mean.
+    time_limit: 20
+    correct: ["false"]
+    explanation: The median moves at most one position; the mean takes the full size of the outlier into account.
+  - type: quiz
+    quiz_kind: type_answer
+    title: What do we call the value that occurs most often in a data set?
+    time_limit: 25
+    accepted: [mode, the mode]
+    fuzzy: true
+    explanation: The mode. A data set can have one mode, several, or none.
+  - type: quiz
+    quiz_kind: number
+    title: What is the mean of 4, 8, 15, 16, 23 and 42?
+    time_limit: 45
+    min_value: 0
+    max_value: 50
+    step: 1
+    correct_value: 18
+    tolerance: 1
+    explanation: 4 + 8 + 15 + 16 + 23 + 42 = 108, and 108 ÷ 6 = 18.
+  - type: quiz
+    quiz_kind: match
+    title: Match each measure with what it describes
+    time_limit: 45
+    partial_credit: true
+    options:
+      - {label: Mean, match: The sum divided by the number of values}
+      - {label: Median, match: The middle value when the values are sorted}
+      - {label: Range, match: The largest value minus the smallest}
+      - {label: Standard deviation, match: The typical distance from the mean}
+  - type: quiz
+    title: If every value in a data set is doubled, what happens to the standard deviation?
+    time_limit: 30
+    options:
+      - {id: a, label: It stays the same}
+      - {id: b, label: It doubles}
+      - {id: c, label: It quadruples}
+      - {id: d, label: It halves}
+    correct: [b]
+    explanation: The spread scales with the data, so the standard deviation doubles. The variance, its square, quadruples.
+  - type: leaderboard
+    title: Recap leaderboard
+  - type: open_text
+    title: What is still unclear after today's lecture?
+    max_entries: 1
+    max_length: 300
+    notes: Group the answers and open the next lecture with the most common ones.
+  - type: content
+    title: See you next week
+    body: |
+      Next lecture: probability.
+      Read through today's slides and try the exercises before then.

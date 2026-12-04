@@ -1,0 +1,76 @@
+# Team health check: rate the team on nine areas from red to green, spot
+# the trend, choose what to work on with best–worst scaling and reflect on
+# the last quarter with the four Ls. Anonymous, with moderated free text.
+title: Team health check
+settings:
+  theme: forest
+  font: worksans
+  frame: rounded
+  layout: classic
+  results_on_phones: true
+  text_moderation: true
+  language: en
+slides:
+  - type: content
+    title: Team health check
+    body: |
+      Be honest – your answers are anonymous.
+      We look for patterns, not people. Green means it is going well, red means we need to talk.
+    notes: Remind the team that the goal is to choose one or two things to improve, not to grade anyone.
+  - type: scale
+    title: How healthy is our team?
+    scale_min: 1
+    scale_max: 3
+    min_label: Red – needs attention
+    max_label: Green – going well
+    options:
+      - label: Delivering value
+      - label: Speed
+      - label: Easy to release
+      - label: Fun
+      - label: Learning
+      - label: Clear mission
+      - label: Support from others
+      - label: Teamwork
+      - label: A process that suits us
+  - type: multiple_choice
+    title: Compared with last quarter, is our team health…
+    chart: columns
+    options:
+      - label: Clearly better
+      - label: A bit better
+      - label: About the same
+      - label: A bit worse
+      - label: Clearly worse
+  - type: word_cloud
+    title: One word for the mood in the team right now
+    max_entries: 1
+    merge_words: true
+  - type: best_worst
+    title: Which areas should we work on first, and which can wait?
+    options:
+      - label: Speed
+      - label: Release process
+      - label: Learning
+      - label: Support from others
+      - label: Clear mission
+      - label: Fun
+    set_size: 3
+    rounds: 4
+  - type: quadrant_notes
+    title: The last quarter in four Ls
+    preset: four_ls
+    max_entries: 4
+  - type: yes_no
+    title: Would you feel safe raising a concern in this team?
+    dont_know: true
+  - type: open_text
+    title: What is one experiment we could try next sprint?
+    max_entries: 2
+    max_length: 200
+    layout: cards
+  - type: content
+    title: Thank you
+    body: |
+      We will pick one or two areas to act on.
+      We run the health check again next quarter to see how we are trending.

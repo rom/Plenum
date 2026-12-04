@@ -1,0 +1,112 @@
+# New starter onboarding: a warm welcome, a short introduction form, how
+# people like to learn, what is still unclear and an open Q&A. A progress
+# meter on the phones shows how far through the session everyone is.
+title: New starter onboarding
+settings:
+  theme: spring
+  font: lexend
+  frame: rounded
+  layout: split
+  results_on_phones: true
+  reactions: true
+  qa_enabled: true
+  language: en
+  progress:
+    enabled: true
+    design: steps
+slides:
+  - type: content
+    title: Welcome aboard!
+    body: |
+      Today you meet the team, learn how we work and find out where to get help.
+      Join with the code on the screen – no account needed, and your answers are anonymous unless you add your name.
+    notes: Introduce yourself and the buddies in the room before the first question.
+  - type: form
+    title: Say hello
+    body: A few lines so we can get to know you. Only the facilitator sees the answers.
+    fields:
+      - id: name
+        label: What should we call you?
+        kind: short_text
+        required: true
+        max_length: 60
+      - id: role
+        label: Your role
+        kind: short_text
+        max_length: 80
+      - id: where
+        label: Where will you mostly work?
+        kind: single_choice
+        options:
+          - label: In the office
+          - label: From home
+          - label: A mix of both
+      - id: fact
+        label: A fun fact about you
+        kind: long_text
+        max_length: 200
+  - type: word_cloud
+    title: Describe your first days here in one word
+    max_entries: 2
+    merge_words: true
+  - type: multiple_choice
+    title: How do you prefer to learn something new?
+    multi_select: true
+    max_choices: 2
+    chart: columns
+    options:
+      - label: Reading the documentation
+      - label: Watching someone do it
+      - label: Trying it myself
+      - label: Asking lots of questions
+      - label: Pairing with a colleague
+  - type: categorize
+    title: Where would you look first?
+    body: Sort each topic into the place you would go to for an answer.
+    categories:
+      - label: The handbook
+      - label: My buddy
+      - label: My manager
+      - label: The IT service desk
+    options:
+      - label: Holiday and leave rules
+      - label: A forgotten password
+      - label: Team rituals and meetings
+      - label: My goals for the first 90 days
+      - label: Expense claims
+      - label: Where to find the good coffee
+    notes: There is no single right answer. Use the results to show where each topic is actually documented.
+  - type: scale
+    title: How clear are these to you right now?
+    scale_min: 1
+    scale_max: 5
+    min_label: Not clear yet
+    max_label: Crystal clear
+    options:
+      - label: My role and responsibilities
+      - label: Who my key contacts are
+      - label: The tools I need
+      - label: What good looks like after 90 days
+  - type: ranking
+    title: What would help you most in your first month?
+    options:
+      - label: A clear 30-60-90 day plan
+      - label: Regular check-ins with my manager
+      - label: A buddy for quick questions
+      - label: Shadowing experienced colleagues
+      - label: Self-paced training material
+  - type: yes_no
+    title: Do you have everything you need to do your job – accounts, equipment and access?
+    dont_know: true
+  - type: open_text
+    title: What has surprised you so far?
+    max_entries: 2
+    max_length: 200
+    layout: cards
+  - type: qa
+    title: Ask us anything about working here
+  - type: content
+    title: Welcome to the team!
+    body: |
+      Your buddy will check in with you later this week.
+      Your answers help us make onboarding better for the next new starters.

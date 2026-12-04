@@ -385,14 +385,14 @@ func TestHidden_SecurityAudiencePace(t *testing.T) {
 	p.Settings.Pace = "audience"
 	_, s, _, _ := started(t, p)
 	pid := join(t, s, 1)[0]
-	pf := s.ParticipantSnapshot()
-	for _, sl := range pf.Slides {
+	all := aheadAll(t, s, pid)
+	for _, sl := range all {
 		if sl.ID == "hid" {
 			t.Fatal("hidden slide offered to self-paced participants")
 		}
 	}
-	if len(pf.Slides) != 2 {
-		t.Fatalf("audience slides = %d", len(pf.Slides))
+	if len(all) != 2 {
+		t.Fatalf("audience slides = %d", len(all))
 	}
 	if _, err := s.Respond(pid, "hid", model.Answer{Words: []string{"x"}}); !errors.Is(err, ErrNotCurrent) {
 		t.Fatalf("answer to hidden slide: %v", err)
