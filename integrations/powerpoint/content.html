@@ -15,8 +15,17 @@
 <body>
   <div id="stage" class="stage" hidden></div>
   <div class="toolbar" id="toolbar" hidden>
+    <p class="banner" id="banner" role="status" aria-live="polite" hidden></p>
     <button type="button" class="ghost" id="open-settings" data-t="settings">Settings</button>
   </div>
+  <main id="notice" hidden>
+    <h1><img src="icon-32.png" alt="" width="24" height="24">Plenum</h1>
+    <p class="error" id="notice-text" role="alert"></p>
+    <div class="row">
+      <button type="button" id="retry" data-t="retry">Try again</button>
+      <button type="button" class="ghost" id="notice-settings" data-t="settings">Settings</button>
+    </div>
+  </main>
   <main id="settings" hidden>
     <h1><img src="icon-32.png" alt="" width="24" height="24">Plenum</h1>
     <form id="form" novalidate>

@@ -14,6 +14,7 @@
   import { fontById } from '../lib/fonts';
   import { cleanFolderName, filterPresentations, organizeLimits, parseTags, tagCounts } from '../lib/organize';
   import { acceptFor, documentType, importFormats, isTextFile, issueWhere, titleFromFileName, type ImportFormat, type ImportIssue } from '../lib/importfmt';
+  import { GOOGLE_TARGET_KEY, isGoogleSlidesLink } from '../lib/integrations';
   import Shell from '../components/Shell.svelte';
   import Modal from '../components/Modal.svelte';
   import Icon from '../components/Icon.svelte';
@@ -48,7 +49,34 @@
   let draftThemes = $state<{ term: string; count: number }[]>([]);
   let transcript = $state('');
   let trTitle = $state('');
-  let importFormat = $state<ImportFormat>('document');
+  let importFormat = $state<ImportFormat | 'google'>('document');
+  // Google Slides: signed in with Google when the server is set up for it
+  // (integrations.google), otherwise "Present in Plenum" from a public link.
+  let googleLink = $state('');
+  const googleSignIn = $derived(!!app.info?.integrations?.google_import);
+  const googleOK = $derived(isGoogleSlidesLink(googleLink));
+
+  async function importFromGoogle() {
+    if (!googleOK || busy) return;
+    if (!googleSignIn) {
+      navigate('/present-from?url=' + encodeURIComponent(googleLink.trim()));
+      return;
+    }
+    busy = true;
+    error = '';
+    try {
+      const r = await api.post<{ auth_url: string }>('/api/v1/integrations/google/start', { url: googleLink.trim(), language: convLang });
+      try {
+        sessionStorage.setItem(GOOGLE_TARGET_KEY, 'edit');
+      } catch {
+        /* private mode: the import opens the editor anyway */
+      }
+      location.assign(r.auth_url);
+    } catch (e) {
+      error = errorText(e, t('common.error'));
+      busy = false;
+    }
+  }
   let importName = $state('');
   let importFile = $state<File | null>(null);
   let importTitle = $state('');
@@ -578,12 +606,27 @@
         {#each importFormats as f (f)}
           <label class="check"><input type="radio" name="import-format" value={f} bind:group={importFormat} onchange={resetImport} />{t(fmtLabel[f])}</label>
         {/each}
+        {#if app.info?.integrations?.google_import || app.info?.integrations?.present_from !== false}
+          <label class="check"><input type="radio" name="import-format" value="google" bind:group={importFormat} onchange={resetImport} />{t('dash.fmtGoogle')}</label>
+        {/if}
       </fieldset>
-      <p class="muted small" id="import-format-hint">{t(fmtHint[importFormat])}</p>
-      {#key importFormat}
-        <label class="field"><span>{t('dash.file')}</span><input type="file" accept={acceptFor(importFormat)} aria-describedby="import-format-hint" onchange={onImportFile} /></label>
-      {/key}
-      {#if importFormat === 'document'}
+      <p class="muted small" id="import-format-hint">{importFormat === 'google' ? t(googleSignIn ? 'dash.fmtGoogleHint' : 'dash.fmtGooglePublicHint') : t(fmtHint[importFormat])}</p>
+      {#if importFormat !== 'google'}
+        {#key importFormat}
+          <label class="field"><span>{t('dash.file')}</span><input type="file" accept={acceptFor(importFormat)} aria-describedby="import-format-hint" onchange={onImportFile} /></label>
+        {/key}
+      {/if}
+      {#if importFormat === 'google'}
+        <label class="field"><span>{t('dash.googleLink')}</span>
+          <input type="url" id="google-link" bind:value={googleLink} autocomplete="off" spellcheck="false" placeholder="https://docs.google.com/presentation/d/…" aria-describedby="import-format-hint google-note" aria-invalid={googleLink.trim() !== '' && !googleOK} />
+        </label>
+        <p class="muted small" id="google-note">{t(googleSignIn ? 'dash.googlePrivacy' : 'presentFrom.note')}</p>
+        {#if googleSignIn}
+          <label class="field"><span>{t('dash.language')}</span>
+            <select bind:value={convLang}>{#each supported as l (l)}<option value={l}>{languageNames[l]}</option>{/each}</select>
+          </label>
+        {/if}
+      {:else if importFormat === 'document'}
         <label class="field"><span>{t('dash.paste')}</span><textarea bind:value={importText} rows="8" spellcheck="false" class="mono"></textarea></label>
       {:else}
         <label class="field"><span>{t('dash.titleLabel')}</span><input bind:value={importTitle} maxlength="120" /></label>
@@ -617,7 +660,9 @@
   {#if error}<p class="error-text" role="alert">{error}</p>{/if}
   {#snippet footer()}
     <button class="btn" onclick={() => (showImport = false)}>{t('common.cancel')}</button>
-    {#if importFormat === 'document'}
+    {#if importFormat === 'google'}
+      <button class="btn primary" disabled={!googleOK || busy} onclick={importFromGoogle}><Icon name="globe" />{t(googleSignIn ? 'dash.googleSignIn' : 'dash.googlePublic')}</button>
+    {:else if importFormat === 'document'}
       <button class="btn primary" disabled={!importText.trim() || busy} onclick={() => importDoc(importText, documentType(importText, importName))}>{t('dash.create')}</button>
     {:else}
       <button class="btn primary" disabled={!draft || busy} onclick={() => draft && importDoc(JSON.stringify(draft), 'application/json')}>{t('dash.saveDraft')}</button>

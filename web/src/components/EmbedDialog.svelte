@@ -1,7 +1,7 @@
 <script lang="ts">
   import { ask } from '../state/ask.svelte';
   import { api } from '../lib/api';
-  import { iframeSnippet, withSound } from '../lib/embed';
+  import { createEmbedLink, iframeSnippet, needsEmbedLink, revokeEmbedLinks, withSound } from '../lib/embed';
   import type { EmbedLink } from '../lib/types';
   import { errorText, toast } from '../state/app.svelte';
   import { lang, t } from '../state/i18n.svelte';
@@ -19,13 +19,13 @@
   const url = $derived(link ? withSound(link.url, sound) : '');
 
   $effect(() => {
-    if (open && (!link || link.expires_at < Date.now() + 60_000) && !busy) create();
+    if (open && needsEmbedLink(link, Date.now()) && !busy) create();
   });
 
   async function create() {
     busy = true;
     try {
-      link = await api.post<EmbedLink>('/api/v1/presentations/' + id + '/embed', {});
+      link = await createEmbedLink<EmbedLink>(api, id);
     } catch (e) {
       toast(errorText(e, t('common.error')), 'error');
       open = false;
@@ -37,7 +37,7 @@
   async function revoke() {
     if (!(await ask(t('embed.revokeConfirm'), { danger: true, confirm: t('embed.revoke') }))) return;
     try {
-      await api.del('/api/v1/presentations/' + id + '/embed');
+      await revokeEmbedLinks(api, id);
       link = null;
       open = false;
       toast(t('embed.revoked'));

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="<?= lang ?>">
 <head>
   <base target="_top">
   <link rel="stylesheet" href="https://ssl.gstatic.com/docs/script/css/add-ons1.css">
@@ -8,51 +8,103 @@
     label { display: block; font-weight: bold; margin-bottom: 4px; }
     input { width: 100%; box-sizing: border-box; }
     .error { color: #b3261e; }
+    .state { border-left: 4px solid #5f6368; padding: 6px 8px; margin: 0 0 12px; }
+    .state.ok { border-color: #188038; }
+    .state.bad { border-color: #b3261e; }
+    button:focus-visible, input:focus-visible { outline: 3px solid #1a73e8; outline-offset: 2px; }
+    [hidden] { display: none !important; }
   </style>
 </head>
 <body>
   <div class="sidebar">
+    <div id="state" class="state" role="status" aria-live="polite">
+      <p id="state-text"><?= text.checking ?></p>
+      <button id="retry" type="button" hidden><?= text.retry ?></button>
+    </div>
     <form id="form">
       <div class="block">
-        <label for="code">Join code</label>
+        <label for="code"><?= text.code ?></label>
         <input id="code" inputmode="numeric" autocomplete="off" value="<?= settings.code ?>" aria-describedby="code-help">
-        <p class="secondary" id="code-help">The digits shown in the Plenum presenter console.</p>
+        <p class="secondary" id="code-help"><?= text.codeHelp ?></p>
       </div>
       <div class="block">
-        <label for="presenter">Presenter console address (optional)</label>
+        <label for="presenter"><?= text.presenter ?></label>
         <input id="presenter" type="url" autocomplete="off" value="<?= settings.presenter ?>" aria-describedby="presenter-help">
         <p class="secondary" id="presenter-help"><?= plenumUrl ?>/present/…</p>
       </div>
       <div class="block">
-        <button type="submit" class="blue">Save</button>
+        <button type="submit" class="blue"><?= text.save ?></button>
       </div>
     </form>
     <div class="block">
-      <button id="insert" type="button" class="action">Insert join QR code</button>
+      <button id="insert" type="button" class="action"><?= text.insert ?></button>
     </div>
     <div class="block">
-      <button id="presenter-open" type="button">Open presenter</button>
-      <button id="present-from" type="button">Present in Plenum</button>
+      <button id="presenter-open" type="button"><?= text.openPresenter ?></button>
+      <button id="present-from" type="button"><?= text.presentFrom ?></button>
     </div>
     <p id="status" role="status" aria-live="polite"></p>
     <p id="error" class="error" role="alert"></p>
   </div>
   <script>
     (function () {
+      var BASE = <?= plenumUrl ?>;
+      var T = <?!= JSON.stringify(text).replace(/</g, '\\u003c') ?>;
       var $ = function (id) { return document.getElementById(id); };
+      var addonOff = false;
       function fail(e) { $('error').textContent = e && e.message ? e.message : String(e); }
       function ok(msg) { $('error').textContent = ''; $('status').textContent = msg; }
       function settings() { return { code: $('code').value, presenter: $('presenter').value }; }
+
+      // showState shows what Plenum answered; "bad" states offer a retry.
+      function showState(key, kind) {
+        $('state').className = 'state ' + (kind || '');
+        $('state-text').textContent = T[key] || key;
+        $('retry').hidden = kind !== 'bad';
+        $('insert').disabled = addonOff;
+        $('presenter-open').disabled = addonOff;
+        $('present-from').disabled = addonOff || key === 'presentFromOff';
+      }
+
+      // check asks Plenum's public status probe whether it can be reached,
+      // whether this add-on is on and whether the saved code is running.
+      // No credentials are sent; the answer carries none.
+      function check() {
+        showState('checking', '');
+        var code = $('code').value.replace(/\s+/g, '');
+        var url = BASE + '/api/v1/integrations/status' + (/^[0-9]{4,12}$/.test(code) ? '?code=' + code : '');
+        var ctl = window.AbortController ? new AbortController() : null;
+        var timer = setTimeout(function () { if (ctl) ctl.abort(); }, 8000);
+        fetch(url, { credentials: 'omit', cache: 'no-store', signal: ctl ? ctl.signal : undefined }).then(function (r) {
+          clearTimeout(timer);
+          if (r.status === 429) return showState('busy', 'bad');
+          if (!r.ok) return showState('unreachable', 'bad');
+          return r.json().then(function (s) {
+            addonOff = s.google_slides === false;
+            if (addonOff) return showState('addonOff', 'bad');
+            if (s.code === 'live') return showState('live', 'ok');
+            if (s.code === 'not_live') return showState('notRunning', '');
+            if (s.code === 'unknown') return showState('unknownCode', 'bad');
+            if (s.present_from === false) return showState('presentFromOff', '');
+            showState('ready', 'ok');
+          });
+        }).catch(function () {
+          clearTimeout(timer);
+          showState('unreachable', 'bad');
+        });
+      }
+
+      $('retry').addEventListener('click', check);
       $('form').addEventListener('submit', function (e) {
         e.preventDefault();
-        google.script.run.withSuccessHandler(function () { ok('Saved'); }).withFailureHandler(fail).saveSettings(settings());
+        google.script.run.withSuccessHandler(function () { ok(T.saved); check(); }).withFailureHandler(fail).saveSettings(settings());
       });
       $('insert').addEventListener('click', function () {
-        google.script.run.withSuccessHandler(function (url) { ok('Inserted ' + url); }).withFailureHandler(fail).insertJoin($('code').value);
+        google.script.run.withSuccessHandler(function (url) { ok(T.inserted + ': ' + url); }).withFailureHandler(fail).insertJoin($('code').value);
       });
       $('presenter-open').addEventListener('click', function () {
         var url = $('presenter').value.trim();
-        if (url.indexOf(<?= plenumUrl ?> + '/present/') !== 0) { fail('Paste the presenter console address first.'); return; }
+        if (url.indexOf(BASE + '/present/') !== 0) { fail(T.needPresenter); $('presenter').focus(); return; }
         window.open(url, '_blank', 'noopener');
       });
       $('present-from').addEventListener('click', function () {
@@ -60,6 +112,7 @@
         var w = window.open('about:blank', '_blank');
         google.script.run.withSuccessHandler(function (url) { if (w) w.location.href = url; }).withFailureHandler(function (e) { if (w) w.close(); fail(e); }).presentInPlenumUrl();
       });
+      check();
     })();
   </script>
 </body>

@@ -88,6 +88,11 @@ async function startServer() {
       'lti:',
       '  enabled: true',
       '  allow_insecure_urls: true',
+      // Signed-in Google import set up (Google is never contacted here).
+      'integrations:',
+      '  google:',
+      '    client_id: a11y-check.apps.googleusercontent.com',
+      '    client_secret: not-a-real-secret',
       'ai:',
       '  enabled: true',
       '  timeout: 2s',
@@ -419,6 +424,45 @@ async function main() {
         await page.keyboard.press('Escape');
         await page.waitForSelector('dialog[open]', { state: 'detached' }).catch(() => {});
       }
+      // Import from Google Slides: signed in with Google (configured here),
+      // then the "Present in Plenum" fallback of a server without it.
+      for (const configured of [true, false]) {
+        if (!configured) {
+          await page.route('**/api/v1/info', async (route) => {
+            const r = await route.fetch();
+            const j = await r.json();
+            j.integrations = { ...(j.integrations || {}), google_import: false };
+            await route.fulfill({ response: r, json: j });
+          });
+          await page.reload();
+          await page.waitForSelector('.pcard');
+        }
+        await page.click('.create .tile:nth-child(5)');
+        await page.waitForSelector('dialog[open]');
+        await page.locator('dialog[open] input[name=import-format][value=google]').check();
+        await page.fill('#google-link', 'https://docs.google.com/presentation/d/abcdefghijklmnopqrstuvwxyz/edit');
+        await check(page, `dashboard: import from Google Slides (${configured ? 'configured' : 'not configured'})`);
+        await page.keyboard.press('Escape');
+        await page.waitForSelector('dialog[open]', { state: 'detached' }).catch(() => {});
+      }
+      await page.unroute('**/api/v1/info');
+      await page.reload();
+      await page.waitForSelector('.pcard');
+      // The page Google returns to: no import pending, consent refused, a
+      // code the server does not accept, and Google Drive's "Open with".
+      for (const [query, name] of [
+        ['', 'nothing to import'],
+        ['?state=abcdefghijklmnopqrstuvwx&error=access_denied', 'cancelled'],
+        ['?state=abcdefghijklmnopqrstuvwx&code=4/not-a-code', 'failed'],
+        ['?state=' + encodeURIComponent(JSON.stringify({ ids: ['abcdefghijklmnopqrstuvwxyz'], action: 'open' })), 'open with'],
+      ]) {
+        await page.goto(srv.url + '/import/google' + query);
+        await page.waitForSelector('main .card p');
+        await check(page, `google import: ${name}`, { settle: 600 });
+      }
+      await page.goto(srv.url + '/dashboard');
+      await page.waitForSelector('.pcard');
+
       // Questions such as "Delete presentation?" use the app's own dialog,
       // never the browser's unthemed confirm(); focus starts on Cancel for
       // destructive actions and Escape keeps the presentation.
@@ -532,6 +576,16 @@ async function main() {
       await check(page, 'presenter: embed link dialog');
       await page.locator('dialog[open] button[aria-label="Close"]').first().click();
       await page.waitForSelector('dialog[open]', { state: 'detached' });
+      // "Use in…": every tab, with steps, links, downloads and the QR code.
+      await page.locator('header button', { hasText: 'Use in…' }).click();
+      await page.waitForSelector('dialog[open] #usein-panel');
+      for (const [tab, name] of [['powerpoint', 'PowerPoint'], ['google-slides', 'Google Slides'], ['teams', 'Teams'], ['zoom', 'Zoom']]) {
+        await page.click(`#usein-tab-${tab}`);
+        await page.waitForSelector(`#usein-tab-${tab}[aria-selected=true]`);
+        await check(page, `presenter: use in ${name}`, { settle: 600 });
+      }
+      await page.locator('dialog[open] button[aria-label="Close"]').first().click();
+      await page.waitForSelector('dialog[open]', { state: 'detached' });
       // Session code: the change-code dialog (with a validation error) and
       // the big-screen join QR, in the console preview and on the screen.
       await page.locator('header button', { hasText: 'Change code' }).click();
@@ -563,6 +617,22 @@ async function main() {
         await framed.waitForSelector('main:not([hidden])', { timeout: 15000 }).catch(() => {});
         await check(framed, name);
       }
+      const ppt = srv.url + '/integrations/powerpoint/content.html';
+      const expired = embed.token.replace(/\.[A-Za-z0-9_-]+$/, (sig) => '.' + (sig[1] === 'A' ? 'B' : 'A') + sig.slice(2));
+      for (const [name, token, route] of [
+        ['link expired', expired, null],
+        ['server unreachable', embed.token, (r) => r.abort('connectionrefused')],
+        ['presentation not running', embed.token, (r) => r.fulfill({ json: { state: { active: false } } })],
+      ]) {
+        await framed.goto(ppt);
+        await framed.evaluate((t) => localStorage.setItem('plenum:ppt:embed', JSON.stringify(t)), token);
+        if (route) await framed.route('**/api/v1/embed', route);
+        await framed.reload();
+        await framed.waitForSelector(name === 'presentation not running' ? '#banner:not([hidden])' : '#notice:not([hidden])', { timeout: 15000 });
+        await check(framed, `integration: PowerPoint add-in (${name})`);
+        if (route) await framed.unroute('**/api/v1/embed');
+      }
+      await framed.evaluate(() => localStorage.removeItem('plenum:ppt:embed'));
       await framed.goto(srv.url + '/present-from?url=' + encodeURIComponent('https://docs.google.com/presentation/d/abcdefghijkl/edit'));
       await framed.waitForSelector('main');
       await check(framed, 'present in Plenum');
@@ -1333,6 +1403,10 @@ async function main() {
       await page.getByRole('tab', { name: 'Integrations' }).click();
       await page.waitForSelector('[role=tabpanel] table');
       await check(page, 'admin: integrations', { settle: 400 });
+      await page.waitForSelector('.checks .summary');
+      await page.locator('.checks button[aria-label^="Test:"]').first().click();
+      await page.waitForSelector('.checks .test .pill', { timeout: 15000 });
+      await check(page, 'admin: integration set-up checks (failing, tested)', { settle: 400 });
       await page.getByRole('tab', { name: 'Usage' }).click();
       await page.waitForSelector('[role=tabpanel] table');
       await check(page, 'admin: usage', { settle: 400 });

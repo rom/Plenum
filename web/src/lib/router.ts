@@ -40,6 +40,8 @@ export const routes: Route[] = [
   // LMS launches (LTI 1.3): learner, instructor and deep linking views.
   { name: 'lti', pattern: '/embed/lti' },
   { name: 'presentfrom', pattern: '/present-from' },
+  // Signed-in Google Slides import: Google's redirect target and Drive's "Open with".
+  { name: 'googleimport', pattern: '/import/google' },
   // Result sharing links: read-only aggregate results, no account.
   { name: 'sharedresults', pattern: '/s/:token' },
   // Unsubscribe from schedule e-mails (token in the fragment).
@@ -85,5 +87,5 @@ export function isBareCode(seg: string): boolean {
 
 /** Operator views require a signed-in user. */
 export function needsAuth(name: string): boolean {
-  return ['dashboard', 'catalogue', 'edit', 'present', 'screen', 'results', 'analytics', 'admin', 'account', 'presentfrom', 'moderate', 'speaker', 'rehearse', 'rehearsescreen'].includes(name);
+  return ['dashboard', 'catalogue', 'edit', 'present', 'screen', 'results', 'analytics', 'admin', 'account', 'presentfrom', 'googleimport', 'moderate', 'speaker', 'rehearse', 'rehearsescreen'].includes(name);
 }

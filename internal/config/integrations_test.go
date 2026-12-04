@@ -1,6 +1,7 @@
 package config
 
 import (
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -84,6 +85,47 @@ func TestIntegrations_NegativeValidation(t *testing.T) {
 		"bytes big":         "integrations:\n  present_from:\n    max_bytes: 999999999999\n",
 		"timeout":           "integrations:\n  present_from:\n    timeout: 10m\n",
 		"unknown":           "integrations:\n  slack: {}\n",
+	}
+	for name, y := range bad {
+		if _, err := Parse(strings.NewReader(y)); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+}
+
+func TestGoogleImport_Logic(t *testing.T) {
+	c, err := Parse(strings.NewReader(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g := c.Integrations.Google; g.Enabled() || g.Scope != GoogleScopeReadonly {
+		t.Fatalf("defaults: %+v", g)
+	}
+	file := t.TempDir() + "/google"
+	if err := os.WriteFile(file, []byte("s3cret\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c, err = Parse(strings.NewReader("integrations:\n  google:\n    client_id: \" 123-abc.apps.googleusercontent.com \"\n    client_secret_file: " + file + "\n    scope: drive.file\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := c.Integrations.Google
+	if !g.Enabled() || g.ClientID != "123-abc.apps.googleusercontent.com" || g.ClientSecret != "s3cret" ||
+		g.ScopeURL() != "https://www.googleapis.com/auth/drive.file" {
+		t.Fatalf("%+v", g)
+	}
+	if r := c.Redacted(); r.Integrations.Google.ClientSecret != "REDACTED" || c.Integrations.Google.ClientSecret != "s3cret" {
+		t.Fatal("client secret not redacted")
+	}
+}
+
+func TestGoogleImport_NegativeValidation(t *testing.T) {
+	bad := map[string]string{
+		"scope":       "integrations:\n  google:\n    scope: drive\n",
+		"no secret":   "integrations:\n  google:\n    client_id: abc.apps.googleusercontent.com\n",
+		"bad id":      "integrations:\n  google:\n    client_id: \"a b\"\n    client_secret: x\n",
+		"id with url": "integrations:\n  google:\n    client_id: https://evil.example/\n    client_secret: x\n",
+		"secret file": "integrations:\n  google:\n    client_id: a\n    client_secret_file: /nonexistent/plenum-google\n",
 	}
 	for name, y := range bad {
 		if _, err := Parse(strings.NewReader(y)); err == nil {
