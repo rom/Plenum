@@ -12,6 +12,8 @@ package model
 //   - match: connect each left item to its right-hand partner
 //   - categorize: sort items into the correct categories
 //   - graded: free text, auto-accepted from a list or graded by hand
+//   - pin: place a pin on the image; correct inside a marked area
+//     (see pinquiz.go)
 //
 // QuizCredit gives the share of the points an answer earns; the live
 // session multiplies it with the speed bonus (see live.quizScore).
@@ -34,11 +36,12 @@ const (
 	QuizMatch      = "match"
 	QuizCategorize = "categorize"
 	QuizGraded     = "graded"
+	QuizPin        = "pin"
 )
 
 // QuizKinds lists the quiz kinds in display order ("choice" is the
 // classic quiz).
-var QuizKinds = []string{"choice", QuizTrueFalse, QuizTypeAnswer, QuizOrder, QuizNumber, QuizMatch, QuizCategorize, QuizGraded}
+var QuizKinds = []string{"choice", QuizTrueFalse, QuizTypeAnswer, QuizOrder, QuizNumber, QuizMatch, QuizCategorize, QuizGraded, QuizPin}
 
 // Limits of the quiz variants.
 const (
@@ -168,6 +171,8 @@ func normalizeQuiz(s *Slide, f func(string) string, lang string) error {
 		err = normalizeMatch(s, f)
 	case QuizCategorize:
 		err = normalizeCategorizeQuiz(s, f)
+	case QuizPin:
+		err = normalizePinQuiz(s, f)
 	default:
 		return verr(f("quiz_kind"), "unknown quiz kind %q", s.QuizKind)
 	}
@@ -249,8 +254,11 @@ func clearQuiz(s *Slide) {
 	if k != QuizTypeAnswer && k != QuizGraded {
 		s.Accepted, s.Fuzzy = nil, false
 	}
-	if k != QuizOrder && k != QuizMatch {
+	if k != QuizOrder && k != QuizMatch && k != QuizPin {
 		s.PartialCredit = false
+	}
+	if k != QuizPin {
+		s.Areas, s.ImageAlt = nil, ""
 	}
 	if s.Type == Quiz && k != QuizChoice && k != QuizTrueFalse {
 		s.Correct = nil
@@ -299,6 +307,9 @@ func normalizeQuizAnswer(s *Slide, a Answer) (Answer, error) {
 		out.Buckets, err = normalizeBuckets(a.Buckets, optionSet(s.Options), optionSet(s.Options), true)
 	case QuizCategorize:
 		out.Buckets, err = normalizeBuckets(a.Buckets, optionSet(s.Options), optionSet(s.Categories), false)
+	case QuizPin:
+		// One pin per participant, inside the image.
+		out.Pins, err = normalizePins(a.Pins, 1)
 	}
 	if err != nil {
 		return Answer{}, err
@@ -423,6 +434,8 @@ func QuizCredit(s *Slide, a Answer) float64 {
 			}
 		}
 		return share(right, len(s.Options), true)
+	case QuizPin:
+		return pinCredit(s, a)
 	}
 	return 0
 }
@@ -515,6 +528,10 @@ func QuizAnswerText(s *Slide, a Answer) string {
 			if v, ok := a.Buckets[o.ID]; ok {
 				out = append(out, o.Label+" → "+cats[v])
 			}
+		}
+	case QuizPin:
+		for _, p := range a.Pins {
+			out = append(out, PinText(p))
 		}
 	}
 	return strings.Join(out, "; ")

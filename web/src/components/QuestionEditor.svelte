@@ -4,6 +4,7 @@
   import { t, tIn } from '../state/i18n.svelte';
   import Icon from './Icon.svelte';
   import ImageField from './ImageField.svelte';
+  import PinAreasEditor from './PinAreasEditor.svelte';
 
   // Settings of the new question types (yes/no, NPS, fill in the blanks,
   // categorise), the quiz variant and its answer key, the explanation shown
@@ -160,8 +161,13 @@
     </fieldset>
   {/if}
 
-  {#if kind === 'order' || kind === 'match'}
+  {#if kind === 'pin'}
+    <PinAreasEditor {slide} {changed} />
+  {/if}
+
+  {#if kind === 'order' || kind === 'match' || kind === 'pin'}
     <label class="check"><input type="checkbox" checked={!!slide.partial_credit} onchange={(e) => { slide.partial_credit = checked(e); changed(); }} />{t('editor.partialCredit')}</label>
+    {#if kind === 'pin'}<small class="hint">{t('editor.pinPartialHint')}</small>{/if}
   {/if}
   {#if kind === 'graded'}
     <p class="hint">{t('editor.gradedHint')}</p>

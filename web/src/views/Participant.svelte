@@ -10,7 +10,7 @@
   import { isSaved, receiptState, settles } from '../lib/receipt';
   import { pickStorage, store } from '../lib/storage';
   import { loadFrame, saveFrame } from '../lib/framecache';
-  import { isInteractive } from '../lib/slides';
+  import { isInteractive, pinBoard } from '../lib/slides';
   import { phaseOf } from '../lib/exercises';
   import { END_SURVEY, surveyPath } from '../lib/branching';
   import { canShuffleQuestions, questionOrder } from '../lib/catalogue';
@@ -897,7 +897,7 @@
               {#if curTimer && curCountdown}<SlideTimer timer={curTimer} serverTime={curCountdown.server_time} skew={cdSkew(curCountdown)} />{/if}
             </div>
             {#if curAudience.body}<p class="qbody">{curAudience.body}</p>{/if}
-            {#if curAudience.image && curAudience.type !== 'pin'}<img class="qimg" src={curAudience.image} alt="" />{/if}
+            {#if curAudience.image && !pinBoard(curAudience)}<img class="qimg" src={curAudience.image} alt="" />{/if}
             {@render answering(curAudience)}
           {/key}
           <div class="row nav">
@@ -921,7 +921,7 @@
             {/if}
           </div>
           {#if slide.body && slide.type !== 'content'}<p class="qbody">{slide.body}</p>{/if}
-          {#if slide.image && slide.type !== 'pin'}<img class="qimg" src={slide.image} alt="" />{/if}
+          {#if slide.image && !pinBoard(slide)}<img class="qimg" src={slide.image} alt="" />{/if}
           {#if slide.video}<div class="qvideo"><VideoPlayer video={slide.video} mode="phone" info={app.info?.video} /></div>{/if}
 
           {#if isInteractive(slide.type)}

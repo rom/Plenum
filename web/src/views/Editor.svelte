@@ -1015,6 +1015,7 @@
                 {#key slide.id + ':' + restored}<VideoEditor {slide} {changed} info={app.info?.video} />{/key}
               {/if}
               {#key slide.id + ':' + restored}<SlideSoundEditor {slide} settings={pres.settings} {changed} info={app.info?.audio} />{/key}
+              {#if !(slide.type === 'quiz' && slide.quiz_kind === 'pin')}
               <div class="field"><span class="label">{t('editor.image')}</span>
                 {#if slide.image}
                   <div class="imgrow"><img src={slide.image} alt={t('editor.imageAlt')} /><button class="btn sm danger" onclick={() => { slide.image = ''; changed(); }}><Icon name="trash" size={16} />{t('editor.remove')}</button></div>
@@ -1022,6 +1023,7 @@
                   <label class="btn sm upload"><Icon name="image" size={16} />{uploading === 'slide' ? t('editor.uploading') : t('editor.upload')}<input type="file" accept="image/png,image/jpeg,image/gif,image/webp" class="sr-only" onchange={(e) => upload(e, (u) => (slide.image = u), 'slide')} /></label>
                 {/if}
               </div>
+              {/if}
               {#if slide.type !== 'content'}
                 <label class="field"><span>{t('editor.body')} <small class="muted">({t('common.optional')})</small></span><textarea rows="2" bind:value={slide.body} oninput={changed} maxlength="4000"></textarea></label>
               {/if}

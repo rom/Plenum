@@ -247,6 +247,31 @@ describe('rendered audience views follow the audience language', () => {
       html.forEach((h, i) => expect(leaks(h, phrases), `view ${i}`).toEqual([]));
       expect(textOf(html[3])).toContain(tIn(l, 'rehearsal.phone'));
     });
+
+    it(`pin quiz: the phone and the big screen before and after the reveal (${l})`, () => {
+      const phrases = englishPhrases(l);
+      const pq: Slide = { ...slideIn(l, 'quiz'), quiz_kind: 'pin', options: undefined, correct: undefined, image: '/media/map', image_alt: 'Kartta',
+        areas: [{ shape: 'circle', x: 0.5, y: 0.5, w: 0.2, h: 0.2 }, { shape: 'rect', x: 0.2, y: 0.2, w: 0.1, h: 0.1 }] };
+      const hidden: Slide = { ...pq, areas: undefined };
+      const revealed = sampleResults(pq);
+      const phone = inAudience(l, 'AnswerForm', { slide: hidden, lang: l, onsubmit: () => {} });
+      const during = stage({ slide: hidden, settings: settings(l), active: true, results: { ...revealed, quiz: { kind: 'pin' } }, resultsVisible: true, respondents: 24, quiz: { revealed: false, started_at: 0 } });
+      const after = stage({ slide: pq, settings: settings(l), active: true, results: revealed, resultsVisible: true, revealed: true, respondents: 24 });
+      for (const h of [phone, during, after]) expect(leaks(h, phrases)).toEqual([]);
+      // The phone: the image named by its alt text, one pin and a confirm button.
+      expect(phone).toContain('alt="Kartta"');
+      expect(textOf(phone)).toContain(tIn(l, 'part.pinConfirm'));
+      expect(textOf(phone)).toContain(tIn(l, 'part.pinQuizHint'));
+      // During the question: the image only, no areas, pins or counts.
+      expect(during).toContain('alt="Kartta"');
+      expect(during).not.toMatch(/class="area|class="mark/);
+      expect(textOf(during)).toContain(tIn(l, 'results.pinHidden'));
+      // After the reveal: areas, marks by shape, and a table with the counts.
+      expect(after.match(/class="area/g)).toHaveLength(2);
+      expect(after).toMatch(/class="mark correct/);
+      expect(textOf(after)).toContain(tIn(l, 'results.pinOutside'));
+      expect(textOf(after)).toContain(tIn(l, 'results.pinCorrect', { count: revealed.quiz!.correct! }));
+    });
   }
 
   for (const l of ['fi', 'sv'] as Lang[]) {
