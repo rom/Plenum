@@ -1,7 +1,7 @@
 <script lang="ts">
   import { api } from '../lib/api';
   import { registerWhere } from '../lib/embed';
-  import { groupKey, testMessage, worst, type CheckResult, type CheckStatus, type ChecksReport } from '../lib/integrations';
+  import { fixMessage, groupKey, testMessage, worst, type CheckResult, type CheckStatus, type ChecksReport } from '../lib/integrations';
   import type { IntegrationsOverview } from '../lib/types';
   import { errorText } from '../state/app.svelte';
   import { t } from '../state/i18n.svelte';
@@ -67,7 +67,7 @@
               <span class="pill st-{c.status}"><Icon name={statusIcon[c.status]} size={14} />{t(statusKey[c.status])}</span>
               <div class="body">
                 <strong>{t('check.' + c.id)}</strong>
-                {#if c.status !== 'pass'}<p class="fix">{t('check.' + c.id + '.fix', { detail: c.detail ?? '' })}</p>{/if}
+                {#if c.status !== 'pass'}{@const fm = fixMessage(c)}<p class="fix">{t(fm.key, fm.params)}</p>{/if}
                 <p class="links">
                   <a href={c.doc} target="_blank" rel="noopener noreferrer" aria-label={t('integrations.checkDocFor', { name: t('check.' + c.id) })}>{t('integrations.checkDoc')}</a>
                   {#if c.test}

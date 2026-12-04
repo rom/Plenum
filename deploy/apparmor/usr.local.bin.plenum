@@ -26,6 +26,11 @@ profile plenum /usr/local/bin/plenum flags=(enforce) {
   /etc/plenum/ r,
   /etc/plenum/** r,
 
+  # Built-in TLS (server.tls) with certbot: the pair is re-read when a
+  # renewal points the live/ links at new files in archive/.
+  #/etc/letsencrypt/{live,archive}/plenum.example.org/ r,
+  #/etc/letsencrypt/{live,archive}/plenum.example.org/* r,
+
   # State: SQLite database, WAL files, generated secret.key.
   /var/lib/plenum/ rw,
   /var/lib/plenum/** rwk,

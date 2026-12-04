@@ -20,6 +20,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -28,6 +29,7 @@ import (
 	"github.com/rom/plenum/internal/auditchain"
 	"github.com/rom/plenum/internal/auth"
 	"github.com/rom/plenum/internal/buildinfo"
+	"github.com/rom/plenum/internal/certreload"
 	"github.com/rom/plenum/internal/cluster/bus"
 	"github.com/rom/plenum/internal/config"
 	"github.com/rom/plenum/internal/harden"
@@ -505,15 +507,80 @@ func cmdServe(args []string, version string, stdout, stderr io.Writer) error {
 	if err != nil {
 		return err
 	}
+	var rl *certreload.Reloader
 	if cfg.Server.TLS.CertFile != "" {
-		cert, err := tls.LoadX509KeyPair(cfg.Server.TLS.CertFile, cfg.Server.TLS.KeyFile)
+		// The pair is reloaded when a renewal replaces the files (and on
+		// SIGHUP); a broken renewal keeps the pair being served.
+		rl, err = certreload.New(certreload.Options{CertFile: cfg.Server.TLS.CertFile, KeyFile: cfg.Server.TLS.KeyFile,
+			Interval: certReloadInterval, Log: rt.Log})
 		if err != nil {
 			ln.Close()
 			return fmt.Errorf("tls: %w", err)
 		}
-		ln = tls.NewListener(ln, &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12, NextProtos: []string{"h2", "http/1.1"}})
+		rt.Server.SetServedCert(rl)
+		ln = tls.NewListener(ln, &tls.Config{GetCertificate: rl.GetCertificate, MinVersion: tls.VersionTLS12, NextProtos: []string{"h2", "http/1.1"}})
 	}
+	stopHUP := reloadOnHUP(ctx, rl, rt.Log)
+	defer stopHUP()
 	return Serve(ctx, rt, ln)
+}
+
+// certReloadInterval is how often the TLS files are looked at; tests
+// shorten it.
+var certReloadInterval = certreload.DefaultInterval
+
+// reloadOnHUP reloads the TLS pair on SIGHUP (systemctl reload, or a
+// renewal hook) until ctx ends or the returned stop is called. Without
+// built-in TLS (rl nil) there is nothing to reload; SIGHUP is logged and
+// ignored rather than stopping the server.
+func reloadOnHUP(ctx context.Context, rl *certreload.Reloader, log *slog.Logger) (stop func()) {
+	hup := make(chan os.Signal, 1)
+	signal.Notify(hup, syscall.SIGHUP)
+	quit, done := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(done)
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-quit:
+				return
+			case <-hup:
+				if rl == nil {
+					log.Info("SIGHUP: nothing to reload (no built-in TLS); restart to apply configuration changes")
+				} else if st := rl.Reload(); st.Pending == nil {
+					log.Info("tls: reloaded on SIGHUP", "not_after", st.Leaf.NotAfter)
+				}
+			}
+		}
+	}()
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			signal.Stop(hup)
+			close(quit)
+			<-done
+		})
+	}
+}
+
+// tlsReadPaths are the paths the sandbox must leave readable for the TLS
+// pair to be reloaded: the directory of each file as configured (a
+// renewal may replace the file or the symlink in it) and the directory of
+// the file it currently leads to (certbot's archive/ directory, where the
+// next renewal adds files).
+func tlsReadPaths(files ...string) []string {
+	var out []string
+	for _, f := range files {
+		if f == "" {
+			continue
+		}
+		out = append(out, filepath.Dir(f))
+		if r, err := filepath.EvalSymlinks(f); err == nil {
+			out = append(out, filepath.Dir(r))
+		}
+	}
+	return out
 }
 
 // Serve hardens the process and serves until ctx is cancelled.
@@ -533,6 +600,11 @@ func Serve(ctx context.Context, rt *Runtime, ln net.Listener) error {
 		if f != "" {
 			ro = append(append([]string(nil), ro...), f)
 		}
+	}
+	// The TLS pair is reloaded after sandboxing when a renewal replaces
+	// it, so its directories stay readable (renewals add new files there).
+	if t := cfg.Server.TLS; t.CertFile != "" {
+		ro = append(append([]string(nil), ro...), tlsReadPaths(t.CertFile, t.KeyFile)...)
 	}
 	rep, err := harden.Apply(harden.Options{
 		NoNewPrivs: cfg.Hardening.NoNewPrivs, DropCapabilities: cfg.Hardening.DropCapabilities,
