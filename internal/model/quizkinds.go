@@ -198,8 +198,19 @@ func normalizeMatch(s *Slide, f func(string) string) error {
 	seen := map[string]bool{}
 	for i, o := range s.Options {
 		k := textutil.AnswerKey(o.Match)
+		if k == "" && o.MatchImage != "" {
+			// An image partner without text is told apart by its image
+			// and needs a text alternative.
+			if o.MatchAlt == "" {
+				return verr(fmt.Sprintf("%s[%d].match_alt", f("options"), i), "describe the matching image")
+			}
+			k = "image:" + o.MatchImage
+		}
 		if k == "" {
 			return verr(fmt.Sprintf("%s[%d].match", f("options"), i), "enter the matching item")
+		}
+		if o.Image != "" && o.Label == "" && o.Alt == "" {
+			return verr(fmt.Sprintf("%s[%d].alt", f("options"), i), "describe the image")
 		}
 		if seen[k] {
 			return verr(fmt.Sprintf("%s[%d].match", f("options"), i), "matching items must differ")
@@ -230,7 +241,10 @@ func normalizeCategorizeQuiz(s *Slide, f func(string) string) error {
 func clearQuiz(s *Slide) {
 	k := s.Kind()
 	if s.Type != Quiz {
-		s.QuizKind, s.Explanation = "", ""
+		s.QuizKind = ""
+		if s.Type != Prediction {
+			s.Explanation = ""
+		}
 	}
 	if k != QuizTypeAnswer && k != QuizGraded {
 		s.Accepted, s.Fuzzy = nil, false
@@ -244,6 +258,11 @@ func clearQuiz(s *Slide) {
 	if k != QuizMatch && k != QuizCategorize {
 		for i := range s.Options {
 			s.Options[i].Match = ""
+		}
+	}
+	if k != QuizMatch {
+		for i := range s.Options {
+			s.Options[i].MatchImage, s.Options[i].MatchAlt = "", ""
 		}
 	}
 	if s.Type != MultipleChoice && s.Type != ImageChoice && !s.IsQuiz(QuizChoice) {
@@ -480,11 +499,11 @@ func QuizAnswerText(s *Slide, a Answer) string {
 	case QuizMatch:
 		right := map[string]string{}
 		for _, o := range s.Options {
-			right[o.ID] = o.Match
+			right[o.ID] = o.MatchText()
 		}
 		for _, o := range s.Options {
 			if v, ok := a.Buckets[o.ID]; ok {
-				out = append(out, o.Label+" → "+right[v])
+				out = append(out, o.Text()+" → "+right[v])
 			}
 		}
 	case QuizCategorize:

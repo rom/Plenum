@@ -298,6 +298,20 @@ Schedules add an actor that changes live sessions without a request (the schedul
 | Information disclosure | Recipient addresses leaking into results, or linking an address to answers | Addresses live only in `schedule_recipients`, are never read by results, exports, analytics or participant code, and are not linked to participants; audit entries hold counts only; ICS files contain the title, times and join link, no addresses. The unsubscribe token is in the URL fragment and dropped from the address bar; the calendar response is `no-referrer` and `noindex` |
 | Denial of service | Using schedules as a mail cannon, or flooding the database with occurrences | At most 500 recipients per schedule, 100 per request, invitations rate-limited per user, all schedule mail paced per node (`scheduler.mails_per_minute`, bounded queue); starts are only created up to `lookahead` ahead and at most 1000 per rule; one schedule per presentation; public link endpoints are rate-limited per address |
 | Elevation of privilege | A viewer or moderator pausing, skipping or deleting starts, or a removed collaborator's schedule continuing | Writes need *present* (viewers, moderators and others get `404` or `can_edit: false`); the scheduler acts for the presentation, not a user, and only opens the presentation itself; deleting or trashing the presentation stops its starts |
+### Exercise inputs (v0.7)
+
+The exercise types add these participant inputs, all on the existing authenticated `respond` route (participant token, per-participant rate limit, body limit, strict JSON decoding):
+
+| Input | Limits and checks |
+|---|---|
+| Quadrant note (`area`, `text`) | `area` must be one of the slide's four areas; text cut to `max_length` (≤ 280), more than 4 × that refused; profanity filter, pre-moderation and `entry_status` as for open text; at most `max_entries` (≤ 20) per person |
+| Prediction (`choices` / `number`) and reflection (`text`) | one valid option or an in-range, on-step number; refused (`409 locked`) after the reveal; reflections only after the reveal, ≤ 1000 characters, ≤ 3 per person, filtered and moderated |
+| Before/after (`number` / `choices`) | whole number on the scale or one option; the phase is decided by the server, client-sent `before`/`after` fields are refused |
+| Best–worst `picks`, pairwise `pairs` | exactly `rounds` entries, known ids, best ≠ worst, a winner from the pair, no duplicate pairs, and every round must match the participant's own schedule (`CheckSchedule`) |
+| Matrix `positions` | 0–10 per axis, finite numbers, snapped to the slide's steps |
+| `confidence` | 1–4, only on slides that ask for it |
+
+Presenter-side, the `phase` control needs present rights (or a phone remote token) like `reveal`; note moderation is the audited `entry_status`. Images on positioning, best–worst and pairwise items and on matching pairs must carry alt text, which the server checks.
 
 ## Abuse cases
 
@@ -368,6 +382,13 @@ Schedules add an actor that changes live sessions without a request (the schedul
 | AB85 | A scheduled start interrupts a presenter who is presenting the same presentation by hand | Documented behaviour: the scheduled start ends the running session and opens a new one (the earlier answers stay in their session). The presenter can pause the schedule or skip that start; starts list in the editor and dashboard. **Residual risk:** a forgotten schedule can surprise a presenter |
 | AB86 | Participants answer before the start to get a head start, or after the window closes | Before the start the presentation is not running and answers are refused as for any stopped session; at the end the session is stopped and its run ended, so late answers are refused. The countdown is informational only |
 | AB87 | A schedule keeps opening a presentation whose owner left, or that was moved to the trash | Trashed, archived and deleted presentations do not open (starts are recorded as missed); deleting a presentation deletes its schedule, starts and recipients |
+| AB60 | A participant reads the network traffic of a prediction slide to "predict" the right answer | The actual option, value, tolerance and explanation are stripped from every view until the presenter reveals; predictions sent after the reveal are refused (`409 locked`), so knowing the answer afterwards does not help |
+| AB61 | A participant floods a SWOT board or retro with insults or spam notes | Notes per person are capped, filtered for profanity, can be pre-moderated (*Approve open answers*) and hidden one by one from the console; hiding is audited (`live.entry_status`) |
+| AB62 | A script submits best–worst picks or pairwise winners for items it was never shown, to push one item to the top | Every answer must match the participant's own deterministic schedule and is refused otherwise; one answer per participant. **Residual risk:** as in AB3, many identities can still skew the result; treat it as indicative |
+| AB63 | A participant changes their own before/after answer to fake a change, or sends a forged `before` value | The server assigns the phase; client `before`/`after` fields are refused. A person may change their answer within the open phase, which is intended; the presenter controls when *after* opens |
+| AB64 | A manager uses before/after shifts in a small team to see who changed their mind | Per-person figures (changed, up/same/down, mean shift) and before → after cells are suppressed below `max(privacy.breakdown_min_group_size, settings.breakdown_min_group, 2)`; only the two separate distributions remain. **Residual risk:** as for breakdowns, someone watching a live result change as one late person answers can learn about that person; share results after the session for sensitive topics |
+| AB65 | Someone uploads a picture for a positioning, best–worst, pairwise or matching item without a description | The server refuses image items without alt text, so screen-reader users are never left with an unnamed button |
+| AB66 | A phone remote holder switches a before/after slide back and forth to confuse a session | `phase` is a presenter action the remote may use, like `reveal`; it is audited with the remote's other actions (`live.phase`, `via: remote`) and links can be revoked at once |
 
 ## Review cadence
 

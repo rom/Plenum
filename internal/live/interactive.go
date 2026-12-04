@@ -53,6 +53,14 @@ type MatrixResult struct {
 	X     float64 `json:"x"`
 	Y     float64 `json:"y"`
 	Count int     `json:"count"`
+	// Image and Alt are the item's image (two-axis positioning).
+	Image string `json:"image,omitempty"`
+	Alt   string `json:"alt,omitempty"`
+	// The interquartile range of the placements on each axis.
+	XQ1 float64 `json:"x_q1"`
+	XQ3 float64 `json:"x_q3"`
+	YQ1 float64 `json:"y_q1"`
+	YQ3 float64 `json:"y_q3"`
 }
 
 // NumberStats are the minimum, maximum and average of numeric answers.
@@ -415,4 +423,14 @@ func (s *Session) revealedFor(sl *model.Slide) bool {
 		return cur != nil && cur.ID == sl.ID
 	}
 	return false
+}
+
+// revealedState reports whether the slide's hidden answer is shown: the
+// reveal of the current quiz, number or slider, or a prediction slide in
+// its reflection phase. Caller holds s.mu.
+func (s *Session) revealedState(sl *model.Slide) bool {
+	if sl.Type == model.Prediction {
+		return s.phase(sl) == model.PhaseReflect
+	}
+	return s.revealedFor(sl)
 }

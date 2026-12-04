@@ -37,15 +37,24 @@ export interface RemoteControls {
   lock: boolean;
   reveal: boolean;
   timer: boolean;
+  /** Phase to switch to on prediction and before/after slides ('' for none). */
+  phase: '' | 'predict' | 'before' | 'after';
 }
 
 /** Which slide controls the remote shows for the current slide. */
-export function remoteControls(slide: Slide | undefined, state: LiveState | undefined): RemoteControls {
-  const none = { results: false, lock: false, reveal: false, timer: false };
+export function remoteControls(slide: Slide | undefined, state: LiveState | undefined, phase = ''): RemoteControls {
+  const none: RemoteControls = { results: false, lock: false, reveal: false, timer: false, phase: '' };
   if (!slide || !state || !isInteractive(slide.type)) return none;
   const quiz = slide.type === 'quiz';
   const numberReveal = slide.type === 'number' && slide.correct_value != null;
-  return { results: true, lock: !quiz, reveal: (quiz || numberReveal) && !state.revealed, timer: quiz };
+  const out: RemoteControls = { results: true, lock: !quiz, reveal: (quiz || numberReveal) && !state.revealed, timer: quiz, phase: '' };
+  // Prediction: reveal opens reflections; before/after: switch phases.
+  if (slide.type === 'prediction') {
+    if (phase === 'reflect') out.phase = 'predict';
+    else out.reveal = true;
+  }
+  if (slide.type === 'before_after') out.phase = phase === 'after' ? 'before' : 'after';
+  return out;
 }
 
 /** Questions to moderate on the phone: pending first, then the rest; hidden last. */

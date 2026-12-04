@@ -109,7 +109,7 @@ func (s *Session) RespondKeyed(pid, key, slideID string, raw model.Answer) (rc *
 // still wait for a commit. Caller holds s.mu.
 func (s *Session) replayEntries(pid, key, slideID string) (*Receipt, *Commit, error) {
 	sl, _ := s.pres.SlideByID(slideID)
-	if sl == nil || (sl.Type != model.WordCloud && sl.Type != model.OpenText) {
+	if sl == nil || (sl.Type != model.WordCloud && sl.Type != model.OpenText && sl.Type != model.QuadrantNotes && sl.Type != model.Prediction) {
 		return nil, nil, nil
 	}
 	d, ok := s.slides[sl.ID]

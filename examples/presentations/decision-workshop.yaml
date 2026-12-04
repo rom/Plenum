@@ -1,0 +1,68 @@
+# Decision workshop: a SWOT board, a prediction with a reveal and
+# reflections, a before/after confidence check, best–worst and pairwise
+# prioritisation, and two-axis positioning on effort and impact.
+title: Decision workshop
+settings:
+  theme: sky
+  layout: classic
+  frame: rounded
+  results_on_phones: true
+  language: en
+slides:
+  - type: quadrant_notes
+    title: Where do we stand?
+    preset: swot
+  - type: prediction
+    title: What share of our customers use the mobile app every week?
+    options:
+      - id: p1
+        label: Under 20 %
+      - id: p2
+        label: 20–40 %
+      - id: p3
+        label: 40–60 %
+      - id: p4
+        label: Over 60 %
+    correct: [p3]
+    explanation: 47 % of active customers opened the app at least once a week last quarter.
+  - type: before_after
+    title: How confident are you that we can ship the new plan this year?
+    format: confidence
+  - type: best_worst
+    title: Which goals matter most and least?
+    options:
+      - label: Faster onboarding
+      - label: Lower support costs
+      - label: A better mobile app
+      - label: New markets
+      - label: Fewer outages
+      - label: Partner integrations
+    set_size: 3
+    rounds: 4
+  - type: pairwise
+    title: Which would you do first?
+    options:
+      - label: Redesign checkout
+      - label: Offline mode
+      - label: Single sign-on
+      - label: Dark mode
+    rounds: 5
+  - type: matrix
+    title: Place the initiatives
+    preset: effort_impact
+    steps: 5
+    options:
+      - label: Redesign checkout
+      - label: Offline mode
+      - label: Single sign-on
+      - label: Dark mode
+    quadrants: [Quick wins, Major projects, Fill-ins, Thankless tasks]
+  - type: quiz
+    title: Which plan did the board approve?
+    options:
+      - id: g
+        label: Growth first
+      - id: s
+        label: Stability first
+    correct: [s]
+    confidence: true

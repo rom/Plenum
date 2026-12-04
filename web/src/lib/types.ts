@@ -17,6 +17,11 @@ export type SlideType =
   | 'nps'
   | 'fill_blanks'
   | 'categorize'
+  | 'quadrant_notes'
+  | 'prediction'
+  | 'before_after'
+  | 'best_worst'
+  | 'pairwise'
   | 'quiz'
   | 'leaderboard'
   | 'qa'
@@ -30,7 +35,15 @@ export interface Option {
   alt?: string;
   /** Matching quiz: the right-hand text; categorisation quiz: the correct category id. */
   match?: string;
+  /** Matching quiz: an image for the right-hand side (with its description). */
+  match_image?: string;
+  match_alt?: string;
 }
+
+/** Format of a prediction or before/after slide. */
+export type ExerciseFormat = 'choice' | 'number' | 'scale' | 'confidence';
+/** Live phase of a prediction ("predict" → "reflect") or before/after ("before" → "after") slide. */
+export type Phase = 'predict' | 'reflect' | 'before' | 'after';
 
 /** Quiz variants (internal/model/quizkinds.go); "" is the classic choice quiz. */
 export type QuizKind = '' | 'true_false' | 'type_answer' | 'order' | 'number' | 'match' | 'categorize' | 'graded';
@@ -152,6 +165,23 @@ export interface Slide {
   cloud_layout?: CloudLayout;
   /** Content catalogue provenance. */
   source?: SlideSource;
+  /** Two-axis positioning preset or quadrant brainstorm preset. */
+  preset?: string;
+  x_min_label?: string;
+  x_max_label?: string;
+  y_min_label?: string;
+  y_max_label?: string;
+  /** Positioning: 0 = continuous, 2–11 = discrete steps per axis. */
+  steps?: number;
+  format?: ExerciseFormat;
+  /** Best–worst: items shown per round. */
+  set_size?: number;
+  /** Best–worst and pairwise: rounds per participant. */
+  rounds?: number;
+  /** Quiz and choice slides: ask how confident the participant is (1–4). */
+  confidence?: boolean;
+  /** Live phase (participant frames). */
+  phase?: Phase;
 }
 
 /** Target that ends a self-paced survey (internal/model/branching.go). */
@@ -339,6 +369,8 @@ export interface EntryView {
   body: string;
   status?: string;
   created_at: number;
+  /** Quadrant brainstorm: the area id. */
+  area?: string;
 }
 export interface StatementResult {
   id: string;
@@ -382,9 +414,103 @@ export interface NumberResult {
 export interface MatrixResult {
   id: string;
   label: string;
+  image?: string;
+  alt?: string;
   x: number;
   y: number;
   count: number;
+  /** Middle half (interquartile range) on each axis. */
+  x_q1?: number;
+  x_q3?: number;
+  y_q1?: number;
+  y_q3?: number;
+}
+export interface PlaneDot {
+  item: string;
+  x: number;
+  y: number;
+}
+export interface PlaneResult {
+  dots: PlaneDot[];
+  more?: number;
+  /** Placements per quadrant: top left, top right, bottom left, bottom right. */
+  quadrants: number[];
+}
+export interface AreaCount {
+  id: string;
+  label: string;
+  count: number;
+}
+export interface PredictionResult {
+  format: 'choice' | 'number';
+  phase: Phase;
+  count: number;
+  options?: OptionResult[];
+  number?: NumberResult;
+  right?: number;
+  reflections: number;
+}
+export interface PhaseDist {
+  count: number;
+  counts: number[];
+  mean?: number;
+  correct?: number;
+}
+export interface ShiftResult {
+  format: ExerciseFormat;
+  phase: Phase;
+  before: PhaseDist;
+  after: PhaseDist;
+  paired: number;
+  min_group: number;
+  suppressed?: boolean;
+  changed?: number;
+  up?: number;
+  same?: number;
+  down?: number;
+  mean_shift?: number;
+  /** before → after counts; -1 = hidden (small group). */
+  transitions?: number[][];
+}
+export interface BWResult {
+  id: string;
+  label: string;
+  image?: string;
+  alt?: string;
+  shown: number;
+  best: number;
+  worst: number;
+  /** (best − worst) / shown, −1..1. */
+  score: number;
+}
+export interface PairResult {
+  id: string;
+  label: string;
+  image?: string;
+  alt?: string;
+  wins: number;
+  comparisons: number;
+  win_rate: number;
+  /** Bradley–Terry strength as % of all items' strength. */
+  strength: number;
+}
+export interface OptionConfidence {
+  id: string;
+  count: number;
+  mean: number;
+}
+export interface ConfidenceGrid {
+  confident_right: number;
+  confident_wrong: number;
+  unsure_right: number;
+  unsure_wrong: number;
+}
+export interface ConfidenceResult {
+  rated: number;
+  /** Answers per level 1–4. */
+  levels: number[];
+  options?: OptionConfidence[];
+  grid?: ConfidenceGrid;
 }
 export interface FieldResult {
   id: string;
@@ -484,6 +610,13 @@ export interface Results {
   blanks?: BlankResult[];
   sorted?: SortResult[];
   quiz?: QuizResult;
+  plane?: PlaneResult;
+  areas?: AreaCount[];
+  prediction?: PredictionResult;
+  shift?: ShiftResult;
+  best_worst?: BWResult[];
+  pairwise?: PairResult[];
+  confidence?: ConfidenceResult;
 }
 
 export type FollowStatus = 'open' | 'in_progress' | 'answered' | 'wont_answer';
@@ -627,6 +760,8 @@ export interface PresenterFrame {
   video?: VideoView;
   /** A snapshot the presenter chose to show over the current slide on the big screen. */
   overlay?: { kind: 'breakdown'; slide: number; data: unknown };
+  /** Live phase of the current prediction or before/after slide. */
+  phase?: Phase;
   /** How people join (QR-only presentations, the QR join link). */
   join?: JoinView;
   /** Set in a rehearsal or demo run (simulated audience, nothing kept). */
@@ -667,6 +802,31 @@ export interface Answer {
   buckets?: Record<string, string>;
   /** Set by the server on graded answers. */
   grade?: Grade;
+  /** Quadrant brainstorm: the area id of a note (with text). */
+  area?: string;
+  /** Quiz and choice slides with confidence: 1 (guessing) – 4 (certain). */
+  confidence?: number;
+  /** Best–worst: one pick per round of the participant's schedule. */
+  picks?: BestWorstPick[];
+  /** Pairwise: one pick per round of the participant's schedule. */
+  pairs?: PairPick[];
+  /** Before/after: kept by the server from the "number" or "choices" sent in each phase. */
+  before?: BeforeAfterValue;
+  after?: BeforeAfterValue;
+}
+
+export interface BestWorstPick {
+  best: string;
+  worst: string;
+}
+export interface PairPick {
+  a: string;
+  b: string;
+  winner: string;
+}
+export interface BeforeAfterValue {
+  number?: number;
+  choice?: string;
 }
 
 export interface MyAnswers {

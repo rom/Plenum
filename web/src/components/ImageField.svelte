@@ -1,0 +1,56 @@
+<script lang="ts">
+  import { api } from '../lib/api';
+  import { toast } from '../state/app.svelte';
+  import { t } from '../state/i18n.svelte';
+  import Icon from './Icon.svelte';
+
+  // An optional picture with its required text alternative: used for the
+  // right-hand side of matching pairs and for the items of positioning,
+  // best–worst and pairwise slides.
+  let {
+    image,
+    alt,
+    name,
+    id,
+    onchange,
+  }: { image?: string; alt?: string; name: string; id: string; onchange: (image: string | undefined, alt: string | undefined) => void } = $props();
+
+  let busy = $state(false);
+
+  async function upload(e: Event) {
+    const input = e.currentTarget as HTMLInputElement;
+    const f = input.files?.[0];
+    if (!f) return;
+    busy = true;
+    try {
+      const r = await api.request<{ url: string }>('/api/v1/media', { method: 'POST', raw: f, contentType: f.type || 'application/octet-stream' });
+      onchange(r.url, alt);
+    } catch {
+      toast(t('editor.uploadError'), 'error');
+    } finally {
+      busy = false;
+      input.value = '';
+    }
+  }
+</script>
+
+<div class="imgfield">
+  {#if image}<img src={image} alt="" />{/if}
+  <label class="btn sm upload">
+    <Icon name="upload" size={16} />{busy ? t('editor.uploading') : image ? t('editor.replaceImage') : t('editor.addImage')}
+    <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" class="sr-only" aria-label="{t('editor.addImage')}: {name}" onchange={upload} />
+  </label>
+  {#if image}
+    <label class="sr-only" for="alt-{id}">{t('editor.altFor', { item: name })}</label>
+    <input id="alt-{id}" class="alt" value={alt ?? ''} maxlength="300" placeholder={t('editor.altPlaceholder')} oninput={(e) => onchange(image, (e.currentTarget as HTMLInputElement).value)} />
+    <button class="btn sm ghost icon" type="button" aria-label="{t('editor.removeImage')}: {name}" onclick={() => onchange(undefined, undefined)}><Icon name="trash" size={16} /></button>
+  {/if}
+</div>
+
+<style>
+  .imgfield { display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap; }
+  img { width: 40px; height: 40px; object-fit: cover; border-radius: var(--radius-sm); border: 1px solid var(--border); }
+  .upload { cursor: pointer; position: relative; }
+  .upload:focus-within { box-shadow: var(--focus); }
+  .alt { flex: 1; min-width: 8rem; }
+</style>

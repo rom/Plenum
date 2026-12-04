@@ -269,4 +269,6 @@ var migrations = [][]string{
 	joinCodesMigration,
 	// Scheduled and recurring sessions (migration 17, see schedules.go).
 	schedulesMigration,
+	// Areas of quadrant brainstorming notes (migration 18, see results.go).
+	entryTagMigration,
 }

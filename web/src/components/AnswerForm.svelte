@@ -15,7 +15,13 @@
   import FillBlanksInput from './FillBlanksInput.svelte';
   import CategorizeInput from './CategorizeInput.svelte';
   import OrderInput from './OrderInput.svelte';
+  import QuadrantNotesInput from './QuadrantNotesInput.svelte';
+  import PredictionInput from './PredictionInput.svelte';
+  import BeforeAfterInput from './BeforeAfterInput.svelte';
+  import BestWorstInput from './BestWorstInput.svelte';
+  import PairwiseInput from './PairwiseInput.svelte';
   import { optionsFor } from '../lib/slides';
+  import { CONFIDENCE_LEVELS, confidenceAllowed } from '../lib/exercises';
 
   let {
     slide,
@@ -37,6 +43,12 @@
     participant?: string;
     onsubmit: (a: Answer) => void;
   } = $props();
+
+  // The optional confidence rating travels with the answer.
+  const askConfidence = $derived(!!slide.confidence && confidenceAllowed(slide));
+  // svelte-ignore state_referenced_locally
+  let confidence = $state(previous?.confidence ?? 0);
+  const submit = (a: Answer) => onsubmit(askConfidence && confidence ? { ...a, confidence } : a);
 
   const kind = $derived(slide.type === 'quiz' ? (slide.quiz_kind ?? '') : '');
   const choiceLike = $derived(slide.type === 'multiple_choice' || slide.type === 'yes_no' || (slide.type === 'quiz' && (kind === '' || kind === 'true_false')));
@@ -72,7 +84,7 @@
   function pick(id: string) {
     if (disabled || busy) return;
     if (!multi) {
-      onsubmit({ choices: [id] });
+      submit({ choices: [id] });
       return;
     }
     if (chosen.includes(id)) chosen = chosen.filter((c) => c !== id);
@@ -101,6 +113,21 @@
   const range = $derived(Array.from({ length: (slide.scale_max ?? 5) - (slide.scale_min ?? 1) + 1 }, (_, i) => (slide.scale_min ?? 1) + i));
 </script>
 
+{#if askConfidence}
+  <fieldset class="conf">
+    <legend>{t('confidence.question')} <small class="muted">({t('common.optional')})</small></legend>
+    <div class="levels">
+      {#each CONFIDENCE_LEVELS as c (c)}
+        <label class="lvl" class:sel={confidence === c}>
+          <input type="radio" name="conf-{slide.id}" value={c} checked={confidence === c} onchange={() => (confidence = c)} {disabled} />
+          <span>{t('confidence.level.' + c)}</span>
+        </label>
+      {/each}
+    </div>
+    <small class="muted">{t('confidence.before')}</small>
+  </fieldset>
+{/if}
+
 {#if choiceLike}
   <div class="choices" class:quiz={slide.type === 'quiz'} class:yesno={slide.type === 'yes_no'} role="group" aria-label={slide.title}>
     {#if multi}<p class="hint">{t('part.chooseUpTo', { count: slide.max_choices ?? opts.length })}</p>{/if}
@@ -122,7 +149,7 @@
       </button>
     {/each}
     {#if multi}
-      <button class="btn primary xl" type="button" disabled={chosen.length === 0 || busy || disabled} onclick={() => onsubmit({ choices: chosen })}>
+      <button class="btn primary xl" type="button" disabled={chosen.length === 0 || busy || disabled} onclick={() => submit({ choices: chosen })}>
         {busy ? t('part.sending') : t('part.submit')}
       </button>
     {/if}
@@ -146,7 +173,7 @@
 {:else if slide.type === 'quiz' && kind === 'order'}
   <OrderInput {slide} {previous} {busy} {disabled} {onsubmit} />
 {:else if slide.type === 'quiz' && kind === 'match'}
-  <CategorizeInput {slide} {previous} {busy} {disabled} {onsubmit} targets={slide.right ?? (slide.options ?? []).map((o) => ({ id: o.id, label: o.match ?? '' }))} matching />
+  <CategorizeInput {slide} {previous} {busy} {disabled} {onsubmit} targets={slide.right ?? (slide.options ?? []).map((o) => ({ id: o.id, label: o.match ?? '', image: o.match_image, alt: o.match_alt }))} matching />
 {:else if slide.type === 'categorize' || (slide.type === 'quiz' && kind === 'categorize')}
   <CategorizeInput {slide} {previous} {busy} {disabled} {onsubmit} targets={slide.categories ?? []} />
 {:else if slide.type === 'nps'}
@@ -217,7 +244,7 @@
 {:else if slide.type === 'number'}
   <NumberInput {slide} {previous} {busy} {disabled} {onsubmit} />
 {:else if slide.type === 'image_choice'}
-  <ImageChoiceInput {slide} {previous} {busy} {disabled} {participant} {onsubmit} />
+  <ImageChoiceInput {slide} {previous} {busy} {disabled} {participant} onsubmit={submit} />
 {:else if slide.type === 'slider'}
   <SliderInput {slide} {previous} {busy} {disabled} {lang} {onsubmit} />
 {:else if slide.type === 'matrix'}
@@ -226,6 +253,16 @@
   <PinInput {slide} {previous} {busy} {disabled} {onsubmit} />
 {:else if slide.type === 'form'}
   <FormInput {slide} {previous} {busy} {disabled} {onsubmit} />
+{:else if slide.type === 'quadrant_notes'}
+  <QuadrantNotesInput {slide} {remaining} {busy} {disabled} {onsubmit} />
+{:else if slide.type === 'prediction'}
+  <PredictionInput {slide} {previous} {remaining} {lang} {busy} {disabled} {onsubmit} />
+{:else if slide.type === 'before_after'}
+  <BeforeAfterInput {slide} {previous} {busy} {disabled} {onsubmit} />
+{:else if slide.type === 'best_worst'}
+  <BestWorstInput {slide} {previous} {participant} {busy} {disabled} {onsubmit} />
+{:else if slide.type === 'pairwise'}
+  <PairwiseInput {slide} {previous} {participant} {busy} {disabled} {onsubmit} />
 {/if}
 
 <style>
@@ -268,4 +305,12 @@
   .ranked .n { width: 2rem; height: 2rem; border-radius: 50%; display: grid; place-items: center; background: var(--primary); color: var(--on-primary); font-weight: 800; flex: none; }
   .pool { display: grid; gap: 0.5rem; }
   .spacer { flex: 1; }
+  .conf { border: 0; padding: 0; margin: 0 0 0.75rem; display: grid; gap: 0.35rem; }
+  .conf legend { font-weight: 700; padding: 0; margin-bottom: 0.35rem; }
+  .levels { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.35rem; }
+  .lvl { position: relative; display: grid; place-items: center; min-height: 48px; padding: 0.3rem; text-align: center; font-size: 0.85rem; font-weight: 650;
+    border-radius: var(--radius-sm); border: 2px solid var(--border); background: var(--surface); cursor: pointer; }
+  .lvl input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+  .lvl:focus-within { box-shadow: var(--focus); }
+  .lvl.sel { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
 </style>
