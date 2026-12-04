@@ -371,13 +371,13 @@ ai:
   #    residency: local      # shown to users: local, EU, US, ...
   #  - name: eu
   #    kind: openai
-  #    base_url: https://api.mistral.ai/v1
-  #    model: mistral-small-latest
-  #    api_key_file: /run/credentials/plenum.service/mistral_key
+  #    base_url: https://llm.example.eu/v1   # your provider's API root
+  #    model: your-model-name                # the provider's model name
+  #    api_key_file: /run/credentials/plenum.service/llm_key
   #    residency: EU
-  #  - name: claude
+  #  - name: hosted
   #    kind: anthropic       # base_url defaults to https://api.anthropic.com
-  #    model: claude-sonnet-5-5
+  #    model: your-model-name
   #    api_key_file: /run/credentials/plenum.service/anthropic_key
   #    residency: US
 
