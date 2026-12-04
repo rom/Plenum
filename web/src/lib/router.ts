@@ -89,3 +89,9 @@ export function isBareCode(seg: string): boolean {
 export function needsAuth(name: string): boolean {
   return ['dashboard', 'catalogue', 'edit', 'present', 'screen', 'results', 'analytics', 'admin', 'account', 'presentfrom', 'googleimport', 'moderate', 'speaker', 'rehearse', 'rehearsescreen'].includes(name);
 }
+
+/** Whether moving from one location (path and query) to another needs a new
+ *  route. A change of the fragment alone (an in-page link) does not. */
+export function pathChanged(prev: string, next: string): boolean {
+  return prev.split('#')[0] !== next.split('#')[0];
+}

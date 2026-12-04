@@ -166,6 +166,8 @@
   .tools input { flex: 1; min-width: 12rem; }
   .toc { display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; }
   .toc a { min-height: 24px; display: inline-flex; align-items: center; }
+  /* A section link must not leave the heading under the sticky top bar. */
+  .sect { scroll-margin-top: 6rem; }
   .sect h3 { margin: 0 0 0.3rem; font-size: 1.1rem; }
   .bar { position: sticky; bottom: 0.5rem; display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; z-index: 2; }
   .spacer { flex: 1; }

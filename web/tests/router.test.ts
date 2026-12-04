@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { match, needsAuth } from '../src/lib/router';
+import { match, needsAuth, pathChanged } from '../src/lib/router';
 
 describe('router', () => {
   it('matches routes with params', () => {
@@ -49,5 +49,17 @@ describe('router', () => {
     expect(needsAuth('dashboard')).toBe(true);
     expect(needsAuth('join')).toBe(false);
     expect(needsAuth('home')).toBe(false);
+  });
+});
+
+describe('pathChanged', () => {
+  it('ignores a change of the fragment alone', () => {
+    expect(pathChanged('/admin', '/admin#settings-moderation')).toBe(false);
+    expect(pathChanged('/admin#a', '/admin#b')).toBe(false);
+  });
+  it('sees a new path or query', () => {
+    expect(pathChanged('/admin', '/dashboard')).toBe(true);
+    expect(pathChanged('/admin', '/admin?tab=x')).toBe(true);
+    expect(pathChanged('/admin?tab=x#a', '/admin#a')).toBe(true);
   });
 });

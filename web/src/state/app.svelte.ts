@@ -1,5 +1,5 @@
 import { api, ApiError } from '../lib/api';
-import { match, type Match } from '../lib/router';
+import { match, pathChanged, type Match } from '../lib/router';
 import { store } from '../lib/storage';
 import type { Info, Me } from '../lib/types';
 
@@ -17,11 +17,19 @@ export function navigate(path: string, replace = false) {
   if (path === location.pathname + location.search) return;
   if (replace) history.replaceState(null, '', path);
   else history.pushState(null, '', path);
+  routedPath = location.pathname + location.search;
   app.route = match(location.pathname);
   window.scrollTo(0, 0);
 }
 
+// The path the current route was matched from. Following an in-page link
+// (#section) also fires popstate; the view must not be rebuilt then, or it
+// loses its state (for example the selected admin tab).
+let routedPath = location.pathname + location.search;
 window.addEventListener('popstate', () => {
+  const now = location.pathname + location.search;
+  if (!pathChanged(routedPath, now)) return;
+  routedPath = now;
   app.route = match(location.pathname);
 });
 
