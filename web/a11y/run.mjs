@@ -525,7 +525,7 @@ async function main() {
 
       // The picture library: icons with a selected item (size, colour,
       // contrast and alt text), then the clipart tab.
-      await page.getByRole('button', { name: 'From library: Image' }).first().click();
+      await page.getByRole('button', { name: /^From library\s*:\s*Image$/ }).first().click();
       await page.waitForSelector('dialog[open] [role=listbox] [role=option]');
       await check(page, 'editor: picture library (icons)');
       await page.locator('dialog[open] [role=option]').first().click();
