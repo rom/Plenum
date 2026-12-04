@@ -151,7 +151,7 @@ func TestShared_TwoNodesShareBudget(t *testing.T) {
 		t.Fatal("NOSCRIPT recovery")
 	}
 	st := a.shared.Stats()
-	if st.Errors != 0 || st.Fallbacks != 0 || !st.Up || st.Requests == 0 {
+	if st.Errors != 0 || st.Fallbacks != 0 || !st.Up || st.Requests == 0 || !st.LastErrorAt.IsZero() {
 		t.Fatalf("%+v", st)
 	}
 }
@@ -195,7 +195,7 @@ func TestShared_FallbackAndRecovery(t *testing.T) {
 		t.Fatal("local fallback")
 	}
 	st := s.Stats()
-	if st.Up || st.Errors != 1 || st.Fallbacks != 4 || !strings.Contains(st.LastError, "boom") {
+	if st.Up || st.Errors != 1 || st.Fallbacks != 4 || !strings.Contains(st.LastError, "boom") || !st.LastErrorAt.Equal(now) {
 		t.Fatalf("stats %+v", st)
 	}
 	if srv.Count("EVALSHA")+srv.Count("EVAL") != 2 {

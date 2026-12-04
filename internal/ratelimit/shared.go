@@ -116,6 +116,7 @@ type Shared struct {
 	lastLog   atomic.Int64 // unix nanoseconds of the last failure log
 	down      atomic.Bool
 	lastErr   atomic.Value // string
+	lastErrAt atomic.Int64 // unix nanoseconds of the last error
 
 	requests, errs, fallbacks atomic.Uint64
 }
@@ -203,6 +204,7 @@ func (s *Shared) fail(err error) {
 	s.errs.Add(1)
 	s.fallbacks.Add(1)
 	s.lastErr.Store(err.Error())
+	s.lastErrAt.Store(now.UnixNano())
 	s.down.Store(true)
 	s.downUntil.Store(now.Add(s.retry).UnixNano())
 	last := s.lastLog.Load()
@@ -221,7 +223,7 @@ func (s *Shared) exhausted(name, key string, rate float64) (bool, error) {
 	return v == 1, err
 }
 
-// SharedStats are counters for metrics.
+// SharedStats are counters for metrics and the admin overview.
 type SharedStats struct {
 	// Requests counts limiter decisions (Allow, AllowN, Exhausted).
 	Requests uint64
@@ -233,12 +235,18 @@ type SharedStats struct {
 	Up bool
 	// LastError is the most recent Redis error ("" if none).
 	LastError string
+	// LastErrorAt is when LastError happened (zero if none).
+	LastErrorAt time.Time
 }
 
 // Stats returns the counters.
 func (s *Shared) Stats() SharedStats {
 	e, _ := s.lastErr.Load().(string)
-	return SharedStats{Requests: s.requests.Load(), Errors: s.errs.Load(), Fallbacks: s.fallbacks.Load(), Up: !s.down.Load(), LastError: e}
+	st := SharedStats{Requests: s.requests.Load(), Errors: s.errs.Load(), Fallbacks: s.fallbacks.Load(), Up: !s.down.Load(), LastError: e}
+	if at := s.lastErrAt.Load(); at != 0 {
+		st.LastErrorAt = time.Unix(0, at)
+	}
+	return st
 }
 
 // Ping checks that Redis answers (used at startup for a log line).

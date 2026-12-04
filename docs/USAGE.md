@@ -1785,7 +1785,7 @@ Configured under `compliance` ([CONFIG.md](CONFIG.md#compliance)); see [SECURITY
 
 ### Monitoring
 
-* **System overview:** **Admin → Overview** shows version, uptime, database, live sessions and participants, the write queue, memory, the sandbox status (Landlock and seccomp), and the SAML and SCIM status.
+* **System overview:** **Admin → Overview** shows version, uptime, database, live sessions and participants, the write queue, memory, the sandbox status (Landlock and seccomp), and the SAML and SCIM status. The **Rate limits** tile says whether limits are off, *per-node only*, *shared through Redis*, or on *per-node fallback* because Redis is unreachable, with the number of checks, Redis errors and per-node decisions on this node and the last Redis error with its time.
 * **Health and metrics endpoints:** `/healthz` (liveness), `/readyz` (database), `/metrics` (Prometheus).
 
 ---

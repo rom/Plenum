@@ -1386,7 +1386,7 @@ Videos and audio files are served from a shared in-memory cache bounded by `medi
 | `POST /api/v1/admin/users/{id}/reset-mfa` | `users.manage` | Clears the TOTP secret and revokes sessions |
 | `PUT /api/v1/admin/users/{id}/unit` | `users.manage` or unit admin | `{unit_id}` (empty: none) → `200 User` |
 | `GET /api/v1/admin/audit?actor=&action=&target=&before=&limit=` | `audit.read` | Newest first. `limit` defaults to 200 (max 1000). Paginate with `before=<ts>`. |
-| `GET /api/v1/admin/overview` | `system.overview` | Version, Go version, uptime, goroutines, memory, streams, DB driver/schema/pool, table counts, operator sessions, live engine stats, loaded sessions, hardening report, selected configuration, and `sso`: SAML status (`entity_id`, `acs_url`, `metadata_url`, `idp_entity_id`, `metadata_refreshed`, `last_error`) and SCIM status (`base_url`, token names, `delete_mode`) |
+| `GET /api/v1/admin/overview` | `system.overview` | Version, Go version, uptime, goroutines, memory, streams, DB driver/schema/pool, table counts, operator sessions, live engine stats, loaded sessions, hardening report, selected configuration, `rate_limits` (shared rate-limit status, see below), and `sso`: SAML status (`entity_id`, `acs_url`, `metadata_url`, `idp_entity_id`, `metadata_refreshed`, `last_error`) and SCIM status (`base_url`, token names, `delete_mode`) |
 
 Audit event:
 
@@ -1399,6 +1399,25 @@ Audit event:
 The audit actions are listed in [SECURITY.md](SECURITY.md#audit-trail).
 
 The overview's `ai` object lists `enabled`, `rate_limit_per_hour`, `max_input_chars` and `providers` (`name`, `kind`, `model`, `residency`, `host`; never keys).
+
+The overview's `rate_limits` object says how this node enforces rate limits. `mode` is `off` (`rate_limit.enabled` is false), `per_node` (each node keeps its own buckets; no shared limiter is configured) or `shared` (buckets in Redis, `rate_limit.shared`). Only in `shared` mode it also has:
+
+| Field | Meaning |
+|---|---|
+| `reachable` | Redis answered a `PING` made for this request (1 s timeout) |
+| `fallback` | the node currently decides with its own buckets because a Redis call failed; true until the next successful call |
+| `requests` | limit checks since start |
+| `errors` | failed Redis calls since start |
+| `fallbacks` | checks decided with the node's own buckets since start |
+| `last_error` | the most recent Redis error; credentials in URLs are replaced by `[redacted]` |
+| `last_error_at` | when it happened (RFC 3339, UTC) |
+
+Counters that are zero and an absent error are left out. The values are per node, like the `plenum_ratelimit_shared_*` metrics.
+
+```json
+"rate_limits": { "mode": "shared", "reachable": false, "fallback": true, "requests": 18234, "errors": 41, "fallbacks": 903,
+  "last_error": "redis: dial: dial tcp 10.0.4.12:6379: connect: connection refused", "last_error_at": "2026-12-04T10:15:02.418Z" }
+```
 
 ### Server settings
 
