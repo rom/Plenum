@@ -17,12 +17,14 @@ export const contentPresets = [60, 300, 600, 900];
 /**
  * Whole seconds left on a timer. While running, the server deadline is
  * shifted by the offset between the server clock (serverTime, when the frame
- * was made) and the client clock (clientAt, when it arrived).
+ * was made) and the client clock (clientAt, when it arrived). A clock
+ * reading taken before the frame arrived counts as the arrival time, so the
+ * first render never shows more time than the server sent.
  */
 export function timerSecondsLeft(t: TimerView, serverTime: number, clientAt: number, now: number): number {
   if (t.expired) return 0;
   if (!t.running || !t.deadline) return Math.max(0, Math.ceil(t.remaining / 1000));
-  const ms = t.deadline - (now + (serverTime - clientAt));
+  const ms = t.deadline - (Math.max(now, clientAt) + (serverTime - clientAt));
   return Math.max(0, Math.ceil(ms / 1000));
 }
 

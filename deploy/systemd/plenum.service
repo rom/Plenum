@@ -13,8 +13,11 @@ Wants=network-online.target
 Type=notify
 NotifyAccess=main
 ExecStart=/usr/local/bin/plenum serve -config /etc/plenum/plenum.yaml
-# No ExecReload: Plenum has no reload semantics; use `systemctl restart`
-# (live sessions resume from the database within seconds).
+# Reload only re-reads the built-in TLS certificate (server.tls); Plenum
+# also notices renewed files by itself within 30 s. For other configuration
+# changes use `systemctl restart` (live sessions resume from the database
+# within seconds). Without built-in TLS a reload does nothing.
+ExecReload=/bin/kill -HUP $MAINPID
 Restart=on-failure
 RestartSec=2s
 TimeoutStopSec=30s
@@ -58,8 +61,11 @@ DevicePolicy=closed
 ProtectProc=invisible
 ProcSubset=pid
 ReadWritePaths=/var/lib/plenum
-# TLS certificates (if built-in TLS is used) are read before sandboxing:
-#ReadOnlyPaths=/etc/letsencrypt/live/plenum.example.org
+# Built-in TLS: certificates are re-read while running when a renewal
+# replaces them. ProtectSystem=strict leaves /etc readable, so nothing needs
+# adding here; the plenum user must be able to read the key (certbot writes
+# it for root only: grant the group read access or copy it in a deploy hook).
+# certbot deploy hook: systemctl reload plenum
 
 # ---- Kernel ---------------------------------------------------------------
 ProtectKernelTunables=yes

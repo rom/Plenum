@@ -64,7 +64,7 @@ func TestClient_NegativeDisabled(t *testing.T) {
 func TestClient_LogicNewFromConfig(t *testing.T) {
 	cfg := testConfig("local", "eu")
 	cfg.Providers[1] = config.AIProvider{Name: "eu", Kind: config.AIOpenAI, BaseURL: "https://api.example.eu/v1", Model: "x", Residency: "EU", Timeout: 3 * time.Second}
-	cfg.Providers = append(cfg.Providers, config.AIProvider{Name: "us", Kind: config.AIAnthropic, BaseURL: config.DefaultAnthropicURL, Model: "claude-sonnet-5-5", Residency: "EU", APIKey: "k"})
+	cfg.Providers = append(cfg.Providers, config.AIProvider{Name: "us", Kind: config.AIAnthropic, BaseURL: config.DefaultAnthropicURL, Model: "example-model", Residency: "EU", APIKey: "k"})
 	c := New(cfg, &http.Client{})
 	ps := c.Providers()
 	if len(ps) != 3 || ps[1].Host != "api.example.eu" || ps[2].Kind != "anthropic" || ps[0].Model != "m-local" {

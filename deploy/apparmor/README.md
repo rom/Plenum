@@ -23,5 +23,10 @@ Troubleshooting: switch to complain mode with `sudo aa-complain plenum`,
 reproduce, then inspect `journalctl -k | grep apparmor` (or `aa-logprof`) and
 add the minimal rule. Return to enforce mode with `sudo aa-enforce plenum`.
 
-Built-in TLS: add a read rule for your certificate directory, e.g.
-`/etc/letsencrypt/{live,archive}/plenum.example.org/* r,`.
+Built-in TLS: add read rules for your certificate directories, e.g.
+`/etc/letsencrypt/{live,archive}/plenum.example.org/ r,` and
+`/etc/letsencrypt/{live,archive}/plenum.example.org/* r,` (uncomment them
+in the profile). Plenum re-reads the files while running when a renewal
+replaces them, so the rules must cover the files the next renewal creates
+(certbot adds `fullchainN.pem` and `privkeyN.pem` in `archive/` and points
+the `live/` links at them), not only today's.

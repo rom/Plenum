@@ -38,7 +38,7 @@ type AIProvider struct {
 	// "anthropic" (the Anthropic Messages API).
 	Kind string `yaml:"kind"`
 	// BaseURL is the API root, e.g. http://localhost:11434 (Ollama),
-	// https://api.mistral.ai/v1 (OpenAI-compatible) or
+	// https://llm.example.eu/v1 (OpenAI-compatible) or
 	// https://api.anthropic.com (Anthropic, the default for that kind).
 	BaseURL string `yaml:"base_url"`
 	// Model is the provider's model name. There is no built-in default.

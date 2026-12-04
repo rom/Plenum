@@ -80,6 +80,8 @@ describe('format', () => {
     expect(remainingSeconds(20_000, 10_000, 8_000, 8_000)).toBe(10);
     expect(remainingSeconds(20_000, 10_000, 8_000, 19_000)).toBe(0);
     expect(remainingSeconds(20_000, 10_000, 10_000, 10_500)).toBe(10);
+    // a clock reading from just before the frame arrived adds no time
+    expect(remainingSeconds(20_000, 10_000, 10_000, 9_999)).toBe(10);
   });
   it('truncates by code points (encoding)', () => {
     expect(truncate('hello', 10)).toBe('hello');

@@ -445,9 +445,21 @@ type LTIGrade struct {
 	GradingProgress  string  `json:"grading_progress,omitempty"`
 	Attempts         int     `json:"attempts"`
 	LastError        string  `json:"last_error,omitempty"`
-	SentAt           int64   `json:"sent_at,omitempty"`
-	QueuedAt         int64   `json:"queued_at,omitempty"`
+	// Reason classifies the last failure for the grades view: see the
+	// LTIReason constants.
+	Reason   string `json:"reason,omitempty"`
+	SentAt   int64  `json:"sent_at,omitempty"`
+	QueuedAt int64  `json:"queued_at,omitempty"`
 }
+
+// Why a grade is not in the LMS (LTIGrade.Reason).
+const (
+	LTIReasonUnavailable = "unavailable" // network error, 5xx, 429 or 401 (retried)
+	LTIReasonRejected    = "rejected"    // the platform refused it (4xx)
+	LTIReasonNewer       = "newer"       // 409: the platform holds a newer score
+	LTIReasonLink        = "link"        // registration disabled, link gone or no grade access
+	LTIReasonInterrupted = "interrupted" // attempts cut short (restarts) until the limit
+)
 
 // LTILearner is a learner who launched a link.
 type LTILearner struct {
@@ -463,6 +475,8 @@ type LTILearner struct {
 	Grade          LTIGrade `json:"grade"`
 	CreatedAt      int64    `json:"created_at"`
 	LastLaunch     int64    `json:"last_launch"`
+
+	gradeRaw string // the grade column as read, for compare-and-swap updates
 }
 
 const learnerCols = `link_id,participant_id,presentation_id,platform_id,user_sub,name,email,status,next_at,grade,created_at,last_launch`
@@ -474,6 +488,7 @@ func scanLearner(sc interface{ Scan(...any) error }) (*LTILearner, error) {
 		&l.Status, &l.NextAt, &grade, &l.CreatedAt, &l.LastLaunch); err != nil {
 		return nil, notFound(err)
 	}
+	l.gradeRaw = grade
 	if grade != "" {
 		if err := json.Unmarshal([]byte(grade), &l.Grade); err != nil {
 			return nil, err
@@ -540,17 +555,66 @@ func (s *Store) SetLTIGrade(ctx context.Context, linkID, participantID, status s
 		status, nextAt, mustJSON(g), linkID, participantID))
 }
 
-// ClaimLTIGrade moves a due pending grade's next_at to until, so other
-// nodes skip it while this one sends it. It reports whether this caller
-// won the claim.
-func (s *Store) ClaimLTIGrade(ctx context.Context, linkID, participantID string, seenNext, until int64) (bool, error) {
-	res, err := s.exec(ctx, `UPDATE lti_learners SET next_at=? WHERE link_id=? AND participant_id=? AND status=? AND next_at=?`,
-		until, linkID, participantID, LTIGradePending, seenNext)
+// ClaimLTIGrade claims a due pending grade for sending. It is a
+// compare-and-swap on the row as DueLTIGrades read it (status, next_at and
+// grade), so of several nodes only one wins. It moves next_at to until,
+// when the claim expires and the grade is due again (the sender crashed),
+// and stores claimed: the grade with this attempt counted, so attempts cut
+// short by crashes still count towards the limit. It reports whether this
+// caller won the claim.
+func (s *Store) ClaimLTIGrade(ctx context.Context, le *LTILearner, until int64, claimed LTIGrade) (bool, error) {
+	res, err := s.exec(ctx, `UPDATE lti_learners SET next_at=?, grade=? WHERE link_id=? AND participant_id=? AND status=? AND next_at=? AND grade=?`,
+		until, mustJSON(claimed), le.LinkID, le.ParticipantID, LTIGradePending, le.NextAt, le.gradeRaw)
 	if err != nil {
 		return false, err
 	}
 	n, err := res.RowsAffected()
 	return n == 1, err
+}
+
+// FinishLTIGrade records the outcome of a claimed attempt (status, next_at
+// and grade) if the claim still holds: the row is as ClaimLTIGrade left
+// it. It reports false, changing nothing, when the grade was queued again
+// meanwhile (a newer grade that must still be sent) or the claim expired
+// and another node took it over.
+func (s *Store) FinishLTIGrade(ctx context.Context, linkID, participantID string, until int64, claimed LTIGrade, status string, nextAt int64, g LTIGrade) (bool, error) {
+	res, err := s.exec(ctx, `UPDATE lti_learners SET status=?, next_at=?, grade=? WHERE link_id=? AND participant_id=? AND status=? AND next_at=? AND grade=?`,
+		status, nextAt, mustJSON(g), linkID, participantID, LTIGradePending, until, mustJSON(claimed))
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n == 1, err
+}
+
+// RetryLTIGrades queues the failed grades of a presentation again (of one
+// link when linkID is not ""), with their stored score and no attempts,
+// due at once (queuedAt). It returns how many it queued.
+func (s *Store) RetryLTIGrades(ctx context.Context, presentationID, linkID string, queuedAt int64) (int, error) {
+	q := `SELECT ` + learnerCols + ` FROM lti_learners WHERE presentation_id=? AND status=?`
+	args := []any{presentationID, LTIGradeFailed}
+	if linkID != "" {
+		q += ` AND link_id=?`
+		args = append(args, linkID)
+	}
+	failed, err := s.learners(ctx, q, args...)
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, le := range failed {
+		g := le.Grade
+		g.Attempts, g.LastError, g.Reason, g.QueuedAt = 0, "", "", queuedAt
+		res, err := s.exec(ctx, `UPDATE lti_learners SET status=?, next_at=?, grade=? WHERE link_id=? AND participant_id=? AND status=? AND grade=?`,
+			LTIGradePending, queuedAt, mustJSON(g), le.LinkID, le.ParticipantID, LTIGradeFailed, le.gradeRaw)
+		if err != nil {
+			return n, err
+		}
+		if k, _ := res.RowsAffected(); k == 1 {
+			n++
+		}
+	}
+	return n, nil
 }
 
 func itoa(n int) string {

@@ -69,6 +69,8 @@ Under the recommended systemd unit the service already starts without capabiliti
   * name resolution: `/etc/resolv.conf`, `/etc/hosts`, `/etc/nsswitch.conf`, `/etc/gai.conf`, `/run/systemd/resolve`
   * time zones: `/etc/localtime`, `/usr/share/zoneinfo`
   * other: `/etc/mime.types`, `/dev/urandom`, `/dev/null`, `/proc/self`
+  * the SAML files (`idp_metadata_file`, `sp_cert_file`, `sp_key_file`), re-read on `metadata_refresh`
+  * with built-in TLS, the directory of `server.tls.cert_file` and `key_file` and the directory each currently links to (certbot's `archive/`), so that renewals, which add or rename files there, can be loaded
   * anything in `hardening.read_only_paths`
 * **Read-write access:** `hardening.data_dir`, the SQLite directory, the temporary directory, and `hardening.read_write_paths`.
 * **Rule details:** paths that do not exist are skipped. Regular files get only file rights; directories get directory rights. Executing files is not granted anywhere.
@@ -365,7 +367,7 @@ The signed-in Google Slides import (`integrations.google`, off by default; see [
 
 ### Integration set-up checks and status probe
 
-`GET /api/v1/admin/integrations/checks` (system administrators) reads the configuration, the TLS certificate file and the packages built in memory; it makes no network request. The two optional tests (`POST …/checks/{check}/test`) have fixed targets (the server's own `public_url` health check and Google's token endpoint with a code that cannot work), a 5 s timeout, need CSRF and are audited. `GET /api/v1/integrations/status` is public and cookie-less (`Access-Control-Allow-Origin: *`) so the add-ins and the Google Slides add-on can show clear states; it returns only on/off flags and, for a join code, whether the presentation runs, with the same rate limits as joining (AB88, AB89).
+`GET /api/v1/admin/integrations/checks` (system administrators) reads the configuration, the TLS certificate being served (and looks at the certificate files for a renewal), and the packages built in memory; it makes no network request. The two optional tests (`POST …/checks/{check}/test`) have fixed targets (the server's own `public_url` health check and Google's token endpoint with a code that cannot work), a 5 s timeout, need CSRF and are audited. `GET /api/v1/integrations/status` is public and cookie-less (`Access-Control-Allow-Origin: *`) so the add-ins and the Google Slides add-on can show clear states; it returns only on/off flags and, for a join code, whether the presentation runs, with the same rate limits as joining (AB88, AB89).
 
 ### Learning platforms (LTI 1.3)
 
@@ -451,7 +453,7 @@ Audit events are written to `audit_log` (append-only for the application) and mi
 | Units and groups | `unit.create`, `unit.update` (before/after name and parent), `unit.delete`, `unit.admin_grant`, `unit.admin_revoke`, `user.unit` (before/after), `group.create`, `group.update`, `group.delete`, `group.member_add`, `group.member_remove` |
 | Presentations | `presentation.create`, `.update` (with `mode: patch`, the revision and the number of changed, deleted and conflicting slides for merged saves), `.delete`, `.duplicate`, `.import`, `.present_from` |
 | Integrations | `embed.create` (expiry), `embed.revoke`, `present_from.fetch` (host, outcome, reason) |
-| LMS (LTI) | `lti.platform_create` (also dynamic registration, with failures and their reason), `lti.platform_update`, `lti.platform_delete`, `lti.key_rotate`, `lti.registration_link`, `lti.launch` (teacher launches; failed launches with the reason), `lti.account_create`, `lti.account_link` (linked or refused), `lti.grant`, `lti.link`, `lti.deeplink`, `lti.grades_queue` (trigger, learners), `lti.grades_send` (sent, failed), `lti.roster`; sign-in from the LMS is `auth.login` with method `lti` |
+| LMS (LTI) | `lti.platform_create` (also dynamic registration, with failures and their reason), `lti.platform_update`, `lti.platform_delete`, `lti.key_rotate`, `lti.registration_link`, `lti.launch` (teacher launches; failed launches with the reason), `lti.account_create`, `lti.account_link` (linked or refused), `lti.grant`, `lti.link`, `lti.deeplink`, `lti.grades_queue` (trigger, learners), `lti.grades_retry` (learners), `lti.grades_send` (sent, failed), `lti.roster`; sign-in from the LMS is `auth.login` with method `lti` |
 | Template gallery | `template.publish`, `template.unpublish`, `template.feature`, `template.unfeature`, `template.use` |
 | Content catalogue | `catalogue.create`, `catalogue.edit` (new content and version), `catalogue.update` (metadata; scope moves record the old scope), `catalogue.delete`, `catalogue.submit`, `catalogue.withdraw`, `catalogue.approve` and `catalogue.reject` (version, note, `own` when reviewing one's own item), `catalogue.retire`, `catalogue.insert`, `catalogue.draw` (session, number of questions, or failure), `catalogue.import`, `catalogue.export`, `catalogue.settings`; denials as `access.denied` |
 | Results | `results.export` (format), `results.erase` |
@@ -511,7 +513,7 @@ It is a powerful feature, so it is fenced in:
   so two administrators cannot silently overwrite each other.
 * **Audit:** every change is audited with each key's value before and
   after; refused attempts are audited too.
-* **Cluster:** nodes check the settings version every two seconds and
+* **Cluster:** nodes check the settings version every `admin_settings.poll_interval` (two seconds by default) and
   apply a new one only if it is valid with their own file; otherwise they
   keep running with what they have and log the problem once.
 
