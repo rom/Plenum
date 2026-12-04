@@ -10,7 +10,8 @@
   import { BUILTIN_PREFIX, BUILTIN_SOUNDS, builtinName, DEFAULT_VOLUME, MAX_FADE_MS, MAX_TRANSCRIPT, SoundEngine, type Sound, type SoundTarget } from '../lib/sound';
   import type { AudioInfo } from '../lib/types';
   import { toast } from '../state/app.svelte';
-  import { t } from '../state/i18n.svelte';
+  import { lang, t } from '../state/i18n.svelte';
+  import { formatDate } from '../lib/format';
   import Icon from './Icon.svelte';
 
   let {
@@ -157,7 +158,7 @@
         <label class="field small"><span>{t('sound.library')}</span>
           <select value="" onchange={(e) => pickFile((e.currentTarget as HTMLSelectElement).value)}>
             <option value="">{t('sound.choose')}</option>
-            {#each library as m, i (m.id)}<option value={m.id}>{t('sound.libraryItem', { n: library.length - i, size: formatMB(m.size), date: new Date(m.created_at).toLocaleDateString() })}</option>{/each}
+            {#each library as m, i (m.id)}<option value={m.id}>{t('sound.libraryItem', { n: library.length - i, size: formatMB(m.size), date: formatDate(m.created_at, lang()) })}</option>{/each}
           </select>
         </label>
       {/if}

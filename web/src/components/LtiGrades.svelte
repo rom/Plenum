@@ -4,7 +4,7 @@
   import { formatDateTime } from '../lib/format';
   import { canSendGrades, gradeStatusKey, percent, type LtiLinkView, type LtiRosterEntry, type LtiStatus } from '../lib/lti';
   import { app, errorText, toast } from '../state/app.svelte';
-  import { t } from '../state/i18n.svelte';
+  import { lang, t } from '../state/i18n.svelte';
   import Icon from './Icon.svelte';
 
   // Results, "Grades in the LMS": the course links of this presentation,
@@ -118,7 +118,7 @@
                 <td>
                   <span class="pill" class:ok={l.status === 'sent'} class:live={l.status === 'failed'}>{t(gradeStatusKey(l))}</span>
                   {#if l.pending_manual}<br /><small>{t('lti.grades.pendingManual', { count: l.pending_manual })}</small>{/if}
-                  {#if l.grade.sent_at}<br /><small class="muted">{formatDateTime(l.grade.sent_at)}</small>{/if}
+                  {#if l.grade.sent_at}<br /><small class="muted">{formatDateTime(l.grade.sent_at, lang())}</small>{/if}
                   {#if l.grade.last_error && l.status !== 'sent'}<br /><small class="error-text">{l.grade.last_error}</small>{/if}
                 </td>
               </tr>

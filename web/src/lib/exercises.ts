@@ -5,6 +5,7 @@
 // participant's own sets or pairs.
 import type { Slide } from './types';
 import { MATRIX_MAX } from './interactive';
+import { locale } from './format';
 
 /** Matrix coordinates run from 0 to MATRIX_MAX (10); people see them as 0–100. */
 export { MATRIX_MAX };
@@ -123,7 +124,7 @@ export function pairwiseSchedule(s: Slide, pid: string): [string, string][] {
 /** Best–worst score (−1..1) as a signed percentage text. */
 export function scoreText(score: number, lang = 'en'): string {
   const v = Math.round(score * 100);
-  const n = new Intl.NumberFormat(lang, { signDisplay: 'exceptZero' }).format(v);
+  const n = new Intl.NumberFormat(locale(lang), { signDisplay: 'exceptZero' }).format(v);
   return n.replace('-', '−');
 }
 
