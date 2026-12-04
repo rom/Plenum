@@ -27,6 +27,7 @@ export type SlideType =
   | 'word_search'
   | 'jigsaw'
   | 'sudoku'
+  | 'nonogram'
   | 'quiz'
   | 'leaderboard'
   | 'qa'
@@ -241,6 +242,31 @@ export interface Slide {
   sudoku_seed?: number;
   sudoku_givens?: string;
   sudoku?: SudokuGrid;
+  /** Nonogram: the picture's size and cells ("1" filled, row by row), a built-in picture's name, colours from a converted image, the source image, whether players may ask for error checks; the server's clues (cells only for presenters or after the reveal). */
+  nono_rows?: number;
+  nono_cols?: number;
+  nono_cells?: string;
+  nono_picture?: string;
+  nono_colors?: string[];
+  nono_image?: string;
+  nono_check?: boolean;
+  nonogram?: NonogramClues;
+}
+
+/** Clues the server computed from a nonogram picture (internal/model/nonogram.go). */
+export interface NonogramClues {
+  rows: number;
+  cols: number;
+  row_clues: number[][];
+  col_clues: number[][];
+  /** The picture ("1"/"0"), or on the shared board the cells shown so far. */
+  cells?: string;
+  colors?: string[];
+  line_solvable?: boolean;
+  /** 1 = one solution, 2 = more than one, 0 = not known (search budget). */
+  solutions?: number;
+  /** Cells line logic cannot decide (editor warning). */
+  stuck?: number[];
 }
 
 /** A sudoku the server generated or checked (internal/model/sudoku.go): one digit per cell, "0" for empty. */
@@ -326,6 +352,8 @@ export interface PuzzleResult {
   size?: number;
   /** Sudoku: the puzzle with the shown cells filled in (parts are the empty cells). */
   sudoku?: SudokuGrid;
+  /** Nonogram: the clues with the cells shown so far (parts are the filled cells). */
+  nonogram?: NonogramClues;
 }
 
 /** Target that ends a self-paced survey (internal/model/branching.go). */
@@ -1010,8 +1038,13 @@ export interface Answer {
   /** Jigsaw: the piece in each slot (row by row) and its quarter turns clockwise. */
   pieces?: number[];
   turns?: number[];
-  /** Sudoku: a digit per cell, row by row (0 for empty). */
+  /** Sudoku: a digit per cell, row by row (0 for empty). Nonogram: 0 unknown, 1 filled, 2 marked empty. */
   cells?: number[];
+  /** Nonogram: ask for an error check; the server answers with the rows and columns holding a mistake and the checks used. */
+  check?: boolean;
+  wrong_rows?: number[];
+  wrong_cols?: number[];
+  checks?: number;
 }
 
 export interface BestWorstPick {

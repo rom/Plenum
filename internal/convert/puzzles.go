@@ -21,7 +21,9 @@ var puzzleAliases = map[string]model.SlideType{
 	"ordsök": model.WordSearch, "ordleting": model.WordSearch, "ordjagt": model.WordSearch, "sanahaku": model.WordSearch,
 	"jigsaw": model.Jigsaw, "jigsaw_puzzle": model.Jigsaw, "pussel": model.Jigsaw, "puslespill": model.Jigsaw,
 	"puslespil": model.Jigsaw, "palapeli": model.Jigsaw,
-	"sudoku": model.Sudoku,
+	"sudoku":   model.Sudoku,
+	"nonogram": model.Nonogram, "picross": model.Nonogram, "griddler": model.Nonogram, "paint_by_numbers": model.Nonogram,
+	"bildkryss": model.Nonogram, "kuvaristikko": model.Nonogram,
 }
 
 // csvPuzzle fills the settings of a puzzle type from a CSV row. It reports
@@ -95,6 +97,17 @@ func csvPuzzle(s *model.Slide, opts []string, get func(string) string, issue fun
 			s.Difficulty = []string{model.SudokuEasy, model.SudokuEasy, model.SudokuMedium, model.SudokuHard, model.SudokuHard}[n-1]
 		}
 		s.SudokuGivens = get("sudoku_givens")
+		s.Options = nil
+	case model.Nonogram:
+		// A built-in picture by name, or the cells ("#" and ".", rows
+		// separated by "|") with the size taken from them.
+		s.NonoPicture = strings.ToLower(strings.TrimSpace(get("nono_picture")))
+		if cells := strings.TrimSpace(get("nono_cells")); cells != "" {
+			rows := strings.Split(cells, "|")
+			s.NonoRows, s.NonoCols = len(rows), len([]rune(strings.TrimSpace(rows[0])))
+			s.NonoCells = strings.Join(rows, "")
+		}
+		s.NonoCheck = parseBool(get("nono_check"))
 		s.Options = nil
 	}
 	if v := get("solve_share"); v != "" {

@@ -49,7 +49,7 @@ const (
 // (The exercise types are declared in exercises.go, the puzzle types in
 // puzzles.go.)
 var SlideTypes = []SlideType{MultipleChoice, ImageChoice, YesNo, WordCloud, OpenText, FillBlanks, Scale, NPS, Ranking, Points, Number, Slider, Matrix, Categorize, Pin, Form,
-	QuadrantNotes, Prediction, BeforeAfter, BestWorst, Pairwise, Crossword, Bingo, WordSearch, Jigsaw, Sudoku, Quiz, Leaderboard, QA, Content}
+	QuadrantNotes, Prediction, BeforeAfter, BestWorst, Pairwise, Crossword, Bingo, WordSearch, Jigsaw, Sudoku, Nonogram, Quiz, Leaderboard, QA, Content}
 
 // Interactive reports whether participants can answer the slide.
 func (t SlideType) Interactive() bool {
@@ -264,6 +264,20 @@ type Slide struct {
 	SudokuSeed   uint32      `json:"sudoku_seed,omitempty" yaml:"sudoku_seed,omitempty"`
 	SudokuGivens string      `json:"sudoku_givens,omitempty" yaml:"sudoku_givens,omitempty"`
 	Sudoku       *SudokuGrid `json:"sudoku,omitempty" yaml:"-"`
+	// Nonogram (see nonogram.go): the picture's size and cells ("1"
+	// filled, "0" empty), the built-in picture it came from, the colour of
+	// each cell and the image of a converted picture, whether players may
+	// ask for an error check, and the clues the server computes on every
+	// save (never imported or exported). The picture, its colours, name
+	// and image stay on the server until the reveal.
+	NonoRows    int            `json:"nono_rows,omitempty" yaml:"nono_rows,omitempty"`
+	NonoCols    int            `json:"nono_cols,omitempty" yaml:"nono_cols,omitempty"`
+	NonoCells   string         `json:"nono_cells,omitempty" yaml:"nono_cells,omitempty"`
+	NonoPicture string         `json:"nono_picture,omitempty" yaml:"nono_picture,omitempty"`
+	NonoColors  []string       `json:"nono_colors,omitempty" yaml:"nono_colors,omitempty"`
+	NonoImage   string         `json:"nono_image,omitempty" yaml:"nono_image,omitempty"`
+	NonoCheck   bool           `json:"nono_check,omitempty" yaml:"nono_check,omitempty"`
+	Nonogram    *NonogramClues `json:"nonogram,omitempty" yaml:"-"`
 }
 
 // Settings controls presentation behaviour and look.
@@ -695,7 +709,7 @@ func normalizeSlide(s *Slide, index int, lang string) error {
 		if err := normalizeExercise(s, f, lang); err != nil {
 			return err
 		}
-	case Crossword, Bingo, WordSearch, Jigsaw, Sudoku:
+	case Crossword, Bingo, WordSearch, Jigsaw, Sudoku, Nonogram:
 		if err := normalizePuzzle(s, f, lang); err != nil {
 			return err
 		}
@@ -870,8 +884,16 @@ type Answer struct {
 	// and its quarter turns clockwise.
 	Pieces []int `json:"pieces,omitempty"`
 	Turns  []int `json:"turns,omitempty"`
-	// Cells is a sudoku grid (a digit per cell row by row, 0 for empty).
+	// Cells is a sudoku grid (a digit per cell row by row, 0 for empty)
+	// or a nonogram grid (0 unknown, 1 filled, 2 marked empty).
 	Cells []int `json:"cells,omitempty"`
+	// Check asks for a nonogram error check; the server answers with the
+	// rows and columns that hold a mistake (WrongRows, WrongCols, 0-based)
+	// and counts the Checks used.
+	Check     bool  `json:"check,omitempty"`
+	WrongRows []int `json:"wrong_rows,omitempty"`
+	WrongCols []int `json:"wrong_cols,omitempty"`
+	Checks    int   `json:"checks,omitempty"`
 	// Elapsed is set by the server on quiz answers: milliseconds from the
 	// start of the question to the answer (catalogue statistics). Clients
 	// cannot send it.
@@ -983,7 +1005,7 @@ func normalizeAnswer(s *Slide, a Answer) (Answer, error) {
 		return normalizeInteractiveAnswer(s, a)
 	case QuadrantNotes, Prediction, BeforeAfter, BestWorst, Pairwise:
 		return normalizeExerciseAnswer(s, a)
-	case Crossword, Bingo, WordSearch, Jigsaw, Sudoku:
+	case Crossword, Bingo, WordSearch, Jigsaw, Sudoku, Nonogram:
 		return normalizePuzzleAnswer(s, a)
 	default:
 		return out, verr("slide", "this slide does not accept answers")

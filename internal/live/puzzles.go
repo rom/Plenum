@@ -13,6 +13,7 @@ package live
 import (
 	"math"
 	"sort"
+	"strings"
 
 	"github.com/rom/plenum/internal/model"
 	"github.com/rom/plenum/internal/store"
@@ -82,6 +83,9 @@ type PuzzleResult struct {
 	// Sudoku is the puzzle with the digits of the shown cells filled in
 	// (never the rest of the solution before the reveal).
 	Sudoku *model.SudokuGrid `json:"sudoku,omitempty"`
+	// Nonogram is the clues with the cells shown so far (and, after the
+	// reveal, the whole picture with its colours).
+	Nonogram *model.NonogramClues `json:"nonogram,omitempty"`
 }
 
 // puzzle returns the live state of a puzzle slide. Caller holds s.mu.
@@ -389,16 +393,37 @@ func (s *Session) checkPuzzle(sl *model.Slide, pid string, a *model.Answer, d *s
 		if out.DoneAt == 0 && len(out.Solved) == blanks && now-out.StartAt >= int64(blanks*model.SudokuMinMsPerCell) {
 			out.DoneAt = now
 		}
+	case model.Nonogram:
+		if s.puzzleRevealed(sl) {
+			return ErrLocked
+		}
+		out.Cells, out.Checks = a.Cells, prev.Checks
+		var wrong []int
+		out.Solved, _, wrong = model.NonogramRight(sl, a.Cells)
+		if a.Check {
+			if out.Checks >= model.MaxNonogramChecks {
+				return &model.ValidationError{Field: "check", Message: "no error checks left"}
+			}
+			out.Checks++
+			out.WrongRows, out.WrongCols = model.NonogramWrongLines(sl.NonoCols, wrong)
+			if out.WrongRows == nil {
+				out.WrongRows, out.WrongCols = []int{}, []int{}
+			}
+		}
+		filled := strings.Count(sl.NonoCells, "1")
+		if out.DoneAt == 0 && model.NonogramMatches(sl.Nonogram, a.Cells) && now-out.StartAt >= int64(filled*model.NonogramMinMsPerCell) {
+			out.DoneAt = now
+		}
 	}
 	*a = out
 	return nil
 }
 
 // phoneAnswer is a stored puzzle answer as its participant may see it:
-// a sudoku's solved cells would tell which digits are right, so only the
-// completion is kept.
+// the solved cells of a sudoku or nonogram would tell which cells are
+// right, so only the completion (and a nonogram's error check) is kept.
 func phoneAnswer(sl *model.Slide, a model.Answer) model.Answer {
-	if sl != nil && sl.Type == model.Sudoku {
+	if sl != nil && (sl.Type == model.Sudoku || sl.Type == model.Nonogram) {
 		a.Solved = nil
 	}
 	return a
@@ -630,6 +655,36 @@ func (s *Session) puzzleResults(sl *model.Slide, d *slideData, r *Results) {
 		}
 		g.Puzzle, g.Solution = string(cells), ""
 		pr.Sudoku = &g
+	case model.Nonogram:
+		if sl.Nonogram == nil {
+			break
+		}
+		right := map[string]int{}
+		for _, x := range resp {
+			for _, id := range x.Answer.Solved {
+				right[id]++
+			}
+		}
+		g := *sl.Nonogram
+		g.Stuck = nil
+		mask := []byte(strings.Repeat("0", len(sl.NonoCells)))
+		for i := range sl.NonoCells {
+			if sl.NonoCells[i] != '1' {
+				continue
+			}
+			id := itoa(i)
+			p := PuzzlePart{ID: id, Label: itoa(i/g.Cols+1) + "," + itoa(i%g.Cols+1), Count: right[id]}
+			p.Shown = ps.Revealed || p.Count >= pr.Need
+			if p.Shown {
+				mask[i] = '1'
+			}
+			pr.Parts = append(pr.Parts, p)
+		}
+		g.Cells, g.Colors = string(mask), nil
+		if ps.Revealed {
+			g.Colors = sl.NonoColors
+		}
+		pr.Nonogram = &g
 	case model.Bingo:
 		marks := map[string]int{}
 		for _, x := range resp {
@@ -672,6 +727,15 @@ func (s *Session) publicPuzzle(sl *model.Slide, p *PublicSlide) {
 	if sl.Type == model.Bingo {
 		p.Called = append([]string{}, ps.Called...)
 	}
+	if sl.Type == model.Nonogram && sl.Nonogram != nil {
+		g := *sl.Nonogram
+		g.Stuck, g.Cells, g.Colors = nil, "", nil
+		if ps.Revealed {
+			g.Cells, g.Colors = sl.NonoCells, sl.NonoColors
+		}
+		p.Nonogram = &g
+		p.NonoCheck = sl.NonoCheck
+	}
 	if sl.Type == model.Sudoku && sl.Sudoku != nil {
 		g := *sl.Sudoku
 		if !ps.Revealed {
@@ -711,5 +775,8 @@ func (s *Session) puzzleScore(sl *model.Slide, pid string, a model.Answer, d *sl
 		}
 		f = 1 - 0.05*float64(earlier)
 	}
-	return int(math.Round(float64(sl.Points) * math.Min(1, math.Max(0.5, f))))
+	f = math.Min(1, math.Max(0.5, f))
+	// Each nonogram error check costs a fifth of the points.
+	f *= 1 - 0.2*float64(a.Checks)
+	return int(math.Round(float64(sl.Points) * f))
 }

@@ -1,7 +1,7 @@
 package export
 
 // Export of the puzzle types (crossword, bingo, word search, jigsaw,
-// sudoku) in sheets and reports.
+// sudoku, nonogram) in sheets and reports.
 
 import (
 	"fmt"
@@ -14,7 +14,7 @@ import (
 )
 
 func init() {
-	for _, t := range []model.SlideType{model.Crossword, model.Bingo, model.WordSearch, model.Jigsaw, model.Sudoku} {
+	for _, t := range []model.SlideType{model.Crossword, model.Bingo, model.WordSearch, model.Jigsaw, model.Sudoku, model.Nonogram} {
 		RegisterBlocks(t, puzzleBlocks)
 	}
 }
@@ -22,15 +22,15 @@ func init() {
 // puzzleLabel holds report texts for the puzzle types in a language.
 type puzzleLabel struct {
 	Players, Completed, Clue, Answer, Solved, Term, Marked, Called, Winners, Finished, Time, Grid, Bingos string
-	Word, Found, Letters, Picture, Placed, Puzzle, Solution, CellsRight                                   string
+	Word, Found, Letters, Picture, Placed, Puzzle, Solution, CellsRight, RowClues, ColClues, FilledBy     string
 }
 
 var puzzleLabels = map[string]puzzleLabel{
-	"en": {"Players", "Completed", "Clue", "Answer", "Solved by", "Term", "Marked by", "Called", "Bingo winners", "Finished first", "Time", "Crossword", "Bingos", "Word", "Found by", "Letter grid", "Picture", "Pieces placed correctly (players per slot)", "Puzzle", "Solution", "Right digits (players per cell)"},
-	"sv": {"Spelare", "Klara", "Ledtråd", "Svar", "Löst av", "Ord", "Markerat av", "Utropat", "Bingovinnare", "Först klara", "Tid", "Korsord", "Bingor", "Ord", "Hittat av", "Bokstavsrutnät", "Bild", "Rätt lagda bitar (spelare per plats)", "Pussel", "Lösning", "Rätta siffror (spelare per ruta)"},
-	"nb": {"Spillere", "Ferdige", "Hint", "Svar", "Løst av", "Ord", "Markert av", "Ropt opp", "Bingovinnere", "Først ferdige", "Tid", "Kryssord", "Bingoer", "Ord", "Funnet av", "Bokstavrutenett", "Bilde", "Riktig lagte brikker (spillere per plass)", "Oppgave", "Løsning", "Riktige sifre (spillere per rute)"},
-	"da": {"Spillere", "Færdige", "Ledetråd", "Svar", "Løst af", "Ord", "Markeret af", "Råbt op", "Bingovindere", "Først færdige", "Tid", "Krydsord", "Bingoer", "Ord", "Fundet af", "Bogstavgitter", "Billede", "Korrekt lagte brikker (spillere pr. plads)", "Opgave", "Løsning", "Rigtige cifre (spillere pr. felt)"},
-	"fi": {"Pelaajat", "Valmiit", "Vihje", "Vastaus", "Ratkaisseet", "Sana", "Merkinneet", "Huudettu", "Bingon voittajat", "Ensimmäisenä valmiit", "Aika", "Ristikko", "Bingot", "Sana", "Löytäneet", "Kirjainruudukko", "Kuva", "Oikein asetetut palat (pelaajia per paikka)", "Tehtävä", "Ratkaisu", "Oikeat numerot (pelaajia per ruutu)"},
+	"en": {"Players", "Completed", "Clue", "Answer", "Solved by", "Term", "Marked by", "Called", "Bingo winners", "Finished first", "Time", "Crossword", "Bingos", "Word", "Found by", "Letter grid", "Picture", "Pieces placed correctly (players per slot)", "Puzzle", "Solution", "Right digits (players per cell)", "Row clues", "Column clues", "Filled by (players per cell)"},
+	"sv": {"Spelare", "Klara", "Ledtråd", "Svar", "Löst av", "Ord", "Markerat av", "Utropat", "Bingovinnare", "Först klara", "Tid", "Korsord", "Bingor", "Ord", "Hittat av", "Bokstavsrutnät", "Bild", "Rätt lagda bitar (spelare per plats)", "Pussel", "Lösning", "Rätta siffror (spelare per ruta)", "Radledtrådar", "Kolumnledtrådar", "Ifylld av (spelare per ruta)"},
+	"nb": {"Spillere", "Ferdige", "Hint", "Svar", "Løst av", "Ord", "Markert av", "Ropt opp", "Bingovinnere", "Først ferdige", "Tid", "Kryssord", "Bingoer", "Ord", "Funnet av", "Bokstavrutenett", "Bilde", "Riktig lagte brikker (spillere per plass)", "Oppgave", "Løsning", "Riktige sifre (spillere per rute)", "Radhint", "Kolonnehint", "Fylt ut av (spillere per rute)"},
+	"da": {"Spillere", "Færdige", "Ledetråd", "Svar", "Løst af", "Ord", "Markeret af", "Råbt op", "Bingovindere", "Først færdige", "Tid", "Krydsord", "Bingoer", "Ord", "Fundet af", "Bogstavgitter", "Billede", "Korrekt lagte brikker (spillere pr. plads)", "Opgave", "Løsning", "Rigtige cifre (spillere pr. felt)", "Rækkeledetråde", "Kolonneledetråde", "Udfyldt af (spillere pr. felt)"},
+	"fi": {"Pelaajat", "Valmiit", "Vihje", "Vastaus", "Ratkaisseet", "Sana", "Merkinneet", "Huudettu", "Bingon voittajat", "Ensimmäisenä valmiit", "Aika", "Ristikko", "Bingot", "Sana", "Löytäneet", "Kirjainruudukko", "Kuva", "Oikein asetetut palat (pelaajia per paikka)", "Tehtävä", "Ratkaisu", "Oikeat numerot (pelaajia per ruutu)", "Rivivihjeet", "Sarakevihjeet", "Täyttäneet (pelaajia per ruutu)"},
 }
 
 func puzzleLabelsFor(lang string) puzzleLabel {
@@ -38,6 +38,17 @@ func puzzleLabelsFor(lang string) puzzleLabel {
 		return l
 	}
 	return puzzleLabels["en"]
+}
+
+// gridHead numbers the columns of a grid table (lead heads a first column
+// of row labels). A table needs a head row: the Markdown writer draws its
+// columns from it.
+func gridHead(n int, lead ...string) []string {
+	h := append([]string(nil), lead...)
+	for c := 1; c <= n; c++ {
+		h = append(h, strconv.Itoa(c))
+	}
+	return h
 }
 
 // durationText renders milliseconds as m:ss.
@@ -89,7 +100,7 @@ func puzzleBlocks(sl *model.Slide, r *live.Results, rl Labels, lang string) []Bl
 	switch sl.Type {
 	case model.Crossword:
 		if rows := crosswordRows(sl.Crossword); len(rows) > 0 && len(rows[0]) <= 30 {
-			out = append(out, Block{Kind: KindTable, Title: l.Grid, Rows: rows})
+			out = append(out, Block{Kind: KindTable, Title: l.Grid, Head: gridHead(len(rows[0])), Rows: rows})
 		}
 		num := map[string]string{}
 		if sl.Crossword != nil {
@@ -118,7 +129,7 @@ func puzzleBlocks(sl *model.Slide, r *live.Results, rl Labels, lang string) []Bl
 					rows[i] = append(rows[i], string(ch))
 				}
 			}
-			out = append(out, Block{Kind: KindTable, Title: l.Letters, Rows: rows})
+			out = append(out, Block{Kind: KindTable, Title: l.Letters, Head: gridHead(g.Size), Rows: rows})
 		}
 		t := Block{Kind: KindTable, Head: []string{l.Word, l.Found}}
 		for _, p := range pr.Parts {
@@ -132,7 +143,7 @@ func puzzleBlocks(sl *model.Slide, r *live.Results, rl Labels, lang string) []Bl
 			for i, p := range pr.Parts {
 				rows[i/n] = append(rows[i/n], fmt.Sprintf("%d (%s)", p.Count, pct(percentOf(p.Count, pr.Players))))
 			}
-			out = append(out, Block{Kind: KindTable, Title: l.Placed, Rows: rows})
+			out = append(out, Block{Kind: KindTable, Title: l.Placed, Head: gridHead(n), Rows: rows})
 		}
 	case model.Sudoku:
 		if g := sl.Sudoku; g != nil {
@@ -147,7 +158,8 @@ func puzzleBlocks(sl *model.Slide, r *live.Results, rl Labels, lang string) []Bl
 				}
 				return out
 			}
-			out = append(out, Block{Kind: KindTable, Title: l.Puzzle, Rows: rows(g.Puzzle)}, Block{Kind: KindTable, Title: l.Solution, Rows: rows(g.Solution)})
+			out = append(out, Block{Kind: KindTable, Title: l.Puzzle, Head: gridHead(g.Size), Rows: rows(g.Puzzle)},
+				Block{Kind: KindTable, Title: l.Solution, Head: gridHead(g.Size), Rows: rows(g.Solution)})
 			if len(pr.Parts) > 0 {
 				counts := []byte(g.Puzzle)
 				t := rows(string(counts))
@@ -162,8 +174,47 @@ func puzzleBlocks(sl *model.Slide, r *live.Results, rl Labels, lang string) []Bl
 						t[k/g.Size][k%g.Size] = strconv.Itoa(p.Count)
 					}
 				}
-				out = append(out, Block{Kind: KindTable, Title: l.CellsRight, Rows: t})
+				out = append(out, Block{Kind: KindTable, Title: l.CellsRight, Head: gridHead(g.Size), Rows: t})
 			}
+		}
+	case model.Nonogram:
+		if g := sl.Nonogram; g != nil {
+			clue := func(c []int) string {
+				if len(c) == 0 {
+					return "0"
+				}
+				parts := make([]string, len(c))
+				for i, v := range c {
+					parts[i] = strconv.Itoa(v)
+				}
+				return strings.Join(parts, " ")
+			}
+			rows := make([][]string, g.Rows)
+			counts := map[int]int{}
+			for _, p := range pr.Parts {
+				k, _ := strconv.Atoi(p.ID)
+				counts[k] = p.Count
+			}
+			tally := make([][]string, g.Rows)
+			for r := 0; r < g.Rows; r++ {
+				rows[r] = append(rows[r], clue(g.RowClues[r]))
+				for c := 0; c < g.Cols; c++ {
+					k := r*g.Cols + c
+					cell, n := "·", ""
+					if k < len(sl.NonoCells) && sl.NonoCells[k] == '1' {
+						cell, n = "■", strconv.Itoa(counts[k])
+					}
+					rows[r] = append(rows[r], cell)
+					tally[r] = append(tally[r], n)
+				}
+			}
+			cols := make([]string, g.Cols)
+			for c := range cols {
+				cols[c] = clue(g.ColClues[c])
+			}
+			out = append(out, Block{Kind: KindTable, Title: l.Picture, Head: gridHead(g.Cols, l.RowClues), Rows: rows},
+				Block{Kind: KindTable, Title: l.ColClues, Head: gridHead(g.Cols), Rows: [][]string{cols}},
+				Block{Kind: KindTable, Title: l.FilledBy, Head: gridHead(g.Cols), Rows: tally})
 		}
 	case model.Bingo:
 		parts := append([]live.PuzzlePart(nil), pr.Parts...)
@@ -237,6 +288,21 @@ func describePuzzle(sl *model.Slide, a model.Answer) (string, bool) {
 				out = append(out, id) // a word from an answer pool
 			}
 		}
+	case model.Nonogram:
+		filled := 0
+		for _, v := range a.Cells {
+			if v == model.NonoFilled {
+				filled++
+			}
+		}
+		state := "✗"
+		if a.DoneAt > 0 {
+			state = "✓ " + durationText(a.DoneAt-a.StartAt)
+		}
+		out = append(out, fmt.Sprintf("%d ■ %s", filled, state))
+		if a.Checks > 0 {
+			out = append(out, fmt.Sprintf("checks: %d", a.Checks))
+		}
 	case model.Sudoku:
 		filled := 0
 		for _, v := range a.Cells {
@@ -273,7 +339,7 @@ func summaryPuzzle(n string, sl *model.Slide, r *live.Results) ([][]string, bool
 	rows := [][]string{row("Players", strconv.Itoa(pr.Players), "", ""), row("Completed", strconv.Itoa(pr.Completed), "", f1(percentOf(pr.Completed, pr.Players)))}
 	for _, p := range pr.Parts {
 		item := p.Label
-		if sl.Type == model.Sudoku {
+		if sl.Type == model.Sudoku || sl.Type == model.Nonogram {
 			item = "cell " + p.Label
 		}
 		if sl.Type == model.Jigsaw && pr.Size > 0 {

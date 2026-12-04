@@ -81,4 +81,18 @@ func TestImportQuestions_PuzzlesCSV(t *testing.T) {
 	if s := res.Presentation.Slides[1]; s.SudokuGivens != "1234341221434000" || s.Difficulty != "" {
 		t.Fatalf("own sudoku %+v", s)
 	}
+	ng := "type,title,nono_picture,nono_cells,nono_check\npicross,Hjärta,heart,,ja\nnonogram,Eget,,#####|#...#|#.#.#|#...#|#####,\nkuvaristikko,Bad,dragon,,\n"
+	res, err = ImportQuestions(FormatCSV, []byte(ng), "t", "sv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Presentation.Slides) != 2 || len(res.Errors) != 1 {
+		t.Fatalf("nonogram import %+v %+v", res.Presentation.Slides, res.Errors)
+	}
+	if s := res.Presentation.Slides[0]; s.Type != model.Nonogram || s.NonoPicture != "heart" || !s.NonoCheck || s.Nonogram == nil {
+		t.Fatalf("nonogram %+v", s)
+	}
+	if s := res.Presentation.Slides[1]; s.NonoRows != 5 || s.NonoCols != 5 || s.NonoCells != "1111110001101011000111111" {
+		t.Fatalf("own nonogram %+v", s)
+	}
 }
