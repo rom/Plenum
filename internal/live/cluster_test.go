@@ -34,7 +34,9 @@ type clusterEnv struct {
 
 func newClusterEnv(t *testing.T) *clusterEnv {
 	t.Helper()
-	st, err := store.Open(context.Background(), "sqlite", "file:"+filepath.Join(t.TempDir(), "c.db"), store.Options{MaxOpenConns: 4})
+	// Idle connections kept, as in production: opening a connection per
+	// statement makes lease renewals slow enough under -race to miss.
+	st, err := store.Open(context.Background(), "sqlite", "file:"+filepath.Join(t.TempDir(), "c.db"), store.Options{MaxOpenConns: 4, MaxIdleConns: 4})
 	if err != nil {
 		t.Fatal(err)
 	}
