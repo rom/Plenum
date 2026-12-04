@@ -1564,6 +1564,8 @@
  "qa.unmerge": "Undo merge",
  "qa.unmerged": "Merge undone",
  "qa.visibility": "Who can see it",
+ "qrzoom.show": "Show the join QR code larger",
+ "qrzoom.title": "Join QR code, enlarged",
  "queue.keepOpen": "Keep this page open until it has been sent.",
  "queue.notSent": "Your answer was not sent: {reason}",
  "queue.questionNotSent": "Your question was not sent: {reason}",

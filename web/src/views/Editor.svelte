@@ -59,8 +59,11 @@
   import { clampScale } from '../lib/projector';
   import { zoomChoices } from '../lib/zoom';
   import type { CatalogueUpdate } from '../lib/types';
+  import { provideQRZoom } from '../state/qrzoom';
 
   let { id }: { id: string } = $props();
+  // Join QR codes in the preview and dialogs can be enlarged.
+  provideQRZoom();
 
   let pres = $state<Presentation | null>(null);
   let loadError = $state('');

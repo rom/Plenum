@@ -1564,6 +1564,8 @@
  "qa.unmerge": "Ångra sammanfogning",
  "qa.unmerged": "Sammanfogningen ångrad",
  "qa.visibility": "Vem kan se det",
+ "qrzoom.show": "Visa QR-koden för att ansluta i större format",
+ "qrzoom.title": "QR-kod för att ansluta, förstorad",
  "queue.keepOpen": "Håll sidan öppen tills det har skickats.",
  "queue.notSent": "Ditt svar skickades inte: {reason}",
  "queue.questionNotSent": "Din fråga skickades inte: {reason}",
