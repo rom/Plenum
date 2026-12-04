@@ -6,7 +6,7 @@ questions:
   - id: ev-recommend
     slide: {type: nps}
     en:
-      title: "How likely are you to recommend this event to a friend or colleague?"
+      title: "How likely is it that you would recommend this event to a friend or colleague?"
     sv:
       title: "Hur troligt är det att du skulle rekommendera evenemanget till en vän eller kollega?"
     nb:

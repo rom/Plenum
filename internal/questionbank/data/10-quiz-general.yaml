@@ -56,7 +56,7 @@ questions:
     difficulty: 1
     slide: {type: quiz, correct: [b]}
     en:
-      title: "How many rings are there in the Olympic symbol?"
+      title: "How many rings make up the Olympic symbol?"
       options: ["4", "5", "6", "7"]
       explanation: "Five interlocking rings: blue, yellow, black, green and red."
     sv:

@@ -20,7 +20,7 @@ questions:
       title: "Hvad er det kemiske symbol for guld?"
       explanation: "Au, fra aurum, det latinske ord for guld."
     fi:
-      title: "Mikä on kullan kemiallinen merkki?"
+      title: "Mikä on kullan kemiallinen tunnus?"
       explanation: "Au, latinan kultaa tarkoittavasta sanasta aurum."
 
   - id: sci-planet-order
