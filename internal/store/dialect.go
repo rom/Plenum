@@ -277,4 +277,7 @@ var migrations = [][]string{
 	// Admin settings laid over the configuration file (migration 20, see
 	// settings.go).
 	settingsMigration,
+	// Start times of per-participant countdowns in self-paced surveys
+	// (migration 21, see countdowns.go).
+	countdownStartsMigration,
 }

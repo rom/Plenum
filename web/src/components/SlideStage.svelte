@@ -213,7 +213,8 @@
   }
   .screen.preview { border-radius: var(--radius-sm); }
   .logo { position: absolute; right: 2cqw; bottom: 2cqh; max-height: 7cqh; max-width: 16cqw; object-fit: contain; z-index: 3; }
-  .body { margin: 2.2cqh 3cqw 3cqh; padding: 2.4cqh 3cqw; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; gap: 2cqh; }
+  /* The bottom margin leaves room for the big screen's overlay controls (--ctl-reserve, lib/overlays.ts). */
+  .body { margin: 2.2cqh 3cqw max(3cqh, var(--ctl-reserve, 0px)); padding: 2.4cqh 3cqw; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; gap: 2cqh; }
   .frame[data-frame='none'] { padding: 1cqh 1cqw; }
   /* Titles never take more than their share of the height, at any zoom. */
   .title { font-size: min(clamp(14px, 4.4cqw, 96px), 12cqh); font-weight: 820; letter-spacing: -0.025em; line-height: 1.08; margin: 0; overflow-wrap: anywhere; }
@@ -246,6 +247,8 @@
   .cc-head .text { margin-top: 0.8cqh; }
   .cc-main { display: flex; gap: 3cqw; min-height: 0; }
   .cc-chart { flex: 1; min-width: 0; min-height: 0; display: flex; }
+  /* The chart takes the height it gets: its own minimum (8em, for small previews) grows with the zoom and would push the axis labels out of the content row, under the footer and the overlay controls. */
+  .cc-chart :global(.plot) { min-height: 0; }
   .cc-img { width: 26%; max-height: 100%; align-self: center; }
   .waiting { flex: none; text-align: center; color: var(--muted); font-size: clamp(11px, 2cqw, 40px); animation: pulse 2s infinite; margin: 0.6em 0 0; }
   .more { flex: none; text-align: center; color: var(--muted); font-size: calc(var(--stage-fs) * 0.8); font-weight: 700; margin: 0.6em 0 0; }
@@ -264,6 +267,6 @@
   .qr-code { letter-spacing: 0.06em; }
   .layout-focus .head { justify-content: center; text-align: center; }
   .layout-focus .title { font-size: min(clamp(16px, 5.6cqw, 120px), 12cqh); }
-  .layout-minimal .body { margin: 4cqh 5cqw; }
+  .layout-minimal .body { margin: 4cqh 5cqw max(4cqh, var(--ctl-reserve, 0px)); }
   .layout-split .main { align-items: center; }
 </style>

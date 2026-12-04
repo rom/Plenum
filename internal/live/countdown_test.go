@@ -1,11 +1,13 @@
 package live
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
 
 	"github.com/rom/plenum/internal/model"
+	"github.com/rom/plenum/internal/store"
 )
 
 // countdownDeck covers the countdown options in presenter pace: an
@@ -325,5 +327,139 @@ func TestCountdown_EdgeEditedLiveExtendsTime(t *testing.T) {
 	s.UpdatePresentation(show)
 	if _, err := s.Respond(pid, "q1", choose("b")); err != nil {
 		t.Fatalf("show-only must accept answers: %v", err)
+	}
+}
+
+// countdownWrites lists the stored countdown starts written so far.
+func countdownWrites(st *fakeStore) []store.CountdownStart {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	var out []store.CountdownStart
+	for _, op := range st.ops {
+		if c, ok := op.(store.PutCountdownStart); ok {
+			out = append(out, c.C)
+		}
+	}
+	return out
+}
+
+func TestCountdown_ResilienceStartIsStored(t *testing.T) {
+	m, s, st := durableSession(t, cfg(), surveyDeck())
+	pids := join(t, s, 3)
+	v, c, err := s.OpenCountdownDurable(pids[0], "q1")
+	if err != nil || waitCommit(t, c) != nil {
+		t.Fatal(v, err)
+	}
+	w := countdownWrites(st.fakeStore)
+	if len(w) != 1 || w[0] != (store.CountdownStart{PresentationID: "sv", ParticipantID: pids[0], SlideID: "q1", Round: 0, StartedAt: v.StartedAt}) {
+		t.Fatalf("writes = %+v", w)
+	}
+	// Opening again neither restarts the clock nor writes again.
+	again, c2, err := s.OpenCountdownDurable(pids[0], "q1")
+	if err != nil || again.StartedAt != v.StartedAt || c2 != c || len(countdownWrites(st.fakeStore)) != 1 {
+		t.Fatal(again, err)
+	}
+	// A start whose write failed is written again on the next open, with
+	// the original start time.
+	st.mu.Lock()
+	st.fail = func(ops []store.Op) error {
+		for _, op := range ops {
+			if _, ok := op.(store.PutCountdownStart); ok {
+				return errors.New("db down")
+			}
+		}
+		return nil
+	}
+	st.mu.Unlock()
+	v1, c, err := s.OpenCountdownDurable(pids[1], "q1")
+	if err != nil || waitCommit(t, c) == nil {
+		t.Fatal("the write must fail", err)
+	}
+	st.mu.Lock()
+	st.fail = nil
+	st.mu.Unlock()
+	retry, c, err := s.OpenCountdownDurable(pids[1], "q1")
+	if err != nil || waitCommit(t, c) != nil || retry.StartedAt != v1.StartedAt {
+		t.Fatal(retry, err)
+	}
+	if w := countdownWrites(st.fakeStore); len(w) != 2 || w[1].StartedAt != v1.StartedAt {
+		t.Fatalf("writes = %+v", w)
+	}
+	// An answer without an earlier opening stores the start too.
+	if _, err := s.Respond(pids[2], "q1", choose("a")); err != nil {
+		t.Fatal(err)
+	}
+	m.Flush()
+	if w := countdownWrites(st.fakeStore); len(w) != 3 || w[2].ParticipantID != pids[2] {
+		t.Fatalf("writes = %+v", w)
+	}
+	// A full or closed queue: the countdown still runs; the start is
+	// queued again on the next open.
+	m.w.close()
+	p := s.participants[pids[0]]
+	v3, c, err := s.OpenCountdownDurable(pids[0], "q2")
+	if err != nil || c != nil || v3 == nil || !p.countdowns["q2"].unsent {
+		t.Fatal(v3, c, err)
+	}
+	if v4, c, err := s.OpenCountdownDurable(pids[0], "q2"); err != nil || c != nil || v4.StartedAt != v3.StartedAt {
+		t.Fatal(v4, c, err)
+	}
+}
+
+func TestCountdown_LogicFastModeQueuesStart(t *testing.T) {
+	c := cfg()
+	c.Durability = DurabilityFast
+	m, s, st := durableSession(t, c, surveyDeck())
+	pid := join(t, s, 1)[0]
+	if _, cm, err := s.OpenCountdownDurable(pid, "q1"); err != nil || cm != nil {
+		t.Fatal(cm, err)
+	}
+	m.Flush()
+	if len(countdownWrites(st.fakeStore)) != 1 {
+		t.Fatal("fast mode must still store the start")
+	}
+}
+
+func TestCountdown_ResilienceStartsReadBack(t *testing.T) {
+	p := surveyDeck()
+	st := newFake(p)
+	const at = 1_700_000_000_000 - 120_000 // two minutes before the restart
+	st.results = &store.Results{
+		Participants: []store.Participant{{PresentationID: p.ID, ID: "p1"}, {PresentationID: p.ID, ID: "p2"}},
+		Countdowns: []store.CountdownStart{
+			{PresentationID: p.ID, ParticipantID: "p1", SlideID: "q1", Round: 0, StartedAt: at},
+			{PresentationID: p.ID, ParticipantID: "p1", SlideID: "q1", Round: 0, StartedAt: at + 5000}, // never kept
+			{PresentationID: p.ID, ParticipantID: "p1", SlideID: "q2", Round: 3, StartedAt: at},        // an old round
+			{PresentationID: p.ID, ParticipantID: "gone", SlideID: "q1", Round: 0, StartedAt: at},
+		},
+	}
+	m, _ := newMgr(t, st, cfg())
+	s, err := m.Get(context.Background(), p.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Control(Control{Action: "start"})
+	v, c, err := s.OpenCountdownDurable("p1", "q1")
+	if err != nil || v.StartedAt != at || c != stored {
+		t.Fatal(v, c, err)
+	}
+	// Past the stored deadline (60 s + grace): the late answer is refused.
+	if _, err := s.Respond("p1", "q1", choose("a")); !errors.Is(err, ErrTimeUp) {
+		t.Fatalf("late answer after a restart: %v", err)
+	}
+	if v, _, err := s.OpenCountdownDurable("p1", "q2"); err != nil || v.StartedAt == at {
+		t.Fatal("a start of an older round must not count", v, err)
+	}
+	if v, _, err := s.OpenCountdownDurable("p2", "q1"); err != nil || v.StartedAt == at {
+		t.Fatal("another participant has their own countdown", v, err)
+	}
+	if mine, _ := s.Mine("p1"); mine.Countdowns["q1"] == nil || mine.Countdowns["q1"].StartedAt != at {
+		t.Fatalf("%+v", mine.Countdowns)
+	}
+	m.Flush()
+	for _, w := range countdownWrites(st) {
+		if w.ParticipantID == "p1" && w.SlideID == "q1" {
+			t.Fatal("a stored start was written again")
+		}
 	}
 }

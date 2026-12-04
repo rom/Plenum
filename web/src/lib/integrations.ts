@@ -112,6 +112,10 @@ export interface CheckResult {
   detail?: string;
   doc: string;
   test?: boolean;
+  /** Another message than the usual one: check.<id>.<fix>. */
+  fix?: string;
+  /** Values of that message besides detail. */
+  params?: Record<string, string>;
 }
 
 export interface CheckGroup {
@@ -138,6 +142,12 @@ export function worst(checks: CheckResult[]): CheckStatus {
   if (checks.some((c) => c.status === 'fail')) return 'fail';
   if (checks.some((c) => c.status === 'warn')) return 'warn';
   return 'pass';
+}
+
+/** The i18n key and parameters of a failing check's fix. */
+export function fixMessage(c: CheckResult): { key: string; params: Record<string, string> } {
+  const fix = c.fix && /^[a-z_]+$/.test(c.fix) ? c.fix : 'fix';
+  return { key: 'check.' + c.id + '.' + fix, params: { ...c.params, detail: c.detail ?? '' } };
 }
 
 /** The i18n key and parameters of an outbound test's result. */

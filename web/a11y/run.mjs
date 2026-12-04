@@ -1435,18 +1435,23 @@ async function main() {
 
       // Big screen fit-to-space: tall content (a scale with three
       // statements, an open-text wall with many answers, a Q&A wall with
-      // many questions) stays between the title, the join bar and the
-      // footer at 1280×720, at 100 % and zoomed in. The content's bounding
-      // box (everything drawn, not only its clipping box) must not
-      // intersect theirs, and the walls must say how many items they leave
+      // many questions, a data chart) stays between the title, the join bar
+      // and the footer, and clear of the overlay controls in the bottom
+      // corners (full screen and zoom, sound), at 1280×720 and 1920×1080,
+      // at 100 % and zoomed in. The content's bounding box (everything
+      // drawn, not only its clipping box, so a chart's axis labels too)
+      // must not intersect theirs, the footer must not intersect the
+      // controls either, and the walls must say how many items they leave
       // out.
+      const tallTrack = await api(op, srv.url, 'POST', '/api/v1/media/audio', null, wav(), 'audio/wav');
       const tall = await api(op, srv.url, 'POST', '/api/v1/presentations/import', {
         title: 'Fit to space',
-        settings: { qa_enabled: true, show_join_bar: true },
+        settings: { qa_enabled: true, show_join_bar: true, sound: { background: { src: tallTrack.url, target: 'screen', loop: true, title: 'Calm theme', transcript: 'Instrumental music, no words.' } } },
         slides: [
           { type: 'scale', title: 'How well do these work for you?', scale_min: 1, scale_max: 5, min_label: 'Poorly', max_label: 'Very well', options: [{ id: 'o0', label: 'The new timetable' }, { id: 'o1', label: 'The shared calendar' }, { id: 'o2', label: 'Our weekly meetings' }] },
           { type: 'open_text', title: 'What should we change next term?' },
           { type: 'qa', title: 'Questions for the panel' },
+          { type: 'content', title: 'Visitors per month', body: 'Source: the front desk', data_chart: { type: 'column', labels: ['January', 'February', 'March', 'April', 'May', 'June'], series: [{ name: 'Visitors', values: [120, 340, 260, 410, 380, 500] }] } },
         ],
       });
       await api(op, srv.url, 'POST', `/api/v1/presentations/${tall.id}/live`, { action: 'start' });
@@ -1462,19 +1467,23 @@ async function main() {
       for (let i = 0; i < 8; i++) await say('questions', tallCrowd[i], { text: `Question ${i + 1}: will the new timetable apply to part-time staff as well, and from when?`, anonymous: true });
       // The presenter's own context (the big screen needs the sign-in).
       const fitScreen = await op.newPage();
-      await fitScreen.setViewportSize({ width: 1280, height: 720 });
       fitScreen.on('pageerror', (e) => console.log('   page error:', e.message));
       const fitBad = [];
-      for (const scale of [100, 175]) {
+      for (const [vw, vh] of [[1280, 720], [1920, 1080]]) for (const scale of [100, 175]) {
+        await fitScreen.setViewportSize({ width: vw, height: vh });
         await api(op, srv.url, 'POST', `/api/v1/presentations/${tall.id}/projector`, { scale });
-        for (const [idx, kind] of [[0, 'scale'], [1, 'open_text'], [2, 'qa']]) {
+        for (const [idx, kind] of [[0, 'scale'], [1, 'open_text'], [2, 'qa'], [3, 'chart']]) {
           await api(op, srv.url, 'POST', `/api/v1/presentations/${tall.id}/live`, { action: 'goto', index: idx });
           await fitScreen.goto(srv.url + '/screen/' + tall.id);
-          await fitScreen.waitForSelector('.stage .res');
+          await fitScreen.waitForSelector(':is(.stage .res, .stage .cc-main)');
+          await fitScreen.waitForSelector('.screen-root > .snd');
+          // The browser may block the soundtrack: continue without sound, so
+          // the gate does not cover the slide for the axe check.
+          await fitScreen.waitForSelector('.gate', { timeout: 3000 }).then(() => fitScreen.click('.gate button:not(.primary)')).catch(() => {});
           await fitScreen.waitForTimeout(800);
           const r = await fitScreen.evaluate(() => {
             const box = (e) => (e ? e.getBoundingClientRect() : null);
-            const res = document.querySelector('.stage .res');
+            const res = document.querySelector(':is(.stage .res, .stage .cc-main)');
             let t = Infinity, b = -Infinity, l = Infinity, rt = -Infinity;
             for (const el of res.querySelectorAll('*')) {
               if (el.closest('.sr-only, [data-fit-hidden]')) continue;
@@ -1484,16 +1493,21 @@ async function main() {
             }
             const content = { top: t, bottom: b, left: l, right: rt };
             const hit = (o) => !!o && content.top < o.bottom - 0.5 && content.bottom > o.top + 0.5 && content.left < o.right - 0.5 && content.right > o.left + 0.5;
-            const others = { title: box(document.querySelector('.stage .head')), 'join bar': box(document.querySelector('.stage .joinbar')), footer: box(document.querySelector('.stage .foot')) };
-            return { overlaps: Object.entries(others).filter(([, o]) => hit(o)).map(([k]) => k), more: document.querySelector('.stage .res .more')?.textContent ?? '', join: !!others['join bar'], ps: document.querySelector('.screen-root')?.getAttribute('style') ?? '' };
+            const controls = { 'full screen and zoom controls': box(document.querySelector('.screen-root > .tools')), 'sound controls': box(document.querySelector('.screen-root > .snd')) };
+            const others = { title: box(document.querySelector('.stage :is(.head, .cc-head)')), 'join bar': box(document.querySelector('.stage .joinbar')), footer: box(document.querySelector('.stage .foot')), ...controls };
+            const meet = (a, o) => !!a && !!o && a.top < o.bottom - 0.5 && a.bottom > o.top + 0.5 && a.left < o.right - 0.5 && a.right > o.left + 0.5;
+            const footHits = Object.entries(controls).filter(([, o]) => meet(others.footer, o)).map(([k]) => `footer overlaps the ${k}`);
+            return { overlaps: Object.entries(others).filter(([, o]) => hit(o)).map(([k]) => k), footHits, more: document.querySelector('.stage .res .more')?.textContent ?? '', join: !!others['join bar'], ctl: Object.values(controls).every(Boolean), ps: document.querySelector('.screen-root')?.getAttribute('style') ?? '' };
           });
-          const name = `screen: ${kind} fits between title, join bar and footer (1280×720, ${scale} %)`;
+          const name = `screen: ${kind} fits between title, join bar, footer and corner controls (${vw}×${vh}, ${scale} %)`;
           if (!r.join) fitBad.push(`${name}: no join bar`);
+          if (!r.ctl) fitBad.push(`${name}: corner controls missing`);
           if (r.overlaps.length) fitBad.push(`${name}: content overlaps the ${r.overlaps.join(', ')}`);
-          if (kind !== 'scale' && !/^\+\d+ more$/.test(r.more)) fitBad.push(`${name}: no "+N more" (got "${r.more}")`);
-          console.log(`${r.overlaps.length ? 'FAIL' : 'ok  '} ${name}${r.more ? ` (${r.more})` : ''}`);
+          if (r.footHits.length) fitBad.push(`${name}: ${r.footHits.join(', ')}`);
+          if ((kind === 'open_text' || kind === 'qa') && !/^\+\d+ more$/.test(r.more)) fitBad.push(`${name}: no "+N more" (got "${r.more}")`);
+          console.log(`${r.overlaps.length || r.footHits.length ? 'FAIL' : 'ok  '} ${name}${r.more ? ` (${r.more})` : ''}`);
         }
-        await check(fitScreen, `screen: fitted open-text wall and Q&A (${scale} %)`, { settle: 200 });
+        if (vw === 1280) await check(fitScreen, `screen: fitted open-text wall, Q&A and chart (${scale} %)`, { settle: 200 });
       }
       if (fitBad.length) {
         failed = true;
@@ -1502,6 +1516,102 @@ async function main() {
       }
       await api(op, srv.url, 'POST', `/api/v1/presentations/${tall.id}/live`, { action: 'stop' });
       await fitScreen.close();
+
+      // Projector mode: the big screen's high-contrast variant. With the
+      // light theme the stage must be white with black text (it once let
+      // the black screen behind show through, so the title was black on
+      // black). axe checks the light theme on a content slide, a results
+      // slide, a chart and a quiz countdown; axe cannot measure text in SVG
+      // (chart labels, the countdown) and reports a 1:1 ratio only as "needs
+      // review", so every text on the stage is also measured here against
+      // the colour actually behind it, for every theme.
+      const projDeck = await api(op, srv.url, 'POST', '/api/v1/presentations/import', {
+        title: 'Projector check',
+        settings: { theme: 'light', show_join_bar: true },
+        slides: [
+          { type: 'content', title: 'Welcome to the meeting', body: 'Body text for the audience.' },
+          { type: 'multiple_choice', title: 'Which day suits you?', body: 'Pick one', options: [{ id: 'o0', label: 'Monday' }, { id: 'o1', label: 'Wednesday' }, { id: 'o2', label: 'Friday' }] },
+          { type: 'content', title: 'Visitors per month', body: 'Source: the front desk', data_chart: { type: 'column', labels: ['January', 'February', 'March', 'April'], series: [{ name: 'Visitors', values: [120, 340, 260, 410] }] } },
+          { type: 'quiz', title: 'What is 2 + 2?', options: [{ id: 'o0', label: '3' }, { id: 'o1', label: '4' }], correct: ['o1'], time_limit: 600 },
+        ],
+      });
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${projDeck.id}/live`, { action: 'start' });
+      Object.assign(projDeck, await api(op, srv.url, 'GET', `/api/v1/presentations/${projDeck.id}`));
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${projDeck.id}/live`, { action: 'goto', index: 1 });
+      for (let i = 0; i < 3; i++) {
+        const j = await fetch(srv.url + '/api/v1/join', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: projDeck.code }) }).then((r) => r.json());
+        await fetch(`${srv.url}/api/v1/live/${projDeck.code}/respond`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Participant': j.token }, body: JSON.stringify({ slide_id: projDeck.slides[1].id, answer: { choices: ['o' + (i % 2)] } }) });
+      }
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${projDeck.id}/live`, { action: 'show_results' });
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${projDeck.id}/projector`, { enabled: true });
+      const themeNames = (await api(op, srv.url, 'GET', '/api/v1/themes')).map((t) => t.name);
+      const projScreen = await op.newPage();
+      await projScreen.setViewportSize({ width: 1280, height: 720 });
+      projScreen.on('pageerror', (e) => console.log('   page error:', e.message));
+      const projBad = [];
+      for (const [idx, kind] of [[0, 'content'], [1, 'results'], [2, 'chart'], [3, 'quiz countdown']]) {
+        await api(op, srv.url, 'POST', `/api/v1/presentations/${projDeck.id}/live`, { action: 'goto', index: idx });
+        await projScreen.goto(srv.url + '/screen/' + projDeck.id);
+        await projScreen.waitForSelector('[data-projector] .stage .title');
+        await check(projScreen, `screen: projector mode, light theme, ${kind}`, { settle: 800 });
+        // The other themes: the stage's theme is switched in place (the
+        // boosted colours apply by attribute), which keeps this quick.
+        for (const theme of themeNames) {
+          const bad = await projScreen.evaluate((theme) => {
+            const stage = document.querySelector('[data-projector] .stage');
+            stage.setAttribute('data-theme', theme);
+            const cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+            const rgba = (c) => {
+              cv.clearRect(0, 0, 1, 1);
+              cv.fillStyle = '#000';
+              cv.fillStyle = c;
+              cv.fillRect(0, 0, 1, 1);
+              const d = cv.getImageData(0, 0, 1, 1).data;
+              return [d[0], d[1], d[2], d[3] / 255];
+            };
+            const over = (top, under) => top.slice(0, 3).map((v, i) => v * top[3] + under[i] * (1 - top[3])).concat(1);
+            const lum = (c) => 0.2126 * ch(c[0]) + 0.7152 * ch(c[1]) + 0.0722 * ch(c[2]);
+            const ch = (v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+            const ratio = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+            const out = [];
+            if (rgba(getComputedStyle(stage).backgroundColor)[3] < 1) out.push('the stage has no solid background');
+            for (const el of stage.querySelectorAll('*')) {
+              if (el.closest('.sr-only, .qr-overlay, [data-fit-hidden]')) continue;
+              const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+              if (!own) continue;
+              const r = el.getBoundingClientRect();
+              const cs = getComputedStyle(el);
+              if (!r.width || !r.height || cs.visibility === 'hidden') continue;
+              const svgText = el instanceof SVGElement;
+              const fg = rgba(svgText ? cs.fill : cs.color);
+              if (fg[3] === 0) continue;
+              // The colour behind: the nearest backgrounds up to the stage,
+              // composited over each other.
+              const layers = [];
+              for (let p = el; p && p !== stage.parentElement; p = p.parentElement) {
+                if (p instanceof SVGElement) continue;
+                const b = rgba(getComputedStyle(p).backgroundColor);
+                if (b[3] > 0) layers.push(b);
+                if (b[3] === 1) break;
+              }
+              const bg = layers.reverse().reduce((u, t) => over(t, u), [0, 0, 0, 1]);
+              const size = parseFloat(cs.fontSize);
+              const large = size >= 24 || (size >= 18.66 && parseInt(cs.fontWeight, 10) >= 700);
+              const v = ratio(over(fg, bg), bg);
+              if (v < (large ? 3 : 4.5)) out.push(`"${el.textContent.trim().slice(0, 30)}" (${el.tagName.toLowerCase()}.${[...el.classList].join('.')}) ${v.toFixed(2)}:1`);
+            }
+            return out;
+          }, theme);
+          if (bad.length) projBad.push(`${theme}, ${kind}: ${bad.join(', ')}`);
+        }
+      }
+      if (projBad.length) {
+        failed = true;
+        results.push({ page: 'screen: projector mode contrast', url: projScreen.url(), violations: [{ id: 'projector-contrast', impact: 'serious', help: projBad.join('; '), nodes: [] }] });
+        console.log('FAIL screen: projector mode contrast\n     ' + projBad.join('\n     '));
+      } else console.log(`ok   screen: projector mode contrast (${themeNames.length} themes, 4 slides)`);
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${projDeck.id}/live`, { action: 'stop' });
+      await projScreen.close();
 
       // Audience language: a Finnish presentation presented from an English
       // interface. The big screen and the phone are in Finnish (texts, lang

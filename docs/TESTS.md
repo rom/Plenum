@@ -158,6 +158,8 @@ The AI tests never touch the network. Every backend (Ollama, OpenAI-compatible, 
 
 It asserts that (a) every answer whose receipt said saved is in the database, (b) resends create no duplicates (word-cloud and open-text entries exactly once per key, one choice answer per participant), and (c) in fast mode a crash loses at most the answers from the last write interval and no receipt ever said saved. `TestCrash_*` takes about 20 s.
 
+`internal/app/crash_lti_test.go` does the same for LMS grade passback against a fake LMS in the test process: it kills the server after it claimed a queued grade but before the score reached the platform (`server/lti/before-score`), and after the platform accepted the score but before the outcome was recorded (`server/lti/after-score`). It checks that the grade is left pending with the attempt counted, lets the claim run out, restarts the server and checks that the grade is sent and recorded as sent (a score posted twice is the same score), and that grades queued while the server was down are sent at start. Claims, shutdown, a newer grade queued during a send, failure reasons and two nodes sending at once are tested in `internal/server/lti_grades_test.go`.
+
 ### Sandbox tests
 
 `internal/harden` tests apply real restrictions in a **subprocess** (the test binary re-executes itself), because Landlock and seccomp cannot be undone. The subprocess verifies that `execve` fails with `EPERM` and that files outside the allow-list are unreadable. If the kernel lacks support, the tests are skipped and `best_effort` degradation is verified instead. In-process tests cover filter construction, ABI masks and `/proc/self/status` parsing.
@@ -172,7 +174,7 @@ It asserts that (a) every answer whose receipt said saved is in the database, (b
 
 ### Accessibility tests
 
-`web/a11y/run.mjs` (`npm run a11y`) builds the web app and the server, starts the server on a free port with a throwaway SQLite database, and drives it with Playwright (Chromium). It runs [axe-core](https://github.com/dequelabs/axe-core) with the WCAG 2.0/2.1 A and AA rules on the join and login pages, the dashboard and its dialogs, the editor, the presenter console, the big screen, the results, account and admin pages, and the participant view for every slide type (unanswered and, for several types, answered). Violations with impact *serious* or *critical* fail the run; *moderate* and *minor* ones are warnings.
+`web/a11y/run.mjs` (`npm run a11y`) builds the web app and the server, starts the server on a free port with a throwaway SQLite database, and drives it with Playwright (Chromium). It runs [axe-core](https://github.com/dequelabs/axe-core) with the WCAG 2.0/2.1 A and AA rules on the join and login pages, the dashboard and its dialogs, the editor, the presenter console, the big screen, the results, account and admin pages, and the participant view for every slide type (unanswered and, for several types, answered). Violations with impact *serious* or *critical* fail the run; *moderate* and *minor* ones are warnings. The big screen in projector mode is checked with axe for the light theme (content, results, chart and quiz countdown), and every text on the stage, SVG chart labels and the countdown included, is measured against the colour behind it for every theme (axe cannot measure text in SVG and only flags a 1:1 ratio for review). On the big screen, tall content (a scale, an open-text wall, a Q&A wall and a data chart) is also measured at 1280×720 and 1920×1080, at 100 % and 175 % zoom: everything it draws must stay clear of the title, the join bar, the footer and the overlay controls in the bottom corners (full screen and zoom, sound), and the footer clear of those controls.
 
 ```bash
 cd web
@@ -212,7 +214,7 @@ Each v0.7 feature has unit tests next to its code, HTTP tests with negative and 
 | Follow-ups from the console | `internal/server/followup_test.go`, `internal/live/followup_test.go`, `internal/export/followup_test.go` | `followup.test.ts` |
 | Rehearsal and demo mode | `internal/server/rehearsal_test.go`, `rehearsal_cluster_test.go`, `internal/live/rehearsal_test.go` | `rehearsal.test.ts` |
 | Join codes and QR-only joining | `internal/server/joincode_test.go`, `joincode_cluster_test.go`, `internal/live/joincode_test.go`, `internal/store/joincodes_test.go` | `code.test.ts`, `joinqr.test.ts` |
-| Zoom and projector | `internal/server/projector_test.go` | `zoom.test.ts`, `projector.test.ts`, `keys-projector.test.ts` |
+| Zoom and projector | `internal/server/projector_test.go` | `zoom.test.ts`, `projector.test.ts`, `keys-projector.test.ts`, `overlays.test.ts` |
 | Progress meter | `internal/live/progress_test.go` | `progress.test.ts` |
 | Sound | `internal/server/audio_test.go`, `internal/live/sound_test.go`, `internal/config/audio_test.go` | `sound.test.ts` |
 | Audience language | – | `audience.test.ts` (forbids the interface translator in audience components and checks all five languages), `i18n.test.ts` |

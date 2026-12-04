@@ -50,7 +50,7 @@
 </div>
 
 <style>
-  .board { height: 100%; padding: 4vh 5vw; display: grid; align-content: start; gap: 3vh; overflow: auto; background: var(--bg-gradient, var(--bg)); color: var(--text); }
+  .board { height: 100%; padding: 4vh 5vw max(4vh, var(--ctl-reserve, 0px)); display: grid; align-content: start; gap: 3vh; overflow: auto; background: var(--bg-gradient, var(--bg)); color: var(--text); }
   h1 { font-size: clamp(1.4rem, 3.2vw, 4rem); margin: 0; }
   table { border-collapse: collapse; font-size: clamp(1rem, 1.8vw, 2.4rem); width: 100%; }
   th, td { padding: 0.35em 0.6em; border-bottom: 1px solid color-mix(in srgb, var(--text) 25%, transparent); text-align: start; }

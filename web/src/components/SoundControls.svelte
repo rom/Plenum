@@ -92,6 +92,8 @@
   }
   .screen.idle:not(:focus-within) { opacity: 0; }
   .screen .note { color: #e5e7eb; }
+  /* On the big screen the track title stays on the controls' row (unless it is long): the controls are kept clear of the slide, so every row costs the slide height. */
+  .screen .tr { flex-basis: auto; min-width: 0; }
   .gate {
     position: fixed; inset: 0; z-index: 60; display: grid; place-content: center; justify-items: center; gap: 0.8rem;
     background: rgba(0, 0, 0, 0.82); color: #fff; text-align: center; padding: 2rem;

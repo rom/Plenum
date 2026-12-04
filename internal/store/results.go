@@ -220,6 +220,9 @@ type Results struct {
 	LabelLinks []QALabelLink
 	// Keys are the idempotency keys of stored answers (answer_keys).
 	Keys []AnswerKey
+	// Countdowns are the starts of per-participant countdowns
+	// (countdown_starts).
+	Countdowns []CountdownStart
 }
 
 // LoadResponses loads the stored answers (not text entries) of a
@@ -322,6 +325,9 @@ func (s *Store) LoadResults(ctx context.Context, pid string) (*Results, error) {
 	if r.Keys, err = s.loadAnswerKeys(ctx, pid); err != nil {
 		return nil, err
 	}
+	if r.Countdowns, err = s.loadCountdownStarts(ctx, pid); err != nil {
+		return nil, err
+	}
 	if err := s.loadQA(ctx, pid, r); err != nil {
 		return nil, err
 	}
@@ -335,6 +341,7 @@ func (s *Store) PurgeBefore(ctx context.Context, cutoff int64) (int64, error) {
 	stmts := []string{
 		`DELETE FROM responses WHERE created_at<?`,
 		`DELETE FROM answer_keys WHERE created_at<?`,
+		`DELETE FROM countdown_starts WHERE started_at<?`,
 		`DELETE FROM text_entries WHERE created_at<?`,
 	}
 	// Votes, replies and labels of the questions that go (see qa.go).
