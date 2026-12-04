@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { art } from '../lib/artimg';
   import type { Answer, Point, Slide } from '../lib/types';
   import { nudge, pinFromClick } from '../lib/interactive';
   import { pct as pctOf, region } from '../lib/pinquiz';
@@ -60,7 +61,7 @@
   <p class="hint">{quiz ? ta('part.pinQuizHint') : maxPins === 1 ? ta('part.pinHint') : ta('part.pinHintMany', { count: maxPins })}</p>
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div class="board" class:blank={!slide.image} bind:this={board} onclick={tap}>
-    {#if slide.image}<img src={slide.image} alt={slide.image_alt || slide.title} draggable="false" />{/if}
+    {#if slide.image}<img use:art={slide.image} alt={slide.image_alt || slide.title} draggable="false" />{/if}
     {#each pins as p, i (i)}
       <button type="button" class="pin" style:left="{p.x * 100}%" style:top="{p.y * 100}%" aria-label={ta('part.pinAt', { n: i + 1, x: pct(p.x), y: pct(p.y) })}
         onkeydown={(e) => key(e, i)} {disabled}><Icon name="pin" size={30} /></button>

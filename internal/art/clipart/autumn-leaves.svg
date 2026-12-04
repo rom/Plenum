@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="60" cy="60" r="54" fill="var(--art-soft,#e7ecff)"/>
+  <path d="M40.0 86.0Q53.0 53.5 24.0 34.0Q11.0 66.5 40.0 86.0Z" fill="var(--art-2,#e8590c)"/>
+  <path d="M40.0 86.0L26.4 41.8M40.0 86.0L42.9 95.4" fill="none" stroke="var(--art-wood-2,#7a4e2d)" stroke-width="2.5"/>
+  <path d="M72.0 74.0Q102.2 62.2 98.0 30.0Q67.8 41.8 72.0 74.0Z" fill="var(--art-4,#f59f00)"/>
+  <path d="M72.0 74.0L94.1 36.6M72.0 74.0L67.3 81.9" fill="none" stroke="var(--art-wood-2,#7a4e2d)" stroke-width="2.5"/>
+  <path d="M56.0 104.0Q78.8 94.6 78.0 70.0Q55.2 79.4 56.0 104.0Z" fill="var(--art-red,#e03131)"/>
+  <path d="M56.0 104.0L74.7 75.1M56.0 104.0L52.0 110.1" fill="none" stroke="var(--art-wood-2,#7a4e2d)" stroke-width="2.5"/>
+  <path d="M30.0 58.0Q27.3 45.0 14.0 44.0Q16.7 57.0 30.0 58.0Z" fill="var(--art-sun,#ffd43b)"/>
+  <path d="M86.0 96.0Q99.9 95.3 104.0 82.0Q90.1 82.7 86.0 96.0Z" fill="var(--art-2,#e8590c)"/>
+  <path d="M54 24c3 2 6 2 9 0M64 16c2 2 4 2 6 0" fill="none" stroke="var(--art-wood,#b07a4a)" stroke-width="2.5"/>
+</svg>

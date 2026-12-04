@@ -12,15 +12,19 @@ import (
 	"strings"
 	"time"
 
+	"github.com/rom/plenum/internal/art"
 	"github.com/rom/plenum/internal/export"
 	"github.com/rom/plenum/internal/live"
 	"github.com/rom/plenum/internal/model"
 )
 
 // reportLogo loads the presentation logo when it is an uploaded PNG or
-// JPEG. Remote logos are never fetched (no server-side requests to
+// JPEG, or draws it when it comes from the picture library. Remote logos are never fetched (no server-side requests to
 // user-supplied URLs).
 func (s *Server) reportLogo(r *http.Request, p *model.Presentation) *export.Logo {
+	if art.IsRef(p.Settings.Logo) {
+		return export.LibraryLogo(p.Settings, p.Settings.Logo)
+	}
 	id, ok := strings.CutPrefix(p.Settings.Logo, "/media/")
 	if !ok || !model.ValidID(id) {
 		return nil

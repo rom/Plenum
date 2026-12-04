@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="60" cy="60" r="54" fill="var(--art-soft,#e7ecff)"/>
+  <path d="M38 30H26v6a14 14 0 0 0 14 14" fill="none" stroke="var(--art-4,#f59f00)" stroke-width="6"/>
+  <path d="M82 30h12v6a14 14 0 0 1-14 14" fill="none" stroke="var(--art-4,#f59f00)" stroke-width="6"/>
+  <path d="M36 22h48v20a24 24 0 0 1-48 0Z" fill="var(--art-4,#f59f00)"/>
+  <rect x="54" y="64" width="12" height="16" fill="var(--art-4,#f59f00)"/>
+  <rect x="42" y="78" width="36" height="8" rx="2" fill="var(--art-4,#f59f00)"/>
+  <rect x="34" y="86" width="52" height="20" rx="3" fill="var(--art-wood-2,#7a4e2d)"/>
+  <rect x="46" y="91" width="28" height="10" rx="2" fill="var(--art-sun,#ffd43b)"/>
+  <polygon points="60.0,31.0 62.4,36.8 68.6,37.2 63.8,41.2 65.3,47.3 60.0,44.0 54.7,47.3 56.2,41.2 51.4,37.2 57.6,36.8" fill="var(--art-white,#ffffff)"/>
+  <path d="M43 28v12" fill="none" stroke="var(--art-white,#ffffff)" stroke-width="4" opacity="0.6"/>
+  <path d="M20 20l3 3M100 20l-3 3M14 50h4M102 50h4" fill="none" stroke="var(--art-1,#3b5bdb)" stroke-width="3"/>
+</svg>

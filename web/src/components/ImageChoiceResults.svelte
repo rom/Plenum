@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { art } from '../lib/artimg';
   import type { OptionResult } from '../lib/types';
   import { barFraction, roundPercents } from '../lib/chart';
   import AnimatedNumber from './AnimatedNumber.svelte';
@@ -22,7 +23,7 @@
         <div class="col">
           <div class="val"><AnimatedNumber value={pcts[i]} {lang} suffix="%" /></div>
           <div class="track"><div class="fill" style:height="{barFraction(o.count, max) * 100}%" style:background={color(i)}></div></div>
-          {#if o.image}<img src={o.image} alt="" class="thumb" />{/if}
+          {#if o.image}<img use:art={o.image} alt="" class="thumb" />{/if}
           {#if o.label}<div class="lbl">{o.label}</div>{/if}
         </div>
       {/each}
@@ -31,7 +32,7 @@
     <ul class="bars" aria-hidden="true">
       {#each options as o, i (o.id)}
         <li>
-          {#if o.image}<img src={o.image} alt="" class="thumb" />{:else}<span class="thumb"></span>{/if}
+          {#if o.image}<img use:art={o.image} alt="" class="thumb" />{:else}<span class="thumb"></span>{/if}
           <div class="body">
             {#if o.label}<div class="lbl">{o.label}</div>{/if}
             <div class="track"><div class="fill" style:width="{barFraction(o.count, max) * 100}%" style:background={color(i)}></div></div>

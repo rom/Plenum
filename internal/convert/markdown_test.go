@@ -227,3 +227,27 @@ func FuzzParseMarkdown(f *testing.F) {
 		}
 	})
 }
+
+// Pictures from the built-in library keep their references and alt text.
+func TestMarkdown_LibraryPictures(t *testing.T) {
+	p := &model.Presentation{Title: "Library", Settings: model.Settings{Logo: "icon:star?color=muted"}, Slides: []model.Slide{
+		{Type: model.Content, Title: "Hello", Image: "icon:rocket?color=accent&size=l", ImageAlt: "Rocket"},
+		{Type: model.ImageChoice, Title: "Pick", Options: []model.Option{{Image: "clipart:sun", Alt: "Sun"}, {Image: "icon:moon?color=1f2e3d", Alt: "Moon"}}},
+	}}
+	if err := model.Normalize(p); err != nil {
+		t.Fatal(err)
+	}
+	md := MarshalMarkdown(p)
+	got, err := ParseMarkdown(string(md))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Normalize(got); err != nil {
+		t.Fatalf("%v\n%s", err, md)
+	}
+	a, _ := json.Marshal(p)
+	b, _ := json.Marshal(got)
+	if string(a) != string(b) {
+		t.Fatalf("round trip differs\n%s\n%s\n%s", md, a, b)
+	}
+}

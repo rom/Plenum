@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { art } from '../lib/artimg';
   import type { Area, Slide } from '../lib/types';
   import { parseNumber } from '../lib/slides';
   import { MAX_AREAS, areaKey, clampArea, maxCircleWidth, newArea, pct, resizeArea, roundHeight, setShape } from '../lib/pinquiz';
@@ -110,7 +111,7 @@
   {#if slide.image}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div class="board" bind:this={board} onpointermove={moveDrag} onpointerup={up} onpointercancel={up}>
-      <img src={slide.image} alt={slide.image_alt ?? ''} draggable="false" onload={loaded} />
+      <img use:art={slide.image} alt={slide.image_alt ?? ''} draggable="false" onload={loaded} />
       {#each areas as a, i (i)}
         <button type="button" class="area" class:circle={a.shape === 'circle'} class:sel={selected === i}
           aria-label={describe(a, i)} aria-describedby="areakeys-{slide.id}"

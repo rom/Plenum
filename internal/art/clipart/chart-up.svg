@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="60" cy="60" r="54" fill="var(--art-soft,#e7ecff)"/>
+  <line x1="40" y1="92" x2="30" y2="112" stroke="var(--art-dark,#343a40)" stroke-width="4"/>
+  <line x1="80" y1="92" x2="90" y2="112" stroke="var(--art-dark,#343a40)" stroke-width="4"/>
+  <rect x="14" y="18" width="92" height="74" rx="6" fill="var(--art-white,#ffffff)" stroke="var(--art-dark,#343a40)" stroke-width="3"/>
+  <rect x="26" y="66" width="12" height="16" rx="2" fill="var(--art-1,#3b5bdb)"/>
+  <rect x="44" y="56" width="12" height="26" rx="2" fill="var(--art-3,#2f9e44)"/>
+  <rect x="62" y="46" width="12" height="36" rx="2" fill="var(--art-4,#f59f00)"/>
+  <rect x="80" y="36" width="12" height="46" rx="2" fill="var(--art-2,#e8590c)"/>
+  <polyline points="24,56 42,44 58,48 88,26" fill="none" stroke="var(--art-dark,#343a40)" stroke-width="4"/>
+  <path d="M77 25h12v12" fill="none" stroke="var(--art-dark,#343a40)" stroke-width="4"/>
+</svg>
