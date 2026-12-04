@@ -2184,6 +2184,10 @@
  "report.format.xlsx": "Excel (XLSX)",
  "report.format.csv": "CSV",
  "report.format.md": "Markdown",
+ "report.format.docx": "Word (DOCX)",
+ "report.format.rtf": "Rich text (RTF)",
+ "report.format.svg": "SVG pictures",
+ "report.format.jpg": "JPG pictures",
  "report.dataTables": "Add a data table after every chart",
  "report.pdfNote": "The PDF declares its language and title and includes data tables, but it is not a tagged PDF. Use Markdown or XLSX if you need fully accessible output.",
  "report.build": "Download report",
@@ -2611,5 +2615,13 @@
  "typeDesc.best_worst": "Pick the most and least important in each round",
  "typeDesc.pairwise": "Choose the better of two, pair by pair",
  "typeDesc.prediction": "Guess first, see the answer, then reflect",
- "typeDesc.quadrant_notes": "Notes in four named areas: SWOT, retros and more"
+ "typeDesc.quadrant_notes": "Notes in four named areas: SWOT, retros and more",
+ "export.more": "More formats",
+ "export.fmt.pdf": "PDF document",
+ "export.fmt.pptx": "PowerPoint (PPTX)",
+ "export.fmt.docx": "Word document (DOCX)",
+ "export.fmt.rtf": "Rich text (RTF)",
+ "export.fmt.svg": "SVG picture",
+ "export.fmt.jpg": "JPG picture",
+ "export.imagesHint": "Pictures: one per slide or table page; several are downloaded as a ZIP file."
 }

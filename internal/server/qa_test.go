@@ -122,7 +122,7 @@ func TestQA_ModeratorFlow(t *testing.T) {
 	if csv.code != 200 || !strings.Contains(string(csv.body), "We hire in spring.") || !strings.Contains(string(csv.body), "SECRETLABEL") {
 		t.Fatalf("csv: %d %s", csv.code, csv.body)
 	}
-	if r := mod.do("GET", base+"/qa/followup/export/pdf", nil); r.code != 404 {
+	if r := mod.do("GET", base+"/qa/followup/export/html", nil); r.code != 404 {
 		t.Fatalf("unknown format: %d", r.code)
 	}
 	res := owner.do("GET", base+"/results/export/csv", nil)

@@ -37,6 +37,8 @@
   import Icon from '../components/Icon.svelte';
   import RehearseDialog from '../components/RehearseDialog.svelte';
   import ScheduleDialog from '../components/ScheduleDialog.svelte';
+  import MoreFormats from '../components/MoreFormats.svelte';
+  import { contentFormats, withFormat } from '../lib/exportformats';
   import ShareDialog from '../components/ShareDialog.svelte';
   import type { PresPermissions } from '../lib/types';
   import { untrack } from 'svelte';
@@ -1097,6 +1099,7 @@
               <a class="btn sm" href="/api/v1/presentations/{pres.id}/document?format=json" download><Icon name="download" size={16} />{t('editor.exportJSON')}</a>
               <a class="btn sm" href="/api/v1/presentations/{pres.id}/document?format=yaml" download><Icon name="download" size={16} />{t('editor.exportYAML')}</a>
               <a class="btn sm" href="/api/v1/presentations/{pres.id}/document?format=md" download><Icon name="download" size={16} />{t('editor.exportMarkdown')}</a>
+              <MoreFormats small formats={contentFormats} href={(f) => withFormat(`/api/v1/presentations/${pres!.id}/document`, f)} />
             </div>
             <div class="row"><button class="btn sm" type="button" onclick={() => openCatalogueSave('template')}><Icon name="folder" size={16} />{t('catalogue.saveTemplate')}</button></div>
           {/if}

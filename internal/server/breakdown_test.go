@@ -180,7 +180,7 @@ func TestBreakdown_NegativeRequests(t *testing.T) {
 			t.Errorf("%s: %d %s", c.q, r.code, r.body)
 		}
 	}
-	if r := e.admin.do("GET", base+"/breakdown/export/pdf?source=dept&target=pref", nil); r.code != 404 {
+	if r := e.admin.do("GET", base+"/breakdown/export/pptx?source=dept&target=pref", nil); r.code != 404 {
 		t.Errorf("format: %d", r.code)
 	}
 }
@@ -458,7 +458,7 @@ func TestUsage_SecurityScopedAggregates(t *testing.T) {
 	if r := o.admin.do("GET", "/api/v1/admin/usage/export/xlsx", nil); r.code != 200 {
 		t.Fatalf("xlsx: %d", r.code)
 	}
-	if r := o.admin.do("GET", "/api/v1/admin/usage/export/pdf", nil); r.code != 404 {
-		t.Fatalf("pdf: %d", r.code)
+	if r := o.admin.do("GET", "/api/v1/admin/usage/export/html", nil); r.code != 404 {
+		t.Fatalf("html: %d", r.code)
 	}
 }

@@ -19,7 +19,8 @@
   import ReportBuilder from '../components/ReportBuilder.svelte';
   import LtiGrades from '../components/LtiGrades.svelte';
   import ResultShares from '../components/ResultShares.svelte';
-  import { exportURL, mergedGroups, reportFormats } from '../lib/wordgroups';
+  import { exportURL, mergedGroups, moreReportFormats, reportFormats, type ReportFormat } from '../lib/wordgroups';
+  import MoreFormats from '../components/MoreFormats.svelte';
 
   let props: { id: string } = $props();
   const id = untrack(() => props.id);
@@ -92,6 +93,7 @@
         {#each reportFormats as f, i (f.format)}
           <a class="btn" class:primary={i === 0} href={exportURL(id, f.format)} download><Icon name="download" size={18} />{t(f.label)}</a>
         {/each}
+        <MoreFormats formats={moreReportFormats} href={(f) => exportURL(id, f as ReportFormat)} />
       </div>
     </div>
     <div class="card recap">

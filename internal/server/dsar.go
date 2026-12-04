@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"github.com/rom/plenum/internal/auth"
+	"github.com/rom/plenum/internal/export"
 	"github.com/rom/plenum/internal/live"
 	"github.com/rom/plenum/internal/model"
 	"github.com/rom/plenum/internal/store"
@@ -402,6 +403,21 @@ func (s *Server) handleParticipantExport(w http.ResponseWriter, r *http.Request,
 		out.Questions = append(out.Questions, map[string]any{"question": x.Body, "status": x.Status, "created_at": x.CreatedAt})
 	}
 	sort.Strings(out.Upvoted)
+	if f := r.URL.Query().Get("format"); f != "" && f != "json" {
+		// A readable copy (document or pictures) of the same answers.
+		if !export.IsExtraFormat(f) {
+			writeErr(w, http.StatusNotFound, "not_found", "unknown format")
+			return
+		}
+		meta := export.TableMeta{Title: p.Title, Subtitle: export.TableSubtitle(p.Settings.Language, "answers"), Settings: p.Settings, Now: s.now()}
+		rendered, ok := s.renderDocument(w, r, export.TableReport(meta, export.ParticipantSheets(&p, d)), f)
+		if !ok {
+			return
+		}
+		s.audit(r.Context(), r, "participant", "dsar.participant_export", "presentation", p.ID, "success", map[string]any{"format": f})
+		sendRendered(w, rendered, "plenum-my-answers-"+safeFilename(p.Code))
+		return
+	}
 	s.audit(r.Context(), r, "participant", "dsar.participant_export", "presentation", p.ID, "success", nil)
 	w.Header().Set("Content-Disposition", `attachment; filename="plenum-my-answers-`+p.Code+`.json"`)
 	writeJSON(w, http.StatusOK, out)

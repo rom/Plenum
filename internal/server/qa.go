@@ -7,7 +7,6 @@ package server
 // requiring write or present.
 
 import (
-	"bytes"
 	"context"
 	"net/http"
 	"sort"
@@ -273,28 +272,11 @@ func (s *Server) handleQAFollowupExport(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return
 	}
-	format := r.PathValue("format")
-	if format != "csv" && format != "xlsx" {
-		writeErr(w, http.StatusNotFound, "not_found", "unknown format")
+	format, ok := tableFormat(w, r)
+	if !ok {
 		return
 	}
 	sheets := []export.Sheet{export.FollowupSheet(s.followupRows(r.Context(), sess.Followup()))}
-	var buf bytes.Buffer
-	var err error
-	if format == "csv" {
-		err = export.WriteCSV(&buf, sheets)
-		w.Header().Set("Content-Type", "text/csv; charset=utf-8")
-	} else {
-		err = export.WriteXLSX(&buf, sheets)
-		w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-	}
-	if err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	name := safeFilename(p.Title) + "-followup-" + s.now().UTC().Format("20060102") + "." + format
-	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
-	w.Header().Set("Cache-Control", "no-store")
-	s.audit(r.Context(), r, "", "qa.followup.export", "presentation", p.ID, "success", map[string]any{"format": format})
-	_, _ = w.Write(buf.Bytes())
+	name := safeFilename(p.Title) + "-followup-" + s.now().UTC().Format("20060102")
+	s.writeTables(w, r, format, name, "qa.followup.export", "presentation", p.ID, s.tableMeta(p, "followup"), sheets, nil)
 }

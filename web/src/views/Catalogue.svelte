@@ -13,6 +13,8 @@
   import Shell from '../components/Shell.svelte';
   import Modal from '../components/Modal.svelte';
   import Icon from '../components/Icon.svelte';
+  import MoreFormats from '../components/MoreFormats.svelte';
+  import { extraFormats } from '../lib/exportformats';
   import CatalogueBrowser from '../components/CatalogueBrowser.svelte';
   import CataloguePreview from '../components/CataloguePreview.svelte';
 
@@ -183,7 +185,7 @@
     }
   }
 
-  const exportHref = (ids: string[], fmt: string) => '/api/v1/catalogue/export?ids=' + encodeURIComponent(ids.join(',')) + (fmt === 'json' ? '&format=json' : '');
+  const exportHref = (ids: string[], fmt: string) => '/api/v1/catalogue/export?ids=' + encodeURIComponent(ids.join(',')) + (fmt === 'yaml' ? '' : '&format=' + encodeURIComponent(fmt));
   const item = $derived(detail?.item);
   const statable = $derived(!!item && (item.kind === 'question' || item.kind === 'quiz' || item.kind === 'slide'));
   const flagged = $derived((stats?.flags ?? []).filter((f) => f !== 'small_sample'));
@@ -200,6 +202,7 @@
       {#if selected.length}
         <a class="btn" href={exportHref(selected, 'yaml')} download><Icon name="download" size={16} />{t('catalogue.exportN', { count: selected.length })}</a>
         <a class="btn ghost" href={exportHref(selected, 'json')} download>JSON</a>
+        <MoreFormats formats={extraFormats} href={(f) => exportHref(selected, f)} />
       {/if}
     </div>
   </div>
@@ -242,6 +245,7 @@
           {#if item.can_manage && item.status === 'review'}<button class="btn sm" type="button" disabled={busy} onclick={() => act('withdraw')}>{t('catalogue.action.withdraw')}</button>{/if}
           {#if item.can_manage}<button class="btn sm" type="button" onclick={startEdit}><Icon name="edit" size={16} />{t('catalogue.editDetails')}</button>{/if}
           <a class="btn sm ghost" href={exportHref([item.id], 'yaml')} download><Icon name="download" size={16} />YAML</a>
+          <MoreFormats small formats={extraFormats} href={(f) => exportHref([item.id], f)} context={item.title} />
           {#if item.can_manage && item.status !== 'retired'}<button class="btn sm ghost" type="button" disabled={busy} onclick={() => act('retire')}>{t('catalogue.action.retire')}</button>{/if}
           {#if item.can_manage}<button class="btn sm danger" type="button" onclick={remove}><Icon name="trash" size={16} />{t('editor.delete')}</button>{/if}
         </div>
