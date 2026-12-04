@@ -522,8 +522,8 @@ Each entry of `providers`:
 |---|---|---|
 | `name` | string | Required, unique, 1–32 of `a-z 0-9 - _`. Shown in the admin overview and audit log. |
 | `kind` | string | `ollama` (Ollama's `/api/chat`), `openai` (any OpenAI-compatible `/chat/completions` endpoint: llama.cpp server, vLLM, LocalAI, Mistral and most EU-hosted APIs) or `anthropic` (Anthropic Messages API, `/v1/messages`). |
-| `base_url` | string | API root without a trailing path for Ollama (`http://localhost:11434`); including the version for OpenAI-compatible APIs (`https://api.mistral.ai/v1`, `http://localhost:8080/v1`); defaults to `https://api.anthropic.com` for `anthropic`. **HTTPS is required**, except for local model servers: `localhost`, loopback, private and link-local addresses, single-label host names (`ollama` in Docker Compose) and `.local`, `.internal`, `.lan`, `.home.arpa` names. No credentials, query or fragment. Redirects are never followed. |
-| `model` | string | Required. The provider's model name; there are no built-in defaults (for example `llama3.1:8b`, `mistral-small-latest`, or `claude-sonnet-5-5` for Anthropic). |
+| `base_url` | string | API root without a trailing path for Ollama (`http://localhost:11434`); including the version for OpenAI-compatible APIs (`https://llm.example.eu/v1`, `http://localhost:8080/v1`); defaults to `https://api.anthropic.com` for `anthropic`. **HTTPS is required**, except for local model servers: `localhost`, loopback, private and link-local addresses, single-label host names (`ollama` in Docker Compose) and `.local`, `.internal`, `.lan`, `.home.arpa` names. No credentials, query or fragment. Redirects are never followed. |
+| `model` | string | Required. The provider's model name; there are no built-in defaults (for example `llama3.1:8b` for a local Ollama; for a hosted API, the model name from the provider's documentation). |
 | `api_key` / `api_key_file` | string | Sent as `Authorization: Bearer` (Ollama behind a proxy, OpenAI-compatible) or `x-api-key` (Anthropic, where it is required). Prefer `api_key_file` or `${ENV}`. Redacted in `config print` and the admin overview; never logged. |
 | `residency` | string | Required, ≤ 32 characters. Where the data is processed, shown to users next to every AI feature: for example `local`, `EU`, `SE`, `US`. |
 | `timeout` | duration | Optional per-provider override of `ai.timeout` (1s–5m). |
@@ -539,9 +539,9 @@ ai:
       residency: local
     - name: eu
       kind: openai
-      base_url: https://api.mistral.ai/v1
-      model: mistral-small-latest
-      api_key_file: /run/credentials/plenum.service/mistral_key
+      base_url: https://llm.example.eu/v1   # your provider's API root
+      model: your-model-name                # the provider's model name
+      api_key_file: /run/credentials/plenum.service/llm_key
       residency: EU
 ```
 
