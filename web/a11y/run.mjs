@@ -82,6 +82,9 @@ async function startServer() {
       '  seccomp: "off"',
       'logging:',
       '  level: warn',
+      // One key locked to the file: the settings editor shows it read-only.
+      'admin_settings:',
+      '  locked: [branding.support_url]',
       // AI on, with a local provider that is never reachable: the AI
       // buttons render and their fallback results are checked too.
       // LMS integration on (plain HTTP is allowed only for this check).
@@ -1469,6 +1472,26 @@ async function main() {
       await page.getByRole('tab', { name: 'Usage' }).click();
       await page.waitForSelector('[role=tabpanel] table');
       await check(page, 'admin: usage', { settle: 400 });
+      // Settings: all sections (read-only, locked and secret fields), the
+      // restart banner after saving a restart-only key, a search, and a
+      // refused change with its error next to the field.
+      const sv = await api(op, srv.url, 'GET', '/api/v1/admin/settings');
+      await api(op, srv.url, 'PUT', '/api/v1/admin/settings', { version: sv.version, set: { 'live.max_participants': 4000 } });
+      await page.getByRole('tab', { name: 'Settings' }).click();
+      await page.waitForSelector('[data-key="mail.password"]');
+      await page.waitForSelector('.banner');
+      await check(page, 'admin: settings (sections, locked, secret, restart banner)', { settle: 500 });
+      await page.fill('#settings-q', 'smtp');
+      await check(page, 'admin: settings search', { settle: 300 });
+      await page.fill('#settings-q', 'code length');
+      await page.locator('[data-key="live.code_length"] input').fill('99');
+      await page.locator('.bar .btn.primary').click();
+      await page.waitForSelector('[data-key="live.code_length"] .errs');
+      await check(page, 'admin: settings error state', { settle: 300 });
+      await page.locator('.bar .btn', { hasText: 'Discard' }).click();
+      await page.fill('#settings-q', '');
+      const sv2 = await api(op, srv.url, 'GET', '/api/v1/admin/settings');
+      await api(op, srv.url, 'PUT', '/api/v1/admin/settings', { version: sv2.version, reset: ['live.max_participants'] });
       // Units (ARIA tree), groups, and the participant sign-in page of an
       // exam-mode presentation (no IdP here, so its "unavailable" variant).
       const district = await api(op, srv.url, 'POST', '/api/v1/admin/units', { name: 'District' });

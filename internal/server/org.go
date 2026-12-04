@@ -107,8 +107,8 @@ func (s *Server) requireUserAdmin(h http.HandlerFunc) http.HandlerFunc {
 // permissionsFor lists u's permissions, plus users.manage.unit for unit
 // admins (so the UI can offer the scoped administration pages).
 func (s *Server) permissionsFor(ctx context.Context, u *store.User) []auth.Permission {
-	perms := s.rbac.Permissions(u.Role)
-	if s.rbac.Can(u.Role, auth.PermUsersManage) {
+	perms := s.d().rbac.Permissions(u.Role)
+	if s.d().rbac.Can(u.Role, auth.PermUsersManage) {
 		return perms
 	}
 	if units, err := s.store.AdminUnitsOf(ctx, u.ID); err == nil && len(units) > 0 {

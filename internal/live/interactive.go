@@ -380,7 +380,7 @@ func (s *Session) filterForm(sl *model.Slide, a *model.Answer) error {
 		if !ok || !fd.Kind.Text() {
 			continue
 		}
-		out, rejected, _ := s.m.filter.Apply(mode, v.Text)
+		out, rejected, _ := s.m.mod.Load().filter.Apply(mode, v.Text)
 		if rejected {
 			return ErrRejected
 		}

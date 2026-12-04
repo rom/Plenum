@@ -55,6 +55,9 @@ type Config struct {
 	LTI LTI `yaml:"lti"`
 	// Scheduler: timed starts and recurring sessions.
 	Scheduler Scheduler `yaml:"scheduler"`
+	// AdminSettings: editing these settings in the admin interface
+	// (see settings.go). Only the configuration file can change it.
+	AdminSettings AdminSettings `yaml:"admin_settings"`
 }
 
 // Server holds HTTP listener settings.
@@ -213,6 +216,9 @@ type Rehearsal struct {
 	// StartsPerHour limits how often one user can start a run (0: no
 	// limit).
 	StartsPerHour int `yaml:"starts_per_hour"`
+	// DemoEnabled lets presenters start demo runs (a simulated audience
+	// shown as a demo); rehearsals stay available either way.
+	DemoEnabled bool `yaml:"demo_enabled"`
 }
 
 // RateLimit configures abuse protection for anonymous endpoints.
@@ -333,6 +339,9 @@ type Catalogue struct {
 	// the first time the server starts with an empty catalogue. It runs
 	// once; deleted items do not come back.
 	StarterContent bool `yaml:"starter_content"`
+	// ApprovedOnly restricts insertion from the catalogue to approved
+	// items for everybody.
+	ApprovedOnly bool `yaml:"approved_only"`
 }
 
 type Sharing struct {
@@ -409,6 +418,7 @@ func Default() *Config {
 			MaxDuration:           4 * time.Hour,
 			RealJoiners:           50,
 			StartsPerHour:         30,
+			DemoEnabled:           true,
 		},
 		RateLimit: RateLimit{
 			Enabled:                  true,
@@ -455,49 +465,39 @@ func Default() *Config {
 		AI:        defaultAI(),
 		SCIM:      defaultSCIM(),
 
-		Compliance: defaultCompliance(),
-		Cluster:    defaultCluster(),
+		Compliance:    defaultCompliance(),
+		Cluster:       defaultCluster(),
+		AdminSettings: AdminSettings{Enabled: true},
 	}
 }
 
 // Load reads, expands, decodes and validates a configuration file. An empty
 // path returns the defaults (after validation).
 func Load(path string) (*Config, error) {
-	if path == "" {
-		c := Default()
-		return c, c.finalize()
-	}
-	f, err := os.Open(path) // #nosec G304 -- operator supplied path
+	src, err := LoadSource(path)
 	if err != nil {
-		return nil, fmt.Errorf("config: %w", err)
+		return nil, err
 	}
-	defer f.Close()
-	return Parse(f)
+	return src.Build(nil)
 }
 
 // Parse decodes configuration from r on top of the defaults.
 func Parse(r io.Reader) (*Config, error) {
-	data, err := io.ReadAll(io.LimitReader(r, MaxConfigBytes+1))
-	if err != nil {
-		return nil, fmt.Errorf("config: read: %w", err)
-	}
-	if len(data) > MaxConfigBytes {
-		return nil, errors.New("config: file too large")
-	}
-	expanded, err := expandEnv(string(data))
+	src, err := ParseSource(r)
 	if err != nil {
 		return nil, err
 	}
-	c := Default()
-	dec := yaml.NewDecoder(bytes.NewReader([]byte(expanded)))
+	return src.Build(nil)
+}
+
+// decodeYAML decodes an (expanded) configuration document on top of c.
+func decodeYAML(c *Config, data []byte) error {
+	dec := yaml.NewDecoder(bytes.NewReader(data))
 	dec.KnownFields(true)
 	if err := dec.Decode(c); err != nil && !errors.Is(err, io.EOF) {
-		return nil, fmt.Errorf("config: decode: %w", err)
+		return fmt.Errorf("config: decode: %w", err)
 	}
-	if err := c.finalize(); err != nil {
-		return nil, err
-	}
-	return c, nil
+	return nil
 }
 
 var envRef = regexp.MustCompile(`\$\{([A-Za-z_][A-Za-z0-9_]*)(:-([^}]*))?\}`)
@@ -538,7 +538,14 @@ func readSecretFile(path string) (string, error) {
 	return strings.TrimSpace(string(b)), nil
 }
 
-func (c *Config) finalize() error {
+// secretReader reads a "*_file" secret. Source caches the reads so that
+// rebuilding the configuration later (admin settings) does not touch the
+// file system, which the sandbox may no longer allow.
+type secretReader func(path string) (string, error)
+
+func (c *Config) finalize() error { return c.finalizeWith(readSecretFile) }
+
+func (c *Config) finalizeWith(rd secretReader) error {
 	var errs []error
 	add := func(format string, a ...any) { errs = append(errs, fmt.Errorf(format, a...)) }
 
@@ -546,7 +553,7 @@ func (c *Config) finalize() error {
 		if file == "" {
 			return
 		}
-		v, err := readSecretFile(file)
+		v, err := rd(file)
 		if err != nil {
 			add("%s: %v", name, err)
 			return
@@ -759,17 +766,18 @@ func (c *Config) finalize() error {
 		add("logging.format: must be json or text")
 	}
 	c.finalizeMail(add)
-	c.finalizeAI(add)
+	c.finalizeAI(add, rd)
 	c.finalizeVideo(add)
 	c.finalizeAudio(add)
 	c.finalizeIntegrations(add)
 	c.validateRBAC(add)
-	c.finalizeSSO(add)
+	c.finalizeSSO(add, rd)
 	c.finalizeCompliance(add)
-	c.finalizeCluster(add)
-	c.finalizeRateLimit(add)
+	c.finalizeCluster(add, rd)
+	c.finalizeRateLimit(add, rd)
 	c.finalizeLTI(add)
 	c.finalizeScheduler(add)
+	c.finalizeAdminSettings(add)
 	return errors.Join(errs...)
 }
 

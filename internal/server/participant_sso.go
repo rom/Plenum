@@ -54,14 +54,14 @@ const (
 )
 
 func (s *Server) participantTTL() time.Duration {
-	if d := s.cfg.Auth.OIDC.ParticipantTTL; d > 0 {
+	if d := s.cfg().Auth.OIDC.ParticipantTTL; d > 0 {
 		return d
 	}
 	return partDefaultTTL
 }
 
 func (s *Server) participantGroupsClaim() string {
-	o := s.cfg.Auth.OIDC
+	o := s.cfg().Auth.OIDC
 	switch {
 	case o.ParticipantGroupsClaim != "":
 		return o.ParticipantGroupsClaim
@@ -109,7 +109,7 @@ func (s *Server) ssoGate(w http.ResponseWriter, r *http.Request, p model.Present
 	if !p.Settings.AccessSSORequired() {
 		return pid, true
 	}
-	if s.oidc == nil {
+	if s.d().oidc == nil {
 		writeErr(w, http.StatusForbidden, "sso_unavailable", "sign-in is required but single sign-on is not configured")
 		return "", false
 	}
@@ -147,16 +147,16 @@ func (s *Server) handleParticipantAccess(w http.ResponseWriter, r *http.Request)
 	}
 	info := accessInfo{ParticipantAccess: model.AccessOpen, Domains: []string{}}
 	if p.Settings.AccessLTIRequired() {
-		info = accessInfo{ParticipantAccess: model.AccessLTI, Title: p.Title, Available: s.lti != nil, Domains: []string{},
-			PrivacyURL: s.cfg.Branding.PrivacyURL}
+		info = accessInfo{ParticipantAccess: model.AccessLTI, Title: p.Title, Available: s.d().lti != nil, Domains: []string{},
+			PrivacyURL: s.cfg().Branding.PrivacyURL}
 	}
 	if p.Settings.AccessSSORequired() {
 		_, signed := s.ssoParticipant(r, p.ID)
-		info = accessInfo{ParticipantAccess: model.AccessSSO, Title: p.Title, Available: s.oidc != nil,
+		info = accessInfo{ParticipantAccess: model.AccessSSO, Title: p.Title, Available: s.d().oidc != nil,
 			Domains: append([]string{}, p.Settings.AccessDomains...), GroupsRequired: len(p.Settings.AccessGroups) > 0,
-			SignedIn: signed, PrivacyURL: s.cfg.Branding.PrivacyURL}
-		if s.oidc != nil {
-			info.Provider = s.oidc.Name()
+			SignedIn: signed, PrivacyURL: s.cfg().Branding.PrivacyURL}
+		if s.d().oidc != nil {
+			info.Provider = s.d().oidc.Name()
 		}
 	}
 	writeJSON(w, http.StatusOK, info)
@@ -164,13 +164,13 @@ func (s *Server) handleParticipantAccess(w http.ResponseWriter, r *http.Request)
 
 // handleParticipantSSOStart begins a participant sign-in.
 func (s *Server) handleParticipantSSOStart(w http.ResponseWriter, r *http.Request) {
-	if s.lim.join != nil && !s.lim.join.Allow(s.clientIP(r)) {
+	if s.d().lim.join != nil && !s.d().lim.join.Allow(s.clientIP(r)) {
 		w.Header().Set("Retry-After", "5")
 		writeErr(w, http.StatusTooManyRequests, "rate_limited", "too many people joining from your network, retrying…")
 		return
 	}
 	ip := s.clientIP(r)
-	if s.lim.codeMiss.Exhausted(ip) {
+	if s.d().lim.codeMiss.Exhausted(ip) {
 		w.Header().Set("Retry-After", "30")
 		writeErr(w, http.StatusTooManyRequests, "rate_limited", "too many wrong codes, please wait a moment")
 		return
@@ -178,7 +178,7 @@ func (s *Server) handleParticipantSSOStart(w http.ResponseWriter, r *http.Reques
 	sess, err := s.sessionByCode(r.Context(), r.URL.Query().Get("code"))
 	if err != nil {
 		if errors.Is(err, live.ErrNotFound) || errors.Is(err, store.ErrNotFound) {
-			s.lim.codeMiss.Allow(ip)
+			s.d().lim.codeMiss.Allow(ip)
 		}
 		s.fail(w, r, err)
 		return
@@ -193,7 +193,7 @@ func (s *Server) handleParticipantSSOStart(w http.ResponseWriter, r *http.Reques
 		http.Redirect(w, r, back, http.StatusFound)
 		return
 	}
-	if s.oidc == nil {
+	if s.d().oidc == nil {
 		http.Redirect(w, r, back+"?sso="+partErrFailed, http.StatusFound)
 		return
 	}
@@ -201,8 +201,8 @@ func (s *Server) handleParticipantSSOStart(w http.ResponseWriter, r *http.Reques
 	exp := s.now().Add(partStateTTL).Unix()
 	payload := strings.Join([]string{partStatePrefix, state, nonce, verifier, strconv.FormatInt(exp, 10), p.ID}, partSep)
 	http.SetCookie(w, &http.Cookie{Name: partStateCookie, Value: s.partSSO.Sign(payload), Path: partStatePath,
-		MaxAge: int(partStateTTL.Seconds()), HttpOnly: true, Secure: s.cfg.Auth.CookieSecure, SameSite: http.SameSiteLaxMode})
-	u, err := s.oidc.AuthURL(r.Context(), state, nonce, verifier)
+		MaxAge: int(partStateTTL.Seconds()), HttpOnly: true, Secure: s.cfg().Auth.CookieSecure, SameSite: http.SameSiteLaxMode})
+	u, err := s.d().oidc.AuthURL(r.Context(), state, nonce, verifier)
 	if err != nil {
 		s.log.Error("participant sign-in: oidc start failed", "err", err)
 		http.Redirect(w, r, back+"?sso="+partErrFailed, http.StatusFound)
@@ -228,7 +228,7 @@ func (s *Server) participantSSOCallback(w http.ResponseWriter, r *http.Request) 
 		return false // not this flow (an operator sign-in in the same browser)
 	}
 	http.SetCookie(w, &http.Cookie{Name: partStateCookie, Value: "", Path: partStatePath, MaxAge: -1, HttpOnly: true,
-		Secure: s.cfg.Auth.CookieSecure, SameSite: http.SameSiteLaxMode})
+		Secure: s.cfg().Auth.CookieSecure, SameSite: http.SameSiteLaxMode})
 	nonce, verifier, presID := parts[2], parts[3], parts[5]
 	p, err := s.store.GetPresentation(r.Context(), presID)
 	if err != nil {
@@ -253,7 +253,7 @@ func (s *Server) participantSSOCallback(w http.ResponseWriter, r *http.Request) 
 		http.Redirect(w, r, back, http.StatusFound)
 		return true
 	}
-	id, err := s.oidc.ParticipantExchange(r.Context(), r.URL.Query().Get("code"), verifier, nonce, s.participantGroupsClaim())
+	id, err := s.d().oidc.ParticipantExchange(r.Context(), r.URL.Query().Get("code"), verifier, nonce, s.participantGroupsClaim())
 	if err != nil {
 		fail("exchange", err)
 		return true
@@ -271,7 +271,7 @@ func (s *Server) participantSSOCallback(w http.ResponseWriter, r *http.Request) 
 	ttl := s.participantTTL()
 	val := s.partSSO.Sign(strings.Join([]string{partCookieKind, p.ID, pid, strconv.FormatInt(s.now().Add(ttl).Unix(), 10)}, partSep))
 	http.SetCookie(w, &http.Cookie{Name: partCookiePrefix + p.ID, Value: val, Path: partCookiePath, MaxAge: int(ttl.Seconds()),
-		HttpOnly: true, Secure: s.cfg.Auth.CookieSecure, SameSite: http.SameSiteLaxMode})
+		HttpOnly: true, Secure: s.cfg().Auth.CookieSecure, SameSite: http.SameSiteLaxMode})
 	http.Redirect(w, r, back+"?sso="+partOK, http.StatusFound)
 	return true
 }

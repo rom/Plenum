@@ -39,9 +39,12 @@ func TestLTI_GradeWorker(t *testing.T) {
 	}
 	cancel()
 	<-done
-	// Without LTI the worker returns at once.
+	// Without LTI the worker idles (LTI can be switched on in Admin →
+	// Settings) and returns when its context ends.
 	e := newEnv(t)
-	e.srv.runLTIGrades(context.Background())
+	ictx, icancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer icancel()
+	e.srv.runLTIGrades(ictx)
 }
 
 // Course teachers get the access the registration grants, never a
@@ -50,7 +53,7 @@ func TestLTI_InstructorAccessGrants(t *testing.T) {
 	le := newLTIEnv(t, map[string]any{"instructor_access": "viewer"})
 	owner := le.user("owner@example.org", auth.RolePresenter)
 	pres := owner.createPres(ltiDeck())
-	custom := map[string]any{ltiCustomLink: le.srv.lti.signer.Sign("dl~" + pres.ID + "~" + le.pid)}
+	custom := map[string]any{ltiCustomLink: le.srv.d().lti.signer.Sign("dl~" + pres.ID + "~" + le.pid)}
 	launch := func() {
 		t.Helper()
 		le.session(t, le.launch(t, lti.MsgResourceLink, "colleague", []string{lti.RoleInstructor}, func(c map[string]any) { c[lti.ClaimCustom] = custom }))
@@ -174,7 +177,7 @@ func TestLTI_ReloginDisabledPlatform(t *testing.T) {
 	// A launch on a disabled platform fails as well.
 	lr2 := ltiLoginState{Platform: le.pid, Nonce: "n", LoginHint: "h"}
 	_ = le.st.PutLTIState(context.Background(), "st-disabled", lr2, time.Now().Add(time.Minute).UnixMilli())
-	cookie := ltiStateCookie + "=" + le.srv.lti.signer.Sign("st~st-disabled")
+	cookie := ltiStateCookie + "=" + le.srv.d().lti.signer.Sign("st~st-disabled")
 	if f := le.post(t, c, cookie, ltitest.FormPostLaunch("x", "st-disabled")); f.Get("error") != "platform" {
 		t.Fatalf("launch on a disabled platform: %v", f)
 	}

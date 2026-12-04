@@ -621,7 +621,7 @@ func TestAuditExport_SecuritySignedChain(t *testing.T) {
 	if rep := auditchain.VerifyExport(ex, nil); !rep.OK() || rep.Signature != "unsigned" {
 		t.Fatalf("%+v", rep)
 	}
-	e.srv.comp.key = key
+	e.srv.d().comp.key = key
 	e.admin.createPres(quizDeck())
 	r = e.admin.raw("GET", "/api/v1/admin/audit/export", nil, nil)
 	if r.code != 200 || r.header.Get("Content-Type") != "application/zip" {

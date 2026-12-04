@@ -11,7 +11,7 @@ import (
 
 func TestIntegrationStatus_LogicFlagsAndCodes(t *testing.T) {
 	e := newEnv(t, func(c *config.Config) { c.Integrations.Zoom.Enabled = false })
-	e.srv.integ.fs = testIntegrationFS()
+	e.srv.d().integ.fs = testIntegrationFS()
 	c := e.client()
 	r := c.raw("GET", "/api/v1/integrations/status", nil, map[string]string{"Origin": "https://n-abc-script.googleusercontent.com"})
 	var st map[string]any
@@ -51,7 +51,7 @@ func TestIntegrationStatus_LogicFlagsAndCodes(t *testing.T) {
 
 func TestIntegrationStatus_SecurityRateLimited(t *testing.T) {
 	e := newEnv(t)
-	e.srv.lim.join = ratelimit.New(1, 1, 10)
+	e.srv.d().lim.join = ratelimit.New(1, 1, 10)
 	c := e.client()
 	c.do("GET", "/api/v1/integrations/status?code=123456", nil)
 	if r := c.do("GET", "/api/v1/integrations/status?code=123456", nil); r.code != 429 {
@@ -62,8 +62,8 @@ func TestIntegrationStatus_SecurityRateLimited(t *testing.T) {
 		t.Fatalf("flags: %d", r.code)
 	}
 	// Wrong codes count towards the code-miss limit.
-	e.srv.lim.join = nil
-	e.srv.lim.codeMiss = ratelimit.New(0.001, 2, 10)
+	e.srv.d().lim.join = nil
+	e.srv.d().lim.codeMiss = ratelimit.New(0.001, 2, 10)
 	for i := 0; i < 3; i++ {
 		c.do("GET", "/api/v1/integrations/status?code=99999"+string(rune('0'+i)), nil)
 	}
@@ -77,7 +77,7 @@ func TestIntegrationOffPage_Logic(t *testing.T) {
 		c.Integrations.PowerPoint.Enabled = false
 		c.Integrations.Teams.Enabled = false
 	})
-	e.srv.integ.fs = testIntegrationFS()
+	e.srv.d().integ.fs = testIntegrationFS()
 	c := e.client()
 	r := c.raw("GET", "/integrations/powerpoint/content.html", nil, map[string]string{"Accept-Language": "sv-SE,sv;q=0.9"})
 	if r.code != 404 || !strings.Contains(string(r.body), "Avstängd") || !strings.Contains(string(r.body), `lang="sv"`) ||

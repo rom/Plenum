@@ -187,7 +187,7 @@ func (s *Server) buildDSAR(ctx context.Context, subject *store.User, requestedBy
 		audit = append(audit, a)
 	}
 	man := dsarManifest{Format: DSARFormat, GeneratedAt: now.UnixMilli(), SubjectID: subject.ID, RequestedBy: requestedBy,
-		Instance: s.cfg.Server.PublicURL, Presentations: len(pres), Sessions: len(sessions), Grants: len(grants),
+		Instance: s.cfg().Server.PublicURL, Presentations: len(pres), Sessions: len(sessions), Grants: len(grants),
 		AuditEntries: len(audit), Notes: dsarNotes}
 	for _, p := range pres {
 		if err := put("presentations/"+p.ID+".json", p); err != nil {
@@ -309,12 +309,12 @@ func dsarHTML(m dsarManifest, p dsarProfile, ss []store.SessionInfo, pres []*mod
 
 func (s *Server) serveDSAR(w http.ResponseWriter, r *http.Request, subject *store.User) {
 	me := principalFrom(r.Context()).user
-	if !s.comp.dsar.Allow(me.ID) {
+	if !s.d().comp.dsar.Allow(me.ID) {
 		w.Header().Set("Retry-After", "600")
 		writeErr(w, http.StatusTooManyRequests, "rate_limited", "too many data exports, please try again later")
 		return
 	}
-	data, err := s.buildDSAR(r.Context(), subject, me.ID, s.cfg.Compliance.DSAR.MaxBytes)
+	data, err := s.buildDSAR(r.Context(), subject, me.ID, s.cfg().Compliance.DSAR.MaxBytes)
 	if errors.Is(err, errDSARTooLarge) {
 		s.audit(r.Context(), r, "", "dsar.export", "user", subject.ID, "failure", map[string]any{"reason": "too_large"})
 		writeErr(w, http.StatusRequestEntityTooLarge, "too_large", "the export is larger than the configured limit; ask an administrator")
@@ -366,7 +366,7 @@ const participantNotice = "Plenum does not know who you are: you are identified 
 
 // handleParticipantExport lets a participant download their own answers.
 func (s *Server) handleParticipantExport(w http.ResponseWriter, r *http.Request, sess *live.Session, pid string) {
-	if !s.comp.partExport.Allow(pid) {
+	if !s.d().comp.partExport.Allow(pid) {
 		w.Header().Set("Retry-After", "10")
 		writeErr(w, http.StatusTooManyRequests, "rate_limited", "please wait a moment")
 		return

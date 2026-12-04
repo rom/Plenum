@@ -17,6 +17,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -31,6 +32,7 @@ import (
 	"github.com/rom/plenum/internal/config"
 	"github.com/rom/plenum/internal/harden"
 	"github.com/rom/plenum/internal/live"
+	"github.com/rom/plenum/internal/model"
 	"github.com/rom/plenum/internal/moderation"
 	"github.com/rom/plenum/internal/ratelimit"
 	"github.com/rom/plenum/internal/redis"
@@ -51,6 +53,9 @@ Usage:
   plenum audit keygen -out FILE          create an Ed25519 audit signing key (FILE.pub holds the public key)
   plenum config check  [listen flags]    validate the configuration and exit
   plenum config print  [listen flags]    print the effective configuration (secrets redacted)
+  plenum settings list                   list the settings changed in the admin interface
+  plenum settings reset [KEY...]         drop admin-interface changes (all, or the keys named)
+                                         so the configuration file applies again
   plenum healthcheck [-url URL] [-address HOST] [-port N]
                                          exit 0 if the server answers /healthz
   plenum version [-json]                 print version, source commit, build date and Go toolchain
@@ -86,6 +91,8 @@ func Main(args []string, version string, stdout, stderr io.Writer) int {
 		err = cmdAudit(args, stdout, stderr)
 	case "config":
 		err = cmdConfig(args, stdout, stderr)
+	case "settings":
+		err = cmdSettings(args, stdout, stderr)
 	case "healthcheck":
 		err = cmdHealthcheck(args, stdout, stderr)
 	case "version":
@@ -271,27 +278,53 @@ type Runtime struct {
 	rlRedis *redis.Client
 }
 
-// Build wires all components from a configuration.
+// Build wires all components from a configuration (used by tests; the
+// admin settings stored in the database are laid over it).
 func Build(ctx context.Context, cfg *config.Config, version string, logOut io.Writer) (*Runtime, error) {
-	log := NewLogger(cfg.Logging, logOut)
-	if err := os.MkdirAll(cfg.Hardening.DataDir, 0o750); err != nil {
+	return build(ctx, config.SourceOf(cfg), cfg, version, logOut)
+}
+
+// BuildSource wires all components from a configuration file: it opens
+// the database the file names, lays the admin settings stored there over
+// the file (Admin → Settings) and starts with the result.
+func BuildSource(ctx context.Context, src *config.Source, version string, logOut io.Writer) (*Runtime, error) {
+	fileCfg, err := src.Build(nil)
+	if err != nil {
+		return nil, err
+	}
+	return build(ctx, src, fileCfg, version, logOut)
+}
+
+// build wires the components; fileCfg is src without admin settings.
+func build(ctx context.Context, src *config.Source, fileCfg *config.Config, version string, logOut io.Writer) (*Runtime, error) {
+	if err := os.MkdirAll(fileCfg.Hardening.DataDir, 0o750); err != nil {
 		return nil, fmt.Errorf("data dir: %w", err)
 	}
-	secret, err := auth.LoadOrCreateSecret(cfg.Auth.SecretKey, cfg.Hardening.DataDir)
+	secret, err := auth.LoadOrCreateSecret(fileCfg.Auth.SecretKey, fileCfg.Hardening.DataDir)
 	if err != nil {
 		return nil, fmt.Errorf("secret: %w", err)
 	}
+	st, err := openStore(ctx, fileCfg)
+	if err != nil {
+		return nil, err
+	}
+	cfg, settingsVersion, warnings, err := effectiveConfig(ctx, src, fileCfg, st, secret)
+	if err != nil {
+		st.Close()
+		return nil, err
+	}
+	log := NewLogger(cfg.Logging, logOut)
+	for _, w := range warnings {
+		log.Error(w.msg, w.args...)
+	}
 	auditKey, generated, err := auditchain.LoadKey(cfg.Compliance.Audit.SigningKeyFile, cfg.Compliance.Audit.GenerateSigningKey)
 	if err != nil {
+		st.Close()
 		return nil, fmt.Errorf("compliance.audit.signing_key_file: %w", err)
 	}
 	if generated {
 		log.Warn("generated a new audit signing key; keep a copy of the public key outside this server",
 			"file", cfg.Compliance.Audit.SigningKeyFile, "public_key", cfg.Compliance.Audit.SigningKeyFile+".pub")
-	}
-	st, err := openStore(ctx, cfg)
-	if err != nil {
-		return nil, err
 	}
 	tpls, err := Templates()
 	if err != nil {
@@ -333,7 +366,7 @@ func Build(ctx context.Context, cfg *config.Config, version string, logOut io.Wr
 		Durability: live.Durability(cfg.Live.Durability), CommitDelay: commitDelay(cfg.Live.CommitDelay), CommitTimeout: cfg.Live.CommitTimeout,
 		Cluster: cl, MinGroup: cfg.Privacy.BreakdownMinGroupSize,
 	}, st, filter, log)
-	srv := server.New(server.Deps{Config: cfg, Store: st, Live: lm, Log: log, Secret: secret, Web: web.FS(), Templates: tpls, Version: version,
+	srv := server.New(server.Deps{Config: cfg, Source: src, SettingsVersion: settingsVersion, Store: st, Live: lm, Log: log, Secret: secret, Web: web.FS(), Templates: tpls, Version: version,
 		Integrations: integrationsrc.FS(), AuditKey: auditKey, RateLimits: rls})
 	err = srv.SSOError()
 	if err == nil {
@@ -352,6 +385,37 @@ func Build(ctx context.Context, cfg *config.Config, version string, logOut io.Wr
 	}
 	return &Runtime{Config: cfg, Store: st, Live: lm, Server: srv, Log: log, Version: version, Bus: bs,
 		RateLimits: rls, rlRedis: rlRedis}, nil
+}
+
+type startWarning struct {
+	msg  string
+	args []any
+}
+
+// effectiveConfig lays the stored admin settings over the file. A stored
+// set that is not valid with this file (or with this node's secret) does
+// not stop the server: it starts with the file's values for the keys
+// concerned and says so; an administrator fixes the set in the admin
+// interface or with "plenum settings reset".
+func effectiveConfig(ctx context.Context, src *config.Source, fileCfg *config.Config, st *store.Store, secret []byte) (*config.Config, int64, []startWarning, error) {
+	ov, o, skipped, err := server.LoadOverlay(ctx, st, secret)
+	if err != nil {
+		return nil, 0, nil, fmt.Errorf("admin settings: %w", err)
+	}
+	var warns []startWarning
+	for _, k := range skipped {
+		warns = append(warns, startWarning{"admin setting cannot be decrypted (was the server secret changed?); using the file value", []any{"key", k}})
+	}
+	if len(ov) == 0 {
+		return fileCfg, o.Version, warns, nil
+	}
+	cfg, err := src.Build(ov)
+	if err != nil {
+		warns = append(warns, startWarning{"admin settings are not valid with this configuration file; starting with the file alone (fix them in Admin → Settings or run \"plenum settings reset\")",
+			[]any{"version", o.Version, "err", err}})
+		cfg = fileCfg
+	}
+	return cfg, o.Version, warns, nil
 }
 
 // openSharedRateLimits connects the shared rate limits (rate_limit.shared).
@@ -408,17 +472,19 @@ func cmdServe(args []string, version string, stdout, stderr io.Writer) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	cfg, err := loadConfigWith(*cfgPath, listen())
+	src, err := config.LoadSource(configPath(*cfgPath))
 	if err != nil {
 		return err
 	}
+	src.SetListen(listen())
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-	rt, err := Build(ctx, cfg, version, stderr)
+	rt, err := BuildSource(ctx, src, version, stderr)
 	if err != nil {
 		return err
 	}
 	defer rt.Close()
+	cfg := rt.Config
 	if err := bootstrap(ctx, cfg, rt.Store, *dev, rt.Log, stdout); err != nil {
 		return err
 	}
@@ -460,9 +526,13 @@ func Serve(ctx context.Context, rt *Runtime, ln net.Listener) error {
 		}
 	}
 	ro := cfg.Hardening.ReadOnlyPaths
-	if f := cfg.Auth.SAML.IDPMetadataFile; cfg.Auth.SAML.Enabled && f != "" {
-		// Re-read on every metadata_refresh, after sandboxing.
-		ro = append(append([]string(nil), ro...), f)
+	// SAML files are read after sandboxing: the metadata on every
+	// metadata_refresh, and all of them when an administrator switches SAML
+	// on in the admin interface. Only the file can name them.
+	for _, f := range []string{cfg.Auth.SAML.IDPMetadataFile, cfg.Auth.SAML.SPCertFile, cfg.Auth.SAML.SPKeyFile} {
+		if f != "" {
+			ro = append(append([]string(nil), ro...), f)
+		}
 	}
 	rep, err := harden.Apply(harden.Options{
 		NoNewPrivs: cfg.Hardening.NoNewPrivs, DropCapabilities: cfg.Hardening.DropCapabilities,
@@ -578,6 +648,80 @@ func cmdConfig(args []string, stdout, stderr io.Writer) error {
 		return printYAML(stdout, cfg.Redacted())
 	}
 	return fmt.Errorf("config: unknown subcommand %q", sub)
+}
+
+// cmdSettings manages the settings changed in the admin interface
+// (Admin → Settings): the escape hatch when a change locks administrators
+// out or keeps the server from working. Running servers pick a reset up
+// within seconds.
+func cmdSettings(args []string, stdout, stderr io.Writer) error {
+	if len(args) == 0 {
+		return errors.New("settings: expected list or reset")
+	}
+	sub := args[0]
+	fs, cfgPath := newFlags("settings "+sub, stderr)
+	if err := fs.Parse(args[1:]); err != nil {
+		return err
+	}
+	if sub != "list" && sub != "reset" {
+		return fmt.Errorf("settings: unknown subcommand %q", sub)
+	}
+	cfg, err := loadConfig(*cfgPath)
+	if err != nil {
+		return err
+	}
+	ctx := context.Background()
+	st, err := openStore(ctx, cfg)
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	o, err := st.GetConfigOverlay(ctx)
+	if err != nil {
+		return err
+	}
+	if sub == "list" {
+		if len(o.Entries) == 0 {
+			fmt.Fprintln(stdout, "no settings changed in the admin interface")
+			return nil
+		}
+		for _, e := range o.Entries {
+			v := e.Value
+			if e.Secret {
+				v = "(secret)"
+			}
+			fmt.Fprintf(stdout, "%s = %s\n", e.Name, v)
+		}
+		fmt.Fprintf(stdout, "version %d\n", o.Version)
+		return nil
+	}
+	keys := fs.Args()
+	for _, k := range keys {
+		if !config.KnownPrefix(k) {
+			return fmt.Errorf("settings reset: unknown key %q", k)
+		}
+	}
+	var del []string
+	for _, e := range o.Entries {
+		if len(keys) == 0 || slices.ContainsFunc(keys, func(k string) bool { return e.Name == k || strings.HasPrefix(e.Name, k+".") }) {
+			del = append(del, e.Name)
+		}
+	}
+	if len(del) == 0 {
+		fmt.Fprintln(stdout, "nothing to reset")
+		return nil
+	}
+	v, err := st.UpdateConfigOverlay(ctx, store.AnyVersion, nil, del, "")
+	if err != nil {
+		return err
+	}
+	detail, _ := json.Marshal(map[string]any{"reset": del, "version": v, "via": "command line"})
+	if err := st.AppendAudit(ctx, &store.AuditEvent{ID: model.NewID(), Actor: "plenum settings reset", Action: "settings.update",
+		TargetType: "settings", Outcome: "success", Detail: string(detail)}); err != nil {
+		return err
+	}
+	fmt.Fprintf(stdout, "reset %s (version %d); running servers apply it within seconds, restart-only keys at their next restart\n", strings.Join(del, ", "), v)
+	return nil
 }
 
 func cmdUser(args []string, stdout, stderr io.Writer) error {

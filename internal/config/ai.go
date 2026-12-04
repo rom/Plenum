@@ -78,7 +78,7 @@ var aiName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,31}$`)
 
 // finalizeAI reads key files and validates the ai section. Providers are
 // validated even while AI is disabled, so mistakes surface early.
-func (c *Config) finalizeAI(add func(string, ...any)) {
+func (c *Config) finalizeAI(add func(string, ...any), rd secretReader) {
 	a := &c.AI
 	if a.Timeout < time.Second || a.Timeout > 5*time.Minute {
 		add("ai.timeout: must be between 1s and 5m")
@@ -116,7 +116,7 @@ func (c *Config) finalizeAI(add func(string, ...any)) {
 		}
 		names[p.Name] = true
 		if p.APIKeyFile != "" {
-			v, err := readSecretFile(p.APIKeyFile)
+			v, err := rd(p.APIKeyFile)
 			if err != nil {
 				add("%s.api_key_file: %v", pre, err)
 			} else {

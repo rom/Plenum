@@ -353,6 +353,17 @@ A question with an automatic countdown that closes answers runs one deadline per
 | Information disclosure | Reading questions before starting the clock | Self-paced phones receive every question at once (as before), so a participant can read ahead and open a question later; the countdown limits the time between opening (or the first answer) and answering, not reading. Use presenter pace when that matters |
 | Repudiation | "My answer was on time" | The phone shows *Not sent: time ran out* for an answer refused as late, and an answer accepted in time stays confirmed on resends (idempotency keys) |
 
+### Server settings in the admin interface (v0.8)
+
+| Threat | Mitigation | Residual risk |
+|---|---|---|
+| E: a unit administrator or a role given extra permissions changes server-wide settings | `system.settings` is held by the global `admin` role only and is not grantable (`rbac.grants` refuses it, tested); unit admins are refused (tested) | – |
+| E/I: a stolen admin session points the server at another database, reads files or loosens the sandbox | Database, listen address, TLS, secrets keys, bootstrap account, node identity, every file path and `hardening.*` are read-only from the API; `*_file` values cannot be set or named through the API, and values stored in the database may only name files the configuration file names | An administrator can still change sign-in, mail, AI providers and integrations; lock those sections with `admin_settings.locked` where the file must be authoritative |
+| I: secrets leak through the API, export, logs or audit | Write-only, sealed with AES-256-GCM (key derived from `auth.secret_key`, key name as associated data), shown as set/not set, `(set)` in audit entries, comments in the export (tested on every path) | A database dump plus the server secret reveals them, as for the LTI keys |
+| D: a change locks every administrator out | Refused when no active administrator could sign in afterwards, or when secure cookies are turned on over HTTP; `plenum settings reset` restores the file values | An administrator whose SSO account is linked but broken at the IdP can still be locked out after turning password sign-in off |
+| T: two administrators overwrite each other | Optimistic concurrency on a single version row (`409 stale`) | – |
+| D: a stored set breaks the server or one node | The merged configuration must validate before it is stored; a node whose file makes it invalid keeps its running configuration and logs once; a restart with an invalid set starts with the file alone | – |
+
 ## Abuse cases
 
 | # | Abuse case | Handling |
@@ -449,6 +460,14 @@ A question with an automatic countdown that closes answers runs one deadline per
 | AB90 | A participant in a timed self-paced survey changes the phone's clock, or sends a forged start time, to answer after the countdown | The deadline is measured on the server from the first opening or answer; requests with extra fields are refused (`400`); late answers get `409 time_up` (3 s grace for latency) |
 | AB91 | A participant skips the opening call and answers whenever they like, or reopens the question to restart the clock | Without an opening the first answer starts the clock, so the time to change an answer is still bounded; reopening returns the same deadline. Reading ahead is possible in self-paced mode (documented residual risk above) |
 | AB92 | A participant queues answers offline and replays them after the deadline, or resends an old answer with a new idempotency key | Only a resend of an answer accepted in time (same key) is confirmed; anything new that arrives after the server's deadline is refused as `time_up`, whatever the phone says about when it was written |
+| AB93 | A unit administrator, or a presenter given `catalogue.review`, opens Admin → Settings or calls the settings API | `system.settings` is admin-only and cannot be granted; the tab is not shown and every endpoint answers `403` (tested for presenters, analysts and unit admins) |
+| AB94 | A page on another site makes a signed-in administrator's browser save settings | CSRF token and same-origin check on every write (tested); the session cookie is `SameSite=Strict` |
+| AB95 | An administrator (or a stolen session) turns off password sign-in, or switches the SSO everyone uses, to lock other administrators out or hide their tracks | Refused (`409 lockout`) unless an active administrator could still sign in; audited with before/after values; the operator resets with `plenum settings reset` |
+| AB96 | A stolen admin session reads the SMTP password, OIDC client secret, SCIM tokens or AI keys from the settings page, the YAML export or the audit log | Secrets are write-only and never returned, exported or logged (tested on every path); replacing one is audited as `(set)` |
+| AB97 | A stolen admin session sets `scim.tokens[].token_file: /etc/shadow` or a TLS path to make the server read a file | File keys are read-only; the API refuses `*_file` inside AI providers and SCIM tokens, and a stored value may only name files the configuration file already names (tested) |
+| AB98 | A script repeats settings changes to flood the audit log or keep nodes rebuilding their components | Changes are rate limited per administrator (`429`), limited to 500 keys each, and components are only rebuilt when their own settings change |
+| AB99 | Two administrators edit at the same time and one silently undoes the other's security change | Every change names the version it was based on; a stale one is refused (`409 stale`) and the editor offers to reload |
+| AB100 | A stored set that one node's file makes invalid (or that this node cannot decrypt) takes the cluster down | Nodes apply a new version only if it validates with their own file; otherwise they keep running and log once. Undecryptable secrets fall back to the file value with an error in the log |
 
 ## Review cadence
 

@@ -147,7 +147,7 @@ type ConfidenceResult struct {
 // minGroup is the small-group threshold of per-participant comparisons.
 // Caller holds s.mu.
 func (s *Session) minGroup() int {
-	k := s.m.cfg.MinGroup
+	k := int(s.m.minGroup.Load())
 	if k <= 0 {
 		k = DefaultMinGroup
 	}

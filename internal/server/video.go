@@ -133,7 +133,7 @@ func (s *Server) storeUpload(w http.ResponseWriter, r *http.Request, body []byte
 
 // handleVideoUpload accepts an MP4 or WebM file as the raw request body.
 func (s *Server) handleVideoUpload(w http.ResponseWriter, r *http.Request) {
-	vc := s.cfg.Media.Video
+	vc := s.cfg().Media.Video
 	if !vc.UploadsEnabled() {
 		writeErr(w, http.StatusForbidden, "disabled", "video uploads are disabled on this server")
 		return
@@ -267,7 +267,7 @@ func (c *videoCache) removeLocked(e *list.Element) {
 
 // videoInfo tells the editor what video features are available.
 func (s *Server) videoInfo() map[string]any {
-	vc := s.cfg.Media.Video
+	vc := s.cfg().Media.Video
 	peertube := vc.Embeds.PeerTube
 	if peertube == nil {
 		peertube = []string{}
@@ -294,7 +294,7 @@ func (s *Server) checkVideoPolicy(p, old *model.Presentation) error {
 			}
 		}
 	}
-	e := s.cfg.Media.Video.Embeds
+	e := s.cfg().Media.Video.Embeds
 	for i, sl := range p.Slides {
 		v := sl.Video
 		if v == nil || known[videoKey(v)] {
@@ -306,7 +306,7 @@ func (s *Server) checkVideoPolicy(p, old *model.Presentation) error {
 			name = "YouTube"
 		case v.Kind == model.VideoVimeo && !e.Vimeo:
 			name = "Vimeo"
-		case v.Kind == model.VideoPeerTube && !s.cfg.Media.Video.AllowsPeerTube(v.Host):
+		case v.Kind == model.VideoPeerTube && !s.cfg().Media.Video.AllowsPeerTube(v.Host):
 			name = "PeerTube from " + v.Host
 		default:
 			continue

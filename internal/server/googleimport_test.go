@@ -30,10 +30,10 @@ func newGoogleEnv(t *testing.T, opts ...envOpt) *googleEnv {
 	}}, opts...)
 	e := newEnv(t, opts...)
 	f := googletest.New(t.Cleanup)
-	if e.srv.google == nil {
+	if e.srv.d().google == nil {
 		t.Fatal("google import not configured")
 	}
-	e.srv.google.client = f.Client(e.srv.googleRedirectURL())
+	e.srv.d().google.client = f.Client(e.srv.googleRedirectURL())
 	f.AddFile(testDeckID, googletest.File{Name: "Quarterly review", MimeType: integrations.GoogleSlidesMIME, Data: makePPTX(t, slideXML, slideXML)})
 	return &googleEnv{env: e, fake: f}
 }
@@ -184,7 +184,7 @@ func TestGoogleImport_NegativeDownloads(t *testing.T) {
 	// Google unreachable for the download.
 	ge.fake.FailTokens(0)
 	state, code = ge.start(presenter, testDeckID)
-	ge.srv.google.client.DriveURL = "https://unknown.invalid/drive/v3"
+	ge.srv.d().google.client.DriveURL = "https://unknown.invalid/drive/v3"
 	if r := presenter.do("POST", "/api/v1/integrations/google/finish", map[string]any{"state": state, "code": code}); r.code != 502 || r.errCode() != "fetch_failed" {
 		t.Fatalf("unreachable: %d %s", r.code, r.body)
 	}
@@ -240,7 +240,7 @@ func TestGoogleImport_SecurityAuthzAndInput(t *testing.T) {
 		t.Fatalf("state limit: %d", r.code)
 	}
 	// The per-user import rate limit applies.
-	ge.srv.integ.presentLim = ratelimit.New(1, 1, 10)
+	ge.srv.d().integ.presentLim = ratelimit.New(1, 1, 10)
 	presenter := ge.user("p@example.com", auth.RolePresenter)
 	presenter.do("POST", "/api/v1/integrations/google/start", body)
 	if r := presenter.do("POST", "/api/v1/integrations/google/start", body); r.code != 429 {

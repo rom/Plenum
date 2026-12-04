@@ -303,14 +303,14 @@ func TestCatalogue_LogicDrawsSettingsAndErasure(t *testing.T) {
 		if err != nil || len(draws) != MaxDrawsKept || draws[0].Items[0].Title != "Q" {
 			t.Fatalf("%d %v", len(draws), err)
 		}
-		if v, err := s.GetSetting(ctx, SettingCatalogueApprovedOnly); err != nil || v != "" {
+		if v, err := s.GetSetting(ctx, "some.setting"); err != nil || v != "" {
 			t.Fatal(v, err)
 		}
 		for _, v := range []string{"1", "0"} {
-			if err := s.PutSetting(ctx, SettingCatalogueApprovedOnly, v, "adm"); err != nil {
+			if err := s.PutSetting(ctx, "some.setting", v, "adm"); err != nil {
 				t.Fatal(err)
 			}
-			if got, _ := s.GetSetting(ctx, SettingCatalogueApprovedOnly); got != v {
+			if got, _ := s.GetSetting(ctx, "some.setting"); got != v {
 				t.Fatal(got)
 			}
 		}

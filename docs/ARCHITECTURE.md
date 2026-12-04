@@ -41,7 +41,7 @@ flowchart LR
 |---|---|
 | `cmd/plenum` | `main`: calls `app.Main` |
 | `internal/app` | Command line, wiring (`Build`), serving and graceful shutdown (`Serve`), bootstrap admin, systemd `sd_notify` |
-| `internal/config` | YAML loading, defaults, `${ENV}` expansion, `*_file` secrets, validation |
+| `internal/config` | YAML loading, defaults, `${ENV}` expansion, `*_file` secrets, validation; the settings schema and the admin-settings overlay (`schema.go`, `source.go`) |
 | `internal/server` | HTTP routes and middleware, participant and operator handlers, SSE, static app serving |
 | `internal/live` | Realtime engine: sessions, presenter state, tallies, snapshots, batched persistence; the rehearsal sandbox and simulated audience (`rehearsal.go`, `simulate.go`, `simwords.go`) |
 | `internal/store` | SQL persistence for three dialects, migrations, batch operations |
@@ -601,13 +601,49 @@ The participant routes use `withParticipant`: join code → presentation → ses
 
 ## Startup and shutdown
 
-1. Load and validate the configuration. Build the logger. Load or create `secret.key` and, if configured, the audit signing key.
-2. Open the database and run migrations (forward only, one transaction each, under a database lock on PostgreSQL and MySQL so cluster nodes that start together do not race; a schema newer than the binary is refused; see [UPGRADING.md](UPGRADING.md#database-migrations)). Load templates. Create the live manager and the HTTP server.
+1. Load and validate the configuration file. Load or create `secret.key` and, if configured, the audit signing key.
+2. Open the database and run migrations. Lay the [admin settings](#server-settings-admin--settings) stored there over the file and validate the result (an invalid set falls back to the file with an error in the log). Build the logger.
+   Migrations run forward only, one transaction each, under a database lock on PostgreSQL and MySQL so cluster nodes that start together do not race; a schema newer than the binary is refused (see [UPGRADING.md](UPGRADING.md#database-migrations)). Load templates. Create the live manager and the HTTP server.
 3. Create the bootstrap admin if the user table is empty.
 4. Bind the listener and load TLS.
 5. **Apply the sandbox:** no_new_privs → drop capabilities → Landlock → seccomp. Nothing after this point needs new files outside the allowed paths, new privileges, or `execve`.
-6. Serve. Notify systemd (`READY=1`). The maintenance job (retention, trash purge, approval expiry, audit anchor) runs every `purge_interval`.
+6. Serve. Notify systemd (`READY=1`). The maintenance job (retention, trash purge, approval expiry, audit anchor) runs every `purge_interval`; the settings watcher checks the admin settings version every two seconds.
 7. On SIGTERM: `STOPPING=1`; in cluster mode drain the live manager (see [Scale-out](#scale-out)); cancel the base context (this ends SSE streams), `http.Server.Shutdown`, close the live manager (flush), close the bus and the database.
+
+## Server settings (Admin → Settings)
+
+Administrators change the configuration at run time; the file stays the
+base. `config.Source` keeps the file's bytes (with `${ENV}` expanded and
+`*_file` secrets read once, before the sandbox), and the effective
+configuration is always rebuilt the same way:
+
+```
+config.Default() ← file ← overlay (config_overlay rows) → finalize/validate
+```
+
+* **Schema.** `config.Schema()` lists every key with its kind (found by
+  reflection), enum, unit, whether it is secret, needs a restart, is
+  risky, or is read-only and why. `TestSchemaComplete` walks `Config` and
+  fails for a key that is missing; `TestSchemaTranslated` checks the
+  labels and help texts of every language.
+* **Storage.** `config_overlay` holds one JSON value per key (secrets
+  sealed); `config_overlay_version` is a single row incremented by every
+  change in the same transaction, which gives optimistic concurrency
+  (`UPDATE … WHERE version=?`) and a cheap change signal.
+* **Applying.** The server keeps the parts built from the configuration
+  (CSP, trusted proxies, OIDC and SAML clients, SCIM, rate limiters, AI
+  client, integrations, LTI, compliance) in one immutable `dynamic` value
+  behind an `atomic.Pointer`; handlers read it once per use. A change
+  builds a new one, reusing every component whose settings did not change
+  (so rate-limit buckets and LTI key caches survive unrelated edits), and
+  swaps it in. Components outside it are told directly: the live engine's
+  moderation filter and breakdown threshold, the mail sender. Keys marked
+  *restart* keep the value the process started with and are reported as
+  pending.
+* **Cluster.** Each node polls the version every two seconds and, when it
+  changed, loads the overlay, validates it against its own file and
+  applies it the same way. `plenum settings reset` writes the overlay
+  without a version check; running nodes pick it up the same way.
 
 ## Deployment
 

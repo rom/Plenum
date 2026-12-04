@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { match, needsAuth } from '../src/lib/router';
+import { match, needsAuth, needsReroute } from '../src/lib/router';
 
 describe('router', () => {
   it('matches routes with params', () => {
@@ -49,5 +49,30 @@ describe('router', () => {
     expect(needsAuth('dashboard')).toBe(true);
     expect(needsAuth('join')).toBe(false);
     expect(needsAuth('home')).toBe(false);
+  });
+});
+
+describe('needsReroute', () => {
+  const anchors = (...ids: string[]) => (id: string) => ids.includes(id);
+  it('keeps the view for a jump to an anchor on the page', () => {
+    expect(needsReroute('/admin', '/admin#settings-moderation', anchors('settings-moderation'))).toBe(false);
+    expect(needsReroute('/admin#a', '/admin#b', anchors('a', 'b'))).toBe(false);
+    expect(needsReroute('/x', '/x#caf%C3%A9', anchors('café'))).toBe(false);
+    // Going back from a section to the top of the page.
+    expect(needsReroute('/admin#settings-moderation', '/admin', anchors('settings-moderation'))).toBe(false);
+  });
+  it('rebuilds for a new path or query', () => {
+    expect(needsReroute('/admin', '/dashboard', anchors())).toBe(true);
+    expect(needsReroute('/admin', '/admin?tab=x', anchors())).toBe(true);
+    expect(needsReroute('/admin?tab=x#a', '/admin#a', anchors('a'))).toBe(true);
+  });
+  it('rebuilds when the fragment carries data, not an anchor', () => {
+    expect(needsReroute('/q#old', '/q#newtoken', anchors())).toBe(true);
+    expect(needsReroute('/q', '/q#token', anchors())).toBe(true);
+    expect(needsReroute('/q#token', '/q', anchors())).toBe(true);
+    expect(needsReroute('/x', '/x#%E0%A4%A', anchors())).toBe(true);
+  });
+  it('keeps the view when nothing changed', () => {
+    expect(needsReroute('/admin', '/admin', anchors())).toBe(false);
   });
 });

@@ -202,7 +202,7 @@ func TestExercises_BeforeAfter(t *testing.T) {
 
 func TestExercises_BeforeAfterChoice(t *testing.T) {
 	_, s, _, _ := started(t, exerciseDeck())
-	s.m.cfg.MinGroup = 2
+	s.m.SetMinGroup(2)
 	pids := join(t, s, 3)
 	goTo(t, s, "bc")
 	for i, c := range []string{"b", "c", "a"} {

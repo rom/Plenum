@@ -200,7 +200,7 @@ func (s *Server) serveIntegration(name string) *memResponse {
 }
 
 func (s *Server) integrationChecks(ctx context.Context) checksReport {
-	cfg := s.cfg
+	cfg := s.cfg()
 	in := cfg.Integrations
 	now := s.now()
 	host := ""
@@ -234,7 +234,7 @@ func (s *Server) integrationChecks(ctx context.Context) checksReport {
 	st, d = certCheck(cfg.Server.TLS.CertFile, now)
 	add("tls_cert", st, d, "troubleshooting")
 	add("embed_links", pass(in.Embed.Enabled, checkFail), "", "embed-links")
-	add("sources", pass(s.integ.fs != nil, checkFail), "", "troubleshooting")
+	add("sources", pass(s.d().integ.fs != nil, checkFail), "", "troubleshooting")
 
 	// vendor adds the checks every vendor has: enabled, frame ancestors.
 	vendor := func(id string, enabled bool, frameDoc string) bool {
@@ -252,7 +252,7 @@ func (s *Server) integrationChecks(ctx context.Context) checksReport {
 		return true
 	}
 	served := func(name string) (*memResponse, error) {
-		if s.integ.fs == nil {
+		if s.d().integ.fs == nil {
 			return nil, errors.New("sources not built in")
 		}
 		m := s.serveIntegration(name)
@@ -274,7 +274,7 @@ func (s *Server) integrationChecks(ctx context.Context) checksReport {
 			err = integrations.ValidateOfficeManifest(m.body.Bytes(), host)
 		}
 		add("powerpoint_manifest", pass(err == nil, checkFail), errDetail(err), "powerpoint-add-in")
-		add("powerpoint_id", pass(in.PowerPoint.AddinID != "", checkWarn), s.integ.opts.AppID(integrations.DirPowerPoint), "before-you-start")
+		add("powerpoint_id", pass(in.PowerPoint.AddinID != "", checkWarn), s.d().integ.opts.AppID(integrations.DirPowerPoint), "before-you-start")
 	}
 	if vendor(integrations.DirGoogleSlides, in.GoogleSlides.Enabled, "google-slides-add-on-and-present-in-plenum") {
 		m, err := served("google-slides/" + integrations.GoogleSlidesPackageName)
@@ -296,7 +296,7 @@ func (s *Server) integrationChecks(ctx context.Context) checksReport {
 				status = checkWarn
 			}
 		}
-		add("google_oauth", status, s.googleRedirectURL(), "signed-in-google-import").Test = s.google != nil
+		add("google_oauth", status, s.googleRedirectURL(), "signed-in-google-import").Test = s.d().google != nil
 	}
 	if vendor(integrations.DirTeams, in.Teams.Enabled, "microsoft-teams-meeting-app") {
 		m, err := served("teams/" + integrations.TeamsPackageName)
@@ -304,7 +304,7 @@ func (s *Server) integrationChecks(ctx context.Context) checksReport {
 			err = checkTeamsPackage(m.body.Bytes(), host)
 		}
 		add("teams_package", pass(err == nil, checkFail), errDetail(err), "microsoft-teams-meeting-app")
-		add("teams_ids", pass(in.Teams.AppID != "" && in.Teams.EntraAppID != "", checkWarn), s.integ.opts.AppID(integrations.DirTeams), "microsoft-teams-meeting-app")
+		add("teams_ids", pass(in.Teams.AppID != "" && in.Teams.EntraAppID != "", checkWarn), s.d().integ.opts.AppID(integrations.DirTeams), "microsoft-teams-meeting-app")
 	}
 	if vendor(integrations.DirZoom, in.Zoom.Enabled, "zoom-app") {
 		m, err := served("zoom/index.html")
@@ -398,12 +398,12 @@ func (s *Server) handleIntegrationCheckTest(w http.ResponseWriter, r *http.Reque
 	case "public_url":
 		res.Status, res.Detail = s.testPublicURL(ctx)
 	case "google_oauth":
-		if s.google == nil {
+		if s.d().google == nil {
 			writeErr(w, http.StatusNotFound, "not_configured", "importing with a Google account is not set up")
 			return
 		}
 		res.Doc = docsBase + "signed-in-google-import"
-		switch err := s.google.client.TestCredentials(ctx); {
+		switch err := s.d().google.client.TestCredentials(ctx); {
 		case err == nil:
 			res.Status = checkPass
 		case errors.Is(err, integrations.ErrGoogleClient):
@@ -422,7 +422,7 @@ func (s *Server) handleIntegrationCheckTest(w http.ResponseWriter, r *http.Reque
 // testPublicURL requests <public_url>/healthz from this server, as a
 // vendor would reach it, and compares the clock with the answer's Date.
 func (s *Server) testPublicURL(ctx context.Context) (string, string) {
-	u := strings.TrimRight(s.cfg.Server.PublicURL, "/") + "/healthz"
+	u := strings.TrimRight(s.cfg().Server.PublicURL, "/") + "/healthz"
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
 		return checkFail, "bad_url"

@@ -573,7 +573,7 @@ func TestLTI_SecurityLaunchNegative(t *testing.T) {
 		}
 		st2 := "second-state"
 		_ = le.st.PutLTIState(context.Background(), st2, ltiLoginState{Platform: le.pid, Nonce: lr.nonce, LoginHint: "h"}, time.Now().Add(time.Minute).UnixMilli())
-		cookie := ltiStateCookie + "=" + le.srv.lti.signer.Sign("st~"+st2)
+		cookie := ltiStateCookie + "=" + le.srv.d().lti.signer.Sign("st~"+st2)
 		if f := le.post(t, c, cookie, ltitest.FormPostLaunch(tok, st2)); f.Get("error") != "replay" {
 			t.Fatalf("replayed nonce: %v", f)
 		}
@@ -866,7 +866,7 @@ func ltiGradableSetup(t *testing.T, le *ltiEnv) (*client, *model.Presentation, s
 	t.Helper()
 	teacher := le.user("teacher@example.org", auth.RolePresenter)
 	pres := teacher.createPres(ltiDeck())
-	custom := map[string]any{ltiCustomLink: le.srv.lti.signer.Sign("dl~" + pres.ID + "~" + le.pid), ltiCustomGraded: "1"}
+	custom := map[string]any{ltiCustomLink: le.srv.d().lti.signer.Sign("dl~" + pres.ID + "~" + le.pid), ltiCustomGraded: "1"}
 	var ps []*participant
 	for _, sub := range []string{"a", "b"} {
 		s := le.session(t, le.launch(t, lti.MsgResourceLink, sub, []string{lti.RoleLearner}, func(c map[string]any) { c[lti.ClaimCustom] = custom }))
@@ -1107,9 +1107,9 @@ func TestLTI_UnreadableKeyReplaced(t *testing.T) {
 		CreatedAt: time.Now().Add(time.Hour).UnixMilli()}); err != nil {
 		t.Fatal(err)
 	}
-	le.srv.lti.mu.Lock()
-	le.srv.lti.key = nil
-	le.srv.lti.mu.Unlock()
+	le.srv.d().lti.mu.Lock()
+	le.srv.d().lti.key = nil
+	le.srv.d().lti.mu.Unlock()
 	keys, _ := le.st.ListLTIKeys(ctx)
 	for _, k := range keys {
 		if k.KID != old.KID {

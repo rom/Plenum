@@ -60,10 +60,10 @@ func sanitizeNodeID(h string) string {
 
 var hostname = os.Hostname
 
-func (c *Config) finalizeCluster(add func(string, ...any)) {
+func (c *Config) finalizeCluster(add func(string, ...any), rd secretReader) {
 	cl := &c.Cluster
 	if cl.Bus.PasswordFile != "" {
-		v, err := readSecretFile(cl.Bus.PasswordFile)
+		v, err := rd(cl.Bus.PasswordFile)
 		if err != nil {
 			add("cluster.bus.password_file: %v", err)
 		} else {

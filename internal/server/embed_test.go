@@ -413,7 +413,7 @@ func TestQR_LogicPNG(t *testing.T) {
 			t.Errorf("%s: %d", p, r.code)
 		}
 	}
-	e.srv.cfg.Server.PublicURL = "https://" + strings.Repeat("a", 1100) + ".example"
+	e.srv.cfg().Server.PublicURL = "https://" + strings.Repeat("a", 1100) + ".example"
 	if r := e.client().do("GET", "/api/v1/qr/123456.png", nil); r.code != 500 {
 		t.Fatalf("oversized link: %d", r.code)
 	}
@@ -423,7 +423,7 @@ func TestCSP_SecurityPerRoute(t *testing.T) {
 	e := newEnv(t, func(c *config.Config) {
 		c.Integrations.FrameAncestors = []string{"https://teams.microsoft.com", "https://*.officeapps.live.com"}
 	})
-	e.srv.integ.fs = testIntegrationFS()
+	e.srv.d().integ.fs = testIntegrationFS()
 	framed := "frame-ancestors 'self' https://teams.microsoft.com https://*.officeapps.live.com"
 	for _, p := range []string{"/embed", "/embed/", "/embed/j/123456", "/integrations/zoom/index.html", "/integrations/shared/common.js",
 		"/integrations/powerpoint/content.html", "/integrations/teams/tab.html"} {

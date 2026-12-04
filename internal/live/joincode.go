@@ -96,7 +96,8 @@ func (s *Session) Code() string {
 // Offensive reports whether the profanity filter flags s (used to vet
 // join codes that presenters choose).
 func (m *Manager) Offensive(s string) bool {
-	return m.filter != nil && m.filter.Contains(s)
+	f := m.mod.Load().filter
+	return f != nil && f.Contains(s)
 }
 
 // joinView is the frame's join information. Caller holds s.mu.

@@ -22,7 +22,7 @@ import (
 // breakdownMin is the effective breakdown threshold of p: the organisation
 // minimum, raised (never lowered) by the presentation setting.
 func (s *Server) breakdownMin(p *model.Presentation) int {
-	return max(s.cfg.Privacy.BreakdownMinGroupSize, p.Settings.BreakdownMinGroup, 2)
+	return max(s.cfg().Privacy.BreakdownMinGroupSize, p.Settings.BreakdownMinGroup, 2)
 }
 
 // breakdownIndex loads only the answers of the given slides.
@@ -82,7 +82,7 @@ func (s *Server) handleBreakdownOptions(w http.ResponseWriter, r *http.Request) 
 	}
 	opts := analytics.BreakdownChoices(p)
 	writeJSON(w, http.StatusOK, map[string]any{"sources": opts.Sources, "targets": opts.Targets, "sessions": sessionRefs(list),
-		"min_group": s.breakdownMin(p), "org_min_group": s.cfg.Privacy.BreakdownMinGroupSize,
+		"min_group": s.breakdownMin(p), "org_min_group": s.cfg().Privacy.BreakdownMinGroupSize,
 		"can_edit": auth.Allowed(sub, auth.ActWrite), "can_present": auth.Allowed(sub, auth.ActPresent)})
 }
 

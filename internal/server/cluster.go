@@ -278,7 +278,7 @@ func (c *clusterState) presForCode(ctx context.Context, s *Server, code string) 
 		// A code the presentation gave up (quarantine): route its
 		// participants to the owner, which checks their tokens. Not
 		// cached.
-		if id, herr := s.store.HeldCodeOwner(ctx, code, s.cfg.Live.CodeQuarantine); herr == nil {
+		if id, herr := s.store.HeldCodeOwner(ctx, code, s.cfg().Live.CodeQuarantine); herr == nil {
 			return id, false
 		}
 	}
@@ -376,7 +376,7 @@ func (s *Server) clusterOverview(ctx context.Context) any {
 		PresentationID string `json:"presentation_id"`
 		Node           string `json:"node"`
 	}
-	out := map[string]any{"node": s.cfg.Cluster.NodeID, "stats": s.live.ClusterStats(), "bus": "up"}
+	out := map[string]any{"node": s.cfg().Cluster.NodeID, "stats": s.live.ClusterStats(), "bus": "up"}
 	if err := s.live.BusErr(); err != nil {
 		out["bus"] = "down"
 	}

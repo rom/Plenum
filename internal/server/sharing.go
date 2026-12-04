@@ -125,7 +125,7 @@ func (s *Server) handleListAccess(w http.ResponseWriter, r *http.Request) {
 		owner.Email, owner.Name = o.Email, o.Name
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"owner": owner, "grants": grants, "groups": groups, "roles": auth.ShareRoles,
-		"notify": s.mailer.enabled && s.cfg.Sharing.Notify, "user_search": s.cfg.Sharing.UserSearch})
+		"notify": s.mailer.enabled.Load() && s.cfg().Sharing.Notify, "user_search": s.cfg().Sharing.UserSearch})
 }
 
 // shareTarget validates a share role for a grantee.
@@ -161,7 +161,7 @@ func (s *Server) handleGrantAccess(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	me := principalFrom(r.Context()).user
-	if s.lim.search != nil && !s.lim.search.Allow(me.ID) {
+	if s.d().lim.search != nil && !s.d().lim.search.Allow(me.ID) {
 		w.Header().Set("Retry-After", "10")
 		writeErr(w, http.StatusTooManyRequests, "rate_limited", "too many requests, wait a moment")
 		return
@@ -203,7 +203,7 @@ func (s *Server) handleGrantAccess(w http.ResponseWriter, r *http.Request) {
 	s.audit(r.Context(), r, "", action, "presentation", p.ID, "success",
 		map[string]any{"user_id": target.ID, "email": target.Email, "role": in.Role, "before": previous})
 	notified := false
-	if previous == "" && in.Notify && s.mailer.enabled && s.cfg.Sharing.Notify {
+	if previous == "" && in.Notify && s.mailer.enabled.Load() && s.cfg().Sharing.Notify {
 		notified = s.notifyShare(me, target, p, in.Role)
 	}
 	writeJSON(w, status, map[string]any{"user_id": target.ID, "email": target.Email, "name": target.Name, "role": in.Role, "notified": notified})
@@ -288,13 +288,13 @@ const MaxUserSearchResults = 8
 // only e-mail and name, and is rate-limited per user.
 func (s *Server) handleUserSearch(w http.ResponseWriter, r *http.Request) {
 	me := principalFrom(r.Context()).user
-	if s.lim.search != nil && !s.lim.search.Allow(me.ID) {
+	if s.d().lim.search != nil && !s.d().lim.search.Allow(me.ID) {
 		w.Header().Set("Retry-After", "10")
 		writeErr(w, http.StatusTooManyRequests, "rate_limited", "too many requests, wait a moment")
 		return
 	}
 	q := store.NormalizeEmail(textutil.Line(r.URL.Query().Get("q"), 320))
-	exact := s.cfg.Sharing.UserSearch == "exact"
+	exact := s.cfg().Sharing.UserSearch == "exact"
 	if exact && !validEmail(q) || !exact && utf8.RuneCountInString(q) < 3 {
 		writeJSON(w, http.StatusOK, []store.UserMatch{})
 		return
@@ -318,7 +318,7 @@ func (s *Server) notifyShare(from, to *store.User, p *model.Presentation, role s
 	if name == "" {
 		name = from.Email
 	}
-	msg := mail.Render(mail.KindShared, mailLang(p.Settings.Language), mail.Data{Product: s.cfg.Branding.ProductName,
+	msg := mail.Render(mail.KindShared, mailLang(p.Settings.Language), mail.Data{Product: s.cfg().Branding.ProductName,
 		Email: to.Email, Link: s.link(path), Inviter: name, Title: p.Title, Role: role})
 	msg.To = to.Email
 	return s.mailer.outbox.Enqueue(msg)

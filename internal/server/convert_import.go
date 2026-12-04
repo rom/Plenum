@@ -116,7 +116,7 @@ func (s *Server) storeSlideImages(r *http.Request, src []convert.SourceSlide, us
 		}
 		seen[sum] = ""
 		_, clean, err := convert.SanitizeImage(data)
-		if err != nil || int64(len(clean)) > s.cfg.Media.MaxBytes {
+		if err != nil || int64(len(clean)) > s.cfg().Media.MaxBytes {
 			rep.Skipped++
 			continue
 		}

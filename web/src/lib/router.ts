@@ -89,3 +89,25 @@ export function isBareCode(seg: string): boolean {
 export function needsAuth(name: string): boolean {
   return ['dashboard', 'catalogue', 'edit', 'present', 'screen', 'results', 'analytics', 'admin', 'account', 'presentfrom', 'googleimport', 'moderate', 'speaker', 'rehearse', 'rehearsescreen'].includes(name);
 }
+
+/** Whether a popstate from one location to another needs a new route. Only
+ *  a jump to an anchor on the page (the fragment names an element, as with
+ *  a #section link) keeps the current view; a changed path or query, or a
+ *  fragment that carries data such as a join token, rebuilds it.
+ *  `prev` and `next` are path + query + fragment. */
+export function needsReroute(prev: string, next: string, isAnchor: (id: string) => boolean): boolean {
+  const [pPath, ...pRest] = prev.split('#');
+  const [nPath, ...nRest] = next.split('#');
+  if (pPath !== nPath) return true;
+  const data = (frag: string) => {
+    if (!frag) return false;
+    try {
+      return !isAnchor(decodeURIComponent(frag));
+    } catch {
+      return true;
+    }
+  };
+  const pFrag = pRest.join('#');
+  const nFrag = nRest.join('#');
+  return pFrag !== nFrag && (data(pFrag) || data(nFrag));
+}
