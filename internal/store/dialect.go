@@ -280,4 +280,7 @@ var migrations = [][]string{
 	// Start times of per-participant countdowns in self-paced surveys
 	// (migration 21, see countdowns.go).
 	countdownStartsMigration,
+	// Each user's appearance (colour theme of the application; migration
+	// 22, see users.go).
+	uiThemeMigration,
 }

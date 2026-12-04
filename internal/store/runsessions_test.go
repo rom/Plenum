@@ -179,7 +179,9 @@ func TestRunSessions_RegressionMigrationBackfill(t *testing.T) {
 		t.Fatal(err)
 	}
 	u := newUser("o@example.com", "presenter")
-	if err := s.CreateUser(ctx, u); err != nil {
+	// Raw insert with the user columns of that schema version.
+	if _, err := s.exec(ctx, `INSERT INTO users (id,email,name,role,password_hash,totp_secret,totp_last,mfa_enabled,oidc_subject,disabled,failed_logins,locked_until,created_at,last_login) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		u.ID, u.Email, u.Name, u.Role, "", "", 0, 0, "", 0, 0, 0, 1, 0); err != nil {
 		t.Fatal(err)
 	}
 	mk := func(title string) *model.Presentation {

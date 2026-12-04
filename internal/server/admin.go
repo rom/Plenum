@@ -352,7 +352,7 @@ func (s *Server) handleInfo(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"product_name": b.ProductName, "logo_url": b.LogoURL, "primary_color": b.PrimaryColor, "accent_color": b.AccentColor,
-		"default_theme": b.DefaultTheme, "default_font": b.DefaultFont, "background_image": b.BackgroundImage,
+		"default_theme": b.DefaultTheme, "default_font": b.DefaultFont, "app_theme": b.AppTheme, "background_image": b.BackgroundImage,
 		"support_url": b.SupportURL, "privacy_url": b.PrivacyURL, "public_url": s.cfg().Server.PublicURL,
 		"local_login": s.cfg().Auth.LocalEnabled, "oidc": oidcName, "saml": s.samlName(), "version": s.version,
 		"themes": theme.Names(), "fonts": model.Fonts, "frames": model.Frames, "layouts": model.Layouts,

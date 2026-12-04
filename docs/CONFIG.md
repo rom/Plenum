@@ -438,6 +438,7 @@ media:
 | `primary_color` / `accent_color` | `#RRGGBB` | `#5B5BF7` / `#FF7A59` | Validated as 6-digit hex. |
 | `default_theme` | string | `light` | One of the 39 themes (see [USAGE.md](USAGE.md#branding-themes-and-layouts)). |
 | `default_font` | string | `inter` | `inter`, `atkinson`, `fraunces`, `space`, `system`, `mono`, `montserrat`, `nunito`, `raleway`, `plex`, `outfit`, `worksans`, `lora`, `playfair`, `sourceserif`, `garamond`, `oswald`, `orbitron`, `caveat`, `plexmono`, `lexend` |
+| `app_theme` | string | `system` | Default appearance of the app itself (dashboard, editor, presenter console, catalogue, account, admin, sign-in) for people who have not chosen one in **Account → Appearance**: `system` (light or dark, as each device prefers) or one of the 39 theme names (`light`, `dark`, `contrast`, `autumn`, `nordic`, …). Presentations, the big screen and phones keep the presentation's theme. Also in **Admin → Settings**. See [USAGE.md](USAGE.md#appearance-of-the-app). |
 | `background_image` | string | empty | |
 | `font_origins` | []origin | `[]` | Extra origins allowed in the CSP `font-src` and `style-src` (for example `https://fonts.example.com`). Must be `https://host` with no path. |
 | `image_origins` | []origin | `[]` | Extra origins allowed in the CSP `img-src`, for slide images hosted elsewhere. |
