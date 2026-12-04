@@ -23,11 +23,15 @@
   import { hasSound } from '../lib/sound';
   import { fit } from '../lib/fit';
   import { reserveControls, reserveStyle } from '../lib/overlays';
+  import { provideQRZoom } from '../state/qrzoom';
 
   // The audience screen: what the projector shows. It follows the presenter
   // stream but only reveals results when the presenter has made them visible.
   // With rid set it shows a rehearsal or demo run, always with its banner.
   let props: { id?: string; rid?: string } = $props();
+  // The presenter can click the join QR code to enlarge it in this window;
+  // nothing is sent, so the phones and the console do not change.
+  provideQRZoom();
   const rid = untrack(() => props.rid ?? '');
   const live = presenterLive(rid || untrack(() => props.id ?? ''), { rehearsal: rid !== '' });
   let qaWall = $state(false);

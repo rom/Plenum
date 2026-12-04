@@ -37,10 +37,13 @@
   import SoundControls from '../components/SoundControls.svelte';
   import { soundDirector } from '../state/sound.svelte';
   import { eventOn, hasSound, trackFor } from '../lib/sound';
+  import { provideQRZoom } from '../state/qrzoom';
 
   // With rid set this is the console of a rehearsal or demo run: the same
   // controls drive a private, unsaved copy with a simulated audience.
   let props: { id?: string; rid?: string } = $props();
+  // Join QR codes in the console can be enlarged here, for this window only.
+  provideQRZoom();
   const rid = untrack(() => props.rid ?? '');
   const rehearsing = rid !== '';
   const live = presenterLive(rehearsing ? rid : untrack(() => props.id ?? ''), { rehearsal: rehearsing });

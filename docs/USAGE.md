@@ -378,6 +378,8 @@ Every presentation has a **session code**. By default it is random (`live.code_l
 
 **Show QR (`J`).** **Show QR** in the console header (or `J` in the console and on the big screen) puts a full-screen QR code over the big screen, so people at the back can scan it; press again to hide it. It works with codes too (it then shows the code's QR code and the code). On the **phone remote**, **Show QR** does the same, and **Show join QR here** shows the QR code on your phone, to walk it over to someone.
 
+**Enlarge a QR code.** Click any join QR code you see as presenter or administrator, or press Enter or Space on it: on the big screen, in the console, in the change-code dialog, in **Use in…** or on the phone remote. It then fills the window, with the join link and code in large text underneath, so you can hold a laptop or phone up to people. Close it with Esc, the close button or a click beside the QR code. It only changes the window you clicked in (on the big screen, only the projector shows it); the phones, the console and other windows stay as they are. Presenter shortcuts are paused until you close it.
+
 ---
 
 ## Scheduled and recurring sessions

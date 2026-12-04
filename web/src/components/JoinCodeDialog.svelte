@@ -7,11 +7,13 @@
   import { t } from '../state/i18n.svelte';
   import JoinQRImage from './JoinQRImage.svelte';
   import Modal from './Modal.svelte';
+  import { provideQRZoom } from '../state/qrzoom';
 
   // Change the session code (or draw a random one) and, for QR-only
   // presentations, rotate the QR join link. Offered to people who may
   // present the presentation (owners, editors, presenter roles).
   let { open = $bindable(false), presId, onchange }: { open?: boolean; presId: string; onchange?: (info: JoinInfo) => void } = $props();
+  provideQRZoom();
 
   let info = $state<JoinInfo | null>(null);
   let value = $state('');

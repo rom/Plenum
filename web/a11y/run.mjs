@@ -621,6 +621,12 @@ async function main() {
       await qrScreen.goto(srv.url + '/screen/' + pres.id);
       await qrScreen.waitForSelector('.qr-overlay img');
       await check(qrScreen, 'screen: join QR overlay', { settle: 600 });
+      // The presenter enlarges the join QR code on the big screen (this window only).
+      await qrScreen.locator('.qr-overlay button.qz-open').click();
+      await qrScreen.waitForSelector('dialog.qz[open]');
+      await check(qrScreen, 'screen: enlarged join QR', { settle: 400 });
+      await qrScreen.keyboard.press('Escape');
+      await qrScreen.waitForSelector('dialog.qz', { state: 'detached' });
       await qrScreen.close();
       await page.locator('header button', { hasText: 'Show QR' }).click();
       await page.waitForSelector('.stage-box .qr-overlay', { state: 'detached' });
