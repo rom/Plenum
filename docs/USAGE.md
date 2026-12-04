@@ -254,21 +254,23 @@ You need the right to edit the presentation *and* to present it (owner, co-owner
 | `T` | Start / pause the voting timer |
 | `C` | Projector mode on / off (high contrast on the big screen) |
 | `J` | Show / hide the full-screen join QR code on the big screen |
-| `+` / `-` | Larger / smaller text on the big screen (80–160 %) |
+| `+` / `-` / `0` | Zoom the big screen in / out in steps (50–300 %), `0` resets |
 | `?` | Show all shortcuts |
 
 Press `?` in the presenter console to see the bindings for your version.
 
 Presentation clickers that send PageUp and PageDown work out of the box.
 
-### Projector mode and text size
+### Projector mode and zoom
 
-Projectors in bright rooms wash out colours. The **Big screen** card in the presenter console has:
+Projectors in bright rooms wash out colours, and rooms differ in size. The **Big screen** card in the presenter console has:
 
 * **Projector mode:** the big screen switches to a high-contrast variant of the current theme: a solid white (or, for dark themes, black) background with no gradient, pattern or background image, black (or white) text, muted text and every chart colour darkened or lightened until they meet at least 7:1 (text) and 4.5:1 (charts, buttons) contrast, thicker chart lines and outlined bars. Custom brand colours are ignored while it is on, because they are not contrast-checked.
-* **Text size:** 80–160 % in steps of 10 for all text on the big screen.
+* **Zoom:** − / + and reset buttons that zoom the slide content on the big screen in steps: 50, 67, 80, 90, 100, 110, 125, 150, 175, 200, 250 and 300 %. Zoom scales the text, charts, lists and word clouds (zoomed in, a word cloud shows fewer, bigger words; the rest stay in its screen-reader table). The join bar, logo and vote counter grow and shrink less, so a zoomed-in slide keeps its space and a zoomed-out one keeps a readable join code. The new zoom is announced to screen readers.
 
-Both are saved with the presentation and reach every open big screen at once. On the big screen itself press `C` to toggle projector mode and `+` / `-` to change the text size.
+Both are saved with the presentation and reach every open big screen at once, so a laptop driving a projector, or the [phone remote](#phone-remote), can adjust the projector from the console. In the console press `C` to toggle projector mode and `+` / `-` / `0` to zoom in, out and back to 100 %. The starting zoom is the presentation setting **Screen zoom** (editor, **Design** tab).
+
+**Zooming one screen only:** on the big screen window (or an [embedded](INTEGRATIONS.md) big screen), move the mouse or press `Tab` to show the zoom controls in the bottom left corner, or press `+` / `-` there. This zooms only that window, and the browser remembers it for this presentation on this device, for example for a projector in a large hall. `0` or **Use the presenter's zoom** returns to the presenter's zoom, and so does the next zoom change from the console or the remote. Browser zoom (`Ctrl`/`Cmd` `+` / `-`) is left to the browser and still works.
 
 ![The same big-screen results in projector mode: a solid black background instead of the gradient, white text and outlined bars.](screenshots/usage/screen-projector-mode.png)
 
@@ -276,7 +278,7 @@ Both are saved with the presentation and reach every open big screen at once. On
 
 ### Phone remote
 
-Click **Phone remote** in the presenter console and scan the QR code with your phone. The phone shows big **Previous / Next** buttons, start/stop, show/hide results, close voting, reveal and restart timer for quizzes, the slide title, your speaker notes, the next slide, the number of participants online, and the audience questions with **Approve**, **Mark answered** and **Hide**. Destructive actions (reset, delete) stay in the console. If you may also edit the presentation, the phone has **Ask follow-up** as well ([without suggestions](#ask-a-follow-up)).
+Click **Phone remote** in the presenter console and scan the QR code with your phone. The phone shows big **Previous / Next** buttons, start/stop, show/hide results, close voting, reveal and restart timer for quizzes, big screen zoom (− / + / reset), the slide title, your speaker notes, the next slide, the number of participants online, and the audience questions with **Approve**, **Mark answered** and **Hide**. Destructive actions (reset, delete) stay in the console. If you may also edit the presentation, the phone has **Ask follow-up** as well ([without suggestions](#ask-a-follow-up)).
 
 * The link is personal: it acts as you, for this one presentation only, and is valid for 12 hours (`auth.remote_ttl`). If your account is disabled or loses the right to present, the link stops working at once.
 * **Revoke all remote links** in the same dialog invalidates every remote link of the presentation immediately (also after a server restart). Create a new one afterwards.
@@ -428,6 +430,8 @@ Who can use it: anyone who may present the presentation (owners, editors and peo
 
 Participant details:
 
+* **Text size:** the text size button (a **T**) at the top right opens a text size control (− / + / reset, 80–200 % in steps). It is independent of the browser's zoom, remembered on the device for every presentation, and the page reflows without sideways scrolling, also at 200 % on a 320 px wide phone. Pinch zoom and browser zoom keep working.
+* **Large screens:** on a tablet, a laptop or a maximised browser window the participant page uses the space: the column widens with the window, text and touch targets grow, choices and quiz answers are laid out in columns, pictures to choose from in as many columns as fit, word clouds and charts get more room, and when results are shown on phones the question and its results sit side by side. Zooming the browser in narrows the layout again, down to the phone layout.
 * **Anonymity:** participants are anonymous by default (presentations in [exam mode](#exam-mode-participant-sign-in) ask you to sign in first and then use a pseudonym). A random identifier is stored in the browser so that a reload or a flaky connection does not lose your vote, and so you cannot vote twice.
 * **Changing your answer:** you can change multiple-choice, image choice, scale, ranking, points, number, slider, matrix, pin and form answers until the presenter locks voting (number guesses and sliders with a target also close when the answer is revealed). Quiz answers are final.
 * **Bad connections:** on poor Wi-Fi the page reconnects automatically, and **no answer is lost**. Every answer, question, upvote and nickname is first saved on the phone (in the browser's IndexedDB) and then sent.

@@ -13,14 +13,15 @@ describe('shortcuts', () => {
     ];
     for (const [key, want] of cases) expect(shortcutFor({ key })).toBe(want);
   });
-  it('ignores modifiers, unknown keys and 0', () => {
+  it('ignores modifiers and unknown keys', () => {
     expect(shortcutFor({ key: 'r', ctrlKey: true })).toBeNull();
     expect(shortcutFor({ key: 'r', metaKey: true })).toBeNull();
     expect(shortcutFor({ key: 'r', altKey: true })).toBeNull();
     expect(shortcutFor({ key: 'x' })).toBeNull();
     expect(shortcutFor({ key: 't' })).toBe('toggle_timer');
     expect(shortcutFor({ key: 'T' })).toBe('toggle_timer');
-    expect(shortcutFor({ key: '0' })).toBeNull();
+    expect(shortcutFor({ key: '0' })).toBe('zoom_reset');
+    expect(shortcutFor({ key: '0', ctrlKey: true })).toBeNull();
     expect(shortcutFor({ key: '' })).toBeNull();
   });
   it('does not fire while typing, except Escape', () => {

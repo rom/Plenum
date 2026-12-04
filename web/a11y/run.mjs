@@ -666,6 +666,77 @@ async function main() {
         console.log(`   receipt states: ${e.message.split('\n')[0]}`);
         throw e;
       }
+      // Zoom: the console's zoom controls, the big screen zoomed by the
+      // presenter (200 %) and on its own (hover controls, + key), and the
+      // participant view at 200 % text size on a 320 px phone (no
+      // horizontal scrolling, WCAG 1.4.10) and on a wide 1440 px screen.
+      await page.locator('.bigscreen button[aria-label="Zoom in on the big screen"]').click();
+      await page.waitForFunction(() => document.querySelector('.bigscreen output')?.textContent?.includes('110'));
+      await check(page, 'presenter: big screen zoom 110 %', { include: '.bigscreen' });
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/projector`, { scale: 200 });
+      await screen.waitForFunction(() => document.querySelector('.screen-root')?.getAttribute('style')?.includes('--ps: 2'));
+      await check(screen, 'screen: zoom 200 % from the console', { settle: 600 });
+      await screen.mouse.move(200, 200);
+      await screen.keyboard.press('+');
+      await screen.waitForFunction(() => document.querySelector('.screen-root')?.getAttribute('style')?.includes('--ps: 2.5'));
+      await screen.locator('.tools button').first().focus();
+      await check(screen, 'screen: own zoom 250 % with zoom controls', { settle: 400 });
+      await screen.keyboard.press('0');
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/projector`, { scale: 100 });
+      const joinAs = async (ctx, name) => {
+        const pg = await ctx.newPage();
+        pg.on('pageerror', (e) => console.log('   page error:', e.message));
+        await pg.goto(srv.url + '/j/' + pres.code);
+        await pg.waitForSelector('main');
+        const d = pg.locator('[role=dialog][aria-modal=true]');
+        await pg.waitForTimeout(800);
+        if (await d.count()) {
+          await d.locator('input').first().fill(name);
+          await d.locator('button.primary').first().click();
+          await pg.waitForSelector('[role=dialog][aria-modal=true]', { state: 'detached' }).catch(() => {});
+        }
+        return pg;
+      };
+      const overflow = (pg) => pg.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      const zoomCtx = await browser.newContext({ ...ctxOpts, viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true });
+      const small = await joinAs(zoomCtx, 'Zed');
+      await small.locator('button.tsize').click();
+      for (let i = 0; i < 5; i++) await small.locator('#tsize-panel button[aria-label="Larger text"]').click();
+      await small.waitForFunction(() => document.documentElement.style.getPropertyValue('--pz') === '2');
+      await check(small, 'participant: text size 200 % on 320 px (panel open)');
+      const wideCtx = await browser.newContext({ ...ctxOpts, viewport: { width: 1440, height: 900 } });
+      const wide = await joinAs(wideCtx, 'Wim');
+      const zoomTypes = new Set(['image_choice', 'multiple_choice', 'word_cloud', 'scale', 'ranking', 'matrix', 'pin', 'form', 'quiz', 'yes_no', 'categorize', 'qa']);
+      let reflowBad = 0;
+      for (let i = 0; i < created.slides.length; i++) {
+        const s = created.slides[i];
+        await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'goto', index: i });
+        await small.waitForTimeout(700);
+        const kind = s.type === 'quiz' ? `quiz:${s.quiz_kind || ''}` : s.type;
+        const over = await overflow(small);
+        if (over > 1) {
+          reflowBad++;
+          console.log(`FAIL participant: ${kind} at 200 % text on 320 px scrolls sideways by ${over}px`);
+        }
+        if (zoomTypes.has(s.type) && !s.quiz_kind) {
+          await check(small, `participant: ${kind} at 200 % text on 320 px`);
+          await check(wide, `participant: ${kind} on a wide screen (1440 px)`);
+        }
+        if (s.type === 'multiple_choice' && !s.multi_select) {
+          // Answered, with results on phones: question and results side by side.
+          await wide.locator('main button.choice').first().click();
+          await wide.waitForSelector('main .phone-results', { timeout: 5000 }).catch(() => {});
+          await check(wide, 'participant: answered with results on a wide screen (1440 px)', { settle: 800 });
+        }
+      }
+      if (reflowBad) {
+        failed = true;
+        results.push({ page: 'participant: reflow at 200 % text', url: small.url(), violations: [{ id: 'reflow', impact: 'serious', help: `${reflowBad} slide(s) scroll sideways`, nodes: [] }] });
+      } else console.log('ok   participant: every slide reflows at 200 % text on 320 px');
+      await zoomCtx.close();
+      await wideCtx.close();
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'goto', index: created.slides.findIndex((x) => x.type === 'multiple_choice' && !x.multi_select) });
+      await page.waitForTimeout(600);
       await check(page, 'presenter (last slide)');
 
       // "Ask follow-up": the dialog, its validation errors, open text, and
