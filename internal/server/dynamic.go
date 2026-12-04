@@ -164,10 +164,11 @@ func (s *Server) pendingRestart(desired *config.Config) []string {
 }
 
 // apply makes a validated configuration the running one. Callers hold
-// s.settings.mu. next was built by buildDynamic from s.d().
+// s.settings.mu. next was built by buildDynamic from s.d(). Components
+// outside the dynamic value are updated first, so once s.cfg() shows a
+// change, all of it is in effect.
 func (s *Server) apply(next *dynamic) {
 	prev := s.d()
-	s.dyn.Store(next)
 	p, c := prev.cfg, next.cfg
 	if s.live != nil {
 		if !reflect.DeepEqual(p.Moderation, c.Moderation) {
@@ -180,6 +181,7 @@ func (s *Server) apply(next *dynamic) {
 	if !reflect.DeepEqual(p.Mail, c.Mail) {
 		s.applyMail(c.Mail)
 	}
+	s.dyn.Store(next)
 	if next.saml != nil && next.saml != prev.saml {
 		select {
 		case s.settings.samlKick <- struct{}{}:
