@@ -25,6 +25,8 @@
   import { errorText, toast } from '../state/app.svelte';
   import { lang, t } from '../state/i18n.svelte';
   import Icon from './Icon.svelte';
+  import MoreFormats from './MoreFormats.svelte';
+  import { extraFormats, type TableFormat } from '../lib/exportformats';
 
   let {
     id,
@@ -263,6 +265,7 @@
         <div class="downloads" role="group" aria-label={t('results.downloads')}>
           <a class="btn" href={breakdownExportURL(id, 'csv', spec, session)} download><Icon name="download" size={18} />{t('results.exportCSV')}</a>
           <a class="btn" href={breakdownExportURL(id, 'xlsx', spec, session)} download><Icon name="download" size={18} />{t('results.exportXLSX')}</a>
+          <MoreFormats formats={extraFormats} href={(f) => breakdownExportURL(id, f as TableFormat, spec, session)} />
         </div>
       {/if}
     {:else if loading}

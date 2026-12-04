@@ -746,6 +746,9 @@ async function main() {
       }
       await page.getByRole('tab', { name: /Follow-up list/ }).click();
       await check(page, 'moderator view: follow-up list', { settle: 500 });
+      await page.locator('.more-formats > summary').first().click();
+      await check(page, 'moderator view: follow-up export formats', { settle: 300 });
+      await page.locator('.more-formats > summary').first().click();
       await page.getByRole('tab', { name: /Labels/ }).click();
       await check(page, 'moderator view: labels', { settle: 500 });
       await page.goto(srv.url + '/speaker/' + pres.id);
@@ -873,10 +876,18 @@ async function main() {
       await page.locator('.bd select').nth(1).selectOption({ label: coffeeLabel });
       await page.waitForSelector('.bd figure svg');
       await check(page, 'results', { settle: 1000 });
+      // "More formats" (Word, RTF, SVG, JPG) next to the downloads.
+      await page.locator('.head .more-formats > summary').click();
+      await page.waitForSelector('.head .more-formats[open] .menu a');
+      await check(page, 'results: more export formats', { settle: 300 });
+      await page.locator('.head .more-formats > summary').click();
       await page.locator('.bd').getByRole('radio', { name: 'Column %' }).check();
       await page.locator('.rb').getByRole('checkbox', { name: 'Breakdowns' }).check();
       await page.waitForSelector('.rb .pairs select');
       await check(page, 'results: breakdown (column %) and report builder', { settle: 400 });
+      await page.locator('.rb .controls select').selectOption('jpg');
+      await page.waitForSelector('#report-images-hint');
+      await check(page, 'results: report builder with picture format', { settle: 300 });
       await page.getByRole('button', { name: /Summarise answers/ }).click();
       await page.getByRole('button', { name: /Suggest follow-up questions/ }).click();
       await page.waitForSelector('.ai .result');

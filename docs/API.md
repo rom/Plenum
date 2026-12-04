@@ -554,7 +554,7 @@ The *Permission* column refers to [RBAC](SECURITY.md#rbac). For per-presentation
 | `PATCH /api/v1/presentations/{id}` | write | A slide-level patch against a base revision; merges with other people's edits. → `200 {presentation, conflicts:[]}` or `409 conflict`. See [collaborative editing](#collaborative-editing). |
 | `DELETE /api/v1/presentations/{id}` | delete | Deletes the presentation, all its results and its access list. `204`; with soft delete `200 {status:"trashed", purge_at}`; `409 legal_hold` (see [Compliance](#compliance)) |
 | `POST /api/v1/presentations/{id}/duplicate` | `presentation.create` + read | `201` with a "Copy of …" title and a new code |
-| `GET /api/v1/presentations/{id}/document[?format=json\|md]` | read | Download as YAML (default), JSON or Markdown (`format=md` or `markdown`, `text/markdown; charset=utf-8`). All three round-trip through import. |
+| `GET /api/v1/presentations/{id}/document[?format=json\|md\|pdf\|pptx\|docx\|rtf\|svg\|jpg]` | read | Download as YAML (default), JSON or Markdown (`format=md` or `markdown`, `text/markdown; charset=utf-8`). All three round-trip through import. The other formats are the slides' content (titles, text, options with correct answers, data charts, speaker notes) as a [document or pictures](#document-and-picture-formats); they cannot be imported. |
 | `GET /api/v1/templates` | logged in | `[{id, presentation}]`: the built-in templates from `examples/presentations` |
 | `GET /api/v1/gallery`, `POST /api/v1/presentations/{id}/publish`, … | | Organisation templates: see [template gallery](#organisation-template-gallery) |
 | `GET /api/v1/catalogue`, `POST /api/v1/presentations/{id}/catalogue`, … | | Reusable questions, slides, quiz sets and templates: see [content catalogue](#content-catalogue) |
@@ -719,7 +719,7 @@ Reusable questions, slides, quiz sets and templates with scopes, versions and re
 | `POST /api/v1/catalogue/{cid}/status` | `{action, version?, note?}`. `action`: `submit` (draft → review) and `withdraw` (review → draft) need manage rights; `approve` (review → approved) and `reject` (review → draft, `note` required, ≤ 500 characters) need review rights; `retire` (any → retired) needs either. Only the latest version moves (`version` defaults to it; another value answers `409 status`, as does a status that changed meanwhile). Every change is audited as `catalogue.<action>`; approvals and rejections record whether the reviewer is the owner or author (`own`). → `CatalogueItem` |
 | `GET /api/v1/catalogue/{cid}/stats[?index=]` | Aggregated statistics of slide `index` (default 0) over the presentations that used the item (newest 200): `{stats:{uses, responses, correct_share?, avg_time_ms?, discrimination?, upper_share?, lower_share?, options:[{id, label, count, share, correct?, upper}], flags, suppressed?, min_responses}, index, slides:[title]}`. `flags`: `small_sample` (< 30 answers), `too_easy` (> 90 % correct), `too_hard` (< 30 %), `ambiguous` (the top 27 % prefer a wrong option), `low_discrimination` (< 0.2). With fewer answers than `privacy.min_group_size` only counts are returned (`suppressed`). No individual answers or names. |
 | `POST /api/v1/catalogue/{cid}/use` | Template items: `201 Presentation`, a new presentation of yours from the usable version, with provenance on every slide. `409 not_template` for other kinds. |
-| `GET /api/v1/catalogue/export?ids=a,b[&format=json]` | 1–500 items you can see, as a `plenum-catalogue` file (YAML by default) with the version you read. Audited. |
+| `GET /api/v1/catalogue/export?ids=a,b[&format=json\|pdf\|docx\|rtf\|svg\|jpg]` | 1–500 items you can see, as a `plenum-catalogue` file (YAML by default) with the version you read, or their slides as a [document or pictures](#document-and-picture-formats). Audited (with `format` for documents). |
 | `POST /api/v1/catalogue/starter` | Adds the starter content (the questions and quiz sets of the built-in examples) as approved organisation items tagged `starter`, skipping items already there (same kind, language and title). Needs organisation publish and review rights (`403` otherwise). → `{added}`. Audited as `catalogue.starter`. |
 | `POST /api/v1/catalogue/import[?format=csv][&scope=][&unit=][&language=]` | Body (≤ 2 MiB): a catalogue file, a presentation document (one item per slide) or, with `format=csv`, a question CSV with the extra columns `tags`, `difficulty` (1–5 or easy/medium/hard in the five languages), `topic` and `objective`. Items are created as drafts in `scope` (default `personal`; publish rights needed, else `403`). ≤ 500 items. → `{created:[CatalogueItem], errors:[{row, message}], warnings}`. Audited. |
 | `POST /api/v1/presentations/{id}/catalogue` | Read access to the presentation for a personal item, share access for the unit and organisation scopes (as for publishing to the gallery). Save to the catalogue: `{kind, slide_ids, title?, description?, language?, category?, topic?, objective?, difficulty?, tags?, scope?, unit_id?, submit?}` → `201 CatalogueItem`; or `{item_id, slide_ids, submit?}` → `200`: new content for an item you manage. `question` takes one interactive slide, `slide` one slide, `quiz` 1–50 quiz slides, `template` the whole presentation. Skip logic, hidden flags and provenance are dropped. |
@@ -1125,7 +1125,7 @@ Moderation endpoints for the presentation owner, co-owners, editors and the **mo
 | `POST /api/v1/presentations/{id}/qa` | A moderation command (below) → `{id, frame}`: `id` is the new reply or label, `frame` the updated `PresenterFrame`. Body ≤ 32 KiB. Audited as `qa.<action>`. |
 | `GET /api/v1/presentations/{id}/qa/assignees` | People questions can be assigned to: the owner and everyone with a direct grant that allows moderation, plus current assignees and yourself: `[{id, name, email}]`. |
 | `GET /api/v1/presentations/{id}/qa/followup` | The follow-up list: `{items: [FollowupItem], statuses: ["open","in_progress","answered","wont_answer"]}`. Hidden and merged questions are left out. |
-| `GET /api/v1/presentations/{id}/qa/followup/export/{csv,xlsx}` | The follow-up list as a file (columns: question, votes, labels, owner, status, moderation, answer, merged, asked). Audited as `qa.followup.export`. |
+| `GET /api/v1/presentations/{id}/qa/followup/export/{csv,xlsx,pdf,docx,rtf,svg,jpg}` | The follow-up list as a file (columns: question, votes, labels, owner, status, moderation, answer, merged, asked). Audited as `qa.followup.export`. |
 
 Commands (`action` plus the fields shown):
 
@@ -1177,6 +1177,7 @@ curl -b cj -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' \
 | `GET /api/v1/presentations/{id}/results/export/pdf` | results | Results report as PDF (A4 landscape) |
 | `GET /api/v1/presentations/{id}/results/export/pptx` | results | Results report as PowerPoint (16:9) |
 | `GET /api/v1/presentations/{id}/results/export/md` | results | Results report as Markdown (`text/markdown`) |
+| `GET /api/v1/presentations/{id}/results/export/{docx\|rtf\|svg\|jpg}` | results | Results report as Word, RTF, SVG or JPEG (see [Document and picture formats](#document-and-picture-formats)) |
 
 Additional sheets appear when they apply: *Paths* (audience pace with skip logic: the slide numbers each participant visited, slides on the path, how many were answered, whether the last one was answered) and *Teams* plus *Team members* (team play: rank, members, total, average and score per team; team and quiz points per participant).
 | `GET /api/v1/presentations/{id}/results` | results | `{presentation, slides:[{slide, results}], questions, participants}`. Content slides are included with their `data_chart` (and `results: null`). |
@@ -1195,6 +1196,38 @@ Exports have these properties:
 
 The PDF, PowerPoint and Markdown **reports** contain a title page (title, date, participant count, theme colours and the logo when it is an uploaded PNG or JPEG; remote logos are never fetched) and a page per slide with results: bars for choice, quiz, points, ranking and scale slides, a histogram and statistics for number slides, the word cloud, themes and the newest visible answers for open text, matrix and pin plots, form field summaries, data charts of content slides, the leaderboard, and the top Q&A questions by votes. They are pseudonymous: no participant IDs, tokens, e-mail answers or Q&A author names, and hidden or pending answers are left out. Sizes are bounded: at most 200 slides, 30 bars, 60 words, 15 answers (280 characters each), 20 questions and 500 pins are drawn ("+ n more" marks the rest). PDF text uses the standard Helvetica fonts (Windows-1252: English and the Nordic languages); characters outside that set, such as emoji, print as `?`. PowerPoint and Markdown keep all characters. In Markdown, user text is escaped so it cannot create links, images, HTML or table cells, and URLs and e-mail addresses are defanged (`https[:]//`, `www[.]`, `[at]`). Labels follow the presentation language.
 
+### Document and picture formats
+
+Every export can also be downloaded as a document or as pictures, rendered on the server from the same report pages as the PDF.
+
+| `format` | Content type | File |
+|---|---|---|
+| `pdf` | `application/pdf` | A4 landscape; tables longer than a page continue on the next pages |
+| `pptx` | `application/vnd.openxmlformats-officedocument.presentationml.presentation` | 16:9 slides (results, report builder, presentation content) |
+| `md` | `text/markdown; charset=utf-8` | Results and report builder |
+| `docx` | `application/vnd.openxmlformats-officedocument.wordprocessingml.document` | A4 portrait Word document: headings, tables, bullet lists, charts as PNG pictures each followed by a table of their figures |
+| `rtf` | `application/rtf` | The same content as `docx` in Rich Text Format (7-bit, `\uN?` escapes, `\pngblip` pictures) |
+| `svg` | `image/svg+xml` | One 960 × 540 picture per page; sent with `Content-Security-Policy: default-src 'none'; img-src data:; style-src 'unsafe-inline'; sandbox` |
+| `jpg` | `image/jpeg` | One 1920 × 1080 picture per page |
+
+* **Pictures:** one per page (a slide, a Q&A or follow-up list, a table page); the title page is left out. One page is sent as the picture itself (`name.svg`); several are sent as `application/zip` named `name-svg.zip` with entries `01-slide-title.svg`, `02-…` (ASCII, at most 40 characters of the title). At most 60 pages; the rest is left out.
+* **Tables** (CSV/XLSX exports in another format): each sheet becomes a page titled by the sheet name with its first row as the header; at most 2000 rows and 12 columns per sheet ("+ n more" marks the rest).
+* **Endpoints and formats:**
+
+| Endpoint | Formats |
+|---|---|
+| `results/export/{format}` | `csv`, `xlsx`, `pdf`, `pptx`, `md`, `docx`, `rtf`, `svg`, `jpg` |
+| `reports/build`, `reports/{rid}/download` (`spec.format`) | `pdf`, `pptx`, `md`, `xlsx`, `csv`, `docx`, `rtf`, `svg`, `jpg` |
+| `analytics/export/{format}`, `breakdown/export/{format}`, `insights/export/{format}`, `qa/followup/export/{format}`, `admin/usage/export/{format}` | `csv`, `xlsx`, `pdf`, `docx`, `rtf`, `svg`, `jpg` |
+| `GET /api/v1/presentations/{id}/document?format=` | `yaml` (default), `json`, `md`, and the slides' content as `pdf`, `pptx`, `docx`, `rtf`, `svg`, `jpg` |
+| `GET /api/v1/catalogue/export?ids=&format=` | `yaml` (default), `json`, and the items' slides as `pdf`, `docx`, `rtf`, `svg`, `jpg` |
+| `GET /api/v1/live/{code}/export?format=` (participant) | `json` (default), and the same answers as `pdf`, `docx`, `rtf`, `svg`, `jpg` |
+
+* Not available in other formats: `account/export` and `admin/users/{id}/export` (machine-readable ZIP), `admin/audit/export` (signed archive), integration packages.
+* Authorisation, rate limits and audit entries are those of the endpoint's original formats, with `format` in the audit details. Unknown formats are `404` (`400` in a report spec).
+* At most `max(1, CPUs / 2)` documents are rendered at once; a request waits up to 10 s for a slot, then gets `503 busy` with `Retry-After: 5`.
+* All user text is escaped for the target format (XML escaping for DOCX and SVG, `\` `{` `}` escapes and Unicode escapes for RTF); control characters are dropped. Documents contain no fields, macros, links, scripts or external references; the logo is embedded only when it is an uploaded PNG or JPEG.
+
 ### Analytics over time
 
 A **session** is one run of a presentation (see [USAGE](USAGE.md#analytics-over-time)). Answers are not tagged with a session: an answer belongs to the latest session that started at or before it (the first session also takes anything older). A session's result for a question is its **latest round** in that session; `round:<id>:<k>` selects the k-th round (1-based) of every question that was reset within the session. A **cohort** is the union of the sessions carrying the same cohort label.
@@ -1204,7 +1237,7 @@ A **session** is one run of a presentation (see [USAGE](USAGE.md#analytics-over-
 | `GET /api/v1/presentations/{id}/analytics` | results | `{presentation, min_group, sessions:[SessionSummary], cohorts:[{label, sessions, participants, suppressed}], questions:[{slide_id, number, title, type}], can_edit, can_present}` |
 | `GET /api/v1/presentations/{id}/analytics/compare?a=<ref>&b=<ref>` | results | Side by side: `{a: Group, b: Group, questions:[{slide_id, number, title, type, a: Question, b: Question, rows:[Row]}]}` |
 | `GET /api/v1/presentations/{id}/analytics/trend?slide=<id>&by=session\|cohort` | results | One question across all sessions (default) or cohorts, oldest first: `{slide_id, by, min_group, points:[{group: Group, values:[Value]}]}` |
-| `GET /api/v1/presentations/{id}/analytics/export/{csv\|xlsx}?a=<ref>&b=<ref>` | results | The comparison as CSV or Excel with the sheets *Groups*, *Comparison* (#, question, type, item, metric, A, B, delta B − A), *Sessions* and *Trend* (every figure of every question, one column per session, at most the 200 latest). Formula-safe like all exports; audited (`analytics.export`). |
+| `GET /api/v1/presentations/{id}/analytics/export/{csv\|xlsx\|pdf\|docx\|rtf\|svg\|jpg}?a=<ref>&b=<ref>` | results | The comparison as CSV or Excel (or a [document or pictures](#document-and-picture-formats)) with the sheets *Groups*, *Comparison* (#, question, type, item, metric, A, B, delta B − A), *Sessions* and *Trend* (every figure of every question, one column per session, at most the 200 latest). Formula-safe like all exports; audited (`analytics.export`). |
 | `POST /api/v1/presentations/{id}/sessions` | present | **Start new session:** `{label?, cohort?}`. Resets all results (they stay in the history, as with *reset all*), closes the current session and opens a new one. `201` with the session; `409 limit` beyond 1000 sessions. Audited (`analytics.session_start`). |
 | `PUT /api/v1/presentations/{id}/sessions/{sid}` | write | `{label?, cohort?}` (each ≤ 80 characters, cleaned like other text). `200` with the session; an id of another presentation is `404`. Audited (`analytics.session_update`). |
 
@@ -1226,7 +1259,7 @@ References (`ref`): `session:<id>`, `round:<id>:<k>` (1 ≤ k ≤ 1000) or `coho
 |---|---|---|
 | `GET /api/v1/presentations/{id}/breakdown/options` | results | `{sources:[Q], targets:[Q + {kind, statements?}], sessions:[{id, seq, label, started_at}], min_group, org_min_group, can_edit, can_present}`. Sources are multiple choice without multi-select, and yes/no. Targets are choice questions (multiple and image choice, yes/no, choice and true/false quizzes; `kind: "choice"`) and scale, slider, number and NPS (`kind: "scale"`, with `statements` for multi-statement scales). |
 | `GET /api/v1/presentations/{id}/breakdown?source=&target=[&statement=][&session=]` | results | A **Breakdown** of the latest session (or `session`). `400` for malformed ids, `404 no_session` before any answers, `404` for an unknown session, `422 unsupported` for a source or target of the wrong type or the same question twice. |
-| `GET /api/v1/presentations/{id}/breakdown/export/{csv\|xlsx}?…` | results | The same table as CSV or Excel (one sheet), formula-safe. Audited (`results.export`, `kind: breakdown`). |
+| `GET /api/v1/presentations/{id}/breakdown/export/{csv\|xlsx\|pdf\|docx\|rtf\|svg\|jpg}?…` | results | The same table as CSV or Excel (one sheet), formula-safe, or as a [document or picture](#document-and-picture-formats). Audited (`results.export`, `kind: breakdown`). |
 | `POST /api/v1/presentations/{id}/live/breakdown` | present | `{source, target, statement?}` (≤ 1 KiB): shows a snapshot of the latest session's breakdown on the big screen (and embeds) over the current slide, as `overlay` in the presenter frame, until it is hidden or the slide changes. `413 too_large` above 256 KiB. Not persisted. Audited (`live.breakdown_show`). |
 | `DELETE /api/v1/presentations/{id}/live/breakdown` | present | Hides it. Audited (`live.breakdown_hide`). |
 
@@ -1239,7 +1272,7 @@ References (`ref`): `session:<id>`, `round:<id>:<k>` (1 ≤ k ≤ 1000) or `coho
 | Method & path | Permission | Description |
 |---|---|---|
 | `GET /api/v1/presentations/{id}/insights[?session=]` | results | `{session_id, session_label, min_group, participants, joined, questions:[QuestionQuality], bucket_ms, timeline:[{at, joins, answers}], qa: QAStats}` for the latest session or `session`. |
-| `GET /api/v1/presentations/{id}/insights/export/{csv\|xlsx}[?session=]` | results | The sheets *Question quality*, *Timeline* and *Q&A*. Audited (`analytics.export`, `kind: insights`). |
+| `GET /api/v1/presentations/{id}/insights/export/{csv\|xlsx\|pdf\|docx\|rtf\|svg\|jpg}[?session=]` | results | The sheets *Question quality*, *Timeline* and *Q&A*. Audited (`analytics.export`, `kind: insights`). |
 
 * **QuestionQuality:** `{slide_id, number, title, type, respondents, response_rate, retention, drop_off, median_seconds?, difficulty?, discrimination?}`. Rates are percentages of the session's answering participants (`participants`); `retention` is relative to the first question; `drop_off` is in percentage points against the previous question. `median_seconds` runs from the first answer to the question in a round to each participant's final answer. `difficulty` is the share of fully correct quiz answers; `discrimination` the corrected point-biserial correlation with the score on the other quiz questions (needs two quiz questions). The optional figures are omitted for fewer than `privacy.min_group_size` respondents.
 * **Timeline:** joins (participants created) and answers per bucket of `bucket_ms` (1 minute to 1 week, at most 120 buckets).
@@ -1256,7 +1289,7 @@ References (`ref`): `session:<id>`, `round:<id>:<k>` (1 ≤ k ≤ 1000) or `coho
 | `DELETE /api/v1/presentations/{id}/reports/{rid}` | write | `204`. Audited (`report.delete`). |
 | `GET /api/v1/presentations/{id}/reports/{rid}/download` | results | Builds the saved report from the current data. |
 
-* **ReportSpec:** `{format: pdf|pptx|xlsx|csv|md, sections:[summary|questions|breakdowns|quiz|qa|themes|insights|ai], sessions:["current" or session ids] (≤ 10, default current), breakdowns:[{source, target, statement?}] (≤ 10), data_tables}`. Unknown sections, formats or sessions and unsupported breakdowns are `400`. `ai` is skipped when AI is disabled or the presentation opted out; it falls back to the built-in summary like the AI panel.
+* **ReportSpec:** `{format: pdf|pptx|docx|rtf|xlsx|csv|md|svg|jpg, sections:[summary|questions|breakdowns|quiz|qa|themes|insights|ai], sessions:["current" or session ids] (≤ 10, default current), breakdowns:[{source, target, statement?}] (≤ 10), data_tables}`. Unknown sections, formats or sessions and unsupported breakdowns are `400`. `ai` is skipped when AI is disabled or the presentation opted out; it falls back to the built-in summary like the AI panel.
 * **SavedReport:** `{id, name, created_by, created_at, updated_at, spec}`. Names are cleaned single lines of at most 120 characters.
 * PDF, PowerPoint and Markdown are built from the presentation's theme colours and logo; with `data_tables` every chart is followed by a table of its figures. The PDF sets `/Lang` and shows its title, but it is not a tagged PDF. XLSX and CSV contain the aggregate sheets only (no Responses or Text answers sheets with pseudonyms).
 
@@ -1403,7 +1436,7 @@ curl -H "Authorization: Bearer $T" -H 'Content-Type: application/scim+json' -X P
 | Method & path | Permission | Description |
 |---|---|---|
 | `GET /api/v1/admin/usage?from=YYYY-MM-DD&to=YYYY-MM-DD&interval=day\|week\|month[&unit=]` | `users.manage` or `users.manage.unit` | `{from, to, interval, periods, units:[{id, name}], rows:[{unit_id, unit, period, sessions, participants, presenters}], totals:[…per period]}`. Defaults: the last year by month; at most 731 days (`400` otherwise). Sessions are runs started in the range, attributed to the owner's unit; participants are joins per presentation by UTC day; presenters are distinct session owners. Unit admins see only their units (an out-of-scope `unit` is `404`); global admins also see owners without a unit (`unit_id: ""`). Periods are UTC dates, ISO weeks (`2026-W07`) or months. |
-| `GET /api/v1/admin/usage/export/{csv\|xlsx}?…` | same | The same figures as CSV or Excel. Audited (`admin.usage_export` with the range and scope). |
+| `GET /api/v1/admin/usage/export/{csv\|xlsx\|pdf\|docx\|rtf\|svg\|jpg}?…` | same | The same figures as CSV or Excel, or as a [document or pictures](#document-and-picture-formats). Audited (`admin.usage_export` with the range and scope). |
 
 ### Units, groups and unit admins
 
@@ -1439,7 +1472,7 @@ Data exports, retention overrides, legal holds, the trash, four-eyes approvals a
 |---|---|---|
 | `GET /api/v1/account/export` | logged in | ZIP with your own data: `manifest.json`, `profile.json`, `sessions.json`, `presentations/<id>.json`, `grants.json`, `folders.json`, `media.json` (+ `media/…`), `audit.json`, `summary.md`, `summary.html`. Other people appear only as IDs and roles. `413 too_large` above `dsar.max_bytes`; `429` above `dsar.per_user_per_hour` (per requesting account). Audited as `dsar.export`. |
 | `GET /api/v1/admin/users/{id}/export` | `users.manage` | The same ZIP for any account (also a trashed or disabled one). Audited as `dsar.export` on the subject with `self: false`. |
-| `GET /api/v1/live/{code}/export` | participant token | JSON (`plenum-participant-export-v1`) with the caller's nickname, answers, text entries, Q&A questions and upvoted question IDs in this presentation. 6 per minute per IP. Works while the join code opens the presentation. |
+| `GET /api/v1/live/{code}/export` | participant token | JSON (`plenum-participant-export-v1`) with the caller's nickname, answers, text entries, Q&A questions and upvoted question IDs in this presentation. 6 per minute per IP. Works while the join code opens the presentation. `?format=pdf|docx|rtf|svg|jpg` returns the same answers, responses and questions as tables in a [document or pictures](#document-and-picture-formats) (same limit; `404` for other formats). |
 
 ### Retention
 

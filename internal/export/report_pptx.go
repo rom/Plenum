@@ -260,7 +260,7 @@ func WritePPTX(w io.Writer, rep *Report) error {
 			[2]string{"http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties", "docProps/core.xml"},
 			[2]string{relNS + "extended-properties", "docProps/app.xml"})},
 		{"docProps/core.xml", xmlHd + `<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">` +
-			`<dc:title>` + xmlEscape(rep.Title+" – "+rep.L.Results) + `</dc:title><dc:creator>Plenum</dc:creator>` +
+			`<dc:title>` + xmlEscape(rep.Title+" – "+rep.subtitle()) + `</dc:title><dc:creator>Plenum</dc:creator>` +
 			`<dcterms:created xsi:type="dcterms:W3CDTF">` + created + `</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">` + created + `</dcterms:modified></cp:coreProperties>`},
 		{"docProps/app.xml", xmlHd + `<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Plenum</Application>` +
 			fmt.Sprintf(`<Slides>%d</Slides>`, len(cv.pages)) + `</Properties>`},

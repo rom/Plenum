@@ -2184,6 +2184,10 @@
  "report.format.xlsx": "Excel (XLSX)",
  "report.format.csv": "CSV",
  "report.format.md": "Markdown",
+ "report.format.docx": "Word (DOCX)",
+ "report.format.rtf": "Muotoiltu teksti (RTF)",
+ "report.format.svg": "SVG-kuvat",
+ "report.format.jpg": "JPG-kuvat",
  "report.dataTables": "Lisää taulukko jokaisen kaavion jälkeen",
  "report.pdfNote": "PDF ilmoittaa kielen ja otsikon ja sisältää taulukot, mutta se ei ole tagattu PDF. Käytä Markdownia tai XLSX:ää, jos tarvitset täysin saavutettavan tiedoston.",
  "report.build": "Lataa raportti",
@@ -2611,5 +2615,13 @@
  "typeDesc.best_worst": "Valitse joka kierroksella tärkein ja vähiten tärkeä",
  "typeDesc.pairwise": "Valitse kahdesta parempi, pari kerrallaan",
  "typeDesc.prediction": "Arvaa ensin, näe vastaus ja pohdi sitten",
- "typeDesc.quadrant_notes": "Lappuja neljään nimettyyn kenttään: SWOT, retrot ja muut"
+ "typeDesc.quadrant_notes": "Lappuja neljään nimettyyn kenttään: SWOT, retrot ja muut",
+ "export.more": "Lisää muotoja",
+ "export.fmt.pdf": "PDF-asiakirja",
+ "export.fmt.pptx": "PowerPoint (PPTX)",
+ "export.fmt.docx": "Word-asiakirja (DOCX)",
+ "export.fmt.rtf": "Muotoiltu teksti (RTF)",
+ "export.fmt.svg": "SVG-kuva",
+ "export.fmt.jpg": "JPG-kuva",
+ "export.imagesHint": "Kuvat: yksi kutakin diaa tai taulukkosivua kohden; useampi ladataan ZIP-tiedostona."
 }

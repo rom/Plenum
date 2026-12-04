@@ -164,17 +164,8 @@ func (s *Server) writeSheets(w http.ResponseWriter, r *http.Request, format, nam
 	_, _ = w.Write(buf.Bytes())
 }
 
-func sheetFormat(w http.ResponseWriter, r *http.Request) (string, bool) {
-	f := r.PathValue("format")
-	if f != "csv" && f != "xlsx" {
-		writeErr(w, http.StatusNotFound, "not_found", "unknown format")
-		return "", false
-	}
-	return f, true
-}
-
 func (s *Server) handleBreakdownExport(w http.ResponseWriter, r *http.Request) {
-	format, ok := sheetFormat(w, r)
+	format, ok := tableFormat(w, r)
 	if !ok {
 		return
 	}
@@ -188,7 +179,7 @@ func (s *Server) handleBreakdownExport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name := safeFilename(p.Title) + "-breakdown-" + s.now().UTC().Format("20060102")
-	s.writeSheets(w, r, format, name, "results.export", "presentation", p.ID, []export.Sheet{b.Sheet(p.Settings.Language)},
+	s.writeTables(w, r, format, name, "results.export", "presentation", p.ID, s.tableMeta(p, "breakdown"), []export.Sheet{b.Sheet(p.Settings.Language)},
 		map[string]any{"kind": "breakdown", "source": b.Source.SlideID, "target": b.Target.SlideID})
 }
 
@@ -266,7 +257,7 @@ func (s *Server) handleInsights(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleInsightsExport(w http.ResponseWriter, r *http.Request) {
-	format, ok := sheetFormat(w, r)
+	format, ok := tableFormat(w, r)
 	if !ok {
 		return
 	}
@@ -279,6 +270,6 @@ func (s *Server) handleInsightsExport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name := safeFilename(p.Title) + "-insights-" + s.now().UTC().Format("20060102")
-	s.writeSheets(w, r, format, name, "analytics.export", "presentation", p.ID, in.Sheets(p.Settings.Language),
+	s.writeTables(w, r, format, name, "analytics.export", "presentation", p.ID, s.tableMeta(p, "insights"), in.Sheets(p.Settings.Language),
 		map[string]any{"kind": "insights", "session": in.SessionID})
 }
