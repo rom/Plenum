@@ -18,9 +18,21 @@ package live
 // that arrive after the deadline plus countdownGraceMS, measured on its
 // own clock; the phone's clock is never trusted (see selfDeadline).
 //
+// The start of each participant countdown is stored (countdown_starts,
+// first start wins) and read back with the session's other participant
+// data when a node loads the session: after a restart, and on the node
+// that takes over a session in cluster mode. The in-memory value is the
+// cache: only the lease holder serves the session, and it loaded every
+// stored start before serving its first request, so a start missing from
+// memory has not been stored either. In durable mode the deadline is only
+// sent to the phone once the start is committed (within commit_timeout).
+//
 // Quiz questions keep their own, unchanged time limit.
 
-import "github.com/rom/plenum/internal/model"
+import (
+	"github.com/rom/plenum/internal/model"
+	"github.com/rom/plenum/internal/store"
+)
 
 // countdownGraceMS tolerates network latency at a self-paced deadline.
 const countdownGraceMS = 3000
@@ -210,6 +222,12 @@ type CountdownView struct {
 type countdownStart struct {
 	round int
 	at    int64
+	// c is the Commit of the start's write: stored when read back from
+	// the database, nil in fast mode. unsent marks a start whose write
+	// could not be queued (the writer was full); it is queued again on the
+	// next open or answer, like a failed durable write.
+	c      *Commit
+	unsent bool
 }
 
 // selfTimed reports whether sl runs a countdown per participant: an
@@ -218,19 +236,59 @@ func (s *Session) selfTimed(sl *model.Slide) bool {
 	return sl != nil && sl.TimerAuto() && s.selfPacedSlide(sl)
 }
 
-// selfStart returns when p's countdown on sl started, starting it now if
-// it has not started in the slide's current round. Only the server's clock
+// selfStart returns when participant pid's countdown on sl started,
+// starting it now if it has not started in the slide's current round, and
+// the Commit of the start's write in durable mode. Only the server's clock
 // is used. Caller holds s.mu.
-func (s *Session) selfStart(p *participant, sl *model.Slide, now int64) int64 {
+func (s *Session) selfStart(pid string, sl *model.Slide, now int64) (int64, *Commit) {
+	p := s.participants[pid]
 	round := s.state.Rounds[sl.ID]
 	if c, ok := p.countdowns[sl.ID]; ok && c.round == round {
-		return c.at
+		if c.unsent || (c.c != nil && c.c.failed()) {
+			s.persistStart(pid, sl.ID, c)
+		}
+		return c.at, c.c
 	}
 	if p.countdowns == nil {
-		p.countdowns = map[string]countdownStart{}
+		p.countdowns = map[string]*countdownStart{}
 	}
-	p.countdowns[sl.ID] = countdownStart{round: round, at: now}
-	return now
+	c := &countdownStart{round: round, at: now}
+	p.countdowns[sl.ID] = c
+	s.persistStart(pid, sl.ID, c)
+	return now, c.c
+}
+
+// persistStart queues the write of a countdown start. The store keeps the
+// first start, so writing it again is harmless. Caller holds s.mu.
+func (s *Session) persistStart(pid, slideID string, c *countdownStart) {
+	op := store.PutCountdownStart{C: store.CountdownStart{PresentationID: s.pres.ID, ParticipantID: pid,
+		SlideID: slideID, Round: c.round, StartedAt: c.at}}
+	var commit *Commit
+	if s.durability() == DurabilityDurable {
+		commit = newCommit()
+	}
+	if !s.m.w.enqueueCommit(op, commit) {
+		c.c, c.unsent = nil, true
+		return
+	}
+	c.c, c.unsent = commit, false
+}
+
+// restoreCountdowns reads back the stored countdown starts of the current
+// rounds. Caller holds s.mu.
+func (s *Session) restoreCountdowns(starts []store.CountdownStart) {
+	for _, c := range starts {
+		p, ok := s.participants[c.ParticipantID]
+		if !ok || c.Round != s.state.Rounds[c.SlideID] {
+			continue
+		}
+		if p.countdowns == nil {
+			p.countdowns = map[string]*countdownStart{}
+		}
+		if _, dup := p.countdowns[c.SlideID]; !dup {
+			p.countdowns[c.SlideID] = &countdownStart{round: c.Round, at: c.StartedAt, c: stored}
+		}
+	}
 }
 
 // selfDeadline refuses a late answer to a self-paced slide whose
@@ -242,7 +300,7 @@ func (s *Session) selfDeadline(pid string, sl *model.Slide, now int64) error {
 	if !s.selfTimed(sl) || !sl.TimerLocks() {
 		return nil
 	}
-	start := s.selfStart(s.participants[pid], sl, now)
+	start, _ := s.selfStart(pid, sl, now)
 	if now > start+int64(sl.Timer)*1000+countdownGraceMS {
 		return ErrTimeUp
 	}
@@ -259,23 +317,31 @@ func (s *Session) countdownView(sl *model.Slide, start int64) *CountdownView {
 // starts the participant's countdown; later calls (a reload, another tab)
 // return the same deadline, so opening again never adds time.
 func (s *Session) OpenCountdown(pid, slideID string) (*CountdownView, error) {
+	v, _, err := s.OpenCountdownDurable(pid, slideID)
+	return v, err
+}
+
+// OpenCountdownDurable is OpenCountdown that also returns the Commit of
+// the start's write in durable mode (nil in fast mode). A start whose
+// earlier write failed is written again.
+func (s *Session) OpenCountdownDurable(pid, slideID string) (*CountdownView, *Commit, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	p, ok := s.participants[pid]
-	if !ok {
-		return nil, ErrNotParticipant
+	if _, ok := s.participants[pid]; !ok {
+		return nil, nil, ErrNotParticipant
 	}
 	if !s.state.Active {
-		return nil, ErrClosed
+		return nil, nil, ErrClosed
 	}
 	sl, _ := s.pres.SlideByID(slideID)
 	if sl == nil || sl.Hidden || !s.selfTimed(sl) {
-		return nil, ErrNotCurrent
+		return nil, nil, ErrNotCurrent
 	}
 	if err := s.checkPath(pid, sl.ID); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return s.countdownView(sl, s.selfStart(p, sl, s.m.now().UnixMilli())), nil
+	start, c := s.selfStart(pid, sl, s.m.now().UnixMilli())
+	return s.countdownView(sl, start), c, nil
 }
 
 // myCountdowns lists pid's running and finished countdowns in the current

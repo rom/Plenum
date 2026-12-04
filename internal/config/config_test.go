@@ -293,3 +293,23 @@ func TestValidate_BoundaryBreakdownMinGroupSize(t *testing.T) {
 		t.Fatalf("parse: %v", err)
 	}
 }
+
+func TestValidate_BoundarySettingsPoll(t *testing.T) {
+	if Default().AdminSettings.PollInterval != 2*time.Second {
+		t.Fatal("default admin_settings.poll_interval must be 2s")
+	}
+	for v, ok := range map[time.Duration]bool{0: false, 499 * time.Millisecond: false, MinSettingsPoll: true, 2 * time.Second: true, MaxSettingsPoll: true, MaxSettingsPoll + time.Second: false, -time.Second: false} {
+		c := Default()
+		c.AdminSettings.PollInterval = v
+		if err := c.finalize(); (err == nil) != ok {
+			t.Errorf("poll_interval %v: %v", v, err)
+		}
+	}
+	c, err := parse(t, "admin_settings:\n  poll_interval: 30s\n")
+	if err != nil || c.AdminSettings.PollInterval != 30*time.Second {
+		t.Fatalf("parse: %v", err)
+	}
+	if f := Lookup("admin_settings.poll_interval"); f == nil || f.ReadOnly != ROOperator {
+		t.Fatalf("poll_interval must be file-only: %+v", f)
+	}
+}

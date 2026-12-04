@@ -100,8 +100,8 @@ type participant struct {
 	lastSeen int64
 	keys     []*keyRec // recent answer keys (durable.go)
 	// countdowns are the participant's own countdowns on self-paced
-	// slides, by slide id (timer.go). Kept in memory only.
-	countdowns map[string]countdownStart
+	// slides, by slide id (timer.go); a cache of countdown_starts.
+	countdowns map[string]*countdownStart
 }
 
 type question struct {
@@ -260,6 +260,7 @@ func (s *Session) restore(r *store.Results) {
 		}
 	}
 	s.restoreKeys(r.Keys)
+	s.restoreCountdowns(r.Countdowns)
 	s.restoreTeams()
 }
 

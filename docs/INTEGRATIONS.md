@@ -365,7 +365,7 @@ sequenceDiagram
 | `public_url` | Public address uses https | fail | Set `server.public_url` to the https address users open. **Test**: `unreachable` (DNS, firewall, proxy), `HTTP <n>` (a proxy answers instead of Plenum), clock skew over 2 minutes (NTP). |
 | `hsts` | HSTS is on | warn | Turn on `server.hsts` once https works. |
 | `clock` | Clock is plausible | fail | The clock is before the build date (or 2026-01-01): turn on NTP. Signed links and sign-ins depend on it. |
-| `tls_cert` | TLS certificate is valid long enough | warn under 30 days, fail under 7 days or unreadable | Renew `server.tls.cert_file` and restart. Passes when TLS ends at a proxy. |
+| `tls_cert` | TLS certificate is valid long enough | warn under 30 days, fail under 7 days; warn (or worse) when renewed files could not be loaded | Reports the certificate Plenum is serving, not just the file. Renew the files; no restart needed ([TLS certificate](#tls-certificate)). Passes when TLS ends at a proxy. |
 | `embed_links` | Embed links are on | fail | `integrations.embed.enabled: true`. PowerPoint, Teams and Zoom show the big screen through embed links. |
 | `sources` | Integration files are built in | fail | The binary was built without `integrations/`; use a release or `make build`. |
 | `powerpoint_enabled`, `google_slides_enabled`, `teams_enabled`, `zoom_enabled` | … is on | warn | Turned off in `integrations.<vendor>.enabled`; the vendor's other checks are skipped. |
@@ -382,6 +382,18 @@ sequenceDiagram
 | `zoom_https` | Zoom gets https with HSTS | fail | https `server.public_url` and `server.hsts: true`. |
 | `lti_https` | Learning platforms get https | fail | LTI 1.3 needs https (only shown with `lti.enabled`). |
 | `lti_platforms` | A learning platform is registered | warn | Register the LMS under Admin → LMS (LTI) ([Set up](#set-up)). |
+
+### TLS certificate
+
+Only when Plenum terminates TLS itself (`server.tls.cert_file` and `key_file`); with a reverse proxy the check passes and the proxy's certificate is the one to watch.
+
+The check looks at the files first (so a renewal written a moment ago is loaded now) and then reports the certificate that handshakes actually get:
+
+* **Expires in *n* days** (warn under 30, fail under 7): renew it, for example with certbot or your ACME client. Plenum loads the new files within 30 seconds, or at once on `systemctl reload plenum` (`SIGHUP`); there is no need to restart.
+* **The certificate files changed but cannot be loaded** (warn, or fail when the served certificate has under 7 days left): the detail is the reason, for example `tls: private key does not match public key` (the certificate and key are from different renewals, or the key was not written yet), `permission denied` (the `plenum` user cannot read the new key; certbot writes keys readable by root only, so give the group read access or copy the pair with a deploy hook), or `no such file or directory`. Plenum keeps serving the previous certificate and tries again every 30 seconds; the log has the same error (`tls: the certificate files changed but cannot be loaded`). Fix the files and select **Check again**.
+* **Cannot be read**: the certificate file could not be read and no pair is loaded; check the path and its permissions.
+
+With a sandbox (AppArmor, SELinux, Landlock), the certificate's directory and the directory its symlink leads to must stay readable; see `deploy/apparmor/README.md` and `deploy/selinux/README.md`.
 
 What presenters see, and why:
 

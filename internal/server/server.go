@@ -23,6 +23,7 @@ import (
 
 	"github.com/rom/plenum/internal/auth"
 	"github.com/rom/plenum/internal/buildinfo"
+	"github.com/rom/plenum/internal/certreload"
 	"github.com/rom/plenum/internal/collab"
 	"github.com/rom/plenum/internal/config"
 	"github.com/rom/plenum/internal/harden"
@@ -104,6 +105,9 @@ type Server struct {
 	started    time.Time
 	publicURL  *url.URL
 	hardening  atomic.Pointer[harden.Report]
+	// servedCert is the TLS pair being served when Plenum terminates TLS
+	// itself (server.tls); the tls_cert set-up check reads it.
+	servedCert atomic.Pointer[certreload.Reloader]
 	streams    atomic.Int64
 	handler    http.Handler
 	now        func() time.Time
@@ -198,6 +202,9 @@ func (s *Server) ClusterError() error { return s.clusterErr }
 
 // SetHardening records the sandbox report for the overview API.
 func (s *Server) SetHardening(r *harden.Report) { s.hardening.Store(r) }
+
+// SetServedCert records the TLS pair the listener serves.
+func (s *Server) SetServedCert(r *certreload.Reloader) { s.servedCert.Store(r) }
 
 func buildCSP(cfg *config.Config) string {
 	img := []string{"'self'", "data:", "blob:"}

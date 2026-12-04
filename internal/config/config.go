@@ -467,7 +467,7 @@ func Default() *Config {
 
 		Compliance:    defaultCompliance(),
 		Cluster:       defaultCluster(),
-		AdminSettings: AdminSettings{Enabled: true},
+		AdminSettings: AdminSettings{Enabled: true, PollInterval: 2 * time.Second},
 	}
 }
 
