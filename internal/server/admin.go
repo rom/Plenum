@@ -339,7 +339,7 @@ func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
 			"retention_days": cfg.Privacy.RetentionDays, "audit_retention_days": cfg.Privacy.AuditRetentionDays,
 			"profanity_filter": cfg.Moderation.ProfanityFilter, "oidc": cfg.Auth.OIDC.Enabled, "local_login": cfg.Auth.LocalEnabled,
 			"require_mfa_roles": cfg.Auth.RequireMFARoles, "rate_limit": cfg.RateLimit.Enabled},
-		"sso": s.ssoStatus(), "cluster": s.clusterOverview(r.Context()),
+		"sso": s.ssoStatus(), "cluster": s.clusterOverview(r.Context()), "rate_limits": s.rateLimitOverview(r.Context()),
 	})
 }
 

@@ -1532,6 +1532,20 @@ async function main() {
       await page.getByRole('tab', { name: 'Overview' }).click();
       await page.waitForSelector('[data-testid=durability]');
       await check(page, 'admin: overview (answer receipts)', { settle: 400 });
+      // Shared rate limits that fell back to per-node limits (the test
+      // server has no Redis, so the state is injected into the response).
+      await page.route('**/api/v1/admin/overview', async (route) => {
+        const res = await route.fetch();
+        const body = await res.json();
+        body.rate_limits = { mode: 'shared', reachable: false, fallback: true, requests: 18234, errors: 41, fallbacks: 903,
+          last_error: 'redis: dial: dial tcp 10.0.4.12:6379: connect: connection refused', last_error_at: new Date().toISOString() };
+        await route.fulfill({ response: res, json: body });
+      });
+      await page.getByRole('tab', { name: 'Usage' }).click();
+      await page.getByRole('tab', { name: 'Overview' }).click();
+      await page.waitForSelector('[data-testid=ratelimit][data-state=fallback]');
+      await check(page, 'admin: overview (shared rate limits on per-node fallback)', { settle: 400 });
+      await page.unroute('**/api/v1/admin/overview');
       await page.getByRole('tab', { name: 'Integrations' }).click();
       await page.waitForSelector('[role=tabpanel] table');
       await check(page, 'admin: integrations', { settle: 400 });

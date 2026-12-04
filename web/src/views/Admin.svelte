@@ -19,6 +19,7 @@
   import IntegrityPanel from '../components/admin/IntegrityPanel.svelte';
   import SettingsPanel from '../components/admin/SettingsPanel.svelte';
   import UsagePanel from '../components/admin/UsagePanel.svelte';
+  import RateLimitCard from '../components/admin/RateLimitCard.svelte';
   import { deleteOutcome, download } from '../lib/compliance';
 
   // Global admins have users.manage; unit admins users.manage.unit (their
@@ -248,6 +249,7 @@
         <div class="tile card"><span>{t('admin.region')}</span><strong>{o.config.data_region}</strong><small>{t('admin.retention')}: {t('admin.days', { count: o.config.retention_days })}</small></div>
         <div class="tile card"><span>{t('admin.responses')}</span><strong>{formatNumber(o.live.responses_total, lang())}</strong><small>{o.live.write_queue_depth} queued</small></div>
         <div class="tile card" data-testid="durability"><span>{t('admin.durability')}</span><strong>{o.live.durability === 'fast' ? 'fast' : 'durable'}</strong><small>{o.live.durability === 'fast' ? t('admin.durability.fast') : t('admin.durability.durable')}</small>{#if o.live.durability === 'fast' && o.live.durable_sessions}<small>{t('admin.durableSessions', { count: o.live.durable_sessions })}</small>{/if}</div>
+        <RateLimitCard status={o.rate_limits} />
       </div>
       <div class="grid2">
         <section class="card">
