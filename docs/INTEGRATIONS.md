@@ -8,11 +8,44 @@ Plenum ships everything needed to use it from presentation tools and meeting app
 | **PowerPoint add-in** | A content add-in that shows the embed link on a slide and moves Plenum along with the slide show ("advance together") | `integrations/powerpoint/` | `/integrations/powerpoint/…` |
 | **Google Slides add-on** | Apps Script editor add-on: inserts the join QR code and link, opens the presenter, "Present in Plenum" | `integrations/google-slides/` | `/integrations/google-slides/plenum-google-slides.zip` |
 | **Present in Plenum** | `/present-from?url=<Google Slides or .pptx link>` imports a deck from an allow-listed host | `internal/integrations/fetch.go`, `web/src/views/PresentFrom.svelte` | `/present-from` |
+| **Signed-in Google import** | Imports a Google Slides deck the presenter can open, without public link sharing (OAuth 2.0 with PKCE, Drive export) | `internal/integrations/google.go`, `internal/server/googleimport.go`, `web/src/views/GoogleImport.svelte` | `/import/google` |
 | **Microsoft Teams meeting app** | Side panel with the participant view (joined automatically), meeting stage with the big screen | `integrations/teams/` | `/integrations/teams/plenum-teams.zip` |
 | **Zoom App** | Participant view or big screen inside a Zoom meeting | `integrations/zoom/` | `/integrations/zoom/index.html` |
 | **LMS (LTI 1.3)** | Moodle, Canvas and other LTI 1.3 platforms: course activities, deep linking, grade passback (AGS), course roster (NRPS) | `internal/lti/`, `internal/server/lti*.go`, `web/src/views/LtiLaunch.svelte` | `/lti/login`, `/lti/launch`, `/lti/jwks`, `/embed/lti` |
 
-**Admin → Integrations** lists every integration with its status (enabled in the configuration, manifest valid), the download links of the packages with your server's address filled in, the domain to register and where to register it.
+**Admin → Integrations** starts with the **set-up checks** (see [Troubleshooting](#troubleshooting)) and lists every integration with its status (enabled in the configuration, manifest valid), the download links of the packages with your server's address filled in, the domain to register and where to register it.
+
+Presenters find everything they need in **Use in…** (presenter console and editor): one tab each for PowerPoint, Google Slides, Teams and Zoom, with numbered steps, copy buttons for the embed, participant, presenter and join links, the join QR code, the package downloads for the administrator and a status line (link valid until…, expiring soon, revoked, integration turned off). It creates the embed link the same way as **Embed link** does.
+
+What is **not** done: Plenum is not listed in Microsoft AppSource, the Google Workspace Marketplace (public listing) or the Zoom App Marketplace, and no vendor certification (Microsoft 365 App Compliance, Google OAuth verification of restricted scopes for external users, Zoom app review) has been obtained. Each organisation registers the packages for its own tenant, as described below.
+
+## Quick start
+
+Do [Before you start](#before-you-start) once, open **Admin → Integrations** and fix every failing set-up check. Then, per vendor:
+
+**PowerPoint**
+
+1. Admin: download `manifest.xml` and upload it in the Microsoft 365 admin center → Settings → Integrated apps → Upload custom apps.
+2. Presenter: **Use in… → PowerPoint**, copy the embed link.
+3. In PowerPoint: Home → Add-ins → Plenum on the slide, paste the link, **Save**. Start the presentation in Plenum, then the slide show.
+
+**Google Slides**
+
+1. Admin: download `plenum-google-slides.zip`, create the Apps Script project and deploy it for your domain ([details](#google-slides-add-on-and-present-in-plenum)). Optional: set up the [signed-in Google import](#signed-in-google-import).
+2. Presenter: **Use in… → Google Slides**; in the deck, Extensions → Plenum → Open Plenum, type the join code, **Save**, **Insert join QR code**.
+3. To run the deck itself in Plenum: Dashboard → Import file → Google Slides.
+
+**Microsoft Teams**
+
+1. Admin: download `plenum-teams.zip` and upload it in the Teams admin center → Teams apps → Manage apps.
+2. Presenter: **Use in… → Teams**, copy the embed link.
+3. In the meeting: Apps (+) → Plenum → paste the link → **Save**; **Share to stage** from the side panel.
+
+**Zoom**
+
+1. Admin: create a Zoom App with the home URL shown in **Use in… → Zoom** ([details](#zoom-app)).
+2. Presenter: **Use in… → Zoom**, copy the embed link.
+3. In the meeting: Apps → Plenum → paste the link once; switch to the big screen and share it.
 
 ## Before you start
 
@@ -51,6 +84,15 @@ A **content add-in** (`integrations/powerpoint/manifest.xml`, add-in-only XML ma
 
 The unified JSON manifest (Microsoft 365 app manifest) is not provided: content add-ins for PowerPoint are not supported by it at the time of writing. When they are, the Teams manifest generator is the place to add it.
 
+**What the add-in shows.** Before it shows the big screen, the add-in checks the embed link with Plenum and shows a message instead of an empty frame when:
+
+* the link has **expired or was revoked** (HTTP 401) — create a new one in **Use in…** and paste it in Settings;
+* **embedding is turned off** on the server (HTTP 404, `integrations.embed.enabled: false`);
+* **Plenum cannot be reached** (no answer, or a proxy error) — with a **Try again** button;
+* the presentation is **not running** — a notice next to the Settings button (not during the slide show); the big screen follows as soon as the presenter starts.
+
+When an administrator turns the add-in off (`integrations.powerpoint.enabled: false`), its pages answer with a short localised "turned off" page instead of the add-in. The same applies to the Teams and Zoom pages. The texts are in English, Swedish, Norwegian, Danish and Finnish, chosen from the Office, Teams or browser language, and every control is a native button or form field.
+
 **Using it.** Insert the add-in on a slide (Home → Add-ins → Plenum). In its settings paste:
 
 1. the **embed link** (required) — saved in the document, so the deck shows the poll wherever it is opened;
@@ -74,6 +116,8 @@ During the slide show the add-in listens for slide changes (`DocumentSelectionCh
 * **Open presenter**: the Plenum presenter console in a new tab;
 * **Present in Plenum**: opens `/present-from?url=<this deck>`.
 
+The sidebar asks Plenum's public status probe (`GET /api/v1/integrations/status?code=<join code>`, no credentials) whether the server can be reached, whether the add-on is turned on and whether the presentation with the saved join code is running, and shows one of: running, not running, unknown join code, Plenum unreachable (with **Check again**), add-on turned off by the administrator (the buttons are then disabled), or Present in Plenum turned off. The request is made by the sidebar in the browser, so the add-on needs no `script.external_request` scope. Its texts follow the Google account's language (English, Swedish, Norwegian, Danish or Finnish).
+
 **Registering.**
 
 1. Download `plenum-google-slides.zip` from Admin → Integrations and unzip it.
@@ -92,6 +136,46 @@ The download is SSRF-safe:
 * the answer must be a PowerPoint file; nothing the remote server sent is echoed back; every attempt is audited as `present_from.fetch` with the host and the outcome; at most 6 imports per minute per user.
 
 To allow decks from SharePoint or a file server, add their hosts, for example `contoso.sharepoint.com` (the link must be a direct download link).
+
+## Signed-in Google import
+
+"Present in Plenum" needs a deck shared with anyone who has the link. With the signed-in import, presenters import any deck they can open in Google, including decks shared only inside the organisation. It is off until you configure an OAuth client; without it, **Dashboard → Import file → Google Slides** falls back to "Present in Plenum".
+
+**Set up.**
+
+1. In the Google Cloud console, pick the project of your Workspace (or create one) and enable the **Google Drive API**.
+2. OAuth consent screen: user type **Internal** (only your Workspace's users can sign in, and Google does not require verification); add the scope `https://www.googleapis.com/auth/drive.readonly` (or `drive.file`, see below).
+3. Credentials → Create credentials → OAuth client ID → **Web application**. Authorised redirect URI: `https://<host>/import/google` (shown in the `google_oauth` set-up check).
+4. Configure Plenum and restart:
+
+   ```yaml
+   integrations:
+     google:
+       client_id: 123456789012-abc.apps.googleusercontent.com
+       client_secret_file: /run/secrets/google_client_secret   # or client_secret: ${GOOGLE_CLIENT_SECRET}
+       scope: drive.readonly        # or drive.file
+   ```
+
+5. Admin → Integrations → set-up checks → **Test** next to "Signed-in Google import is set up": Plenum sends Google a code that cannot work and reports whether Google rejected the client (`invalid_client`) or only the code (the client is fine).
+
+**Which scope.** Google's Slides API cannot export a whole deck, and the only export that keeps text, notes and pictures is the Drive export to `.pptx`, so the import needs a Drive scope:
+
+| Scope | What presenters can import | Google's rules |
+|---|---|---|
+| `drive.readonly` (default) | Any deck they can open, by pasting its link | A *restricted* scope: fine for an **Internal** app; an external app needs Google's verification and a security assessment |
+| `drive.file` | Only decks opened with Plenum from Google Drive's **Open with** menu (needs a Drive UI integration in the Cloud project, with the open URL `https://<host>/import/google`) | Not restricted; no verification needed |
+
+The Google Picker would allow `drive.file` with pasted links, but it needs Google's JavaScript on Plenum's pages, which the content security policy keeps out; it is not used.
+
+**How it works.**
+
+1. The presenter chooses **Import file → Google Slides**, pastes the link and chooses **Continue with Google**. Plenum checks the link (Google Slides or Drive file links, or a bare file id), stores a random **state** (hashed, bound to the user and the login session, single-use, 10 minutes, at most 20 pending per user) and redirects to Google's consent page with a PKCE S256 challenge and `access_type=online` (no refresh token).
+2. Google returns to `/import/google?code=…&state=…`. The page removes the code from the address bar and posts code and state to `POST /api/v1/integrations/google/finish` with the session's CSRF token. A state from another login session, an expired or reused state, or a forged callback is refused (`state_invalid`); the session cookie never has to be sent cross-site.
+3. Plenum redeems the code with the PKCE verifier, reads the file's metadata (it must be a Google Slides presentation), exports it as `.pptx` (at most `integrations.present_from.max_bytes`) and imports it like a PowerPoint file. The token is used only in memory for this one import and revoked straight after, whatever the outcome.
+
+All requests to Google go through the same SSRF-safe downloader as "Present in Plenum", limited to `accounts.google.com`, `oauth2.googleapis.com`, `www.googleapis.com` and `*.googleusercontent.com`; the access token is not sent along when Google redirects the download to another host. Starts are rate-limited like "Present in Plenum" (6 per minute per user) and audited as `google_import.start`, `google_import.finish` (refusals) and `google_import.fetch` (with the outcome).
+
+**Limits.** When the presenter is not signed in to Plenum, the login page drops the Google parameters, so a Drive **Open with** must be repeated after signing in. Decks over `integrations.present_from.max_bytes` fail with `too_large`; decks that Google refuses to export (Google has its own export size limit) fail with `fetch_failed` or `google_no_access`.
 
 ## Microsoft Teams meeting app
 
@@ -272,6 +356,47 @@ sequenceDiagram
 * The launch ticket, the teacher context token and the hand-off ticket are HMAC-signed and short-lived (5 minutes, 2 hours and 2 minutes); launch and hand-off tickets are single-use. The custom parameter that binds a deep-linked activity to a presentation is signed and bound to the platform.
 * Login initiation, launches and the LTI API are rate-limited per client address (`lti.launches_per_minute_per_ip`).
 
+## Troubleshooting
+
+**Admin → Integrations → Set-up checks** runs the checks below on the server whenever the page is opened (or **Check again**). They read the configuration and build the packages in memory; they make **no** network requests. Two checks have a **Test** button that makes one short outbound request (5 s timeout) when the administrator asks for it: `public_url` fetches `<public_url>/healthz` and compares the clocks, and `google_oauth` asks Google's token endpoint whether it knows the client. Every test is audited as `integrations.check_test`. Each check links to the matching section of this guide.
+
+| Check | Shown as | Status when wrong | Fix |
+|---|---|---|---|
+| `public_url` | Public address uses https | fail | Set `server.public_url` to the https address users open. **Test**: `unreachable` (DNS, firewall, proxy), `HTTP <n>` (a proxy answers instead of Plenum), clock skew over 2 minutes (NTP). |
+| `hsts` | HSTS is on | warn | Turn on `server.hsts` once https works. |
+| `clock` | Clock is plausible | fail | The clock is before the build date (or 2026-01-01): turn on NTP. Signed links and sign-ins depend on it. |
+| `tls_cert` | TLS certificate is valid long enough | warn under 30 days, fail under 7 days or unreadable | Renew `server.tls.cert_file` and restart. Passes when TLS ends at a proxy. |
+| `embed_links` | Embed links are on | fail | `integrations.embed.enabled: true`. PowerPoint, Teams and Zoom show the big screen through embed links. |
+| `sources` | Integration files are built in | fail | The binary was built without `integrations/`; use a release or `make build`. |
+| `powerpoint_enabled`, `google_slides_enabled`, `teams_enabled`, `zoom_enabled` | … is on | warn | Turned off in `integrations.<vendor>.enabled`; the vendor's other checks are skipped. |
+| `powerpoint_frame`, `teams_frame`, `zoom_frame` | … may show the app | fail | `integrations.frame_ancestors` lacks the vendor's hosts ([Who may frame Plenum](#who-may-frame-plenum)); the detail lists the missing ones. |
+| `google_slides_frame` | Google may frame Plenum | warn | Same, for `https://docs.google.com`; only pages shown inside Google need it. |
+| `powerpoint_manifest` | Add-in manifest is valid | fail | The generated manifest is invalid for your address; the detail names the problem. |
+| `powerpoint_id` | Add-in id is pinned | warn | Copy the derived id into `integrations.powerpoint.addin_id`, so a new address does not orphan installed add-ins. |
+| `google_slides_package` | Add-on package is valid | fail | The Apps Script package is broken or does not point at `server.public_url`. |
+| `present_from` | Present in Plenum can fetch Google decks | warn | `integrations.present_from.enabled: true` with `docs.google.com` in `allowed_hosts`. |
+| `google_oauth` | Signed-in Google import is set up | warn when not configured or the client id looks wrong, fail without https | [Signed-in Google import](#signed-in-google-import); the detail is the redirect URI to register. **Test**: `invalid_client` (wrong id or secret), `unreachable`. |
+| `teams_package` | Teams package is valid | fail | The package fails the Teams schema rules (manifest, icons, `validDomains`). |
+| `teams_ids` | Teams app ids are pinned | warn | Pin `integrations.teams.app_id`; set `integrations.teams.entra_app_id` for Share to stage. |
+| `zoom_page` | Zoom App page has the required headers | fail | The Zoom page lacks HSTS or CSP; usually a proxy strips them. |
+| `zoom_https` | Zoom gets https with HSTS | fail | https `server.public_url` and `server.hsts: true`. |
+| `lti_https` | Learning platforms get https | fail | LTI 1.3 needs https (only shown with `lti.enabled`). |
+| `lti_platforms` | A learning platform is registered | warn | Register the LMS under Admin → LMS (LTI) ([Set up](#set-up)). |
+
+What presenters see, and why:
+
+| Message | Where | Cause | Fix |
+|---|---|---|---|
+| Link expired or revoked | PowerPoint, Teams, Zoom | Embed link past `integrations.embed_ttl`, revoked, or its creator lost the right to present | Create a new link in **Use in…** |
+| Embedding is turned off | PowerPoint, Teams, Zoom, **Use in…** | `integrations.embed.enabled: false` (`embed_links` check) | Turn embedding on |
+| Plenum cannot be reached | add-ins, add-on | Network, proxy, or a wrong `PLENUM_URL` in an old add-on download (`public_url` test) | Fix the network; download the add-on again after a move |
+| Presentation not running | PowerPoint, Google Slides add-on | Not started in the presenter console | Start it |
+| Turned off by the administrator | add-in pages, add-on, **Use in…** | `integrations.<vendor>.enabled: false` (`<vendor>_enabled` check) | Turn it on, or use another integration |
+| Unknown join code | Google Slides add-on | Code changed or presentation deleted | Copy the code again |
+| `google_no_access` | Google import | The Google account cannot open the deck, or the scope is `drive.file` and the deck was not opened with Plenum | Share the deck with the presenter, or use Drive's Open with |
+| `unsupported` | Google import | The link is not a Google Slides presentation | Use the deck's link |
+| `state_invalid` | Google import | Import started in another browser or login session, took over 10 minutes, or the page was reloaded | Start again from the dashboard |
+
 ## Security summary
 
 * Embed links: HMAC-signed (purpose `embed`, distinct from remote and participant tokens), expiring, revocable per presentation, re-checked on every request against the user and `auth.Allowed`; read-only redacted frames.
@@ -279,5 +404,8 @@ sequenceDiagram
 * CSP: `frame-ancestors 'none'` on every non-embed route; third-party script origins only on the vendor's own pages; Google Slides sources and packages are served as sandboxed downloads.
 * LMS (LTI 1.3): platform-signed id tokens validated against the platform's keys with nonce and state replay protection; frame-ancestors only for registered platforms on the LTI views; tool keys sealed at rest; minimal claims; see the section above.
 * Present in Plenum: authenticated and CSRF-protected (`POST /api/v1/present-from` needs `presentation.create`), SSRF-safe downloader, rate-limited, audited.
+* Signed-in Google import: authorization code flow with PKCE (S256); state hashed at rest, bound to user and login session, single-use, 10-minute TTL; online access only, token in memory for one import and revoked; Google hosts allow-listed in the SSRF-safe downloader; file type and size checked before conversion; audited (AB115–AB117).
+* Set-up checks: system administrators only; no outbound request except the two tests an administrator starts (5 s timeout, audited) (AB118).
+* Status probe `GET /api/v1/integrations/status`: public, no credentials, only on/off flags and, for a join code, running or not; code lookups share the join rate limit and the wrong-code limit (AB119).
 
 See [SECURITY.md](SECURITY.md) and [THREATMODEL.md](THREATMODEL.md) for the threat analysis and [API.md](API.md#integrations) for the endpoints.

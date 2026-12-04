@@ -67,6 +67,9 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /embed", s.handleEmbedPage)
 	mux.HandleFunc("GET /embed/{rest...}", s.handleEmbedPage)
 	mux.HandleFunc("GET /integrations/{path...}", s.handleIntegrationFile)
+	// Add-in and add-on status probe (public, CORS, no credentials).
+	mux.HandleFunc("GET /api/v1/integrations/status", s.handleIntegrationStatus)
+	mux.HandleFunc("OPTIONS /api/v1/integrations/status", s.handleIntegrationStatus)
 
 	// LMS integration (LTI 1.3, see lti*.go). Platform-facing endpoints:
 	// login initiation, launch, the tool's keys and dynamic registration.
@@ -253,6 +256,8 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/v1/ai", full(s.handleAIStatus))
 	mux.HandleFunc("POST /api/v1/ai/questions", p(auth.PermPresentationCreate, s.handleAIQuestions))
 	mux.HandleFunc("POST /api/v1/present-from", p(auth.PermPresentationCreate, s.handlePresentFrom))
+	mux.HandleFunc("POST /api/v1/integrations/google/start", p(auth.PermPresentationCreate, s.handleGoogleImportStart))
+	mux.HandleFunc("POST /api/v1/integrations/google/finish", p(auth.PermPresentationCreate, s.handleGoogleImportFinish))
 
 	// Media.
 	mux.HandleFunc("POST /api/v1/media", p(auth.PermMediaUpload, s.handleUpload))
@@ -292,6 +297,8 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/v1/admin/audit", p(auth.PermAuditRead, s.handleAudit))
 	mux.HandleFunc("GET /api/v1/admin/overview", p(auth.PermSystemOverview, s.handleOverview))
 	mux.HandleFunc("GET /api/v1/admin/integrations", p(auth.PermSystemOverview, s.handleIntegrations))
+	mux.HandleFunc("GET /api/v1/admin/integrations/checks", p(auth.PermSystemOverview, s.handleIntegrationChecks))
+	mux.HandleFunc("POST /api/v1/admin/integrations/checks/{check}/test", p(auth.PermSystemOverview, s.handleIntegrationCheckTest))
 	// LMS platform registrations and the tool's keys (global admins).
 	mux.HandleFunc("GET /api/v1/admin/lti", p(auth.PermUsersManage, s.handleLTITool))
 	mux.HandleFunc("GET /api/v1/admin/lti/platforms", p(auth.PermUsersManage, s.handleLTIListPlatforms))
@@ -343,7 +350,8 @@ func (s *Server) routes() http.Handler {
 // routes (/j/123456, /present/...) work on reload.
 func (s *Server) handleStatic(w http.ResponseWriter, r *http.Request) {
 	name := strings.TrimPrefix(path.Clean("/"+r.URL.Path), "/")
-	if name == "q" {
+	if name == "q" || name == "import/google" {
+		// /import/google receives Google's authorization code in the query.
 		// The QR join page carries its token in the fragment; never let
 		// the page's own requests or links tell anyone where it was.
 		w.Header().Set("Referrer-Policy", "no-referrer")

@@ -12,11 +12,12 @@
   var T = window.microsoftTeams;
   var $ = function (id) { return document.getElementById(id); };
 
-  function fail() {
+  function fail(err) {
     $('stage').hidden = true;
     $('toolbar').hidden = true;
     $('message').hidden = false;
-    $('error').textContent = P.t('invalidLink');
+    var kind = err ? P.problem(err) : 'expired';
+    $('error').textContent = P.t(kind === 'expired' ? 'invalidLink' : kind);
   }
 
   var params = new URLSearchParams(location.search);

@@ -43,6 +43,7 @@
   import MoreFormats from '../components/MoreFormats.svelte';
   import { contentFormats, withFormat } from '../lib/exportformats';
   import ShareDialog from '../components/ShareDialog.svelte';
+  import UseInDialog from '../components/UseInDialog.svelte';
   import type { PresPermissions } from '../lib/types';
   import { untrack } from 'svelte';
   import { baseFrom, historyRemote, isEditing, isEmpty, leaseOf, makePatch, rebase, sentBase, takeTheirs, conflictPin, type Base, type BasePart, type Conflict, type Doc, type Lease, type Member, type PresenceFrame, type ServerDoc } from '../lib/collab';
@@ -109,6 +110,7 @@
   let history: History<Snap> | null = null;
   let perms = $state<PresPermissions | null>(null);
   let shareOpen = $state(false);
+  let useInOpen = $state(false);
   // Collaborative editing (see the section below).
   let readonly = $state(false);
   let base: Base | null = null;
@@ -691,6 +693,7 @@
       <a class="btn sm ghost" href="/api/v1/presentations/{pres.id}/document?format=yaml" download><Icon name="download" size={16} />YAML</a>
       <a class="btn sm" href="/results/{pres.id}" onclick={flush}><Icon name="bars" size={16} />{t('dash.results')}</a>
       {#if perms?.actions.share}<button class="btn sm" onclick={() => (shareOpen = true)}><Icon name="share" size={16} />{t('share.button')}</button>{/if}
+      {#if perms?.actions.present !== false}<button class="btn sm" aria-haspopup="dialog" onclick={() => (useInOpen = true)}><Icon name="share" size={16} />{t('usein.open')}</button>{/if}
       {#if perms?.actions.present !== false}<button class="btn sm" onclick={() => { flush(); scheduleOpen = true; }}><Icon name="timer" size={16} />{t('schedule.button')}</button>{/if}
       {#if perms?.actions.present !== false}<button class="btn sm" onclick={() => { flush(); rehearseOpen = true; }}><Icon name="users" size={16} />{t('rehearsal.short')}</button>{/if}
       {#if perms?.actions.present !== false}<a class="btn sm primary" href="/present/{pres.id}" onclick={flush}><Icon name="play" size={16} />{t('dash.present')}</a>{/if}
@@ -698,6 +701,7 @@
     {#if perms?.actions.present !== false}<RehearseDialog bind:open={rehearseOpen} id={pres.id} />{/if}
     {#if perms?.actions.present !== false}<ScheduleDialog bind:open={scheduleOpen} id={pres.id} title={pres.title} />{/if}
     <ShareDialog bind:open={shareOpen} presentationId={pres.id} title={pres.title} />
+    {#if useInOpen}<UseInDialog bind:open={useInOpen} id={pres.id} code={pres.code ?? ''} />{/if}
     {#if catOpen}<CataloguePanel bind:open={catOpen} presentationId={pres.id} position={sel} oninsert={insertFromCatalogue} />{/if}
     {#if catSaveOpen}<SaveToCatalogueDialog bind:open={catSaveOpen} {pres} {sel} mode={catSaveMode} />{/if}
     {#if catUpdates.length && !readonly}

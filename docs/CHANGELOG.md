@@ -22,6 +22,12 @@ Work towards v0.2. Items are added here as each pull request is merged.
   - presenter pace: the server adds `progress` (`{current, total, counted}`, counts only) to the participant and presenter frames; self-paced surveys count each participant's own answers, shown as an estimate ("Question 3 of about 6") when skip logic can change the path; team quizzes, rehearsal runs, drawn catalogue questions and inserted follow-ups are counted like other slides
   - an accessible `progressbar` with value text in the presentation's audience language (all five languages), theme colours with forced-colours support, no animation with reduced motion, no focus changes, and a polite announcement once per slide change
   - new `settings.progress` (`enabled`, `design`, `count`, `position`, `on_screen`, `hide_countdown`), validated as enums; no migration
+- **Integrations finished from the user's side (v0.7):**
+  - **Set-up checks** in Admin → Integrations: 25 checks (https address, HSTS, clock, TLS certificate, embed links, frame ancestors, manifests and packages, pinned ids, Zoom headers, LTI), each pass, warn or fail with a one-line fix and a link to the guide; no network requests except two optional **Test** buttons (own health check, Google client) with a 5 s timeout (`GET /api/v1/admin/integrations/checks`, `POST …/checks/{check}/test`)
+  - **Use in…** in the presenter console and the editor: tabs for PowerPoint, Google Slides, Teams and Zoom with steps, copy buttons, the join QR code, package downloads and a status line
+  - **Signed-in Google Slides import** (`integrations.google`): OAuth 2.0 with PKCE, Drive export to PowerPoint, token used once and revoked; **Import file → Google Slides** falls back to Present in Plenum when it is not configured. New table `oauth_states` (migration 19)
+  - the PowerPoint add-in shows *link expired or revoked*, *embedding turned off*, *Plenum unreachable* (with Try again) and *not running*, and the Teams and Zoom pages name the first three instead of a generic error; pages of an integration the administrator turned off show a localised "turned off" page; the Google Slides add-on shows the same states through the new public status probe `GET /api/v1/integrations/status` and is translated into Swedish, Norwegian, Danish and Finnish
+  - Not done: store listings and vendor certification (see [ROADMAP](ROADMAP.md))
 - **Sound (v0.7):** soundtracks and sound effects on the big screen and on phones:
   - built-in effects synthesised in the browser (chime, success, fail, tick, drumroll, applause, whoosh, gong, pop) and uploaded audio (MP3, AAC, M4A, Ogg Opus/Vorbis, WAV; `POST /api/v1/media/audio`, sniffed from the content, size and duration limits in `media.audio`, range requests)
   - per slide: an opening sound and a soundtrack (loop, volume, fades, title and transcript), each for the screen, phones or both; a background track for the whole presentation that continues across slides, with per-slide silence
@@ -292,6 +298,7 @@ Work towards v0.2. Items are added here as each pull request is merged.
 - **Newer schema** (v0.7): starting an older binary against a database migrated by a newer release still fails, now with an error that names both schema versions and the way out (run the newer release or restore the backup).
 
 ### Security
+- **Signed-in Google import and integration checks** (v0.7): state bound to the login session and single-use, PKCE, no stored tokens, Google-only SSRF-safe downloads, admin-only checks with fixed test targets, rate-limited public status probe; threat model AB115–AB119.
 - **Join-code enumeration** (#3): unknown join codes on any audience endpoint now spend a per-IP miss budget (`rate_limit.code_misses_per_minute_per_ip`, default 30). Before this, all codes could be swept without throttling.
 - **systemd unit** (#3): the unit now allows the `@sandbox` system-call group, so Plenum's in-process Landlock and seccomp sandbox can start. Previously these failed, and with `hardening: required` the server refused to start.
 

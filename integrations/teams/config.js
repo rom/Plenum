@@ -27,8 +27,9 @@
       chosen = { token: token, title: String(f.title || 'Plenum').slice(0, 100), id: String(f.id || '') };
       $('status').textContent = chosen.title;
       T.pages.config.setValidityState(true);
-    }, function () {
-      $('embed-error').textContent = P.t('invalidLink');
+    }, function (err) {
+      var kind = P.problem(err);
+      $('embed-error').textContent = P.t(kind === 'expired' ? 'invalidLink' : kind);
     });
   }
 
