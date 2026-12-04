@@ -170,6 +170,9 @@ type CatalogueItem struct {
 	SourceID        string   `json:"-"`
 	CreatedAt       int64    `json:"created_at"`
 	UpdatedAt       int64    `json:"updated_at"`
+	// TranslationGroup links items that are the same content in different
+	// languages ("" for none; see catalogue_translations.go).
+	TranslationGroup string `json:"translation_group,omitempty"`
 }
 
 // CatalogueVersion is one version of an item's content.
@@ -187,7 +190,7 @@ type CatalogueVersion struct {
 
 const catItemCols = `i.id,i.kind,i.scope,i.unit_id,i.owner_id,COALESCE(u.name,''),i.status,i.version,i.approved_version,i.title,
 	i.description,i.slide_type,i.quiz_kind,i.language,i.category,i.topic,i.objective,i.difficulty,i.tags,i.featured,i.uses,
-	i.slides,i.source_id,i.created_at,i.updated_at`
+	i.slides,i.source_id,i.created_at,i.updated_at,i.translation_group`
 
 const catItemFrom = ` FROM catalogue_items i LEFT JOIN users u ON u.id=i.owner_id`
 
@@ -197,7 +200,7 @@ func scanCatalogueItem(sc interface{ Scan(...any) error }, extra ...any) (*Catal
 	var featured int
 	dst := []any{&it.ID, &it.Kind, &it.Scope, &it.UnitID, &it.OwnerID, &it.OwnerName, &it.Status, &it.Version,
 		&it.ApprovedVersion, &it.Title, &it.Description, &it.SlideType, &it.QuizKind, &it.Language, &it.Category, &it.Topic,
-		&it.Objective, &it.Difficulty, &tags, &featured, &it.Uses, &it.Slides, &it.SourceID, &it.CreatedAt, &it.UpdatedAt}
+		&it.Objective, &it.Difficulty, &tags, &featured, &it.Uses, &it.Slides, &it.SourceID, &it.CreatedAt, &it.UpdatedAt, &it.TranslationGroup}
 	if err := sc.Scan(append(dst, extra...)...); err != nil {
 		return nil, notFound(err)
 	}
@@ -272,10 +275,10 @@ func (s *Store) CreateCatalogueItem(ctx context.Context, it *CatalogueItem, d *C
 	defer tx.Rollback()
 	if _, err := tx.ExecContext(ctx, s.d.rebind(`INSERT INTO catalogue_items (id,kind,scope,unit_id,owner_id,status,version,
 		approved_version,title,description,slide_type,quiz_kind,language,category,topic,objective,difficulty,tags,featured,uses,
-		slides,source_id,index_v,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`),
+		slides,source_id,index_v,created_at,updated_at,translation_group) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`),
 		it.ID, it.Kind, it.Scope, it.UnitID, it.OwnerID, it.Status, it.Version, it.ApprovedVersion, it.Title, it.Description,
 		it.SlideType, it.QuizKind, it.Language, it.Category, it.Topic, it.Objective, it.Difficulty, tagsJSON(it.Tags),
-		b2i(it.Featured), it.Uses, it.Slides, it.SourceID, catalogueIndexVersion, it.CreatedAt, it.UpdatedAt); err != nil {
+		b2i(it.Featured), it.Uses, it.Slides, it.SourceID, catalogueIndexVersion, it.CreatedAt, it.UpdatedAt, it.TranslationGroup); err != nil {
 		return s.conflict(err)
 	}
 	reviewedBy, reviewedAt := "", int64(0)

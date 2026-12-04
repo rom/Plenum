@@ -286,4 +286,7 @@ var migrations = [][]string{
 	// The organisation's sound library: uploads shared with everybody
 	// (migration 23, see orgsounds.go).
 	orgSoundsMigration,
+	// Translation groups of catalogue items (migration 24, see
+	// catalogue_translations.go).
+	catalogueTranslationsMigration,
 }

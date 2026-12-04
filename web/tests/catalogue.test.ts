@@ -7,7 +7,9 @@ import {
   catalogueSorts,
   catalogueStatuses,
   insertAfter,
+  insertIDs,
   newerApproved,
+  otherLanguages,
   parseTags,
   pct,
   questionOrder,
@@ -15,6 +17,7 @@ import {
   seconds,
   statFlags,
   statusLine,
+  versionFor,
 } from '../src/lib/catalogue';
 import { translate } from '../src/lib/i18n';
 import { optionsFor, seededShuffle } from '../src/lib/slides';
@@ -157,5 +160,44 @@ describe('statusLine', () => {
       expect(two, l).not.toMatch(/catalogue\./);
     }
     expect(statusLine({ status: 'review', version: 3, approved_version: 2 }, tr('fi'))).toBe('Tarkistettavana · versio 3 (versio 2 on hyväksytty)'.replace('Tarkistettavana', (fi as Record<string, string>)['catalogue.status.review']));
+  });
+});
+
+describe('language versions', () => {
+  const tr = (id: string, language: string, can_use = true) => ({ id, language, title: id, can_use });
+  const itEn = { id: 'en1', language: 'en', can_use: true, translations: [tr('sv1', 'sv'), tr('fi1', 'fi', false), tr('nb1', 'nb')] };
+  const itSv = { id: 'sv1', language: 'sv', can_use: true, translations: [tr('en1', 'en'), tr('nb1', 'nb')] };
+  const plain: { id: string; language: string; can_use: boolean; translations?: ReturnType<typeof tr>[] } = { id: 'p1', language: 'en', can_use: true };
+
+  it('picks the usable version in the language', () => {
+    expect(versionFor(itEn, 'sv')).toBe('sv1');
+    expect(versionFor(itEn, 'en')).toBe('en1');
+    expect(versionFor(itEn, '')).toBe('en1');
+    // Not usable, or not there: the item itself.
+    expect(versionFor(itEn, 'fi')).toBe('en1');
+    expect(versionFor(itEn, 'da')).toBe('en1');
+    expect(versionFor(plain, 'sv')).toBe('p1');
+  });
+
+  it('swaps selected items and inserts the same content once', () => {
+    const known = new Map([[itEn.id, itEn], [itSv.id, itSv], [plain.id, plain]]);
+    expect(insertIDs(['en1', 'sv1', 'p1', 'gone'], known, 'nb')).toEqual(['nb1', 'p1', 'gone']);
+    expect(insertIDs(['en1', 'sv1'], known, 'sv')).toEqual(['sv1']);
+    expect(insertIDs(['en1', 'sv1'], known)).toEqual(['en1', 'sv1']);
+    expect(insertIDs(['p1', 'p1'], known, 'fi')).toEqual(['p1']);
+  });
+
+  it('lists the other languages in display order', () => {
+    expect(otherLanguages(itEn, ['en', 'sv', 'nb', 'da', 'fi'])).toEqual(['sv', 'nb', 'fi']);
+    expect(otherLanguages(plain, ['en', 'sv'])).toEqual([]);
+  });
+
+  it('has the new texts in every language', () => {
+    for (const dict of [en, sv, nb, da, fi]) {
+      for (const k of ['catalogue.alsoIn', 'catalogue.insertsVersion', 'catalogue.insertsVersionNote', 'catalogue.matchLanguage', 'catalogue.otherLanguages',
+        'catalogue.starter', 'catalogue.starterHint', 'catalogue.removeStarter', 'catalogue.removeStarterConfirm', 'catalogue.starterRemoved']) {
+        expect((dict as Record<string, string>)[k], k).toBeTruthy();
+      }
+    }
   });
 });

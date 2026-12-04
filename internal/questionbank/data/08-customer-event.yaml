@@ -1,0 +1,174 @@
+# Customer and event feedback.
+category: customer-event
+topic: {en: Customer and event feedback, sv: Kund- och eventfeedback, nb: Tilbakemelding fra kunder og deltakere, da: Feedback fra kunder og deltagere, fi: Asiakas- ja tapahtumapalaute}
+tags: [feedback, event, customer]
+questions:
+  - id: ev-recommend
+    slide: {type: nps}
+    en:
+      title: "How likely are you to recommend this event to a friend or colleague?"
+    sv:
+      title: "Hur troligt är det att du skulle rekommendera evenemanget till en vän eller kollega?"
+    nb:
+      title: "Hvor sannsynlig er det at du vil anbefale arrangementet til en venn eller kollega?"
+    da:
+      title: "Hvor sandsynligt er det, at du vil anbefale arrangementet til en ven eller kollega?"
+    fi:
+      title: "Kuinka todennäköisesti suosittelisit tapahtumaa ystävälle tai kollegalle?"
+
+  - id: ev-rate
+    slide: {type: scale, scale_min: 1, scale_max: 5}
+    en:
+      title: "Rate the event"
+      options: ["Overall, I am satisfied with the event", The programme was interesting, The practical arrangements worked well, The venue was easy to get to]
+      min_label: "Strongly disagree"
+      max_label: "Strongly agree"
+    sv:
+      title: "Betygsätt evenemanget"
+      options: [Som helhet är jag nöjd med evenemanget, Programmet var intressant, Det praktiska fungerade bra, Det var lätt att ta sig till lokalen]
+      min_label: "Instämmer inte alls"
+      max_label: "Instämmer helt"
+    nb:
+      title: "Vurder arrangementet"
+      options: [Alt i alt er jeg fornøyd med arrangementet, Programmet var interessant, Det praktiske fungerte godt, Det var lett å komme seg til lokalet]
+      min_label: "Helt uenig"
+      max_label: "Helt enig"
+    da:
+      title: "Bedøm arrangementet"
+      options: [Alt i alt er jeg tilfreds med arrangementet, Programmet var interessant, Det praktiske fungerede godt, Det var let at komme frem til stedet]
+      min_label: "Helt uenig"
+      max_label: "Helt enig"
+    fi:
+      title: "Arvioi tapahtuma"
+      options: [Kaiken kaikkiaan olen tyytyväinen tapahtumaan, Ohjelma oli kiinnostava, Käytännön järjestelyt toimivat hyvin, Tapahtumapaikalle oli helppo tulla]
+      min_label: "Täysin eri mieltä"
+      max_label: "Täysin samaa mieltä"
+
+  - id: ev-heard-about
+    slide: {type: multiple_choice}
+    en:
+      title: "How did you hear about this event?"
+      options: [From a colleague or friend, Email or newsletter, Social media, Our website, Some other way]
+    sv:
+      title: "Hur fick du höra talas om evenemanget?"
+      options: [Via en kollega eller vän, Mejl eller nyhetsbrev, Sociala medier, Vår webbplats, På annat sätt]
+    nb:
+      title: "Hvordan fikk du høre om arrangementet?"
+      options: [Fra en kollega eller venn, E-post eller nyhetsbrev, Sosiale medier, Nettsiden vår, På annen måte]
+    da:
+      title: "Hvordan hørte du om arrangementet?"
+      options: [Fra en kollega eller ven, Mail eller nyhedsbrev, Sociale medier, Vores hjemmeside, På anden måde]
+    fi:
+      title: "Mistä kuulit tapahtumasta?"
+      options: [Kollegalta tai ystävältä, Sähköpostista tai uutiskirjeestä, Sosiaalisesta mediasta, Verkkosivuiltamme, Muualta]
+
+  - id: ev-highlight
+    slide: {type: word_cloud, max_entries: 3}
+    en:
+      title: "What was the highlight of the day?"
+    sv:
+      title: "Vad var dagens höjdpunkt?"
+    nb:
+      title: "Hva var dagens høydepunkt?"
+    da:
+      title: "Hvad var dagens højdepunkt?"
+    fi:
+      title: "Mikä oli päivän kohokohta?"
+
+  - id: ev-come-again
+    slide: {type: yes_no, dont_know: true}
+    en:
+      title: "Would you come to this event again next year?"
+    sv:
+      title: "Skulle du komma till evenemanget igen nästa år?"
+    nb:
+      title: "Ville du kommet på arrangementet igjen neste år?"
+    da:
+      title: "Ville du komme til arrangementet igen næste år?"
+    fi:
+      title: "Tulisitko tapahtumaan uudelleen ensi vuonna?"
+
+  - id: ev-service
+    slide: {type: multiple_choice}
+    en:
+      title: "How satisfied are you with our service?"
+      options: [Very satisfied, Satisfied, Neither satisfied nor dissatisfied, Dissatisfied, Very dissatisfied]
+    sv:
+      title: "Hur nöjd är du med vår service?"
+      options: [Mycket nöjd, Nöjd, Varken nöjd eller missnöjd, Missnöjd, Mycket missnöjd]
+    nb:
+      title: "Hvor fornøyd er du med servicen vår?"
+      options: [Svært fornøyd, Fornøyd, Verken fornøyd eller misfornøyd, Misfornøyd, Svært misfornøyd]
+    da:
+      title: "Hvor tilfreds er du med vores service?"
+      options: [Meget tilfreds, Tilfreds, Hverken tilfreds eller utilfreds, Utilfreds, Meget utilfreds]
+    fi:
+      title: "Kuinka tyytyväinen olet palveluumme?"
+      options: [Erittäin tyytyväinen, Tyytyväinen, En tyytyväinen enkä tyytymätön, Tyytymätön, Erittäin tyytymätön]
+
+  - id: ev-do-better
+    slide: {type: open_text, max_entries: 2}
+    en:
+      title: "What is one thing we could do better?"
+    sv:
+      title: "Vad är en sak vi kan göra bättre?"
+    nb:
+      title: "Hva er én ting vi kan gjøre bedre?"
+    da:
+      title: "Hvad er én ting, vi kan gøre bedre?"
+    fi:
+      title: "Mikä on yksi asia, jonka voisimme tehdä paremmin?"
+
+  - id: ev-customer-priorities
+    slide: {type: points, budget: 100}
+    en:
+      title: "Spread 100 points over what matters most to you as a customer"
+      options: [Price, Quality, Fast delivery, Friendly service, Sustainability]
+    sv:
+      title: "Fördela 100 poäng på det som är viktigast för dig som kund"
+      options: [Pris, Kvalitet, Snabb leverans, Trevligt bemötande, Hållbarhet]
+    nb:
+      title: "Fordel 100 poeng på det som er viktigst for deg som kunde"
+      options: [Pris, Kvalitet, Rask levering, Hyggelig service, Bærekraft]
+    da:
+      title: "Fordel 100 point på det, der betyder mest for dig som kunde"
+      options: [Pris, Kvalitet, Hurtig levering, Venlig betjening, Bæredygtighed]
+    fi:
+      title: "Jaa 100 pistettä sen mukaan, mikä on sinulle asiakkaana tärkeintä"
+      options: [Hinta, Laatu, Nopea toimitus, Ystävällinen palvelu, Kestävyys]
+
+  - id: ev-programme-rank
+    slide: {type: ranking}
+    en:
+      title: "Rank the parts of the programme, best first"
+      options: [The keynote, The panel discussion, The workshops, The networking]
+    sv:
+      title: "Rangordna programpunkterna, den bästa först"
+      options: [Huvudtalet, Paneldebatten, Workshopparna, Minglet]
+    nb:
+      title: "Ranger programpostene, den beste først"
+      options: [Hovedinnlegget, Paneldebatten, Workshopene, Minglingen]
+    da:
+      title: "Rangér programpunkterne med det bedste først"
+      options: [Hovedtalen, Paneldebatten, Workshopperne, Netværkingen]
+    fi:
+      title: "Laita ohjelmanumerot järjestykseen, paras ensin"
+      options: [Pääpuhe, Paneelikeskustelu, Työpajat, Verkostoituminen]
+
+  - id: ev-food
+    slide: {type: multiple_choice}
+    en:
+      title: "What did you think of the food and drinks?"
+      options: [Excellent, Good, OK, Not good]
+    sv:
+      title: "Vad tyckte du om maten och dryckerna?"
+      options: [Utmärkt, Bra, Okej, Inte bra]
+    nb:
+      title: "Hva syntes du om maten og drikken?"
+      options: [Utmerket, Bra, Helt grei, Ikke bra]
+    da:
+      title: "Hvad syntes du om maden og drikkevarerne?"
+      options: [Fremragende, God, Okay, Ikke god]
+    fi:
+      title: "Mitä pidit ruoasta ja juomista?"
+      options: [Erinomaisia, Hyviä, Ihan ok, Eivät hyviä]

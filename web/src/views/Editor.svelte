@@ -711,7 +711,7 @@
     {#if perms?.actions.present !== false}<ScheduleDialog bind:open={scheduleOpen} id={pres.id} title={pres.title} />{/if}
     <ShareDialog bind:open={shareOpen} presentationId={pres.id} title={pres.title} />
     {#if useInOpen}<UseInDialog bind:open={useInOpen} id={pres.id} code={pres.code ?? ''} />{/if}
-    {#if catOpen}<CataloguePanel bind:open={catOpen} presentationId={pres.id} position={sel} oninsert={insertFromCatalogue} />{/if}
+    {#if catOpen}<CataloguePanel bind:open={catOpen} presentationId={pres.id} position={sel} language={pres.settings.language} oninsert={insertFromCatalogue} />{/if}
     {#if catSaveOpen}<SaveToCatalogueDialog bind:open={catSaveOpen} {pres} {sel} mode={catSaveMode} />{/if}
     {#if catUpdates.length && !readonly}
       <section class="cat-updates" aria-labelledby="cat-upd-title">

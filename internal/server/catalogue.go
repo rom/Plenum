@@ -111,6 +111,51 @@ type catalogueSummary struct {
 	CanUse    bool `json:"can_use"`
 	// Visible is the version the caller reads (and inserts).
 	Visible int `json:"visible_version"`
+	// Translations are the other language versions of the item that the
+	// caller can see (items in the same translation group).
+	Translations []translationRef `json:"translations,omitempty"`
+}
+
+// translationRef is another language version of an item.
+type translationRef struct {
+	ID       string `json:"id"`
+	Language string `json:"language"`
+	Title    string `json:"title"`
+	CanUse   bool   `json:"can_use"`
+}
+
+// viewerQuery is a catalogue query with only the caller's access rules.
+func (c *catalogueCtx) viewerQuery() store.CatalogueQuery {
+	return store.CatalogueQuery{Viewer: c.user.ID, ReadUnits: c.actor.HomePath, ManageUnits: c.manageUnits(), AllUnits: c.actor.Global(),
+		PublishOrg: c.actor.PublishOrg, ManageOrg: c.actor.ManageOrg, Reviewer: c.actor.Reviewer}
+}
+
+// addTranslations fills in the other language versions of the listed
+// items, in one query.
+func (s *Server) addTranslations(ctx context.Context, c *catalogueCtx, sums []catalogueSummary, approvedOnly bool) error {
+	var groups []string
+	for _, sum := range sums {
+		if sum.TranslationGroup != "" {
+			groups = append(groups, sum.TranslationGroup)
+		}
+	}
+	if len(groups) == 0 {
+		return nil
+	}
+	byGroup, err := s.store.Translations(ctx, c.viewerQuery(), groups)
+	if err != nil {
+		return err
+	}
+	for i := range sums {
+		for _, t := range byGroup[sums[i].TranslationGroup] {
+			if t.ID == sums[i].ID {
+				continue
+			}
+			sums[i].Translations = append(sums[i].Translations, translationRef{ID: t.ID, Language: t.Language, Title: t.Title,
+				CanUse: auth.CanUseCatalogue(c.actor, c.ref(t), approvedOnly) && c.usableVersion(t, approvedOnly) > 0})
+		}
+	}
+	return nil
 }
 
 func (s *Server) summarize(c *catalogueCtx, it *store.CatalogueItem, approvedOnly bool) catalogueSummary {
@@ -166,14 +211,12 @@ func (s *Server) handleSearchCatalogue(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v := r.URL.Query()
-	q := store.CatalogueQuery{
-		Text: textutil.Line(v.Get("q"), MaxCatalogueQuery), Kind: v.Get("kind"), SlideType: v.Get("slide_type"),
-		QuizKind: v.Get("quiz_kind"), Language: v.Get("language"), Topic: textutil.Line(v.Get("topic"), model.MaxCatalogueTopic),
-		Objective: textutil.Line(v.Get("objective"), model.MaxObjectiveRunes), Difficulty: atoiDefault(v.Get("difficulty"), 0),
-		Status: v.Get("status"), Scope: v.Get("scope"), UnitID: v.Get("unit"), Sort: v.Get("sort"), Featured: v.Get("featured") == "1",
-		Limit: atoiDefault(v.Get("limit"), 20), Offset: atoiDefault(v.Get("offset"), 0),
-		Viewer: c.user.ID, ReadUnits: c.actor.HomePath, ManageUnits: c.manageUnits(), AllUnits: c.actor.Global(),
-		PublishOrg: c.actor.PublishOrg, ManageOrg: c.actor.ManageOrg, Reviewer: c.actor.Reviewer}
+	q := c.viewerQuery()
+	q.Text, q.Kind, q.SlideType = textutil.Line(v.Get("q"), MaxCatalogueQuery), v.Get("kind"), v.Get("slide_type")
+	q.QuizKind, q.Language, q.Topic = v.Get("quiz_kind"), v.Get("language"), textutil.Line(v.Get("topic"), model.MaxCatalogueTopic)
+	q.Objective, q.Difficulty = textutil.Line(v.Get("objective"), model.MaxObjectiveRunes), atoiDefault(v.Get("difficulty"), 0)
+	q.Status, q.Scope, q.UnitID, q.Sort, q.Featured = v.Get("status"), v.Get("scope"), v.Get("unit"), v.Get("sort"), v.Get("featured") == "1"
+	q.Limit, q.Offset = atoiDefault(v.Get("limit"), 20), atoiDefault(v.Get("offset"), 0)
 	switch owner := v.Get("owner"); owner {
 	case "":
 	case "me":
@@ -210,6 +253,10 @@ func (s *Server) handleSearchCatalogue(w http.ResponseWriter, r *http.Request) {
 	out := make([]catalogueSummary, 0, len(list))
 	for _, it := range list {
 		out = append(out, s.summarize(c, it, approvedOnly))
+	}
+	if err := s.addTranslations(ctx, c, out, approvedOnly); err != nil {
+		s.fail(w, r, err)
+		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"items": out, "total": total, "limit": q.Limit, "offset": q.Offset, "approved_only": approvedOnly,
@@ -249,6 +296,9 @@ type itemInput struct {
 	Objective   string   `json:"objective"`
 	Difficulty  int      `json:"difficulty"`
 	Tags        []string `json:"tags"`
+	// group links the starter question bank's language versions; it is
+	// never read from requests.
+	group string
 }
 
 // apply validates in and writes it to it (Kind only when creating).
@@ -487,7 +537,8 @@ func (s *Server) createItem(w http.ResponseWriter, r *http.Request, c *catalogue
 }
 
 func (s *Server) newItem(ctx context.Context, c *catalogueCtx, in *itemInput, d *store.CatalogueDoc, submit bool, source string) (*store.CatalogueItem, error) {
-	it := &store.CatalogueItem{ID: model.NewID(), Kind: in.Kind, OwnerID: c.user.ID, SourceID: source, OwnerName: displayName(c.user)}
+	it := &store.CatalogueItem{ID: model.NewID(), Kind: in.Kind, OwnerID: c.user.ID, SourceID: source, OwnerName: displayName(c.user),
+		TranslationGroup: in.group}
 	if !contains(model.CatalogueKinds, it.Kind) {
 		return nil, &model.ValidationError{Field: "kind", Message: "must be question, slide, quiz or template"}
 	}
@@ -639,8 +690,12 @@ func (s *Server) handleGetCatalogue(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	all := auth.CatalogueSeesAll(c.actor, c.ref(it))
-	sum := s.summarize(c, it, s.approvedOnly(ctx))
-	out := map[string]any{"item": sum, "versions": []versionView{}}
+	sums := []catalogueSummary{s.summarize(c, it, s.approvedOnly(ctx))}
+	if err := s.addTranslations(ctx, c, sums, s.approvedOnly(ctx)); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	out := map[string]any{"item": sums[0], "versions": []versionView{}}
 	if v := c.visibleVersion(it); v > 0 {
 		ver, err := s.store.GetCatalogueVersion(ctx, it.ID, v)
 		if err != nil {

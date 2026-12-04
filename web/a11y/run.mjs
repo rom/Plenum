@@ -588,6 +588,15 @@ async function main() {
       await page.waitForSelector('dialog[open] #cat-import-form');
       await check(page, 'catalogue: import dialog');
       await page.keyboard.press('Escape');
+      // Starter content: the question bank in every language, linked as
+      // translations (the details list the other language versions).
+      await api(op, srv.url, 'POST', '/api/v1/catalogue/starter', {});
+      await page.goto(srv.url + '/catalogue');
+      await page.waitForSelector('#cat-starter');
+      await page.fill('#cat-q', 'superpower');
+      await page.locator('.results .item .open', { hasText: 'Which superpower would you pick?' }).first().click();
+      await page.waitForSelector('.meta dd.langs button');
+      await check(page, 'catalogue: starter content and language versions', { settle: 600 });
       await page.goto(srv.url + '/edit/' + pres.id);
       await page.waitForSelector('main');
 

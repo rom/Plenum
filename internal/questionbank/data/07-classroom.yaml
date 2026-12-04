@@ -1,0 +1,215 @@
+# Classroom check-ins and exit tickets.
+category: classroom
+topic: {en: Classroom check-ins and exit tickets, sv: Incheckning och exit tickets i klassrummet, nb: Innsjekk og exit tickets i klasserommet, da: Check-in og exit tickets i klassen, fi: Luokan aloitukset ja exit ticketit}
+tags: [classroom]
+questions:
+  - id: cls-feeling
+    slide: {type: multiple_choice}
+    en:
+      title: "How are you feeling as we start today?"
+      options: [Ready to go, OK, Tired, Worried about something]
+    sv:
+      title: "Hur känner du dig nu när vi börjar?"
+      options: [Redo att köra, Okej, Trött, Orolig för något]
+    nb:
+      title: "Hvordan har du det nå som vi begynner?"
+      options: [Klar til å sette i gang, Helt grei, Trøtt, Bekymret for noe]
+    da:
+      title: "Hvordan har du det, nu hvor vi går i gang?"
+      options: [Klar til at gå i gang, Okay, Træt, Bekymret for noget]
+    fi:
+      title: "Miltä sinusta tuntuu nyt, kun aloitamme?"
+      options: [Valmis aloittamaan, Ihan ok, Väsynyt, Huolissani jostain]
+
+  - id: cls-understood
+    slide: {type: multiple_choice}
+    en:
+      title: "How well did you understand today's lesson?"
+      options: [I could explain it to a friend, I understood most of it, I understood some of it, I'm lost]
+    sv:
+      title: "Hur väl förstod du dagens lektion?"
+      options: [Jag kan förklara det för en kompis, Jag förstod det mesta, Jag förstod en del, Jag hänger inte med]
+    nb:
+      title: "Hvor godt forsto du dagens time?"
+      options: [Jeg kan forklare det til en venn, Jeg forsto det meste, Jeg forsto noe av det, Jeg henger ikke med]
+    da:
+      title: "Hvor godt forstod du dagens lektion?"
+      options: [Jeg kan forklare det for en ven, Jeg forstod det meste, Jeg forstod noget af det, Jeg er helt væk]
+    fi:
+      title: "Kuinka hyvin ymmärsit tämän päivän oppitunnin?"
+      options: [Osaisin selittää sen kaverille, Ymmärsin suurimman osan, Ymmärsin osan, Olen ihan pihalla]
+
+  - id: cls-exit-learned
+    slide: {type: open_text, max_entries: 1}
+    en:
+      title: "Before you go: what is one thing you learned today?"
+    sv:
+      title: "Innan du går: vad är en sak du har lärt dig i dag?"
+    nb:
+      title: "Før du går: Hva er én ting du har lært i dag?"
+    da:
+      title: "Inden du går: Hvad er én ting, du har lært i dag?"
+    fi:
+      title: "Ennen kuin lähdet: mikä on yksi asia, jonka opit tänään?"
+
+  - id: cls-exit-question
+    slide: {type: open_text, max_entries: 1}
+    en:
+      title: "Before you go: what is one question you still have?"
+    sv:
+      title: "Innan du går: vilken fråga har du fortfarande?"
+    nb:
+      title: "Før du går: Hvilket spørsmål har du fortsatt?"
+    da:
+      title: "Inden du går: Hvilket spørgsmål har du stadig?"
+    fi:
+      title: "Ennen kuin lähdet: mikä kysymys sinulla on vielä mielessä?"
+
+  - id: cls-trickiest
+    slide: {type: word_cloud, max_entries: 2}
+    en:
+      title: "What was the trickiest part of today's topic?"
+    sv:
+      title: "Vilken del av dagens ämne var knepigast?"
+    nb:
+      title: "Hvilken del av dagens tema var vanskeligst?"
+    da:
+      title: "Hvilken del af dagens emne var sværest?"
+    fi:
+      title: "Mikä oli tämän päivän aiheessa hankalinta?"
+
+  - id: cls-on-my-own
+    slide: {type: multiple_choice}
+    en:
+      title: "How sure are you that you could solve a similar task on your own?"
+      options: [Very sure, Fairly sure, Not very sure, Not sure at all]
+    sv:
+      title: "Hur säker är du på att du kan lösa en liknande uppgift på egen hand?"
+      options: [Mycket säker, Ganska säker, Inte så säker, Inte alls säker]
+    nb:
+      title: "Hvor sikker er du på at du kan løse en lignende oppgave på egen hånd?"
+      options: [Svært sikker, Ganske sikker, Ikke så sikker, Ikke sikker i det hele tatt]
+    da:
+      title: "Hvor sikker er du på, at du kan løse en lignende opgave på egen hånd?"
+      options: [Meget sikker, Ret sikker, Ikke så sikker, Slet ikke sikker]
+    fi:
+      title: "Kuinka varma olet, että osaisit ratkaista vastaavan tehtävän itse?"
+      options: [Erittäin varma, Melko varma, En kovin varma, En lainkaan varma]
+
+  - id: cls-homework-minutes
+    slide: {type: number, min_value: 0, max_value: 240, step: 5}
+    en:
+      title: "How many minutes did the homework take you?"
+      unit: "minutes"
+    sv:
+      title: "Hur många minuter tog läxan?"
+      unit: "minuter"
+    nb:
+      title: "Hvor mange minutter brukte du på leksene?"
+      unit: "minutter"
+    da:
+      title: "Hvor mange minutter brugte du på lektierne?"
+      unit: "minutter"
+    fi:
+      title: "Montako minuuttia läksyihin meni?"
+      unit: "minuuttia"
+
+  - id: cls-group-work
+    slide: {type: scale, scale_min: 1, scale_max: 5}
+    en:
+      title: "How did the group work go?"
+      options: [Everyone in my group contributed, We listened to each other, I learned something from the others]
+      min_label: "Not at all"
+      max_label: "Completely"
+    sv:
+      title: "Hur gick grupparbetet?"
+      options: [Alla i gruppen bidrog, Vi lyssnade på varandra, Jag lärde mig något av de andra]
+      min_label: "Inte alls"
+      max_label: "Helt och hållet"
+    nb:
+      title: "Hvordan gikk gruppearbeidet?"
+      options: [Alle i gruppa bidro, Vi lyttet til hverandre, Jeg lærte noe av de andre]
+      min_label: "Ikke i det hele tatt"
+      max_label: "Helt"
+    da:
+      title: "Hvordan gik gruppearbejdet?"
+      options: [Alle i gruppen bidrog, Vi lyttede til hinanden, Jeg lærte noget af de andre]
+      min_label: "Slet ikke"
+      max_label: "Helt"
+    fi:
+      title: "Miten ryhmätyö sujui?"
+      options: [Kaikki ryhmässä osallistuivat, Kuuntelimme toisiamme, Opin jotain muilta]
+      min_label: "Ei lainkaan"
+      max_label: "Täysin"
+
+  - id: cls-learn-best
+    slide: {type: multiple_choice, multi_select: true, max_choices: 2}
+    en:
+      title: "How do you learn best? (pick up to two)"
+      options: [Listening to explanations, Reading on my own, Discussing with others, Trying it out myself, Watching videos]
+    sv:
+      title: "Hur lär du dig bäst? (välj högst två)"
+      options: [Genom att lyssna på genomgångar, Genom att läsa själv, Genom att diskutera med andra, Genom att prova själv, Genom att titta på filmer]
+    nb:
+      title: "Hvordan lærer du best? (velg opptil to)"
+      options: [Ved å høre på forklaringer, Ved å lese selv, Ved å diskutere med andre, Ved å prøve selv, Ved å se videoer]
+    da:
+      title: "Hvordan lærer du bedst? (vælg op til to)"
+      options: [Ved at lytte til forklaringer, Ved at læse selv, Ved at diskutere med andre, Ved at prøve selv, Ved at se videoer]
+    fi:
+      title: "Miten opit parhaiten? (valitse enintään kaksi)"
+      options: [Kuuntelemalla selityksiä, Lukemalla itse, Keskustelemalla muiden kanssa, Kokeilemalla itse, Katsomalla videoita]
+
+  - id: cls-predict-fall
+    slide: {type: prediction, format: choice, correct: [c]}
+    en:
+      title: "Predict first: which falls faster in a vacuum, a feather or a hammer?"
+      options: [The hammer, The feather, They fall equally fast]
+      explanation: "Without air resistance every object falls with the same acceleration. Astronaut David Scott showed this on the Moon in 1971."
+    sv:
+      title: "Gissa först: vad faller snabbast i vakuum, en fjäder eller en hammare?"
+      options: [Hammaren, Fjädern, De faller lika snabbt]
+      explanation: "Utan luftmotstånd faller alla föremål med samma acceleration. Astronauten David Scott visade det på månen 1971."
+    nb:
+      title: "Gjett først: Hva faller raskest i vakuum, en fjær eller en hammer?"
+      options: [Hammeren, Fjæra, De faller like raskt]
+      explanation: "Uten luftmotstand faller alle gjenstander med samme akselerasjon. Astronauten David Scott viste dette på månen i 1971."
+    da:
+      title: "Gæt først: Hvad falder hurtigst i et vakuum, en fjer eller en hammer?"
+      options: [Hammeren, Fjeren, De falder lige hurtigt]
+      explanation: "Uden luftmodstand falder alle genstande med samme acceleration. Astronauten David Scott viste det på Månen i 1971."
+    fi:
+      title: "Arvaa ensin: kumpi putoaa tyhjiössä nopeammin, sulka vai vasara?"
+      options: [Vasara, Sulka, Ne putoavat yhtä nopeasti]
+      explanation: "Ilman ilmanvastusta kaikki kappaleet putoavat samalla kiihtyvyydellä. Astronautti David Scott näytti tämän Kuussa vuonna 1971."
+
+  - id: cls-sentence
+    slide: {type: fill_blanks}
+    en:
+      title: "Complete the sentence about today's lesson"
+      cloze: "Today I learned that ___, and next I want to find out ___."
+    sv:
+      title: "Fyll i meningen om dagens lektion"
+      cloze: "I dag lärde jag mig att ___, och nu vill jag ta reda på ___."
+    nb:
+      title: "Fullfør setningen om dagens time"
+      cloze: "I dag lærte jeg at ___, og nå vil jeg finne ut ___."
+    da:
+      title: "Gør sætningen om dagens lektion færdig"
+      cloze: "I dag lærte jeg, at ___, og nu vil jeg finde ud af ___."
+    fi:
+      title: "Täydennä lause tämän päivän oppitunnista"
+      cloze: "Tänään opin, että ___, ja seuraavaksi haluan selvittää ___."
+
+  - id: cls-again
+    slide: {type: yes_no, dont_know: true}
+    en:
+      title: "Should we go through the example once more?"
+    sv:
+      title: "Ska vi gå igenom exemplet en gång till?"
+    nb:
+      title: "Skal vi gå gjennom eksempelet én gang til?"
+    da:
+      title: "Skal vi gennemgå eksemplet en gang til?"
+    fi:
+      title: "Käydäänkö esimerkki läpi vielä kerran?"

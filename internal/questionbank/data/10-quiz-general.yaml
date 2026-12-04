@@ -1,0 +1,190 @@
+# Quiz: general knowledge.
+category: quiz-general
+topic: {en: General knowledge, sv: Allmänbildning, nb: Allmennkunnskap, da: Almen viden, fi: Yleistieto}
+set: {en: General knowledge quiz, sv: Allmänbildningsquiz, nb: Quiz om allmennkunnskap, da: Quiz i almen viden, fi: Yleistietovisa}
+tags: [quiz, general-knowledge]
+questions:
+  - id: gk-mona-lisa
+    difficulty: 1
+    slide: {type: quiz, correct: [b], shuffle: true}
+    en:
+      title: "Who painted the Mona Lisa?"
+      options: [Michelangelo, Leonardo da Vinci, Raphael, Rembrandt]
+      explanation: "Leonardo da Vinci painted it in the early 1500s. It hangs in the Louvre in Paris."
+    sv:
+      title: "Vem målade Mona Lisa?"
+      options: [Michelangelo, Leonardo da Vinci, Rafael, Rembrandt]
+      explanation: "Leonardo da Vinci målade den i början av 1500-talet. Den hänger på Louvren i Paris."
+    nb:
+      title: "Hvem malte Mona Lisa?"
+      options: [Michelangelo, Leonardo da Vinci, Rafael, Rembrandt]
+      explanation: "Leonardo da Vinci malte det tidlig på 1500-tallet. Maleriet henger på Louvre i Paris."
+    da:
+      title: "Hvem malede Mona Lisa?"
+      options: [Michelangelo, Leonardo da Vinci, Rafael, Rembrandt]
+      explanation: "Leonardo da Vinci malede det i begyndelsen af 1500-tallet. Maleriet hænger på Louvre i Paris."
+    fi:
+      title: "Kuka maalasi Mona Lisan?"
+      options: [Michelangelo, Leonardo da Vinci, Rafael, Rembrandt]
+      explanation: "Leonardo da Vinci maalasi sen 1500-luvun alussa. Teos on Louvressa Pariisissa."
+
+  - id: gk-piano-keys
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: number, min_value: 40, max_value: 120, step: 1, correct_value: 88, tolerance: 4}
+    en:
+      title: "How many keys does a standard piano have?"
+      unit: "keys"
+      explanation: "52 white and 36 black keys, 88 in all."
+    sv:
+      title: "Hur många tangenter har ett vanligt piano?"
+      unit: "tangenter"
+      explanation: "52 vita och 36 svarta tangenter, totalt 88."
+    nb:
+      title: "Hvor mange tangenter har et vanlig piano?"
+      unit: "tangenter"
+      explanation: "52 hvite og 36 svarte tangenter, til sammen 88."
+    da:
+      title: "Hvor mange tangenter har et almindeligt klaver?"
+      unit: "tangenter"
+      explanation: "52 hvide og 36 sorte tangenter, i alt 88."
+    fi:
+      title: "Montako kosketinta tavallisessa pianossa on?"
+      unit: "kosketinta"
+      explanation: "Valkoisia koskettimia on 52 ja mustia 36, yhteensä 88."
+
+  - id: gk-olympic-rings
+    difficulty: 1
+    slide: {type: quiz, correct: [b]}
+    en:
+      title: "How many rings are there in the Olympic symbol?"
+      options: ["4", "5", "6", "7"]
+      explanation: "Five interlocking rings: blue, yellow, black, green and red."
+    sv:
+      title: "Hur många ringar finns det i den olympiska symbolen?"
+      options: ["4", "5", "6", "7"]
+      explanation: "Fem sammanlänkade ringar: blå, gul, svart, grön och röd."
+    nb:
+      title: "Hvor mange ringer er det i det olympiske symbolet?"
+      options: ["4", "5", "6", "7"]
+      explanation: "Fem ringer som griper inn i hverandre: blå, gul, svart, grønn og rød."
+    da:
+      title: "Hvor mange ringe er der i det olympiske symbol?"
+      options: ["4", "5", "6", "7"]
+      explanation: "Fem sammenflettede ringe: blå, gul, sort, grøn og rød."
+    fi:
+      title: "Montako rengasta olympiasymbolissa on?"
+      options: ["4", "5", "6", "7"]
+      explanation: "Viisi toisiinsa limittyvää rengasta: sininen, keltainen, musta, vihreä ja punainen."
+
+  - id: gk-chess-bishop
+    difficulty: 2
+    slide: {type: quiz, correct: [b], shuffle: true}
+    en:
+      title: "Which chess piece can only move diagonally?"
+      options: [Rook, Bishop, Knight, Queen]
+      explanation: "The bishop stays on squares of the same colour for the whole game."
+    sv:
+      title: "Vilken schackpjäs kan bara gå diagonalt?"
+      options: [Torn, Löpare, Springare, Dam]
+      explanation: "Löparen står på rutor av samma färg hela partiet."
+    nb:
+      title: "Hvilken sjakkbrikke kan bare gå diagonalt?"
+      options: [Tårn, Løper, Springer, Dronning]
+      explanation: "Løperen holder seg på ruter med samme farge hele partiet."
+    da:
+      title: "Hvilken skakbrik kan kun bevæge sig diagonalt?"
+      options: [Tårn, Løber, Springer, Dronning]
+      explanation: "Løberen bliver på felter med samme farve hele partiet."
+    fi:
+      title: "Mikä shakkinappula voi liikkua vain vinottain?"
+      options: [Torni, Lähetti, Ratsu, Kuningatar]
+      explanation: "Lähetti pysyy koko pelin samanvärisillä ruuduilla."
+
+  - id: gk-minutes-day
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: type_answer, accepted: ["1440", "1 440", "1,440", "1.440"]}
+    en:
+      title: "How many minutes are there in a day?"
+      explanation: "24 × 60 = 1,440."
+    sv:
+      title: "Hur många minuter går det på ett dygn?"
+      explanation: "24 × 60 = 1 440."
+    nb:
+      title: "Hvor mange minutter er det i et døgn?"
+      explanation: "24 × 60 = 1440."
+    da:
+      title: "Hvor mange minutter er der i et døgn?"
+      explanation: "24 × 60 = 1.440."
+    fi:
+      title: "Montako minuuttia vuorokaudessa on?"
+      explanation: "24 × 60 = 1 440."
+
+  - id: gk-haiku
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: true_false, correct: ["true"]}
+    en:
+      title: "A traditional haiku has three lines."
+      explanation: "True. Its syllables are traditionally counted 5–7–5."
+    sv:
+      title: "En traditionell haiku har tre rader."
+      explanation: "Sant. Stavelserna fördelas traditionellt 5–7–5."
+    nb:
+      title: "En tradisjonell haiku har tre linjer."
+      explanation: "Sant. Stavelsene fordeles tradisjonelt 5–7–5."
+    da:
+      title: "En traditionel haiku har tre linjer."
+      explanation: "Sandt. Stavelserne fordeles traditionelt 5–7–5."
+    fi:
+      title: "Perinteisessä haikussa on kolme säettä."
+      explanation: "Tosi. Tavut jakautuvat perinteisesti 5–7–5."
+
+  - id: gk-football-players
+    difficulty: 1
+    slide: {type: quiz, correct: [c]}
+    en:
+      title: "How many players does each team have on the pitch in football?"
+      options: ["9", "10", "11", "12"]
+      explanation: "Eleven, including the goalkeeper."
+    sv:
+      title: "Hur många spelare har varje lag på planen i fotboll?"
+      options: ["9", "10", "11", "12"]
+      explanation: "Elva, målvakten inräknad."
+    nb:
+      title: "Hvor mange spillere har hvert lag på banen i fotball?"
+      options: ["9", "10", "11", "12"]
+      explanation: "Elleve, inkludert keeperen."
+    da:
+      title: "Hvor mange spillere har hvert hold på banen i fodbold?"
+      options: ["9", "10", "11", "12"]
+      explanation: "Elleve, inklusive målmanden."
+    fi:
+      title: "Montako pelaajaa kummallakin joukkueella on kentällä jalkapallossa?"
+      options: ["9", "10", "11", "12"]
+      explanation: "Yksitoista, maalivahti mukaan lukien."
+
+  - id: gk-instruments
+    difficulty: 1
+    slide:
+      type: quiz
+      quiz_kind: categorize
+      options: [{match: a}, {match: b}, {match: a}, {match: b}, {match: a}, {match: b}]
+    en:
+      title: "Sort the instruments: string or wind?"
+      categories: [String instruments, Wind instruments]
+      options: [Violin, Flute, Cello, Trumpet, Harp, Clarinet]
+    sv:
+      title: "Sortera instrumenten: sträng- eller blåsinstrument?"
+      categories: [Stränginstrument, Blåsinstrument]
+      options: [Fiol, Flöjt, Cello, Trumpet, Harpa, Klarinett]
+    nb:
+      title: "Sorter instrumentene: strenge- eller blåseinstrument?"
+      categories: [Strengeinstrumenter, Blåseinstrumenter]
+      options: [Fiolin, Fløyte, Cello, Trompet, Harpe, Klarinett]
+    da:
+      title: "Sortér instrumenterne: strenge- eller blæseinstrument?"
+      categories: [Strengeinstrumenter, Blæseinstrumenter]
+      options: [Violin, Fløjte, Cello, Trompet, Harpe, Klarinet]
+    fi:
+      title: "Lajittele soittimet: kieli- vai puhallinsoitin?"
+      categories: [Kielisoittimet, Puhallinsoittimet]
+      options: [Viulu, Huilu, Sello, Trumpetti, Harppu, Klarinetti]

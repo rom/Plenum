@@ -1,0 +1,189 @@
+# Meeting and workshop feedback.
+category: meetings
+topic: {en: Meeting and workshop feedback, sv: Feedback på möten och workshoppar, nb: Tilbakemelding på møter og workshoper, da: Feedback på møder og workshops, fi: Palaute kokouksista ja työpajoista}
+tags: [meeting, feedback]
+questions:
+  - id: meet-worth-it
+    slide: {type: scale, scale_min: 1, scale_max: 5}
+    en:
+      title: "How was today's meeting?"
+      options: [The meeting was a good use of my time, The goal of the meeting was clear, Everyone had a chance to speak]
+      min_label: "Strongly disagree"
+      max_label: "Strongly agree"
+    sv:
+      title: "Hur var dagens möte?"
+      options: [Mötet var värt min tid, Syftet med mötet var tydligt, Alla fick komma till tals]
+      min_label: "Instämmer inte alls"
+      max_label: "Instämmer helt"
+    nb:
+      title: "Hvordan var dagens møte?"
+      options: [Møtet var verdt tiden min, Målet med møtet var tydelig, Alle fikk sjansen til å si noe]
+      min_label: "Helt uenig"
+      max_label: "Helt enig"
+    da:
+      title: "Hvordan var dagens møde?"
+      options: [Mødet var min tid værd, Formålet med mødet var tydeligt, Alle fik mulighed for at komme til orde]
+      min_label: "Helt uenig"
+      max_label: "Helt enig"
+    fi:
+      title: "Millainen tämänpäiväinen kokous oli?"
+      options: [Kokous oli ajankäytön arvoinen, Kokouksen tavoite oli selvä, Kaikilla oli mahdollisuus sanoa sanansa]
+      min_label: "Täysin eri mieltä"
+      max_label: "Täysin samaa mieltä"
+
+  - id: meet-goal-reached
+    slide: {type: multiple_choice}
+    en:
+      title: "Did we reach the goal of the meeting?"
+      options: ["Yes, completely", Partly, "No"]
+    sv:
+      title: "Nådde vi målet med mötet?"
+      options: ["Ja, helt och hållet", Delvis, Nej]
+    nb:
+      title: "Nådde vi målet for møtet?"
+      options: ["Ja, helt", Delvis, Nei]
+    da:
+      title: "Nåede vi målet med mødet?"
+      options: ["Ja, helt", Delvis, Nej]
+    fi:
+      title: "Saavutimmeko kokouksen tavoitteen?"
+      options: ["Kyllä, täysin", Osittain, Emme]
+
+  - id: meet-length
+    slide: {type: multiple_choice}
+    en:
+      title: "The length of the meeting was …"
+      options: [Too short, Just right, Too long]
+    sv:
+      title: "Mötets längd var …"
+      options: [För kort, Lagom, För lång]
+    nb:
+      title: "Lengden på møtet var …"
+      options: [For kort, Passe, For lang]
+    da:
+      title: "Mødets længde var …"
+      options: [For kort, Passende, For lang]
+    fi:
+      title: "Kokouksen pituus oli …"
+      options: [Liian lyhyt, Sopiva, Liian pitkä]
+
+  - id: meet-takeaway
+    slide: {type: open_text, max_entries: 1}
+    en:
+      title: "What is your most important takeaway from today?"
+    sv:
+      title: "Vad är det viktigaste du tar med dig från i dag?"
+    nb:
+      title: "Hva er det viktigste du tar med deg fra i dag?"
+    da:
+      title: "Hvad er det vigtigste, du tager med dig fra i dag?"
+    fi:
+      title: "Mikä on tärkein asia, jonka otat mukaasi tästä päivästä?"
+
+  - id: meet-next-step
+    slide: {type: yes_no, dont_know: true}
+    en:
+      title: "Do you know what your next step is after this meeting?"
+    sv:
+      title: "Vet du vad ditt nästa steg är efter mötet?"
+    nb:
+      title: "Vet du hva som er ditt neste steg etter møtet?"
+    da:
+      title: "Ved du, hvad dit næste skridt er efter mødet?"
+    fi:
+      title: "Tiedätkö, mikä on seuraava askeleesi tämän kokouksen jälkeen?"
+
+  - id: meet-better-word
+    slide: {type: word_cloud, max_entries: 2}
+    en:
+      title: "In one word: how could our meetings be better?"
+    sv:
+      title: "Med ett ord: hur kan våra möten bli bättre?"
+    nb:
+      title: "Med ett ord: hvordan kan møtene våre bli bedre?"
+    da:
+      title: "Med ét ord: hvordan kan vores møder blive bedre?"
+    fi:
+      title: "Yhdellä sanalla: miten kokouksistamme saisi parempia?"
+
+  - id: meet-workshop-pace
+    slide: {type: multiple_choice}
+    en:
+      title: "How was the pace of the workshop?"
+      options: [Too slow, Just right, Too fast]
+    sv:
+      title: "Hur var tempot i workshoppen?"
+      options: [För långsamt, Lagom, För snabbt]
+    nb:
+      title: "Hvordan var tempoet i workshopen?"
+      options: [For sakte, Passe, For raskt]
+    da:
+      title: "Hvordan var tempoet i workshoppen?"
+      options: [For langsomt, Tilpas, For hurtigt]
+    fi:
+      title: "Millainen työpajan tahti oli?"
+      options: [Liian hidas, Sopiva, Liian nopea]
+
+  - id: meet-next-workshop
+    slide: {type: points, budget: 100}
+    en:
+      title: "Spread 100 points: how should we spend our next workshop?"
+      options: [Discussion in small groups, Presentations, Hands-on exercises, Time for questions]
+    sv:
+      title: "Fördela 100 poäng: hur ska vi använda tiden i nästa workshop?"
+      options: [Diskussion i smågrupper, Presentationer, Praktiska övningar, Tid för frågor]
+    nb:
+      title: "Fordel 100 poeng: hvordan bør vi bruke tiden i neste workshop?"
+      options: [Diskusjon i små grupper, Presentasjoner, Praktiske øvelser, Tid til spørsmål]
+    da:
+      title: "Fordel 100 point: hvordan skal vi bruge tiden i næste workshop?"
+      options: [Diskussion i små grupper, Oplæg, Praktiske øvelser, Tid til spørgsmål]
+    fi:
+      title: "Jaa 100 pistettä: mihin seuraavan työpajan aika kannattaa käyttää?"
+      options: [Keskusteluun pienryhmissä, Esityksiin, Käytännön harjoituksiin, Kysymyksiin]
+
+  - id: meet-practicalities
+    slide: {type: scale, scale_min: 1, scale_max: 5}
+    en:
+      title: "Rate the practical side of the workshop"
+      options: [The facilitator kept us on track, The materials were helpful, The room and tools worked well]
+      min_label: "Strongly disagree"
+      max_label: "Strongly agree"
+    sv:
+      title: "Betygsätt det praktiska kring workshoppen"
+      options: [Samtalsledaren höll oss på rätt spår, Materialet var till hjälp, Lokalen och verktygen fungerade bra]
+      min_label: "Instämmer inte alls"
+      max_label: "Instämmer helt"
+    nb:
+      title: "Vurder det praktiske rundt workshopen"
+      options: [Fasilitatoren holdt oss på sporet, Materialet var nyttig, Lokalet og verktøyene fungerte godt]
+      min_label: "Helt uenig"
+      max_label: "Helt enig"
+    da:
+      title: "Vurdér det praktiske omkring workshoppen"
+      options: [Facilitatoren holdt os på sporet, Materialet var nyttigt, Lokalet og værktøjerne fungerede godt]
+      min_label: "Helt uenig"
+      max_label: "Helt enig"
+    fi:
+      title: "Arvioi työpajan käytännön järjestelyt"
+      options: [Fasilitaattori piti meidät aiheessa, Materiaaleista oli hyötyä, Tila ja työvälineet toimivat hyvin]
+      min_label: "Täysin eri mieltä"
+      max_label: "Täysin samaa mieltä"
+
+  - id: meet-could-be-email
+    slide: {type: multiple_choice}
+    en:
+      title: "Could this meeting have been an email?"
+      options: ["Yes", "No", Partly]
+    sv:
+      title: "Hade det här mötet kunnat vara ett mejl?"
+      options: [Ja, Nej, Delvis]
+    nb:
+      title: "Kunne dette møtet vært en e-post?"
+      options: [Ja, Nei, Delvis]
+    da:
+      title: "Kunne det her møde have været en mail?"
+      options: [Ja, Nej, Delvis]
+    fi:
+      title: "Olisiko tämä kokous voinut olla sähköposti?"
+      options: [Kyllä, Ei, Osittain]

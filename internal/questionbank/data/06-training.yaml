@@ -1,0 +1,179 @@
+# Training and course evaluation.
+category: training
+topic: {en: Training evaluation, sv: Kursutvärdering, nb: Kursevaluering, da: Kursusevaluering, fi: Koulutuksen arviointi}
+tags: [training, evaluation]
+questions:
+  - id: tr-recommend
+    slide: {type: nps}
+    en:
+      title: "How likely is it that you would recommend this training to a colleague?"
+    sv:
+      title: "Hur troligt är det att du skulle rekommendera utbildningen till en kollega?"
+    nb:
+      title: "Hvor sannsynlig er det at du vil anbefale dette kurset til en kollega?"
+    da:
+      title: "Hvor sandsynligt er det, at du vil anbefale kurset til en kollega?"
+    fi:
+      title: "Kuinka todennäköisesti suosittelisit tätä koulutusta kollegallesi?"
+
+  - id: tr-evaluate
+    slide: {type: scale, scale_min: 1, scale_max: 5}
+    en:
+      title: "Evaluate the training"
+      options: [The learning objectives were clear, The content was relevant to my work, The level of difficulty was right, I can apply what I learned]
+      min_label: "Strongly disagree"
+      max_label: "Strongly agree"
+    sv:
+      title: "Utvärdera utbildningen"
+      options: [Lärandemålen var tydliga, Innehållet var relevant för mitt arbete, Svårighetsgraden var lagom, Jag kan använda det jag har lärt mig]
+      min_label: "Instämmer inte alls"
+      max_label: "Instämmer helt"
+    nb:
+      title: "Evaluer kurset"
+      options: [Læringsmålene var tydelige, Innholdet var relevant for jobben min, Vanskelighetsgraden var passe, Jeg kan bruke det jeg har lært]
+      min_label: "Helt uenig"
+      max_label: "Helt enig"
+    da:
+      title: "Evaluér kurset"
+      options: [Læringsmålene var tydelige, Indholdet var relevant for mit arbejde, Sværhedsgraden var passende, "Jeg kan bruge det, jeg har lært"]
+      min_label: "Helt uenig"
+      max_label: "Helt enig"
+    fi:
+      title: "Arvioi koulutus"
+      options: [Oppimistavoitteet olivat selkeät, Sisältö oli työni kannalta olennaista, Vaikeustaso oli sopiva, Pystyn hyödyntämään oppimaani]
+      min_label: "Täysin eri mieltä"
+      max_label: "Täysin samaa mieltä"
+
+  - id: tr-confidence
+    slide: {type: before_after, format: confidence}
+    en:
+      title: "How confident do you feel about the topic?"
+    sv:
+      title: "Hur säker känner du dig på ämnet?"
+    nb:
+      title: "Hvor trygg føler du deg på temaet?"
+    da:
+      title: "Hvor sikker føler du dig på emnet?"
+    fi:
+      title: "Kuinka varmaksi tunnet olosi aiheen suhteen?"
+
+  - id: tr-most-useful
+    slide: {type: open_text, max_entries: 2}
+    en:
+      title: "Which part of the training was most useful to you?"
+    sv:
+      title: "Vilken del av utbildningen var mest användbar för dig?"
+    nb:
+      title: "Hvilken del av kurset var mest nyttig for deg?"
+    da:
+      title: "Hvilken del af kurset var mest nyttig for dig?"
+    fi:
+      title: "Mikä koulutuksen osa oli sinulle hyödyllisin?"
+
+  - id: tr-missing
+    slide: {type: open_text, max_entries: 2}
+    en:
+      title: "What was missing, or what would you like to learn more about?"
+    sv:
+      title: "Vad saknades, eller vad vill du lära dig mer om?"
+    nb:
+      title: "Hva manglet, eller hva vil du lære mer om?"
+    da:
+      title: "Hvad manglede, eller hvad vil du gerne lære mere om?"
+    fi:
+      title: "Mitä jäit kaipaamaan, tai mistä haluaisit oppia lisää?"
+
+  - id: tr-trainer
+    slide: {type: scale, scale_min: 1, scale_max: 5}
+    en:
+      title: "About the trainer"
+      options: [The trainer explained things clearly, The trainer answered questions well, The trainer kept us engaged]
+      min_label: "Strongly disagree"
+      max_label: "Strongly agree"
+    sv:
+      title: "Om utbildaren"
+      options: [Utbildaren förklarade tydligt, Utbildaren svarade bra på frågor, Utbildaren höll engagemanget uppe]
+      min_label: "Instämmer inte alls"
+      max_label: "Instämmer helt"
+    nb:
+      title: "Om kursholderen"
+      options: [Kursholderen forklarte tydelig, Kursholderen svarte godt på spørsmål, Kursholderen holdt engasjementet oppe]
+      min_label: "Helt uenig"
+      max_label: "Helt enig"
+    da:
+      title: "Om underviseren"
+      options: [Underviseren forklarede tingene tydeligt, Underviseren besvarede spørgsmål godt, Underviseren holdt os engagerede]
+      min_label: "Helt uenig"
+      max_label: "Helt enig"
+    fi:
+      title: "Kouluttajasta"
+      options: [Kouluttaja selitti asiat selkeästi, Kouluttaja vastasi kysymyksiin hyvin, Kouluttaja piti meidät aktiivisina]
+      min_label: "Täysin eri mieltä"
+      max_label: "Täysin samaa mieltä"
+
+  - id: tr-format
+    slide: {type: multiple_choice}
+    en:
+      title: "Which format would you prefer for the next training?"
+      options: [On site, Online, A mix of both, Self-study with a coach]
+    sv:
+      title: "Vilket format föredrar du till nästa utbildning?"
+      options: [På plats, Online, En blandning, Självstudier med handledare]
+    nb:
+      title: "Hvilket format foretrekker du for neste kurs?"
+      options: [Fysisk oppmøte, Nettbasert, En blanding, Selvstudier med veileder]
+    da:
+      title: "Hvilket format foretrækker du til næste kursus?"
+      options: [Fysisk fremmøde, Online, En blanding, Selvstudie med vejleder]
+    fi:
+      title: "Minkä toteutustavan valitsisit seuraavaan koulutukseen?"
+      options: [Lähiopetus, Verkkokoulutus, Molempien yhdistelmä, Itseopiskelu ohjaajan tuella]
+
+  - id: tr-length
+    slide: {type: multiple_choice}
+    en:
+      title: "The length of the training was …"
+      options: [Too short, Just right, Too long]
+    sv:
+      title: "Utbildningens längd var …"
+      options: [För kort, Lagom, För lång]
+    nb:
+      title: "Lengden på kurset var …"
+      options: [For kort, Passe, For lang]
+    da:
+      title: "Kursets længde var …"
+      options: [For kort, Passende, For lang]
+    fi:
+      title: "Koulutuksen pituus oli …"
+      options: [Liian lyhyt, Sopiva, Liian pitkä]
+
+  - id: tr-try-next
+    slide: {type: open_text, max_entries: 1}
+    en:
+      title: "What will you try out in your work in the next two weeks?"
+    sv:
+      title: "Vad ska du prova i ditt arbete de närmaste två veckorna?"
+    nb:
+      title: "Hva skal du prøve ut i jobben din de neste to ukene?"
+    da:
+      title: "Hvad vil du afprøve i dit arbejde i de næste to uger?"
+    fi:
+      title: "Mitä aiot kokeilla työssäsi seuraavan kahden viikon aikana?"
+
+  - id: tr-new-content
+    slide: {type: slider, min_value: 0, max_value: 100, step: 5}
+    en:
+      title: "How much of the content was new to you?"
+      unit: "%"
+    sv:
+      title: "Hur stor del av innehållet var nytt för dig?"
+      unit: "%"
+    nb:
+      title: "Hvor mye av innholdet var nytt for deg?"
+      unit: "%"
+    da:
+      title: "Hvor meget af indholdet var nyt for dig?"
+      unit: "%"
+    fi:
+      title: "Kuinka suuri osa sisällöstä oli sinulle uutta?"
+      unit: "%"
