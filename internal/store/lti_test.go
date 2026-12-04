@@ -163,15 +163,61 @@ func TestLTI_AccountsLinksLearners(t *testing.T) {
 		if len(due) != 1 || due[0].Grade.ScoreGiven != 3 || due[0].UserSub != "sub1" {
 			t.Fatalf("due: %+v", due)
 		}
-		if ok, err := s.ClaimLTIGrade(ctx, "l1", "pid1", 50, 500); !ok || err != nil {
+		claimed := due[0].Grade
+		claimed.Attempts = 1
+		if ok, err := s.ClaimLTIGrade(ctx, &due[0], 500, claimed); !ok || err != nil {
 			t.Fatalf("claim: %v %v", ok, err)
 		}
-		if ok, _ := s.ClaimLTIGrade(ctx, "l1", "pid1", 50, 500); ok {
+		if ok, _ := s.ClaimLTIGrade(ctx, &due[0], 500, claimed); ok {
 			t.Fatal("claimed twice")
 		}
 		g, err := s.GetLTILearner(ctx, "l1", "pid1")
-		if err != nil || g.NextAt != 500 {
+		if err != nil || g.NextAt != 500 || g.Grade.Attempts != 1 || g.Status != LTIGradePending {
 			t.Fatalf("learner: %+v %v", g, err)
+		}
+		// The outcome is recorded only while the claim holds.
+		sent := claimed
+		sent.SentAt = 600
+		if ok, _ := s.FinishLTIGrade(ctx, "l1", "pid1", 499, claimed, LTIGradeSent, 0, sent); ok {
+			t.Fatal("finished with another claim")
+		}
+		if ok, err := s.FinishLTIGrade(ctx, "l1", "pid1", 500, claimed, LTIGradeSent, 0, sent); !ok || err != nil {
+			t.Fatalf("finish: %v %v", ok, err)
+		}
+		// Queued again while a claim is out: the late outcome is dropped.
+		_ = s.SetLTIGrade(ctx, "l1", "pid1", LTIGradePending, 60, LTIGrade{ScoreGiven: 1, ScoreMaximum: 4})
+		due, _ = s.DueLTIGrades(ctx, 60, 10)
+		c2 := due[0].Grade
+		c2.Attempts = 1
+		if ok, _ := s.ClaimLTIGrade(ctx, &due[0], 700, c2); !ok {
+			t.Fatal("claim 2")
+		}
+		_ = s.SetLTIGrade(ctx, "l1", "pid1", LTIGradePending, 70, LTIGrade{ScoreGiven: 2, ScoreMaximum: 4})
+		if ok, _ := s.FinishLTIGrade(ctx, "l1", "pid1", 700, c2, LTIGradeSent, 0, c2); ok {
+			t.Fatal("a stale outcome overwrote a newer grade")
+		}
+		if g, _ := s.GetLTILearner(ctx, "l1", "pid1"); g.Status != LTIGradePending || g.Grade.ScoreGiven != 2 {
+			t.Fatalf("newer grade lost: %+v", g)
+		}
+		// A changed row cannot be claimed with the old view of it.
+		if ok, _ := s.ClaimLTIGrade(ctx, &due[0], 800, c2); ok {
+			t.Fatal("claimed a changed row")
+		}
+		// Failed grades are queued again with their score.
+		_ = s.SetLTIGrade(ctx, "l1", "pid1", LTIGradeFailed, 0, LTIGrade{ScoreGiven: 2, ScoreMaximum: 4, Attempts: 8, LastError: "x", Reason: LTIReasonRejected})
+		_ = s.SetLTIGrade(ctx, "l1", "pid2", LTIGradeSent, 0, LTIGrade{ScoreGiven: 1})
+		if n, err := s.RetryLTIGrades(ctx, "pres", "other-link", 900); n != 0 || err != nil {
+			t.Fatalf("retry other link: %d %v", n, err)
+		}
+		if n, err := s.RetryLTIGrades(ctx, "pres", "", 900); n != 1 || err != nil {
+			t.Fatalf("retry: %d %v", n, err)
+		}
+		if g, _ := s.GetLTILearner(ctx, "l1", "pid1"); g.Status != LTIGradePending || g.NextAt != 900 || g.Grade.Attempts != 0 ||
+			g.Grade.ScoreGiven != 2 || g.Grade.LastError != "" || g.Grade.Reason != "" || g.Grade.QueuedAt != 900 {
+			t.Fatalf("retried: %+v", g)
+		}
+		if n, _ := s.RetryLTIGrades(ctx, "pres", "l1", 900); n != 0 {
+			t.Fatal("retried a pending grade")
 		}
 		// Results erasure and retention take the learners along.
 		if err := s.DeleteResults(ctx, "pres"); err != nil {

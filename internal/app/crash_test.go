@@ -75,6 +75,8 @@ func crashChild() int {
 		fmt.Fprintln(os.Stderr, err)
 		return 2
 	}
+	// Background work as in serve (grade passback, purges, scheduler).
+	go rt.Server.RunMaintenance(ctx)
 	var out sync.Mutex
 	say := func(s string) {
 		out.Lock()

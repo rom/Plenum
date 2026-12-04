@@ -24,7 +24,7 @@ func TestAI_LogicValidProviders(t *testing.T) {
 	if err := os.WriteFile(key, []byte("sk-from-file\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("PLENUM_TEST_MISTRAL_KEY", "sk-env")
+	t.Setenv("PLENUM_TEST_LLM_KEY", "sk-env")
 	c, err := parse(t, `
 ai:
   enabled: true
@@ -35,8 +35,8 @@ ai:
     - {name: local, kind: ollama, base_url: "http://localhost:11434/", model: "llama3.1:8b", residency: local}
     - {name: lan, kind: openai, base_url: "http://ollama:8080/v1", model: m, residency: local}
     - {name: priv, kind: openai, base_url: "http://10.1.2.3:8000/v1", model: m, residency: local}
-    - {name: mistral, kind: openai, base_url: "https://api.mistral.ai/v1", model: mistral-small-latest, api_key: "${PLENUM_TEST_MISTRAL_KEY}", residency: EU, timeout: 30s}
-    - {name: claude, kind: anthropic, model: claude-sonnet-5-5, api_key_file: `+key+`, residency: US}
+    - {name: eu, kind: openai, base_url: "https://llm.example.eu/v1", model: example-model, api_key: "${PLENUM_TEST_LLM_KEY}", residency: EU, timeout: 30s}
+    - {name: claude, kind: anthropic, model: example-model, api_key_file: `+key+`, residency: US}
 `)
 	if err != nil {
 		t.Fatal(err)

@@ -158,6 +158,8 @@ The AI tests never touch the network. Every backend (Ollama, OpenAI-compatible, 
 
 It asserts that (a) every answer whose receipt said saved is in the database, (b) resends create no duplicates (word-cloud and open-text entries exactly once per key, one choice answer per participant), and (c) in fast mode a crash loses at most the answers from the last write interval and no receipt ever said saved. `TestCrash_*` takes about 20 s.
 
+`internal/app/crash_lti_test.go` does the same for LMS grade passback against a fake LMS in the test process: it kills the server after it claimed a queued grade but before the score reached the platform (`server/lti/before-score`), and after the platform accepted the score but before the outcome was recorded (`server/lti/after-score`). It checks that the grade is left pending with the attempt counted, lets the claim run out, restarts the server and checks that the grade is sent and recorded as sent (a score posted twice is the same score), and that grades queued while the server was down are sent at start. Claims, shutdown, a newer grade queued during a send, failure reasons and two nodes sending at once are tested in `internal/server/lti_grades_test.go`.
+
 ### Sandbox tests
 
 `internal/harden` tests apply real restrictions in a **subprocess** (the test binary re-executes itself), because Landlock and seccomp cannot be undone. The subprocess verifies that `execve` fails with `EPERM` and that files outside the allow-list are unreadable. If the kernel lacks support, the tests are skipped and `best_effort` degradation is verified instead. In-process tests cover filter construction, ABI masks and `/proc/self/status` parsing.
@@ -172,7 +174,7 @@ It asserts that (a) every answer whose receipt said saved is in the database, (b
 
 ### Accessibility tests
 
-`web/a11y/run.mjs` (`npm run a11y`) builds the web app and the server, starts the server on a free port with a throwaway SQLite database, and drives it with Playwright (Chromium). It runs [axe-core](https://github.com/dequelabs/axe-core) with the WCAG 2.0/2.1 A and AA rules on the join and login pages, the dashboard and its dialogs, the editor, the presenter console, the big screen, the results, account and admin pages, and the participant view for every slide type (unanswered and, for several types, answered). Violations with impact *serious* or *critical* fail the run; *moderate* and *minor* ones are warnings.
+`web/a11y/run.mjs` (`npm run a11y`) builds the web app and the server, starts the server on a free port with a throwaway SQLite database, and drives it with Playwright (Chromium). It runs [axe-core](https://github.com/dequelabs/axe-core) with the WCAG 2.0/2.1 A and AA rules on the join and login pages, the dashboard and its dialogs, the editor, the presenter console, the big screen, the results, account and admin pages, and the participant view for every slide type (unanswered and, for several types, answered). Violations with impact *serious* or *critical* fail the run; *moderate* and *minor* ones are warnings. The big screen in projector mode is checked with axe for the light theme (content, results, chart and quiz countdown), and every text on the stage, SVG chart labels and the countdown included, is measured against the colour behind it for every theme (axe cannot measure text in SVG and only flags a 1:1 ratio for review).
 
 ```bash
 cd web

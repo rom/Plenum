@@ -78,7 +78,7 @@ This works well with systemd `LoadCredential=`, Docker/Kubernetes secrets and Va
 | `max_body_bytes` | int | `65536` | 1 KiB – 16 MiB. The limit for participant answers. Other endpoints have their own fixed limits (see [API.md](API.md#limits)). The v0.7 question and quiz types add no settings; their per-slide limits (blanks, pairs, groups, accepted answers, explanation and grade comment lengths) are fixed and listed in [API.md](API.md#slide). |
 | `trusted_proxies` | []CIDR | `[]` | Each entry must parse as a CIDR. `X-Forwarded-For` is honoured only when the connection comes from one of these, and the right-most untrusted hop becomes the client IP. |
 | `frame_ancestors` | []string | `["'none'"]` | CSP `frame-ancestors` sources for every route except the embed and integration pages (those use `integrations.frame_ancestors`). Entries must be non-empty and contain no `;`, `,` or newlines. Before v0.3 the default was `'self'`; to put the whole app in a frame of your own, add `'self'` or your intranet's origin. |
-| `tls.cert_file` / `tls.key_file` | string | empty | Optional built-in TLS (minimum TLS 1.2, h2). Both or neither. Usually TLS is terminated at a reverse proxy instead. |
+| `tls.cert_file` / `tls.key_file` | string | empty | Optional built-in TLS (minimum TLS 1.2, h2). Both or neither. Usually TLS is terminated at a reverse proxy instead. A pair that cannot be loaded stops the start. Renewals are picked up without a restart: Plenum looks at both files at most every 30 s (and at once on `SIGHUP`, e.g. `systemctl reload plenum` or a certbot `--deploy-hook`; without built-in TLS, `SIGHUP` is logged and ignored) and loads them when either changed, also when a renewal replaces them by rename or by pointing a symlink elsewhere (certbot's `live/` links). A new pair that cannot be loaded (unreadable, a key that does not match, a write still in progress) does not replace the one being served: Plenum keeps serving the previous certificate, logs an error (the same error at most every 10 minutes), tries again at the next look, and the `tls_cert` set-up check says so ([INTEGRATIONS.md](INTEGRATIONS.md#tls-certificate)). After sandboxing, the directory of each file and the directory it currently links to stay readable, so keep the pair in a directory of its own. |
 | `hsts` | bool | `false` | Sends `Strict-Transport-Security: max-age=63072000; includeSubDomains`. Enable only behind HTTPS. |
 | `max_streams` | int | `20000` | ≥ 1. Maximum concurrent realtime streams (SSE and WebSocket together). Beyond it, clients get `503` with `Retry-After: 5`. |
 | `websocket.enabled` | bool | `true` | Offer the WebSocket transport (same frames as SSE) for networks whose proxies break SSE. When false, the `/ws` endpoints answer `404` and clients use SSE and polling. |
@@ -454,7 +454,7 @@ Linux only. On macOS everything is skipped, and `required` fails (see [SECURITY.
 | `no_new_privs` | bool | `true` | Always applied when Landlock or seccomp is enabled. |
 | `drop_capabilities` | bool | `true` | Drops all capabilities (ambient, bounding, effective, permitted, inheritable) after binding the port. |
 | `data_dir` | string | `.` | Holds `secret.key`. Created if missing and always writable under Landlock. |
-| `read_only_paths` | []string | `[]` | Extra paths readable after sandboxing (in addition to the TLS, DNS and timezone defaults). |
+| `read_only_paths` | []string | `[]` | Extra paths readable after sandboxing (in addition to the TLS, DNS and timezone defaults, the SAML files and the directories of `server.tls.cert_file` and `key_file`). |
 | `read_write_paths` | []string | `[]` | Extra writable paths. The SQLite directory, `data_dir` and the temporary directory are always added. |
 
 ## `logging`
@@ -522,8 +522,8 @@ Each entry of `providers`:
 |---|---|---|
 | `name` | string | Required, unique, 1–32 of `a-z 0-9 - _`. Shown in the admin overview and audit log. |
 | `kind` | string | `ollama` (Ollama's `/api/chat`), `openai` (any OpenAI-compatible `/chat/completions` endpoint: llama.cpp server, vLLM, LocalAI, Mistral and most EU-hosted APIs) or `anthropic` (Anthropic Messages API, `/v1/messages`). |
-| `base_url` | string | API root without a trailing path for Ollama (`http://localhost:11434`); including the version for OpenAI-compatible APIs (`https://api.mistral.ai/v1`, `http://localhost:8080/v1`); defaults to `https://api.anthropic.com` for `anthropic`. **HTTPS is required**, except for local model servers: `localhost`, loopback, private and link-local addresses, single-label host names (`ollama` in Docker Compose) and `.local`, `.internal`, `.lan`, `.home.arpa` names. No credentials, query or fragment. Redirects are never followed. |
-| `model` | string | Required. The provider's model name; there are no built-in defaults (for example `llama3.1:8b`, `mistral-small-latest`, or `claude-sonnet-5-5` for Anthropic). |
+| `base_url` | string | API root without a trailing path for Ollama (`http://localhost:11434`); including the version for OpenAI-compatible APIs (`https://llm.example.eu/v1`, `http://localhost:8080/v1`); defaults to `https://api.anthropic.com` for `anthropic`. **HTTPS is required**, except for local model servers: `localhost`, loopback, private and link-local addresses, single-label host names (`ollama` in Docker Compose) and `.local`, `.internal`, `.lan`, `.home.arpa` names. No credentials, query or fragment. Redirects are never followed. |
+| `model` | string | Required. The provider's model name; there are no built-in defaults (for example `llama3.1:8b` for a local Ollama; for a hosted API, the model name from the provider's documentation). |
 | `api_key` / `api_key_file` | string | Sent as `Authorization: Bearer` (Ollama behind a proxy, OpenAI-compatible) or `x-api-key` (Anthropic, where it is required). Prefer `api_key_file` or `${ENV}`. Redacted in `config print` and the admin overview; never logged. |
 | `residency` | string | Required, ≤ 32 characters. Where the data is processed, shown to users next to every AI feature: for example `local`, `EU`, `SE`, `US`. |
 | `timeout` | duration | Optional per-provider override of `ai.timeout` (1s–5m). |
@@ -539,9 +539,9 @@ ai:
       residency: local
     - name: eu
       kind: openai
-      base_url: https://api.mistral.ai/v1
-      model: mistral-small-latest
-      api_key_file: /run/credentials/plenum.service/mistral_key
+      base_url: https://llm.example.eu/v1   # your provider's API root
+      model: your-model-name                # the provider's model name
+      api_key_file: /run/credentials/plenum.service/llm_key
       residency: EU
 ```
 
@@ -714,7 +714,7 @@ is saved.
 * **Applies at once** on every node for most keys: the node that saved the
   change rebuilds the affected components (rate limiters, moderation word
   lists, SSO clients, mail sender, CSP, …) and other nodes notice the new
-  version within about two seconds. Keys marked *Restart* in the editor
+  version within `poll_interval` (two seconds by default). Keys marked *Restart* in the editor
   (listen timeouts, live engine sizes, cluster, logging, …) are saved and
   shown as pending until the next restart.
 * **Read-only keys.** Some keys can only be set in the file, each with a
@@ -739,6 +739,7 @@ is saved.
 |---|---|---|---|
 | `enabled` | bool | `true` | `false` shows the settings read-only and ignores any stored admin settings (the file alone applies). |
 | `locked` | list | `[]` | Keys or whole sections only the file may set, e.g. `[auth, rbac, cluster, mail.host]`. Stored values for them are ignored. Unknown names are a configuration error. |
+| `poll_interval` | duration | `2s` | How often each node checks whether the stored settings changed (saved on another node, or `plenum settings reset`). `500ms`–`5m`. Each check is one small query; raise it for many nodes or a busy database, lower it if changes must reach every node faster. The node that saves a change applies it at once either way. |
 
 ```yaml
 admin_settings:
@@ -747,7 +748,7 @@ admin_settings:
 ```
 
 If a change locks you out or keeps the server from working, drop it from
-the command line; running servers pick the reset up within seconds:
+the command line; running servers pick the reset up within `poll_interval`:
 
 ```bash
 plenum settings list  -config /etc/plenum/plenum.yaml          # what was changed in the admin interface

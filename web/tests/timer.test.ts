@@ -31,6 +31,15 @@ describe('timerSecondsLeft', () => {
     expect(timerSecondsLeft(t, 70_000, 10_000, 40_000)).toBe(0);
     expect(timerSecondsLeft(t, 70_000, 10_000, 99_000)).toBe(0);
   });
+  it('never shows more than the server sent when the clock was read just before the frame arrived', () => {
+    const t = { duration: 300, running: true, deadline: 125_000, remaining: 125_000 };
+    // The component's first clock reading (9 999) can come a millisecond
+    // before the reading taken when the frame arrived (10 000).
+    expect(timerSecondsLeft(t, 0, 10_000, 9_999)).toBe(125);
+    expect(timerSecondsLeft(t, 0, 10_000, 9_000)).toBe(125);
+    // A skew-only caller passes clientAt 0 and is unaffected.
+    expect(timerSecondsLeft(t, 0, 0, 1)).toBe(125);
+  });
   it('shows the frozen remainder while paused and zero when expired', () => {
     expect(timerSecondsLeft({ duration: 60, running: false, remaining: 12_345 }, 0, 0, 9e9)).toBe(13);
     expect(timerSecondsLeft({ duration: 60, running: false, remaining: -5 }, 0, 0, 0)).toBe(0);
