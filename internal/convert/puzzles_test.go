@@ -67,4 +67,18 @@ func TestImportQuestions_PuzzlesCSV(t *testing.T) {
 	if j := res.Presentation.Slides[0]; j.Type != model.Jigsaw || j.JigsawSize != 5 || !j.Rotation || j.ImageAlt != "En röd båt" || j.Points != 800 || len(j.Options) != 0 {
 		t.Fatalf("jigsaw %+v", j)
 	}
+	sd := "type,title,sudoku_size,difficulty,sudoku_givens\nsudoku,Lätt,6x6,lätt,\nsudoku,Egen,4,,1234 3412 2143 4...\nsudoku,Bad,big,,\nsudoku,Twice,4,,1100\n"
+	res, err = ImportQuestions(FormatCSV, []byte(sd), "t", "sv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Presentation.Slides) != 2 || len(res.Errors) != 2 {
+		t.Fatalf("sudoku import %+v %+v", res.Presentation.Slides, res.Errors)
+	}
+	if s := res.Presentation.Slides[0]; s.Type != model.Sudoku || s.SudokuSize != 6 || s.Difficulty != model.SudokuEasy || s.Sudoku == nil {
+		t.Fatalf("sudoku %+v", s)
+	}
+	if s := res.Presentation.Slides[1]; s.SudokuGivens != "1234341221434000" || s.Difficulty != "" {
+		t.Fatalf("own sudoku %+v", s)
+	}
 }

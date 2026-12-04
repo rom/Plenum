@@ -49,7 +49,7 @@ const (
 // (The exercise types are declared in exercises.go, the puzzle types in
 // puzzles.go.)
 var SlideTypes = []SlideType{MultipleChoice, ImageChoice, YesNo, WordCloud, OpenText, FillBlanks, Scale, NPS, Ranking, Points, Number, Slider, Matrix, Categorize, Pin, Form,
-	QuadrantNotes, Prediction, BeforeAfter, BestWorst, Pairwise, Crossword, Bingo, WordSearch, Jigsaw, Quiz, Leaderboard, QA, Content}
+	QuadrantNotes, Prediction, BeforeAfter, BestWorst, Pairwise, Crossword, Bingo, WordSearch, Jigsaw, Sudoku, Quiz, Leaderboard, QA, Content}
 
 // Interactive reports whether participants can answer the slide.
 func (t SlideType) Interactive() bool {
@@ -255,6 +255,15 @@ type Slide struct {
 	// whether pieces start turned.
 	JigsawSize int  `json:"jigsaw_size,omitempty" yaml:"jigsaw_size,omitempty"`
 	Rotation   bool `json:"rotation,omitempty" yaml:"rotation,omitempty"`
+	// Sudoku (see sudoku.go): 4, 6 or 9 cells per side; a generated
+	// puzzle's difficulty and seed, or the presenter's own puzzle
+	// (SudokuGivens); and the puzzle the server builds on every save
+	// (never imported or exported).
+	SudokuSize   int         `json:"sudoku_size,omitempty" yaml:"sudoku_size,omitempty"`
+	Difficulty   string      `json:"difficulty,omitempty" yaml:"difficulty,omitempty"`
+	SudokuSeed   uint32      `json:"sudoku_seed,omitempty" yaml:"sudoku_seed,omitempty"`
+	SudokuGivens string      `json:"sudoku_givens,omitempty" yaml:"sudoku_givens,omitempty"`
+	Sudoku       *SudokuGrid `json:"sudoku,omitempty" yaml:"-"`
 }
 
 // Settings controls presentation behaviour and look.
@@ -686,7 +695,7 @@ func normalizeSlide(s *Slide, index int, lang string) error {
 		if err := normalizeExercise(s, f, lang); err != nil {
 			return err
 		}
-	case Crossword, Bingo, WordSearch, Jigsaw:
+	case Crossword, Bingo, WordSearch, Jigsaw, Sudoku:
 		if err := normalizePuzzle(s, f, lang); err != nil {
 			return err
 		}
@@ -861,6 +870,8 @@ type Answer struct {
 	// and its quarter turns clockwise.
 	Pieces []int `json:"pieces,omitempty"`
 	Turns  []int `json:"turns,omitempty"`
+	// Cells is a sudoku grid (a digit per cell row by row, 0 for empty).
+	Cells []int `json:"cells,omitempty"`
 	// Elapsed is set by the server on quiz answers: milliseconds from the
 	// start of the question to the answer (catalogue statistics). Clients
 	// cannot send it.
@@ -972,7 +983,7 @@ func normalizeAnswer(s *Slide, a Answer) (Answer, error) {
 		return normalizeInteractiveAnswer(s, a)
 	case QuadrantNotes, Prediction, BeforeAfter, BestWorst, Pairwise:
 		return normalizeExerciseAnswer(s, a)
-	case Crossword, Bingo, WordSearch, Jigsaw:
+	case Crossword, Bingo, WordSearch, Jigsaw, Sudoku:
 		return normalizePuzzleAnswer(s, a)
 	default:
 		return out, verr("slide", "this slide does not accept answers")

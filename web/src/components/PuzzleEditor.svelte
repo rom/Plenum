@@ -7,6 +7,8 @@
   import CrosswordBoard from './CrosswordBoard.svelte';
   import WordGridBoard from './WordGridBoard.svelte';
   import ImageField from './ImageField.svelte';
+  import SudokuBoard from './SudokuBoard.svelte';
+  import { checkSudoku, newSudokuSeed, SUDOKU_LEVELS, SUDOKU_SIZES, sudokuFits } from '../lib/sudoku';
 
   // Settings of the puzzle types: a crossword's clues and answers (with a
   // preview of the grid the server laid out), a bingo's terms, card and
@@ -75,6 +77,36 @@
     slide.grid_size = v === undefined ? undefined : Math.round(v);
     changed();
   };
+  // ---------- sudoku ----------
+  // The server builds the puzzle on save; a local change drops the old
+  // preview until then.
+  // svelte-ignore state_referenced_locally
+  let ownSudoku = $state(!!slide.sudoku_givens);
+  // svelte-ignore state_referenced_locally
+  let givensText = $state(slide.sudoku_givens ? layout(slide.sudoku_givens, slide.sudoku_size ?? 9) : '');
+  function layout(digits: string, n: number): string {
+    const out: string[] = [];
+    for (let r = 0; r < n; r++) out.push([...digits.slice(r * n, r * n + n)].map((d) => (d === '0' ? '.' : d)).join(''));
+    return out.join('\n');
+  }
+  function sudokuChanged() {
+    slide.sudoku = undefined;
+    changed();
+  }
+  function setOwn(on: boolean) {
+    ownSudoku = on;
+    if (on) {
+      const n = slide.sudoku_size ?? 9;
+      givensText = sudokuFits(slide.sudoku, n) ? layout(slide.sudoku.puzzle, n) : '';
+      slide.sudoku_givens = givensText;
+    } else {
+      slide.sudoku_givens = undefined;
+      slide.difficulty ||= 'medium';
+      slide.sudoku_seed ||= newSudokuSeed();
+    }
+    sudokuChanged();
+  }
+  const sudokuCheck = $derived(ownSudoku && givensText.trim() ? checkSudoku(slide.sudoku_size ?? 9, givensText) : null);
   const setPoints = (e: Event) => {
     const v = parseNumber(val(e));
     slide.points = v === undefined ? 0 : Math.round(v);
@@ -159,7 +191,7 @@
         {#each JIGSAW_SIZES as n (n)}<option value={n}>{t('jigsaw.sizeOption', { size: n, count: n * n })}</option>{/each}
       </select>
     </label>
-    <label class="field"><span>{t('puzzle.solveShare')}</span>
+    <label class="field"><span>{t('jigsaw.solveShare')}</span>
       <input type="number" min="0" max="100" value={slide.solve_share ?? 0} oninput={share} aria-describedby="jshare-{slide.id}" />
       <small class="hint" id="jshare-{slide.id}">{t('jigsaw.solveShareHint')}</small>
     </label>
@@ -171,6 +203,53 @@
       <div class="cut" style:--n={slide.jigsaw_size ?? 4}><img src={slide.image} alt={slide.image_alt ?? ''} /><span class="lines" aria-hidden="true"></span></div>
     </div>
   {/if}
+{:else if slide.type === 'sudoku'}
+  {@const n = slide.sudoku_size ?? 9}
+  <div class="grid2">
+    <label class="field"><span>{t('sudoku.size')}</span>
+      <select value={n} onchange={(e) => { slide.sudoku_size = Number(val(e)); if (ownSudoku) { givensText = ''; slide.sudoku_givens = ''; } sudokuChanged(); }}>
+        {#each SUDOKU_SIZES as k (k)}<option value={k}>{t('sudoku.sizeOption', { size: k })}</option>{/each}
+      </select>
+    </label>
+    <label class="field"><span>{t('sudoku.solveShare')}</span>
+      <input type="number" min="0" max="100" value={slide.solve_share ?? 0} oninput={share} aria-describedby="sshare-{slide.id}" />
+      <small class="hint" id="sshare-{slide.id}">{t('sudoku.solveShareHint')}</small>
+    </label>
+  </div>
+  <div class="field"><span class="label" id="smode-{slide.id}">{t('sudoku.source')}</span>
+    <div class="seg-wrap" role="group" aria-labelledby="smode-{slide.id}">
+      <button class="btn sm" type="button" class:on={!ownSudoku} aria-pressed={!ownSudoku} onclick={() => setOwn(false)}>{t('sudoku.generated')}</button>
+      <button class="btn sm" type="button" class:on={ownSudoku} aria-pressed={ownSudoku} onclick={() => setOwn(true)}>{t('sudoku.own')}</button>
+    </div>
+  </div>
+  {#if !ownSudoku}
+    <div class="field"><span class="label" id="slevel-{slide.id}">{t('sudoku.difficulty')}</span>
+      <div class="seg-wrap" role="group" aria-labelledby="slevel-{slide.id}">
+        {#each SUDOKU_LEVELS as lv (lv)}
+          <button class="btn sm" type="button" class:on={(slide.difficulty || 'medium') === lv} aria-pressed={(slide.difficulty || 'medium') === lv} onclick={() => { slide.difficulty = lv; sudokuChanged(); }}>{t('sudoku.level.' + lv)}</button>
+        {/each}
+        <button class="btn sm" type="button" onclick={() => { slide.sudoku_seed = newSudokuSeed(); sudokuChanged(); }}><Icon name="dice" size={16} />{t('sudoku.newPuzzle')}</button>
+      </div>
+      <small class="hint">{t('sudoku.levelHint.' + (slide.difficulty || 'medium'))}</small>
+    </div>
+  {:else}
+    <label class="field"><span>{t('sudoku.givens')}</span>
+      <textarea class="mono" rows={n + 1} value={givensText} spellcheck="false" autocomplete="off" aria-describedby="sgiv-{slide.id}" aria-invalid={!!sudokuCheck?.problem}
+        oninput={(e) => { givensText = val(e); slide.sudoku_givens = givensText; sudokuChanged(); }}></textarea>
+      <small class="hint" id="sgiv-{slide.id}" aria-live="polite" class:bad={!!sudokuCheck?.problem}>
+        {#if sudokuCheck?.problem}{t(sudokuCheck.problem.key, sudokuCheck.problem.params)}{:else if sudokuCheck}{t('sudoku.valid', { count: sudokuCheck.cells.filter((v) => v).length })}{:else}{t('sudoku.givensHint', { size: n })}{/if}
+      </small>
+    </label>
+  {/if}
+  <div class="preview">
+    <span class="label">{t('crossword.preview')}</span>
+    {#if sudokuFits(slide.sudoku, n)}
+      <div class="board"><SudokuBoard grid={slide.sudoku} label={t('sudoku.previewLabel', { size: n })} emptyText={t('sudoku.emptyCell')} /></div>
+      <p class="hint">{t('sudoku.stats', { count: slide.sudoku.givens })} {#if slide.sudoku.technique}{t('sudoku.technique.' + slide.sudoku.technique)}{/if}</p>
+    {:else}
+      <p class="hint">{t('sudoku.previewPending')}</p>
+    {/if}
+  </div>
 {:else if slide.type === 'bingo'}
   <div class="field"><span class="label" id="mode-{slide.id}">{t('bingo.mode')}</span>
     <div class="seg-wrap" role="group" aria-labelledby="mode-{slide.id}">
@@ -208,7 +287,7 @@
     <small class="hint" id="terms-{slide.id}" class:bad={!slide.pool_from && termCount < need}>{t('bingo.termsCount', { count: termCount, need })}</small>
   </label>
 {/if}
-{#if slide.type === 'crossword' || slide.type === 'word_search' || slide.type === 'jigsaw' || slide.type === 'bingo'}
+{#if slide.type === 'crossword' || slide.type === 'word_search' || slide.type === 'jigsaw' || slide.type === 'sudoku' || slide.type === 'bingo'}
   <label class="field small"><span>{t('puzzle.points')}</span>
     <input type="number" min="0" max={MAX_PUZZLE_POINTS} step="10" value={slide.points ?? 0} oninput={setPoints} aria-describedby="pts-{slide.id}" />
     <small class="hint" id="pts-{slide.id}">{t(slide.type === 'bingo' ? 'puzzle.pointsHintBingo' : 'puzzle.pointsHint')}</small>
@@ -229,6 +308,7 @@
   .preview { margin: 0.5rem 0 1rem; }
   .preview .label { font-weight: 600; display: block; margin-bottom: 0.3rem; }
   .board { max-width: 22rem; }
+  .mono { font-family: ui-monospace, monospace; letter-spacing: 0.3em; }
   .cut { position: relative; max-width: 22rem; }
   .cut img { display: block; width: 100%; border-radius: var(--radius-sm); }
   .lines {

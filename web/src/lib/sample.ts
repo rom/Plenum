@@ -274,6 +274,19 @@ function sampleBase(s: Slide): Results {
       const word_grid = g ? { ...g, words: (g.words ?? []).filter((w) => parts.find((p) => p.id === w.id)?.shown) } : undefined;
       return { ...base, puzzle: { players: 24, need: 1, completed: 4, parts, word_grid, finishers: sampleFinishers } };
     }
+    case 'sudoku': {
+      const g = s.sudoku;
+      if (!g) return { ...base, puzzle: { players: 24, need: 1, completed: 0, parts: [] } };
+      const cells = [...g.puzzle];
+      const parts: { id: string; label: string; count: number; shown: boolean }[] = [];
+      cells.forEach((d, i) => {
+        if (d !== '0') return;
+        const shown = (i * 7) % 3 === 0 && !!g.solution;
+        if (shown) cells[i] = g.solution![i];
+        parts.push({ id: String(i), label: `${Math.floor(i / g.size) + 1},${(i % g.size) + 1}`, count: n(i, 24), shown });
+      });
+      return { ...base, puzzle: { players: 24, need: 1, completed: 3, parts, sudoku: { ...g, puzzle: cells.join(''), solution: undefined }, finishers: sampleFinishers } };
+    }
     case 'jigsaw': {
       const k = s.jigsaw_size ?? 4;
       const parts = Array.from({ length: k * k }, (_, i) => ({ id: String(i), label: String(i), count: n(i, 24), shown: (i * 7) % 5 !== 0 }));

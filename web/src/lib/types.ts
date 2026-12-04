@@ -26,6 +26,7 @@ export type SlideType =
   | 'bingo'
   | 'word_search'
   | 'jigsaw'
+  | 'sudoku'
   | 'quiz'
   | 'leaderboard'
   | 'qa'
@@ -234,6 +235,23 @@ export interface Slide {
   rotation?: boolean;
   /** Live (participant frames): the most points a puzzle gives (faster finishers get more). */
   puzzle_points?: number;
+  /** Sudoku: 4, 6 or 9 per side; a generated puzzle's difficulty and seed, or the presenter's own puzzle; the server's grid (no solution on phones before the reveal). */
+  sudoku_size?: number;
+  difficulty?: 'easy' | 'medium' | 'hard' | '';
+  sudoku_seed?: number;
+  sudoku_givens?: string;
+  sudoku?: SudokuGrid;
+}
+
+/** A sudoku the server generated or checked (internal/model/sudoku.go): one digit per cell, "0" for empty. */
+export interface SudokuGrid {
+  size: number;
+  box_rows: number;
+  box_cols: number;
+  puzzle: string;
+  solution?: string;
+  givens: number;
+  technique?: string;
 }
 
 export type BingoMode = 'classic' | 'buzzword';
@@ -306,6 +324,8 @@ export interface PuzzleResult {
   word_grid?: WordGrid;
   /** Jigsaw: pieces per side (parts are the slots, row by row). */
   size?: number;
+  /** Sudoku: the puzzle with the shown cells filled in (parts are the empty cells). */
+  sudoku?: SudokuGrid;
 }
 
 /** Target that ends a self-paced survey (internal/model/branching.go). */
@@ -990,6 +1010,8 @@ export interface Answer {
   /** Jigsaw: the piece in each slot (row by row) and its quarter turns clockwise. */
   pieces?: number[];
   turns?: number[];
+  /** Sudoku: a digit per cell, row by row (0 for empty). */
+  cells?: number[];
 }
 
 export interface BestWorstPick {

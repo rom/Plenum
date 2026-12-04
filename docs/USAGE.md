@@ -578,6 +578,7 @@ Accessibility: every design is a progress bar for screen readers with its value 
 | **Categorise** | Puts each item into one of the groups (a radio group per item: works with arrow keys, screen readers and touch) | A table: for each item, the share of people who put it in each group | 2–6 groups (`categories`), 2–20 items (`options`) |
 | **Crossword** | Types an answer per numbered clue (a small grid shows their letters when it fits); solved clues get a tick | A grid that fills in as words are solved, solved counts per clue and the fastest solvers | 2–30 clues with answers of 2–20 letters, typo tolerance, share of players needed to show a word (see [Puzzles](#puzzles)) |
 | **Word search** | Drags (or taps, or uses the arrow keys) from the first to the last letter of a word; found words are struck through | The grid with each word marked once found (by the first player or a share), counts per word and the players who found them all | 1–20 words, grid 6–16 letters, backwards words, words typed in or taken from an earlier word cloud or open text slide (see [Puzzles](#puzzles)) |
+| **Sudoku** | Fills in digits with a number pad or the keyboard, with pencil marks, conflict highlighting and undo | The givens and the digits most players have right (by share), finishers and the fastest solvers, and the solution on reveal | 4 × 4, 6 × 6 or 9 × 9; generated (easy, medium, hard; re-rolled with *New puzzle*) or typed in and checked; optional points (see [Sudoku](#sudoku)) |
 | **Jigsaw** | Swaps pieces of the picture by tapping, dragging or with the keyboard (and turns them, with rotation) until it is whole | The picture appearing piece by piece (by the first player or a share), finishers and the fastest solvers, and the whole picture on reveal | Picture with alt text, 3 × 3 to 6 × 6 pieces, optional rotation, optional points (see [Jigsaw](#jigsaw)) |
 | **Bingo** | Taps squares on their own shuffled card and presses *Bingo!* | All terms with how many marked each (heat), the called terms and the winners in order | Classic (the presenter calls terms) or buzzword, 3 × 3 to 5 × 5, free centre, line or full card, terms typed in or taken from an earlier word cloud or open text slide (see [Puzzles](#puzzles)) |
 | **Quiz** | Answers against a timer: picks an option, says true or false, types the answer, puts items in order, guesses a number, matches pairs, sorts items into groups, places a pin on an image or writes a graded answer (see [Quiz](#quiz)) | Countdown, then the correct answer, the distribution and the explanation | 5–300 s (graded: up to 900 s), points, `quiz_kind`, `explanation` |
@@ -728,6 +729,27 @@ Upload a **picture** and describe it in the **alt text** (required: screen reade
 On the phone, **tap** a piece and then the slot to swap it with, or **drag** it there. With a keyboard, the arrow keys move between slots, Enter or Space picks a piece and then swaps it with the one in focus, R turns it and Escape lets it go; **Undo** takes back the last move. Screen readers announce every slot as *Row 2, column 3: correct* or *incorrect* (with the piece number and its turn when shown), and each move is announced the same way. **Show piece numbers and pieces in place** numbers every piece (piece 1 belongs top left, then row by row) and outlines the pieces in place, for anyone who finds the picture hard to tell apart. The phone sends the arrangement after each move; the server decides which pieces are in place and when the picture is complete. A completion counts only after at least 0.2 seconds per piece from the participant's first arrangement, so an instant "solve" does not count.
 
 The big screen starts with an empty frame. A piece appears once one player has it in place, or the share set under **Show a piece on the big screen when placed by (%)**; empty slots show how many players have their piece in place. Next to it are how many finished and the fastest solvers, with confetti for each new one (unless reduced motion is on). **Reveal solution** shows the whole picture on the big screen and the phones and stops moves. With **Points** set, faster solvers score more (see [Points](#puzzles) above). Exports and reports list the picture's alt text, the players and finishers, how many players had each piece in place and the fastest times; the picture itself is not embedded in the files.
+
+#### Sudoku
+
+*Useful for:* a calm logic task in a break, warming up in a maths class.
+
+Choose the **size**: 4 × 4 (boxes of 2 × 2), 6 × 6 (boxes of 2 × 3) or 9 × 9 (boxes of 3 × 3). Everyone gets the same puzzle. It is either **generated** or **your own**:
+
+* **Generated:** pick **Easy**, **Medium** or **Hard**; **New puzzle** draws another one. The server builds the puzzle from a stored random seed when the slide is saved, so the same slide always shows the same puzzle, and every generated puzzle has exactly one solution. The levels are defined by the number of givens and by the techniques a solver needs, measured with a logic solver that always uses the simplest step that works:
+
+  | Level | Techniques needed | Givens (9 × 9 / 6 × 6 / 4 × 4) |
+  |---|---|---|
+  | Easy | singles only: a cell with one possible digit, or a digit with one possible cell in a row, column or box | about 38 / 20 / 10 |
+  | Medium | hidden singles (finding the one place for a digit in a row, column or box) | about 30 / 14 / 7 |
+  | Hard | pairs and pointing: two cells of a unit that share the same two candidates, and a digit locked to one row or column of a box (pencil marks help) | 22–30 / about 10 / 4–6 |
+
+  A 9 × 9 medium puzzle always needs hidden singles and a 9 × 9 hard one always needs pairs or pointing. Small grids rarely need more than singles, so on 4 × 4 and 6 × 6 the levels differ mainly in givens; the editor shows each puzzle's givens and the hardest technique it needs.
+* **Your own:** type the puzzle, one row per line: a digit for a given and a dot (or 0) for an empty cell; spaces and `|` are ignored, so a printed layout can be pasted. The editor checks it as you type and says what is wrong: a wrong number of cells, a digit twice in a row, column or box, no solution, or more than one solution (then add givens).
+
+On the phone, tap a cell and then a digit on the **number pad** (the pad's buttons are at least 44 pixels). **Pencil marks** switches the pad to small candidate digits; placing a digit removes the same pencil marks around it. **Highlight conflicts** (on by default) marks digits that appear twice in a row, column or box, from the rules only: the phone never knows the solution. **Undo** takes back the last change. With a keyboard, the grid is one tab stop: arrow keys move, Home and End jump along the row, 1–9 fill in, Backspace or Delete clears, P switches pencil marks and Ctrl+Z undoes; screen readers announce each cell as *Row 2, column 3: 5* (or *given*, *empty*, its pencil marks and *conflict*). The 9 × 9 grid fits a 320-pixel phone; with large text or zoom the grid scrolls sideways. The phone sends its grid a moment after each change, and the server checks it against the solution, which it never sends before the reveal. The phone only learns when the grid is complete; it is never told which digits are right.
+
+The big screen shows the givens. A cell's digit appears once one player has it right, or the share set under **Show a digit on the big screen when right for (%)**. Below are how many finished and the fastest solvers, with confetti for each new one (unless reduced motion is on). **Reveal solution** fills in the whole grid on the big screen and the phones and stops changes. With **Points** set, faster solvers score more.
 
 #### Bingo
 
@@ -1319,8 +1341,9 @@ The first non-empty row is a header that names the columns. Column names are cas
 | `confidence` | | `yes` asks for confidence on quiz and choice questions |
 | `card_size`, `free_center`, `bingo_mode`, `bingo_win` | | Bingo: card size (`3`–`5`, also `4x4`), `yes` for a free centre, `classic` or `buzzword`, `line` or `full` |
 | `grid_size`, `backwards` | | Word search: letters per side (`6`–`16`, also `10x10`) and `yes` for backwards words |
+| `sudoku_size`, `sudoku_givens` | | Sudoku: `4`, `6` or `9` (also `9x9`), and your own puzzle (81 characters for 9 × 9, digits and `.`/`0`; spaces and `|` ignored); without it the puzzle is generated at the level in `difficulty` (`easy`/`medium`/`hard`, or 1–5) |
 | `jigsaw_size`, `rotation` | | Jigsaw: pieces per side (`3`–`6`, also `4x4`) and `yes` for pieces that start turned; the picture is the `image` column, with `image_alt` |
-| `solve_share` | | Crossword, word search and jigsaw: percentage of players that must solve a word before it shows on the big screen (`0`–`100`, `%` allowed) |
+| `solve_share` | | Crossword, word search, jigsaw and sudoku: percentage of players that must solve a word before it shows on the big screen (`0`–`100`, `%` allowed) |
 | `topic` | `subject` | Catalogue import: the topic |
 | `objective` | `learning_objective`, `goal` | Catalogue import: the learning objective |
 
@@ -1346,6 +1369,7 @@ The first non-empty row is a header that names the columns. Column names are cas
 * `pairwise` (`this_or_that`, `pairwise_comparison`): items in `options`, `rounds`.
 * `crossword` (`korsord`, `kryssord`, `krydsord`, `ristikko`): `options` are clues written `Clue = Answer` (or `->`, `→`); `fuzzy`, `solve_share`.
 * `word_search` (`wordsearch`, `ordjakt`, `ordsök`, `ordleting`, `ordjagt`, `sanahaku`): words in `options`; `grid_size`, `backwards`, `solve_share`.
+* `sudoku`: `sudoku_size`, `difficulty` or `sudoku_givens`, `solve_share`.
 * `jigsaw` (`jigsaw_puzzle`, `pussel`, `puslespill`, `puslespil`, `palapeli`): `image`, `image_alt`, `jigsaw_size`, `rotation`, `solve_share`. Every puzzle type also takes `points`.
 * `bingo` (`buzzword_bingo`, `bullshit_bingo`): terms in `options`; `card_size` (`4` or `4x4`), `free_center`, `bingo_mode` (`classic` or `buzzword`; a type spelled with *buzzword* means buzzword), `bingo_win` (`line` or `full`).
 
@@ -1468,7 +1492,7 @@ New presentations can start from these built-in templates (from `examples/presen
 | `organic-sustainability-workshop` | Sustainability workshop: habits, ideas, commitments |
 | `quarterly-review-charts` | Business review with data charts: columns, donut, line, funnel, KPI gauge, waterfall, radar, stacked bars, table |
 | `planning-workshop` | Check-in form, number guess with reveal, 100 points, effort/impact matrix, pin where you sit |
-| `puzzle-break` | A crossword that fills in on the big screen, a word search, a jigsaw race for points, a classic bingo, and a buzzword bingo with terms from the audience's own word cloud |
+| `puzzle-break` | A crossword that fills in on the big screen, a word search, a jigsaw race for points, a sudoku, a classic bingo, and a buzzword bingo with terms from the audience's own word cloud |
 | `decision-workshop` | Every exercise type: SWOT board, prediction → reveal → reflection, before/after confidence, best–worst, pairwise and two-axis positioning, and a quiz with a confidence rating |
 | `new-starter-onboarding` | New starter onboarding: introductions, learning preferences, what is unclear, Q&A |
 | `conference-keynote-qa` | Conference keynote: warm-up, before/after readiness, moderated Q&A, rating |

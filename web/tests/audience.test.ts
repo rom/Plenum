@@ -166,13 +166,14 @@ describe('rendered audience views follow the audience language', () => {
   const settings = (language: string): Settings => ({ theme: 'light', font: 'inter', frame: 'none', layout: 'classic', pace: 'presenter', language, show_join_bar: true }) as unknown as Settings;
   const interactive: SlideType[] = [
     'multiple_choice', 'image_choice', 'yes_no', 'word_cloud', 'open_text', 'fill_blanks', 'scale', 'nps', 'ranking', 'points', 'number', 'slider', 'matrix',
-    'categorize', 'pin', 'form', 'quadrant_notes', 'prediction', 'before_after', 'best_worst', 'pairwise', 'crossword', 'bingo', 'word_search', 'jigsaw', 'quiz',
+    'categorize', 'pin', 'form', 'quadrant_notes', 'prediction', 'before_after', 'best_worst', 'pairwise', 'crossword', 'bingo', 'word_search', 'jigsaw', 'sudoku', 'quiz',
   ];
   const slideIn = (l: Lang, type: SlideType): Slide => {
     const s = newSlide(type, (k) => tIn(l, k));
     if (type === 'multiple_choice') s.confidence = true;
     if (type === 'quiz') s.explanation = 'Selitys';
     if (type === 'crossword') s.crossword = crosswordOf(s);
+    if (type === 'sudoku') s.sudoku = { size: 4, box_rows: 2, box_cols: 2, puzzle: '1234341221430000', solution: '1234341221434321', givens: 12 };
     if (type === 'jigsaw') Object.assign(s, { image: '/media/aaaaaaaaaaaaaaaa', image_alt: 'Vene' });
     if (type === 'word_search') s.word_grid = { size: 6, rows: ['KAHVIX', 'XXXXXX', 'XXXXXX', 'XXXXXX', 'XXXXXX', 'XXXXXX'], words: [{ id: s.options![0].id, row: 0, col: 0, row2: 0, col2: 4 }] };
     return s;
