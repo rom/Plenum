@@ -1394,6 +1394,8 @@
  "part.useSliders": "Use sliders instead",
  "part.vote": "Vote",
  "part.waitingNext": "Waiting for the next question",
+ "part.loadingNext": "Loading the next question…",
+ "part.nextOffline": "The next question loads when you are back online.",
  "part.waitingStart": "Waiting for the presenter to start",
  "part.wordPlaceholder": "One word or short phrase",
  "part.wordsLeft.one": "{count} word left",

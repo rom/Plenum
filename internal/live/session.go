@@ -102,6 +102,10 @@ type participant struct {
 	// countdowns are the participant's own countdowns on self-paced
 	// slides, by slide id (timer.go); a cache of countdown_starts.
 	countdowns map[string]*countdownStart
+	// ahead holds the self-paced questions handed out to the participant
+	// (their read-ahead window, see ahead.go), by slide id. Kept in memory
+	// only; rebuilt from their answers after a restart.
+	ahead map[string]bool
 }
 
 type question struct {

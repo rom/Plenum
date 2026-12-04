@@ -346,6 +346,28 @@ Response (`CountdownView`):
 * `lock` is true when answers close at zero; the server then refuses answers that arrive after `deadline` plus 3 s (`409 time_up`). Without an earlier call, the participant's first answer starts the countdown.
 * Errors: `not_current` (not a self-paced slide with an automatic countdown, hidden, or unknown), `not_on_path`, `closed`, `rejoin`, `rate_limited` (shares the answer limit), `bad_request`.
 
+### `POST /api/v1/live/{code}/ahead`
+
+Audience pace only: the participant's read-ahead window. The [participant frame](#participantframe-type-state) is the same for everyone, so in audience pace it carries no questions, only their revision (`deck`); each phone asks for its own questions here.
+
+```json
+{ "at": "<slide id the phone is on, or empty>" }
+```
+
+Response (`AheadView`):
+
+```json
+{ "deck": "1x8k2v0q3s", "order": ["q1", "q2", "q3", "q4"], "path": ["q1", "q2", "q3", "q4"], "branching": false,
+  "slides": [ { "...PublicSlide": "" } ] }
+```
+
+* `slides` are the questions handed out to this participant: the ones they have reached (so they can go back), the one they are on (`at`), and every question at most **2 steps** further along each branch their [skip logic](#skip-logic-branching) can take from there (all rule targets and the "otherwise" target). Moving on is instant and works briefly offline; past the window the phone asks again. Answers are never included before they are revealed (the same projection as `slide` in presenter pace); each slide carries its `branching`, `round`, `phase` and countdown options.
+* `at` must be a question the participant was already given or has answered. Any other id (one the phone was not given, after a server restart when the grants kept in memory are gone, or unknown) moves the window on by one read-ahead from the last question before it on the participant's path that they were given, the same as tapping *Next*. Grants never shrink during a session; after a restart they are rebuilt from the first question and the participant's answers.
+* `order` lists the ids (only) of every visible self-paced question in this participant's order: deck order, or with `shuffle_questions` (and no skip logic) an order of their own, stable for the session. Phones walk their skip logic over it and stop where they have no content yet.
+* `path` is the server's view of the participant's path from their stored answers (ids); phones use it to estimate the total. `branching` is true when any slide has skip logic (the total is then an estimate).
+* Ask again when the frame's `deck` changes (an edit, `reset`, a phase change or a reveal), spread over a couple of seconds.
+* Errors: `not_current` (presenter pace), `closed`, `rejoin`, `rate_limited` (shares the answer limit), `bad_request` (unknown fields).
+
 ### `POST /api/v1/live/{code}/nickname`
 
 ```json
@@ -442,7 +464,7 @@ For networks whose proxies buffer or cut SSE, every stream also exists as a WebS
   "title": "Nordic quiz", "code": "623934", "settings": { "...PublicSettings": "" },
   "active": true, "slide_index": 1, "slide_count": 5,
   "slide": { "...PublicSlide": "" },
-  "slides": [ { "...PublicSlide": "" } ],
+  "deck": "1x8k2v0q3s",
   "locked": false, "results_visible": false,
   "results": { "...Results": "" },
   "quiz": { "started_at": 1796227110000, "deadline": 1796227130000, "revealed": false },
@@ -454,16 +476,15 @@ For networks whose proxies buffer or cut SSE, every stream also exists as a WebS
 
 * When `active` is false, only the header fields are sent. Clients show "Waiting for the presenter".
 * `slide` is sent in presenter pace. Content slides include their `data_chart` (see [Content slide charts](#content-slide-charts-data_chart)).
-* `slides` is sent in audience pace: all interactive slides except quizzes, so participants can answer in their own time. Each slide includes its `branching`, so phones can follow the same path offline; the server still checks every answer.
+* `deck` is sent in audience pace instead of any question: the revision of the self-paced questions (all interactive slides except quizzes and [hidden slides](#hidden-slides)). Each phone fetches its own questions, the current one plus a short read-ahead, with [`POST /api/v1/live/{code}/ahead`](#post-apiv1livecodeahead) and asks again when `deck` changes. Slides there include their `branching`, so phones can follow the same path offline; the server still checks every answer.
 * `teams_locked` is true with team play on once the quiz has started; phones then stop offering a team choice.
-* `slides` is sent in audience pace: all interactive slides except quizzes and [hidden slides](#hidden-slides), so participants can answer in their own time.
 * `timer` is the [countdown](#countdowns) of the current slide (presenter pace only), unless it is shown on the big screen only (`timer_show: screen`). In audience pace each phone runs its own countdown (see [`/countdown`](#post-apiv1livecodecountdown)); slides carry `timer`, `timer_start`, `timer_end` and `timer_show`.
 * `results` is included when `results_visible && (settings.results_on_phones || quiz or number revealed)`, and always for leaderboard slides.
 * `questions` is included when Q&A is enabled: only `visible` and `answered` questions, at most 100, sorted unanswered first, then by votes, then by age. Questions merged into another are left out. Each question carries its public `replies` (`{id, body, created_at}`), and its `followup` status only when `qa_publish_followup` is on and the session is not live. Labels, assignees, private notes and merged originals are never sent to participants or the big screen.
 * When `active` is false but Q&A is offered outside the session (within the opening hours, or a published follow-up list), `questions` is sent too.
 * Use `server_time` together with `quiz.deadline` (or `timer.deadline`) to show a countdown that does not depend on the phone's clock.
 * `rehearsal` (`"rehearsal"` or `"demo"`) is set in a [rehearsal or demo run](#rehearsal-and-demo-runs).
-* `progress` (`{current, total, counted}`) is sent in presenter pace while the session runs and the [progress meter](#settings) (`settings.progress.enabled`) is on. `total` counts the visible (not hidden) slides that the meter counts: questions only (every interactive type, quizzes included) or all slides (`settings.progress.count`). `current` is the 1-based number of the current slide among them; when the current slide is not counted (a content slide between questions, or a hidden slide reached with `goto`), it is the number of counted slides before it and `counted` is false. Only these numbers are sent, nothing about hidden slides. Self-paced phones compute their progress from `slides` and their own answers, so `progress` is not sent in audience pace. Rehearsal runs, team quizzes, drawn catalogue questions and follow-ups inserted during the session are counted like any other slide.
+* `progress` (`{current, total, counted}`) is sent in presenter pace while the session runs and the [progress meter](#settings) (`settings.progress.enabled`) is on. `total` counts the visible (not hidden) slides that the meter counts: questions only (every interactive type, quizzes included) or all slides (`settings.progress.count`). `current` is the 1-based number of the current slide among them; when the current slide is not counted (a content slide between questions, or a hidden slide reached with `goto`), it is the number of counted slides before it and `counted` is false. Only these numbers are sent, nothing about hidden slides. Self-paced phones compute their progress from their [read-ahead window](#post-apiv1livecodeahead) and their own answers, so `progress` is not sent in audience pace. Rehearsal runs, team quizzes, drawn catalogue questions and follow-ups inserted during the session are counted like any other slide.
 * `sound_muted` is true while the presenter has muted phones (`phones_mute`). `settings.sound` and `slide.sound` carry only the [sounds](#sound) that play on phones.
 
 ### `PresenterFrame` (`type: "presenter"`)
@@ -1687,7 +1708,7 @@ Also `revision` (bumped by every save) and `collab` (per-part change stamps); se
 | `join_qr_only` | bool | [QR-only joining](#qr-only-join-settingsjoin_qr_only): the screen shows a QR join link instead of the code, and the code alone admits nobody |
 | `join_qr_rotate` | bool | QR-only: a new QR join link for every new session (`POST /presentations/{id}/sessions`) |
 | `draw` | `Draw` | optional random questions from the [catalogue](#content-catalogue) for every session: `{enabled, source?, tags?, difficulty?, quiz_only?, count}`. `source` is a quiz set item id (draw from its questions); without it, question items matching all `tags` (≤ 5) and `difficulty` (0 = any). `count` 1–50, default 5. Drawn slides get the ids `dr_<item>_<index>` |
-| `shuffle_questions` | bool | self-paced: each participant sees the questions in their own order (content slides stay in place). The web app ignores it when any slide has skip logic |
+| `shuffle_questions` | bool | self-paced: each participant sees the questions in their own order, decided by the server (`order` in [`/ahead`](#post-apiv1livecodeahead)). Ignored when any slide has skip logic |
 | `progress` | `ProgressSettings` | optional progress meter on participant screens (below) |
 
 `PublicSettings` (sent to participants) is the subset `theme, font, background, frame, layout, logo, primary_color, accent_color, pace, results_on_phones, qa_enabled, qa_opens_at, qa_closes_at, qa_publish_followup, language, nicknames, reactions`, plus `teams` when team play is enabled `progress` when the progress meter is on, and `sound` with only what plays on phones.
@@ -1846,7 +1867,7 @@ Used only when `settings.pace` is `audience`; ignored otherwise.
 ```
 
 * `rules` (at most 20) are checked in order and the first match decides; `otherwise` applies when none matches or the slide was not answered. Empty `otherwise` means the next self-paced slide.
-* `goto` / `otherwise` is a slide id or `"@end"` (end of survey). Targets must exist, be self-paced and come **after** the slide: only forward jumps are allowed, so paths cannot loop and always end. Invalid targets are rejected with `invalid` and the field path (for example `slides[0].branching.rules[1].goto`).
+* `goto` / `otherwise` is a slide id or `"@end"` (end of survey). Targets must exist, be self-paced and come **after** the slide: only forward jumps are allowed, so paths cannot loop and always end. Invalid targets are rejected with `invalid` and the field path (for example `slides[0].branching.rules[1].goto`). While a session runs, a target that became invalid (a deleted or [hidden](#hidden-slides) slide) leads to the next visible self-paced slide.
 * Conditions per slide type (other self-paced types may only set `otherwise`):
 
 | Slide type | Condition fields | Matches when |

@@ -890,6 +890,8 @@ A typical workflow:
 
 Set **pace: audience** in the presentation settings. Participants can then answer all questions (except quizzes) in their own order and at their own time, which works well for course evaluations. Start the presentation, share the link, and stop it when the survey closes. See `examples/presentations/training-evaluation.yaml`.
 
+Each phone holds only the questions the participant has reached and the next two (along every path skip logic can take from there), not the whole survey: moving on is instant and works for a short while without network, and later questions are not visible in advance. Past those, a phone that is offline says *The next question loads when you are back online*; answers already given wait on the phone and are sent when the connection is back.
+
 ### Skip logic (branching)
 
 Self-paced surveys can send participants down different paths. In the editor, the **Skip logic** box under each question reads as a sentence: *If the answer is "Product" go to slide 5*, *Else if … go to …*, *Otherwise go to the next question*.
@@ -1464,7 +1466,7 @@ With fewer than 30 answers a *small sample* warning is shown. When fewer people 
 ### Random questions and shuffling
 
 * **Random questions:** in the editor's *Settings*, **Random questions** draws questions from the catalogue for every session: from one quiz set, or from question items with given tags and difficulty (optionally only quiz questions). When a session starts, the server draws the number of questions you chose, puts them into the presentation where the previous draw was (or at the start), and records the draw with the session, so the questions stay the same for that session and results and exports refer to the questions that were asked. The same catalogue question always gets the same slide id, so results of different sessions line up. Questions from an earlier draw that were not drawn again are hidden, not deleted. The draw uses only what the person starting the session may use (only approved items when the organisation requires it). If nothing matches, the session starts anyway and the failed draw is logged.
-* **Shuffled question order:** in a self-paced presentation, **Shuffle the question order for each participant** gives every participant their own order of the questions; content slides stay where they are. The order is derived from the participant's id, so it survives a reload. It is not available together with skip logic, which depends on the order.
+* **Shuffled question order:** in a self-paced presentation, **Shuffle the question order for each participant** gives every participant their own order of the questions; content slides stay where they are. The server derives the order from the participant and the session, so it survives a reload. It is not available together with skip logic, which depends on the order.
 * **Shuffled options** (per question, see [Quiz](#quiz)) give each participant their own option order; answers are always stored with the original option ids.
 
 ### Import and export

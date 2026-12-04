@@ -141,10 +141,11 @@ func TestProgress_LogicSelfPacedHasNoServerPosition(t *testing.T) {
 	if pf.Progress != nil || pf.Settings.Progress == nil {
 		t.Fatalf("self-paced: %+v", pf.Progress)
 	}
-	if len(pf.Slides) != 4 {
-		t.Fatalf("self-paced slides: %d", len(pf.Slides))
+	all := aheadAll(t, s, join(t, s, 1)[0])
+	if len(all) != 4 {
+		t.Fatalf("self-paced slides: %d", len(all))
 	}
-	for _, sl := range pf.Slides {
+	for _, sl := range all {
 		if sl.ID == "wc" {
 			t.Fatal("hidden slide sent")
 		}

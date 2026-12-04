@@ -36,6 +36,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/v1/live/{code}/me", s.withParticipant(s.handleMine))
 	mux.HandleFunc("POST /api/v1/live/{code}/respond", s.withParticipant(s.handleRespond))
 	mux.HandleFunc("POST /api/v1/live/{code}/countdown", s.withParticipant(s.handleCountdown))
+	mux.HandleFunc("POST /api/v1/live/{code}/ahead", s.withParticipant(s.handleAhead))
 	mux.HandleFunc("POST /api/v1/live/{code}/nickname", s.withParticipant(s.handleNickname))
 	mux.HandleFunc("POST /api/v1/live/{code}/questions", s.withParticipant(s.handleAsk))
 	mux.HandleFunc("POST /api/v1/live/{code}/questions/{qid}/vote", s.withParticipant(s.handleUpvote))

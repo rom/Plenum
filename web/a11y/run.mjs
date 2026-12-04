@@ -1379,6 +1379,23 @@ async function main() {
       await progPhone.waitForSelector('.pmeter.bottom [role=progressbar]');
       await check(progPhone, 'participant: progress meter (self-paced, skip logic)', { settle: 400 });
       await api(op, srv.url, 'POST', `/api/v1/presentations/${survey.id}/live`, { action: 'stop' });
+      // Self-paced read-ahead: the phone holds only the next questions; past
+      // them while offline it says the next one loads once back online.
+      const longSurvey = await api(op, srv.url, 'POST', '/api/v1/presentations/import', {
+        title: 'Read-ahead survey',
+        settings: { pace: 'audience' },
+        slides: ['One', 'Two', 'Three', 'Four', 'Five'].map((n, i) => ({ id: 'r' + i, type: 'yes_no', title: `Question ${n}?` })),
+      });
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${longSurvey.id}/live`, { action: 'start' });
+      await progPhone.goto(srv.url + '/j/' + longSurvey.code);
+      await progPhone.waitForSelector('.audience .qhead');
+      await progCtx.setOffline(true);
+      for (let i = 0; i < 3; i++) await progPhone.locator('.audience .nav .btn.primary').click();
+      await progPhone.waitForSelector('.audience [data-ahead=edge]');
+      await check(progPhone, 'participant: self-paced, next question waits for the network', { settle: 300 });
+      await progCtx.setOffline(false);
+      await progPhone.waitForSelector('.audience .qhead', { timeout: 20000 });
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${longSurvey.id}/live`, { action: 'stop' });
       await progCtx.close();
 
       // Countdowns: the editor's options, a break on a content slide (big

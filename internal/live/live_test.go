@@ -754,10 +754,14 @@ func TestAudiencePace(t *testing.T) {
 		t.Fatal(err)
 	}
 	f := s.ParticipantSnapshot()
-	if f.Slide != nil || len(f.Slides) != 5 {
-		t.Fatalf("audience pace frame: slide=%v slides=%d", f.Slide, len(f.Slides))
+	if f.Slide != nil || f.Deck == "" {
+		t.Fatalf("audience pace frame: slide=%v deck=%q", f.Slide, f.Deck)
 	}
-	for _, sl := range f.Slides {
+	all := aheadAll(t, s, pid)
+	if len(all) != 5 {
+		t.Fatalf("audience pace slides=%d", len(all))
+	}
+	for _, sl := range all {
 		if sl.Type == model.Quiz || len(sl.Correct) > 0 {
 			t.Fatal("quiz leaked into audience pace")
 		}
