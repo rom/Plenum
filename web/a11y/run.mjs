@@ -302,10 +302,16 @@ async function soundChecks(browser, op, srv, ctxOpts) {
   // context and media elements that behave like a browser waiting for a
   // user gesture. Both are needed: a media play() that succeeds clears
   // "blocked", and whether the track loads before the check is a race.
+  // The gate is a trusted click or key press seen by the page, not
+  // navigator.userActivation: Playwright runs its own page scripts
+  // (selector polling included) as user gestures, which would let the
+  // audio start before the check whenever a poll comes first.
   const sctx = await browser.newContext(ctxOpts);
   await sctx.addCookies(await op.cookies());
   const scr = await sctx.newPage();
   await scr.addInitScript(() => {
+    let gesture = false;
+    for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, (e) => e.isTrusted && (gesture = true), true);
     const Real = window.AudioContext;
     window.AudioContext = class extends Real {
       #gated = true;
@@ -313,14 +319,14 @@ async function soundChecks(browser, op, srv, ctxOpts) {
         return this.#gated ? 'suspended' : super.state;
       }
       resume() {
-        if (!navigator.userActivation?.isActive) return new Promise(() => {});
+        if (!gesture) return new Promise(() => {});
         this.#gated = false;
         return super.resume();
       }
     };
     const play = HTMLMediaElement.prototype.play;
     HTMLMediaElement.prototype.play = function () {
-      if (!navigator.userActivation?.hasBeenActive) return Promise.reject(new DOMException('gesture needed', 'NotAllowedError'));
+      if (!gesture) return Promise.reject(new DOMException('gesture needed', 'NotAllowedError'));
       return play.call(this);
     };
   });
