@@ -1,39 +1,50 @@
 <script lang="ts">
-  // Floats emoji bubbles up the big screen when reaction counts arrive.
+  // Floats emoji bubbles up the big screen when reactions arrive. Each frame
+  // starts one burst (see lib/reactions.ts); the effect only depends on the
+  // counts, so removing finished bubbles never starts the burst again.
+  import { onDestroy, untrack } from 'svelte';
+  import { Bubbles, BUBBLE_TTL_MS, type Bubble } from '../lib/reactions';
+
   let { counts }: { counts: Record<string, number> | undefined } = $props();
-  const emoji: Record<string, string> = { like: '👍', love: '❤️', laugh: '😂', wow: '😮', clap: '👏' };
-  type B = { id: number; e: string; x: number; d: number; s: number };
-  let bubbles = $state<B[]>([]);
-  let seq = 0;
+  const pool = new Bubbles();
+  let bubbles = $state<Bubble[]>([]);
+  const timers = new Set<ReturnType<typeof setTimeout>>();
   const reduce = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   $effect(() => {
-    if (!counts || reduce) return;
-    const add: B[] = [];
-    for (const [k, n] of Object.entries(counts)) {
-      const e = emoji[k];
-      if (!e) continue;
-      for (let i = 0; i < Math.min(n, 12); i++) {
-        seq++;
-        add.push({ id: seq, e, x: 70 + ((seq * 13) % 26), d: 2.8 + (seq % 5) * 0.35, s: 1.6 + (seq % 3) * 0.5 });
-      }
-    }
-    if (!add.length) return;
-    bubbles = [...bubbles.slice(-60), ...add];
-    const ids = new Set(add.map((b) => b.id));
-    setTimeout(() => (bubbles = bubbles.filter((b) => !ids.has(b.id))), 5000);
+    const c = counts;
+    if (reduce) return;
+    untrack(() => {
+      const before = pool.list;
+      const next = pool.add(c);
+      if (next === before) return;
+      const ids = new Set(next.filter((b) => !before.includes(b)).map((b) => b.id));
+      bubbles = next;
+      const timer = setTimeout(() => {
+        timers.delete(timer);
+        bubbles = pool.removeAll(ids);
+      }, BUBBLE_TTL_MS);
+      timers.add(timer);
+    });
   });
+
+  onDestroy(() => timers.forEach(clearTimeout));
 </script>
 
 <div class="reactions" aria-hidden="true">
   {#each bubbles as b (b.id)}
-    <span style:left="{b.x}%" style:animation-duration="{b.d}s" style:font-size="{b.s}rem">{b.e}</span>
+    <span
+      style:left="{b.x}%"
+      style:animation-duration="{b.d}s"
+      style:animation-delay="{b.delay}s"
+      style:font-size="{b.s}rem"
+      onanimationend={() => (bubbles = pool.remove(b.id))}>{b.e}</span>
   {/each}
 </div>
 
 <style>
   .reactions { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 20; }
-  span { position: absolute; bottom: -3rem; animation: up ease-out forwards; filter: drop-shadow(0 4px 8px rgb(0 0 0 / 0.2)); }
+  span { position: absolute; bottom: -3rem; opacity: 0; animation: up ease-out both; filter: drop-shadow(0 4px 8px rgb(0 0 0 / 0.2)); }
   @keyframes up {
     0% { transform: translateY(0) scale(0.6); opacity: 0; }
     15% { opacity: 1; transform: translateY(-10vh) scale(1); }
