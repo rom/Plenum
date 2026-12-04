@@ -55,6 +55,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/v1/remote/stream", s.withRemoteStream(s.handleRemoteStream))
 	mux.HandleFunc("GET /api/v1/remote/ws", s.withRemoteStream(s.handleRemoteWS))
 	mux.HandleFunc("POST /api/v1/remote/control", s.withRemote(s.handleRemoteControl))
+	mux.HandleFunc("POST /api/v1/remote/projector", s.withRemote(s.handleRemoteProjector))
 	mux.HandleFunc("GET /api/v1/remote/slides", s.withRemote(s.handleRemoteSlides))
 	mux.HandleFunc("GET /api/v1/remote/followup", s.withRemote(s.handleRemoteFollowUpInfo))
 	mux.HandleFunc("POST /api/v1/remote/followup", s.withRemote(s.handleRemoteFollowUp))

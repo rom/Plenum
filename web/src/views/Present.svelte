@@ -4,7 +4,7 @@
   import { api } from '../lib/api';
   import { formatCode, joinURL } from '../lib/code';
   import { shortcutFor, shortcutHelp } from '../lib/keys';
-  import { clampScale, stepScale, SCALE_MAX, SCALE_MIN } from '../lib/projector';
+  import { clampScale, stepScale, SCALE_DEFAULT, SCALE_MAX, SCALE_MIN } from '../lib/projector';
   import { isInteractive, typeIcon } from '../lib/slides';
   import { visibleStep } from '../lib/timer';
   import type { PresPermissions, Presentation, Slide } from '../lib/types';
@@ -30,6 +30,7 @@
   import RehearsalBar from '../components/RehearsalBar.svelte';
   import { screenURL, type RehearsalSummary } from '../lib/rehearsal';
   import JoinCodeDialog from '../components/JoinCodeDialog.svelte';
+  import ZoomControls from '../components/ZoomControls.svelte';
 
   // With rid set this is the console of a rehearsal or demo run: the same
   // controls drive a private, unsaved copy with a simulated audience.
@@ -144,6 +145,9 @@
       case 'text_smaller':
         bump(-1);
         break;
+      case 'zoom_reset':
+        if (f && scale !== SCALE_DEFAULT) live.projector({ scale: SCALE_DEFAULT });
+        break;
       case 'help':
         help = !help;
         break;
@@ -155,7 +159,7 @@
     }
   }
 
-  // Big screen: projector mode and text size, switched live (persisted).
+  // Big screen: projector mode and zoom, switched live (persisted).
   const scale = $derived(clampScale(f?.settings.projector_scale));
   function bump(dir: 1 | -1) {
     if (f) live.projector({ scale: stepScale(f.settings.projector_scale, dir) });
@@ -390,12 +394,20 @@
             <Icon name="sun" size={16} />{t('projector.mode')}
           </button>
           <p class="hint">{t('projector.hint')}</p>
-          <div class="scale" role="group" aria-labelledby="scale-l">
-            <span id="scale-l">{t('projector.textSize')}</span>
-            <button class="btn sm icon" aria-label={t('projector.smaller')} disabled={scale <= SCALE_MIN} onclick={() => bump(-1)}><Icon name="minus" size={16} /></button>
-            <output aria-live="polite">{scale} %</output>
-            <button class="btn sm icon" aria-label={t('projector.bigger')} disabled={scale >= SCALE_MAX} onclick={() => bump(1)}><Icon name="plus" size={16} /></button>
-          </div>
+          <ZoomControls
+            id="scale"
+            zoom={scale}
+            min={SCALE_MIN}
+            max={SCALE_MAX}
+            label={t('projector.textSize')}
+            inLabel={t('projector.bigger')}
+            outLabel={t('projector.smaller')}
+            resetLabel={t('projector.reset')}
+            nowLabel={t('projector.zoomNow', { zoom: scale })}
+            canReset={scale !== SCALE_DEFAULT}
+            onstep={bump}
+            onreset={() => live.projector({ scale: SCALE_DEFAULT })}
+          />
         </section>
         <section class="card next">
           <h2>{t('present.upNext')}</h2>
@@ -560,10 +572,6 @@
   kbd { font-family: var(--font-mono); background: var(--surface-2); border: 1px solid var(--border); border-bottom-width: 3px; border-radius: 6px; padding: 0.1rem 0.45rem; font-size: 0.85rem; white-space: nowrap; }
   .bigscreen { display: grid; gap: 0.5rem; }
   .bigscreen .toggle { justify-self: start; }
-  .scale { display: flex; align-items: center; gap: 0.4rem; font-weight: 650; font-size: 0.9rem; }
-  .scale span { flex: 1; }
-  .scale output { min-width: 3.5em; text-align: center; font-variant-numeric: tabular-nums; font-weight: 800; }
-  .scale .btn { min-width: 44px; min-height: 44px; }
   .remote-box { display: grid; justify-items: center; gap: 0.6rem; text-align: center; }
   .remote-box p { margin: 0; }
   .qr { background: #fff; padding: 10px; border-radius: var(--radius-sm); width: min(240px, 70vw); height: auto; }

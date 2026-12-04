@@ -2,6 +2,8 @@
   import { estimateWidth, layoutCloud, type PlacedWord } from '../lib/wordcloud';
   import type { WordCount } from '../lib/types';
   import { t } from '../state/i18n.svelte';
+  import { getContext } from 'svelte';
+  import { ZOOM_CONTEXT } from '../lib/zoom';
 
   let {
     words,
@@ -23,6 +25,10 @@
     /** Caption of the accessible table (defaults to "Results table"). */
     label?: string;
   } = $props();
+
+  // The big screen's zoom (Screen and Embed views set it; 1 elsewhere).
+  const zoomOf = getContext<(() => number) | undefined>(ZOOM_CONTEXT);
+  const scale = $derived(zoomOf?.() ?? 1);
 
   let w = $state(0);
   let h = $state(0);
@@ -46,7 +52,7 @@
 
   const placed = $derived.by(() => {
     void fontsReady;
-    const size = `${Math.round(w / 40)}x${Math.round(h / 40)}:${layout}:${seed}`;
+    const size = `${Math.round(w / 40)}x${Math.round(h / 40)}:${layout}:${seed}:${scale}`;
     if (size !== lastSize) {
       prev = new Map();
       lastSize = size;
@@ -54,7 +60,7 @@
     const all = [...words, ...hidden.map((x) => ({ text: x, count: 0 }))];
     const l = layoutCloud(
       all.filter((x) => x.count > 0),
-      { width: w, height: h, previous: prev, maxFont, layout, seed, measure },
+      { width: w, height: h, previous: prev, maxFont, layout, seed, measure, scale },
     );
     prev = new Map(l.words.map((p) => [p.text, p]));
     return l.words;
