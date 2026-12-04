@@ -81,8 +81,10 @@
 <style>
   .blk { margin: 0 0 1rem; break-inside: avoid; }
   h4 { margin: 0 0 0.4rem; font-size: 0.95rem; }
-  .bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
-  .bars li { display: grid; grid-template-columns: minmax(8rem, 2fr) 3fr minmax(4.5rem, auto); gap: 0.6rem; align-items: center; }
+  /* One set of columns for all rows of a chart (subgrid): every track starts and ends at the same place, whatever the width of a row's label or value. */
+  /* ul.bars: the block around it also has the class "bars" (its kind). */
+  ul.bars { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(8rem, 2fr) 3fr minmax(6.5rem, auto); gap: 0.35rem 0.6rem; }
+  ul.bars > li { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; }
   .lbl { display: inline-flex; gap: 0.3rem; align-items: center; overflow-wrap: anywhere; }
   .hl .lbl { font-weight: 700; }
   .track { height: 1rem; background: var(--surface-3); border-radius: 999px; overflow: hidden; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
