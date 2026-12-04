@@ -24,4 +24,12 @@ func TestAggregate_Puzzles(t *testing.T) {
 	if len(q.Options) != 2 || q.Options[1].Label != "pool-1" || q.Options[1].Count != 2 || q.Sorted[0].Count != 1 || q.Sorted[0].Value != 50 {
 		t.Fatalf("bingo %+v %+v", q.Options, q.Sorted)
 	}
+	jg := model.Slide{ID: "jg", Type: model.Jigsaw, JigsawSize: 3}
+	q = aggregate(&jg, 3, []store.Response{
+		resp("p1", model.Answer{Solved: []string{"0", "4"}, DoneAt: 9}, 0),
+		resp("p2", model.Answer{Solved: []string{"4"}}, 0),
+	}, nil, 2, 1)
+	if len(q.Options) != 9 || q.Options[4].Label != "2,2" || q.Options[4].Count != 2 || q.Options[0].Value != 50 || q.Sorted[0].Count != 1 {
+		t.Fatalf("jigsaw %+v %+v", q.Options, q.Sorted)
+	}
 }

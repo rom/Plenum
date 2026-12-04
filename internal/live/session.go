@@ -545,7 +545,7 @@ func (s *Session) nickname(pid string) string {
 func (s *Session) scores() map[string]int {
 	out := map[string]int{}
 	for _, sl := range s.pres.Slides {
-		if sl.Type != model.Quiz {
+		if sl.Type != model.Quiz && !(sl.Type.IsPuzzle() && sl.Points > 0) {
 			continue
 		}
 		d, ok := s.slides[sl.ID]

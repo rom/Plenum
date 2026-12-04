@@ -1,15 +1,17 @@
 <script lang="ts">
   import type { BingoMode, BingoWin, Slide } from '../lib/types';
   import { localID, parseNumber } from '../lib/slides';
-  import { BINGO_SIZES, bingoCells, MAX_BINGO_RUNES, MAX_BINGO_TERMS, MAX_CROSSWORD_WORDS, MAX_SEARCH_WORDS, MAX_WORD_GRID, MIN_WORD_GRID, puzzleLetters } from '../lib/puzzles';
+  import { BINGO_SIZES, bingoCells, JIGSAW_SIZES, MAX_PUZZLE_POINTS, MAX_BINGO_RUNES, MAX_BINGO_TERMS, MAX_CROSSWORD_WORDS, MAX_SEARCH_WORDS, MAX_WORD_GRID, MIN_WORD_GRID, puzzleLetters } from '../lib/puzzles';
   import { t } from '../state/i18n.svelte';
   import Icon from './Icon.svelte';
   import CrosswordBoard from './CrosswordBoard.svelte';
   import WordGridBoard from './WordGridBoard.svelte';
+  import ImageField from './ImageField.svelte';
 
   // Settings of the puzzle types: a crossword's clues and answers (with a
   // preview of the grid the server laid out), a bingo's terms, card and
-  // variant. `slides` are the presentation's slides (answer pools come
+  // variant, a jigsaw's picture and pieces, and for every puzzle the
+  // points it gives (faster finishers get more). `slides` are the presentation's slides (answer pools come
   // from an earlier word cloud or open text slide).
   let { slide, changed, slides = [] }: { slide: Slide; changed: () => void; slides?: Slide[] } = $props();
   const val = (e: Event) => (e.currentTarget as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement).value;
@@ -71,6 +73,11 @@
   const setGrid = (e: Event) => {
     const v = parseNumber(val(e));
     slide.grid_size = v === undefined ? undefined : Math.round(v);
+    changed();
+  };
+  const setPoints = (e: Event) => {
+    const v = parseNumber(val(e));
+    slide.points = v === undefined ? 0 : Math.round(v);
     changed();
   };
   const share = (e: Event) => {
@@ -141,6 +148,29 @@
       <p class="hint">{slide.pool_from && !(slide.options ?? []).length ? t('wordSearch.previewPool') : t('crossword.previewPending')}</p>
     {/if}
   </div>
+{:else if slide.type === 'jigsaw'}
+  <div class="field"><span class="label">{t('jigsaw.image')}</span>
+    <ImageField id="jgi-{slide.id}" name={t('jigsaw.image')} image={slide.image || undefined} alt={slide.image_alt} onchange={(image, alt) => { slide.image = image ?? ''; slide.image_alt = alt ?? ''; changed(); }} />
+    <small class="hint">{t('jigsaw.imageHint')}</small>
+  </div>
+  <div class="grid2">
+    <label class="field"><span>{t('jigsaw.size')}</span>
+      <select value={slide.jigsaw_size ?? 4} onchange={(e) => { slide.jigsaw_size = Number(val(e)); changed(); }}>
+        {#each JIGSAW_SIZES as n (n)}<option value={n}>{t('jigsaw.sizeOption', { size: n, count: n * n })}</option>{/each}
+      </select>
+    </label>
+    <label class="field"><span>{t('puzzle.solveShare')}</span>
+      <input type="number" min="0" max="100" value={slide.solve_share ?? 0} oninput={share} aria-describedby="jshare-{slide.id}" />
+      <small class="hint" id="jshare-{slide.id}">{t('jigsaw.solveShareHint')}</small>
+    </label>
+  </div>
+  <label class="check"><input type="checkbox" checked={!!slide.rotation} onchange={(e) => { slide.rotation = (e.currentTarget as HTMLInputElement).checked; changed(); }} />{t('jigsaw.rotation')}</label>
+  {#if slide.image}
+    <div class="preview">
+      <span class="label">{t('crossword.preview')}</span>
+      <div class="cut" style:--n={slide.jigsaw_size ?? 4}><img src={slide.image} alt={slide.image_alt ?? ''} /><span class="lines" aria-hidden="true"></span></div>
+    </div>
+  {/if}
 {:else if slide.type === 'bingo'}
   <div class="field"><span class="label" id="mode-{slide.id}">{t('bingo.mode')}</span>
     <div class="seg-wrap" role="group" aria-labelledby="mode-{slide.id}">
@@ -178,6 +208,12 @@
     <small class="hint" id="terms-{slide.id}" class:bad={!slide.pool_from && termCount < need}>{t('bingo.termsCount', { count: termCount, need })}</small>
   </label>
 {/if}
+{#if slide.type === 'crossword' || slide.type === 'word_search' || slide.type === 'jigsaw' || slide.type === 'bingo'}
+  <label class="field small"><span>{t('puzzle.points')}</span>
+    <input type="number" min="0" max={MAX_PUZZLE_POINTS} step="10" value={slide.points ?? 0} oninput={setPoints} aria-describedby="pts-{slide.id}" />
+    <small class="hint" id="pts-{slide.id}">{t(slide.type === 'bingo' ? 'puzzle.pointsHintBingo' : 'puzzle.pointsHint')}</small>
+  </label>
+{/if}
 
 <style>
   .group { border: 0; padding: 0; margin: 0 0 0.8rem; display: grid; gap: 0.4rem; }
@@ -193,5 +229,12 @@
   .preview { margin: 0.5rem 0 1rem; }
   .preview .label { font-weight: 600; display: block; margin-bottom: 0.3rem; }
   .board { max-width: 22rem; }
+  .cut { position: relative; max-width: 22rem; }
+  .cut img { display: block; width: 100%; border-radius: var(--radius-sm); }
+  .lines {
+    position: absolute; inset: 0; pointer-events: none;
+    background-image: linear-gradient(to right, var(--surface) 2px, transparent 2px), linear-gradient(to bottom, var(--surface) 2px, transparent 2px);
+    background-size: calc(100% / var(--n)) calc(100% / var(--n));
+  }
   @media (max-width: 40rem) { .clue { grid-template-columns: 1fr auto; } .clue .len { grid-column: 1; } .clue button { grid-column: 2; } }
 </style>

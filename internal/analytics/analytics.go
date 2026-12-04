@@ -492,7 +492,7 @@ func aggregate(sl *model.Slide, number int, resp []store.Response, ent []store.E
 		}
 	case model.NPS, model.Categorize, model.FillBlanks:
 		aggregateQuestion(&q, sl, resp)
-	case model.Crossword, model.Bingo, model.WordSearch:
+	case model.Crossword, model.Bingo, model.WordSearch, model.Jigsaw:
 		aggregatePuzzle(&q, sl, resp)
 	case model.Number, model.Slider:
 		ns := &NumberStat{}

@@ -2,7 +2,8 @@ package convert
 
 // CSV import of the puzzle types (see docs/USAGE.md, "Importing
 // questions"): a crossword's options are "clue = answer", a bingo's are
-// its terms and a word search's its words.
+// its terms and a word search's its words; a jigsaw takes its picture from
+// the image column.
 
 import (
 	"strings"
@@ -18,6 +19,8 @@ var puzzleAliases = map[string]model.SlideType{
 	"bingo": model.Bingo, "buzzword_bingo": model.Bingo, "bullshit_bingo": model.Bingo,
 	"word_search": model.WordSearch, "wordsearch": model.WordSearch, "word_find": model.WordSearch, "ordjakt": model.WordSearch,
 	"ordsök": model.WordSearch, "ordleting": model.WordSearch, "ordjagt": model.WordSearch, "sanahaku": model.WordSearch,
+	"jigsaw": model.Jigsaw, "jigsaw_puzzle": model.Jigsaw, "pussel": model.Jigsaw, "puslespill": model.Jigsaw,
+	"puslespil": model.Jigsaw, "palapeli": model.Jigsaw,
 }
 
 // csvPuzzle fills the settings of a puzzle type from a CSV row. It reports
@@ -62,6 +65,19 @@ func csvPuzzle(s *model.Slide, opts []string, get func(string) string, issue fun
 			s.GridSize = n
 		}
 		s.Backwards = parseBool(get("backwards"))
+	case model.Jigsaw:
+		if v := get("jigsaw_size"); v != "" {
+			side, _, _ := strings.Cut(strings.NewReplacer("×", "x", "X", "x").Replace(v), "x")
+			n, ok := parseInt(side)
+			if !ok {
+				issue("jigsaw_size", "give a number from %d to %d", model.MinJigsawSize, model.MaxJigsawSize)
+				return false
+			}
+			s.JigsawSize = n
+		}
+		s.Rotation = parseBool(get("rotation"))
+		s.ImageAlt = get("image_alt")
+		s.Options = nil
 	}
 	if v := get("solve_share"); v != "" {
 		n, ok := parseInt(strings.TrimSuffix(strings.TrimSpace(v), "%"))
