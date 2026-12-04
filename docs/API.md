@@ -521,11 +521,11 @@ Sent on the presenter stream (presenter console and big screen):
 | `POST /api/v1/auth/password` | session + MFA | `{current, new}` | `204`. All other sessions are revoked. |
 | `POST /api/v1/auth/password/forgot` | none (same-origin) | `{email, language?}` | Always `202 {"status":"accepted"}` for a well-formed address, whether or not it has an account (see below). `400` for a malformed address, `404 disabled` when e-mail is not configured or password login is off, `429` per IP. |
 | `POST /api/v1/auth/password/reset` | none (same-origin) | `{token, password}` | `204`: password set, **all** sessions and outstanding links of the user revoked, lockout cleared. `400 invalid_token` (unknown, tampered, used, expired, or the account was disabled/deleted), `400 password_policy` (the link stays valid), `404 disabled` when password login is off, `429` per IP. Also used to accept invitations. |
-| `GET /api/v1/auth/oidc/start` | none | – | `302` to the IdP (PKCE S256, nonce, state) |
-| `GET /api/v1/auth/oidc/callback` | none | – | `302 /dashboard`, or `302 /login?error=<reason>` |
+| `GET /api/v1/auth/oidc/start` | none | query `next?`: the page to return to (path and query on this site; anything else is ignored, see [SECURITY.md](SECURITY.md#return-address-after-sign-in)) | `302` to the IdP (PKCE S256, nonce, state); `next` is kept in the signed state cookie |
+| `GET /api/v1/auth/oidc/callback` | none | – | `302` to the start's `next` (or `/dashboard`), or `302 /login?error=<reason>[&next=…]` |
 | `GET /api/v1/auth/saml/metadata` | none | – | SP metadata (`application/samlmetadata+xml`): entity ID, ACS URL, NameID format, SP certificate if configured. `404` when SAML is off. |
-| `GET /api/v1/auth/saml/start` | none | – | `302` to the IdP with a deflated AuthnRequest (HTTP-Redirect binding, signed if `sign_requests`), and a signed state cookie |
-| `POST /api/v1/auth/saml/acs` | none (the IdP posts it; no CSRF token) | form `SAMLResponse`, `RelayState` | `303 /dashboard`, or `303 /login?error=<reason>`. Login rate limit per IP. |
+| `GET /api/v1/auth/saml/start` | none | query `next?`, as for OIDC | `302` to the IdP with a deflated AuthnRequest (HTTP-Redirect binding, signed if `sign_requests`), and a signed state cookie |
+| `POST /api/v1/auth/saml/acs` | none (the IdP posts it; no CSRF token) | form `SAMLResponse`, `RelayState` | `303` to the start's `next` (or `/dashboard`), or `303 /login?error=<reason>[&next=…]`. Login rate limit per IP. |
 
 `Me`:
 

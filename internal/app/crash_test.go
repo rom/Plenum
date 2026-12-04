@@ -492,6 +492,41 @@ type dbView struct {
 	entries map[string]int  // participant -> text entries (word cloud + open text)
 }
 
+// keysOf lists the answer keys of a set of per-participant answers.
+func keysOf(per [][]crashAnswer) []string {
+	var keys []string
+	for _, list := range per {
+		for _, a := range list {
+			keys = append(keys, a.key)
+		}
+	}
+	return keys
+}
+
+// waitStored waits until every key is in the database. A fast-mode receipt
+// comes before the write, and the write interval can take longer than
+// usual on a slow runner (fsync on macOS), so a fixed sleep is not enough.
+func waitStored(t *testing.T, b crashBackend, presID string, keys []string) {
+	t.Helper()
+	deadline := time.Now().Add(20 * time.Second)
+	for {
+		v := readDB(t, b, presID)
+		missing := 0
+		for _, k := range keys {
+			if !v.keys[k] {
+				missing++
+			}
+		}
+		if missing == 0 {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("%d of %d answers still not stored after 20 s", missing, len(keys))
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
 func readDB(t *testing.T, b crashBackend, presID string) dbView {
 	t.Helper()
 	db, err := sql.Open(b.driver, b.open)
@@ -720,7 +755,7 @@ func TestCrash_FastModeNeverClaimsSaved(t *testing.T) {
 				first[i], rest[i] = per[i][:3], per[i][3:]
 			}
 			l.sendAll(c.url, code, first)
-			time.Sleep(500 * time.Millisecond) // several write intervals: all of it is stored
+			waitStored(t, b, presID, keysOf(first)) // fast receipts do not wait for the writer
 			c.arm(t, failpoint.WriterBeforeApply)
 			l.sendAll(c.url, code, rest) // fast receipts do not wait for the writer
 			c.waitHit(t, failpoint.WriterBeforeApply)
@@ -768,7 +803,9 @@ func TestCrash_FastModeNeverClaimsSaved(t *testing.T) {
 					t.Fatalf("fast retry: %+v", rc)
 				}
 			}
-			time.Sleep(500 * time.Millisecond)
+			// Fast receipts come before the write: wait until the resent
+			// answers are stored, so the kill below cannot cut that write.
+			waitStored(t, b, presID, keysOf([][]crashAnswer{all}))
 			c.kill()
 			checkExactlyOnce(t, l, readDB(t, b, presID))
 		})
