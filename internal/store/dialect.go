@@ -280,4 +280,7 @@ var migrations = [][]string{
 	// Start times of per-participant countdowns in self-paced surveys
 	// (migration 21, see countdowns.go).
 	countdownStartsMigration,
+	// Translation groups of catalogue items (migration 22, see
+	// catalogue_translations.go).
+	catalogueTranslationsMigration,
 }

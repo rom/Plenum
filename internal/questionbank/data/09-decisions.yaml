@@ -1,0 +1,148 @@
+# Decision making and prioritisation.
+category: decisions
+topic: {en: Decision making, sv: Beslutsfattande, nb: Beslutninger, da: Beslutninger, fi: Päätöksenteko}
+tags: [decision]
+questions:
+  - id: dec-vote
+    slide: {type: multiple_choice}
+    en:
+      title: "Which option do you support?"
+      options: [Option A, Option B, Option C, I need more information]
+    sv:
+      title: "Vilket alternativ stöder du?"
+      options: [Alternativ A, Alternativ B, Alternativ C, Jag behöver mer information]
+    nb:
+      title: "Hvilket alternativ støtter du?"
+      options: [Alternativ A, Alternativ B, Alternativ C, Jeg trenger mer informasjon]
+    da:
+      title: "Hvilken mulighed støtter du?"
+      options: [Mulighed A, Mulighed B, Mulighed C, Jeg har brug for mere information]
+    fi:
+      title: "Mitä vaihtoehtoa kannatat?"
+      options: [Vaihtoehto A, Vaihtoehto B, Vaihtoehto C, Tarvitsen lisää tietoa]
+
+  - id: dec-support
+    slide: {type: scale, scale_min: 0, scale_max: 5}
+    en:
+      title: "How strongly do you support the proposal?"
+      options: [My support]
+      min_label: "I object"
+      max_label: "Full support"
+    sv:
+      title: "Hur starkt stöder du förslaget?"
+      options: [Mitt stöd]
+      min_label: "Jag invänder"
+      max_label: "Fullt stöd"
+    nb:
+      title: "Hvor sterkt støtter du forslaget?"
+      options: [Min støtte]
+      min_label: "Jeg har innvendinger"
+      max_label: "Full støtte"
+    da:
+      title: "Hvor stærkt bakker du op om forslaget?"
+      options: [Min opbakning]
+      min_label: "Jeg har indvendinger"
+      max_label: "Fuld opbakning"
+    fi:
+      title: "Kuinka vahvasti kannatat ehdotusta?"
+      options: [Tukeni]
+      min_label: "Vastustan"
+      max_label: "Kannatan täysin"
+
+  - id: dec-urgent-important
+    slide: {type: matrix, preset: urgency_importance}
+    en:
+      title: "Place the tasks by urgency and importance"
+      options: [Improve onboarding, Renew the website, Hire a new colleague, Update the price list]
+    sv:
+      title: "Placera uppgifterna efter hur brådskande och viktiga de är"
+      options: [Förbättra introduktionen av nyanställda, Förnya webbplatsen, Anställa en ny kollega, Uppdatera prislistan]
+    nb:
+      title: "Plasser oppgavene etter hvor viktige og hastende de er"
+      options: [Forbedre opplæringen av nyansatte, Fornye nettsiden, Ansette en ny kollega, Oppdatere prislisten]
+    da:
+      title: "Placér opgaverne efter, hvor vigtige og presserende de er"
+      options: [Forbedre introduktionen af nye medarbejdere, Forny hjemmesiden, Ansætte en ny kollega, Opdatere prislisten]
+    fi:
+      title: "Sijoita tehtävät kiireellisyyden ja tärkeyden mukaan"
+      options: [Perehdytyksen parantaminen, Verkkosivujen uudistus, Uuden kollegan rekrytointi, Hinnaston päivitys]
+
+  - id: dec-trade-offs
+    slide: {type: pairwise}
+    en:
+      title: "Which is more important?"
+      options: [Speed, Quality, Cost, Customer satisfaction]
+    sv:
+      title: "Vad är viktigast?"
+      options: [Snabbhet, Kvalitet, Kostnad, Kundnöjdhet]
+    nb:
+      title: "Hva er viktigst?"
+      options: [Hastighet, Kvalitet, Kostnad, Kundetilfredshet]
+    da:
+      title: "Hvad er vigtigst?"
+      options: [Hastighed, Kvalitet, Omkostninger, Kundetilfredshed]
+    fi:
+      title: "Kumpi on tärkeämpi?"
+      options: [Nopeus, Laatu, Kustannukset, Asiakastyytyväisyys]
+
+  - id: dec-budget
+    slide: {type: points, budget: 100}
+    en:
+      title: "How would you split the budget?"
+      options: [Training, New tools, Team events, Recruitment, Reserve]
+    sv:
+      title: "Hur skulle du fördela budgeten?"
+      options: [Kompetensutveckling, Nya verktyg, Teamaktiviteter, Rekrytering, Buffert]
+    nb:
+      title: "Hvordan ville du fordelt budsjettet?"
+      options: [Kompetanseutvikling, Nye verktøy, Sosiale aktiviteter, Rekruttering, Buffer]
+    da:
+      title: "Hvordan ville du fordele budgettet?"
+      options: [Kompetenceudvikling, Nye værktøjer, Teamarrangementer, Rekruttering, Buffer]
+    fi:
+      title: "Miten jakaisit budjetin?"
+      options: [Osaamisen kehittäminen, Uudet työkalut, Tiimitapahtumat, Rekrytointi, Puskuri]
+
+  - id: dec-risks
+    slide: {type: open_text, max_entries: 3}
+    en:
+      title: "What risks do you see with this proposal?"
+    sv:
+      title: "Vilka risker ser du med förslaget?"
+    nb:
+      title: "Hvilke risikoer ser du ved forslaget?"
+    da:
+      title: "Hvilke risici ser du ved forslaget?"
+    fi:
+      title: "Mitä riskejä näet ehdotuksessa?"
+
+  - id: dec-swot
+    slide: {type: quadrant_notes, preset: swot}
+    en:
+      title: "SWOT analysis: what do you see?"
+    sv:
+      title: "SWOT-analys: vad ser du?"
+    nb:
+      title: "SWOT-analyse: Hva ser du?"
+    da:
+      title: "SWOT-analyse: Hvad ser du?"
+    fi:
+      title: "SWOT-analyysi: mitä näet?"
+
+  - id: dec-features
+    slide: {type: best_worst}
+    en:
+      title: "Which features matter most, and which least?"
+      options: [Offline mode, Dark theme, Export to PDF, Single sign-on, Mobile app, Integrations, Notifications]
+    sv:
+      title: "Vilka funktioner är viktigast, och vilka minst viktiga?"
+      options: [Offlineläge, Mörkt tema, Export till PDF, Enkel inloggning (SSO), Mobilapp, Integrationer, Aviseringar]
+    nb:
+      title: "Hvilke funksjoner er viktigst, og hvilke er minst viktige?"
+      options: [Frakoblet modus, Mørkt tema, Eksport til PDF, Enkel pålogging (SSO), Mobilapp, Integrasjoner, Varsler]
+    da:
+      title: "Hvilke funktioner er vigtigst, og hvilke er mindst vigtige?"
+      options: [Offlinetilstand, Mørkt tema, Eksport til PDF, Single sign-on, Mobilapp, Integrationer, Notifikationer]
+    fi:
+      title: "Mitkä ominaisuudet ovat tärkeimpiä ja mitkä vähiten tärkeitä?"
+      options: [Offline-tila, Tumma teema, PDF-vienti, Kertakirjautuminen, Mobiilisovellus, Integraatiot, Ilmoitukset]

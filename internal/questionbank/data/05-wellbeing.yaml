@@ -1,0 +1,138 @@
+# Wellbeing check-ins.
+category: wellbeing
+topic: {en: Wellbeing, sv: Välmående, nb: Trivsel og helse, da: Trivsel, fi: Hyvinvointi}
+tags: [wellbeing]
+questions:
+  - id: wb-sleep
+    slide: {type: multiple_choice}
+    en:
+      title: "How did you sleep last night?"
+      options: [Like a log, Fairly well, Not so well, Hardly at all]
+    sv:
+      title: "Hur sov du i natt?"
+      options: [Som en stock, Ganska bra, Inte så bra, Knappt alls]
+    nb:
+      title: "Hvordan sov du i natt?"
+      options: [Som en stein, Ganske bra, Ikke så bra, Nesten ikke]
+    da:
+      title: "Hvordan sov du i nat?"
+      options: [Som en sten, Nogenlunde godt, Ikke så godt, Næsten ikke]
+    fi:
+      title: "Miten nukuit viime yönä?"
+      options: [Kuin tukki, Melko hyvin, En kovin hyvin, Tuskin lainkaan]
+
+  - id: wb-stress
+    slide: {type: slider, min_value: 0, max_value: 10, step: 1}
+    en:
+      title: "How stressed do you feel right now? (0 = completely calm, 10 = very stressed)"
+    sv:
+      title: "Hur stressad känner du dig just nu? (0 = helt lugn, 10 = mycket stressad)"
+    nb:
+      title: "Hvor stresset føler du deg akkurat nå? (0 = helt rolig, 10 = svært stresset)"
+    da:
+      title: "Hvor stresset føler du dig lige nu? (0 = helt rolig, 10 = meget stresset)"
+    fi:
+      title: "Kuinka stressaantunut olet juuri nyt? (0 = täysin rauhallinen, 10 = erittäin stressaantunut)"
+
+  - id: wb-lunch-break
+    slide: {type: yes_no}
+    en:
+      title: "Did you take a proper lunch break yesterday?"
+    sv:
+      title: "Tog du en ordentlig lunchrast i går?"
+    nb:
+      title: "Tok du deg en ordentlig lunsjpause i går?"
+    da:
+      title: "Holdt du en ordentlig frokostpause i går?"
+    fi:
+      title: "Piditkö eilen kunnon lounastauon?"
+
+  - id: wb-energy-sources
+    slide: {type: word_cloud, max_entries: 3}
+    en:
+      title: "What gives you energy?"
+    sv:
+      title: "Vad ger dig energi?"
+    nb:
+      title: "Hva gir deg energi?"
+    da:
+      title: "Hvad giver dig energi?"
+    fi:
+      title: "Mikä antaa sinulle energiaa?"
+
+  - id: wb-balance
+    slide: {type: scale, scale_min: 1, scale_max: 5}
+    en:
+      title: "Balance and recovery"
+      options: [I can switch off from work in my free time, I have enough time for rest and recovery, I feel I can talk about how I am doing]
+      min_label: "Strongly disagree"
+      max_label: "Strongly agree"
+    sv:
+      title: "Balans och återhämtning"
+      options: [Jag kan koppla bort jobbet på fritiden, Jag har tillräckligt med tid för vila och återhämtning, Jag känner att jag kan prata om hur jag mår]
+      min_label: "Instämmer inte alls"
+      max_label: "Instämmer helt"
+    nb:
+      title: "Balanse og hvile"
+      options: [Jeg klarer å koble av fra jobben på fritiden, Jeg har nok tid til hvile og restitusjon, Jeg føler at jeg kan snakke om hvordan jeg har det]
+      min_label: "Helt uenig"
+      max_label: "Helt enig"
+    da:
+      title: "Balance og restitution"
+      options: [Jeg kan koble af fra arbejdet i min fritid, Jeg har tid nok til hvile og restitution, "Jeg føler, at jeg kan tale om, hvordan jeg har det"]
+      min_label: "Helt uenig"
+      max_label: "Helt enig"
+    fi:
+      title: "Tasapaino ja palautuminen"
+      options: [Pystyn irrottautumaan työstä vapaa-ajallani, Minulla on riittävästi aikaa levolle ja palautumiselle, "Koen, että voin puhua siitä, miten voin"]
+      min_label: "Täysin eri mieltä"
+      max_label: "Täysin samaa mieltä"
+
+  - id: wb-steps
+    slide: {type: number, min_value: 0, max_value: 50000, step: 100}
+    en:
+      title: "Roughly how many steps did you walk yesterday?"
+      unit: "steps"
+    sv:
+      title: "Ungefär hur många steg gick du i går?"
+      unit: "steg"
+    nb:
+      title: "Omtrent hvor mange skritt gikk du i går?"
+      unit: "skritt"
+    da:
+      title: "Cirka hvor mange skridt gik du i går?"
+      unit: "skridt"
+    fi:
+      title: "Suunnilleen montako askelta kävelit eilen?"
+      unit: "askelta"
+
+  - id: wb-support
+    slide: {type: multiple_choice, multi_select: true, max_choices: 2}
+    en:
+      title: "What would do most for your wellbeing at work? (pick up to two)"
+      options: [More flexible hours, Quieter places to work, More social activities, Exercise during working hours, Clearer limits on after-hours messages]
+    sv:
+      title: "Vad skulle göra mest för ditt välmående på jobbet? (välj högst två)"
+      options: [Mer flexibla arbetstider, Lugnare arbetsplatser, Fler sociala aktiviteter, Friskvård på arbetstid, Tydligare gränser för meddelanden efter arbetstid]
+    nb:
+      title: "Hva ville gjort mest for trivselen din på jobben? (velg opptil to)"
+      options: [Mer fleksibel arbeidstid, Roligere arbeidsplasser, Flere sosiale aktiviteter, Trening i arbeidstiden, Tydeligere grenser for meldinger etter arbeidstid]
+    da:
+      title: "Hvad ville gøre mest for din trivsel på arbejdet? (vælg op til to)"
+      options: [Mere fleksible arbejdstider, Mere rolige arbejdspladser, Flere sociale aktiviteter, Motion i arbejdstiden, Klarere grænser for beskeder efter arbejdstid]
+    fi:
+      title: "Mikä parantaisi työhyvinvointiasi eniten? (valitse enintään kaksi)"
+      options: [Joustavammat työajat, Rauhallisemmat työtilat, Enemmän yhteistä tekemistä, Liikuntaa työajalla, Selkeämmät rajat työajan jälkeisille viesteille]
+
+  - id: wb-small-joy
+    slide: {type: open_text, max_entries: 2}
+    en:
+      title: "What is something small that made you happy this week?"
+    sv:
+      title: "Vilken liten sak gjorde dig glad den här veckan?"
+    nb:
+      title: "Hvilken liten ting gjorde deg glad denne uka?"
+    da:
+      title: "Hvilken lille ting gjorde dig glad i denne uge?"
+    fi:
+      title: "Mikä pieni asia ilahdutti sinua tällä viikolla?"

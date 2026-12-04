@@ -1,0 +1,194 @@
+# Team health checks.
+category: team-health
+topic: {en: Team health, sv: Teamets hälsa, nb: Teamhelse, da: Teamets trivsel, fi: Tiimin hyvinvointi}
+tags: [team-health]
+questions:
+  - id: th-safety
+    slide: {type: scale, scale_min: 1, scale_max: 5}
+    en:
+      title: "How safe does the team feel?"
+      options: [I can raise problems and difficult issues, It is safe to take a risk in this team, Nobody here would deliberately undermine my efforts]
+      min_label: "Strongly disagree"
+      max_label: "Strongly agree"
+    sv:
+      title: "Hur trygg känns gruppen?"
+      options: [Jag kan ta upp problem och svåra frågor, Det är tryggt att ta risker i det här teamet, Ingen här skulle medvetet motarbeta mina insatser]
+      min_label: "Instämmer inte alls"
+      max_label: "Instämmer helt"
+    nb:
+      title: "Hvor trygt oppleves teamet?"
+      options: [Jeg kan ta opp problemer og vanskelige saker, Det er trygt å ta sjanser i dette teamet, Ingen her ville bevisst motarbeidet innsatsen min]
+      min_label: "Helt uenig"
+      max_label: "Helt enig"
+    da:
+      title: "Hvor trygt føles teamet?"
+      options: [Jeg kan tage problemer og svære emner op, Det er trygt at tage chancer i dette team, Ingen her ville bevidst modarbejde min indsats]
+      min_label: "Helt uenig"
+      max_label: "Helt enig"
+    fi:
+      title: "Kuinka turvalliselta tiimi tuntuu?"
+      options: [Voin ottaa puheeksi ongelmia ja vaikeita asioita, Tässä tiimissä on turvallista ottaa riskejä, Kukaan täällä ei tahallaan vesittäisi työtäni]
+      min_label: "Täysin eri mieltä"
+      max_label: "Täysin samaa mieltä"
+
+  - id: th-role-clarity
+    slide: {type: scale, scale_min: 1, scale_max: 5}
+    en:
+      title: "How clear is your role?"
+      options: [I know what is expected of me, I understand our team's goals, I know who to ask for help]
+      min_label: "Strongly disagree"
+      max_label: "Strongly agree"
+    sv:
+      title: "Hur tydlig är din roll?"
+      options: [Jag vet vad som förväntas av mig, Jag förstår teamets mål, Jag vet vem jag kan be om hjälp]
+      min_label: "Instämmer inte alls"
+      max_label: "Instämmer helt"
+    nb:
+      title: "Hvor tydelig er rollen din?"
+      options: [Jeg vet hva som forventes av meg, Jeg forstår målene til teamet, Jeg vet hvem jeg kan spørre om hjelp]
+      min_label: "Helt uenig"
+      max_label: "Helt enig"
+    da:
+      title: "Hvor tydelig er din rolle?"
+      options: ["Jeg ved, hvad der forventes af mig", Jeg forstår teamets mål, "Jeg ved, hvem jeg kan bede om hjælp"]
+      min_label: "Helt uenig"
+      max_label: "Helt enig"
+    fi:
+      title: "Kuinka selkeä roolisi on?"
+      options: ["Tiedän, mitä minulta odotetaan", Ymmärrän tiimimme tavoitteet, "Tiedän, keneltä voin pyytää apua"]
+      min_label: "Täysin eri mieltä"
+      max_label: "Täysin samaa mieltä"
+
+  - id: th-workload
+    slide: {type: multiple_choice}
+    en:
+      title: "How manageable is your workload right now?"
+      options: [Too little to do, About right, A bit too much, Far too much]
+    sv:
+      title: "Hur hanterbar är din arbetsbelastning just nu?"
+      options: [För lite att göra, Lagom, Lite för mycket, Alldeles för mycket]
+    nb:
+      title: "Hvor håndterbar er arbeidsmengden din akkurat nå?"
+      options: [For lite å gjøre, Passe, Litt for mye, Altfor mye]
+    da:
+      title: "Hvor overkommelig er din arbejdsmængde lige nu?"
+      options: [For lidt at lave, Passende, Lidt for meget, Alt for meget]
+    fi:
+      title: "Kuinka hallittava työkuormasi on juuri nyt?"
+      options: [Liian vähän tekemistä, Sopiva, Vähän liikaa, Aivan liikaa]
+
+  - id: th-enps
+    slide: {type: nps}
+    en:
+      title: "How likely are you to recommend our team as a place to work?"
+    sv:
+      title: "Hur troligt är det att du skulle rekommendera vårt team som arbetsplats?"
+    nb:
+      title: "Hvor sannsynlig er det at du vil anbefale teamet vårt som arbeidsplass?"
+    da:
+      title: "Hvor sandsynligt er det, at du vil anbefale vores team som arbejdsplads?"
+    fi:
+      title: "Kuinka todennäköisesti suosittelisit tiimiämme työpaikkana?"
+
+  - id: th-help-available
+    slide: {type: yes_no, dont_know: true}
+    en:
+      title: "Do you get the help you need from your colleagues?"
+    sv:
+      title: "Får du den hjälp du behöver av dina kollegor?"
+    nb:
+      title: "Får du den hjelpen du trenger fra kollegene dine?"
+    da:
+      title: "Får du den hjælp, du har brug for, fra dine kolleger?"
+    fi:
+      title: "Saatko kollegoiltasi tarvitsemasi avun?"
+
+  - id: th-recognition
+    slide: {type: scale, scale_min: 1, scale_max: 5}
+    en:
+      title: "Recognition and feedback"
+      options: [My work is noticed and appreciated, I get useful feedback on my work]
+      min_label: "Strongly disagree"
+      max_label: "Strongly agree"
+    sv:
+      title: "Erkännande och återkoppling"
+      options: [Mitt arbete blir sett och uppskattat, Jag får användbar återkoppling på mitt arbete]
+      min_label: "Instämmer inte alls"
+      max_label: "Instämmer helt"
+    nb:
+      title: "Anerkjennelse og tilbakemeldinger"
+      options: [Arbeidet mitt blir sett og verdsatt, Jeg får nyttige tilbakemeldinger på arbeidet mitt]
+      min_label: "Helt uenig"
+      max_label: "Helt enig"
+    da:
+      title: "Anerkendelse og feedback"
+      options: [Mit arbejde bliver set og værdsat, Jeg får brugbar feedback på mit arbejde]
+      min_label: "Helt uenig"
+      max_label: "Helt enig"
+    fi:
+      title: "Arvostus ja palaute"
+      options: [Työni huomataan ja sitä arvostetaan, Saan hyödyllistä palautetta työstäni]
+      min_label: "Täysin eri mieltä"
+      max_label: "Täysin samaa mieltä"
+
+  - id: th-team-values
+    slide: {type: best_worst}
+    en:
+      title: "What matters most to you in a team?"
+      options: [Trust, Humour, Clear goals, Autonomy, Learning, Flexibility]
+    sv:
+      title: "Vad är viktigast för dig i ett team?"
+      options: [Tillit, Humor, Tydliga mål, Självständighet, Lärande, Flexibilitet]
+    nb:
+      title: "Hva er viktigst for deg i et team?"
+      options: [Tillit, Humor, Tydelige mål, Selvstendighet, Læring, Fleksibilitet]
+    da:
+      title: "Hvad betyder mest for dig i et team?"
+      options: [Tillid, Humor, Klare mål, Selvstændighed, Læring, Fleksibilitet]
+    fi:
+      title: "Mikä on sinulle tärkeintä tiimissä?"
+      options: [Luottamus, Huumori, Selkeät tavoitteet, Itsenäisyys, Oppiminen, Joustavuus]
+
+  - id: th-one-change
+    slide: {type: open_text, max_entries: 1}
+    en:
+      title: "If you could change one thing about how we work, what would it be?"
+    sv:
+      title: "Om du fick ändra en sak i hur vi arbetar, vad skulle det vara?"
+    nb:
+      title: "Hvis du kunne endre én ting ved måten vi jobber på, hva ville det vært?"
+    da:
+      title: "Hvis du kunne ændre én ting ved den måde, vi arbejder på, hvad skulle det så være?"
+    fi:
+      title: "Jos voisit muuttaa yhden asian tavassamme tehdä töitä, mikä se olisi?"
+
+  - id: th-meeting-hours
+    slide: {type: number, min_value: 0, max_value: 60, step: 0.5}
+    en:
+      title: "How many hours of meetings did you have last week?"
+      unit: "hours"
+    sv:
+      title: "Hur många timmar möten hade du förra veckan?"
+      unit: "timmar"
+    nb:
+      title: "Hvor mange timer med møter hadde du forrige uke?"
+      unit: "timer"
+    da:
+      title: "Hvor mange timers møder havde du i sidste uge?"
+      unit: "timer"
+    fi:
+      title: "Montako tuntia kokouksia sinulla oli viime viikolla?"
+      unit: "tuntia"
+
+  - id: th-team-word
+    slide: {type: word_cloud, max_entries: 1}
+    en:
+      title: "Describe our team in one word"
+    sv:
+      title: "Beskriv vårt team med ett ord"
+    nb:
+      title: "Beskriv teamet vårt med ett ord"
+    da:
+      title: "Beskriv vores team med ét ord"
+    fi:
+      title: "Kuvaile tiimiämme yhdellä sanalla"

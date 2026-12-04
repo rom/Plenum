@@ -1266,6 +1266,18 @@ export interface CatalogueItem {
   can_review: boolean;
   can_use: boolean;
   visible_version: number;
+  /** Links the language versions of the same content (starter question bank). */
+  translation_group?: string;
+  /** The other language versions the caller can see. */
+  translations?: CatalogueTranslation[];
+}
+
+/** Another language version of a catalogue item. */
+export interface CatalogueTranslation {
+  id: string;
+  language: string;
+  title: string;
+  can_use: boolean;
 }
 
 export interface CatalogueList {

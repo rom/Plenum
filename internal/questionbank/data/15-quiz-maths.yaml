@@ -1,0 +1,208 @@
+# Quiz: mathematics.
+category: quiz-maths
+topic: {en: Maths, sv: Matematik, nb: Matematikk, da: Matematik, fi: Matematiikka}
+set: {en: Maths quiz, sv: Mattequiz, nb: Mattequiz, da: Matematikquiz, fi: Matikkavisa}
+tags: [quiz, maths]
+questions:
+  - id: math-seven-eights
+    difficulty: 1
+    slide: {type: quiz, quiz_kind: type_answer, accepted: ["56"]}
+    en:
+      title: "What is 7 × 8?"
+      explanation: "7 × 8 = 56."
+    sv:
+      title: "Vad är 7 × 8?"
+      explanation: "7 × 8 = 56."
+    nb:
+      title: "Hva er 7 × 8?"
+      explanation: "7 × 8 = 56."
+    da:
+      title: "Hvad er 7 × 8?"
+      explanation: "7 × 8 = 56."
+    fi:
+      title: "Paljonko on 7 × 8?"
+      explanation: "7 × 8 = 56."
+
+  - id: math-triangle-angles
+    difficulty: 1
+    slide: {type: quiz, quiz_kind: number, min_value: 0, max_value: 360, step: 1, correct_value: 180, tolerance: 0}
+    en:
+      title: "What do the angles of a triangle add up to, in degrees?"
+      unit: "°"
+      explanation: "In a plane, the three angles of a triangle always add up to 180°."
+    sv:
+      title: "Hur stor är vinkelsumman i en triangel, i grader?"
+      unit: "°"
+      explanation: "I planet är vinkelsumman i en triangel alltid 180°."
+    nb:
+      title: "Hva er vinkelsummen i en trekant, i grader?"
+      unit: "°"
+      explanation: "I planet er vinkelsummen i en trekant alltid 180°."
+    da:
+      title: "Hvad er vinkelsummen i en trekant, i grader?"
+      unit: "°"
+      explanation: "I planen er vinkelsummen i en trekant altid 180°."
+    fi:
+      title: "Mikä on kolmion kulmien summa asteina?"
+      unit: "°"
+      explanation: "Tasossa kolmion kulmien summa on aina 180°."
+
+  - id: math-primes
+    difficulty: 2
+    slide:
+      type: quiz
+      quiz_kind: categorize
+      options: [{match: a}, {match: b}, {match: a}, {match: b}, {match: a}, {match: b}]
+    en:
+      title: "Prime number or not?"
+      categories: [Prime numbers, Not prime]
+      options: ["2", "9", "13", "21", "29", "51"]
+      explanation: "9 = 3 × 3, 21 = 3 × 7 and 51 = 3 × 17."
+    sv:
+      title: "Primtal eller inte?"
+      categories: [Primtal, Inte primtal]
+      options: ["2", "9", "13", "21", "29", "51"]
+      explanation: "9 = 3 × 3, 21 = 3 × 7 och 51 = 3 × 17."
+    nb:
+      title: "Primtall eller ikke?"
+      categories: [Primtall, Ikke primtall]
+      options: ["2", "9", "13", "21", "29", "51"]
+      explanation: "9 = 3 × 3, 21 = 3 × 7 og 51 = 3 × 17."
+    da:
+      title: "Primtal eller ej?"
+      categories: [Primtal, Ikke primtal]
+      options: ["2", "9", "13", "21", "29", "51"]
+      explanation: "9 = 3 × 3, 21 = 3 × 7 og 51 = 3 × 17."
+    fi:
+      title: "Alkuluku vai ei?"
+      categories: [Alkuluvut, Eivät alkulukuja]
+      options: ["2", "9", "13", "21", "29", "51"]
+      explanation: "9 = 3 × 3, 21 = 3 × 7 ja 51 = 3 × 17."
+
+  - id: math-percent
+    difficulty: 1
+    slide: {type: quiz, correct: [b]}
+    en:
+      title: "What is 25% of 80?"
+      options: ["15", "20", "25", "40"]
+      explanation: "25% is a quarter, and 80 ÷ 4 = 20."
+    sv:
+      title: "Hur mycket är 25 % av 80?"
+      options: ["15", "20", "25", "40"]
+      explanation: "25 % är en fjärdedel, och 80 ÷ 4 = 20."
+    nb:
+      title: "Hva er 25 % av 80?"
+      options: ["15", "20", "25", "40"]
+      explanation: "25 % er en firedel, og 80 ÷ 4 = 20."
+    da:
+      title: "Hvad er 25 % af 80?"
+      options: ["15", "20", "25", "40"]
+      explanation: "25 % er en fjerdedel, og 80 ÷ 4 = 20."
+    fi:
+      title: "Paljonko on 25 % luvusta 80?"
+      options: ["15", "20", "25", "40"]
+      explanation: "25 % on neljäsosa, ja 80 ÷ 4 = 20."
+
+  - id: math-zero-even
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: true_false, correct: ["true"]}
+    en:
+      title: "Zero is an even number."
+      explanation: "True. Zero divided by two is zero, with no remainder."
+    sv:
+      title: "Noll är ett jämnt tal."
+      explanation: "Sant. Noll delat med två blir noll, utan rest."
+    nb:
+      title: "Null er et partall."
+      explanation: "Sant. Null delt på to blir null, uten rest."
+    da:
+      title: "Nul er et lige tal."
+      explanation: "Sandt. Nul divideret med to giver nul uden rest."
+    fi:
+      title: "Nolla on parillinen luku."
+      explanation: "Tosi. Nolla jaettuna kahdella on nolla, eikä jakojäännöstä jää."
+
+  - id: math-order-numbers
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: order, partial_credit: true}
+    en:
+      title: "Put the numbers in order, smallest first"
+      options: [1/8, "0.2", 1/4, 1/3, "0.5"]
+      explanation: "1/8 = 0.125, 1/4 = 0.25 and 1/3 ≈ 0.33."
+    sv:
+      title: "Ordna talen, det minsta först"
+      options: [1/8, "0,2", 1/4, 1/3, "0,5"]
+      explanation: "1/8 = 0,125, 1/4 = 0,25 och 1/3 ≈ 0,33."
+    nb:
+      title: "Sorter tallene, det minste først"
+      options: [1/8, "0,2", 1/4, 1/3, "0,5"]
+      explanation: "1/8 = 0,125, 1/4 = 0,25 og 1/3 ≈ 0,33."
+    da:
+      title: "Sæt tallene i rækkefølge, det mindste først"
+      options: [1/8, "0,2", 1/4, 1/3, "0,5"]
+      explanation: "1/8 = 0,125, 1/4 = 0,25 og 1/3 ≈ 0,33."
+    fi:
+      title: "Järjestä luvut pienimmästä suurimpaan"
+      options: [1/8, "0,2", 1/4, 1/3, "0,5"]
+      explanation: "1/8 = 0,125, 1/4 = 0,25 ja 1/3 ≈ 0,33."
+
+  - id: math-pi
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: type_answer, accepted: ["3.14", "3,14"]}
+    en:
+      title: "What is π rounded to two decimal places?"
+      explanation: "π = 3.14159…, which rounds to 3.14."
+    sv:
+      title: "Vad är π avrundat till två decimaler?"
+      explanation: "π = 3,14159…, vilket avrundas till 3,14."
+    nb:
+      title: "Hva er π avrundet til to desimaler?"
+      explanation: "π = 3,14159 …, som avrundes til 3,14."
+    da:
+      title: "Hvad er π afrundet til to decimaler?"
+      explanation: "π = 3,14159 …, som afrundes til 3,14."
+    fi:
+      title: "Mikä on π kahden desimaalin tarkkuudella?"
+      explanation: "π = 3,14159…, joka pyöristyy lukuun 3,14."
+
+  - id: math-square-root
+    difficulty: 1
+    slide: {type: quiz, correct: [b], shuffle: true}
+    en:
+      title: "What is the square root of 144?"
+      options: ["11", "12", "14", "16"]
+      explanation: "12 × 12 = 144."
+    sv:
+      title: "Vad är kvadratroten ur 144?"
+      options: ["11", "12", "14", "16"]
+      explanation: "12 × 12 = 144."
+    nb:
+      title: "Hva er kvadratroten av 144?"
+      options: ["11", "12", "14", "16"]
+      explanation: "12 × 12 = 144."
+    da:
+      title: "Hvad er kvadratroden af 144?"
+      options: ["11", "12", "14", "16"]
+      explanation: "12 × 12 = 144."
+    fi:
+      title: "Mikä on luvun 144 neliöjuuri?"
+      options: ["11", "12", "14", "16"]
+      explanation: "12 × 12 = 144."
+
+  - id: math-coin-predict
+    slide: {type: prediction, format: number, min_value: 0, max_value: 10, step: 1, correct_value: 5}
+    en:
+      title: "Predict first: you toss a fair coin 10 times. What is the most likely number of heads?"
+      explanation: "Five heads is the single most likely result, yet it only happens about 25% of the time."
+    sv:
+      title: "Gissa först: du singlar en rättvis slant 10 gånger. Hur många gånger blir det troligast krona?"
+      explanation: "Fem gånger krona är det enskilt mest sannolika utfallet, men det inträffar bara i ungefär 25 % av fallen."
+    nb:
+      title: "Gjett først: Du kaster en rettferdig mynt 10 ganger. Hvor mange ganger får du mest sannsynlig kron?"
+      explanation: "Fem ganger kron er det enkeltutfallet som er mest sannsynlig, men det skjer bare i omtrent 25 % av tilfellene."
+    da:
+      title: "Gæt først: Du slår plat eller krone 10 gange med en ærlig mønt. Hvor mange gange får du mest sandsynligt krone?"
+      explanation: "Fem gange krone er det enkeltudfald, der er mest sandsynligt, men det sker kun i omkring 25 % af tilfældene."
+    fi:
+      title: "Arvaa ensin: heität reilua kolikkoa 10 kertaa. Montako kruunaa saat todennäköisimmin?"
+      explanation: "Viisi kruunaa on yksittäisistä tuloksista todennäköisin, mutta sekin osuu kohdalle vain noin 25 %:ssa heittosarjoista."
