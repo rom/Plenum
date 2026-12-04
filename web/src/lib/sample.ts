@@ -287,6 +287,19 @@ function sampleBase(s: Slide): Results {
       });
       return { ...base, puzzle: { players: 24, need: 1, completed: 3, parts, sudoku: { ...g, puzzle: cells.join(''), solution: undefined }, finishers: sampleFinishers } };
     }
+    case 'nonogram': {
+      const g = s.nonogram;
+      const pic = s.nono_cells ?? g?.cells ?? '';
+      if (!g || !pic) return { ...base, puzzle: { players: 24, need: 1, completed: 0, parts: [] } };
+      const parts: { id: string; label: string; count: number; shown: boolean }[] = [];
+      let mask = '';
+      [...pic].forEach((v, i) => {
+        const shown = v === '1' && (i * 7) % 3 !== 0;
+        mask += shown ? '1' : '0';
+        if (v === '1') parts.push({ id: String(i), label: `${Math.floor(i / g.cols) + 1},${(i % g.cols) + 1}`, count: n(i, 24), shown });
+      });
+      return { ...base, puzzle: { players: 24, need: 1, completed: 2, parts, nonogram: { ...g, cells: mask, colors: undefined, stuck: undefined }, finishers: sampleFinishers } };
+    }
     case 'jigsaw': {
       const k = s.jigsaw_size ?? 4;
       const parts = Array.from({ length: k * k }, (_, i) => ({ id: String(i), label: String(i), count: n(i, 24), shown: (i * 7) % 5 !== 0 }));

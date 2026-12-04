@@ -20,6 +20,7 @@ func TestParticipant_PuzzleFlow(t *testing.T) {
 		{ID: "ws", Type: model.WordSearch, Title: "Find", GridSize: 7, Options: []model.Option{o("w1", "fika", ""), o("w2", "bulle", "")}},
 		{ID: "jg", Type: model.Jigsaw, Title: "Boat", Image: "/media/aaaaaaaaaaaaaaaa", ImageAlt: "A boat", JigsawSize: 3, Points: 900},
 		{ID: "sd", Type: model.Sudoku, Title: "Sudoku", SudokuSize: 9, Difficulty: model.SudokuHard, SudokuSeed: 7},
+		{ID: "ng", Type: model.Nonogram, Title: "Guess", NonoPicture: "cat", NonoCheck: true},
 	}})
 	e.admin.control(p.ID, live.Control{Action: "start"})
 	a := e.join(p.Code)
@@ -153,5 +154,18 @@ func TestParticipant_PuzzleFlow(t *testing.T) {
 	a.do("GET", "/api/v1/live/"+p.Code+"/me", nil).json(t, &mine)
 	if sd := mine.Answers["sd"]; len(sd.Cells) != 81 || sd.Solved != nil || mine.Answers["cw"].Solved == nil {
 		t.Fatalf("mine: %+v", mine.Answers)
+	}
+
+	// Nonogram: phones get the clues only, never the picture or its name.
+	e.admin.control(p.ID, live.Control{Action: "next"})
+	st = a.do("GET", "/api/v1/live/"+p.Code+"/state", nil)
+	if !strings.Contains(string(st.body), `"row_clues"`) || strings.Contains(string(st.body), model.NonogramPictures["cat"].Cells) || strings.Contains(string(st.body), `"cat"`) || strings.Contains(string(st.body), "nono_cells") {
+		t.Fatalf("nonogram state: %s", st.body)
+	}
+	r = send("ng", `{"cells":[`+strings.TrimSuffix(strings.Repeat("1,", 100), ",")+`],"check":true}`)
+	rc = live.Receipt{}
+	r.json(t, &rc)
+	if r.code != 200 || rc.Answer.Checks != 1 || len(rc.Answer.WrongRows) == 0 || strings.Contains(string(r.body), `"wrong"`) || rc.Answer.Solved != nil {
+		t.Fatalf("nonogram check: %d %s", r.code, r.body)
 	}
 }

@@ -8,11 +8,13 @@
   import WordGridBoard from './WordGridBoard.svelte';
   import ImageField from './ImageField.svelte';
   import SudokuBoard from './SudokuBoard.svelte';
+  import NonogramEditor from './NonogramEditor.svelte';
   import { checkSudoku, newSudokuSeed, SUDOKU_LEVELS, SUDOKU_SIZES, sudokuFits } from '../lib/sudoku';
 
   // Settings of the puzzle types: a crossword's clues and answers (with a
   // preview of the grid the server laid out), a bingo's terms, card and
-  // variant, a jigsaw's picture and pieces, and for every puzzle the
+  // variant, a jigsaw's picture and pieces, a sudoku, a nonogram (in
+  // NonogramEditor), and for every puzzle the
   // points it gives (faster finishers get more). `slides` are the presentation's slides (answer pools come
   // from an earlier word cloud or open text slide).
   let { slide, changed, slides = [] }: { slide: Slide; changed: () => void; slides?: Slide[] } = $props();
@@ -250,6 +252,8 @@
       <p class="hint">{t('sudoku.previewPending')}</p>
     {/if}
   </div>
+{:else if slide.type === 'nonogram'}
+  <NonogramEditor {slide} {changed} />
 {:else if slide.type === 'bingo'}
   <div class="field"><span class="label" id="mode-{slide.id}">{t('bingo.mode')}</span>
     <div class="seg-wrap" role="group" aria-labelledby="mode-{slide.id}">
@@ -287,7 +291,7 @@
     <small class="hint" id="terms-{slide.id}" class:bad={!slide.pool_from && termCount < need}>{t('bingo.termsCount', { count: termCount, need })}</small>
   </label>
 {/if}
-{#if slide.type === 'crossword' || slide.type === 'word_search' || slide.type === 'jigsaw' || slide.type === 'sudoku' || slide.type === 'bingo'}
+{#if slide.type === 'crossword' || slide.type === 'word_search' || slide.type === 'jigsaw' || slide.type === 'sudoku' || slide.type === 'nonogram' || slide.type === 'bingo'}
   <label class="field small"><span>{t('puzzle.points')}</span>
     <input type="number" min="0" max={MAX_PUZZLE_POINTS} step="10" value={slide.points ?? 0} oninput={setPoints} aria-describedby="pts-{slide.id}" />
     <small class="hint" id="pts-{slide.id}">{t(slide.type === 'bingo' ? 'puzzle.pointsHintBingo' : 'puzzle.pointsHint')}</small>

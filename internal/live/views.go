@@ -115,6 +115,10 @@ type PublicSlide struct {
 	PuzzlePoints int  `json:"puzzle_points,omitempty"`
 	// Sudoku: the puzzle, without its solution until revealed.
 	Sudoku *model.SudokuGrid `json:"sudoku,omitempty"`
+	// Nonogram: the clues (the picture only once revealed) and whether
+	// players may ask for an error check.
+	Nonogram  *model.NonogramClues `json:"nonogram,omitempty"`
+	NonoCheck bool                 `json:"nono_check,omitempty"`
 }
 
 // hideAnswers returns a copy of a slide without anything that gives the
@@ -149,6 +153,14 @@ func hideAnswers(s *model.Slide, seed string) model.Slide {
 		g.Solution = ""
 		c.Sudoku = &g
 		c.SudokuGivens = ""
+	}
+	if s.Nonogram != nil || s.NonoCells != "" {
+		c.NonoCells, c.NonoColors, c.NonoImage, c.NonoPicture = "", nil, "", ""
+		if s.Nonogram != nil {
+			g := *s.Nonogram
+			g.Cells, g.Colors, g.Stuck = "", nil, nil
+			c.Nonogram = &g
+		}
 	}
 	if s.IsQuiz(model.QuizMatch) || s.IsQuiz(model.QuizCategorize) || s.Type == model.Crossword {
 		c.Options = make([]model.Option, len(s.Options))
@@ -186,7 +198,7 @@ func publicSlide(s *model.Slide, round int, revealed bool, seed string) PublicSl
 		Crossword: s.Crossword, SolveShare: s.SolveShare, CardSize: s.CardSize, FreeCenter: s.FreeCenter,
 		BingoMode: s.BingoMode, BingoWin: s.BingoWin, PoolFrom: s.PoolFrom,
 		GridSize: s.GridSize, Backwards: s.Backwards, WordGrid: s.WordGrid,
-		JigsawSize: s.JigsawSize, Rotation: s.Rotation, Sudoku: s.Sudoku,
+		JigsawSize: s.JigsawSize, Rotation: s.Rotation, Sudoku: s.Sudoku, Nonogram: s.Nonogram, NonoCheck: s.NonoCheck,
 	}
 	if s.Type.IsPuzzle() {
 		p.PuzzlePoints = s.Points

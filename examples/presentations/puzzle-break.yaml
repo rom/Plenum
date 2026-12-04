@@ -1,6 +1,7 @@
 # Puzzle break: a crossword that fills in on the big screen as words are
 # solved, a word search, a jigsaw race for points, a sudoku everyone
-# solves together, a classic bingo the presenter calls, and a buzzword
+# solves together, a nonogram whose picture appears as it is painted, a
+# classic bingo the presenter calls, and a buzzword
 # bingo whose terms come from the audience's own word cloud.
 title: Puzzle break
 settings:
@@ -50,6 +51,11 @@ slides:
     difficulty: medium
     sudoku_seed: 2024
     solve_share: 30
+  - type: nonogram
+    title: What is the hidden picture?
+    nono_picture: snowflake
+    nono_check: true
+    points: 800
   - type: bingo
     title: Nordic bingo
     card_size: 3

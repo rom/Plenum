@@ -4,11 +4,12 @@ import { chartProblems } from './datachart';
 import { mediaProblems } from './media';
 import { soundProblems } from './sound';
 import { checkSudoku, newSudokuSeed, SUDOKU_SIZES } from './sudoku';
+import { MAX_NONO_SIDE, MIN_NONO_SIDE, nonoPicture } from './nonogram';
 import { bingoCells, JIGSAW_SIZES, MAX_PUZZLE_POINTS, MAX_BINGO_TERMS, MAX_SEARCH_WORDS, MAX_WORD_GRID, MIN_WORD_GRID, MAX_CROSSWORD_LETTERS, MAX_CROSSWORD_WORDS, MIN_CROSSWORD_WORDS, puzzleLetters } from './puzzles';
 
 export const slideTypes: SlideType[] = [
   'multiple_choice', 'image_choice', 'yes_no', 'word_cloud', 'open_text', 'fill_blanks', 'scale', 'nps', 'ranking', 'points', 'number', 'slider', 'matrix',
-  'categorize', 'pin', 'form', 'quadrant_notes', 'prediction', 'before_after', 'best_worst', 'pairwise', 'crossword', 'bingo', 'word_search', 'jigsaw', 'sudoku', 'quiz', 'leaderboard',
+  'categorize', 'pin', 'form', 'quadrant_notes', 'prediction', 'before_after', 'best_worst', 'pairwise', 'crossword', 'bingo', 'word_search', 'jigsaw', 'sudoku', 'nonogram', 'quiz', 'leaderboard',
   'qa', 'content',
 ];
 
@@ -51,6 +52,7 @@ export const typeIcon: Record<SlideType, string> = {
   word_search: 'wordsearch',
   jigsaw: 'jigsaw',
   sudoku: 'sudoku',
+  nonogram: 'nonogram',
   quiz: 'trophy',
   leaderboard: 'podium',
   qa: 'question',
@@ -63,7 +65,7 @@ export function isInteractive(t: SlideType | undefined): boolean {
     t === 'points' || t === 'number' || t === 'matrix' || t === 'pin' || t === 'form' || t === 'image_choice' || t === 'slider' ||
     t === 'yes_no' || t === 'nps' || t === 'fill_blanks' || t === 'categorize' || t === 'quadrant_notes' || t === 'prediction' ||
     t === 'before_after' || t === 'best_worst' || t === 'pairwise' || t === 'crossword' || t === 'bingo' || t === 'word_search' ||
-    t === 'jigsaw' || t === 'sudoku'
+    t === 'jigsaw' || t === 'sudoku' || t === 'nonogram'
   );
 }
 
@@ -300,6 +302,10 @@ export function newSlide(type: SlideType, t: (k: string) => string): Slide {
       return { ...base, title: t('editor.default.jigsaw'), jigsaw_size: 4, image: '', image_alt: '' };
     case 'sudoku':
       return { ...base, title: t('editor.default.sudoku'), sudoku_size: 9, difficulty: 'medium', sudoku_seed: newSudokuSeed() };
+    case 'nonogram': {
+      const p = nonoPicture('heart')!;
+      return { ...base, title: t('editor.default.nonogram'), nono_rows: p.rows, nono_cols: p.cols, nono_cells: p.cells, nono_picture: 'heart' };
+    }
     case 'bingo':
       return {
         ...base, title: t('editor.default.bingo'), card_size: 3, bingo_mode: 'classic', bingo_win: 'line',
@@ -421,6 +427,12 @@ export function puzzleProblems(s: Slide): string[] {
     else if ((s.sudoku_givens ?? '').trim()) {
       if (checkSudoku(n, s.sudoku_givens!).problem) p.push('editor.problem.sudokuGivens');
     } else if (!['easy', 'medium', 'hard', '', undefined].includes(s.difficulty)) p.push('editor.problem.sudokuLevel');
+  }
+  if (s.type === 'nonogram') {
+    const r = s.nono_rows ?? 10, c = s.nono_cols ?? 10;
+    if (r < MIN_NONO_SIDE || r > MAX_NONO_SIDE || c < MIN_NONO_SIDE || c > MAX_NONO_SIDE) p.push('editor.problem.nonoSize');
+    else if ((s.nono_cells ?? '').length !== r * c) p.push('editor.problem.nonoCells');
+    else if (!(s.nono_cells ?? '').includes('1')) p.push('editor.problem.nonoEmpty');
   }
   if (s.type === 'crossword') {
     if (opts.length < MIN_CROSSWORD_WORDS || opts.length > MAX_CROSSWORD_WORDS) p.push('editor.problem.clues');

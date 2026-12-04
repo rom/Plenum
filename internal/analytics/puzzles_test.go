@@ -40,4 +40,12 @@ func TestAggregate_Puzzles(t *testing.T) {
 	if len(q.Options) != 3 || q.Options[0].Label != "4,2" || q.Options[0].Count != 2 || q.Options[2].Value != 50 || q.Sorted[0].Count != 1 {
 		t.Fatalf("sudoku %+v %+v", q.Options, q.Sorted)
 	}
+	ng := model.Slide{ID: "ng", Type: model.Nonogram, NonoRows: 2, NonoCols: 3, NonoCells: "010110"}
+	q = aggregate(&ng, 5, []store.Response{
+		resp("p1", model.Answer{Solved: []string{"1", "3"}, DoneAt: 9}, 0),
+		resp("p2", model.Answer{Solved: []string{"4"}}, 0),
+	}, nil, 2, 1)
+	if len(q.Options) != 3 || q.Options[1].Label != "2,1" || q.Options[2].Count != 1 || q.Sorted[0].Count != 1 {
+		t.Fatalf("nonogram %+v %+v", q.Options, q.Sorted)
+	}
 }

@@ -6,14 +6,16 @@
 
   // An optional picture with its required text alternative: used for the
   // right-hand side of matching pairs and for the items of positioning,
-  // best–worst and pairwise slides.
+  // best–worst and pairwise slides. `noAlt` leaves out the text
+  // alternative for a picture that is never shown (a nonogram's source).
   let {
     image,
     alt,
     name,
     id,
+    noAlt = false,
     onchange,
-  }: { image?: string; alt?: string; name: string; id: string; onchange: (image: string | undefined, alt: string | undefined) => void } = $props();
+  }: { image?: string; alt?: string; name: string; id: string; noAlt?: boolean; onchange: (image: string | undefined, alt: string | undefined) => void } = $props();
 
   let busy = $state(false);
 
@@ -41,8 +43,10 @@
     <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" class="sr-only" aria-label="{t('editor.addImage')}: {name}" onchange={upload} />
   </label>
   {#if image}
-    <label class="sr-only" for="alt-{id}">{t('editor.altFor', { item: name })}</label>
-    <input id="alt-{id}" class="alt" value={alt ?? ''} maxlength="300" placeholder={t('editor.altPlaceholder')} oninput={(e) => onchange(image, (e.currentTarget as HTMLInputElement).value)} />
+    {#if !noAlt}
+      <label class="sr-only" for="alt-{id}">{t('editor.altFor', { item: name })}</label>
+      <input id="alt-{id}" class="alt" value={alt ?? ''} maxlength="300" placeholder={t('editor.altPlaceholder')} oninput={(e) => onchange(image, (e.currentTarget as HTMLInputElement).value)} />
+    {/if}
     <button class="btn sm ghost icon" type="button" aria-label="{t('editor.removeImage')}: {name}" onclick={() => onchange(undefined, undefined)}><Icon name="trash" size={16} /></button>
   {/if}
 </div>

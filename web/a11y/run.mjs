@@ -255,6 +255,7 @@ function deck(image, video) {
       { type: 'bingo', title: 'Meeting bingo', card_size: 3, options: opt('Synergy', 'Agile', 'Pivot', 'Scale', 'Cloud', 'Lean', 'Disrupt', 'Growth', 'Impact') },
       { type: 'word_search', title: 'Find the fruit', grid_size: 8, options: opt('Apple', 'Pear', 'Plum', 'Kiwi', 'Lime') },
       { type: 'sudoku', title: 'A small sudoku', sudoku_size: 6, difficulty: 'easy', sudoku_seed: 7, points: 300 },
+      { type: 'nonogram', title: 'Paint the hidden picture', nono_picture: 'house', nono_check: true, points: 400 },
       { type: 'jigsaw', title: 'Put the square together', image, image_alt: 'A grey square', jigsaw_size: 3, rotation: true, points: 500 },
       { type: 'quiz', title: 'Capital of Denmark?', options: opt('Aarhus', 'Copenhagen'), correct: ['o1'], confidence: true },
       { type: 'leaderboard', title: '' },
@@ -782,6 +783,22 @@ async function main() {
             await phone.keyboard.press('p');
             await phone.locator('main .sd .pad button.digit').first().click();
           },
+          nonogram: async () => {
+            // Keyboard: fill, move, mark empty; then a tap in X mode and an error check.
+            const cell = phone.locator('main .ng [role=gridcell][tabindex="0"]');
+            await cell.focus();
+            await phone.keyboard.press('Space');
+            await phone.keyboard.press('ArrowRight');
+            await phone.keyboard.press('x');
+            await check(phone, 'participant: nonogram with a filled and a marked cell');
+            await phone.locator('main .ng .tools button').nth(1).click();
+            await phone.locator('main .ng [role=gridcell]').nth(12).click();
+            await phone.locator('main .ng .tools button', { hasText: /\(3/ }).click();
+            await check(phone, 'participant: nonogram error check dialog');
+            await phone.locator('dialog button.primary, [role=dialog] button.primary, [role=alertdialog] button.primary').first().click();
+            await phone.waitForTimeout(800);
+            await check(phone, 'participant: nonogram after an error check');
+          },
           jigsaw: async () => {
             // Keyboard: pick a piece, move, swap, turn; then a tap swap.
             const piece = phone.locator('main .jg .piece').first();
@@ -922,6 +939,13 @@ async function main() {
           await phone.waitForTimeout(1200);
           await check(phone, 'participant: sudoku revealed');
           await check(screen, 'screen: sudoku revealed');
+        } else if (s.type === 'nonogram') {
+          await check(screen, 'screen: nonogram');
+          await check(page, 'presenter: nonogram');
+          await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'puzzle_reveal', status: 'on' });
+          await phone.waitForTimeout(1200);
+          await check(phone, 'participant: nonogram revealed');
+          await check(screen, 'screen: nonogram revealed');
         } else if (s.type === 'jigsaw') {
           await check(screen, 'screen: jigsaw');
           await check(page, 'presenter: jigsaw');

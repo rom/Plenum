@@ -24,6 +24,7 @@
   import BingoInput from './BingoInput.svelte';
   import JigsawInput from './JigsawInput.svelte';
   import SudokuInput from './SudokuInput.svelte';
+  import NonogramInput from './NonogramInput.svelte';
   import WordSearchInput from './WordSearchInput.svelte';
   import { optionsFor } from '../lib/slides';
   import { CONFIDENCE_LEVELS, confidenceAllowed } from '../lib/exercises';
@@ -281,6 +282,8 @@
   <JigsawInput {slide} {previous} {participant} {busy} {disabled} {onsubmit} />
 {:else if slide.type === 'sudoku'}
   <SudokuInput {slide} {previous} {busy} {disabled} {onsubmit} />
+{:else if slide.type === 'nonogram'}
+  <NonogramInput {slide} {previous} {busy} {disabled} {onsubmit} />
 {/if}
 
 <style>
