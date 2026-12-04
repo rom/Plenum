@@ -501,7 +501,7 @@ It is a powerful feature, so it is fenced in:
   so two administrators cannot silently overwrite each other.
 * **Audit:** every change is audited with each key's value before and
   after; refused attempts are audited too.
-* **Cluster:** nodes check the settings version every two seconds and
+* **Cluster:** nodes check the settings version every `admin_settings.poll_interval` (two seconds by default) and
   apply a new one only if it is valid with their own file; otherwise they
   keep running with what they have and log the problem once.
 

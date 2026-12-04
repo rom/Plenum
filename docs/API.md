@@ -342,7 +342,7 @@ Response (`CountdownView`):
 { "slide_id": "q1", "duration": 60, "started_at": 1796227116577, "deadline": 1796227176577, "server_time": 1796227116577, "lock": true }
 ```
 
-* The first call in the slide's round starts the countdown on the server's clock; later calls (a reload, another tab) return the same deadline. The body has only `slide_id`: other fields, such as a start time, are refused with `400`. Count down with `deadline` and the offset between `server_time` and the device's clock.
+* The first call in the slide's round starts the countdown on the server's clock; later calls (a reload, another tab) return the same deadline. The start is stored; in durable mode (`live.durability`) the response waits for that write, at most `live.commit_timeout`, and returns the deadline either way. The body has only `slide_id`: other fields, such as a start time, are refused with `400`. Count down with `deadline` and the offset between `server_time` and the device's clock.
 * `lock` is true when answers close at zero; the server then refuses answers that arrive after `deadline` plus 3 s (`409 time_up`). Without an earlier call, the participant's first answer starts the countdown.
 * Errors: `not_current` (not a self-paced slide with an automatic countdown, hidden, or unknown), `not_on_path`, `closed`, `rejoin`, `rate_limited` (shares the answer limit), `bad_request`.
 
@@ -956,7 +956,7 @@ Presenter clock (presenter pace, and content slides in any pace):
 * The **server is the source of truth**: the deadline is stored in the persisted live state (it survives a restart) and checked on every broadcast tick and before every answer. With `lock`, answers after the deadline get `409 locked` and phones show "voting is closed"; `unlock`, `timer_add` and `timer_start` reopen voting. With `show` (and on content slides) none of the timer actions changes `locked`.
 * `TimerView`: `{duration (s), running, deadline? (Unix ms, while running), remaining (ms, as of server_time), expired?, auto?, lock?, show? ("screen" or "phones")}`.
 
-Participant clock (audience pace): a question with `timer_start: auto` runs a countdown per participant, from the first [`/countdown`](#post-apiv1livecodecountdown) call or, without one, the participant's first answer, on the server's clock. With `lock` the server refuses answers more than 3 s after the participant's deadline (`409 time_up`), whatever the phone's clock says. A `manual` countdown is not used in audience pace. The participants' start times are kept in memory: after a restart (or a move to another node) a participant's countdown starts again at their next opening or answer. `reset` starts a new round and new countdowns.
+Participant clock (audience pace): a question with `timer_start: auto` runs a countdown per participant, from the first [`/countdown`](#post-apiv1livecodecountdown) call or, without one, the participant's first answer, on the server's clock. With `lock` the server refuses answers more than 3 s after the participant's deadline (`409 time_up`), whatever the phone's clock says. A `manual` countdown is not used in audience pace. The participants' start times are stored in the database (first start wins), so a restart or a move to another node keeps every deadline; they are deleted with the presentation's results and by the retention purge. `reset` starts a new round and new countdowns.
 
 ### Hidden slides
 

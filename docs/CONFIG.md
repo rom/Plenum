@@ -522,8 +522,8 @@ Each entry of `providers`:
 |---|---|---|
 | `name` | string | Required, unique, 1–32 of `a-z 0-9 - _`. Shown in the admin overview and audit log. |
 | `kind` | string | `ollama` (Ollama's `/api/chat`), `openai` (any OpenAI-compatible `/chat/completions` endpoint: llama.cpp server, vLLM, LocalAI, Mistral and most EU-hosted APIs) or `anthropic` (Anthropic Messages API, `/v1/messages`). |
-| `base_url` | string | API root without a trailing path for Ollama (`http://localhost:11434`); including the version for OpenAI-compatible APIs (`https://api.mistral.ai/v1`, `http://localhost:8080/v1`); defaults to `https://api.anthropic.com` for `anthropic`. **HTTPS is required**, except for local model servers: `localhost`, loopback, private and link-local addresses, single-label host names (`ollama` in Docker Compose) and `.local`, `.internal`, `.lan`, `.home.arpa` names. No credentials, query or fragment. Redirects are never followed. |
-| `model` | string | Required. The provider's model name; there are no built-in defaults (for example `llama3.1:8b`, `mistral-small-latest`, or `claude-sonnet-5-5` for Anthropic). |
+| `base_url` | string | API root without a trailing path for Ollama (`http://localhost:11434`); including the version for OpenAI-compatible APIs (`https://llm.example.eu/v1`, `http://localhost:8080/v1`); defaults to `https://api.anthropic.com` for `anthropic`. **HTTPS is required**, except for local model servers: `localhost`, loopback, private and link-local addresses, single-label host names (`ollama` in Docker Compose) and `.local`, `.internal`, `.lan`, `.home.arpa` names. No credentials, query or fragment. Redirects are never followed. |
+| `model` | string | Required. The provider's model name; there are no built-in defaults (for example `llama3.1:8b` for a local Ollama; for a hosted API, the model name from the provider's documentation). |
 | `api_key` / `api_key_file` | string | Sent as `Authorization: Bearer` (Ollama behind a proxy, OpenAI-compatible) or `x-api-key` (Anthropic, where it is required). Prefer `api_key_file` or `${ENV}`. Redacted in `config print` and the admin overview; never logged. |
 | `residency` | string | Required, ≤ 32 characters. Where the data is processed, shown to users next to every AI feature: for example `local`, `EU`, `SE`, `US`. |
 | `timeout` | duration | Optional per-provider override of `ai.timeout` (1s–5m). |
@@ -539,9 +539,9 @@ ai:
       residency: local
     - name: eu
       kind: openai
-      base_url: https://api.mistral.ai/v1
-      model: mistral-small-latest
-      api_key_file: /run/credentials/plenum.service/mistral_key
+      base_url: https://llm.example.eu/v1   # your provider's API root
+      model: your-model-name                # the provider's model name
+      api_key_file: /run/credentials/plenum.service/llm_key
       residency: EU
 ```
 
@@ -714,7 +714,7 @@ is saved.
 * **Applies at once** on every node for most keys: the node that saved the
   change rebuilds the affected components (rate limiters, moderation word
   lists, SSO clients, mail sender, CSP, …) and other nodes notice the new
-  version within about two seconds. Keys marked *Restart* in the editor
+  version within `poll_interval` (two seconds by default). Keys marked *Restart* in the editor
   (listen timeouts, live engine sizes, cluster, logging, …) are saved and
   shown as pending until the next restart.
 * **Read-only keys.** Some keys can only be set in the file, each with a
@@ -739,6 +739,7 @@ is saved.
 |---|---|---|---|
 | `enabled` | bool | `true` | `false` shows the settings read-only and ignores any stored admin settings (the file alone applies). |
 | `locked` | list | `[]` | Keys or whole sections only the file may set, e.g. `[auth, rbac, cluster, mail.host]`. Stored values for them are ignored. Unknown names are a configuration error. |
+| `poll_interval` | duration | `2s` | How often each node checks whether the stored settings changed (saved on another node, or `plenum settings reset`). `500ms`–`5m`. Each check is one small query; raise it for many nodes or a busy database, lower it if changes must reach every node faster. The node that saves a change applies it at once either way. |
 
 ```yaml
 admin_settings:
@@ -747,7 +748,7 @@ admin_settings:
 ```
 
 If a change locks you out or keeps the server from working, drop it from
-the command line; running servers pick the reset up within seconds:
+the command line; running servers pick the reset up within `poll_interval`:
 
 ```bash
 plenum settings list  -config /etc/plenum/plenum.yaml          # what was changed in the admin interface
