@@ -1394,6 +1394,8 @@
  "part.useSliders": "Käytä liukusäätimiä",
  "part.vote": "Äänestä",
  "part.waitingNext": "Odotetaan seuraavaa kysymystä",
+ "part.loadingNext": "Haetaan seuraavaa kysymystä…",
+ "part.nextOffline": "Seuraava kysymys haetaan, kun olet taas verkossa.",
  "part.waitingStart": "Odotetaan, että esittäjä aloittaa",
  "part.wordPlaceholder": "Yksi sana tai lyhyt ilmaus",
  "part.wordsLeft.one": "{count} sana jäljellä",

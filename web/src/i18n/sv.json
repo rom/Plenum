@@ -1394,6 +1394,8 @@
  "part.useSliders": "Använd reglage i stället",
  "part.vote": "Rösta",
  "part.waitingNext": "Väntar på nästa fråga",
+ "part.loadingNext": "Hämtar nästa fråga…",
+ "part.nextOffline": "Nästa fråga hämtas när du är online igen.",
  "part.waitingStart": "Väntar på att presentatören ska starta",
  "part.wordPlaceholder": "Ett ord eller kort fras",
  "part.wordsLeft.one": "{count} ord kvar",

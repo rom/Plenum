@@ -1394,6 +1394,8 @@
  "part.useSliders": "Bruk glidebrytere i stedet",
  "part.vote": "Stem",
  "part.waitingNext": "Venter på neste spørsmål",
+ "part.loadingNext": "Henter neste spørsmål …",
+ "part.nextOffline": "Neste spørsmål hentes når du er på nett igjen.",
  "part.waitingStart": "Venter på at foredragsholderen starter",
  "part.wordPlaceholder": "Ett ord eller en kort frase",
  "part.wordsLeft.one": "{count} ord igjen",
