@@ -9,6 +9,7 @@
   import { personLabel } from '../lib/sharing';
   import Icon from './Icon.svelte';
   import { t, lang } from '../state/i18n.svelte';
+  import { formatDateTime } from '../lib/format';
 
   let {
     questions,
@@ -46,7 +47,7 @@
     const p = people.find((x) => x.id === id);
     return p ? personLabel(p) : t('qa.someone');
   };
-  const when = (ms: number) => new Intl.DateTimeFormat(lang(), { dateStyle: 'short', timeStyle: 'short' }).format(ms);
+  const when = (ms: number) => formatDateTime(ms, lang(), 'short');
 
   async function run(action: string, extra: Record<string, unknown>, done?: string) {
     const out = await send(action, extra);

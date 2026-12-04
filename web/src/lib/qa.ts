@@ -2,6 +2,7 @@
 // everything; these only shape the UI.
 
 import type { FollowStatus, LabelView, QuestionView, ReplyView, Settings } from './types';
+import { locale } from './format';
 
 export const followStatuses: FollowStatus[] = ['open', 'in_progress', 'answered', 'wont_answer'];
 
@@ -41,7 +42,7 @@ export function formatWhen(iso: string | undefined, lang: string, timeZone?: str
   const t = ms(iso);
   if (t === null) return '';
   try {
-    return new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short', timeZone }).format(t);
+    return new Intl.DateTimeFormat(locale(lang), { dateStyle: 'medium', timeStyle: 'short', timeZone }).format(t);
   } catch {
     return new Date(t).toISOString();
   }

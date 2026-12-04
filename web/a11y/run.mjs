@@ -1416,6 +1416,76 @@ async function main() {
       await api(op, srv.url, 'POST', `/api/v1/presentations/${cdSurvey.id}/live`, { action: 'stop' });
       await cdCtx.close();
 
+      // Big screen fit-to-space: tall content (a scale with three
+      // statements, an open-text wall with many answers, a Q&A wall with
+      // many questions) stays between the title, the join bar and the
+      // footer at 1280×720, at 100 % and zoomed in. The content's bounding
+      // box (everything drawn, not only its clipping box) must not
+      // intersect theirs, and the walls must say how many items they leave
+      // out.
+      const tall = await api(op, srv.url, 'POST', '/api/v1/presentations/import', {
+        title: 'Fit to space',
+        settings: { qa_enabled: true, show_join_bar: true },
+        slides: [
+          { type: 'scale', title: 'How well do these work for you?', scale_min: 1, scale_max: 5, min_label: 'Poorly', max_label: 'Very well', options: [{ id: 'o0', label: 'The new timetable' }, { id: 'o1', label: 'The shared calendar' }, { id: 'o2', label: 'Our weekly meetings' }] },
+          { type: 'open_text', title: 'What should we change next term?' },
+          { type: 'qa', title: 'Questions for the panel' },
+        ],
+      });
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${tall.id}/live`, { action: 'start' });
+      Object.assign(tall, await api(op, srv.url, 'GET', `/api/v1/presentations/${tall.id}`));
+      const tallCrowd = [];
+      for (let i = 0; i < 12; i++) {
+        const j = await fetch(srv.url + '/api/v1/join', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: tall.code }) }).then((r) => r.json());
+        tallCrowd.push(j.token);
+      }
+      const say = (path, tok, body) => fetch(`${srv.url}/api/v1/live/${tall.code}/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Participant': tok }, body: JSON.stringify(body) });
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${tall.id}/live`, { action: 'goto', index: 1 });
+      for (let i = 0; i < 12; i++) await say('respond', tallCrowd[i], { slide_id: tall.slides[1].id, answer: { text: `Answer number ${i + 1}: more time for group work, shorter meetings and a quiet room for focused work.` } });
+      for (let i = 0; i < 8; i++) await say('questions', tallCrowd[i], { text: `Question ${i + 1}: will the new timetable apply to part-time staff as well, and from when?`, anonymous: true });
+      // The presenter's own context (the big screen needs the sign-in).
+      const fitScreen = await op.newPage();
+      await fitScreen.setViewportSize({ width: 1280, height: 720 });
+      fitScreen.on('pageerror', (e) => console.log('   page error:', e.message));
+      const fitBad = [];
+      for (const scale of [100, 175]) {
+        await api(op, srv.url, 'POST', `/api/v1/presentations/${tall.id}/projector`, { scale });
+        for (const [idx, kind] of [[0, 'scale'], [1, 'open_text'], [2, 'qa']]) {
+          await api(op, srv.url, 'POST', `/api/v1/presentations/${tall.id}/live`, { action: 'goto', index: idx });
+          await fitScreen.goto(srv.url + '/screen/' + tall.id);
+          await fitScreen.waitForSelector('.stage .res');
+          await fitScreen.waitForTimeout(800);
+          const r = await fitScreen.evaluate(() => {
+            const box = (e) => (e ? e.getBoundingClientRect() : null);
+            const res = document.querySelector('.stage .res');
+            let t = Infinity, b = -Infinity, l = Infinity, rt = -Infinity;
+            for (const el of res.querySelectorAll('*')) {
+              if (el.closest('.sr-only, [data-fit-hidden]')) continue;
+              const x = el.getBoundingClientRect();
+              if (!x.width || !x.height || getComputedStyle(el).visibility === 'hidden') continue;
+              t = Math.min(t, x.top); b = Math.max(b, x.bottom); l = Math.min(l, x.left); rt = Math.max(rt, x.right);
+            }
+            const content = { top: t, bottom: b, left: l, right: rt };
+            const hit = (o) => !!o && content.top < o.bottom - 0.5 && content.bottom > o.top + 0.5 && content.left < o.right - 0.5 && content.right > o.left + 0.5;
+            const others = { title: box(document.querySelector('.stage .head')), 'join bar': box(document.querySelector('.stage .joinbar')), footer: box(document.querySelector('.stage .foot')) };
+            return { overlaps: Object.entries(others).filter(([, o]) => hit(o)).map(([k]) => k), more: document.querySelector('.stage .res .more')?.textContent ?? '', join: !!others['join bar'], ps: document.querySelector('.screen-root')?.getAttribute('style') ?? '' };
+          });
+          const name = `screen: ${kind} fits between title, join bar and footer (1280×720, ${scale} %)`;
+          if (!r.join) fitBad.push(`${name}: no join bar`);
+          if (r.overlaps.length) fitBad.push(`${name}: content overlaps the ${r.overlaps.join(', ')}`);
+          if (kind !== 'scale' && !/^\+\d+ more$/.test(r.more)) fitBad.push(`${name}: no "+N more" (got "${r.more}")`);
+          console.log(`${r.overlaps.length ? 'FAIL' : 'ok  '} ${name}${r.more ? ` (${r.more})` : ''}`);
+        }
+        await check(fitScreen, `screen: fitted open-text wall and Q&A (${scale} %)`, { settle: 200 });
+      }
+      if (fitBad.length) {
+        failed = true;
+        results.push({ page: 'screen: fit to space', url: fitScreen.url(), violations: [{ id: 'stage-overlap', impact: 'serious', help: fitBad.join('; '), nodes: [] }] });
+        console.log('FAIL ' + fitBad.join('\n     '));
+      }
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${tall.id}/live`, { action: 'stop' });
+      await fitScreen.close();
+
       // Audience language: a Finnish presentation presented from an English
       // interface. The big screen and the phone are in Finnish (texts, lang
       // attributes and accessible names); the presenter's own full-screen and

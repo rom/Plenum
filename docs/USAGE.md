@@ -36,9 +36,11 @@ The screenshots in this guide show made-up example content. They are generated w
 ### From a binary
 
 ```bash
-make build                       # builds web/ and bin/plenum (static, CGO_ENABLED=0)
+make build                       # builds bin/plenum (static, CGO_ENABLED=0) with the web app in web/dist
 ./bin/plenum serve -dev          # SQLite in ./plenum.db, http://localhost:8080
 ```
+
+The built web app is committed in `web/dist` and embedded in the binary, so `make build` needs only Go. After changing the web app, run `make all` instead: it rebuilds `web/dist` (needs Node.js) and then the binaries.
 
 With `-dev`, if no users exist yet, Plenum creates an administrator account and prints its credentials once:
 
@@ -52,11 +54,26 @@ Open <http://localhost:8080/login> and sign in.
 
 ### With Docker
 
+The image reads its configuration from `/etc/plenum/plenum.yaml`, which you mount into the container. The quickest start is the SQLite Compose file, which mounts `examples/docker/plenum-sqlite.yaml` and passes the first administrator's password as a secret:
+
+```bash
+openssl rand -base64 24 > examples/secrets/admin_password
+docker compose -f examples/docker-compose.sqlite.yml up -d --build
+```
+
+Sign in at <http://localhost:8080/login> as `admin@example.org` (set `PLENUM_ADMIN_EMAIL` to choose another address) with the password in `examples/secrets/admin_password`. Set `PLENUM_PUBLIC_URL` to the address participants use.
+
+The same with `docker run`:
+
 ```bash
 docker build -f deploy/docker/Dockerfile -t plenum .
 docker run --rm -p 8080:8080 -v plenum-data:/var/lib/plenum \
-  -e PLENUM_CONFIG=/etc/plenum/plenum.yaml plenum
+  -v "$PWD/examples/docker/plenum-sqlite.yaml:/etc/plenum/plenum.yaml:ro" \
+  -v "$PWD/examples/secrets/admin_password:/run/secrets/admin_password:ro" \
+  plenum
 ```
+
+The container runs as user 65532, which must be able to read the mounted files.
 
 Docker Compose files for PostgreSQL and MariaDB are in `examples/`, and sample configurations are in `config/`. See [CONFIG.md](CONFIG.md) for every setting.
 

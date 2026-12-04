@@ -14,7 +14,9 @@ import {
   replaceSlide,
   seconds,
   statFlags,
+  statusLine,
 } from '../src/lib/catalogue';
+import { translate } from '../src/lib/i18n';
 import { optionsFor, seededShuffle } from '../src/lib/slides';
 import type { Slide } from '../src/lib/types';
 import en from '../src/i18n/en.json';
@@ -134,5 +136,26 @@ describe('catalogue translations', () => {
   it('has the same catalogue keys in all languages', () => {
     const cat = (d: Record<string, string>) => Object.keys(d).filter((k) => k.startsWith('catalogue.')).sort();
     for (const [lang, dict] of Object.entries(langs)) expect(cat(dict), lang).toEqual(cat(en as Record<string, string>));
+  });
+});
+
+describe('statusLine', () => {
+  const dicts = { en, sv, nb, da, fi } as unknown as Record<string, Record<string, string>>;
+  const tr = (l: string) => (k: string, p?: Record<string, string | number>) => translate(dicts, l, k, p);
+  it('reads naturally and mentions the approved version only when it is another one', () => {
+    expect(statusLine({ status: 'approved', version: 1, approved_version: 1 }, tr('en'))).toBe('Approved · version 1');
+    expect(statusLine({ status: 'draft', version: 2, approved_version: 0 }, tr('en'))).toBe('Draft · version 2');
+    expect(statusLine({ status: 'review', version: 3, approved_version: 2 }, tr('en'))).toBe('In review · version 3 (version 2 is approved)');
+    expect(statusLine({ status: 'approved', version: 3, approved_version: 2 }, tr('en'))).toBe('Approved · version 3 (version 2 is approved)');
+  });
+  it('is translated in every language, without the old "v1(v1 approved)"', () => {
+    for (const l of ['en', 'sv', 'nb', 'da', 'fi']) {
+      const one = statusLine({ status: 'approved', version: 1, approved_version: 1 }, tr(l));
+      const two = statusLine({ status: 'review', version: 3, approved_version: 2 }, tr(l));
+      expect(one, l).not.toMatch(/\(|catalogue\./);
+      expect(two, l).toMatch(/ \(.*2.*\)$/);
+      expect(two, l).not.toMatch(/catalogue\./);
+    }
+    expect(statusLine({ status: 'review', version: 3, approved_version: 2 }, tr('fi'))).toBe('Tarkistettavana · versio 3 (versio 2 on hyväksytty)'.replace('Tarkistettavana', (fi as Record<string, string>)['catalogue.status.review']));
   });
 });

@@ -22,9 +22,27 @@ export function formatPercent(p: number, lang = 'en'): string {
   return n + (lang === 'en' ? '%' : '\u00a0%');
 }
 
-export function formatDateTime(ms: number, lang = 'en'): string {
+// Dates and times follow the interface language (or, on audience screens,
+// the audience language) with its country's conventions — English is
+// en-GB ("14:05", "4 Dec 2026") — never the browser's own locale. Use these
+// instead of Intl.DateTimeFormat(lang) or toLocale…String().
+
+/** Date and time ("4 Dec 2026, 14:05"); dateStyle 'short' gives "04/12/2026, 14:05". */
+export function formatDateTime(ms: number, lang = 'en', dateStyle: 'medium' | 'short' = 'medium'): string {
   if (!ms) return '–';
-  return new Intl.DateTimeFormat(locale(lang), { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(ms));
+  return new Intl.DateTimeFormat(locale(lang), { dateStyle, timeStyle: 'short' }).format(new Date(ms));
+}
+
+/** Time of day ("14:05"). */
+export function formatTime(ms: number, lang = 'en'): string {
+  if (!ms) return '–';
+  return new Intl.DateTimeFormat(locale(lang), { timeStyle: 'short' }).format(new Date(ms));
+}
+
+/** Date ("4 Dec 2026"). */
+export function formatDate(ms: number, lang = 'en'): string {
+  if (!ms) return '–';
+  return new Intl.DateTimeFormat(locale(lang), { dateStyle: 'medium' }).format(new Date(ms));
 }
 
 /** Relative time ("3 minutes ago") using Intl.RelativeTimeFormat. */

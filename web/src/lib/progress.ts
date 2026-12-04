@@ -3,6 +3,8 @@
 // (the presenter-paced position the server sends). Self-paced phones count
 // their own answers from the slides they already have.
 
+import { locale } from './format';
+
 /** The designs, in the order the settings show them (model.ProgressDesigns). */
 export const PROGRESS_DESIGNS = ['bar', 'steps', 'numbers', 'percent', 'dots', 'ring', 'road', 'gauge'] as const;
 export type ProgressDesign = (typeof PROGRESS_DESIGNS)[number];
@@ -111,7 +113,7 @@ type Tr = (key: string, params?: Record<string, string | number>) => string;
 /** A locale-formatted percentage ("38 %" in Swedish, "38%" in English). */
 export function formatPercent(p: Progress, lang: string): string {
   try {
-    return new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: 0 }).format(percent(p) / 100);
+    return new Intl.NumberFormat(locale(lang), { style: 'percent', maximumFractionDigits: 0 }).format(percent(p) / 100);
   } catch {
     return percent(p) + ' %';
   }

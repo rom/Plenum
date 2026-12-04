@@ -16,7 +16,7 @@
   import { unitOptions } from '../lib/org';
   import type { UnitsView } from '../lib/types';
   import { errorText, toast } from '../state/app.svelte';
-  import { t } from '../state/i18n.svelte';
+  import { lang, t } from '../state/i18n.svelte';
   import Icon from './Icon.svelte';
   import Modal from './Modal.svelte';
 
@@ -173,7 +173,7 @@
       <button class="btn" type="button" onclick={registrationLink}><Icon name="link" size={18} />{t('lti.admin.createLink')}</button>
     </div>
     {#if regLink}
-      <p role="status">{t('lti.admin.linkReady', { time: formatDateTime(regLink.expires_at) })}</p>
+      <p role="status">{t('lti.admin.linkReady', { time: formatDateTime(regLink.expires_at, lang()) })}</p>
       <p><code class="wrap">{regLink.url}</code> <button class="btn sm" type="button" onclick={() => copy(regLink!.url)}><Icon name="copy" size={16} />{t('common.copy')}</button></p>
     {/if}
   </section>
@@ -190,7 +190,7 @@
             <tr>
               <td><code>{k.kid}</code></td>
               <td>{#if k.status === 'active'}<span class="pill ok">{t('lti.admin.keyActive')}</span>{:else}<span class="pill">{t('lti.admin.keyRetiring')}</span>{/if}</td>
-              <td>{formatDateTime(k.created_at)}</td>
+              <td>{formatDateTime(k.created_at, lang())}</td>
             </tr>
           {:else}
             <tr><td colspan="3" class="muted">{t('lti.admin.noKeys')}</td></tr>

@@ -21,7 +21,7 @@
     type BreakdownSpec,
     type Measure,
   } from '../lib/breakdown';
-  import { formatNumber } from '../lib/format';
+  import { formatNumber, formatPercent } from '../lib/format';
   import { errorText, toast } from '../state/app.svelte';
   import { lang, t } from '../state/i18n.svelte';
   import Icon from './Icon.svelte';
@@ -223,10 +223,11 @@
         </div>
         {#if !compact && chart && chartRows.length && bd.columns.length}
           <figure class="chart">
-            <svg viewBox="-36 -16 {W + 48} {H + 48}" role="img" aria-labelledby="{uid}-cap">
+            <!-- Room on the left for the y-axis label ("100 %" in 12 px text is about 44 units wide). -->
+            <svg viewBox="-60 -16 {W + 72} {H + 48}" role="img" aria-labelledby="{uid}-cap">
               <line class="axis" x1="0" y1={H} x2={W} y2={H} />
               <line class="axis" x1="0" y1="0" x2="0" y2={H} />
-              <text class="tick" x="-6" y="4" text-anchor="end">100 %</text>
+              <text class="tick" x="-6" y="4" text-anchor="end">{formatPercent(100, lang())}</text>
               <text class="tick" x="-6" y={H} text-anchor="end">0</text>
               {#each chart.bars as b, i (i)}
                 <rect x={b.x} y={b.y} width={b.width} height={Math.max(b.value > 0 ? 1 : 0, b.height)} fill={color(b.series)} />

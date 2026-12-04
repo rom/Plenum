@@ -29,6 +29,7 @@
     moderate,
     audience = true,
     myTeam = '',
+    controls = true,
   }: {
     slide: Slide;
     results: Results | undefined;
@@ -39,6 +40,8 @@
     moderate?: (id: string, status: string) => void;
     audience?: boolean;
     myTeam?: string;
+    /** Viewing options (e.g. "Show as a table"); off on the audience's big screen. */
+    controls?: boolean;
   } = $props();
 
   const entries = $derived((results?.entries ?? []).filter((e) => !audience || !e.status || e.status === 'visible'));
@@ -68,7 +71,7 @@
   {:else if slide.type === 'number' && results.number}
     <NumberResults result={results.number} unit={slide.unit} step={slide.step} {lang} {size} showCorrect={revealed} />
   {:else if slide.type === 'matrix' && results.matrix}
-    <MatrixResults items={results.matrix} plane={results.plane} {slide} {lang} {size} />
+    <MatrixResults items={results.matrix} plane={results.plane} {slide} {lang} {size} {controls} />
   {:else if slide.type === 'quadrant_notes' || slide.type === 'prediction' || slide.type === 'before_after' || slide.type === 'best_worst' || slide.type === 'pairwise'}
     <ExerciseResults {slide} {results} {entries} {size} {lang} {moderate} />
   {:else if slide.type === 'pin'}
