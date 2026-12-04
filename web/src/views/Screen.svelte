@@ -21,6 +21,7 @@
   import SoundControls from '../components/SoundControls.svelte';
   import { soundDirector } from '../state/sound.svelte';
   import { hasSound } from '../lib/sound';
+  import { fit } from '../lib/fit';
 
   // The audience screen: what the projector shows. It follows the presenter
   // stream but only reveals results when the presenter has made them visible.
@@ -29,6 +30,7 @@
   const rid = untrack(() => props.rid ?? '');
   const live = presenterLive(rid || untrack(() => props.id ?? ''), { rehearsal: rid !== '' });
   let qaWall = $state(false);
+  let qaDropped = $state(0);
   let idle = $state(false);
   let idleTimer: ReturnType<typeof setTimeout> | undefined;
   const f = $derived(live.frame);
@@ -140,7 +142,10 @@
   {:else if qaWall}
     <div class="stage qa-wall" lang={audience()} data-theme={f.settings.theme} data-font={f.settings.font}>
       <h1>{ta('screen.qaTitle')}</h1>
-      <QAList questions={f.questions.filter((q) => q.status === 'visible' || q.status === 'answered')} size="lg" max={10} />
+      <div class="qa-fit" use:fit={{ items: '.qa > li', onhidden: (n) => (qaDropped = n) }}>
+        <QAList questions={f.questions.filter((q) => q.status === 'visible' || q.status === 'answered')} size="lg" max={10} />
+        {#if qaDropped > 0}<p class="more">{ta('screen.more', { count: qaDropped })}</p>{/if}
+      </div>
     </div>
   {:else if f.overlay?.kind === 'breakdown'}
     <div class="stage overlay" lang={audience()} data-theme={f.settings.theme} data-font={f.settings.font}>
@@ -205,7 +210,10 @@
   .screen-root:not(.idle) .tools, .tools:focus-within { opacity: 0.92; }
   .tools:hover, .tools:focus-within { opacity: 1; }
   @media (prefers-reduced-motion: reduce) { .tools { transition: none; } }
-  .qa-wall { height: 100%; padding: 4vh 5vw; display: grid; align-content: start; gap: 3vh; overflow: hidden; background: var(--bg-gradient); }
+  .qa-wall { height: 100%; padding: 4vh 5vw; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 3vh; overflow: hidden; background: var(--bg-gradient); }
+  /* Only the questions that fit, the most upvoted first; the rest are counted. */
+  .qa-fit { min-height: 0; overflow: hidden; }
+  .qa-fit .more { margin: 0.6em 0 0; text-align: center; color: var(--muted); font-weight: 700; font-size: clamp(1rem, 1.6vw, 2rem); }
   .overlay { height: 100%; }
   /* Always at the bottom centre, away from the join bar at the top (the position setting is for phones). */
   .smeter { position: fixed; left: 50%; bottom: 0.8rem; translate: -50% 0; z-index: 40; width: min(44vw, 760px); padding: 0.5em 1.1em; border-radius: 999px; background: var(--surface); color: var(--text); box-shadow: var(--shadow); font-size: calc(1rem * var(--ps, 1)); }

@@ -13,6 +13,7 @@
   import FollowUpDialog from '../components/FollowUpDialog.svelte';
   import { app, errorText, toast, uiTheme } from '../state/app.svelte';
   import { t, lang } from '../state/i18n.svelte';
+  import { formatDateTime } from '../lib/format';
   import { presenterLive } from '../state/presenter.svelte';
   import SlideStage from '../components/SlideStage.svelte';
   import SlideTimer from '../components/SlideTimer.svelte';
@@ -223,7 +224,7 @@
       toast(errorText(e, t('common.error')), 'error');
     }
   }
-  const expiresText = $derived(remote ? new Intl.DateTimeFormat(lang(), { dateStyle: 'medium', timeStyle: 'short' }).format(remote.expires_at) : '');
+  const expiresText = $derived(remote ? formatDateTime(remote.expires_at, lang()) : '');
 
   // "Ask follow-up": insert a question after the current slide without the
   // editor. Offered to people who may edit the presentation and present it.
@@ -467,7 +468,8 @@
         <section class="card next">
           <h2>{t('present.upNext')}</h2>
           {#if f.next}
-            <div class="next-box"><SlideStage slide={f.next} settings={f.settings} preview active={true} title={f.title} resultsVisible={false} /></div>
+            <div class="next-box"><!-- As the big screen will show it on arrival: results visible unless the presentation hides them (quizzes start hidden). -->
+            <SlideStage slide={f.next} settings={f.settings} preview active={true} title={f.title} resultsVisible={!f.settings.hide_results && f.next.type !== 'quiz'} respondents={f.respondents?.[f.next.id] ?? 0} /></div>
             <p class="next-title"><Icon name={typeIcon[f.next.type]} size={16} /> {f.next.title}</p>
           {:else}
             <p class="muted">{t('present.end')}</p>

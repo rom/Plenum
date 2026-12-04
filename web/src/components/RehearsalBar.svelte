@@ -6,6 +6,7 @@
   import type { RehearsalView } from '../lib/types';
   import { errorText, navigate, toast } from '../state/app.svelte';
   import { lang, t } from '../state/i18n.svelte';
+  import { formatTime } from '../lib/format';
   import Icon from './Icon.svelte';
   import Modal from './Modal.svelte';
   import RehearsalBanner from './RehearsalBanner.svelte';
@@ -28,7 +29,7 @@
   });
 
   const real = $derived(Math.max(0, participants - view.joined));
-  const until = $derived(new Intl.DateTimeFormat(lang(), { timeStyle: 'short' }).format(view.expires_at));
+  const until = $derived(formatTime(view.expires_at, lang()));
 
   async function sim(change: { paused?: boolean; speed?: number }) {
     try {
@@ -71,10 +72,12 @@
   <button class="btn sm" onclick={() => sim({ paused: !paused })}>
     <Icon name={paused ? 'play' : 'pause'} size={16} />{paused ? t('rehearsal.resume') : t('rehearsal.pause')}
   </button>
-  <label class="speed" for="{uid}-speed">{t('rehearsal.speed')}</label>
-  <select id="{uid}-speed" class="sm" value={speed} onchange={(e) => sim({ speed: parseFloat((e.currentTarget as HTMLSelectElement).value) })}>
-    {#each SPEEDS as s (s)}<option value={s}>{s}×</option>{/each}
-  </select>
+  <span class="speed">
+    <label for="{uid}-speed">{t('rehearsal.speed')}</label>
+    <select id="{uid}-speed" class="sm" value={speed} onchange={(e) => sim({ speed: parseFloat((e.currentTarget as HTMLSelectElement).value) })}>
+      {#each SPEEDS as s (s)}<option value={s}>{s}×</option>{/each}
+    </select>
+  </span>
   <span class="muted until">{t('rehearsal.until', { time: until })}</span>
   <button class="btn sm danger" onclick={end} disabled={ending}><Icon name="stop" size={16} />{t('rehearsal.end')}</button>
 </div>
@@ -126,8 +129,9 @@
   .rbar .muted { color: inherit; opacity: 0.85; }
   .txt { font-weight: 650; }
   .stat { display: inline-flex; align-items: center; gap: 0.3rem; font-weight: 700; font-size: 0.9rem; }
-  .speed { font-weight: 650; font-size: 0.9rem; }
-  select.sm { min-height: 36px; padding: 0.2rem 0.4rem; border-radius: var(--radius-sm); border: 1px solid currentColor; background: #fff; color: #1a1a1a; font: inherit; }
+  /* The label and its select stay together and the select only as wide as its options (forms make selects full width). */
+  .speed { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 650; font-size: 0.9rem; }
+  select.sm { width: auto; min-height: 36px; padding: 0.2rem 0.4rem; border-radius: var(--radius-sm); border: 1px solid currentColor; background: #fff; color: #1a1a1a; font: inherit; }
   .until { font-size: 0.85rem; }
   .facts { display: flex; flex-wrap: wrap; gap: 0.5rem 1.2rem; list-style: none; padding: 0; margin: 0; }
   .sum h3 { font-size: 1rem; margin: 0.5rem 0 0; }

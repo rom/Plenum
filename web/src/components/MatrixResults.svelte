@@ -15,7 +15,16 @@
     slide,
     lang = 'en',
     size = 'md',
-  }: { items: MatrixResult[]; plane?: PlaneResult; slide: Pick<Slide, 'id' | 'x_label' | 'y_label' | 'quadrants' | 'x_min_label' | 'x_max_label' | 'y_min_label' | 'y_max_label'>; lang?: string; size?: string } = $props();
+    controls = true,
+  }: {
+    items: MatrixResult[];
+    plane?: PlaneResult;
+    slide: Pick<Slide, 'id' | 'x_label' | 'y_label' | 'quadrants' | 'x_min_label' | 'x_max_label' | 'y_min_label' | 'y_max_label'>;
+    lang?: string;
+    size?: string;
+    /** The viewing options (each placement, table): presenter views only, not the audience's big screen. */
+    controls?: boolean;
+  } = $props();
 
   const xLabel = $derived(slide.x_label || 'X');
   const yLabel = $derived(slide.y_label || 'Y');
@@ -31,7 +40,7 @@
 </script>
 
 <div class="mx {size}">
-  {#if size !== 'sm'}
+  {#if size !== 'sm' && controls}
     <div class="tools">
       {#if plane?.dots?.length}<label class="check"><input type="checkbox" bind:checked={dots} />{ta('results.showDots')}</label>{/if}
       <label class="check"><input type="checkbox" bind:checked={table} />{ta('results.showTable')}</label>
@@ -117,10 +126,12 @@
   line.mid { stroke: var(--border); stroke-width: 0.6; vector-effect: non-scaling-stroke; }
   .iqr line { stroke-width: 3; stroke-linecap: round; vector-effect: non-scaling-stroke; opacity: 0.7; }
   circle { opacity: 0.55; }
-  .q { position: absolute; width: 50%; height: 50%; display: grid; place-content: center; gap: 0.1em; padding: 0.4em; text-align: center; font-size: 0.85em; font-weight: 750; color: var(--muted);
+  /* Quadrant name and count sit in the quadrant's outer corner, so the items (drawn above them) rarely cover them. */
+  .q { position: absolute; width: 50%; height: 50%; display: flex; flex-direction: column; gap: 0.1em; padding: 0.4em 0.55em; font-size: 0.85em; font-weight: 750; color: var(--muted); line-height: 1.15;
     background: color-mix(in srgb, var(--primary) calc(var(--shade) * 100%), transparent); }
   .qc { font-size: 1.3em; color: var(--text); opacity: 0.8; }
-  .q0 { left: 0; top: 0; } .q1 { right: 0; top: 0; } .q2 { left: 0; bottom: 0; } .q3 { right: 0; bottom: 0; }
+  .q0 { left: 0; top: 0; } .q1 { right: 0; top: 0; align-items: flex-end; text-align: end; }
+  .q2 { left: 0; bottom: 0; flex-direction: column-reverse; } .q3 { right: 0; bottom: 0; flex-direction: column-reverse; align-items: flex-end; text-align: end; }
   .dot { position: absolute; display: flex; align-items: center; gap: 0.3em; transform: translate(-0.9em, -50%); transition: left 0.9s var(--ease), top 0.9s var(--ease); animation: pop 0.5s var(--ease); z-index: 1; }
   .n { width: 1.8em; height: 1.8em; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--c); color: #fff; font-weight: 850; font-size: 0.85em; text-shadow: 0 1px 2px #0006; border: 2px solid var(--surface); box-shadow: var(--shadow); }
   .dot.flip { flex-direction: row-reverse; transform: translate(calc(-100% + 0.9em), -50%); }

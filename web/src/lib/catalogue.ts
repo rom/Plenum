@@ -12,6 +12,22 @@ export const catalogueSorts = ['relevance', 'recent', 'used', 'title'] as const;
 export const statFlags = ['small_sample', 'too_easy', 'too_hard', 'ambiguous', 'low_discrimination'] as const;
 
 export const maxDifficulty = 5;
+
+type Tr = (key: string, params?: Record<string, string | number>) => string;
+
+/**
+ * An item's status line: "Approved · version 2", or with an approved
+ * earlier version "In review · version 3 (version 2 is approved)". The
+ * approved version is only mentioned when it is not the one shown.
+ */
+export function statusLine(item: Pick<CatalogueItem, 'status' | 'version' | 'approved_version'>, tr: Tr): string {
+  const status = tr('catalogue.status.' + item.status);
+  const approved = item.approved_version;
+  if (approved && !(item.status === 'approved' && approved === item.version)) {
+    return tr('catalogue.statusLineApproved', { status, version: item.version, approved });
+  }
+  return tr('catalogue.statusLine', { status, version: item.version });
+}
 export const pageSize = 20;
 
 export interface CatalogueFilter {

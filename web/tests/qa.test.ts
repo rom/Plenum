@@ -52,7 +52,9 @@ describe('opening hours', () => {
     expect(until?.key).toBe('qa.status.openUntil');
     expect(until?.params?.when).toContain('18:00');
     const en = qaStatus(s, at(open), 'en', 'America/New_York');
-    expect(en?.params?.when).toMatch(/12:00\s?PM/);
+    // English is en-GB: a 24-hour clock, not "12:00 PM".
+    expect(en?.params?.when).toMatch(/12:00/);
+    expect(en?.params?.when).not.toMatch(/AM|PM/);
     expect(qaStatus(s, at(open) - 1, 'fi', 'Europe/Helsinki')?.key).toBe('qa.status.opens');
     expect(qaStatus(s, at(close), 'en')?.key).toBe('qa.status.closed');
     expect(qaStatus({ qa_opens_at: open }, at(open), 'en')?.key).toBe('qa.status.open');

@@ -5,6 +5,7 @@
   import type { EmbedLink } from '../lib/types';
   import { errorText, toast } from '../state/app.svelte';
   import { lang, t } from '../state/i18n.svelte';
+  import { formatDate } from '../lib/format';
   import Modal from './Modal.svelte';
   import Icon from './Icon.svelte';
 
@@ -50,7 +51,7 @@
     navigator.clipboard?.writeText(text).then(() => toast(t('present.copied')), () => {});
   }
 
-  const until = $derived(link ? new Intl.DateTimeFormat(lang(), { dateStyle: 'medium' }).format(link.expires_at) : '');
+  const until = $derived(link ? formatDate(link.expires_at, lang()) : '');
   const snippet = $derived(link ? iframeSnippet(url, title, sound) : '');
 </script>
 
