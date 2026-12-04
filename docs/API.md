@@ -443,6 +443,7 @@ For networks whose proxies buffer or cut SSE, every stream also exists as a WebS
 * When `active` is false but Q&A is offered outside the session (within the opening hours, or a published follow-up list), `questions` is sent too.
 * Use `server_time` together with `quiz.deadline` (or `timer.deadline`) to show a countdown that does not depend on the phone's clock.
 * `rehearsal` (`"rehearsal"` or `"demo"`) is set in a [rehearsal or demo run](#rehearsal-and-demo-runs).
+* `progress` (`{current, total, counted}`) is sent in presenter pace while the session runs and the [progress meter](#settings) (`settings.progress.enabled`) is on. `total` counts the visible (not hidden) slides that the meter counts: questions only (every interactive type, quizzes included) or all slides (`settings.progress.count`). `current` is the 1-based number of the current slide among them; when the current slide is not counted (a content slide between questions, or a hidden slide reached with `goto`), it is the number of counted slides before it and `counted` is false. Only these numbers are sent, nothing about hidden slides. Self-paced phones compute their progress from `slides` and their own answers, so `progress` is not sent in audience pace. Rehearsal runs, team quizzes, drawn catalogue questions and follow-ups inserted during the session are counted like any other slide.
 
 ### `PresenterFrame` (`type: "presenter"`)
 
@@ -466,7 +467,8 @@ Sent on the presenter stream (presenter console and big screen):
   "merge_words": true, "unmerged_words": ["…"],
   "team_sizes": { "<team id>": 12 }
   "timer": { "...TimerView": "" },
-  "hidden_slides": [2, 5]
+  "hidden_slides": [2, 5],
+  "progress": { "current": 3, "total": 8, "counted": true }
 }
 ```
 
@@ -1571,8 +1573,20 @@ Also `revision` (bumped by every save) and `collab` (per-part change stamps); se
 | `join_qr_rotate` | bool | QR-only: a new QR join link for every new session (`POST /presentations/{id}/sessions`) |
 | `draw` | `Draw` | optional random questions from the [catalogue](#content-catalogue) for every session: `{enabled, source?, tags?, difficulty?, quiz_only?, count}`. `source` is a quiz set item id (draw from its questions); without it, question items matching all `tags` (≤ 5) and `difficulty` (0 = any). `count` 1–50, default 5. Drawn slides get the ids `dr_<item>_<index>` |
 | `shuffle_questions` | bool | self-paced: each participant sees the questions in their own order (content slides stay in place). The web app ignores it when any slide has skip logic |
+| `progress` | `ProgressSettings` | optional progress meter on participant screens (below) |
 
-`PublicSettings` (sent to participants) is the subset `theme, font, background, frame, layout, logo, primary_color, accent_color, pace, results_on_phones, qa_enabled, qa_opens_at, qa_closes_at, qa_publish_followup, language, nicknames, reactions`, plus `teams` when team play is enabled.
+`PublicSettings` (sent to participants) is the subset `theme, font, background, frame, layout, logo, primary_color, accent_color, pace, results_on_phones, qa_enabled, qa_opens_at, qa_closes_at, qa_publish_followup, language, nicknames, reactions`, plus `teams` when team play is enabled and `progress` when the progress meter is on.
+
+`ProgressSettings`: `{enabled, design, count, position, on_screen?, hide_countdown?}`. Unknown values are refused with `400 validation` (field `settings.progress.*`), also while the meter is off.
+
+| Field | Rules |
+|---|---|
+| `enabled` | the meter is shown on phones (default off). A switched-off configuration is kept |
+| `design` | `bar` (default, thin bar), `steps` (one segment per question), `numbers` ("Question 3 of 8"), `percent`, `dots`, `ring`, `road` (milestones along a road), `gauge` (fuel-style gauge). Steps and dots draw a bar above 20 items, milestones a road with one marker above 12 |
+| `count` | `interactive` (default: questions only) or `all` (every visible slide). Self-paced surveys always count questions |
+| `position` | `top` (default) or `bottom` on phones |
+| `on_screen` | also show the meter on the big screen (bottom centre, presenter pace) |
+| `hide_countdown` | hide the meter while a quiz countdown runs |
 
 `TeamSettings`: `{enabled, assign, scoring, teams: [{id, name, color}]}`.
 

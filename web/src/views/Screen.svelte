@@ -14,6 +14,10 @@
   import BreakdownBoard from '../components/BreakdownBoard.svelte';
   import type { Breakdown } from '../lib/breakdown';
   import RehearsalBanner from '../components/RehearsalBanner.svelte';
+  import ProgressMeter from '../components/ProgressMeter.svelte';
+  import { fromView, hiddenNow, progressSettings } from '../lib/progress';
+  import { brandingVars, styleString } from '../lib/color';
+  import { decorationOf } from '../state/themes.svelte';
 
   // The audience screen: what the projector shows. It follows the presenter
   // stream but only reveals results when the presenter has made them visible.
@@ -25,6 +29,14 @@
   let idle = $state(false);
   let idleTimer: ReturnType<typeof setTimeout> | undefined;
   const f = $derived(live.frame);
+  // The progress meter, when the presenter also wants it on the big screen
+  // (presenter pace; the server sends no position for self-paced surveys).
+  const progSet = $derived(progressSettings(f?.settings.progress));
+  const meter = $derived.by(() => {
+    if (!f || !progSet?.on_screen || !f.state.active || qaWall || f.overlay || f.state.join_qr) return null;
+    if (hiddenNow(progSet, f.slide?.type, f.quiz)) return null;
+    return fromView(f.progress, progSet.count);
+  });
 
   // Zoom: the presenter's (settings.projector_scale, changed from the
   // console or remote) unless this window was zoomed on its own, which is
@@ -130,6 +142,12 @@
       showQR={!!f.state.join_qr}
     />
   {/if}
+  {#if f && meter && progSet}
+    {@const ss = screenSettings(f.settings)}
+    <div class="smeter" data-theme={ss.theme} data-font={ss.font} data-decoration={decorationOf(ss.theme)} style={styleString(brandingVars(ss.primary_color, ss.accent_color))}>
+      <ProgressMeter progress={meter} design={progSet.design} lang={f.settings.language || lang()} size="screen" />
+    </div>
+  {/if}
   {#if f?.rehearsal}<RehearsalBanner mode={f.rehearsal.mode} variant="screen" />{/if}
   <div class="tools">
     <button class="btn icon" onclick={fullscreen} aria-label={t('shortcut.fullscreen')}><Icon name="fullscreen" /></button>
@@ -162,5 +180,7 @@
   @media (prefers-reduced-motion: reduce) { .tools { transition: none; } }
   .qa-wall { height: 100%; padding: 4vh 5vw; display: grid; align-content: start; gap: 3vh; overflow: hidden; background: var(--bg-gradient); }
   .overlay { height: 100%; }
+  /* Always at the bottom centre, away from the join bar at the top (the position setting is for phones). */
+  .smeter { position: fixed; left: 50%; bottom: 0.8rem; translate: -50% 0; z-index: 40; width: min(44vw, 760px); padding: 0.5em 1.1em; border-radius: 999px; background: var(--surface); color: var(--text); box-shadow: var(--shadow); font-size: calc(1rem * var(--ps, 1)); }
   .qa-wall h1 { font-size: clamp(1.5rem, 4vw, 5rem); margin: 0; }
 </style>
