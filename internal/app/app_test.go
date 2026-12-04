@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -278,16 +279,70 @@ func TestBuildAndServe(t *testing.T) {
 	rt.Close()
 }
 
+// healthyWithin is how long a test waits for a server to answer /healthz.
+// Starting one takes about 0.6 s under the race detector on an idle machine
+// (mostly Build: migrations and the bootstrap); CI runs the packages in
+// parallel on slower machines, so a fixed 2 s was not enough.
+const healthyWithin = 30 * time.Second
+
 func waitHealthy(t *testing.T, url string) {
 	t.Helper()
-	for i := 0; i < 100; i++ {
-		if res, err := http.Get(url + "/healthz"); err == nil && res.StatusCode == 200 {
-			res.Body.Close()
-			return
+	waitServing(t, url, nil, nil)
+}
+
+// waitServing waits until url answers /healthz. If the server's Main
+// returns first (exited receives its exit code), it fails at once with the
+// server's error output instead of waiting for the deadline.
+func waitServing(t *testing.T, url string, exited <-chan int, errs *lockedBuffer) {
+	t.Helper()
+	client := &http.Client{Timeout: 2 * time.Second}
+	deadline := time.Now().Add(healthyWithin)
+	exitedWith := func(code int) {
+		t.Helper()
+		msg := ""
+		if errs != nil {
+			msg = errs.String()
 		}
-		time.Sleep(20 * time.Millisecond)
+		t.Fatalf("server exited with code %d before it became healthy: %s", code, msg)
 	}
-	t.Fatal("server did not become healthy")
+	for time.Now().Before(deadline) {
+		select {
+		case code := <-exited:
+			exitedWith(code)
+		default:
+		}
+		if res, err := client.Get(url + "/healthz"); err == nil {
+			res.Body.Close()
+			if res.StatusCode == 200 {
+				return
+			}
+		}
+		select {
+		case code := <-exited:
+			exitedWith(code)
+		case <-time.After(20 * time.Millisecond):
+		}
+	}
+	t.Fatalf("server did not become healthy within %v", healthyWithin)
+}
+
+// lockedBuffer is a bytes.Buffer that a server goroutine can write to while
+// the test reads it.
+type lockedBuffer struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (l *lockedBuffer) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.Write(p)
+}
+
+func (l *lockedBuffer) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.String()
 }
 
 func TestBootstrap_DevAndWarn(t *testing.T) {
@@ -385,9 +440,9 @@ func TestCmdServe_Signal(t *testing.T) {
 	ln.Close()
 	os.WriteFile(path, bytes.Replace(b, []byte("127.0.0.1:0"), []byte(addr), 1), 0o600)
 	done := make(chan int, 1)
-	var out bytes.Buffer
-	go func() { done <- Main([]string{"serve", "-config", path, "-dev"}, "t", &out, io.Discard) }()
-	waitHealthy(t, "http://"+addr)
+	var out, errs lockedBuffer
+	go func() { done <- Main([]string{"serve", "-config", path, "-dev"}, "t", &out, &errs) }()
+	waitServing(t, "http://"+addr, done, &errs)
 	syscall.Kill(os.Getpid(), syscall.SIGINT)
 	select {
 	case code := <-done:
@@ -450,10 +505,11 @@ func TestListenFlags_ServeOnRequestedPort(t *testing.T) {
 	_, p, _ := net.SplitHostPort(ln.Addr().String())
 	ln.Close()
 	done := make(chan int, 1)
+	var errs lockedBuffer
 	go func() {
-		done <- Main([]string{"serve", "-config", path, "-address", "127.0.0.1", "-port", p}, "t", io.Discard, io.Discard)
+		done <- Main([]string{"serve", "-config", path, "-address", "127.0.0.1", "-port", p}, "t", io.Discard, &errs)
 	}()
-	waitHealthy(t, "http://127.0.0.1:"+p)
+	waitServing(t, "http://127.0.0.1:"+p, done, &errs)
 	if code, out, errs := run("healthcheck", "-port", p); code != 0 || out != "ok\n" {
 		t.Fatal(code, errs)
 	}
