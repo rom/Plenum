@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { art } from '../lib/artimg';
   import type { JoinView, QuestionView, QuizView, Results, Settings, Slide, TimerView, VideoView } from '../lib/types';
   import { app } from '../state/app.svelte';
   import VideoPlayer from './VideoPlayer.svelte';
@@ -9,7 +10,7 @@
   import ResultsView from './ResultsView.svelte';
   import JoinBar from './JoinBar.svelte';
   import JoinQRImage from './JoinQRImage.svelte';
-  import { displayHost, displayURL, formatCode } from '../lib/code';
+  import { displayHost, displayURL, formatCode, joinURL } from '../lib/code';
   import Countdown from './Countdown.svelte';
   import QAList from './QAList.svelte';
   import Reactions from './Reactions.svelte';
@@ -102,7 +103,7 @@
   {#if settings.show_join_bar !== false && code && layout !== 'minimal'}
     <JoinBar {code} {publicURL} qr={!preview} compact={preview} {join} />
   {/if}
-  {#if settings.logo}<img class="logo" src={settings.logo} alt="" />{/if}
+  {#if settings.logo}<img class="logo" use:art={settings.logo} alt="" />{/if}
 
   <div class="frame body" data-frame={settings.frame}>
     {#if active && showTimer && slide?.type === 'content'}
@@ -126,7 +127,7 @@
         </header>
         <div class="cc-main">
           <div class="cc-chart"><DataChartView chart={slide.data_chart} size="lg" {lang} /></div>
-          {#if slide.image}<img src={slide.image} alt="" class="img cc-img" />{/if}
+          {#if slide.image}<img use:art={slide.image} alt={slide.image_alt ?? ''} class="img cc-img" />{/if}
         </div>
       </div>
     {:else if slide.type === 'content' && slide.video}
@@ -143,7 +144,7 @@
           <h1 class="title">{slide.title}</h1>
           {#if slide.body}<p class="text">{slide.body}</p>{/if}
         </div>
-        {#if slide.image}<img src={slide.image} alt="" class="img" />{/if}
+        {#if slide.image}<img use:art={slide.image} alt={slide.image_alt ?? ''} class="img" />{/if}
       </div>
     {:else}
       <header class="head">
@@ -161,7 +162,7 @@
       </header>
       <div class="main">
         {#if slide.video}<div class="vid side">{@render player(slide)}</div>
-        {:else if slide.image && layout === 'split' && !pinBoard(slide)}<img src={slide.image} alt="" class="img side" />{/if}
+        {:else if slide.image && layout === 'split' && !pinBoard(slide)}<img use:art={slide.image} alt={slide.image_alt ?? ''} class="img side" />{/if}
         <div class="res" use:fit={{ key: fitKey, items: isWall ? ':is(.wall, .qa) > li' : undefined, onhidden: (n) => (dropped = n) }}>
           {#if slide.type === 'qa'}
             <QAList questions={visibleQs} size="lg" max={preview ? 3 : 8} />
@@ -180,7 +181,7 @@
             <p class="more">{ta('screen.more', { count: dropped })}</p>
           {/if}
         </div>
-        {#if slide.image && !slide.video && layout !== 'split' && !pinBoard(slide)}<img src={slide.image} alt="" class="img corner" />{/if}
+        {#if slide.image && !slide.video && layout !== 'split' && !pinBoard(slide)}<img use:art={slide.image} alt={slide.image_alt ?? ''} class="img corner" />{/if}
       </div>
       {#if isInteractive(slide.type) && showResults}
         <div class="foot"><Icon name="users" size={18} /> {ta('screen.votes', { count: results?.respondents ?? respondents })}</div>
@@ -196,7 +197,7 @@
           <JoinQRImage url={join!.url!} size={640} cls="qr-big" />
           <p class="qr-link"><span>{ta('joincode.orOpen')}</span> <strong>{displayURL(join!.url!)}</strong></p>
         {:else}
-          <img class="qr-big" src="/api/v1/qr/{code}" alt="QR {formatCode(code)}" width="640" height="640" />
+          <JoinQRImage url={joinURL(publicURL, code)} src="/api/v1/qr/{code}" {code} size={640} cls="qr-big" />
           <p class="qr-link"><span>{ta('screen.useCode')}</span> <strong class="qr-code">{formatCode(code)}</strong></p>
         {/if}
       </div>

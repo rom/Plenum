@@ -2,7 +2,7 @@
   import { t } from '../../state/i18n.svelte';
   import Icon from '../Icon.svelte';
   import {
-    BYTE_UNITS, GRANTABLE, PROVIDER_KINDS, ROLES, changed, display, editable, helpKey, joinBytes, labelKey, lockReason,
+    BYTE_UNITS, GRANTABLE, PROVIDER_KINDS, ROLES, changed, display, editable, helpKey, joinBytes, labelKey, lockReason, optionKey,
     mapRows, newProvider, newToken, rowsMap, secretText, splitBytes, toggleGrant, validDuration,
     type Provider, type SettingField, type Token,
   } from '../../lib/settings';
@@ -96,7 +96,7 @@
       value={value as string} oninput={(e) => (value = e.currentTarget.value)} />
   {:else if field.kind === 'string' && field.enum?.length}
     <select id={id} disabled={!can} aria-describedby={describedBy} aria-invalid={errors.length > 0} value={value as string} onchange={(e) => (value = e.currentTarget.value)}>
-      {#each field.enum as o (o)}<option value={o}>{o === '' ? t('settings.none') : o}</option>{/each}
+      {#each field.enum as o (o)}<option value={o}>{o === '' ? t('settings.none') : optionKey(field.key, o) ? t(optionKey(field.key, o)!) : o}</option>{/each}
     </select>
   {:else if field.kind === 'string'}
     <input id={id} type="text" spellcheck="false" disabled={!can} aria-describedby={describedBy} aria-invalid={errors.length > 0} value={value as string} oninput={(e) => (value = e.currentTarget.value)} />

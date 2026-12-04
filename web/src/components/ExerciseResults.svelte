@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { art } from '../lib/artimg';
   import type { EntryView, Results, Slide } from '../lib/types';
   import { scaleValues, scoreText } from '../lib/exercises';
   import { formatNumber } from '../lib/format';
@@ -119,7 +120,7 @@
     {#each results.best_worst as r (r.id)}
       {@const o = opt(r.id)}
       <li>
-        <span class="lbl">{#if r.image ?? o?.image}<img src={r.image ?? o?.image} alt="" />{/if}{r.label || r.alt}</span>
+        <span class="lbl">{#if r.image ?? o?.image}<img use:art={r.image ?? o?.image} alt="" />{/if}{r.label || r.alt}</span>
         <span class="div" aria-hidden="true"><span class="neg" style:width="{Math.max(0, -r.score) * 50}%"></span><span class="pos" style:width="{Math.max(0, r.score) * 50}%"></span></span>
         <span class="v">{scoreText(r.score, lang)}</span>
         <span class="sr-only">{ta('results.bwRow', { best: r.best, worst: r.worst, shown: r.shown })}</span>
@@ -135,7 +136,7 @@
       {#each results.pairwise as r, i (r.id)}
         <tr>
           <td>{i + 1}</td>
-          <th scope="row">{#if r.image}<img src={r.image} alt="" />{/if}{r.label || r.alt}</th>
+          <th scope="row">{#if r.image}<img use:art={r.image} alt="" />{/if}{r.label || r.alt}</th>
           <td><span class="bar strength" style:width="{Math.min(100, r.strength * 2)}%"></span><span class="v">{pct(r.strength)}</span></td>
           <td class="num">{pct(r.win_rate)} <small class="muted">({r.wins}/{r.comparisons})</small></td>
         </tr>

@@ -2,6 +2,7 @@
   import { api, ApiError } from '../lib/api';
   import { parseUnsubscribeHash } from '../lib/schedule';
   import { app, uiTheme } from '../state/app.svelte';
+  import { loginTheme } from '../lib/uitheme';
   import { t } from '../state/i18n.svelte';
 
   // The unsubscribe link of schedule invitations and reminders. The token
@@ -33,7 +34,7 @@
   }
 </script>
 
-<div class="login stage" data-theme={uiTheme() === 'dark' ? 'midnight' : 'lavender'} data-decoration="aurora">
+<div class="login stage" data-theme={loginTheme(uiTheme())} data-decoration="aurora">
   <main id="main" tabindex="-1">
     <a class="brand" href="/"><img src={app.info?.logo_url || '/logo-mark.svg'} alt="" width="44" height="44" /><span>{app.info?.product_name ?? 'Plenum'}</span></a>
     <div class="card box">

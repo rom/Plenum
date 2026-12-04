@@ -151,8 +151,9 @@ export interface Slide {
   y_label?: string;
   quadrants?: string[];
   max_pins?: number;
-  /** Pin quiz: the image's text alternative and the correct areas (sent to phones only after the reveal). */
+  /** Text alternative of the slide picture (empty: decorative; required on a pin quiz). */
   image_alt?: string;
+  /** Pin quiz: the correct areas (sent to phones only after the reveal). */
   areas?: Area[];
   data_chart?: DataChart;
   merge_words?: boolean;
@@ -804,7 +805,8 @@ export interface ParticipantFrame {
   slide_index: number;
   slide_count: number;
   slide?: Slide;
-  slides?: Slide[];
+  /** Self-paced: revision of the questions; each phone fetches its own window (see lib/readahead.ts). */
+  deck?: string;
   locked: boolean;
   results_visible: boolean;
   results?: Results;
@@ -1025,6 +1027,8 @@ export interface User {
   disabled: boolean;
   created_at: number;
   last_login: number;
+  /** Appearance of the application chosen by the user ("" or absent: the organisation default). */
+  ui_theme?: string;
   /** Home unit (administration lists only). */
   unit_id?: string;
   admin_units?: string[];
@@ -1046,6 +1050,8 @@ export interface Info {
   accent_color: string;
   default_theme: string;
   default_font: string;
+  /** Organisation default appearance of the application ("system" or a theme name). */
+  app_theme?: string;
   background_image: string;
   support_url: string;
   privacy_url: string;
@@ -1343,6 +1349,18 @@ export interface CatalogueItem {
   can_review: boolean;
   can_use: boolean;
   visible_version: number;
+  /** Links the language versions of the same content (starter question bank). */
+  translation_group?: string;
+  /** The other language versions the caller can see. */
+  translations?: CatalogueTranslation[];
+}
+
+/** Another language version of a catalogue item. */
+export interface CatalogueTranslation {
+  id: string;
+  language: string;
+  title: string;
+  can_use: boolean;
 }
 
 export interface CatalogueList {

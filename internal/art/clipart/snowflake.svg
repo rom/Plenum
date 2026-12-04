@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="60" cy="60" r="54" fill="var(--art-soft,#e7ecff)"/>
+  <path d="M60.0 60.0L60.0 16.0M60.0 60.0L98.1 38.0M60.0 60.0L98.1 82.0M60.0 60.0L60.0 104.0M60.0 60.0L21.9 82.0M60.0 60.0L21.9 38.0" fill="none" stroke="var(--art-1,#3b5bdb)" stroke-width="6"/>
+  <path d="M60.0 36.0L52.9 28.9M60.0 36.0L67.1 28.9M60.0 24.0L54.3 18.3M60.0 24.0L65.7 18.3M80.8 48.0L83.4 38.3M80.8 48.0L90.4 50.6M91.2 42.0L93.2 34.3M91.2 42.0L98.9 44.1M80.8 72.0L90.4 69.4M80.8 72.0L83.4 81.7M91.2 78.0L98.9 75.9M91.2 78.0L93.2 85.7M60.0 84.0L67.1 91.1M60.0 84.0L52.9 91.1M60.0 96.0L65.7 101.7M60.0 96.0L54.3 101.7M39.2 72.0L36.6 81.7M39.2 72.0L29.6 69.4M28.8 78.0L26.8 85.7M28.8 78.0L21.1 75.9M39.2 48.0L29.6 50.6M39.2 48.0L36.6 38.3M28.8 42.0L21.1 44.1M28.8 42.0L26.8 34.3" fill="none" stroke="var(--art-1,#3b5bdb)" stroke-width="5"/>
+  <polygon points="60,50 69,55 69,65 60,70 51,65 51,55" fill="var(--art-white,#ffffff)" stroke="var(--art-1,#3b5bdb)" stroke-width="4"/>
+  <circle cx="22" cy="22" r="3" fill="var(--art-white,#ffffff)"/>
+  <circle cx="100" cy="100" r="4" fill="var(--art-white,#ffffff)"/>
+  <circle cx="102" cy="18" r="2.5" fill="var(--art-white,#ffffff)"/>
+</svg>

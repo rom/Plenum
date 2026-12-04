@@ -1,0 +1,55 @@
+# Exit ticket (svenska): en snabb, anonym avstämning i slutet av lektionen
+# som eleverna svarar på i egen takt. Läraren ser vad som behöver tas upp
+# igen nästa gång.
+title: Exit ticket – innan du går
+settings:
+  theme: candy
+  font: lexend
+  frame: rounded
+  layout: classic
+  pace: audience
+  text_moderation: true
+  profanity: block
+  language: sv
+  progress:
+    enabled: true
+    design: dots
+slides:
+  - type: content
+    title: Innan du går…
+    body: |
+      Svara på några snabba frågor om dagens lektion.
+      Det tar två minuter och är helt anonymt.
+  - type: scale
+    title: Hur väl förstod du…
+    scale_min: 1
+    scale_max: 4
+    min_label: Inte alls
+    max_label: Helt och hållet
+    options:
+      - label: Det vi gick igenom idag
+      - label: Uppgifterna vi arbetade med
+  - type: fill_blanks
+    title: Avsluta meningen
+    cloze: Idag lärde jag mig ___.
+    cloud_layout: horizontal
+  - type: multiple_choice
+    title: Hur var tempot på lektionen?
+    options:
+      - label: För långsamt
+      - label: Lagom
+      - label: För snabbt
+  - type: yes_no
+    title: Skulle du kunna förklara dagens viktigaste begrepp för en kompis?
+    dont_know: true
+  - type: word_cloud
+    title: Ett ord som beskriver dagens lektion
+    max_entries: 1
+    merge_words: true
+  - type: open_text
+    title: Vilken fråga har du fortfarande?
+    max_entries: 1
+    max_length: 280
+  - type: content
+    title: Tack – vi ses nästa lektion!
+    body: Vi börjar nästa gång med de frågor som flest av er undrade över.

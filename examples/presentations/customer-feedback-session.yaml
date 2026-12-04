@@ -1,0 +1,87 @@
+# Customer feedback session: Net Promoter Score, where the product helps
+# today, a 100-point budget for the roadmap, desirability against
+# feasibility, and an optional follow-up form with an e-mail address.
+title: Customer feedback session
+settings:
+  theme: desert
+  font: raleway
+  frame: polaroid
+  layout: classic
+  text_moderation: true
+  reactions: true
+  language: en
+slides:
+  - type: content
+    title: Thank you for joining us
+    body: |
+      We want to hear what works, what doesn't and what you need next.
+      Your answers are anonymous unless you choose to leave your e-mail at the end.
+  - type: nps
+    title: How likely are you to recommend us to a colleague or friend?
+  - type: multiple_choice
+    title: What do you mainly use the product for?
+    multi_select: true
+    max_choices: 3
+    chart: bars
+    options:
+      - label: Planning work
+      - label: Reporting
+      - label: Working with my team
+      - label: Talking to customers
+      - label: Something else
+  - type: word_cloud
+    title: Describe the product in one word
+    max_entries: 1
+    merge_words: true
+  - type: points
+    title: Spend 100 points on what we should build next
+    budget: 100
+    options:
+      - label: A mobile app
+      - label: Better reports
+      - label: More integrations
+      - label: Faster performance
+      - label: Simpler pricing
+  - type: matrix
+    title: Place our ideas on how much you want them and how easy you think they are
+    preset: feasibility_desirability
+    options:
+      - label: Offline mode
+      - label: Shared templates
+      - label: Single sign-on
+      - label: Custom dashboards
+  - type: ranking
+    title: What frustrates you most today?
+    options:
+      - label: Too many clicks
+      - label: Slow loading
+      - label: Hard to find things
+      - label: Missing features
+      - label: Unclear pricing
+  - type: open_text
+    title: If you could change one thing, what would it be?
+    max_entries: 2
+    max_length: 300
+    layout: cards
+  - type: form
+    title: Would you like us to follow up?
+    body: Optional. Only the product team sees your contact details.
+    fields:
+      - id: email
+        label: E-mail
+        kind: email
+      - id: topics
+        label: What would you like to talk about?
+        kind: multi_choice
+        options:
+          - label: Joining a beta
+          - label: A demo of new features
+          - label: A problem I have
+      - id: consent
+        label: You may contact me about my feedback
+        kind: checkbox
+  - type: content
+    title: Thank you!
+    body: |
+      We read every answer.
+      We'll share what we heard – and what we decided – in the next newsletter.

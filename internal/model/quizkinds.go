@@ -261,7 +261,7 @@ func clearQuiz(s *Slide) {
 		s.PartialCredit = false
 	}
 	if k != QuizPin {
-		s.Areas, s.ImageAlt = nil, ""
+		s.Areas = nil
 	}
 	if s.Type == Quiz && k != QuizChoice && k != QuizTrueFalse {
 		s.Correct = nil

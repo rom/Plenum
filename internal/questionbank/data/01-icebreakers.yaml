@@ -1,0 +1,213 @@
+# Icebreakers: light questions to warm up a group.
+category: icebreakers
+topic: {en: Icebreakers, sv: Isbrytare, nb: Isbrytere, da: Isbrydere, fi: Jäänmurtajat}
+tags: [icebreaker]
+questions:
+  - id: ice-mood-word
+    slide: {type: word_cloud, max_entries: 1}
+    en:
+      title: "Describe your mood today in one word"
+    sv:
+      title: "Beskriv ditt humör i dag med ett ord"
+    nb:
+      title: "Beskriv dagsformen din med ett ord"
+    da:
+      title: "Beskriv dit humør i dag med ét ord"
+    fi:
+      title: "Kuvaile tämänpäiväistä fiilistäsi yhdellä sanalla"
+
+  - id: ice-superpower
+    slide: {type: multiple_choice}
+    en:
+      title: "Which superpower would you pick?"
+      options: [Flying, Invisibility, Teleportation, Reading minds, Stopping time]
+    sv:
+      title: "Vilken superkraft skulle du välja?"
+      options: [Kunna flyga, Bli osynlig, Teleportera mig, Läsa tankar, Stoppa tiden]
+    nb:
+      title: "Hvilken superkraft ville du valgt?"
+      options: [Å kunne fly, Å bli usynlig, Teleportering, Å lese tanker, Å stoppe tiden]
+    da:
+      title: "Hvilken superkraft ville du vælge?"
+      options: [At kunne flyve, At blive usynlig, Teleportering, At læse tanker, At stoppe tiden]
+    fi:
+      title: "Minkä supervoiman valitsisit?"
+      options: [Lentotaidon, Näkymättömyyden, Teleporttauksen, Ajatustenluvun, Ajan pysäyttämisen]
+
+  - id: ice-coffee-tea
+    slide: {type: multiple_choice}
+    en:
+      title: "Coffee, tea or something else?"
+      options: [Coffee, Tea, Something else, "Nothing, thanks"]
+    sv:
+      title: "Kaffe, te eller något annat?"
+      options: [Kaffe, Te, Något annat, "Inget, tack"]
+    nb:
+      title: "Kaffe, te eller noe annet?"
+      options: [Kaffe, Te, Noe annet, "Ingenting, takk"]
+    da:
+      title: "Kaffe, te eller noget andet?"
+      options: [Kaffe, Te, Noget andet, "Ingenting, tak"]
+    fi:
+      title: "Kahvia, teetä vai jotain muuta?"
+      options: [Kahvia, Teetä, Jotain muuta, "Ei mitään, kiitos"]
+
+  - id: ice-dream-trip
+    slide: {type: word_cloud, max_entries: 2}
+    en:
+      title: "Where would you travel tomorrow if you could?"
+    sv:
+      title: "Vart skulle du resa i morgon om du kunde?"
+    nb:
+      title: "Hvor ville du reist i morgen hvis du kunne?"
+    da:
+      title: "Hvor ville du rejse hen i morgen, hvis du kunne?"
+    fi:
+      title: "Minne matkustaisit huomenna, jos voisit?"
+
+  - id: ice-battery
+    slide: {type: slider, min_value: 0, max_value: 100, step: 5}
+    en:
+      title: "How charged is your battery right now?"
+      unit: "%"
+    sv:
+      title: "Hur laddat är ditt batteri just nu?"
+      unit: "%"
+    nb:
+      title: "Hvor mye strøm er det på batteriet ditt akkurat nå?"
+      unit: "%"
+    da:
+      title: "Hvor meget strøm er der på dit batteri lige nu?"
+      unit: "%"
+    fi:
+      title: "Kuinka täynnä akkusi on juuri nyt?"
+      unit: "%"
+
+  - id: ice-morning-person
+    slide: {type: yes_no, dont_know: true}
+    en:
+      title: "Are you a morning person?"
+    sv:
+      title: "Är du en morgonmänniska?"
+    nb:
+      title: "Er du et A-menneske?"
+    da:
+      title: "Er du et A-menneske?"
+    fi:
+      title: "Oletko aamuihminen?"
+
+  - id: ice-hidden-talent
+    slide: {type: open_text, max_entries: 1}
+    en:
+      title: "What is a hidden talent or a fun fact few people know about you?"
+    sv:
+      title: "Vilken dold talang har du – eller vad är något roligt om dig som få känner till?"
+    nb:
+      title: "Hvilket skjult talent har du – eller hva er en morsom ting om deg som få vet?"
+    da:
+      title: "Hvilket skjult talent har du – eller hvad er en sjov ting om dig, som de færreste ved?"
+    fi:
+      title: "Mikä on piilevä lahjasi tai hauska fakta sinusta, jota harva tietää?"
+
+  - id: ice-season
+    slide: {type: multiple_choice}
+    en:
+      title: "Which season do you like best?"
+      options: [Spring, Summer, Autumn, Winter]
+    sv:
+      title: "Vilken årstid gillar du bäst?"
+      options: [Våren, Sommaren, Hösten, Vintern]
+    nb:
+      title: "Hvilken årstid liker du best?"
+      options: [Våren, Sommeren, Høsten, Vinteren]
+    da:
+      title: "Hvilken årstid kan du bedst lide?"
+      options: [Foråret, Sommeren, Efteråret, Vinteren]
+    fi:
+      title: "Mikä vuodenaika on suosikkisi?"
+      options: [Kevät, Kesä, Syksy, Talvi]
+
+  - id: ice-weekend-best
+    slide: {type: word_cloud, max_entries: 3}
+    en:
+      title: "What was the best part of your weekend?"
+    sv:
+      title: "Vad var det bästa med din helg?"
+    nb:
+      title: "Hva var det beste med helgen din?"
+    da:
+      title: "Hvad var det bedste ved din weekend?"
+    fi:
+      title: "Mikä oli viikonloppusi paras hetki?"
+
+  - id: ice-joining-from
+    slide: {type: multiple_choice}
+    en:
+      title: "Where are you joining us from today?"
+      options: [The office, Home, On the move, Somewhere else]
+    sv:
+      title: "Var befinner du dig i dag?"
+      options: [På kontoret, Hemma, På språng, Någon annanstans]
+    nb:
+      title: "Hvor deltar du fra i dag?"
+      options: [Kontoret, Hjemme, På farten, Et annet sted]
+    da:
+      title: "Hvor deltager du fra i dag?"
+      options: [Kontoret, Hjemmefra, På farten, Et andet sted]
+    fi:
+      title: "Mistä osallistut tänään?"
+      options: [Toimistolta, Kotoa, Liikkeeltä, Jostain muualta]
+
+  - id: ice-desert-island
+    slide: {type: ranking}
+    en:
+      title: "Rank what you would take to a desert island"
+      options: [A good book, A knife, A friend, Music, Sunscreen]
+    sv:
+      title: "Rangordna vad du skulle ta med dig till en öde ö"
+      options: [En bra bok, En kniv, En vän, Musik, Solkräm]
+    nb:
+      title: "Ranger hva du ville tatt med deg til en øde øy"
+      options: [En god bok, En kniv, En venn, Musikk, Solkrem]
+    da:
+      title: "Rangér, hvad du ville tage med på en øde ø"
+      options: [En god bog, En kniv, En ven, Musik, Solcreme]
+    fi:
+      title: "Laita järjestykseen, mitä ottaisit mukaan autiolle saarelle"
+      options: [Hyvän kirjan, Puukon, Ystävän, Musiikkia, Aurinkorasvaa]
+
+  - id: ice-week-weather
+    slide: {type: multiple_choice}
+    en:
+      title: "Which weather describes your week so far?"
+      options: [Sunny, Partly cloudy, Rainy, Stormy, Snowy and still]
+    sv:
+      title: "Vilket väder beskriver din vecka hittills?"
+      options: [Soligt, Halvklart, Regnigt, Stormigt, Snöigt och stilla]
+    nb:
+      title: "Hvilket vær beskriver uka di så langt?"
+      options: [Sol, Delvis skyet, Regn, Storm, Snø og vindstille]
+    da:
+      title: "Hvilket vejr beskriver din uge indtil nu?"
+      options: [Solskin, Let skyet, Regn, Storm, Sne og vindstille]
+    fi:
+      title: "Millainen sää kuvaa viikkoasi tähän mennessä?"
+      options: [Aurinkoinen, Puolipilvinen, Sateinen, Myrskyinen, Luminen ja tyyni]
+
+  - id: ice-snack-duel
+    slide: {type: pairwise}
+    en:
+      title: "Which snack wins?"
+      options: [Chocolate, Crisps, Fruit, Cinnamon buns]
+    sv:
+      title: "Vilket mellanmål vinner?"
+      options: [Choklad, Chips, Frukt, Kanelbullar]
+    nb:
+      title: "Hvilken snacks vinner?"
+      options: [Sjokolade, Potetgull, Frukt, Kanelboller]
+    da:
+      title: "Hvilken snack vinder?"
+      options: [Chokolade, Chips, Frugt, Kanelsnegle]
+    fi:
+      title: "Mikä välipala voittaa?"
+      options: [Suklaa, Sipsit, Hedelmät, Korvapuustit]

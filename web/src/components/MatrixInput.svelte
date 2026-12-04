@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { art } from '../lib/artimg';
   import type { Answer, Point, Slide } from '../lib/types';
   import { MATRIX_MAX, fractionToMatrix, matrixToPercent, nudge, pinFromClick } from '../lib/interactive';
   import { matrixStep, pos100, snapMatrix } from '../lib/exercises';
@@ -84,7 +85,7 @@
     {#each items as o, i (o.id)}
       <button type="button" class="chip" class:sel={selected === o.id} class:done={!!positions[o.id]} aria-pressed={selected === o.id} onclick={() => (selected = o.id)} {disabled}>
         <span class="n" style:background="var(--chart-{(i % 6) + 1})">{i + 1}</span>
-        {#if o.image}<img src={o.image} alt={o.label ? '' : o.alt} />{/if}
+        {#if o.image}<img use:art={o.image} alt={o.label ? '' : o.alt} />{/if}
         {#if o.label}<span>{o.label}</span>{/if}
       </button>
     {/each}

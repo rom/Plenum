@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { art } from '../lib/artimg';
   import { untrack } from 'svelte';
   import type { Answer, Slide } from '../lib/types';
   import { audienceT } from '../state/audience.svelte';
@@ -37,7 +38,7 @@
     {#each opts as o (o.id)}
       <button type="button" class="pic" class:sel={selected(o.id)} aria-pressed={selected(o.id)} disabled={disabled || busy} onclick={() => pick(o.id)}>
         <span class="frame">
-          {#if o.image}<img src={o.image} alt={o.alt ?? ''} loading="lazy" decoding="async" />{/if}
+          {#if o.image}<img use:art={o.image} alt={o.alt ?? ''} loading="lazy" decoding="async" />{/if}
           {#if selected(o.id)}<span class="mark" aria-hidden="true"><Icon name="check" size={22} /></span>{/if}
         </span>
         {#if o.label}<span class="lbl">{o.label}</span>{/if}

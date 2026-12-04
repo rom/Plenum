@@ -21,7 +21,7 @@ People join from their own phone with a code or QR code, in the browser: no app,
 
 ### 1. Create
 
-Start from one of **28 built-in templates** (all-hands, classroom, retrospective, decision workshop, trivia night and more), from your organisation's templates and content catalogue, or from an empty presentation. Import slides from PowerPoint, an outline, Markdown, CSV or Excel. The editor shows a live preview of the phone and the big screen, and has undo and redo, hidden slides, speaker notes, timers and co-editing.
+Start from one of **48 built-in templates** in five languages (all-hands, classroom, retrospective, decision workshop, onboarding, sprint review, safety briefing, trivia night and more), from your organisation's templates and content catalogue, or from an empty presentation. Import slides from PowerPoint, an outline, Markdown, CSV or Excel. The editor shows a live preview of the phone and the big screen, and has undo and redo, hidden slides, speaker notes, timers and co-editing.
 
 ![The Templates dialog with Built-in and Organisation tabs, a search field and cards for templates such as "All-hands pulse", "Product launch" and "Annual board meeting", each with a preview in its own theme and its number of slides, language, theme, font and slide types.](docs/screenshots/readme/create-templates.png)
 
@@ -155,6 +155,7 @@ Also available:
 * **Puzzles:** a crossword that fills in on the big screen as words are solved, and bingo (classic with called terms, or buzzword) with a shuffled card per player.
 * **Quiz kinds:** choice, true or false, type the answer, correct order, matching pairs, closest number, sort into groups and graded free text.
 * **Content slides** with text, pictures, video with captions, sound and data charts (columns, bars, line, pie, scatter, radar, funnel, gauge, waterfall, table and more).
+* **Picture library:** 234 icons and 64 clipart illustrations that take on the presentation's theme colours, searchable in five languages ([USAGE](docs/USAGE.md#picture-library)).
 
 [USAGE.md](docs/USAGE.md#question-types) describes each type and its options.
 
@@ -230,4 +231,4 @@ Version 0.1.0 (the MVP) is released. The roadmap items of v0.2 to v0.7 and the f
 
 ## Licence
 
-[MIT](LICENSE) © Plenum contributors. To report a security issue, see [SECURITY.md](SECURITY.md).
+[MIT](LICENSE) © Plenum contributors. The icons and clipart of the picture library were drawn for Plenum and are under the same licence ([internal/art/NOTICE.md](internal/art/NOTICE.md)). To report a security issue, see [SECURITY.md](SECURITY.md).

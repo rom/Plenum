@@ -59,6 +59,21 @@
     }
   }
 
+  async function removeStarter() {
+    if (!(await ask(t('catalogue.removeStarterConfirm'), { danger: true, confirm: t('catalogue.removeStarter') }))) return;
+    busy = true;
+    try {
+      const r = await api.del<{ removed: number }>('/api/v1/catalogue/starter');
+      toast(t('catalogue.starterRemoved', { n: r.removed }));
+      if (detail?.item.tags.includes('starter')) detail = null;
+      reload++;
+    } catch (e) {
+      toast(errorText(e, t('common.error')), 'error');
+    } finally {
+      busy = false;
+    }
+  }
+
   async function open(it: CatalogueItem | string) {
     const id = typeof it === 'string' ? it : it.id;
     const n = ++seq;
@@ -215,6 +230,17 @@
     </section>
   {/if}
 
+  {#if list?.can.starter}
+    <section class="card settings" aria-labelledby="cat-starter">
+      <h2 id="cat-starter">{t('catalogue.starter')}</h2>
+      <p class="muted small">{t('catalogue.starterHint')}</p>
+      <div class="row wrap">
+        <button class="btn sm" type="button" disabled={busy} onclick={addStarter}><Icon name="plus" size={16} />{t('catalogue.addStarter')}</button>
+        <button class="btn sm danger" type="button" disabled={busy} onclick={removeStarter}><Icon name="trash" size={16} />{t('catalogue.removeStarter')}</button>
+      </div>
+    </section>
+  {/if}
+
   <div class="split">
     <section aria-labelledby="cat-results">
       <h2 id="cat-results" class="sr-only">{t('catalogue.results')}</h2>
@@ -234,6 +260,11 @@
           {#if item.topic}<dt>{t('catalogue.topic')}</dt><dd>{item.topic}</dd>{/if}
           {#if item.objective}<dt>{t('catalogue.objective')}</dt><dd>{item.objective}</dd>{/if}
           {#if item.tags.length}<dt>{t('catalogue.tags')}</dt><dd>{item.tags.map((x) => '#' + x).join(' ')}</dd>{/if}
+          {#if item.language}<dt>{t('gallery.language')}</dt><dd>{languageNames[item.language as 'en'] ?? item.language}</dd>{/if}
+          {#if item.translations?.length}
+            <dt>{t('catalogue.otherLanguages')}</dt>
+            <dd class="langs">{#each item.translations as tr (tr.id)}<button class="btn sm ghost" type="button" onclick={() => open(tr.id)}>{languageNames[tr.language as 'en'] ?? tr.language}</button>{/each}</dd>
+          {/if}
           <dt>{t('catalogue.uses')}</dt><dd>{item.uses}</dd>
           <dt>{t('catalogue.updatedAt')}</dt><dd>{relativeTime(item.updated_at, Date.now(), lang())}</dd>
         </dl>
@@ -420,6 +451,7 @@
   .meta { display: grid; grid-template-columns: max-content 1fr; gap: 0.2rem 0.8rem; margin: 0; font-size: 0.9rem; }
   .meta dt { font-weight: 650; color: var(--muted); }
   .meta dd { margin: 0; overflow-wrap: anywhere; }
+  .meta dd.langs { display: flex; flex-wrap: wrap; gap: 0.3rem; }
   .desc { margin: 0; white-space: pre-wrap; }
   .row { display: flex; gap: 0.5rem; align-items: end; }
   .row.wrap { flex-wrap: wrap; }

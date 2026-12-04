@@ -21,14 +21,24 @@ type User struct {
 	LockedUntil  int64  `json:"-"`
 	CreatedAt    int64  `json:"created_at"`
 	LastLogin    int64  `json:"last_login"`
+	// UITheme is the colour theme the user chose for the application
+	// itself (not for presentations): "system", "light", "dark" or the
+	// name of a theme in internal/theme. Empty: the organisation default
+	// (branding.app_theme).
+	UITheme string `json:"ui_theme"`
 }
 
-const userCols = `id,email,name,role,password_hash,totp_secret,totp_last,mfa_enabled,oidc_subject,disabled,failed_logins,locked_until,created_at,last_login`
+// uiThemeMigration (migration 22) stores each user's appearance choice.
+var uiThemeMigration = []string{
+	`ALTER TABLE users ADD COLUMN ui_theme {KEY} NOT NULL DEFAULT ''`,
+}
+
+const userCols = `id,email,name,role,password_hash,totp_secret,totp_last,mfa_enabled,oidc_subject,disabled,failed_logins,locked_until,created_at,last_login,ui_theme`
 
 func scanUser(sc interface{ Scan(...any) error }) (*User, error) {
 	var u User
 	var mfa, dis int
-	err := sc.Scan(&u.ID, &u.Email, &u.Name, &u.Role, &u.PasswordHash, &u.TOTPSecret, &u.TOTPLast, &mfa, &u.OIDCSubject, &dis, &u.FailedLogins, &u.LockedUntil, &u.CreatedAt, &u.LastLogin)
+	err := sc.Scan(&u.ID, &u.Email, &u.Name, &u.Role, &u.PasswordHash, &u.TOTPSecret, &u.TOTPLast, &mfa, &u.OIDCSubject, &dis, &u.FailedLogins, &u.LockedUntil, &u.CreatedAt, &u.LastLogin, &u.UITheme)
 	if err != nil {
 		return nil, notFound(err)
 	}
@@ -46,12 +56,13 @@ func (s *Store) CreateUser(ctx context.Context, u *User) error {
 		u.CreatedAt = s.ms()
 	}
 	u.Email = NormalizeEmail(u.Email)
-	_, err := s.exec(ctx, `INSERT INTO users (`+userCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-		u.ID, u.Email, u.Name, u.Role, u.PasswordHash, u.TOTPSecret, u.TOTPLast, b2i(u.MFAEnabled), u.OIDCSubject, b2i(u.Disabled), u.FailedLogins, u.LockedUntil, u.CreatedAt, u.LastLogin)
+	_, err := s.exec(ctx, `INSERT INTO users (`+userCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		u.ID, u.Email, u.Name, u.Role, u.PasswordHash, u.TOTPSecret, u.TOTPLast, b2i(u.MFAEnabled), u.OIDCSubject, b2i(u.Disabled), u.FailedLogins, u.LockedUntil, u.CreatedAt, u.LastLogin, u.UITheme)
 	return s.conflict(err)
 }
 
-// UpdateUser writes all mutable fields of u.
+// UpdateUser writes all mutable fields of u except the appearance choice
+// (SetUITheme).
 func (s *Store) UpdateUser(ctx context.Context, u *User) error {
 	u.Email = NormalizeEmail(u.Email)
 	res, err := s.exec(ctx, `UPDATE users SET email=?,name=?,role=?,password_hash=?,totp_secret=?,totp_last=?,mfa_enabled=?,oidc_subject=?,disabled=?,failed_logins=?,locked_until=?,last_login=? WHERE id=?`,
@@ -60,6 +71,15 @@ func (s *Store) UpdateUser(ctx context.Context, u *User) error {
 		return s.conflict(err)
 	}
 	return affected(res, nil)
+}
+
+// SetUITheme stores a user's appearance choice (validated by the caller).
+// Only this column changes, so it never races with logins or admin edits.
+// Setting the same value again is not an error (MySQL counts no changed
+// rows then).
+func (s *Store) SetUITheme(ctx context.Context, id, theme string) error {
+	_, err := s.exec(ctx, `UPDATE users SET ui_theme=? WHERE id=?`, theme, id)
+	return err
 }
 
 // GetUser loads a user by id.

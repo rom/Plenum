@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { art } from '../lib/artimg';
   import type { Answer, Option, Slide } from '../lib/types';
   import { audienceT } from '../state/audience.svelte';
   const ta = audienceT();
@@ -45,13 +46,13 @@
   <p class="hint">{ta(matching ? 'part.matchHint' : 'part.sortHint')}</p>
   {#each items as o (o.id)}
     <fieldset>
-      <legend>{#if o.image}<img src={o.image} alt={o.label ? '' : o.alt} />{/if}{o.label}</legend>
+      <legend>{#if o.image}<img use:art={o.image} alt={o.label ? '' : o.alt} />{/if}{o.label}</legend>
       <div class="targets">
         {#each targets as c (c.id)}
           {@const other = matching ? usedBy(c.id, o.id) : undefined}
           <label class="target" class:sel={buckets[o.id] === c.id} class:taken={!!other}>
             <input type="radio" name="sort-{slide.id}-{o.id}" value={c.id} checked={buckets[o.id] === c.id} onchange={() => set(o.id, c.id)} {disabled} />
-            {#if c.image}<img src={c.image} alt={c.label ? '' : c.alt} />{/if}
+            {#if c.image}<img use:art={c.image} alt={c.label ? '' : c.alt} />{/if}
             {#if c.label}<span>{c.label}</span>{/if}
             {#if other}<span class="sr-only">({ta('part.matchTaken', { item: other.label || other.alt || '' })})</span>{/if}
           </label>

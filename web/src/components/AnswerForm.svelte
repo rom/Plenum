@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { art } from '../lib/artimg';
   import { untrack } from 'svelte';
   import type { Answer, Slide } from '../lib/types';
   import { charCount } from '../lib/format';
@@ -146,7 +147,7 @@
         onclick={() => pick(o.id)}
       >
         {#if slide.type === 'quiz'}<span class="shape" aria-hidden="true">{shapes[i % 8]}</span>{/if}
-        {#if o.image}<img src={o.image} alt="" />{/if}
+        {#if o.image}<img use:art={o.image} alt="" />{/if}
         <span class="lbl">{o.label}</span>
         {#if multi}<span class="box" aria-hidden="true">{#if chosen.includes(o.id)}<Icon name="check" size={18} />{/if}</span>{/if}
       </button>

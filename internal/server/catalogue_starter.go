@@ -8,6 +8,7 @@ import (
 
 	"github.com/rom/plenum/internal/auth"
 	"github.com/rom/plenum/internal/model"
+	"github.com/rom/plenum/internal/questionbank"
 	"github.com/rom/plenum/internal/store"
 )
 
@@ -17,17 +18,72 @@ const StarterTag = "starter"
 // maxStarterQuizSet is the largest quiz set made from one example.
 const maxStarterQuizSet = 20
 
+// Translation groups of the question bank: one per question and one per
+// quiz set, the same in every installation, so a language version added
+// later joins the versions already there.
+const (
+	starterGroupPrefix    = "starter:"
+	starterSetGroupPrefix = "starter-set:"
+)
+
 // starterItem is one piece of starter content before it is stored.
 type starterItem struct {
 	in  itemInput
 	doc *store.CatalogueDoc
 }
 
-// starterItems turns the built-in example presentations into catalogue
+// starterItems is the starter content: the questions and quiz sets of
+// the built-in examples (exampleItems) followed by the question bank
+// (bankItems).
+func (s *Server) starterItems() []starterItem {
+	return append(s.exampleItems(), s.bankItems()...)
+}
+
+// bankItems turns the curated question bank into catalogue items: every
+// question once per language, and every quiz set of the bank once per
+// language, each language version linked to the others by a translation
+// group.
+func (s *Server) bankItems() []starterItem {
+	bank, err := questionbank.Load()
+	if err != nil {
+		// The bank is embedded and tested; this only happens in a broken build.
+		s.log.Error("question bank not loaded", "err", err)
+		return nil
+	}
+	var out []starterItem
+	byID := map[string]questionbank.Question{}
+	for _, q := range bank.Questions {
+		byID[q.ID] = q
+		for _, l := range questionbank.Langs {
+			sl := q.Slides[l]
+			out = append(out, starterItem{
+				in: itemInput{Kind: model.KindQuestion, Scope: model.ScopeOrg, Title: sl.Title, Language: l, Topic: q.Topic[l],
+					Difficulty: q.Difficulty, Tags: append([]string{StarterTag}, q.Tags...), group: starterGroupPrefix + q.ID},
+				doc: &store.CatalogueDoc{Slides: []model.Slide{sl}},
+			})
+		}
+	}
+	for _, set := range bank.Sets {
+		for _, l := range questionbank.Langs {
+			doc := &store.CatalogueDoc{}
+			for _, id := range set.Questions {
+				doc.Slides = append(doc.Slides, byID[id].Slides[l])
+			}
+			out = append(out, starterItem{
+				in: itemInput{Kind: model.KindQuiz, Scope: model.ScopeOrg, Title: set.Title[l], Language: l, Topic: set.Topic[l],
+					Tags: append([]string{StarterTag}, set.Tags...), group: starterSetGroupPrefix + set.Category},
+				doc: doc,
+			})
+		}
+	}
+	return out
+}
+
+// exampleItems turns the built-in example presentations into catalogue
 // items: every interactive slide becomes a question, and every example
 // with two or more quiz questions also becomes a quiz set. Templates are
 // not added: the built-in templates are already in the gallery.
-func (s *Server) starterItems() []starterItem {
+func (s *Server) exampleItems() []starterItem {
 	var out []starterItem
 	seen := map[string]bool{}
 	for _, t := range s.templates {
@@ -70,7 +126,8 @@ func (s *Server) starterItems() []starterItem {
 
 // addStarterContent stores the starter content as approved organisation
 // items owned by u (an administrator), skipping items that already exist
-// with the starter tag and the same kind, language and title. It returns
+// with the starter tag and the same kind, language and title, or the same
+// translation group and language (a renamed copy). It returns
 // how many items were added. Items that fail validation are skipped: the
 // examples are validated at build time, so this only guards against media
 // the server cannot serve.
@@ -80,22 +137,20 @@ func (s *Server) addStarterContent(ctx context.Context, u *store.User) (int, err
 		return 0, err
 	}
 	have := map[string]bool{}
-	for off := 0; off <= store.MaxCatalogueOffset; off += store.MaxCataloguePage {
-		list, total, err := s.store.SearchCatalogue(ctx, store.CatalogueQuery{Tags: []string{StarterTag}, Limit: store.MaxCataloguePage, Offset: off,
-			Viewer: u.ID, AllUnits: true, PublishOrg: true, ManageOrg: true, Reviewer: true})
-		if err != nil {
-			return 0, err
+	err = s.eachStarterItem(ctx, u, func(it *store.CatalogueItem) error {
+		have[it.Kind+"\x00"+it.Language+"\x00"+strings.ToLower(it.Title)] = true
+		if it.TranslationGroup != "" {
+			have["\x01"+it.TranslationGroup+"\x00"+it.Language] = true
 		}
-		for _, it := range list {
-			have[it.Kind+"\x00"+it.Language+"\x00"+strings.ToLower(it.Title)] = true
-		}
-		if off+len(list) >= total || len(list) == 0 {
-			break
-		}
+		return nil
+	})
+	if err != nil {
+		return 0, err
 	}
 	n := 0
 	for _, si := range s.starterItems() {
-		if have[si.in.Kind+"\x00"+si.in.Language+"\x00"+strings.ToLower(si.in.Title)] {
+		if have[si.in.Kind+"\x00"+si.in.Language+"\x00"+strings.ToLower(si.in.Title)] ||
+			(si.in.group != "" && have["\x01"+si.in.group+"\x00"+si.in.Language]) {
 			continue
 		}
 		in := si.in
@@ -114,6 +169,27 @@ func (s *Server) addStarterContent(ctx context.Context, u *store.User) (int, err
 		n++
 	}
 	return n, nil
+}
+
+// eachStarterItem calls f for every item tagged as starter content, as
+// seen by the administrator u.
+func (s *Server) eachStarterItem(ctx context.Context, u *store.User, f func(*store.CatalogueItem) error) error {
+	for off := 0; off <= store.MaxCatalogueOffset; off += store.MaxCataloguePage {
+		list, total, err := s.store.SearchCatalogue(ctx, store.CatalogueQuery{Tags: []string{StarterTag}, Sort: "title",
+			Limit: store.MaxCataloguePage, Offset: off, Viewer: u.ID, AllUnits: true, PublishOrg: true, ManageOrg: true, Reviewer: true})
+		if err != nil {
+			return err
+		}
+		for _, it := range list {
+			if err := f(it); err != nil {
+				return err
+			}
+		}
+		if off+len(list) >= total || len(list) == 0 {
+			break
+		}
+	}
+	return nil
 }
 
 // SeedStarterCatalogue adds the starter content once, on the first start
@@ -186,4 +262,42 @@ func (s *Server) handleAddStarterContent(w http.ResponseWriter, r *http.Request)
 	}
 	s.audit(ctx, r, "", "catalogue.starter", "catalogue", "", "success", map[string]any{"items": n})
 	writeJSON(w, http.StatusOK, map[string]any{"added": n})
+}
+
+// handleRemoveStarterContent (DELETE /api/v1/catalogue/starter) deletes
+// the organisation items tagged as starter content, for the same people
+// who may add it. Personal and unit items with the tag are left alone.
+func (s *Server) handleRemoveStarterContent(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	u := principalFrom(ctx).user
+	c, err := s.catalogueCtx(ctx, u)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if !c.actor.PublishOrg || !c.actor.Reviewer {
+		s.failCatalogue(w, r, errForbidden)
+		return
+	}
+	var ids []string
+	err = s.eachStarterItem(ctx, u, func(it *store.CatalogueItem) error {
+		if it.Scope == model.ScopeOrg {
+			ids = append(ids, it.ID)
+		}
+		return nil
+	})
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	n := 0
+	for _, id := range ids {
+		if err := s.store.DeleteCatalogueItem(ctx, id); err != nil && !errors.Is(err, store.ErrNotFound) {
+			s.fail(w, r, err)
+			return
+		}
+		n++
+	}
+	s.audit(ctx, r, "", "catalogue.starter_remove", "catalogue", "", "success", map[string]any{"items": n})
+	writeJSON(w, http.StatusOK, map[string]any{"removed": n})
 }

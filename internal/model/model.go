@@ -14,6 +14,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/rom/plenum/internal/art"
 	"github.com/rom/plenum/internal/textutil"
 )
 
@@ -146,8 +147,9 @@ type Slide struct {
 	Quadrants []string `json:"quadrants,omitempty" yaml:"quadrants,omitempty"`
 	// Pin: how many pins each participant may place on the image.
 	MaxPins int `json:"max_pins,omitempty" yaml:"max_pins,omitempty"`
-	// Pin quiz (see pinquiz.go): the text alternative of the image and
-	// the correct areas (never sent to participants before the reveal).
+	// ImageAlt is the text alternative of Image (empty: decorative; a pin
+	// quiz requires one). Areas are the correct areas of a pin quiz (see
+	// pinquiz.go; never sent to participants before the reveal).
 	ImageAlt string `json:"image_alt,omitempty" yaml:"image_alt,omitempty"`
 	Areas    []Area `json:"areas,omitempty" yaml:"areas,omitempty"`
 	// MergeWords (word clouds): merge similar entries ("Climate",
@@ -428,6 +430,19 @@ func ValidMediaRef(s string) bool {
 	return err == nil && u.Scheme == "https" && u.Host != "" && u.User == nil
 }
 
+// ValidImageRef reports whether s is an acceptable picture of a slide, an
+// option or the logo: anything ValidMediaRef accepts or a reference to the
+// built-in picture library ("icon:rocket", "clipart:team-highfive", see
+// package art).
+func ValidImageRef(s string) bool {
+	if art.IsRef(s) {
+		return art.ValidRef(s)
+	}
+	return ValidMediaRef(s)
+}
+
+const imageRefRule = "must be an uploaded image, an https URL or a picture from the library"
+
 func clampDefault(v, lo, hi, def int) int {
 	if v == 0 {
 		return def
@@ -493,8 +508,8 @@ func NormalizeSettings(s *Settings) error {
 	if !ValidMediaRef(s.Background) {
 		return verr("settings.background", "must be an uploaded image or https URL")
 	}
-	if !ValidMediaRef(s.Logo) {
-		return verr("settings.logo", "must be an uploaded image or https URL")
+	if !ValidImageRef(s.Logo) {
+		return verr("settings.logo", imageRefRule)
 	}
 	if s.Teams != nil {
 		if err := normalizeTeams(s.Teams); err != nil {
@@ -538,7 +553,7 @@ func normalizeOptions(field string, opts []Option, min, max int) ([]Option, erro
 		o.Alt = textutil.Line(o.Alt, MaxAltRunes)
 		o.Match = textutil.Line(o.Match, MaxLabelRunes)
 		o.MatchAlt = textutil.Line(o.MatchAlt, MaxAltRunes)
-		if !ValidMediaRef(o.MatchImage) {
+		if !ValidImageRef(o.MatchImage) {
 			return nil, verr(fmt.Sprintf("%s[%d].match_image", field, i), "invalid image reference")
 		}
 		if o.ID == "" {
@@ -550,7 +565,7 @@ func normalizeOptions(field string, opts []Option, min, max int) ([]Option, erro
 		if seen[o.ID] {
 			return nil, verr(fmt.Sprintf("%s[%d].id", field, i), "duplicate id")
 		}
-		if !ValidMediaRef(o.Image) {
+		if !ValidImageRef(o.Image) {
 			return nil, verr(fmt.Sprintf("%s[%d].image", field, i), "invalid image reference")
 		}
 		if o.Label == "" && o.Image == "" {
@@ -589,8 +604,14 @@ func normalizeSlide(s *Slide, index int, lang string) error {
 	s.Notes = textutil.Block(s.Notes, MaxNotesRunes)
 	s.MinLabel = textutil.Line(s.MinLabel, MaxLabelRunes)
 	s.MaxLabel = textutil.Line(s.MaxLabel, MaxLabelRunes)
-	if !ValidMediaRef(s.Image) {
-		return verr(f("image"), "must be an uploaded image or https URL")
+	if !ValidImageRef(s.Image) {
+		return verr(f("image"), imageRefRule)
+	}
+	// The text alternative of the slide picture; empty marks it decorative
+	// (a pin quiz requires one, see normalizePinQuiz).
+	s.ImageAlt = textutil.Line(s.ImageAlt, MaxImageAltRunes)
+	if s.Image == "" {
+		s.ImageAlt = ""
 	}
 	if s.Chart != "" && !oneOf(s.Chart, Charts) {
 		return verr(f("chart"), "unknown chart %q", s.Chart)

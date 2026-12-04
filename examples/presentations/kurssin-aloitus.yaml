@@ -1,0 +1,77 @@
+# Kurssin aloitus (suomi): odotukset, lähtötaso ennen ja jälkeen,
+# oppimistavat, ajankäyttö, aiheiden painotus 100 pisteellä ja kysymykset
+# kurssista.
+title: Kurssin aloitus – odotukset
+settings:
+  theme: winter
+  font: outfit
+  frame: card
+  layout: classic
+  results_on_phones: true
+  text_moderation: true
+  qa_enabled: true
+  language: fi
+slides:
+  - type: content
+    title: Tervetuloa kurssille!
+    body: |
+      Ennen kuin aloitamme, kerro meille, mitä odotat kurssilta.
+      Vastaukset ovat nimettömiä.
+  - type: multiple_choice
+    title: Miksi tulit tälle kurssille?
+    multi_select: true
+    max_choices: 2
+    chart: bars
+    options:
+      - label: Kurssi kuuluu tutkintooni
+      - label: Aihe kiinnostaa minua
+      - label: Tarvitsen näitä taitoja työssä
+      - label: Haluan kokeilla jotain uutta
+  - type: word_cloud
+    title: Mitä odotat kurssilta? Kirjoita yksi tai kaksi sanaa
+    max_entries: 2
+    merge_words: true
+  - type: before_after
+    title: Kuinka hyvin hallitset kurssin aiheen tällä hetkellä?
+    format: scale
+    scale_min: 1
+    scale_max: 5
+    min_label: En lainkaan
+    max_label: Erittäin hyvin
+    notes: Kysy "ennen"-kierros nyt ja "jälkeen"-kierros kurssin viimeisellä kerralla.
+  - type: ranking
+    title: Mikä auttaa sinua oppimaan parhaiten?
+    options:
+      - label: Luennot
+      - label: Harjoitustehtävät
+      - label: Ryhmätyöt
+      - label: Itsenäinen lukeminen
+      - label: Palaute opettajalta
+  - type: slider
+    title: Kuinka monta tuntia viikossa aiot käyttää kurssiin?
+    min_value: 0
+    max_value: 20
+    step: 1
+    unit: h
+  - type: points
+    title: Jaa 100 pistettä sen mukaan, mihin haluat käyttää eniten aikaa
+    budget: 100
+    options:
+      - label: Teoria
+      - label: Käytännön harjoitukset
+      - label: Projektityö
+      - label: Vierailijaluennot
+  - type: open_text
+    title: Mikä kurssissa mietityttää sinua?
+    max_entries: 2
+    max_length: 280
+  - type: yes_no
+    title: Ovatko kurssin aikataulu ja arviointi sinulle selviä?
+    dont_know: true
+  - type: qa
+    title: Kysy kurssista
+  - type: content
+    title: Hyvä alku!
+    body: |
+      Käymme odotukset läpi seuraavalla kerralla.
+      Palaamme lähtötasokysymykseen kurssin lopussa ja katsomme, kuinka paljon olette oppineet.

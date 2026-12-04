@@ -142,3 +142,37 @@ export function seconds(ms: number | undefined): string {
 export function newerApproved(item: Pick<CatalogueItem, 'approved_version' | 'status'>, version: number): boolean {
   return item.status !== 'retired' && item.approved_version > version;
 }
+
+type Translatable = Pick<CatalogueItem, 'id' | 'language' | 'can_use' | 'translations'>;
+
+/**
+ * The id of the version of an item to insert into a presentation in
+ * `lang`: the item itself when it is in that language (or has no usable
+ * translation in it), otherwise its usable translation.
+ */
+export function versionFor(item: Translatable, lang: string): string {
+  if (!lang || item.language === lang) return item.id;
+  const tr = (item.translations ?? []).find((x) => x.language === lang && x.can_use);
+  return tr ? tr.id : item.id;
+}
+
+/**
+ * The ids to insert for the selected items: with `lang`, each one swapped
+ * for its version in that language; the same content picked in several
+ * languages is inserted once. Unknown ids are kept as they are.
+ */
+export function insertIDs(selected: string[], known: Map<string, Translatable>, lang = ''): string[] {
+  const out: string[] = [];
+  for (const id of selected) {
+    const it = known.get(id);
+    const v = it && lang ? versionFor(it, lang) : id;
+    if (!out.includes(v)) out.push(v);
+  }
+  return out;
+}
+
+/** The languages an item also exists in, in the order of `order`. */
+export function otherLanguages(item: Pick<CatalogueItem, 'translations'>, order: readonly string[]): string[] {
+  const have = new Set((item.translations ?? []).map((x) => x.language));
+  return order.filter((l) => have.has(l));
+}

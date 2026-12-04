@@ -1,0 +1,152 @@
+# Quiz: languages and words.
+category: quiz-language
+topic: {en: Language, sv: Språk, nb: Språk, da: Sprog, fi: Kieli}
+set: {en: Language quiz, sv: Språkquiz, nb: Språkquiz, da: Sprogquiz, fi: Kielivisa}
+tags: [quiz, language]
+questions:
+  - id: lang-not-germanic
+    difficulty: 2
+    slide: {type: quiz, correct: [c], shuffle: true}
+    en:
+      title: "Which of these languages is NOT a North Germanic language?"
+      options: [Icelandic, Faroese, Finnish, Danish]
+      explanation: "Finnish is a Finno-Ugric (Uralic) language, related to Estonian."
+    sv:
+      title: "Vilket av de här språken är INTE ett nordgermanskt språk?"
+      options: [Isländska, Färöiska, Finska, Danska]
+      explanation: "Finska är ett finskugriskt (uraliskt) språk, besläktat med estniska."
+    nb:
+      title: "Hvilket av disse språkene er IKKE et nordgermansk språk?"
+      options: [Islandsk, Færøysk, Finsk, Dansk]
+      explanation: "Finsk er et finsk-ugrisk (uralsk) språk i slekt med estisk."
+    da:
+      title: "Hvilket af disse sprog er IKKE et nordgermansk sprog?"
+      options: [Islandsk, Færøsk, Finsk, Dansk]
+      explanation: "Finsk er et finsk-ugrisk (uralsk) sprog i familie med estisk."
+    fi:
+      title: "Mikä näistä kielistä EI ole pohjoisgermaaninen kieli?"
+      options: [Islanti, Fääri, Suomi, Tanska]
+      explanation: "Suomi on suomalais-ugrilainen eli uralilainen kieli ja viron sukukieli."
+
+  - id: lang-thank-you
+    difficulty: 1
+    slide: {type: quiz, quiz_kind: match, partial_credit: true}
+    en:
+      title: "Match each language with its word for “thank you”"
+      options: [Finnish, Swedish, Danish, Norwegian]
+      matches: [kiitos, tack, tak, takk]
+    sv:
+      title: "Para ihop varje språk med dess ord för ”tack”"
+      options: [Finska, Svenska, Danska, Norska]
+      matches: [kiitos, tack, tak, takk]
+    nb:
+      title: "Koble hvert språk med ordet for «takk»"
+      options: [Finsk, Svensk, Dansk, Norsk]
+      matches: [kiitos, tack, tak, takk]
+    da:
+      title: "Forbind hvert sprog med dets ord for »tak«"
+      options: [Finsk, Svensk, Dansk, Norsk]
+      matches: [kiitos, tack, tak, takk]
+    fi:
+      title: "Yhdistä kukin kieli ja sen sana kiitokselle"
+      options: [Suomi, Ruotsi, Tanska, Norja]
+      matches: [kiitos, tack, tak, takk]
+
+  - id: lang-palindrome
+    difficulty: 1
+    slide: {type: quiz, correct: [a], shuffle: true}
+    en:
+      title: "Which word is a palindrome (reads the same backwards)?"
+      options: [level, letter, label, lever]
+      explanation: "“Level” is spelled the same in both directions."
+    sv:
+      title: "Vilket ord är ett palindrom (läses likadant baklänges)?"
+      options: [kajak, kanot, kakel, kalas]
+      explanation: "”Kajak” stavas likadant åt båda hållen."
+    nb:
+      title: "Hvilket ord er et palindrom (leses likt baklengs)?"
+      options: [regninger, regnskap, regnbue, regnvær]
+      explanation: "«Regninger» staves likt begge veier."
+    da:
+      title: "Hvilket ord er et palindrom (læses ens baglæns)?"
+      options: [kajak, kano, kaktus, kanal]
+      explanation: "»Kajak« staves ens begge veje."
+    fi:
+      title: "Mikä sana on palindromi (sama takaperin luettuna)?"
+      options: [saippuakauppias, saippuakupla, kauppakassi, kauppias]
+      explanation: "”Saippuakauppias” on sama kumpaankin suuntaan luettuna."
+
+  - id: lang-letter-o-slash
+    difficulty: 2
+    slide: {type: quiz, correct: [a], shuffle: true}
+    en:
+      title: "Which letter is used in Danish and Norwegian but not in Swedish?"
+      options: [Ø, Ä, Ö, Å]
+      explanation: "Swedish uses Ä and Ö where Danish and Norwegian use Æ and Ø. All three use Å."
+    sv:
+      title: "Vilken bokstav används i danska och norska men inte i svenska?"
+      options: [Ø, Ä, Ö, Å]
+      explanation: "Svenskan har Ä och Ö där danskan och norskan har Æ och Ø. Alla tre har Å."
+    nb:
+      title: "Hvilken bokstav brukes i dansk og norsk, men ikke i svensk?"
+      options: [Ø, Ä, Ö, Å]
+      explanation: "Svensk bruker Ä og Ö der dansk og norsk har Æ og Ø. Alle tre har Å."
+    da:
+      title: "Hvilket bogstav bruges i dansk og norsk, men ikke i svensk?"
+      options: [Ø, Ä, Ö, Å]
+      explanation: "Svensk bruger Ä og Ö, hvor dansk og norsk har Æ og Ø. Alle tre har Å."
+    fi:
+      title: "Mitä kirjainta käytetään tanskassa ja norjassa mutta ei ruotsissa?"
+      options: [Ø, Ä, Ö, Å]
+      explanation: "Ruotsissa on Ä ja Ö siellä, missä tanskassa ja norjassa on Æ ja Ø. Kaikissa kolmessa on Å."
+
+  - id: lang-finnish-swedish
+    difficulty: 1
+    slide:
+      type: quiz
+      quiz_kind: categorize
+      options: [{match: a}, {match: b}, {match: a}, {match: b}, {match: a}, {match: b}]
+    en:
+      title: "Finnish or Swedish? Sort the words"
+      categories: [Finnish, Swedish]
+      options: [kiitos, tack, sisu, lagom, kahvi, fika]
+    sv:
+      title: "Finska eller svenska? Sortera orden"
+      categories: [Finska, Svenska]
+      options: [kiitos, tack, sisu, lagom, kahvi, fika]
+    nb:
+      title: "Finsk eller svensk? Sorter ordene"
+      categories: [Finsk, Svensk]
+      options: [kiitos, tack, sisu, lagom, kahvi, fika]
+    da:
+      title: "Finsk eller svensk? Sortér ordene"
+      categories: [Finsk, Svensk]
+      options: [kiitos, tack, sisu, lagom, kahvi, fika]
+    fi:
+      title: "Suomea vai ruotsia? Lajittele sanat"
+      categories: [Suomi, Ruotsi]
+      options: [kiitos, tack, sisu, lagom, kahvi, fika]
+
+  - id: lang-most-speakers
+    difficulty: 2
+    slide: {type: quiz, correct: [c], shuffle: true}
+    en:
+      title: "Which language has the most native speakers in the world?"
+      options: [English, Spanish, Mandarin Chinese, Hindi]
+      explanation: "Mandarin has over 900 million native speakers. Counting second-language speakers too, English is the largest."
+    sv:
+      title: "Vilket språk har flest modersmålstalare i världen?"
+      options: [Engelska, Spanska, Mandarin, Hindi]
+      explanation: "Mandarin har över 900 miljoner modersmålstalare. Räknar man även dem som talar det som andraspråk är engelska störst."
+    nb:
+      title: "Hvilket språk har flest morsmålsbrukere i verden?"
+      options: [Engelsk, Spansk, Mandarin, Hindi]
+      explanation: "Mandarin har over 900 millioner morsmålsbrukere. Regner man med dem som har det som andrespråk, er engelsk størst."
+    da:
+      title: "Hvilket sprog har flest modersmålstalere i verden?"
+      options: [Engelsk, Spansk, Mandarin, Hindi]
+      explanation: "Mandarin har over 900 millioner modersmålstalere. Medregner man dem, der taler det som andetsprog, er engelsk størst."
+    fi:
+      title: "Millä kielellä on maailmassa eniten äidinkielisiä puhujia?"
+      options: [Englanti, Espanja, Mandariinikiina, Hindi]
+      explanation: "Mandariinikiinaa puhuu äidinkielenään yli 900 miljoonaa ihmistä. Kun mukaan lasketaan toisena kielenä puhuvat, englanti on suurin."

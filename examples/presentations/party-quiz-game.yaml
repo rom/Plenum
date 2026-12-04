@@ -1,0 +1,100 @@
+# Wedding or party quiz game: two teams play against each other with
+# trivia about love and weddings, sounds for the countdown, the reveal and
+# the leaderboard, and wishes for the hosts at the end.
+title: Wedding and party quiz game
+settings:
+  theme: sakura
+  font: playfair
+  frame: polaroid
+  layout: focus
+  nicknames: true
+  reactions: true
+  text_moderation: true
+  profanity: block
+  language: en
+  teams:
+    enabled: true
+    assign: choose
+    scoring: average
+    teams:
+      - {id: friends, name: Friends}
+      - {id: family, name: Family}
+  sound:
+    events:
+      countdown: screen
+      reveal: screen
+      leaderboard: screen
+slides:
+  - type: content
+    title: Let the games begin!
+    body: |
+      Choose your team – Friends or Family – and pick a nickname.
+      Fast correct answers score the most points. The winning team gets the first slice of cake!
+    notes: Rename the teams in the settings if you prefer, for example after the two hosts.
+  - type: quiz
+    title: How many years of marriage does a silver anniversary celebrate?
+    time_limit: 20
+    options:
+      - {id: a, label: "10"}
+      - {id: b, label: "15"}
+      - {id: c, label: "25"}
+      - {id: d, label: "40"}
+    correct: [c]
+    explanation: Silver is 25 years, ruby 40 and gold 50.
+  - type: quiz
+    quiz_kind: order
+    title: Put these anniversaries in order, earliest first
+    time_limit: 30
+    partial_credit: true
+    options:
+      - label: Paper
+      - label: Silver
+      - label: Ruby
+      - label: Golden
+      - label: Diamond
+    explanation: Paper is the 1st anniversary, silver the 25th, ruby the 40th, golden the 50th and diamond the 60th.
+  - type: quiz
+    quiz_kind: true_false
+    title: Queen Victoria helped make white wedding dresses fashionable when she married in 1840.
+    time_limit: 20
+    correct: ["true"]
+    explanation: Victoria wore white satin and lace when she married Prince Albert, and many brides copied her.
+  - type: quiz
+    title: In which Shakespeare play do the lovers come from the Montague and Capulet families?
+    time_limit: 20
+    shuffle: true
+    options:
+      - {id: a, label: Hamlet}
+      - {id: b, label: Romeo and Juliet}
+      - {id: c, label: Much Ado About Nothing}
+      - {id: d, label: Twelfth Night}
+    correct: [b]
+    explanation: Romeo is a Montague and Juliet a Capulet.
+  - type: quiz
+    quiz_kind: match
+    title: Match the famous couple
+    time_limit: 40
+    partial_credit: true
+    options:
+      - {label: Antony, match: Cleopatra}
+      - {label: Orpheus, match: Eurydice}
+      - {label: Tristan, match: Isolde}
+      - {label: Elizabeth Bennet, match: Mr Darcy}
+  - type: quiz
+    quiz_kind: type_answer
+    title: Which Greek goddess of love is called Venus by the Romans?
+    time_limit: 25
+    accepted: [Aphrodite]
+    fuzzy: true
+  - type: leaderboard
+    title: Who is winning?
+  - type: open_text
+    title: Your wishes for the hosts
+    max_entries: 2
+    max_length: 280
+    layout: cards
+  - type: content
+    title: Thank you for playing!
+    body: |
+      Congratulations to the winners.
+      Now raise your glasses – and enjoy the rest of the party!

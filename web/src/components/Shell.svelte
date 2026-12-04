@@ -1,7 +1,8 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import Icon from './Icon.svelte';
-  import { app, can, navigate, setThemePref, uiTheme } from '../state/app.svelte';
+  import { app, can, errorText, navigate, setThemePref, toast, uiTheme } from '../state/app.svelte';
+  import { nextPref, prefIcon, prefLabelKey } from '../lib/uitheme';
   import { api } from '../lib/api';
   import { t, lang, setLang } from '../state/i18n.svelte';
   import { languageNames, supported } from '../lib/i18n';
@@ -18,8 +19,11 @@
       navigate('/login');
     }
   }
-  const next = { light: 'dark', dark: 'system', system: 'light' } as const;
-  const themeIcon = { light: 'sun', dark: 'moon', system: 'monitor' } as const;
+  // Quick switch light → dark → system; every theme is in Account → Appearance.
+  const themeLabel = $derived(`${t('nav.theme')}: ${t(prefLabelKey(app.themePref))}`);
+  function cycleTheme() {
+    setThemePref(nextPref(app.themePref)).catch((e) => toast(errorText(e, t('common.error')), 'error'));
+  }
 </script>
 
 <div class="shell" data-theme={uiTheme()}>
@@ -44,8 +48,8 @@
       <select id="lang-pick" class="lang" value={lang()} onchange={(e) => setLang((e.currentTarget as HTMLSelectElement).value)}>
         {#each supported as l (l)}<option value={l}>{languageNames[l]}</option>{/each}
       </select>
-      <button class="btn ghost icon" type="button" aria-label="{t('nav.theme')}: {t('nav.theme.' + app.themePref)}" title="{t('nav.theme')}: {t('nav.theme.' + app.themePref)}" onclick={() => setThemePref(next[app.themePref])}>
-        <Icon name={themeIcon[app.themePref]} />
+      <button class="btn ghost icon" type="button" aria-label={themeLabel} title={themeLabel} onclick={cycleTheme}>
+        <Icon name={prefIcon(app.themePref)} />
       </button>
       {#if app.me}
         <div class="user">

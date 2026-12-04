@@ -1,0 +1,149 @@
+# Retrospectives: looking back on a sprint, project or period.
+category: retrospectives
+topic: {en: Retrospectives, sv: Retrospektiv, nb: Retrospektiver, da: Retrospektiver, fi: Retrospektiivit}
+tags: [retro]
+questions:
+  - id: retro-start-stop
+    slide: {type: quadrant_notes, preset: start_stop}
+    en:
+      title: "What should we start, stop and keep doing?"
+    sv:
+      title: "Vad ska vi börja med, sluta med och fortsätta med?"
+    nb:
+      title: "Hva bør vi begynne med, slutte med og fortsette med?"
+    da:
+      title: "Hvad skal vi begynde på, stoppe med og fortsætte med?"
+    fi:
+      title: "Mitä meidän pitäisi aloittaa, lopettaa ja jatkaa?"
+
+  - id: retro-four-ls
+    slide: {type: quadrant_notes, preset: four_ls}
+    en:
+      title: "Looking back: what did you like, learn, lack and long for?"
+    sv:
+      title: "Blicka tillbaka: vad gillade du, vad lärde du dig, vad saknades och vad längtade du efter?"
+    nb:
+      title: "Se tilbake: Hva likte du, hva lærte du, hva manglet, og hva lengtet du etter?"
+    da:
+      title: "Se tilbage: Hvad kunne du lide, hvad lærte du, hvad manglede, og hvad længtes du efter?"
+    fi:
+      title: "Katse taaksepäin: mistä pidit, mitä opit, mikä puuttui ja mitä kaipasit?"
+
+  - id: retro-sprint-score
+    slide: {type: slider, min_value: 1, max_value: 10, step: 1}
+    en:
+      title: "How did this sprint go, on a scale from 1 to 10?"
+    sv:
+      title: "Hur gick sprinten på en skala från 1 till 10?"
+    nb:
+      title: "Hvordan gikk sprinten, på en skala fra 1 til 10?"
+    da:
+      title: "Hvordan gik sprinten på en skala fra 1 til 10?"
+    fi:
+      title: "Miten sprintti meni asteikolla 1–10?"
+
+  - id: retro-team-weather
+    slide: {type: multiple_choice}
+    en:
+      title: "What was the weather like in the team during this period?"
+      options: [Sunshine, A few clouds, Rain, Thunderstorm]
+    sv:
+      title: "Vilket väder rådde i teamet under den här perioden?"
+      options: [Solsken, Lätt molnigt, Regn, Åska]
+    nb:
+      title: "Hvordan var været i teamet i denne perioden?"
+      options: [Sol, Lettskyet, Regn, Torden]
+    da:
+      title: "Hvordan var vejret i teamet i denne periode?"
+      options: [Solskin, Let skyet, Regn, Torden]
+    fi:
+      title: "Millainen sää tiimissä vallitsi tällä jaksolla?"
+      options: [Auringonpaistetta, Hieman pilvistä, Sadetta, Ukkosta]
+
+  - id: retro-went-well
+    slide: {type: open_text, max_entries: 3}
+    en:
+      title: "What went well this time?"
+    sv:
+      title: "Vad gick bra den här gången?"
+    nb:
+      title: "Hva gikk bra denne gangen?"
+    da:
+      title: "Hvad gik godt denne gang?"
+    fi:
+      title: "Mikä meni hyvin tällä kertaa?"
+
+  - id: retro-differently
+    slide: {type: open_text, max_entries: 3}
+    en:
+      title: "What should we do differently next time?"
+    sv:
+      title: "Vad borde vi göra annorlunda nästa gång?"
+    nb:
+      title: "Hva bør vi gjøre annerledes neste gang?"
+    da:
+      title: "Hvad skal vi gøre anderledes næste gang?"
+    fi:
+      title: "Mitä meidän pitäisi tehdä toisin ensi kerralla?"
+
+  - id: retro-focus-first
+    slide: {type: ranking}
+    en:
+      title: "Which improvement should we focus on first?"
+      options: [Fewer interruptions, Clearer priorities, Better handovers, More time for testing, Shorter meetings]
+    sv:
+      title: "Vilken förbättring ska vi fokusera på först?"
+      options: [Färre avbrott, Tydligare prioriteringar, Bättre överlämningar, Mer tid för testning, Kortare möten]
+    nb:
+      title: "Hvilken forbedring bør vi prioritere først?"
+      options: [Færre avbrytelser, Tydeligere prioriteringer, Bedre overleveringer, Mer tid til testing, Kortere møter]
+    da:
+      title: "Hvilken forbedring skal vi fokusere på først?"
+      options: [Færre afbrydelser, Klarere prioriteringer, Bedre overleveringer, Mere tid til test, Kortere møder]
+    fi:
+      title: "Mihin parannukseen keskitymme ensin?"
+      options: [Vähemmän keskeytyksiä, Selkeämmät prioriteetit, Sujuvammat työn luovutukset, Enemmän aikaa testaukseen, Lyhyemmät kokoukset]
+
+  - id: retro-effort-impact
+    slide: {type: matrix, preset: effort_impact}
+    en:
+      title: "Place our improvement ideas by effort and impact"
+      options: [Automate the release, A weekly demo, Pair programming, Tidy up the backlog]
+    sv:
+      title: "Placera förbättringsidéerna efter insats och effekt"
+      options: [Automatisera releasen, Demo varje vecka, Parprogrammering, Städa backloggen]
+    nb:
+      title: "Plasser forbedringsideene etter innsats og effekt"
+      options: [Automatisere releasen, Ukentlig demo, Parprogrammering, Rydde i backloggen]
+    da:
+      title: "Placér forbedringsidéerne efter indsats og effekt"
+      options: [Automatisere releasen, Ugentlig demo, Parprogrammering, Rydde op i backloggen]
+    fi:
+      title: "Sijoita parannusideat työmäärän ja vaikutuksen mukaan"
+      options: [Julkaisun automatisointi, Viikoittainen demo, Pariohjelmointi, Backlogin siivous]
+
+  - id: retro-thanks
+    slide: {type: open_text, max_entries: 3}
+    en:
+      title: "Who would you like to thank, and for what?"
+    sv:
+      title: "Vem vill du tacka, och för vad?"
+    nb:
+      title: "Hvem vil du takke, og for hva?"
+    da:
+      title: "Hvem vil du gerne takke, og for hvad?"
+    fi:
+      title: "Kenelle haluaisit sanoa kiitos, ja mistä?"
+
+  - id: retro-sprint-goal
+    slide: {type: yes_no, dont_know: true}
+    en:
+      title: "Did we reach our sprint goal?"
+    sv:
+      title: "Nådde vi vårt sprintmål?"
+    nb:
+      title: "Nådde vi sprintmålet vårt?"
+    da:
+      title: "Nåede vi vores sprintmål?"
+    fi:
+      title: "Saavutimmeko sprintin tavoitteen?"

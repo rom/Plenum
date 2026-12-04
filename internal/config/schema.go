@@ -219,6 +219,7 @@ var schemaTable = []Field{
 	{Key: "branding.accent_color"},
 	{Key: "branding.default_theme"},
 	{Key: "branding.default_font"},
+	{Key: "branding.app_theme", Enum: AppThemes()},
 	{Key: "branding.background_image"},
 	{Key: "branding.font_origins"},
 	{Key: "branding.image_origins"},

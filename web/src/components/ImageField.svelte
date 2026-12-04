@@ -1,8 +1,10 @@
 <script lang="ts">
+  import { art } from '../lib/artimg';
   import { api } from '../lib/api';
   import { toast } from '../state/app.svelte';
   import { t } from '../state/i18n.svelte';
   import Icon from './Icon.svelte';
+  import ArtPicker from './ArtPicker.svelte';
 
   // An optional picture with its required text alternative: used for the
   // right-hand side of matching pairs and for the items of positioning,
@@ -16,6 +18,7 @@
   }: { image?: string; alt?: string; name: string; id: string; onchange: (image: string | undefined, alt: string | undefined) => void } = $props();
 
   let busy = $state(false);
+  let artOpen = $state(false);
 
   async function upload(e: Event) {
     const input = e.currentTarget as HTMLInputElement;
@@ -35,17 +38,19 @@
 </script>
 
 <div class="imgfield">
-  {#if image}<img src={image} alt="" />{/if}
+  {#if image}<img use:art={image} alt="" />{/if}
   <label class="btn sm upload">
     <Icon name="upload" size={16} />{busy ? t('editor.uploading') : image ? t('editor.replaceImage') : t('editor.addImage')}
     <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" class="sr-only" aria-label="{t('editor.addImage')}: {name}" onchange={upload} />
   </label>
+  <button class="btn sm" type="button" onclick={() => (artOpen = true)}><Icon name="palette" size={16} />{t('art.open')}<span class="sr-only">: {name}</span></button>
   {#if image}
     <label class="sr-only" for="alt-{id}">{t('editor.altFor', { item: name })}</label>
     <input id="alt-{id}" class="alt" value={alt ?? ''} maxlength="300" placeholder={t('editor.altPlaceholder')} oninput={(e) => onchange(image, (e.currentTarget as HTMLInputElement).value)} />
     <button class="btn sm ghost icon" type="button" aria-label="{t('editor.removeImage')}: {name}" onclick={() => onchange(undefined, undefined)}><Icon name="trash" size={16} /></button>
   {/if}
 </div>
+{#if artOpen}<ArtPicker bind:open={artOpen} value={image} {alt} onpick={(ref, a) => onchange(ref, a)} />{/if}
 
 <style>
   .imgfield { display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap; }

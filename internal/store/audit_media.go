@@ -140,7 +140,11 @@ func (s *Store) ListMedia(ctx context.Context, owner string) ([]Media, error) {
 	return out, rows.Err()
 }
 
-// DeleteMedia removes an image.
+// DeleteMedia removes an upload (and its share in the organisation's
+// sound library).
 func (s *Store) DeleteMedia(ctx context.Context, id string) error {
+	if err := s.forgetOrgSound(ctx, id); err != nil {
+		return err
+	}
 	return affected(s.exec(ctx, `DELETE FROM media WHERE id=?`, id))
 }

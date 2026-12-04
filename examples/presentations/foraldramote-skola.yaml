@@ -1,0 +1,78 @@
+# Föräldramöte (svenska): hur barnen trivs, vad terminen ska fokusera på,
+# hur föräldrar vill få information, modererade frågor till lärarna och
+# fritext. Atkinson Hyperlegible för god läsbarhet.
+title: Föräldramöte
+settings:
+  theme: autumn
+  font: atkinson
+  frame: rounded
+  layout: classic
+  results_on_phones: true
+  text_moderation: true
+  qa_enabled: true
+  qa_moderation: true
+  language: sv
+slides:
+  - type: content
+    title: Välkomna till föräldramötet!
+    body: |
+      Ikväll pratar vi om terminen som kommer, hur vi samarbetar och vad ni undrar över.
+      Gå in på sidan och skriv koden som visas – alla svar är anonyma.
+    notes: Presentera er själva och kvällens upplägg innan första frågan.
+  - type: multiple_choice
+    title: Hur trivs ditt barn i skolan just nu?
+    chart: donut
+    options:
+      - label: Mycket bra
+      - label: Ganska bra
+      - label: Sådär
+      - label: Inte så bra
+      - label: Vet inte
+  - type: word_cloud
+    title: Vad pratar ditt barn mest om när det kommer hem från skolan?
+    max_entries: 2
+    merge_words: true
+  - type: ranking
+    title: Vad vill ni att vi fokuserar extra på den här terminen?
+    options:
+      - label: Läsning och skrivande
+      - label: Matematik
+      - label: Arbetsro i klassrummet
+      - label: Kamratrelationer
+      - label: Rörelse och utevistelse
+  - type: multiple_choice
+    title: Hur vill du helst få information från skolan?
+    multi_select: true
+    max_choices: 2
+    chart: bars
+    options:
+      - label: Veckobrev via e-post
+      - label: Skolplattformen
+      - label: Sms vid viktiga händelser
+      - label: Utvecklingssamtal
+      - label: Telefonsamtal
+  - type: scale
+    title: Hur väl stämmer det här för dig?
+    scale_min: 1
+    scale_max: 5
+    min_label: Stämmer inte alls
+    max_label: Stämmer helt
+    options:
+      - label: Jag vet vem jag ska kontakta om något händer
+      - label: Jag får tillräckligt med information om läxor och prov
+      - label: Jag känner mig välkommen att höra av mig till skolan
+  - type: yes_no
+    title: Kan du tänka dig att följa med på en utflykt eller hjälpa till vid något evenemang under terminen?
+    dont_know: true
+  - type: qa
+    title: Frågor till lärarna
+  - type: open_text
+    title: Är det något mer du vill att vi ska veta?
+    max_entries: 1
+    max_length: 400
+    notes: Svar om enskilda barn tar ni hellre upp på utvecklingssamtalet.
+  - type: content
+    title: Tack för ikväll!
+    body: |
+      Vi skickar en sammanfattning i nästa veckobrev.
+      Utvecklingssamtal bokar du som vanligt i skolplattformen.

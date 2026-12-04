@@ -1,18 +1,24 @@
 <script lang="ts">
-  // Edits one sound: a built-in effect or an uploaded audio file (MP3,
+  // Edits one sound: a sound from the library (built-in effects and music,
+  // or the organisation's shared uploads), an uploaded audio file (MP3,
   // M4A/AAC, Ogg or WAV, from the upload or the user's earlier uploads),
-  // where it plays, how loud, looping and fades for tracks, and a title and
-  // transcript. Nothing plays in the editor unless the author presses
-  // "Preview".
-  import { onDestroy } from 'svelte';
+  // or an older built-in effect; where it plays, how loud, looping and
+  // fades for tracks, and a title and transcript for uploads. Nothing plays
+  // in the editor unless the author presses a preview button.
+  import { onDestroy, onMount } from 'svelte';
   import { api, ApiError } from '../lib/api';
   import { formatMB } from '../lib/media';
-  import { BUILTIN_PREFIX, BUILTIN_SOUNDS, builtinName, DEFAULT_VOLUME, MAX_FADE_MS, MAX_TRANSCRIPT, SoundEngine, type Sound, type SoundTarget } from '../lib/sound';
+  import { builtinName, DEFAULT_VOLUME, MAX_FADE_MS, MAX_TRANSCRIPT, type Sound, type SoundTarget } from '../lib/sound';
+  import { libraryId, nameKey } from '../lib/soundlib/index';
+  import { loadOrgSounds, shareOrgSound } from '../lib/orgsounds';
+  import { previewer } from '../lib/soundpreview';
   import type { AudioInfo } from '../lib/types';
+  import { askText } from '../state/ask.svelte';
   import { toast } from '../state/app.svelte';
   import { lang, t } from '../state/i18n.svelte';
   import { formatDate } from '../lib/format';
   import Icon from './Icon.svelte';
+  import SoundLibrary from './SoundLibrary.svelte';
 
   let {
     value,
@@ -26,9 +32,13 @@
   const uid = $props.id();
   let busy = $state(false);
   let library = $state<{ id: string; mime: string; size: number; created_at: number }[] | null>(null);
-  let preview: SoundEngine | null = null;
-  let playing = $state(false);
+  let browsing = $state(false);
+  let playingSrc = $state<string | null>(null);
+  let canShare = $state(false);
+  const playing = $derived(!!value && playingSrc === value.src);
   const name = $derived(value ? builtinName(value.src) : null);
+  const lib = $derived(value ? libraryId(value.src) : null);
+  const isUpload = $derived(!!value && value.src.startsWith('/media/'));
 
   async function loadLibrary() {
     if (library) return;
@@ -42,9 +52,14 @@
   $effect(() => {
     if (!value && info?.upload !== false) void loadLibrary();
   });
+  $effect(() => {
+    if (isUpload) void loadOrgSounds().then((l) => (canShare = l.can_share));
+  });
+  onMount(() => previewer.subscribe((src) => (playingSrc = src)));
 
   function set(s: Sound | undefined) {
     stopPreview();
+    browsing = false;
     onchange(s);
   }
   function patch(p: Partial<Sound>) {
@@ -82,28 +97,30 @@
     }
   }
 
-  function pickBuiltin(n: string) {
-    if (n) set({ src: BUILTIN_PREFIX + n, target: 'screen', volume: DEFAULT_VOLUME });
-  }
   function pickFile(id: string) {
     if (id) set({ src: '/media/' + id, target: 'screen', volume: DEFAULT_VOLUME, loop: kind === 'track' });
   }
 
   function startPreview() {
-    if (!value) return;
-    stopPreview();
-    preview = new SoundEngine({ enabled: true });
-    void preview.unlock();
-    if (name) preview.play(value);
-    else preview.setTrack({ ...value, loop: false });
-    playing = true;
+    if (value) previewer.play(value.src, value.volume ?? DEFAULT_VOLUME);
   }
   function stopPreview() {
-    preview?.stop();
-    preview = null;
-    playing = false;
+    if (playing) previewer.stop();
   }
   onDestroy(stopPreview);
+
+  async function share() {
+    if (!value) return;
+    const title = await askText(t('soundlib.org.shareText'), { title: t('soundlib.org.share'), label: t('soundlib.org.shareTitle'), confirm: t('soundlib.org.shareButton') });
+    if (!title) return;
+    try {
+      await shareOrgSound(value.src, title.slice(0, 200), kind === 'track' ? 'music' : 'effect');
+      toast(t('soundlib.org.shared'));
+    } catch (err) {
+      const status = err instanceof ApiError ? err.status : 0;
+      toast(t(status === 409 ? (err as ApiError).code === 'limit' ? 'soundlib.org.full' : 'soundlib.org.already' : status === 404 ? 'soundlib.org.notYours' : 'soundlib.org.shareError'), 'error');
+    }
+  }
 
   const secs = (ms?: number) => (ms ? ms / 1000 : 0);
   const ms = (v: string) => Math.round(Math.min(MAX_FADE_MS / 1000, Math.max(0, Number(v) || 0)) * 1000) || undefined;
@@ -113,7 +130,7 @@
   <legend>{label} <small class="muted">({t('common.optional')})</small></legend>
   {#if hint}<p class="hint">{hint}</p>{/if}
   {#if value}
-    <p class="current"><Icon name="music" size={18} />{name ? t('sound.builtin.' + name) : value.title || t('sound.uploaded')}</p>
+    <p class="current"><Icon name="music" size={18} />{name ? t('sound.builtin.' + name) : lib ? t(nameKey(lib)) : value.title || t('sound.uploaded')}</p>
     <div class="row">
       {#if playing}
         <button class="btn sm" type="button" onclick={stopPreview}><Icon name="stop" size={16} />{t('sound.stopPreview')}</button>
@@ -121,6 +138,9 @@
         <button class="btn sm" type="button" onclick={startPreview}><Icon name="play" size={16} />{t('sound.preview')}</button>
       {/if}
       <button class="btn sm danger" type="button" onclick={() => set(undefined)}><Icon name="trash" size={16} />{t('sound.remove')}</button>
+      {#if isUpload && canShare}
+        <button class="btn sm ghost" type="button" onclick={share}><Icon name="share" size={16} />{t('soundlib.org.share')}</button>
+      {/if}
     </div>
     <label class="field small"><span>{t('sound.target')}</span>
       <select value={value.target ?? 'screen'} onchange={(e) => patch({ target: (e.currentTarget as HTMLSelectElement).value as SoundTarget })}>
@@ -137,7 +157,7 @@
         <label class="field small"><span>{t('sound.fadeOut')}</span><input type="number" min="0" max={MAX_FADE_MS / 1000} step="0.5" value={secs(value.fade_out)} onchange={(e) => patch({ fade_out: ms((e.currentTarget as HTMLInputElement).value) })} /></label>
       </div>
     {/if}
-    {#if !name}
+    {#if isUpload}
       <label class="field"><span>{t('sound.titleLabel')}</span><input value={value.title ?? ''} maxlength="200" oninput={(e) => patch({ title: (e.currentTarget as HTMLInputElement).value || undefined })} /></label>
       <label class="field"><span>{t('sound.transcript')}</span>
         <textarea rows="3" maxlength={MAX_TRANSCRIPT} value={value.transcript ?? ''} aria-describedby="{uid}-tr" oninput={(e) => patch({ transcript: (e.currentTarget as HTMLTextAreaElement).value || undefined })}></textarea>
@@ -145,15 +165,13 @@
       </label>
     {/if}
   {:else}
+    <button class="btn sm browse" type="button" aria-expanded={browsing} aria-controls="{uid}-lib" onclick={() => (browsing = !browsing)}>
+      <Icon name={browsing ? 'chevron-up' : 'search'} size={16} />{browsing ? t('soundlib.close') : t('soundlib.browse')}
+    </button>
+    <div id="{uid}-lib" hidden={!browsing}>
+      {#if browsing}<SoundLibrary {kind} onpick={(s) => set(s)} org={info?.upload !== false} />{/if}
+    </div>
     <div class="row">
-      {#if kind === 'cue'}
-        <label class="field small"><span>{t('sound.builtinLabel')}</span>
-          <select value="" onchange={(e) => pickBuiltin((e.currentTarget as HTMLSelectElement).value)}>
-            <option value="">{t('sound.choose')}</option>
-            {#each BUILTIN_SOUNDS as b (b)}<option value={b}>{t('sound.builtin.' + b)}</option>{/each}
-          </select>
-        </label>
-      {/if}
       {#if library?.length}
         <label class="field small"><span>{t('sound.library')}</span>
           <select value="" onchange={(e) => pickFile((e.currentTarget as HTMLSelectElement).value)}>
@@ -176,7 +194,7 @@
   .current { display: flex; align-items: center; gap: 0.4rem; margin: 0; font-weight: 650; }
   .row { display: flex; gap: 0.4rem; align-items: end; flex-wrap: wrap; }
   .row .field { margin-bottom: 0; }
-  .upload { cursor: pointer; position: relative; justify-self: start; }
+  .upload, .browse { cursor: pointer; position: relative; justify-self: start; }
   .upload:focus-within { box-shadow: var(--focus); }
   .hint { margin: 0; }
   input[type='range'] { accent-color: var(--primary); }
