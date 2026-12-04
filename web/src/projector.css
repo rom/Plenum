@@ -31,10 +31,18 @@
 [data-ps] .stage.screen.layout-focus .title { font-size: min(clamp(16px, calc(5.6cqw * var(--ps, 1)), calc(120px * var(--ps, 1))), 12cqh); }
 [data-ps] .qa-wall { font-size: calc(1rem * var(--ps, 1)); }
 
-/* Projector mode: solid backgrounds, no decorative patterns or glows. */
+/* Projector mode: solid backgrounds, no decorative patterns or glows.
+   The stage normally paints its background as an image (the theme
+   gradient), with no background colour of its own: removing the image
+   alone would let the black of the screen behind show through, and the
+   boosted text of a light theme (black) would be drawn on black. So the
+   stage gets the boosted theme's solid background colour instead. The
+   [data-theme] in the selector keeps this rule above the views' own
+   backgrounds (the Q&A wall's gradient), whatever order the styles load
+   in. */
 [data-projector] .stage::after,
 [data-projector] .stage.has-bg::before { display: none; }
-[data-projector] .stage { background-image: none; }
+[data-projector] .stage[data-theme] { background: var(--bg); }
 [data-projector] .frame[data-frame] { backdrop-filter: none; box-shadow: none; transform: none; }
 [data-projector] .frame[data-frame='rounded'],
 [data-projector] .frame[data-frame='glass'] { background: var(--surface); border: 2px solid var(--border); }

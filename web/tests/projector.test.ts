@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { clampScale, scaleStyle, screenSettings, stepScale, SCALE_DEFAULT, SCALE_MAX, SCALE_MIN } from '../src/lib/projector';
 import type { Settings } from '../src/lib/types';
 
@@ -65,5 +67,28 @@ describe('screenSettings', () => {
     expect(s.background).toBe('');
     expect(s.theme).toBe('light');
     expect(base.primary_color).toBe('#123456');
+  });
+});
+
+describe('projector stylesheet', () => {
+  const root = join(__dirname, '..');
+  const rules = (file: string) =>
+    [...readFileSync(join(root, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ sel: m[1].trim(), body: m[2] }));
+  const stage = rules('src/projector.css').filter((r) => r.sel.split(',').some((s) => /^\[data-projector\] \.stage(\[data-theme\])?$/.test(s.trim())));
+
+  it('paints the stage with the solid boosted background', () => {
+    // The stage's normal background is only an image (the theme gradient,
+    // app.css): projector mode must replace it with a colour, or the black
+    // screen behind shows through under the black text of light themes.
+    expect(rules('src/app.css').find((r) => r.sel === '.stage')?.body).toMatch(/background:\s*var\(--bg-gradient/);
+    expect(stage.length).toBeGreaterThan(0);
+    for (const r of stage) {
+      expect(r.body).toMatch(/background(-color)?:\s*var\(--bg\)/);
+      expect(r.body).not.toMatch(/background(-color)?:\s*(none|transparent)/);
+    }
+  });
+  it('wins over the views\' own stage backgrounds', () => {
+    // Views style their stage with one class plus Svelte's scoping class.
+    expect(stage.some((r) => r.sel.split(',').some((s) => s.trim() === '[data-projector] .stage[data-theme]'))).toBe(true);
   });
 });
