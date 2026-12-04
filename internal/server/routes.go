@@ -36,6 +36,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/v1/live/{code}/me", s.withParticipant(s.handleMine))
 	mux.HandleFunc("POST /api/v1/live/{code}/respond", s.withParticipant(s.handleRespond))
 	mux.HandleFunc("POST /api/v1/live/{code}/countdown", s.withParticipant(s.handleCountdown))
+	mux.HandleFunc("POST /api/v1/live/{code}/ahead", s.withParticipant(s.handleAhead))
 	mux.HandleFunc("POST /api/v1/live/{code}/nickname", s.withParticipant(s.handleNickname))
 	mux.HandleFunc("POST /api/v1/live/{code}/questions", s.withParticipant(s.handleAsk))
 	mux.HandleFunc("POST /api/v1/live/{code}/questions/{qid}/vote", s.withParticipant(s.handleUpvote))
@@ -108,6 +109,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/v1/auth/mfa/enable", pre(s.handleMFAEnable))
 	mux.HandleFunc("POST /api/v1/auth/mfa/disable", full(s.handleMFADisable))
 	mux.HandleFunc("POST /api/v1/auth/password", full(s.handlePassword))
+	mux.HandleFunc("PUT /api/v1/auth/appearance", full(s.handleAppearance))
 	mux.HandleFunc("POST /api/v1/auth/password/forgot", s.handleForgotPassword)
 	mux.HandleFunc("POST /api/v1/auth/password/reset", s.handleResetPassword)
 
@@ -229,6 +231,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/v1/catalogue/export", pc(s.handleExportCatalogue))
 	mux.HandleFunc("POST /api/v1/catalogue/import", pc(s.handleImportCatalogue))
 	mux.HandleFunc("POST /api/v1/catalogue/starter", pc(s.handleAddStarterContent))
+	mux.HandleFunc("DELETE /api/v1/catalogue/starter", pc(s.handleRemoveStarterContent))
 	mux.HandleFunc("GET /api/v1/catalogue/{cid}", pc(s.handleGetCatalogue))
 	mux.HandleFunc("PUT /api/v1/catalogue/{cid}", pc(s.handleUpdateCatalogue))
 	mux.HandleFunc("DELETE /api/v1/catalogue/{cid}", pc(s.handleDeleteCatalogue))
@@ -273,6 +276,9 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/v1/media/audio", p(auth.PermMediaUpload, s.handleAudioUpload))
 	mux.HandleFunc("GET /api/v1/media", p(auth.PermMediaUpload, s.handleListMedia))
 	mux.HandleFunc("DELETE /api/v1/media/{id}", p(auth.PermMediaUpload, s.handleDeleteMedia))
+	mux.HandleFunc("GET /api/v1/sounds/org", p(auth.PermMediaUpload, s.handleListOrgSounds))
+	mux.HandleFunc("POST /api/v1/sounds/org", p(auth.PermMediaUpload, s.handleShareOrgSound))
+	mux.HandleFunc("DELETE /api/v1/sounds/org/{id}", p(auth.PermMediaUpload, s.handleUnshareOrgSound))
 
 	// Administration.
 	// Global admins and unit admins (scope checked per object, see org.go).

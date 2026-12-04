@@ -12,10 +12,11 @@
   import FollowUpDialog from '../components/FollowUpDialog.svelte';
   import JoinQRImage from '../components/JoinQRImage.svelte';
   import { formatCode, joinURL } from '../lib/code';
-  import { joinTarget } from '../lib/joinqr';
+  import { joinTarget, showsCode } from '../lib/joinqr';
   import { remotePath, resultMessage, sendFollowUp, type FollowUpResult } from '../lib/followup';
   import { clampScale, stepScale, SCALE_DEFAULT, SCALE_MAX, SCALE_MIN } from '../lib/projector';
   import ZoomControls from '../components/ZoomControls.svelte';
+  import { provideQRZoom } from '../state/qrzoom';
 
   // Phone remote for a presenter: opened from the QR code in the presenter
   // console. Authorised only by the signed remote link, never by cookies.
@@ -43,6 +44,8 @@
   let frame = $state<PresenterFrame | null>(null);
   // The join QR code on the phone itself, to show people up close.
   let phoneQR = $state(false);
+  // Tapping it shows it full screen, as large as the phone allows.
+  provideQRZoom();
   let conn = $state<ConnState>('connecting');
   let invalid = $state(!token);
   let busy = $state(false);
@@ -229,7 +232,7 @@
     {#if phoneQR}
       <section id="phone-qr" class="card phoneqr" aria-labelledby="phoneqr-h">
         <h2 id="phoneqr-h">{frame.join?.qr_only ? t('joincode.scan') : t('joincode.current', { code: formatCode(frame.code) })}</h2>
-        <JoinQRImage url={joinTarget(frame.join, joinURL(app.info?.public_url ?? location.origin, frame.code))} size={280} />
+        <JoinQRImage url={joinTarget(frame.join, joinURL(app.info?.public_url ?? location.origin, frame.code))} code={showsCode(frame.join) ? frame.code : ''} size={280} />
         <button class="btn sm" type="button" onclick={() => (phoneQR = false)}>{t('joincode.hideOnPhone')}</button>
       </section>
     {/if}

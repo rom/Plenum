@@ -3,6 +3,8 @@
 // read-only reason, …) and returns the current, default and file values;
 // secrets come back only as "set" / "not set".
 
+import { prefLabelKey } from './uitheme';
+
 export type SettingKind = 'bool' | 'int' | 'float' | 'duration' | 'string' | 'list' | 'map' | 'grants' | 'providers' | 'tokens';
 
 export interface SettingField {
@@ -66,6 +68,12 @@ export const PROVIDER_KINDS = ['ollama', 'openai', 'anthropic'];
 
 export const labelKey = (key: string) => 'settings.k.' + key;
 export const helpKey = (key: string) => 'settings.h.' + key;
+
+/** Translation key of a choice's name, for keys whose choices have names (else null: the value is shown). */
+export function optionKey(key: string, value: string): string | null {
+  if (key === 'branding.app_theme' && value) return prefLabelKey(value);
+  return null;
+}
 export const sectionKey = (section: string) => 'settings.s.' + section;
 
 /** Whether the administrator can change the field here. */
@@ -231,7 +239,9 @@ export function display(f: SettingField, v: unknown, tr: (key: string) => string
     case 'int':
       return f.unit === 'bytes' ? bytesText(v as number) : String(v);
   }
-  return v === '' ? tr('settings.empty') : String(v);
+  if (v === '') return tr('settings.empty');
+  const named = typeof v === 'string' ? optionKey(f.key, v) : null;
+  return named ? tr(named) : String(v);
 }
 
 function bytesText(n: number): string {

@@ -1,0 +1,182 @@
+# Quiz: history.
+category: quiz-history
+topic: {en: History, sv: Historia, nb: Historie, da: Historie, fi: Historia}
+set: {en: History quiz, sv: Historiequiz, nb: Historiequiz, da: Historiequiz, fi: Historiavisa}
+tags: [quiz, history]
+questions:
+  - id: hist-berlin-wall
+    difficulty: 1
+    slide: {type: quiz, correct: [b]}
+    en:
+      title: "In which year did the Berlin Wall fall?"
+      options: ["1985", "1989", "1991", "1993"]
+      explanation: "The border crossings opened on 9 November 1989."
+    sv:
+      title: "Vilket år föll Berlinmuren?"
+      options: ["1985", "1989", "1991", "1993"]
+      explanation: "Gränsövergångarna öppnades den 9 november 1989."
+    nb:
+      title: "Hvilket år falt Berlinmuren?"
+      options: ["1985", "1989", "1991", "1993"]
+      explanation: "Grenseovergangene ble åpnet 9. november 1989."
+    da:
+      title: "Hvilket år faldt Berlinmuren?"
+      options: ["1985", "1989", "1991", "1993"]
+      explanation: "Grænseovergangene blev åbnet den 9. november 1989."
+    fi:
+      title: "Minä vuonna Berliinin muuri murtui?"
+      options: ["1985", "1989", "1991", "1993"]
+      explanation: "Rajanylityspaikat avattiin 9. marraskuuta 1989."
+
+  - id: hist-moon-landing
+    difficulty: 1
+    slide: {type: quiz, correct: [c]}
+    en:
+      title: "In which year did people first walk on the Moon?"
+      options: ["1961", "1965", "1969", "1972"]
+      explanation: "Neil Armstrong and Buzz Aldrin landed with Apollo 11 in July 1969."
+    sv:
+      title: "Vilket år gick människor på månen för första gången?"
+      options: ["1961", "1965", "1969", "1972"]
+      explanation: "Neil Armstrong och Buzz Aldrin landade med Apollo 11 i juli 1969."
+    nb:
+      title: "Hvilket år gikk mennesker på månen for første gang?"
+      options: ["1961", "1965", "1969", "1972"]
+      explanation: "Neil Armstrong og Buzz Aldrin landet med Apollo 11 i juli 1969."
+    da:
+      title: "Hvilket år gik mennesker på Månen for første gang?"
+      options: ["1961", "1965", "1969", "1972"]
+      explanation: "Neil Armstrong og Buzz Aldrin landede med Apollo 11 i juli 1969."
+    fi:
+      title: "Minä vuonna ihminen käveli ensimmäisen kerran Kuun pinnalla?"
+      options: ["1961", "1965", "1969", "1972"]
+      explanation: "Neil Armstrong ja Buzz Aldrin laskeutuivat Kuuhun Apollo 11 -lennolla heinäkuussa 1969."
+
+  - id: hist-kalmar-union
+    difficulty: 3
+    slide: {type: quiz, correct: [a], shuffle: true}
+    en:
+      title: "The Kalmar Union of 1397 united Denmark, Norway and which other kingdom?"
+      options: [Sweden, Scotland, Poland, England]
+      explanation: "Queen Margaret I brought the three kingdoms under one monarch. Finland was then part of Sweden."
+    sv:
+      title: "Kalmarunionen 1397 förenade Danmark, Norge och vilket mer rike?"
+      options: [Sverige, Skottland, Polen, England]
+      explanation: "Drottning Margareta samlade de tre rikena under en monark. Finland var då en del av Sverige."
+    nb:
+      title: "Kalmarunionen i 1397 samlet Danmark, Norge og hvilket annet rike?"
+      options: [Sverige, Skottland, Polen, England]
+      explanation: "Dronning Margrete samlet de tre rikene under én monark. Finland var da en del av Sverige."
+    da:
+      title: "Kalmarunionen i 1397 samlede Danmark, Norge og hvilket andet rige?"
+      options: [Sverige, Skotland, Polen, England]
+      explanation: "Dronning Margrete 1. samlede de tre riger under én monark. Finland var dengang en del af Sverige."
+    fi:
+      title: "Vuonna 1397 solmittu Kalmarin unioni yhdisti Tanskan, Norjan ja minkä muun valtakunnan?"
+      options: [Ruotsin, Skotlannin, Puolan, Englannin]
+      explanation: "Kuningatar Margareeta kokosi kolme valtakuntaa yhden hallitsijan alle. Suomi kuului silloin Ruotsiin."
+
+  - id: hist-event-order
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: order, partial_credit: true}
+    en:
+      title: "Put the events in order, earliest first"
+      options: [The Great Pyramid of Giza is built, The Western Roman Empire falls, Columbus reaches the Americas, The French Revolution begins, The first powered aeroplane flight]
+      explanation: "Around 2560 BC, AD 476, 1492, 1789 and 1903."
+    sv:
+      title: "Ordna händelserna, den tidigaste först"
+      options: [Den stora pyramiden i Giza byggs, Västromerska riket faller, Columbus når Amerika, Franska revolutionen börjar, Den första motorflygningen]
+      explanation: "Omkring 2560 f.Kr., 476 e.Kr., 1492, 1789 och 1903."
+    nb:
+      title: "Sett hendelsene i rekkefølge, den tidligste først"
+      options: [Den store pyramiden i Giza bygges, Vestromerriket faller, Columbus når Amerika, Den franske revolusjon begynner, Den første motordrevne flyturen]
+      explanation: "Rundt 2560 f.Kr., 476 e.Kr., 1492, 1789 og 1903."
+    da:
+      title: "Sæt begivenhederne i rækkefølge med den tidligste først"
+      options: [Den store pyramide i Giza bygges, Det Vestromerske Rige falder, Columbus når Amerika, Den Franske Revolution begynder, Den første motorflyvning]
+      explanation: "Omkring 2560 f.Kr., 476 e.Kr., 1492, 1789 og 1903."
+    fi:
+      title: "Järjestä tapahtumat aikajärjestykseen, varhaisin ensin"
+      options: [Gizan suuri pyramidi rakennetaan, Länsi-Rooman valtakunta kukistuu, Kolumbus saapuu Amerikkaan, Ranskan vallankumous alkaa, Ensimmäinen moottorilento]
+      explanation: "Noin 2560 eaa., 476 jaa., 1492, 1789 ja 1903."
+
+  - id: hist-finland-independence
+    difficulty: 1
+    slide: {type: quiz, quiz_kind: true_false, correct: ["true"]}
+    en:
+      title: "Finland declared independence in 1917."
+      explanation: "True. The declaration was adopted on 6 December 1917, now Finland's Independence Day."
+    sv:
+      title: "Finland förklarade sig självständigt 1917."
+      explanation: "Sant. Självständighetsförklaringen antogs den 6 december 1917, som i dag är Finlands självständighetsdag."
+    nb:
+      title: "Finland erklærte seg uavhengig i 1917."
+      explanation: "Sant. Erklæringen ble vedtatt 6. desember 1917, som i dag er Finlands nasjonaldag."
+    da:
+      title: "Finland erklærede sig uafhængigt i 1917."
+      explanation: "Sandt. Erklæringen blev vedtaget den 6. december 1917, som i dag er Finlands uafhængighedsdag."
+    fi:
+      title: "Suomi julistautui itsenäiseksi vuonna 1917."
+      explanation: "Tosi. Itsenäisyysjulistus hyväksyttiin 6. joulukuuta 1917, joka on nykyään itsenäisyyspäivä."
+
+  - id: hist-union-1905
+    difficulty: 2
+    slide: {type: quiz, correct: [c]}
+    en:
+      title: "In which year was the union between Norway and Sweden dissolved?"
+      options: ["1814", "1867", "1905", "1945"]
+      explanation: "Norway had been in a union with Sweden since 1814."
+    sv:
+      title: "Vilket år upplöstes unionen mellan Norge och Sverige?"
+      options: ["1814", "1867", "1905", "1945"]
+      explanation: "Norge hade varit i union med Sverige sedan 1814."
+    nb:
+      title: "Hvilket år ble unionen mellom Norge og Sverige oppløst?"
+      options: ["1814", "1867", "1905", "1945"]
+      explanation: "Norge hadde vært i union med Sverige siden 1814."
+    da:
+      title: "Hvilket år blev unionen mellem Norge og Sverige opløst?"
+      options: ["1814", "1867", "1905", "1945"]
+      explanation: "Norge havde været i union med Sverige siden 1814."
+    fi:
+      title: "Minä vuonna Norjan ja Ruotsin unioni purettiin?"
+      options: ["1814", "1867", "1905", "1945"]
+      explanation: "Norja oli ollut unionissa Ruotsin kanssa vuodesta 1814."
+
+  - id: hist-gutenberg
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: type_answer, accepted: [Gutenberg, Johannes Gutenberg, Johann Gutenberg], fuzzy: true}
+    en:
+      title: "Who developed printing with movable type in Europe around 1450?"
+      explanation: "Johannes Gutenberg of Mainz. His Bible was printed in the 1450s."
+    sv:
+      title: "Vem utvecklade boktryckarkonsten med lösa typer i Europa omkring 1450?"
+      explanation: "Johannes Gutenberg från Mainz. Hans bibel trycktes på 1450-talet."
+    nb:
+      title: "Hvem utviklet boktrykkerkunsten med løse typer i Europa rundt 1450?"
+      explanation: "Johannes Gutenberg fra Mainz. Bibelen hans ble trykt på 1450-tallet."
+    da:
+      title: "Hvem udviklede bogtrykkerkunsten med løse typer i Europa omkring 1450?"
+      explanation: "Johannes Gutenberg fra Mainz. Hans bibel blev trykt i 1450'erne."
+    fi:
+      title: "Kuka kehitti irtokirjakkeilla painamisen Euroopassa noin vuonna 1450?"
+      explanation: "Mainzilainen Johannes Gutenberg. Hänen Raamattunsa painettiin 1450-luvulla."
+
+  - id: hist-vinland
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: true_false, correct: ["true"]}
+    en:
+      title: "Norse seafarers reached North America around 500 years before Columbus."
+      explanation: "True. Remains of a Norse settlement from around the year 1000 have been found at L'Anse aux Meadows in Newfoundland."
+    sv:
+      title: "Nordiska sjöfarare nådde Nordamerika omkring 500 år före Columbus."
+      explanation: "Sant. Lämningar av en nordisk boplats från omkring år 1000 har hittats vid L'Anse aux Meadows på Newfoundland."
+    nb:
+      title: "Norrøne sjøfolk nådde Nord-Amerika rundt 500 år før Columbus."
+      explanation: "Sant. Rester av en norrøn bosetning fra rundt år 1000 er funnet ved L'Anse aux Meadows på Newfoundland."
+    da:
+      title: "Nordiske søfolk nåede Nordamerika omkring 500 år før Columbus."
+      explanation: "Sandt. Rester af en nordisk bosættelse fra omkring år 1000 er fundet ved L'Anse aux Meadows på Newfoundland."
+    fi:
+      title: "Pohjoismaiset merenkulkijat saapuivat Pohjois-Amerikkaan noin 500 vuotta ennen Kolumbusta."
+      explanation: "Tosi. Newfoundlandin L'Anse aux Meadowsista on löydetty jäänteitä noin vuodelta 1000 peräisin olevasta viikinkien asuinpaikasta."

@@ -397,6 +397,7 @@ By default participants do not log in (the two opt-in exceptions, exam mode and 
 | **Per-participant limits** | Answers 60/min, questions 6/min, upvotes 60/min, reactions 120/min. |
 | **Capacity limits** | `max_participants`, `max_open_text_per_slide`, `max_questions_per_session`, `max_streams` |
 | **Moderation** | Profanity filter (mask or block), pre-moderation of Q&A and text, hide word, hide or delete entries |
+| **Self-paced read-ahead** | In a self-paced survey the frame shared by all phones carries no questions; each phone gets only the questions it has reached plus two ahead along each of its branches (`POST /api/v1/live/{code}/ahead`), never correct answers before the reveal, so the whole survey cannot be read from the traffic in advance |
 
 **Residual risk:** a determined attacker with many IP addresses can create many identities. Results of anonymous live polls should be treated as indicative, not as binding votes. For binding votes, use exam mode (below) or an authenticated tool. [THREATMODEL.md](THREATMODEL.md) discusses this further.
 
@@ -459,7 +460,7 @@ Audit events are written to `audit_log` (append-only for the application) and mi
 | Results | `results.export` (format), `results.erase` |
 | Analytics | `analytics.export` (format), `analytics.session_start` (explicit new session), `analytics.session_update` (label or cohort changed) |
 | Live | `live.start`, `live.stop`, `live.reset`, `live.reset_all`, `live.entry_status`, `live.question_status`, `live.question_delete`, `live.hide_word`, `live.show_word` |
-| Media | `media.upload`, `media.delete` |
+| Media | `media.upload`, `media.delete`, `sound.share` and `sound.unshare` (organisation sound library: title, kind, `own` when removing one's own) |
 | System | `retention.purge` |
 | Settings | `settings.update` (every changed key with its value before and after, secrets as `(set)` / `(not set)`; refused attempts with outcome `denied` and the reason; the command-line reset with actor `plenum settings reset`), `settings.export` |
 | AI | `ai.questions`, `ai.summary`, `ai.followups` (outcome `success` or `fallback`; detail: provider, kind, model, residency, attempts, input and output sizes in characters, item count, duration, reason; never prompt or output text) |

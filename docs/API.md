@@ -346,6 +346,28 @@ Response (`CountdownView`):
 * `lock` is true when answers close at zero; the server then refuses answers that arrive after `deadline` plus 3 s (`409 time_up`). Without an earlier call, the participant's first answer starts the countdown.
 * Errors: `not_current` (not a self-paced slide with an automatic countdown, hidden, or unknown), `not_on_path`, `closed`, `rejoin`, `rate_limited` (shares the answer limit), `bad_request`.
 
+### `POST /api/v1/live/{code}/ahead`
+
+Audience pace only: the participant's read-ahead window. The [participant frame](#participantframe-type-state) is the same for everyone, so in audience pace it carries no questions, only their revision (`deck`); each phone asks for its own questions here.
+
+```json
+{ "at": "<slide id the phone is on, or empty>" }
+```
+
+Response (`AheadView`):
+
+```json
+{ "deck": "1x8k2v0q3s", "order": ["q1", "q2", "q3", "q4"], "path": ["q1", "q2", "q3", "q4"], "branching": false,
+  "slides": [ { "...PublicSlide": "" } ] }
+```
+
+* `slides` are the questions handed out to this participant: the ones they have reached (so they can go back), the one they are on (`at`), and every question at most **2 steps** further along each branch their [skip logic](#skip-logic-branching) can take from there (all rule targets and the "otherwise" target). Moving on is instant and works briefly offline; past the window the phone asks again. Answers are never included before they are revealed (the same projection as `slide` in presenter pace); each slide carries its `branching`, `round`, `phase` and countdown options.
+* `at` must be a question the participant was already given or has answered. Any other id (one the phone was not given, after a server restart when the grants kept in memory are gone, or unknown) moves the window on by one read-ahead from the last question before it on the participant's path that they were given, the same as tapping *Next*. Grants never shrink during a session; after a restart they are rebuilt from the first question and the participant's answers.
+* `order` lists the ids (only) of every visible self-paced question in this participant's order: deck order, or with `shuffle_questions` (and no skip logic) an order of their own, stable for the session. Phones walk their skip logic over it and stop where they have no content yet.
+* `path` is the server's view of the participant's path from their stored answers (ids); phones use it to estimate the total. `branching` is true when any slide has skip logic (the total is then an estimate).
+* Ask again when the frame's `deck` changes (an edit, `reset`, a phase change or a reveal), spread over a couple of seconds.
+* Errors: `not_current` (presenter pace), `closed`, `rejoin`, `rate_limited` (shares the answer limit), `bad_request` (unknown fields).
+
 ### `POST /api/v1/live/{code}/nickname`
 
 ```json
@@ -442,7 +464,7 @@ For networks whose proxies buffer or cut SSE, every stream also exists as a WebS
   "title": "Nordic quiz", "code": "623934", "settings": { "...PublicSettings": "" },
   "active": true, "slide_index": 1, "slide_count": 5,
   "slide": { "...PublicSlide": "" },
-  "slides": [ { "...PublicSlide": "" } ],
+  "deck": "1x8k2v0q3s",
   "locked": false, "results_visible": false,
   "results": { "...Results": "" },
   "quiz": { "started_at": 1796227110000, "deadline": 1796227130000, "revealed": false },
@@ -454,16 +476,15 @@ For networks whose proxies buffer or cut SSE, every stream also exists as a WebS
 
 * When `active` is false, only the header fields are sent. Clients show "Waiting for the presenter".
 * `slide` is sent in presenter pace. Content slides include their `data_chart` (see [Content slide charts](#content-slide-charts-data_chart)).
-* `slides` is sent in audience pace: all interactive slides except quizzes, so participants can answer in their own time. Each slide includes its `branching`, so phones can follow the same path offline; the server still checks every answer.
+* `deck` is sent in audience pace instead of any question: the revision of the self-paced questions (all interactive slides except quizzes and [hidden slides](#hidden-slides)). Each phone fetches its own questions, the current one plus a short read-ahead, with [`POST /api/v1/live/{code}/ahead`](#post-apiv1livecodeahead) and asks again when `deck` changes. Slides there include their `branching`, so phones can follow the same path offline; the server still checks every answer.
 * `teams_locked` is true with team play on once the quiz has started; phones then stop offering a team choice.
-* `slides` is sent in audience pace: all interactive slides except quizzes and [hidden slides](#hidden-slides), so participants can answer in their own time.
 * `timer` is the [countdown](#countdowns) of the current slide (presenter pace only), unless it is shown on the big screen only (`timer_show: screen`). In audience pace each phone runs its own countdown (see [`/countdown`](#post-apiv1livecodecountdown)); slides carry `timer`, `timer_start`, `timer_end` and `timer_show`.
 * `results` is included when `results_visible && (settings.results_on_phones || quiz or number revealed)`, and always for leaderboard slides.
 * `questions` is included when Q&A is enabled: only `visible` and `answered` questions, at most 100, sorted unanswered first, then by votes, then by age. Questions merged into another are left out. Each question carries its public `replies` (`{id, body, created_at}`), and its `followup` status only when `qa_publish_followup` is on and the session is not live. Labels, assignees, private notes and merged originals are never sent to participants or the big screen.
 * When `active` is false but Q&A is offered outside the session (within the opening hours, or a published follow-up list), `questions` is sent too.
 * Use `server_time` together with `quiz.deadline` (or `timer.deadline`) to show a countdown that does not depend on the phone's clock.
 * `rehearsal` (`"rehearsal"` or `"demo"`) is set in a [rehearsal or demo run](#rehearsal-and-demo-runs).
-* `progress` (`{current, total, counted}`) is sent in presenter pace while the session runs and the [progress meter](#settings) (`settings.progress.enabled`) is on. `total` counts the visible (not hidden) slides that the meter counts: questions only (every interactive type, quizzes included) or all slides (`settings.progress.count`). `current` is the 1-based number of the current slide among them; when the current slide is not counted (a content slide between questions, or a hidden slide reached with `goto`), it is the number of counted slides before it and `counted` is false. Only these numbers are sent, nothing about hidden slides. Self-paced phones compute their progress from `slides` and their own answers, so `progress` is not sent in audience pace. Rehearsal runs, team quizzes, drawn catalogue questions and follow-ups inserted during the session are counted like any other slide.
+* `progress` (`{current, total, counted}`) is sent in presenter pace while the session runs and the [progress meter](#settings) (`settings.progress.enabled`) is on. `total` counts the visible (not hidden) slides that the meter counts: questions only (every interactive type, quizzes included) or all slides (`settings.progress.count`). `current` is the 1-based number of the current slide among them; when the current slide is not counted (a content slide between questions, or a hidden slide reached with `goto`), it is the number of counted slides before it and `counted` is false. Only these numbers are sent, nothing about hidden slides. Self-paced phones compute their progress from their [read-ahead window](#post-apiv1livecodeahead) and their own answers, so `progress` is not sent in audience pace. Rehearsal runs, team quizzes, drawn catalogue questions and follow-ups inserted during the session are counted like any other slide.
 * `sound_muted` is true while the presenter has muted phones (`phones_mute`). `settings.sound` and `slide.sound` carry only the [sounds](#sound) that play on phones.
 
 ### `PresenterFrame` (`type: "presenter"`)
@@ -519,6 +540,7 @@ Sent on the presenter stream (presenter console and big screen):
 | `POST /api/v1/auth/mfa/enable` | session | `{code}` | `Me` (activates MFA) |
 | `POST /api/v1/auth/mfa/disable` | session + MFA | `{password}` | `Me`. `403 mfa_policy` if your role requires MFA. |
 | `POST /api/v1/auth/password` | session + MFA | `{current, new}` | `204`. All other sessions are revoked. |
+| `PUT /api/v1/auth/appearance` | session + MFA | `{theme}` | The signed-in user's appearance of the app: `system`, a theme name (`light`, `dark`, `contrast`, `autumn`, …) or `""` for the organisation default (`branding.app_theme`). `200 {"ui_theme", "app_theme"}`; `400 invalid_theme` for anything else. The choice is `user.ui_theme` in `GET /api/v1/auth/me`; the organisation default is `app_theme` in `GET /api/v1/info`. |
 | `POST /api/v1/auth/password/forgot` | none (same-origin) | `{email, language?}` | Always `202 {"status":"accepted"}` for a well-formed address, whether or not it has an account (see below). `400` for a malformed address, `404 disabled` when e-mail is not configured or password login is off, `429` per IP. |
 | `POST /api/v1/auth/password/reset` | none (same-origin) | `{token, password}` | `204`: password set, **all** sessions and outstanding links of the user revoked, lockout cleared. `400 invalid_token` (unknown, tampered, used, expired, or the account was disabled/deleted), `400 password_policy` (the link stays valid), `404 disabled` when password login is off, `429` per IP. Also used to accept invitations. |
 | `GET /api/v1/auth/oidc/start` | none | query `next?`: the page to return to (path and query on this site; anything else is ignored, see [SECURITY.md](SECURITY.md#return-address-after-sign-in)) | `302` to the IdP (PKCE S256, nonce, state); `next` is kept in the signed state cookie |
@@ -734,8 +756,8 @@ Reusable questions, slides, quiz sets and templates with scopes, versions and re
 
 | Method & path | Description |
 |---|---|
-| `GET /api/v1/catalogue` | Search. Query: `q` (≤ 200 characters; words match title, option texts, explanations, description, topic, objective and tags by prefix), `kind`, `slide_type`, `quiz_kind`, `language`, `topic`, `objective`, `difficulty` (1–5), `status`, `scope`, `unit`, `owner` (`me` or a user id), `tags` (comma separated, all must match), `featured=1`, `usable=1` (only approved items when the organisation requires it), `sort` (`relevance` default with `q`, otherwise `recent`; also `used`, `title`, `featured`), `limit` (1–50, default 20), `offset`. → `{items:[CatalogueItem], total, limit, offset, approved_only, kinds, statuses, scopes, slide_types, quiz_kinds, languages, categories, facets:{kinds, slide_types, languages}, can:{publish_org, review, units:[Unit], settings, starter}}`. `slide_types` and `languages` list only values that some item the caller can see has (plus the current filter value); `facets` counts those items by kind, slide type and language. |
-| `GET /api/v1/catalogue/{cid}` | `{item, doc?, versions:[Version], unit_name?}`. `doc` (`{title, settings, slides}`) is the version the caller reads: the latest for managers and reviewers, otherwise the approved one. `versions` only for managers and reviewers. |
+| `GET /api/v1/catalogue` | Search. Query: `q` (≤ 200 characters; words match title, option texts, explanations, description, topic, objective and tags by prefix), `kind`, `slide_type`, `quiz_kind`, `language`, `topic`, `objective`, `difficulty` (1–5), `status`, `scope`, `unit`, `owner` (`me` or a user id), `tags` (comma separated, all must match), `featured=1`, `usable=1` (only approved items when the organisation requires it), `sort` (`relevance` default with `q`, otherwise `recent`; also `used`, `title`, `featured`), `limit` (1–50, default 20), `offset`. → `{items:[CatalogueItem], total, limit, offset, approved_only, kinds, statuses, scopes, slide_types, quiz_kinds, languages, categories, facets:{kinds, slide_types, languages}, can:{publish_org, review, units:[Unit], settings, starter}}`. `slide_types` and `languages` list only values that some item the caller can see has (plus the current filter value); `facets` counts those items by kind, slide type and language. Items that exist in other languages (the starter question bank) carry `translation_group` and `translations:[{id, language, title, can_use}]`: the other language versions the caller can see, with whether the caller may insert them. |
+| `GET /api/v1/catalogue/{cid}` | `{item, doc?, versions:[Version], unit_name?}`. `doc` (`{title, settings, slides}`) is the version the caller reads: the latest for managers and reviewers, otherwise the approved one. `versions` only for managers and reviewers. `item.translations` lists the other language versions as in the search. |
 | `GET /api/v1/catalogue/{cid}/versions/{v}` | `{version, doc}`; other than the approved version only for managers and reviewers (`404` otherwise). |
 | `PUT /api/v1/catalogue/{cid}` | Manage. `{title, description?, language?, category?, topic?, objective?, difficulty?, tags?, scope?, unit_id?, slides?, submit?}`. Changing `scope`/`unit_id` needs publish rights for the new scope. With `slides`, new content: it replaces a draft or review version in place, or adds a new draft version when the latest is approved or retired. → `CatalogueItem` |
 | `DELETE /api/v1/catalogue/{cid}` | Manage. `204`. Slides already inserted in presentations stay. |
@@ -743,7 +765,8 @@ Reusable questions, slides, quiz sets and templates with scopes, versions and re
 | `GET /api/v1/catalogue/{cid}/stats[?index=]` | Aggregated statistics of slide `index` (default 0) over the presentations that used the item (newest 200): `{stats:{uses, responses, correct_share?, avg_time_ms?, discrimination?, upper_share?, lower_share?, options:[{id, label, count, share, correct?, upper}], flags, suppressed?, min_responses}, index, slides:[title]}`. `flags`: `small_sample` (< 30 answers), `too_easy` (> 90 % correct), `too_hard` (< 30 %), `ambiguous` (the top 27 % prefer a wrong option), `low_discrimination` (< 0.2). With fewer answers than `privacy.min_group_size` only counts are returned (`suppressed`). No individual answers or names. |
 | `POST /api/v1/catalogue/{cid}/use` | Template items: `201 Presentation`, a new presentation of yours from the usable version, with provenance on every slide. `409 not_template` for other kinds. |
 | `GET /api/v1/catalogue/export?ids=a,b[&format=json\|pdf\|docx\|rtf\|svg\|jpg]` | 1–500 items you can see, as a `plenum-catalogue` file (YAML by default) with the version you read, or their slides as a [document or pictures](#document-and-picture-formats). Audited (with `format` for documents). |
-| `POST /api/v1/catalogue/starter` | Adds the starter content (the questions and quiz sets of the built-in examples) as approved organisation items tagged `starter`, skipping items already there (same kind, language and title). Needs organisation publish and review rights (`403` otherwise). → `{added}`. Audited as `catalogue.starter`. |
+| `POST /api/v1/catalogue/starter` | Adds the starter content as approved organisation items tagged `starter`: the questions and quiz sets of the built-in examples, and the built-in question bank (every question and quiz set once per language, en, sv, nb, da and fi, linked by a `translation_group`). Skips items already there (same kind, language and title, or same translation group and language), so it is safe to run again: it only adds what is missing. Needs organisation publish and review rights (`403` otherwise). → `{added}`. Audited as `catalogue.starter`. |
+| `DELETE /api/v1/catalogue/starter` | Deletes every organisation-scope item tagged `starter` (personal and unit items with the tag stay). Same rights as adding (`403` otherwise). Slides already inserted in presentations stay. → `{removed}`. Audited as `catalogue.starter_remove`. |
 | `POST /api/v1/catalogue/import[?format=csv][&scope=][&unit=][&language=]` | Body (≤ 2 MiB): a catalogue file, a presentation document (one item per slide) or, with `format=csv`, a question CSV with the extra columns `tags`, `difficulty` (1–5 or easy/medium/hard in the five languages), `topic` and `objective`. Items are created as drafts in `scope` (default `personal`; publish rights needed, else `403`). ≤ 500 items. → `{created:[CatalogueItem], errors:[{row, message}], warnings}`. Audited. |
 | `POST /api/v1/presentations/{id}/catalogue` | Read access to the presentation for a personal item, share access for the unit and organisation scopes (as for publishing to the gallery). Save to the catalogue: `{kind, slide_ids, title?, description?, language?, category?, topic?, objective?, difficulty?, tags?, scope?, unit_id?, submit?}` → `201 CatalogueItem`; or `{item_id, slide_ids, submit?}` → `200`: new content for an item you manage. `question` takes one interactive slide, `slide` one slide, `quiz` 1–50 quiz slides, `template` the whole presentation. Skip logic, hidden flags and provenance are dropped. |
 | `POST /api/v1/presentations/{id}/catalogue/insert` | Write access. `{items:[{id, index?, slide_id?}]}` (1–50) → `{slides:[Slide]}`: the usable version's slides with new ids (or `slide_id`, to update a slide in place) and `source` set. The client inserts them and saves; the use is recorded for statistics. `403 not_approved` when the item has no usable version (retired, or a draft while insertion is restricted to approved items). |
@@ -1702,7 +1725,7 @@ Also `revision` (bumped by every save) and `collab` (per-part change stamps); se
 | `join_qr_only` | bool | [QR-only joining](#qr-only-join-settingsjoin_qr_only): the screen shows a QR join link instead of the code, and the code alone admits nobody |
 | `join_qr_rotate` | bool | QR-only: a new QR join link for every new session (`POST /presentations/{id}/sessions`) |
 | `draw` | `Draw` | optional random questions from the [catalogue](#content-catalogue) for every session: `{enabled, source?, tags?, difficulty?, quiz_only?, count}`. `source` is a quiz set item id (draw from its questions); without it, question items matching all `tags` (≤ 5) and `difficulty` (0 = any). `count` 1–50, default 5. Drawn slides get the ids `dr_<item>_<index>` |
-| `shuffle_questions` | bool | self-paced: each participant sees the questions in their own order (content slides stay in place). The web app ignores it when any slide has skip logic |
+| `shuffle_questions` | bool | self-paced: each participant sees the questions in their own order, decided by the server (`order` in [`/ahead`](#post-apiv1livecodeahead)). Ignored when any slide has skip logic |
 | `progress` | `ProgressSettings` | optional progress meter on participant screens (below) |
 
 `PublicSettings` (sent to participants) is the subset `theme, font, background, frame, layout, logo, primary_color, accent_color, pace, results_on_phones, qa_enabled, qa_opens_at, qa_closes_at, qa_publish_followup, language, nicknames, reactions`, plus `teams` when team play is enabled `progress` when the progress meter is on, and `sound` with only what plays on phones.
@@ -1717,7 +1740,7 @@ Also `revision` (bumped by every save) and `collab` (per-part change stamps); se
 | `position` | `top` (default) or `bottom` on phones |
 | `on_screen` | also show the meter on the big screen (bottom centre, presenter pace) |
 | `hide_countdown` | hide the meter while a quiz countdown runs |
-| `sound` | `SoundSettings` | `{background?, events?}`: a background `Sound` that continues across slides, and event sounds; see [Sound](#sound) |
+| `sound` | `SoundSettings` | `{background?, events?, effects?}`: a background `Sound` that continues across slides, event sounds and their chosen effects; see [Sound](#sound) |
 
 
 ### Sound
@@ -1726,7 +1749,7 @@ A `Sound` is `{src, target?, volume?, loop?, fade_in?, fade_out?, title?, transc
 
 | Field | Rules |
 |---|---|
-| `src` | `/media/<id>` of an uploaded audio file, or `builtin:<name>` with `name` one of `applause`, `chime`, `drumroll`, `fail`, `gong`, `pop`, `success`, `tick`, `whoosh` (synthesised by the web app). Any other address, including third-party URLs, → `400 invalid` |
+| `src` | `/media/<id>` of an uploaded audio file, `builtin:<name>` with `name` one of `applause`, `chime`, `drumroll`, `fail`, `gong`, `pop`, `success`, `tick`, `whoosh`, or `library:<id>` with an id of the [sound library](#sound-library) (both synthesised by the web app). Any other address, including third-party URLs, → `400 invalid` |
 | `target` | `screen` (default), `phones` or `both` |
 | `volume` | 1–100, default 80 (relative to the device's own volume control) |
 | `loop` | repeat while shown (tracks; always false for `slide.sound.open`) |
@@ -1745,6 +1768,20 @@ A `Sound` is `{src, target?, volume?, loop?, fade_in?, fade_out?, title?, transc
 | `qa_question` | `console` | a chime on the presenter console when a new question arrives |
 | `answer` | `phones` | a soft pop when the phone's own answer is received |
 | `reaction` | `screen` | a pop for reactions, at most one per 1.5 seconds |
+
+`SoundSettings.effects` optionally maps an event to the source it plays instead of the default (`{"reveal": "library:fanfare"}`), with the same `src` rules as a `Sound`; an unknown event or source → `400 invalid`, an empty value is dropped. A phone plays a chosen `reveal` sound only for a right answer.
+
+#### Sound library
+
+The library ids are stable and never reused (`internal/model/sound.go` and `web/src/lib/soundlib/index.ts` list them; a test keeps both in step). Effects: `alarm`, `applause`, `bell`, `birds`, `boing`, `buzzer`, `cheer`, `chime`, `click`, `coin`, `correct`, `countdown`, `cymbal`, `ding`, `drumroll`, `fanfare`, `gameshow`, `gong`, `harp`, `heartbeat`, `levelup`, `notification`, `pageturn`, `pop`, `rain`, `riser`, `sadtrombone`, `shutter`, `sparkle`, `sting`, `tada`, `thunder`, `ticktock`, `typing`, `waves`, `whistle`, `whoosh`, `wrong`. Music loops: `calm`, `chiptune`, `cinematic`, `energetic`, `festive`, `focus`, `folk`, `lofi`, `lounge`, `playful`, `sunny`, `tension`, `thinking`.
+
+#### Organisation sounds
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /api/v1/sounds/org` | `media.upload` | `{sounds: [{id, title, kind, added_by, added_by_name, created_at, mime, size, mine, can_remove}], can_share, kinds}`, newest first. Use `/media/<id>` as the `src`. |
+| `POST /api/v1/sounds/org` | `media.upload` + `template.publish` | `{id, title, kind}`: share one of your uploaded audio files (admins: any) as `effect` or `music` with a title (one line, ≤ 200 characters) → `201`. `404` for other people's or non-audio media, `409 conflict` when shared already, `409 limit` at 500 sounds, `403 forbidden` without `template.publish` (audited as `access.denied`). Audited as `sound.share`. |
+| `DELETE /api/v1/sounds/org/{id}` | `template.manage`, or `template.publish` for your own | `204`; the upload stays. Other people's shares answer `404`. Audited as `sound.unshare`. |
 
 The presenter frame carries everything; the participant frame only the background, slide sounds and events that play on phones. Cues are derived by each client from the frames it already receives (slide changes, `quiz`, `timer`, `state.revealed`, questions, reactions); there is no separate sound channel. Embed pages play sound only with `?sound=1` in the embed link.
 
@@ -1862,7 +1899,7 @@ Used only when `settings.pace` is `audience`; ignored otherwise.
 ```
 
 * `rules` (at most 20) are checked in order and the first match decides; `otherwise` applies when none matches or the slide was not answered. Empty `otherwise` means the next self-paced slide.
-* `goto` / `otherwise` is a slide id or `"@end"` (end of survey). Targets must exist, be self-paced and come **after** the slide: only forward jumps are allowed, so paths cannot loop and always end. Invalid targets are rejected with `invalid` and the field path (for example `slides[0].branching.rules[1].goto`).
+* `goto` / `otherwise` is a slide id or `"@end"` (end of survey). Targets must exist, be self-paced and come **after** the slide: only forward jumps are allowed, so paths cannot loop and always end. Invalid targets are rejected with `invalid` and the field path (for example `slides[0].branching.rules[1].goto`). While a session runs, a target that became invalid (a deleted or [hidden](#hidden-slides) slide) leads to the next visible self-paced slide.
 * Conditions per slide type (other self-paced types may only set `otherwise`):
 
 | Slide type | Condition fields | Matches when |

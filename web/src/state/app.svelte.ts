@@ -2,13 +2,16 @@ import { api, ApiError } from '../lib/api';
 import { match, needsReroute, type Match } from '../lib/router';
 import { store } from '../lib/storage';
 import type { Info, Me } from '../lib/types';
+import { isPref, legacyChoice, pickPref, PREF_KEY, resolveTheme, SYNCED_KEY } from '../lib/uitheme';
 
 export const app = $state({
   route: match(location.pathname) as Match,
   info: null as Info | null,
   me: null as Me | null,
   meLoaded: false,
-  themePref: (store.get('ui-theme') ?? 'system') as 'light' | 'dark' | 'system',
+  // The appearance in effect (lib/uitheme.ts): the user's choice or the
+  // organisation default, cached on this device for the next first paint.
+  themePref: pickPref({ signedIn: false, cached: store.get(PREF_KEY) }),
   toast: null as { text: string; kind: 'ok' | 'error' } | null,
   announce: '',
 });
@@ -78,19 +81,51 @@ export function toast(text: string, kind: 'ok' | 'error' = 'ok') {
   toastTimer = setTimeout(() => (app.toast = null), 3500);
 }
 
-export function setThemePref(p: 'light' | 'dark' | 'system') {
+/**
+ * Changes the appearance: at once on this device, and for the signed-in
+ * user on the server (all their devices). Rejects when the server refuses.
+ */
+export async function setThemePref(p: string): Promise<void> {
+  if (!isPref(p)) return;
   app.themePref = p;
-  store.set('ui-theme', p);
+  store.set(PREF_KEY, p);
+  if (!app.me || app.me.mfa_pending) return;
+  await api.put('/api/v1/auth/appearance', { theme: p });
+  app.me.user.ui_theme = p;
+  store.set(SYNCED_KEY, '1');
+}
+
+/**
+ * Follows the account and the organisation default once they are known
+ * (called whenever the account or /api/v1/info changes).
+ */
+export function syncThemePref(): void {
+  const signedIn = !!app.me && !app.me.mfa_pending;
+  const user = app.me?.user.ui_theme || undefined;
+  if (signedIn) {
+    // A light or dark choice from the header button of an older version
+    // (kept only on this device) becomes the account's choice, once.
+    const legacy = legacyChoice(store.get(PREF_KEY), store.get(SYNCED_KEY), user);
+    if (legacy) {
+      setThemePref(legacy).catch(() => {});
+      return;
+    }
+  }
+  const p = pickPref({ signedIn, user, org: app.info?.app_theme, cached: store.get(PREF_KEY) });
+  app.themePref = p;
+  if (signedIn) {
+    store.set(PREF_KEY, p);
+    store.set(SYNCED_KEY, '1');
+  }
 }
 
 const mq = window.matchMedia('(prefers-color-scheme: dark)');
 const sys = $state({ dark: mq.matches });
 mq.addEventListener?.('change', (e) => (sys.dark = e.matches));
 
-/** Theme for operator UI chrome. */
+/** Theme for operator UI chrome: the appearance in effect, "system" resolved to light or dark. */
 export function uiTheme(): string {
-  if (app.themePref === 'system') return sys.dark ? 'dark' : 'light';
-  return app.themePref;
+  return resolveTheme(app.themePref, sys.dark);
 }
 
 export function errorText(e: unknown, fallback: string): string {

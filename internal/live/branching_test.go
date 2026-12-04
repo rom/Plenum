@@ -98,9 +98,9 @@ func TestBranching_LogicOtherParticipantsIndependent(t *testing.T) {
 
 func TestBranching_FramesCarryRules(t *testing.T) {
 	_, s, _, _ := started(t, branchDeck())
-	f := s.ParticipantSnapshot()
-	if len(f.Slides) != 5 || f.Slides[0].Branching == nil || len(f.Slides[0].Branching.Rules) != 2 {
-		t.Fatalf("rules not sent to phones: %+v", f.Slides)
+	all := aheadAll(t, s, join(t, s, 1)[0])
+	if len(all) != 5 || all[0].Branching == nil || len(all[0].Branching.Rules) != 2 {
+		t.Fatalf("rules not sent to phones: %+v", all)
 	}
 	// Presenter pace ignores the rules entirely.
 	p := branchDeck()

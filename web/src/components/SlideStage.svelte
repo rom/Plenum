@@ -10,7 +10,7 @@
   import ResultsView from './ResultsView.svelte';
   import JoinBar from './JoinBar.svelte';
   import JoinQRImage from './JoinQRImage.svelte';
-  import { displayHost, displayURL, formatCode } from '../lib/code';
+  import { displayHost, displayURL, formatCode, joinURL } from '../lib/code';
   import Countdown from './Countdown.svelte';
   import QAList from './QAList.svelte';
   import Reactions from './Reactions.svelte';
@@ -197,7 +197,7 @@
           <JoinQRImage url={join!.url!} size={640} cls="qr-big" />
           <p class="qr-link"><span>{ta('joincode.orOpen')}</span> <strong>{displayURL(join!.url!)}</strong></p>
         {:else}
-          <img class="qr-big" src="/api/v1/qr/{code}" alt="QR {formatCode(code)}" width="640" height="640" />
+          <JoinQRImage url={joinURL(publicURL, code)} src="/api/v1/qr/{code}" {code} size={640} cls="qr-big" />
           <p class="qr-link"><span>{ta('screen.useCode')}</span> <strong class="qr-code">{formatCode(code)}</strong></p>
         {/if}
       </div>

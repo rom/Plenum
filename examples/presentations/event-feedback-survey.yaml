@@ -1,0 +1,76 @@
+# Event feedback survey: a self-paced survey people answer on their way
+# home – overall score, sessions attended, organisation ratings, what to
+# keep and what to change – with a road-style progress meter.
+title: Event feedback survey
+settings:
+  theme: aurora
+  font: raleway
+  frame: glass
+  layout: classic
+  pace: audience
+  hide_results: true
+  text_moderation: true
+  language: en
+  progress:
+    enabled: true
+    design: road
+slides:
+  - type: content
+    title: Thank you for coming!
+    body: |
+      This survey takes about three minutes. Answer in your own time – the link stays open for a week.
+      Your answers are anonymous and help us plan the next event.
+  - type: nps
+    title: How likely are you to recommend this event to a friend or colleague?
+  - type: multiple_choice
+    title: Which parts of the event did you attend?
+    multi_select: true
+    options:
+      - label: Opening keynote
+      - label: Morning workshops
+      - label: Lunch and networking
+      - label: Afternoon talks
+      - label: Closing panel
+      - label: Evening social
+  - type: scale
+    title: How would you rate…
+    scale_min: 1
+    scale_max: 5
+    min_label: Poor
+    max_label: Excellent
+    options:
+      - label: The programme
+      - label: The speakers
+      - label: The venue
+      - label: Food and drink
+      - label: Information before the event
+  - type: slider
+    title: How many of the people you talked to today were new to you?
+    min_value: 0
+    max_value: 30
+    step: 1
+    unit: people
+  - type: ranking
+    title: What matters most to you at an event like this?
+    options:
+      - label: Inspiring speakers
+      - label: Hands-on workshops
+      - label: Meeting new people
+      - label: A good venue
+      - label: A reasonable price
+  - type: yes_no
+    title: Would you come again next year?
+    dont_know: true
+  - type: open_text
+    title: What should we definitely keep?
+    max_entries: 2
+    max_length: 300
+  - type: open_text
+    title: What should we change or add next time?
+    max_entries: 2
+    max_length: 300
+  - type: content
+    title: That's it – thank you!
+    body: |
+      We'll share a summary of the feedback with everyone who attended.
+      See you next year!

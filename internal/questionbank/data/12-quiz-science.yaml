@@ -1,0 +1,190 @@
+# Quiz: science.
+category: quiz-science
+topic: {en: Science, sv: Naturvetenskap, nb: Naturfag, da: Naturvidenskab, fi: Luonnontieteet}
+set: {en: Science quiz, sv: Naturvetenskapsquiz, nb: Naturfagquiz, da: Naturvidenskabsquiz, fi: Luonnontiedevisa}
+tags: [quiz, science]
+questions:
+  - id: sci-gold-symbol
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: type_answer, accepted: [Au]}
+    en:
+      title: "What is the chemical symbol for gold?"
+      explanation: "Au, from aurum, the Latin word for gold."
+    sv:
+      title: "Vilken kemisk beteckning har guld?"
+      explanation: "Au, från aurum, latinets ord för guld."
+    nb:
+      title: "Hva er det kjemiske symbolet for gull?"
+      explanation: "Au, fra aurum, det latinske ordet for gull."
+    da:
+      title: "Hvad er det kemiske symbol for guld?"
+      explanation: "Au, fra aurum, det latinske ord for guld."
+    fi:
+      title: "Mikä on kullan kemiallinen merkki?"
+      explanation: "Au, latinan kultaa tarkoittavasta sanasta aurum."
+
+  - id: sci-planet-order
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: order, partial_credit: true}
+    en:
+      title: "Put the planets in order from the Sun, nearest first"
+      options: [Mercury, Venus, Earth, Mars, Jupiter]
+    sv:
+      title: "Ordna planeterna efter avstånd från solen, den närmaste först"
+      options: [Merkurius, Venus, Jorden, Mars, Jupiter]
+    nb:
+      title: "Sorter planetene etter avstand fra sola, den nærmeste først"
+      options: [Merkur, Venus, Jorda, Mars, Jupiter]
+    da:
+      title: "Sæt planeterne i rækkefølge efter afstanden til Solen, den nærmeste først"
+      options: [Merkur, Venus, Jorden, Mars, Jupiter]
+    fi:
+      title: "Järjestä planeetat etäisyyden mukaan Auringosta, lähin ensin"
+      options: [Merkurius, Venus, Maa, Mars, Jupiter]
+
+  - id: sci-largest-planet
+    difficulty: 1
+    slide: {type: quiz, correct: [b], shuffle: true}
+    en:
+      title: "Which is the largest planet in our solar system?"
+      options: [Saturn, Jupiter, Neptune, Earth]
+      explanation: "Jupiter has more than twice the mass of all the other planets combined."
+    sv:
+      title: "Vilken är den största planeten i vårt solsystem?"
+      options: [Saturnus, Jupiter, Neptunus, Jorden]
+      explanation: "Jupiter har mer än dubbelt så stor massa som alla andra planeter tillsammans."
+    nb:
+      title: "Hvilken er den største planeten i solsystemet vårt?"
+      options: [Saturn, Jupiter, Neptun, Jorda]
+      explanation: "Jupiter har mer enn dobbelt så stor masse som alle de andre planetene til sammen."
+    da:
+      title: "Hvilken er den største planet i vores solsystem?"
+      options: [Saturn, Jupiter, Neptun, Jorden]
+      explanation: "Jupiter har mere end dobbelt så stor masse som alle de andre planeter tilsammen."
+    fi:
+      title: "Mikä on aurinkokuntamme suurin planeetta?"
+      options: [Saturnus, Jupiter, Neptunus, Maa]
+      explanation: "Jupiterin massa on yli kaksi kertaa niin suuri kuin kaikkien muiden planeettojen yhteensä."
+
+  - id: sci-sound-water
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: true_false, correct: ["true"]}
+    en:
+      title: "Sound travels faster in water than in air."
+      explanation: "True. About 1,480 m/s in water against about 340 m/s in air."
+    sv:
+      title: "Ljud färdas snabbare i vatten än i luft."
+      explanation: "Sant. Omkring 1 480 m/s i vatten mot omkring 340 m/s i luft."
+    nb:
+      title: "Lyd går raskere i vann enn i luft."
+      explanation: "Sant. Omtrent 1480 m/s i vann mot omtrent 340 m/s i luft."
+    da:
+      title: "Lyd bevæger sig hurtigere i vand end i luft."
+      explanation: "Sandt. Omkring 1.480 m/s i vand mod omkring 340 m/s i luft."
+    fi:
+      title: "Ääni kulkee vedessä nopeammin kuin ilmassa."
+      explanation: "Tosi. Vedessä noin 1 480 m/s, ilmassa noin 340 m/s."
+
+  - id: sci-mammal-bird
+    difficulty: 2
+    slide:
+      type: quiz
+      quiz_kind: categorize
+      options: [{match: a}, {match: a}, {match: b}, {match: b}, {match: a}, {match: b}]
+    en:
+      title: "Sort the animals: mammal or bird?"
+      categories: [Mammals, Birds]
+      options: [Whale, Bat, Penguin, Ostrich, Platypus, Kiwi]
+      explanation: "The platypus lays eggs but is a mammal. Penguins, ostriches and kiwis are birds that cannot fly."
+    sv:
+      title: "Sortera djuren: däggdjur eller fågel?"
+      categories: [Däggdjur, Fåglar]
+      options: [Val, Fladdermus, Pingvin, Struts, Näbbdjur, Kivi]
+      explanation: "Näbbdjuret lägger ägg men är ett däggdjur. Pingviner, strutsar och kivier är fåglar som inte kan flyga."
+    nb:
+      title: "Sorter dyrene: pattedyr eller fugl?"
+      categories: [Pattedyr, Fugler]
+      options: [Hval, Flaggermus, Pingvin, Struts, Nebbdyr, Kiwi]
+      explanation: "Nebbdyret legger egg, men er et pattedyr. Pingviner, strutser og kiwier er fugler som ikke kan fly."
+    da:
+      title: "Sortér dyrene: pattedyr eller fugl?"
+      categories: [Pattedyr, Fugle]
+      options: [Hval, Flagermus, Pingvin, Struds, Næbdyr, Kiwi]
+      explanation: "Næbdyret lægger æg, men er et pattedyr. Pingviner, strudse og kiwier er fugle, der ikke kan flyve."
+    fi:
+      title: "Lajittele eläimet: nisäkäs vai lintu?"
+      categories: [Nisäkkäät, Linnut]
+      options: [Valas, Lepakko, Pingviini, Strutsi, Vesinokkaeläin, Kiivi]
+      explanation: "Vesinokkaeläin munii, mutta se on nisäkäs. Pingviinit, strutsit ja kiivit ovat lintuja, jotka eivät osaa lentää."
+
+  - id: sci-adult-bones
+    difficulty: 3
+    slide: {type: quiz, quiz_kind: number, min_value: 100, max_value: 400, step: 1, correct_value: 206, tolerance: 10}
+    en:
+      title: "How many bones does an adult human have?"
+      unit: "bones"
+      explanation: "206. Babies are born with around 300, and many of them fuse as we grow."
+    sv:
+      title: "Hur många ben har en vuxen människas skelett?"
+      unit: "ben"
+      explanation: "206. Bebisar föds med omkring 300, och många av dem växer ihop med åren."
+    nb:
+      title: "Hvor mange knokler har et voksent menneske?"
+      unit: "knokler"
+      explanation: "206. Babyer fødes med rundt 300, og mange av dem vokser sammen etter hvert."
+    da:
+      title: "Hvor mange knogler har et voksent menneske?"
+      unit: "knogler"
+      explanation: "206. Babyer fødes med omkring 300, og mange af dem vokser sammen med tiden."
+    fi:
+      title: "Montako luuta aikuisella ihmisellä on?"
+      unit: "luuta"
+      explanation: "206. Vastasyntyneellä luita on noin 300, ja moni niistä luutuu yhteen kasvun aikana."
+
+  - id: sci-sunlight-time
+    difficulty: 2
+    slide: {type: quiz, correct: [b]}
+    en:
+      title: "About how long does sunlight take to reach the Earth?"
+      options: [8 seconds, 8 minutes, 8 hours, 8 days]
+      explanation: "About 8 minutes and 20 seconds, across roughly 150 million km."
+    sv:
+      title: "Ungefär hur lång tid tar det för solljuset att nå jorden?"
+      options: [8 sekunder, 8 minuter, 8 timmar, 8 dygn]
+      explanation: "Omkring 8 minuter och 20 sekunder, över ungefär 150 miljoner km."
+    nb:
+      title: "Omtrent hvor lang tid bruker sollyset på å nå jorda?"
+      options: [8 sekunder, 8 minutter, 8 timer, 8 døgn]
+      explanation: "Omtrent 8 minutter og 20 sekunder, over rundt 150 millioner km."
+    da:
+      title: "Cirka hvor lang tid tager det sollyset at nå Jorden?"
+      options: [8 sekunder, 8 minutter, 8 timer, 8 døgn]
+      explanation: "Omkring 8 minutter og 20 sekunder, over cirka 150 millioner km."
+    fi:
+      title: "Kuinka kauan auringonvalolla suunnilleen kestää saapua Maahan?"
+      options: [8 sekuntia, 8 minuuttia, 8 tuntia, 8 vuorokautta]
+      explanation: "Noin 8 minuuttia ja 20 sekuntia. Matkaa on noin 150 miljoonaa km."
+
+  - id: sci-formulas
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: match, partial_credit: true}
+    en:
+      title: "Match each substance with its chemical formula"
+      options: [Water, Table salt, Carbon dioxide, Oxygen gas]
+      matches: [H2O, NaCl, CO2, O2]
+    sv:
+      title: "Para ihop varje ämne med dess kemiska formel"
+      options: [Vatten, Koksalt, Koldioxid, Syrgas]
+      matches: [H2O, NaCl, CO2, O2]
+    nb:
+      title: "Koble hvert stoff med den kjemiske formelen"
+      options: [Vann, Bordsalt, Karbondioksid, Oksygengass]
+      matches: [H2O, NaCl, CO2, O2]
+    da:
+      title: "Forbind hvert stof med dets kemiske formel"
+      options: [Vand, Køkkensalt, Kuldioxid, Ilt]
+      matches: [H2O, NaCl, CO2, O2]
+    fi:
+      title: "Yhdistä kukin aine ja sen kemiallinen kaava"
+      options: [Vesi, Ruokasuola, Hiilidioksidi, Happikaasu]
+      matches: [H2O, NaCl, CO2, O2]

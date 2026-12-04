@@ -378,6 +378,8 @@ Every presentation has a **session code**. By default it is random (`live.code_l
 
 **Show QR (`J`).** **Show QR** in the console header (or `J` in the console and on the big screen) puts a full-screen QR code over the big screen, so people at the back can scan it; press again to hide it. It works with codes too (it then shows the code's QR code and the code). On the **phone remote**, **Show QR** does the same, and **Show join QR here** shows the QR code on your phone, to walk it over to someone.
 
+**Enlarge a QR code.** Click any join QR code you see as presenter or administrator, or press Enter or Space on it: on the big screen, in the console, in the change-code dialog, in **Use in…** or on the phone remote. It then fills the window, with the join link and code in large text underneath, so you can hold a laptop or phone up to people. Close it with Esc, the close button or a click beside the QR code. It only changes the window you clicked in (on the big screen, only the projector shows it); the phones, the console and other windows stay as they are. Presenter shortcuts are paused until you close it.
+
 ---
 
 ## Scheduled and recurring sessions
@@ -722,13 +724,15 @@ A presentation can play sound on the big screen, on participants' phones, or bot
 
 **What can play**
 
-* **Built-in effects:** chime, success, fail, countdown tick, drumroll, applause, whoosh, gong and pop. The browser makes them at runtime (Web Audio), so there are no audio files to license or download.
+* **The sound library:** **Browse the sound library** next to every sound opens 38 effects and 13 music loops. Effects are sorted into crowd, quiz, musical, game, transition, office and nature; music into relaxed, quiz, energetic and themed. Pick a category or search (in your language or in English), press the play button to hear a sound (pressing it again stops it, and only one sound plays at a time) and **Use** to choose it. The list shows each sound's length and whether it repeats seamlessly (all music, and ambiences such as rain and waves). The browser synthesises every library sound itself, so there are no audio files to license or download; they all have a similar loudness.
+* **Your organisation's sounds:** the **Organisation** tab of the library lists audio that colleagues shared. If you may publish templates to the organisation, **Share with my organisation** under one of your uploaded sounds adds it with a title, as an effect or as music. The person who shared a sound, and template managers, can remove it from the list (the upload itself stays). Deleting the upload removes it from the list as well.
+* **Older built-in effects** (chime, success, fail, countdown tick, drumroll, applause, whoosh, gong and pop) in existing presentations keep playing; the event sounds below use them unless you choose others.
 * **Your own audio:** **Upload audio** accepts MP3, M4A/AAC, Ogg (Opus or Vorbis) and WAV files up to `media.audio.max_bytes` (20 MB) and `media.audio.max_seconds` (30 minutes) by default (see [CONFIG](CONFIG.md#audio)). Plenum checks the file's content, not its name, and stores it as is. **My audio files** offers your earlier uploads. Audio from other websites cannot be used.
 
 **Where sounds are set**
 
 * **Slide editor → Sound:** a **Sound when the slide opens** (once) and a **Soundtrack for this slide**, which replaces the background track while the slide is shown. Each has **Plays on** (*Big screen*, *Phones*, *Big screen and phones*) and a **Volume**; soundtracks can **repeat** and **fade in/out** (0–10 seconds). With a background track, **No background track on this slide** makes the slide silent.
-* **Settings → Sound:** a **Background track** that continues across slide changes (unless a slide has its own soundtrack or silence), and **Sounds for live events**, each off or on per target: countdown ticks in the last five seconds of a quiz or a slide [countdown](#countdown), time up, the correct answer revealed (phones play a different sound for a right and a wrong answer), the leaderboard, a new Q&A question (presenter console only), the phone's own answer received (a subtle pop, phones only) and reactions (big screen only, at most one sound every 1.5 seconds).
+* **Settings → Sound:** a **Background track** that continues across slide changes (unless a slide has its own soundtrack or silence), and **Sounds for live events**, each off or on per target: countdown ticks in the last five seconds of a quiz or a slide [countdown](#countdown), time up, the correct answer revealed (phones play a different sound for a right and a wrong answer), the leaderboard, a new Q&A question (presenter console only), the phone's own answer received (a subtle pop, phones only) and reactions (big screen only, at most one sound every 1.5 seconds). The **Sound** column chooses another library effect for an event, with a preview; on phones a chosen sound for the reveal replaces only the sound for a right answer, so wrong answers still sound different.
 * Give uploaded sounds a **title**, and a **transcript** when they contain speech: it is shown next to the sound controls on phones, the big screen and the presenter console.
 
 Nothing plays in the editor unless you press **Preview**.
@@ -906,6 +910,8 @@ A typical workflow:
 ## Self-paced surveys (audience pace)
 
 Set **pace: audience** in the presentation settings. Participants can then answer all questions (except quizzes) in their own order and at their own time, which works well for course evaluations. Start the presentation, share the link, and stop it when the survey closes. See `examples/presentations/training-evaluation.yaml`.
+
+Each phone holds only the questions the participant has reached and the next two (along every path skip logic can take from there), not the whole survey: moving on is instant and works for a short while without network, and later questions are not visible in advance. Past those, a phone that is offline says *The next question loads when you are back online*; answers already given wait on the phone and are sent when the connection is back.
 
 ### Skip logic (branching)
 
@@ -1400,8 +1406,28 @@ New presentations can start from these built-in templates (from `examples/presen
 | `quarterly-review-charts` | Business review with data charts: columns, donut, line, funnel, KPI gauge, waterfall, radar, stacked bars, table |
 | `planning-workshop` | Check-in form, number guess with reveal, 100 points, effort/impact matrix, pin where you sit |
 | `decision-workshop` | Every exercise type: SWOT board, prediction → reveal → reflection, before/after confidence, best–worst, pairwise and two-axis positioning, and a quiz with a confidence rating |
+| `new-starter-onboarding` | New starter onboarding: introductions, learning preferences, what is unclear, Q&A |
+| `conference-keynote-qa` | Conference keynote: warm-up, before/after readiness, moderated Q&A, rating |
+| `university-lecture-recap` | University lecture with a recap quiz of several quiz kinds and the unclear points |
+| `team-health-check` | Team health check: red-to-green areas, what to improve, four Ls |
+| `sprint-review` | Sprint review: burndown chart, demo feedback, backlog on value and risk, Q&A |
+| `customer-feedback-session` | Customer feedback: NPS, roadmap points, desirability/feasibility, follow-up form |
+| `safety-briefing-check` | Safety briefing with a fire safety knowledge check |
+| `party-quiz-game` | Wedding or party quiz with two teams and sounds |
+| `brainstorm-idea-voting` | Brainstorming: timed ideas, dot voting, best–worst, effort/impact |
+| `event-feedback-survey` | Self-paced event feedback survey with a progress meter |
+| `sales-kickoff` | Sales kickoff: regional teams, fundamentals quiz, investment points, Q&A |
+| `sports-trivia-night` | Sports trivia night with automatic teams and two leaderboards |
+| `foraldramote-skola` | Swedish parent–teacher evening (*Föräldramöte*) |
+| `exit-ticket-lektion` | Swedish end-of-lesson exit ticket, self-paced |
+| `bokklubb` | Norwegian book club (*Bokklubb*) with a 1–6 dice score |
+| `valgvake-debattkveld` | Norwegian election or debate night (*Valgvake og debattkveld*) with a Storting quiz |
+| `faellesmode-forandring` | Danish change-management town hall (*Fællesmøde om forandring*) |
+| `trivselstjek` | Danish wellbeing check-in (*Trivselstjek*) with a breathing countdown |
+| `kurssin-aloitus` | Finnish course kickoff and expectations (*Kurssin aloitus*) |
+| `tiedemessut` | Finnish science fair (*Tiedemessut*): prediction, science quiz, visitor vote |
 
-Each style template uses the theme of the same name and its suggested font and frame. In the template picker you can search by title, theme, font, language or question type.
+Each style template uses the theme of the same name and its suggested font and frame; together the templates use every theme, and each of the five audience languages has templates of its own. In the template picker you can search by title, theme, font, language or question type.
 
 You can import any YAML or JSON presentation document, and export a presentation as YAML to version it or share it.
 
@@ -1426,7 +1452,13 @@ The gallery shows the organisation's approved templates from the [content catalo
 
 The content catalogue keeps questions, slides, quiz sets and templates that you and your colleagues reuse. Open **Catalogue** in the top navigation or the **Content catalogue** tile on the dashboard. In the editor, **From catalogue** in the slide list inserts items, and **Save to catalogue** under each slide saves it.
 
-* **Starter content:** a new installation fills the empty catalogue once with the questions and quiz sets of the built-in example presentations, in English, Swedish and Norwegian, approved and shared with the organisation and tagged `#starter` (search for the tag to find or remove them). Administrators can add them again from the empty catalogue page with **Add starter content**; items already there are not duplicated. The built-in presentation templates are under **New presentation**, not in the catalogue. Turn this off with `catalogue.starter_content` ([CONFIG](CONFIG.md#catalogue)).
+* **Starter content:** a new installation fills the empty catalogue once with ready-made content, approved, shared with the organisation and tagged `#starter`:
+  * the **question bank**: about 140 questions in every supported language (English, Swedish, Norwegian, Danish and Finnish), written for each language rather than translated word for word. Topics: icebreakers, meeting and workshop feedback, retrospectives, team health, wellbeing, training evaluation, classroom check-ins and exit tickets, customer and event feedback, decision making, and quizzes (general knowledge, geography with the Nordic countries, science, history, language and maths) with correct answers and short explanations. They use most question and quiz types, from word clouds, scales and NPS to matching, ordering and sorting quizzes. Each topic is a *topic* on the item and a tag (such as `#icebreaker`, `#retro` or `#geography`), and every quiz topic is also a quiz set, ready for the [random draw](#random-questions-and-shuffling);
+  * the questions and quiz sets of the built-in example presentations.
+
+  The language versions of a bank question are linked: the list and the details say *Also in: …*, and the details have buttons that open the other versions. When you insert from the editor, the panel starts filtered to the presentation's language and, with **Insert the version in the presentation's language** ticked (the default), inserts that version of every item you chose, even one you found in another language; the same question chosen in two languages is inserted once.
+
+  Administrators who may publish to and review the organisation find **Starter content** at the top of the catalogue page: **Add starter content** adds whatever is missing (items already there, also renamed ones, are not duplicated, so existing installations can add the question bank this way), and **Remove starter content** deletes all organisation items tagged `#starter` after a confirmation (slides already inserted in presentations stay). The built-in presentation templates are under **New presentation**, not in the catalogue. Turn the automatic first fill off with `catalogue.starter_content` ([CONFIG](CONFIG.md#catalogue)).
 * **Kinds:** a *question* is one interactive slide (any question or quiz type), a *slide* is any single slide (content slides too), a *quiz set* is up to 50 quiz questions, and a *template* is a whole presentation. Organisation templates (above) are templates in the catalogue: what the gallery shows is the catalogue's approved organisation templates.
 * **Who sees an item (scope):**
   * *Only me* (personal): your own items. Anyone who may create presentations can save personal items.
@@ -1481,7 +1513,7 @@ With fewer than 30 answers a *small sample* warning is shown. When fewer people 
 ### Random questions and shuffling
 
 * **Random questions:** in the editor's *Settings*, **Random questions** draws questions from the catalogue for every session: from one quiz set, or from question items with given tags and difficulty (optionally only quiz questions). When a session starts, the server draws the number of questions you chose, puts them into the presentation where the previous draw was (or at the start), and records the draw with the session, so the questions stay the same for that session and results and exports refer to the questions that were asked. The same catalogue question always gets the same slide id, so results of different sessions line up. Questions from an earlier draw that were not drawn again are hidden, not deleted. The draw uses only what the person starting the session may use (only approved items when the organisation requires it). If nothing matches, the session starts anyway and the failed draw is logged.
-* **Shuffled question order:** in a self-paced presentation, **Shuffle the question order for each participant** gives every participant their own order of the questions; content slides stay where they are. The order is derived from the participant's id, so it survives a reload. It is not available together with skip logic, which depends on the order.
+* **Shuffled question order:** in a self-paced presentation, **Shuffle the question order for each participant** gives every participant their own order of the questions; content slides stay where they are. The server derives the order from the participant and the session, so it survives a reload. It is not available together with skip logic, which depends on the order.
 * **Shuffled options** (per question, see [Quiz](#quiz)) give each participant their own option order; answers are always stored with the original option ids.
 
 ### Import and export
@@ -1525,6 +1557,20 @@ Per presentation you can set:
 Organisation-wide defaults (product name, logo, colours, default theme and font, support and privacy links) are set in the `branding` configuration section.
 
 The editor previews the phone view and the big-screen view side by side while you edit.
+
+### Appearance of the app
+
+The themes above are for presentations. Plenum itself (the dashboard, editor, presenter console, catalogue, account, admin and sign-in pages) has its own appearance, which each person chooses in **Account → Appearance**:
+
+* **Match system** (the default): light or dark, as your device is set, and it changes when your device does.
+* **Light**, **Dark** or **High contrast** (white and yellow on black).
+* Any other theme (Autumn, Spring, Summer, Winter, Nordic, …), shown as small previews in the theme's own colours with their names.
+
+The choice is saved to your account, so it follows you to every computer, and it is remembered on the device, so pages open in it right away without flashing light first. The sign-in page shows the choice of the last person who signed in on the device (its light and dark versions are the sign-in page's own lavender and midnight). The sun/moon button in the header still switches quickly between light, dark and match system. Every theme passes the same WCAG 2.1 AA contrast checks as for presentations.
+
+The slide previews, the big screen, embeds and the participants' phones always use the presentation's theme, whatever you choose here.
+
+Administrators set the default for everyone who has not chosen yet under **Admin → Settings → Branding → Default appearance of the app** (`branding.app_theme`, see [CONFIG](CONFIG.md#branding)).
 
 ---
 

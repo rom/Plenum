@@ -2,12 +2,14 @@
   // Search and filters over the content catalogue, shared by the catalogue
   // page and the editor's insert panel. Results are a list of items: with
   // `selectable` each has a checkbox (multi-select), and activating an item
-  // calls `onopen` (preview or details).
+  // calls `onopen` (preview or details). Items with versions in other
+  // languages say so; with `preferLanguage` an item in another language
+  // says when its version in that language will be inserted instead.
   import { untrack } from 'svelte';
   import { api } from '../lib/api';
   import type { CatalogueItem, CatalogueList } from '../lib/types';
-  import { catalogueQuery, catalogueSorts, maxDifficulty, pageSize, parseTags, type CatalogueFilter } from '../lib/catalogue';
-  import { languageNames } from '../lib/i18n';
+  import { catalogueQuery, catalogueSorts, maxDifficulty, otherLanguages, pageSize, parseTags, versionFor, type CatalogueFilter } from '../lib/catalogue';
+  import { languageNames, supported } from '../lib/i18n';
   import { errorText } from '../state/app.svelte';
   import { t } from '../state/i18n.svelte';
   import Icon from './Icon.svelte';
@@ -23,6 +25,8 @@
     list = $bindable(null),
     reload = 0,
     idPrefix = 'cat',
+    initialLanguage = '',
+    preferLanguage = '',
   }: {
     kinds?: string[];
     usable?: boolean;
@@ -34,12 +38,16 @@
     list?: CatalogueList | null;
     reload?: number;
     idPrefix?: string;
+    /** The language filter to start with ("" for any). */
+    initialLanguage?: string;
+    /** The language whose versions are inserted ("" for none). */
+    preferLanguage?: string;
   } = $props();
 
   let q = $state('');
   let kind = $state('');
   let slideType = $state('');
-  let language = $state('');
+  let language = $state(untrack(() => initialLanguage));
   let difficulty = $state(0);
   let status = $state('');
   let scope = $state('');
@@ -105,6 +113,8 @@
   const pages = $derived(list ? Math.max(1, Math.ceil(list.total / pageSize)) : 1);
   const page = $derived(Math.floor(offset / pageSize) + 1);
   const statusTone: Record<string, string> = { approved: 'ok', review: 'warn', draft: '', retired: 'off' };
+  const langName = (l: string) => languageNames[l as 'en'] ?? l;
+  const alsoIn = (it: CatalogueItem) => otherLanguages(it, supported).map(langName).join(', ');
 </script>
 
 <div class="browser">
@@ -163,6 +173,12 @@
               {#if it.language}<span>{languageNames[it.language as 'en'] ?? it.language}</span>{/if}
               <span>{t('catalogue.usedN', { count: it.uses })}</span>
             </span>
+            {#if it.translations?.length}
+              <span class="langs">
+                {t('catalogue.alsoIn', { langs: alsoIn(it) })}
+                {#if preferLanguage && versionFor(it, preferLanguage) !== it.id}<span class="pill ok">{t('catalogue.insertsVersion', { lang: langName(preferLanguage) })}</span>{/if}
+              </span>
+            {/if}
             {#if it.tags.length}<span class="tags">{#each it.tags as tg (tg)}<span class="tag">#{tg}</span>{/each}</span>{/if}
           </button>
         </li>
@@ -209,6 +225,7 @@
   .meta { display: flex; flex-wrap: wrap; gap: 0.2rem 0.6rem; align-items: center; font-size: 0.8rem; color: var(--muted); }
   .pill.warn { background: color-mix(in srgb, var(--warning, #b45309) 12%, var(--surface)); }
   .pill.off { opacity: 0.85; text-decoration: line-through; }
+  .langs { display: flex; flex-wrap: wrap; gap: 0.2rem 0.6rem; align-items: center; font-size: 0.8rem; color: var(--muted); }
   .tags { display: flex; flex-wrap: wrap; gap: 0.3rem; font-size: 0.78rem; color: var(--muted); }
   .empty { padding: 1rem 0; }
   .pager { display: flex; align-items: center; gap: 0.6rem; justify-content: center; }

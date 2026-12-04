@@ -62,8 +62,11 @@
   import { clampScale } from '../lib/projector';
   import { zoomChoices } from '../lib/zoom';
   import type { CatalogueUpdate } from '../lib/types';
+  import { provideQRZoom } from '../state/qrzoom';
 
   let { id }: { id: string } = $props();
+  // Join QR codes in the preview and dialogs can be enlarged.
+  provideQRZoom();
 
   let pres = $state<Presentation | null>(null);
   let loadError = $state('');
@@ -736,7 +739,7 @@
     <ShareDialog bind:open={shareOpen} presentationId={pres.id} title={pres.title} />
     {#if useInOpen}<UseInDialog bind:open={useInOpen} id={pres.id} code={pres.code ?? ''} />{/if}
     {#if artOpen}<ArtPicker bind:open={artOpen} value={artFor === 'logo' ? (pres.settings.logo ?? '') : (pres.slides[sel]?.image ?? '')} alt={artFor === 'logo' ? '' : (pres.slides[sel]?.image_alt ?? '')} allowDecorative withAlt={artFor !== 'logo'} onpick={pickArt} />{/if}
-    {#if catOpen}<CataloguePanel bind:open={catOpen} presentationId={pres.id} position={sel} oninsert={insertFromCatalogue} />{/if}
+    {#if catOpen}<CataloguePanel bind:open={catOpen} presentationId={pres.id} position={sel} language={pres.settings.language} oninsert={insertFromCatalogue} />{/if}
     {#if catSaveOpen}<SaveToCatalogueDialog bind:open={catSaveOpen} {pres} {sel} mode={catSaveMode} />{/if}
     {#if catUpdates.length && !readonly}
       <section class="cat-updates" aria-labelledby="cat-upd-title">
