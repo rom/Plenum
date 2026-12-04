@@ -1,0 +1,114 @@
+# Sales kickoff: an energising start to the year with regional teams,
+# predictions, a sales fundamentals quiz with a team leaderboard, where to
+# invest and open questions for leadership.
+title: Sales kickoff
+settings:
+  theme: dark
+  font: oswald
+  frame: neon
+  layout: focus
+  nicknames: true
+  reactions: true
+  qa_enabled: true
+  qa_moderation: true
+  show_join_bar: true
+  language: en
+  teams:
+    enabled: true
+    assign: choose
+    scoring: average
+    teams:
+      - {id: north, name: North}
+      - {id: south, name: South}
+      - {id: east, name: East}
+      - {id: west, name: West}
+  sound:
+    events:
+      countdown: screen
+      time_up: screen
+      reveal: both
+      leaderboard: screen
+slides:
+  - type: content
+    title: Sales kickoff
+    body: |
+      New year, new targets, same team.
+      Join with the code, choose your region and pick a nickname – the quiz is a team competition.
+    notes: Rename the teams in the settings to match your regions or business units.
+  - type: word_cloud
+    title: In one word, what will make this our best year yet?
+    max_entries: 1
+    merge_words: true
+  - type: number
+    title: How many new customers do you think we will win this year?
+    min_value: 0
+    max_value: 1000
+    step: 5
+    unit: customers
+    notes: Show the spread of guesses, then present the actual target.
+  - type: scale
+    title: How confident are you about…
+    scale_min: 1
+    scale_max: 5
+    min_label: Not confident
+    max_label: Very confident
+    options:
+      - label: Hitting my own target
+      - label: Our new pricing
+      - label: The product roadmap
+      - label: Our competitive position
+  - type: content
+    title: "Quiz time: sales fundamentals"
+    body: Fast correct answers score the most points. Your score counts towards your region's average.
+  - type: quiz
+    quiz_kind: type_answer
+    title: In a SMART goal, what does the M stand for?
+    time_limit: 20
+    accepted: [Measurable]
+    fuzzy: true
+    explanation: "SMART: Specific, Measurable, Achievable, Relevant and Time-bound."
+  - type: quiz
+    quiz_kind: match
+    title: "Match the letters of BANT, a classic way to qualify a lead"
+    time_limit: 40
+    partial_credit: true
+    options:
+      - {label: B, match: Budget}
+      - {label: A, match: Authority}
+      - {label: N, match: Need}
+      - {label: T, match: Timeline}
+  - type: quiz
+    quiz_kind: true_false
+    title: The Pareto principle says that roughly 80 % of results often come from 20 % of the causes.
+    time_limit: 15
+    correct: ["true"]
+    explanation: Named after the economist Vilfredo Pareto. In sales it is often a reminder that a few accounts bring most of the revenue.
+  - type: quiz
+    title: Which kind of question is best for uncovering what a customer really needs?
+    time_limit: 20
+    shuffle: true
+    options:
+      - {id: open, label: An open question}
+      - {id: closed, label: A yes/no question}
+      - {id: leading, label: A leading question}
+      - {id: none, label: No question – just pitch}
+    correct: [open]
+    explanation: Open questions ("What happens today when…?") invite the customer to explain their situation in their own words.
+  - type: leaderboard
+    title: Regional leaderboard
+  - type: points
+    title: Spend 100 points on where we should invest this year
+    budget: 100
+    options:
+      - label: Sales training
+      - label: Better CRM tools
+      - label: Marketing leads
+      - label: Partner channels
+      - label: Customer success
+  - type: qa
+    title: Ask the leadership team
+  - type: content
+    title: Let's make it happen!
+    body: |
+      Congratulations to the winning region.
+      Your answers and questions go to the leadership team, and we'll follow up on all of them.

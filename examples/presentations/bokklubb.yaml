@@ -1,0 +1,85 @@
+# Bokklubb (norsk bokmål): hvor langt alle kom, boka i ett ord, vurdering
+# av handling og personer, plassering av personene på to akser,
+# terningkast, diskusjonsspørsmål med stemmer og valg av neste sjanger.
+title: Bokklubb
+settings:
+  theme: coffee
+  font: lora
+  frame: polaroid
+  layout: split
+  results_on_phones: true
+  reactions: true
+  qa_enabled: true
+  language: nb
+slides:
+  - type: content
+    title: Velkommen til bokklubben!
+    body: |
+      Ta en kopp kaffe og finn fram telefonen.
+      Først noen raske spørsmål, så snakker vi om boka.
+  - type: multiple_choice
+    title: Hvor langt kom du i boka?
+    chart: donut
+    options:
+      - label: Jeg leste hele
+      - label: Over halvveis
+      - label: Under halvveis
+      - label: Jeg rakk ikke å begynne
+  - type: word_cloud
+    title: Beskriv boka med ett ord
+    max_entries: 1
+    merge_words: true
+  - type: scale
+    title: Hva syntes du om…
+    scale_min: 1
+    scale_max: 5
+    min_label: Svært dårlig
+    max_label: Svært bra
+    options:
+      - label: Handlingen
+      - label: Personene
+      - label: Språket
+      - label: Slutten
+  - type: matrix
+    title: Hvor vil du plassere personene?
+    x_label: Sympati
+    y_label: Troverdighet
+    x_min_label: Usympatisk
+    x_max_label: Sympatisk
+    y_min_label: Flat
+    y_max_label: Levende
+    options:
+      - label: Hovedpersonen
+      - label: Motspilleren
+      - label: Bestevennen
+      - label: Fortelleren
+    notes: Bytt ut med navnene på personene i boka.
+  - type: open_text
+    title: Hvilket sitat eller hvilken scene sitter igjen hos deg?
+    max_entries: 2
+    max_length: 300
+    layout: cards
+  - type: qa
+    title: Hva vil du at vi skal diskutere?
+    notes: Ta spørsmålene med flest stemmer først.
+  - type: slider
+    title: Hvilket terningkast gir du boka?
+    min_value: 1
+    max_value: 6
+    step: 1
+    min_label: Én
+    max_label: Seks
+  - type: multiple_choice
+    title: Hva slags bok vil du lese neste gang?
+    chart: columns
+    options:
+      - label: Krim
+      - label: Nordisk samtidsroman
+      - label: Sakprosa
+      - label: En klassiker
+      - label: Fantasy eller science fiction
+  - type: content
+    title: Takk for i kveld!
+    body: |
+      Vi sender ut neste bok og dato for neste treff på e-post.
+      God lesing!

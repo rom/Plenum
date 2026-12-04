@@ -1387,8 +1387,28 @@ New presentations can start from these built-in templates (from `examples/presen
 | `quarterly-review-charts` | Business review with data charts: columns, donut, line, funnel, KPI gauge, waterfall, radar, stacked bars, table |
 | `planning-workshop` | Check-in form, number guess with reveal, 100 points, effort/impact matrix, pin where you sit |
 | `decision-workshop` | Every exercise type: SWOT board, prediction → reveal → reflection, before/after confidence, best–worst, pairwise and two-axis positioning, and a quiz with a confidence rating |
+| `new-starter-onboarding` | New starter onboarding: introductions, learning preferences, what is unclear, Q&A |
+| `conference-keynote-qa` | Conference keynote: warm-up, before/after readiness, moderated Q&A, rating |
+| `university-lecture-recap` | University lecture with a recap quiz of several quiz kinds and the unclear points |
+| `team-health-check` | Team health check: red-to-green areas, what to improve, four Ls |
+| `sprint-review` | Sprint review: burndown chart, demo feedback, backlog on value and risk, Q&A |
+| `customer-feedback-session` | Customer feedback: NPS, roadmap points, desirability/feasibility, follow-up form |
+| `safety-briefing-check` | Safety briefing with a fire safety knowledge check |
+| `party-quiz-game` | Wedding or party quiz with two teams and sounds |
+| `brainstorm-idea-voting` | Brainstorming: timed ideas, dot voting, best–worst, effort/impact |
+| `event-feedback-survey` | Self-paced event feedback survey with a progress meter |
+| `sales-kickoff` | Sales kickoff: regional teams, fundamentals quiz, investment points, Q&A |
+| `sports-trivia-night` | Sports trivia night with automatic teams and two leaderboards |
+| `foraldramote-skola` | Swedish parent–teacher evening (*Föräldramöte*) |
+| `exit-ticket-lektion` | Swedish end-of-lesson exit ticket, self-paced |
+| `bokklubb` | Norwegian book club (*Bokklubb*) with a 1–6 dice score |
+| `valgvake-debattkveld` | Norwegian election or debate night (*Valgvake og debattkveld*) with a Storting quiz |
+| `faellesmode-forandring` | Danish change-management town hall (*Fællesmøde om forandring*) |
+| `trivselstjek` | Danish wellbeing check-in (*Trivselstjek*) with a breathing countdown |
+| `kurssin-aloitus` | Finnish course kickoff and expectations (*Kurssin aloitus*) |
+| `tiedemessut` | Finnish science fair (*Tiedemessut*): prediction, science quiz, visitor vote |
 
-Each style template uses the theme of the same name and its suggested font and frame. In the template picker you can search by title, theme, font, language or question type.
+Each style template uses the theme of the same name and its suggested font and frame; together the templates use every theme, and each of the five audience languages has templates of its own. In the template picker you can search by title, theme, font, language or question type.
 
 You can import any YAML or JSON presentation document, and export a presentation as YAML to version it or share it.
 
@@ -1413,7 +1433,7 @@ The gallery shows the organisation's approved templates from the [content catalo
 
 The content catalogue keeps questions, slides, quiz sets and templates that you and your colleagues reuse. Open **Catalogue** in the top navigation or the **Content catalogue** tile on the dashboard. In the editor, **From catalogue** in the slide list inserts items, and **Save to catalogue** under each slide saves it.
 
-* **Starter content:** a new installation fills the empty catalogue once with the questions and quiz sets of the built-in example presentations, in English, Swedish and Norwegian, approved and shared with the organisation and tagged `#starter` (search for the tag to find or remove them). Administrators can add them again from the empty catalogue page with **Add starter content**; items already there are not duplicated. The built-in presentation templates are under **New presentation**, not in the catalogue. Turn this off with `catalogue.starter_content` ([CONFIG](CONFIG.md#catalogue)).
+* **Starter content:** a new installation fills the empty catalogue once with the questions and quiz sets of the built-in example presentations, in English, Swedish, Norwegian, Danish and Finnish, approved and shared with the organisation and tagged `#starter` (search for the tag to find or remove them). Administrators can add them again from the empty catalogue page with **Add starter content**; items already there are not duplicated. The built-in presentation templates are under **New presentation**, not in the catalogue. Turn this off with `catalogue.starter_content` ([CONFIG](CONFIG.md#catalogue)).
 * **Kinds:** a *question* is one interactive slide (any question or quiz type), a *slide* is any single slide (content slides too), a *quiz set* is up to 50 quiz questions, and a *template* is a whole presentation. Organisation templates (above) are templates in the catalogue: what the gallery shows is the catalogue's approved organisation templates.
 * **Who sees an item (scope):**
   * *Only me* (personal): your own items. Anyone who may create presentations can save personal items.

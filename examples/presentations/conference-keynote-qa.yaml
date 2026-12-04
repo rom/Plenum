@@ -1,0 +1,78 @@
+# Conference keynote: warm up a large audience, gauge prior knowledge,
+# measure readiness before and after the talk and collect moderated
+# questions that the audience upvotes.
+title: Conference keynote with audience Q&A
+settings:
+  theme: sunset
+  font: montserrat
+  frame: glass
+  layout: focus
+  show_join_bar: true
+  reactions: true
+  qa_enabled: true
+  qa_moderation: true
+  profanity: mask
+  language: en
+slides:
+  - type: content
+    title: Welcome to the keynote
+    body: |
+      Join now with the code at the top of the screen.
+      Send your questions at any time – vote for the ones you want answered and the best rise to the top.
+    notes: Leave this slide up while people take their seats.
+  - type: multiple_choice
+    title: Where are you joining from?
+    chart: donut
+    options:
+      - label: The main hall
+      - label: An overflow room
+      - label: Online
+  - type: word_cloud
+    title: What brought you to this keynote? One or two words
+    max_entries: 2
+    merge_words: true
+  - type: slider
+    title: How much do you already know about today's topic?
+    min_value: 0
+    max_value: 10
+    step: 1
+    min_label: Nothing yet
+    max_label: I could give this talk
+  - type: before_after
+    title: How ready do you feel to put these ideas into practice?
+    format: confidence
+    notes: Run the "before" round now. Come back to this slide at the end for the "after" round and show the shift.
+  - type: content
+    title: Three ideas to take home
+    body: |
+      1. Start small – one experiment beats a perfect plan.
+      2. Share early – feedback is cheapest before you have finished.
+      3. Measure what matters – choose one number that tells you it worked.
+  - type: multiple_choice
+    title: Which idea will you try first?
+    options:
+      - label: Start small
+      - label: Share early
+      - label: Measure what matters
+  - type: qa
+    title: Your questions for the speaker
+  - type: scale
+    title: Rate the keynote
+    scale_min: 1
+    scale_max: 5
+    min_label: Poor
+    max_label: Excellent
+    options:
+      - label: Relevance to my work
+      - label: Clarity
+      - label: Energy
+      - label: Practical takeaways
+  - type: open_text
+    title: One thing you will do differently tomorrow
+    max_entries: 1
+    max_length: 200
+  - type: content
+    title: Thank you!
+    body: |
+      The slides will be shared after the conference.
+      Questions we did not get to will be answered in writing.

@@ -1,6 +1,7 @@
 package examples
 
 import (
+	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -19,14 +20,14 @@ func TestLoad_AllExamplesValid(t *testing.T) {
 		t.Fatalf("expected several examples, got %d", len(ex))
 	}
 	types := map[model.SlideType]bool{}
-	langs := map[string]bool{}
+	langs := map[string]int{}
 	ids := map[string]bool{}
 	for _, e := range ex {
 		if ids[e.ID] || e.ID == "" {
 			t.Fatalf("bad id %q", e.ID)
 		}
 		ids[e.ID] = true
-		langs[e.Presentation.Settings.Language] = true
+		langs[e.Presentation.Settings.Language]++
 		for _, s := range e.Presentation.Slides {
 			types[s.Type] = true
 		}
@@ -36,9 +37,10 @@ func TestLoad_AllExamplesValid(t *testing.T) {
 			t.Errorf("no example uses slide type %s", st)
 		}
 	}
-	for _, l := range []string{"en", "sv"} {
-		if !langs[l] {
-			t.Errorf("no example in %s", l)
+	// Every audience language has at least two templates of its own.
+	for _, l := range model.Langs {
+		if langs[l] < 2 {
+			t.Errorf("%d examples in %s, want at least 2", langs[l], l)
 		}
 	}
 }
@@ -80,8 +82,59 @@ func TestLoad_StyleTemplates(t *testing.T) {
 			t.Errorf("%s: %d slides, want 5–8", e.ID, n)
 		}
 	}
-	if len(ex) < 25 {
-		t.Errorf("want at least 25 templates, have %d", len(ex))
+	if len(ex) < 48 {
+		t.Errorf("want at least 48 templates, have %d", len(ex))
+	}
+}
+
+// TestLoad_EveryThemeUsed checks that every theme is shown off by at least
+// one template, so the gallery previews them all.
+func TestLoad_EveryThemeUsed(t *testing.T) {
+	ex, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	used := map[string]bool{}
+	for _, e := range ex {
+		used[e.Presentation.Settings.Theme] = true
+	}
+	for _, name := range model.Themes {
+		if !used[name] {
+			t.Errorf("no template uses theme %s", name)
+		}
+	}
+}
+
+// TestLoad_DocumentedTemplates checks that the template lists in
+// docs/USAGE.md and examples/README.md name every built-in template, and
+// nothing else.
+func TestLoad_DocumentedTemplates(t *testing.T) {
+	ex, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	usage, err := os.ReadFile("../docs/USAGE.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	readme, err := os.ReadFile("README.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := map[string]bool{}
+	for _, e := range ex {
+		ids[e.ID] = true
+		if !strings.Contains(string(usage), "| `"+e.ID+"` |") {
+			t.Errorf("docs/USAGE.md does not list template %s", e.ID)
+		}
+		if !strings.Contains(string(readme), "(presentations/"+e.ID+".yaml)") {
+			t.Errorf("examples/README.md does not list template %s", e.ID)
+		}
+	}
+	for _, m := range regexp.MustCompile(`presentations/([a-z0-9-]+)\.yaml\)`).FindAllStringSubmatch(string(readme), -1) {
+		if !ids[m[1]] {
+			t.Errorf("examples/README.md links to unknown template %s", m[1])
+		}
 	}
 }
 
