@@ -1,15 +1,29 @@
 package live
 
-// Voting timers for non-quiz interactive slides and hidden-slide navigation.
+// Countdowns on slides and hidden-slide navigation.
 //
-// The server is the source of truth: the deadline is an absolute Unix
-// millisecond timestamp in the persisted State, evaluated on every tick and
-// before every answer. When it passes, the slide is locked with the same
-// semantics as the presenter's "lock" control. Timers apply in presenter
-// pace only (audience pace never locks). Quiz questions keep their own,
-// unchanged time limit.
+// Presenter clock: on a slide everyone sees at the same time (presenter
+// pace, and content slides in any pace) the server is the source of truth:
+// the deadline is an absolute Unix millisecond timestamp in the persisted
+// State, evaluated on every tick and before every answer. The presenter
+// starts it, or it starts by itself when the slide opens (timer_start
+// "auto"). When it passes, a question is locked with the same semantics as
+// the presenter's "lock" control, unless the slide only shows the clock
+// (timer_end "show", and always on content slides).
+//
+// Participant clock: in a self-paced survey a countdown that starts by
+// itself runs per participant, from when the server first hears that the
+// participant opened the slide (OpenCountdown) or, failing that, from
+// their first answer. With timer_end "lock" the server refuses answers
+// that arrive after the deadline plus countdownGraceMS, measured on its
+// own clock; the phone's clock is never trusted (see selfDeadline).
+//
+// Quiz questions keep their own, unchanged time limit.
 
 import "github.com/rom/plenum/internal/model"
+
+// countdownGraceMS tolerates network latency at a self-paced deadline.
+const countdownGraceMS = 3000
 
 // TimerAddMS is how much "timer_add" adds to a running or paused timer.
 const TimerAddMS = 30_000
@@ -23,16 +37,30 @@ type TimerView struct {
 	Deadline  int64 `json:"deadline,omitempty"`
 	Remaining int64 `json:"remaining"`
 	Expired   bool  `json:"expired,omitempty"`
+	// Auto: the countdown started when the slide opened. Lock: answers
+	// lock at zero (otherwise the clock is only shown). Show is "screen"
+	// or "phones" when it is shown in one place only.
+	Auto bool   `json:"auto,omitempty"`
+	Lock bool   `json:"lock,omitempty"`
+	Show string `json:"show,omitempty"`
 }
 
-// timerSlide returns the current slide if it has a usable timer. Caller
-// holds s.mu.
+// timerSlide returns the current slide if it has a presenter clock: a
+// countdown on a slide everyone sees at the same time. In a self-paced
+// survey that is a content slide on the big screen; questions there run a
+// clock per participant instead. Caller holds s.mu.
 func (s *Session) timerSlide() *model.Slide {
 	cur := s.current()
-	if cur == nil || cur.Timer <= 0 || !model.TimerAllowed(cur.Type) || s.pres.Settings.Pace == "audience" {
+	if cur == nil || !cur.HasTimer() || s.selfPacedSlide(cur) {
 		return nil
 	}
 	return cur
+}
+
+// selfPacedSlide reports whether participants answer sl at their own pace.
+// Caller holds s.mu.
+func (s *Session) selfPacedSlide(sl *model.Slide) bool {
+	return s.pres.Settings.Pace == "audience" && sl.Type.Interactive() && sl.Type != model.Quiz
 }
 
 // clearTimer removes all timer state. Caller holds s.mu.
@@ -48,6 +76,10 @@ func (s *Session) armTimer() {
 	if cur := s.timerSlide(); cur != nil {
 		s.state.TimerSlide = cur.ID
 		s.state.TimerRemaining = int64(cur.Timer) * 1000
+		if cur.TimerAuto() && s.state.Active {
+			s.state.TimerRunning = true
+			s.state.TimerDeadline = s.m.now().UnixMilli() + s.state.TimerRemaining
+		}
 	}
 }
 
@@ -65,8 +97,8 @@ func (s *Session) syncTimer() {
 	}
 }
 
-// autoExpire locks voting once the running timer has reached its deadline.
-// Caller holds s.mu.
+// autoExpire ends the running timer at its deadline and locks voting
+// unless the slide only shows the clock. Caller holds s.mu.
 func (s *Session) autoExpire() {
 	if !s.state.TimerRunning {
 		return
@@ -80,7 +112,9 @@ func (s *Session) autoExpire() {
 	if s.m.now().UnixMilli() >= s.state.TimerDeadline {
 		s.state.TimerRunning, s.state.TimerDeadline, s.state.TimerRemaining = false, 0, 0
 		s.state.TimerExpired = true
-		s.state.Locked = true
+		if cur.TimerLocks() {
+			s.state.Locked = true
+		}
 		s.touch(true)
 	}
 }
@@ -107,7 +141,7 @@ func (s *Session) timerControl(action string) error {
 		if st.TimerExpired || st.TimerRemaining <= 0 {
 			st.TimerRemaining = full
 		}
-		st.TimerExpired, st.Locked = false, false
+		s.reopen(cur)
 		st.TimerRunning, st.TimerDeadline = true, now+st.TimerRemaining
 	case "timer_pause":
 		if !st.TimerRunning {
@@ -119,7 +153,7 @@ func (s *Session) timerControl(action string) error {
 		switch {
 		case st.TimerExpired:
 			// Extra time after the deadline reopens voting at once.
-			st.TimerExpired, st.Locked = false, false
+			s.reopen(cur)
 			st.TimerRunning, st.TimerRemaining, st.TimerDeadline = true, TimerAddMS, now+TimerAddMS
 		case st.TimerRunning:
 			st.TimerDeadline = now + min(st.TimerDeadline-now+TimerAddMS, maxMS)
@@ -134,18 +168,131 @@ func (s *Session) timerControl(action string) error {
 	return nil
 }
 
+// reopen clears the expiry of the timer and, on a slide that locks at zero,
+// reopens voting. A slide that only shows the clock keeps whatever lock
+// the presenter set by hand. Caller holds s.mu.
+func (s *Session) reopen(cur *model.Slide) {
+	s.state.TimerExpired = false
+	if cur.TimerLocks() {
+		s.state.Locked = false
+	}
+}
+
 // timerView projects the timer of the current slide. Caller holds s.mu.
 func (s *Session) timerView() *TimerView {
 	cur := s.timerSlide()
 	if cur == nil || s.state.TimerSlide != cur.ID {
 		return nil
 	}
-	v := &TimerView{Duration: cur.Timer, Running: s.state.TimerRunning, Remaining: s.state.TimerRemaining, Expired: s.state.TimerExpired}
+	v := &TimerView{Duration: cur.Timer, Running: s.state.TimerRunning, Remaining: s.state.TimerRemaining, Expired: s.state.TimerExpired,
+		Auto: cur.TimerAuto(), Lock: cur.TimerLocks(), Show: cur.TimerShow}
 	if v.Running {
 		v.Deadline = s.state.TimerDeadline
 		v.Remaining = max(0, s.state.TimerDeadline-s.m.now().UnixMilli())
 	}
 	return v
+}
+
+// CountdownView is a participant's own countdown on a self-paced slide.
+// StartedAt and Deadline are server Unix milliseconds; phones count down
+// with the offset between ServerTime and their own clock.
+type CountdownView struct {
+	SlideID    string `json:"slide_id"`
+	Duration   int    `json:"duration"`
+	StartedAt  int64  `json:"started_at"`
+	Deadline   int64  `json:"deadline"`
+	ServerTime int64  `json:"server_time"`
+	Lock       bool   `json:"lock,omitempty"`
+}
+
+// countdownStart is when a participant's countdown on a slide started, in
+// the slide's round (a reset starts a new round and a new countdown).
+type countdownStart struct {
+	round int
+	at    int64
+}
+
+// selfTimed reports whether sl runs a countdown per participant: an
+// automatic countdown on a self-paced question. Caller holds s.mu.
+func (s *Session) selfTimed(sl *model.Slide) bool {
+	return sl != nil && sl.TimerAuto() && s.selfPacedSlide(sl)
+}
+
+// selfStart returns when p's countdown on sl started, starting it now if
+// it has not started in the slide's current round. Only the server's clock
+// is used. Caller holds s.mu.
+func (s *Session) selfStart(p *participant, sl *model.Slide, now int64) int64 {
+	round := s.state.Rounds[sl.ID]
+	if c, ok := p.countdowns[sl.ID]; ok && c.round == round {
+		return c.at
+	}
+	if p.countdowns == nil {
+		p.countdowns = map[string]countdownStart{}
+	}
+	p.countdowns[sl.ID] = countdownStart{round: round, at: now}
+	return now
+}
+
+// selfDeadline refuses a late answer to a self-paced slide whose
+// countdown locks: the answer must reach the server within the countdown
+// (plus countdownGraceMS) from when the participant opened the slide. An
+// answer without an earlier opening starts the countdown itself. Caller
+// holds s.mu.
+func (s *Session) selfDeadline(pid string, sl *model.Slide, now int64) error {
+	if !s.selfTimed(sl) || !sl.TimerLocks() {
+		return nil
+	}
+	start := s.selfStart(s.participants[pid], sl, now)
+	if now > start+int64(sl.Timer)*1000+countdownGraceMS {
+		return ErrTimeUp
+	}
+	return nil
+}
+
+func (s *Session) countdownView(sl *model.Slide, start int64) *CountdownView {
+	return &CountdownView{SlideID: sl.ID, Duration: sl.Timer, StartedAt: start, Deadline: start + int64(sl.Timer)*1000,
+		ServerTime: s.m.now().UnixMilli(), Lock: sl.TimerLocks()}
+}
+
+// OpenCountdown tells the server that participant pid opened a self-paced
+// slide with an automatic countdown. The first call in the slide's round
+// starts the participant's countdown; later calls (a reload, another tab)
+// return the same deadline, so opening again never adds time.
+func (s *Session) OpenCountdown(pid, slideID string) (*CountdownView, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p, ok := s.participants[pid]
+	if !ok {
+		return nil, ErrNotParticipant
+	}
+	if !s.state.Active {
+		return nil, ErrClosed
+	}
+	sl, _ := s.pres.SlideByID(slideID)
+	if sl == nil || sl.Hidden || !s.selfTimed(sl) {
+		return nil, ErrNotCurrent
+	}
+	if err := s.checkPath(pid, sl.ID); err != nil {
+		return nil, err
+	}
+	return s.countdownView(sl, s.selfStart(p, sl, s.m.now().UnixMilli())), nil
+}
+
+// myCountdowns lists pid's running and finished countdowns in the current
+// rounds, so a reloaded phone shows the same clock. Caller holds s.mu.
+func (s *Session) myCountdowns(p *participant) map[string]*CountdownView {
+	var out map[string]*CountdownView
+	for id, c := range p.countdowns {
+		sl, _ := s.pres.SlideByID(id)
+		if !s.selfTimed(sl) || c.round != s.state.Rounds[id] {
+			continue
+		}
+		if out == nil {
+			out = map[string]*CountdownView{}
+		}
+		out[id] = s.countdownView(sl, c.at)
+	}
+	return out
 }
 
 // visibleStep returns the index of the next (dir 1) or previous (dir -1)
