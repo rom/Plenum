@@ -4,6 +4,7 @@
   import { t, lang, setLang } from '../state/i18n.svelte';
   import { languageNames, supported } from '../lib/i18n';
   import Icon from '../components/Icon.svelte';
+  import JoinScanner from '../components/JoinScanner.svelte';
 
   let code = $state('');
   let error = $state('');
@@ -11,6 +12,7 @@
   // need the full keyboard instead of the number pad.
   let letters = $state(false);
   let input: HTMLInputElement | undefined = $state();
+  let scanning = $state(false);
 
   $effect(() => {
     input?.focus();
@@ -65,6 +67,7 @@
       <button class="btn sm ghost letters" type="button" aria-pressed={letters} aria-controls="code" onclick={() => { letters = !letters; input?.blur(); input?.focus(); }}>{t('joincode.letters')}</button>
       {#if error}<p id="code-err" class="error-text" role="alert">{error}</p>{/if}
       <button class="btn primary xl" type="submit">{t('home.join')} <Icon name="arrow" /></button>
+      <button class="btn ghost scan" type="button" aria-haspopup="dialog" onclick={() => (scanning = true)}><Icon name="qr" />{t('scan.open')}</button>
       <ul class="features">
         <li><Icon name="shield" size={18} />{t('home.feature1')}</li>
         <li><Icon name="monitor" size={18} />{t('home.feature2')}</li>
@@ -73,6 +76,7 @@
     </form>
     <a class="presenter" href="/login">{t('home.presenter')} →</a>
   </main>
+  <JoinScanner bind:open={scanning} />
 </div>
 
 <style>
@@ -90,4 +94,5 @@
   .features li { display: flex; gap: 0.35rem; align-items: center; }
   .presenter { font-weight: 650; }
   .letters { justify-self: center; }
+  .scan { justify-self: center; }
 </style>
