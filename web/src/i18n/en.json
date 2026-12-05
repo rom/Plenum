@@ -1068,6 +1068,7 @@
  "login.or": "or",
  "login.password": "Password",
  "login.secret": "Can't scan? Enter this key manually:",
+ "login.secretDetails": "Settings for manual entry: time-based (TOTP), 6 digits, 30 seconds. Any algorithm your app offers works: SHA-1, SHA-256 or SHA-512.",
  "login.sso": "Continue with {name}",
  "login.ssoError": "Single sign-on failed. Please try again or contact your administrator.",
  "login.submit": "Sign in",

@@ -1068,6 +1068,7 @@
  "login.or": "eller",
  "login.password": "Lösenord",
  "login.secret": "Kan du inte skanna? Ange nyckeln manuellt:",
+ "login.secretDetails": "Inställningar för manuell inmatning: tidsbaserad (TOTP), 6 siffror, 30 sekunder. Alla algoritmer som appen erbjuder fungerar: SHA-1, SHA-256 eller SHA-512.",
  "login.sso": "Fortsätt med {name}",
  "login.ssoError": "Enkel inloggning misslyckades. Försök igen eller kontakta din administratör.",
  "login.submit": "Logga in",

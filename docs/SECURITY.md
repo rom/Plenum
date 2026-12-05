@@ -113,7 +113,7 @@ The deployment directory provides defence outside the process (paths as created 
 
 ### MFA (TOTP)
 
-* **Algorithm:** RFC 6238 TOTP with HMAC-SHA1, 6 digits and a 30 s period, which works with every authenticator app. Secrets are 160-bit random values. Enrolment shows an `otpauth://` QR code and only activates after a valid code is entered.
+* **Algorithm:** RFC 6238 TOTP, 6 digits and a 30 s period. Secrets are 160-bit random values. Enrolment shows an `otpauth://` QR code that asks for HMAC-SHA1, which every authenticator app supports, and only activates after a valid code is entered. Some apps compute codes with another algorithm anyway (FreeOTP 2.x uses SHA-256, and offers only SHA-256 for a key typed in by hand), so enrolment accepts a code computed with HMAC-SHA1, -SHA256 or -SHA512 and stores the one that matched (`totp_algo`, audited with `auth.mfa_enable`). Sign-in then accepts codes of that algorithm only. Accounts enrolled before the algorithm was stored keep SHA-1.
 * **Verification:** ±1 time step is allowed for clock skew. Comparison is constant-time.
 * **Replay protection:** the last accepted time step is stored per user (`totp_last`), and the same or an older step is refused. A sniffed code cannot be reused.
 * **Rate limit:** MFA attempts are rate-limited per user.

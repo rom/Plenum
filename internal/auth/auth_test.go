@@ -95,6 +95,66 @@ func TestTOTP_RFC6238(t *testing.T) {
 	}
 }
 
+// RFC 6238 Appendix B test vectors for SHA256 and SHA512 (each with its
+// own key length from the RFC), truncated to their last 6 digits.
+func TestTOTP_RFC6238_SHA2(t *testing.T) {
+	cases := []struct {
+		alg, key string
+		want     map[int64]string
+	}{
+		{TOTPSHA256, "12345678901234567890123456789012", map[int64]string{59: "119246", 1111111109: "084774", 1111111111: "062674", 1234567890: "819424", 2000000000: "698825", 20000000000: "737706"}},
+		{TOTPSHA512, "1234567890123456789012345678901234567890123456789012345678901234", map[int64]string{59: "693936", 1111111109: "091201", 1111111111: "943326", 1234567890: "441116", 2000000000: "618901", 20000000000: "863826"}},
+	}
+	for _, c := range cases {
+		secret := b32.EncodeToString([]byte(c.key))
+		for ts, want := range c.want {
+			for _, alg := range []string{c.alg, strings.ToLower(c.alg)} {
+				if got, err := TOTPCodeWith(alg, secret, time.Unix(ts, 0)); err != nil || got != want {
+					t.Errorf("%s t=%d got %s want %s (%v)", alg, ts, got, want, err)
+				}
+			}
+		}
+	}
+	if _, err := TOTPCodeWith("MD5", "GEZDGNBV", time.Now()); err == nil {
+		t.Fatal("unknown algorithm accepted")
+	}
+	if got, _ := TOTPCodeWith("", "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", time.Unix(59, 0)); got != "287082" {
+		t.Fatal("empty algorithm is not SHA1:", got)
+	}
+}
+
+func TestDetectTOTP(t *testing.T) {
+	secret := NewTOTPSecret()
+	now := time.Unix(1_800_000_000, 0)
+	for _, alg := range TOTPAlgorithms {
+		code, _ := TOTPCodeWith(alg, secret, now)
+		got, step, ok := DetectTOTP(secret, code, now)
+		if !ok || got != alg || step != now.Unix()/30 {
+			// A code can collide across algorithms (1 in 10^6); SHA1 is tried first.
+			if !(ok && got == TOTPSHA1) {
+				t.Errorf("%s: detected %q step %d ok %v", alg, got, step, ok)
+			}
+		}
+		// After detection, only that algorithm verifies.
+		for _, other := range TOTPAlgorithms {
+			oc, _ := TOTPCodeWith(other, secret, now)
+			if _, ok := VerifyTOTPWith(alg, secret, oc, now, 0); ok != (other == alg || oc == code) {
+				t.Errorf("verify %s with a %s code: %v", alg, other, ok)
+			}
+		}
+		prev, _ := TOTPCodeWith(alg, secret, now.Add(-30*time.Second))
+		if a, _, ok := DetectTOTP(secret, prev, now); !ok || (a != alg && a != TOTPSHA1) {
+			t.Errorf("%s: previous step not accepted", alg)
+		}
+	}
+	if a, step, ok := DetectTOTP(secret, "000000x", now); ok || a != "" || step != 0 {
+		t.Fatal("bad code detected")
+	}
+	if _, ok := VerifyTOTPWith("MD5", secret, "123456", now, 0); ok {
+		t.Fatal("unknown algorithm verified")
+	}
+}
+
 func TestVerifyTOTP(t *testing.T) {
 	secret := NewTOTPSecret()
 	now := time.Unix(1_800_000_000, 0)

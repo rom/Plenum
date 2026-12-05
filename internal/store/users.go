@@ -26,6 +26,10 @@ type User struct {
 	// name of a theme in internal/theme. Empty: the organisation default
 	// (branding.app_theme).
 	UITheme string `json:"ui_theme"`
+	// TOTPAlgo is the HMAC algorithm of the user's authenticator, found at
+	// enrolment ("SHA1", "SHA256" or "SHA512"). Empty means SHA1: accounts
+	// enrolled before migration 25.
+	TOTPAlgo string `json:"-"`
 }
 
 // uiThemeMigration (migration 22) stores each user's appearance choice.
@@ -33,12 +37,18 @@ var uiThemeMigration = []string{
 	`ALTER TABLE users ADD COLUMN ui_theme {KEY} NOT NULL DEFAULT ''`,
 }
 
-const userCols = `id,email,name,role,password_hash,totp_secret,totp_last,mfa_enabled,oidc_subject,disabled,failed_logins,locked_until,created_at,last_login,ui_theme`
+// totpAlgoMigration (migration 25) stores the algorithm each user's
+// authenticator app computes codes with.
+var totpAlgoMigration = []string{
+	`ALTER TABLE users ADD COLUMN totp_algo {KEY} NOT NULL DEFAULT ''`,
+}
+
+const userCols = `id,email,name,role,password_hash,totp_secret,totp_last,mfa_enabled,oidc_subject,disabled,failed_logins,locked_until,created_at,last_login,ui_theme,totp_algo`
 
 func scanUser(sc interface{ Scan(...any) error }) (*User, error) {
 	var u User
 	var mfa, dis int
-	err := sc.Scan(&u.ID, &u.Email, &u.Name, &u.Role, &u.PasswordHash, &u.TOTPSecret, &u.TOTPLast, &mfa, &u.OIDCSubject, &dis, &u.FailedLogins, &u.LockedUntil, &u.CreatedAt, &u.LastLogin, &u.UITheme)
+	err := sc.Scan(&u.ID, &u.Email, &u.Name, &u.Role, &u.PasswordHash, &u.TOTPSecret, &u.TOTPLast, &mfa, &u.OIDCSubject, &dis, &u.FailedLogins, &u.LockedUntil, &u.CreatedAt, &u.LastLogin, &u.UITheme, &u.TOTPAlgo)
 	if err != nil {
 		return nil, notFound(err)
 	}
@@ -56,8 +66,8 @@ func (s *Store) CreateUser(ctx context.Context, u *User) error {
 		u.CreatedAt = s.ms()
 	}
 	u.Email = NormalizeEmail(u.Email)
-	_, err := s.exec(ctx, `INSERT INTO users (`+userCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-		u.ID, u.Email, u.Name, u.Role, u.PasswordHash, u.TOTPSecret, u.TOTPLast, b2i(u.MFAEnabled), u.OIDCSubject, b2i(u.Disabled), u.FailedLogins, u.LockedUntil, u.CreatedAt, u.LastLogin, u.UITheme)
+	_, err := s.exec(ctx, `INSERT INTO users (`+userCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		u.ID, u.Email, u.Name, u.Role, u.PasswordHash, u.TOTPSecret, u.TOTPLast, b2i(u.MFAEnabled), u.OIDCSubject, b2i(u.Disabled), u.FailedLogins, u.LockedUntil, u.CreatedAt, u.LastLogin, u.UITheme, u.TOTPAlgo)
 	return s.conflict(err)
 }
 
@@ -65,8 +75,8 @@ func (s *Store) CreateUser(ctx context.Context, u *User) error {
 // (SetUITheme).
 func (s *Store) UpdateUser(ctx context.Context, u *User) error {
 	u.Email = NormalizeEmail(u.Email)
-	res, err := s.exec(ctx, `UPDATE users SET email=?,name=?,role=?,password_hash=?,totp_secret=?,totp_last=?,mfa_enabled=?,oidc_subject=?,disabled=?,failed_logins=?,locked_until=?,last_login=? WHERE id=?`,
-		u.Email, u.Name, u.Role, u.PasswordHash, u.TOTPSecret, u.TOTPLast, b2i(u.MFAEnabled), u.OIDCSubject, b2i(u.Disabled), u.FailedLogins, u.LockedUntil, u.LastLogin, u.ID)
+	res, err := s.exec(ctx, `UPDATE users SET email=?,name=?,role=?,password_hash=?,totp_secret=?,totp_last=?,totp_algo=?,mfa_enabled=?,oidc_subject=?,disabled=?,failed_logins=?,locked_until=?,last_login=? WHERE id=?`,
+		u.Email, u.Name, u.Role, u.PasswordHash, u.TOTPSecret, u.TOTPLast, u.TOTPAlgo, b2i(u.MFAEnabled), u.OIDCSubject, b2i(u.Disabled), u.FailedLogins, u.LockedUntil, u.LastLogin, u.ID)
 	if err != nil {
 		return s.conflict(err)
 	}

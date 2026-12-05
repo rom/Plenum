@@ -1068,6 +1068,7 @@
  "login.or": "tai",
  "login.password": "Salasana",
  "login.secret": "Etkö voi skannata? Syötä avain käsin:",
+ "login.secretDetails": "Asetukset käsin syöttämiseen: aikaperusteinen (TOTP), 6 numeroa, 30 sekuntia. Mikä tahansa sovelluksen tarjoama algoritmi käy: SHA-1, SHA-256 tai SHA-512.",
  "login.sso": "Jatka palvelulla {name}",
  "login.ssoError": "Kertakirjautuminen epäonnistui. Yritä uudelleen tai ota yhteyttä ylläpitäjään.",
  "login.submit": "Kirjaudu",
