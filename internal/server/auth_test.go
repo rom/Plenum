@@ -224,6 +224,97 @@ func TestMFA_FullFlow(t *testing.T) {
 	}
 }
 
+// TestMFA_AppAlgorithm enrols with authenticator apps that compute codes
+// with SHA256 or SHA512 although the QR code asks for SHA1 (FreeOTP 2.x
+// does): enrolment finds the algorithm and stores it, and sign-in then
+// accepts codes of that algorithm only. Re-enrolment starts afresh.
+func TestMFA_AppAlgorithm(t *testing.T) {
+	e := newEnv(t)
+	now := time.Unix(1_900_000_000, 0)
+	e.srv.now = func() time.Time { return now }
+	for i, alg := range []string{auth.TOTPSHA256, auth.TOTPSHA512, auth.TOTPSHA1} {
+		email := []string{"sha256@example.com", "sha512@example.com", "sha1@example.com"}[i]
+		c := e.user(email, auth.RolePresenter)
+		var setup map[string]string
+		c.do("POST", "/api/v1/auth/mfa/setup", nil).json(t, &setup)
+		if !strings.Contains(setup["uri"], "algorithm=SHA1") {
+			t.Fatalf("the QR code should still ask for SHA1: %s", setup["uri"])
+		}
+		code, _ := auth.TOTPCodeWith(alg, setup["secret"], now)
+		if r := c.do("POST", "/api/v1/auth/mfa/enable", map[string]string{"code": code}); r.code != 200 {
+			t.Fatalf("%s enable: %d %s", alg, r.code, r.body)
+		}
+		u, err := e.srv.store.GetUserByEmail(context.Background(), email)
+		if err != nil || u.TOTPAlgo != alg || !u.MFAEnabled {
+			t.Fatalf("%s stored as %q (%v)", alg, u.TOTPAlgo, err)
+		}
+
+		later := now.Add(60 * time.Second)
+		e.srv.now = func() time.Time { return later }
+		c2 := e.client()
+		c2.do("POST", "/api/v1/auth/login", map[string]string{"email": email, "password": testPassword})
+		c2.refreshCSRF()
+		for _, other := range auth.TOTPAlgorithms {
+			oc, _ := auth.TOTPCodeWith(other, setup["secret"], later)
+			want, _ := auth.TOTPCodeWith(alg, setup["secret"], later)
+			if other == alg || oc == want {
+				continue
+			}
+			if r := c2.do("POST", "/api/v1/auth/mfa/verify", map[string]string{"code": oc}); r.code != 401 {
+				t.Fatalf("%s account accepted a %s code at sign-in", alg, other)
+			}
+		}
+		good, _ := auth.TOTPCodeWith(alg, setup["secret"], later)
+		if r := c2.do("POST", "/api/v1/auth/mfa/verify", map[string]string{"code": good}); r.code != 200 {
+			t.Fatalf("%s sign-in: %d %s", alg, r.code, r.body)
+		}
+		// A new setup forgets the old algorithm until the next enrolment.
+		c2.do("POST", "/api/v1/auth/mfa/setup", nil).json(t, &setup)
+		if u, _ := e.srv.store.GetUserByEmail(context.Background(), email); u.TOTPAlgo != "" || u.MFAEnabled {
+			t.Fatalf("%s: setup kept %q", alg, u.TOTPAlgo)
+		}
+		// Disabling clears it too.
+		code, _ = auth.TOTPCodeWith(alg, setup["secret"], later)
+		if r := c2.do("POST", "/api/v1/auth/mfa/enable", map[string]string{"code": code}); r.code != 200 {
+			t.Fatalf("%s re-enable: %d", alg, r.code)
+		}
+		if r := c2.do("POST", "/api/v1/auth/mfa/disable", map[string]string{"password": testPassword}); r.code != 200 {
+			t.Fatal(r.code)
+		}
+		if u, _ := e.srv.store.GetUserByEmail(context.Background(), email); u.TOTPAlgo != "" || u.TOTPSecret != "" {
+			t.Fatalf("%s: disable kept %q", alg, u.TOTPAlgo)
+		}
+		e.srv.now = func() time.Time { return now }
+	}
+}
+
+// TestMFA_EnrolledBeforeAlgorithmStored keeps accounts enrolled before the
+// algorithm was stored (empty) on SHA1.
+func TestMFA_EnrolledBeforeAlgorithmStored(t *testing.T) {
+	e := newEnv(t)
+	now := time.Unix(1_900_000_000, 0)
+	e.srv.now = func() time.Time { return now }
+	e.user("old@example.com", auth.RolePresenter)
+	u, _ := e.srv.store.GetUserByEmail(context.Background(), "old@example.com")
+	u.TOTPSecret, u.MFAEnabled, u.TOTPAlgo = auth.NewTOTPSecret(), true, ""
+	if err := e.srv.store.UpdateUser(context.Background(), u); err != nil {
+		t.Fatal(err)
+	}
+	c := e.client()
+	c.do("POST", "/api/v1/auth/login", map[string]string{"email": "old@example.com", "password": testPassword})
+	c.refreshCSRF()
+	sha256Code, _ := auth.TOTPCodeWith(auth.TOTPSHA256, u.TOTPSecret, now)
+	sha1Code, _ := auth.TOTPCode(u.TOTPSecret, now)
+	if sha256Code != sha1Code {
+		if r := c.do("POST", "/api/v1/auth/mfa/verify", map[string]string{"code": sha256Code}); r.code != 401 {
+			t.Fatal("SHA256 code accepted for an account enrolled with SHA1")
+		}
+	}
+	if r := c.do("POST", "/api/v1/auth/mfa/verify", map[string]string{"code": sha1Code}); r.code != 200 {
+		t.Fatalf("SHA1 sign-in: %d %s", r.code, r.body)
+	}
+}
+
 func TestMFA_RequiredByPolicy(t *testing.T) {
 	e := newEnv(t, func(c *config.Config) { c.Auth.RequireMFARoles = []string{"admin"} })
 	c := e.admin

@@ -137,6 +137,7 @@
         {#if step === 'enroll' && enrollment}
           <img class="qr" src={qrURL} alt="QR" width="200" height="200" />
           <p class="hint">{t('login.secret')}<br /><code class="secret">{enrollment.secret.match(/.{1,4}/g)?.join(' ')}</code></p>
+          <p class="hint">{t('login.secretDetails')}</p>
         {/if}
         <form onsubmit={verify}>
           <label class="field"><span>{t('login.code')}</span>

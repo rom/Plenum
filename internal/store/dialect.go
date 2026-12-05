@@ -289,4 +289,7 @@ var migrations = [][]string{
 	// Translation groups of catalogue items (migration 24, see
 	// catalogue_translations.go).
 	catalogueTranslationsMigration,
+	// The algorithm of each user's authenticator app (migration 25, see
+	// users.go).
+	totpAlgoMigration,
 }

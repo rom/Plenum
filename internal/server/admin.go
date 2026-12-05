@@ -215,7 +215,7 @@ func (s *Server) handleResetMFA(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	u.MFAEnabled, u.TOTPSecret, u.TOTPLast = false, "", 0
+	u.MFAEnabled, u.TOTPSecret, u.TOTPLast, u.TOTPAlgo = false, "", 0, ""
 	if err := s.store.UpdateUser(r.Context(), u); err != nil {
 		s.fail(w, r, err)
 		return

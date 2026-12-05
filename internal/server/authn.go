@@ -255,7 +255,7 @@ func (s *Server) handleMFAVerify(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "mfa_not_enrolled", "set up an authenticator first")
 		return
 	}
-	step, ok := auth.VerifyTOTP(p.user.TOTPSecret, in.Code, s.now(), p.user.TOTPLast)
+	step, ok := auth.VerifyTOTPWith(p.user.TOTPAlgo, p.user.TOTPSecret, in.Code, s.now(), p.user.TOTPLast)
 	if !ok {
 		s.audit(r.Context(), r, "", "auth.mfa", "user", p.user.ID, "failure", nil)
 		writeErr(w, http.StatusUnauthorized, "invalid_code", "that code did not work")
@@ -285,7 +285,7 @@ func (s *Server) handleMFASetup(w http.ResponseWriter, r *http.Request) {
 	secret := auth.NewTOTPSecret()
 	p.user.TOTPSecret = secret
 	p.user.MFAEnabled = false
-	p.user.TOTPLast = 0
+	p.user.TOTPLast, p.user.TOTPAlgo = 0, ""
 	if err := s.store.UpdateUser(r.Context(), p.user); err != nil {
 		s.fail(w, r, err)
 		return
@@ -314,19 +314,21 @@ func (s *Server) handleMFAEnable(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "mfa_setup_required", "start the setup first")
 		return
 	}
-	step, ok := auth.VerifyTOTP(p.user.TOTPSecret, in.Code, s.now(), 0)
+	// Apps differ in the algorithm they use whatever the QR code asks for
+	// (FreeOTP 2.x uses SHA256), so accept any and keep the one that matched.
+	alg, step, ok := auth.DetectTOTP(p.user.TOTPSecret, in.Code, s.now())
 	if !ok {
 		writeErr(w, http.StatusUnauthorized, "invalid_code", "that code did not work")
 		return
 	}
-	p.user.MFAEnabled, p.user.TOTPLast = true, step
+	p.user.MFAEnabled, p.user.TOTPLast, p.user.TOTPAlgo = true, step, alg
 	if err := s.store.UpdateUser(r.Context(), p.user); err != nil {
 		s.fail(w, r, err)
 		return
 	}
 	_ = s.store.MarkSessionMFA(r.Context(), p.session.ID)
 	p.session.MFAOK = true
-	s.audit(r.Context(), r, "", "auth.mfa_enable", "user", p.user.ID, "success", nil)
+	s.audit(r.Context(), r, "", "auth.mfa_enable", "user", p.user.ID, "success", map[string]any{"algorithm": alg})
 	writeJSON(w, http.StatusOK, s.me(p))
 }
 
@@ -348,7 +350,7 @@ func (s *Server) handleMFADisable(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusUnauthorized, "invalid_credentials", "wrong password")
 		return
 	}
-	p.user.MFAEnabled, p.user.TOTPSecret, p.user.TOTPLast = false, "", 0
+	p.user.MFAEnabled, p.user.TOTPSecret, p.user.TOTPLast, p.user.TOTPAlgo = false, "", 0, ""
 	if err := s.store.UpdateUser(r.Context(), p.user); err != nil {
 		s.fail(w, r, err)
 		return

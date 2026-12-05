@@ -92,6 +92,7 @@
           <p class="muted">{t('login.enrollHint')}</p>
           <img class="qr" src={enrolling.qr} alt="QR" width="180" height="180" />
           <p class="hint">{t('login.secret')} <code>{enrolling.secret}</code></p>
+          <p class="hint">{t('login.secretDetails')}</p>
           <form onsubmit={enable} class="row">
             <label class="sr-only" for="mfa-code">{t('login.code')}</label>
             <input id="mfa-code" bind:value={code} inputmode="numeric" autocomplete="one-time-code" maxlength="7" style="max-width: 10rem" />
