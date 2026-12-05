@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { art } from '../lib/artimg';
   import type { Answer, Slide } from '../lib/types';
   import { charCount } from '../lib/format';
   import { formatValue } from '../lib/interactive';
@@ -50,7 +51,7 @@
     <div class="choices" role="group" aria-label={slide.title}>
       {#each slide.options ?? [] as o (o.id)}
         <button type="button" class="choice" class:sel={previous?.choices?.includes(o.id)} aria-pressed={!!previous?.choices?.includes(o.id)} disabled={disabled || busy} onclick={() => onsubmit({ choices: [o.id] })}>
-          {#if o.image}<img src={o.image} alt={o.label ? '' : o.alt} />{/if}<span class="lbl">{o.label}</span>
+          {#if o.image}<img use:art={o.image} alt={o.label ? '' : o.alt} />{/if}<span class="lbl">{o.label}</span>
         </button>
       {/each}
     </div>

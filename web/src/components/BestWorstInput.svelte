@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { art } from '../lib/artimg';
   import type { Answer, BestWorstPick, Slide } from '../lib/types';
   import { bestWorstSets } from '../lib/exercises';
   import { audienceT } from '../state/audience.svelte';
@@ -56,7 +57,7 @@
           {@const o = image(id)}
           <tr>
             <td><button type="button" class="mark best" class:on={pick.best === id} aria-pressed={pick.best === id} aria-label="{most}: {label(id)}" {disabled} onclick={() => choose('best', id)}>▲</button></td>
-            <th scope="row" class="item">{#if o?.image}<img src={o.image} alt={o.label ? '' : o.alt} />{/if}{o?.label ?? ''}</th>
+            <th scope="row" class="item">{#if o?.image}<img use:art={o.image} alt={o.label ? '' : o.alt} />{/if}{o?.label ?? ''}</th>
             <td><button type="button" class="mark worst" class:on={pick.worst === id} aria-pressed={pick.worst === id} aria-label="{least}: {label(id)}" {disabled} onclick={() => choose('worst', id)}>▼</button></td>
           </tr>
         {/each}

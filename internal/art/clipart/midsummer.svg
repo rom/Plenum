@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="60" cy="60" r="54" fill="var(--art-sky,#a5d8ff)"/>
+  <circle cx="94" cy="28" r="9" fill="var(--art-sun,#ffd43b)"/>
+  <path d="M19.75 96c14-6 26-6 40-2s26 4 43.75-2A54 54 0 0 1 19.75 96Z" fill="var(--art-leaf,#40a060)"/>
+  <line x1="60" y1="14" x2="60" y2="104" stroke="var(--art-leaf-2,#2b7a4b)" stroke-width="7"/>
+  <line x1="30" y1="34" x2="90" y2="34" stroke="var(--art-leaf-2,#2b7a4b)" stroke-width="6"/>
+  <circle cx="30" cy="48" r="12" fill="none" stroke="var(--art-leaf-2,#2b7a4b)" stroke-width="6"/>
+  <circle cx="90" cy="48" r="12" fill="none" stroke="var(--art-leaf-2,#2b7a4b)" stroke-width="6"/>
+  <circle cx="60" cy="30" r="3" fill="var(--art-pink,#f783ac)"/>
+  <circle cx="60" cy="56" r="3" fill="var(--art-sun,#ffd43b)"/>
+  <circle cx="60" cy="78" r="3" fill="var(--art-white,#ffffff)"/>
+  <circle cx="42" cy="34" r="2.5" fill="var(--art-sun,#ffd43b)"/>
+  <circle cx="78" cy="34" r="2.5" fill="var(--art-pink,#f783ac)"/>
+  <circle cx="20" cy="50" r="2.5" fill="var(--art-white,#ffffff)"/>
+  <circle cx="100" cy="46" r="2.5" fill="var(--art-white,#ffffff)"/>
+  <circle cx="34" cy="60" r="2.5" fill="var(--art-pink,#f783ac)"/>
+  <circle cx="86" cy="60" r="2.5" fill="var(--art-sun,#ffd43b)"/>
+  <path d="M60 14l-4-6M60 14l4-6" fill="none" stroke="var(--art-leaf-2,#2b7a4b)" stroke-width="3"/>
+  <path d="M28 60c-2 8 2 14-2 20M32 60c2 8-2 14 2 20" fill="none" stroke="var(--art-1,#3b5bdb)" stroke-width="2.5"/>
+  <path d="M88 60c-2 8 2 14-2 20M92 60c2 8-2 14 2 20" fill="none" stroke="var(--art-4,#f59f00)" stroke-width="2.5"/>
+  <circle cx="24" cy="100" r="3" fill="var(--art-white,#ffffff)"/>
+  <circle cx="40" cy="104" r="3" fill="var(--art-sun,#ffd43b)"/>
+  <circle cx="82" cy="102" r="3" fill="var(--art-pink,#f783ac)"/>
+  <circle cx="96" cy="98" r="3" fill="var(--art-white,#ffffff)"/>
+</svg>

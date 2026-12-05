@@ -45,7 +45,8 @@ const proxy = Object.fromEntries(
 
 export default defineConfig({
   plugins: [svelte(), serviceWorker()],
-  server: { port: 5173, proxy },
+  // The picture library's data is shared with the server (internal/art).
+  server: { port: 5173, proxy, fs: { allow: [root, resolve(root, '../internal/art')] } },
   preview: { proxy },
   build: {
     outDir: 'dist',

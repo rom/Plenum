@@ -8,6 +8,8 @@ WORKDIR /src/web
 COPY web/package.json web/package-lock.json* ./
 RUN if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
 COPY web/ ./
+# The picture library is shared with the server (internal/art).
+COPY internal/art/ ../internal/art/
 RUN npm run build
 
 FROM golang:${GO_VERSION}-alpine AS build

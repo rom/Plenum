@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="60" cy="60" r="54" fill="var(--art-sky,#a5d8ff)"/>
+  <path d="M16.5 92h87A54 54 0 0 1 16.5 92Z" fill="var(--art-leaf,#40a060)"/>
+  <rect x="78" y="22" width="8" height="18" fill="var(--art-wood-2,#7a4e2d)"/>
+  <path d="M24 58h72v36H24Z" fill="var(--art-falu,#a8322a)"/>
+  <path d="M16 60 60 30l44 30Z" fill="var(--art-dark,#343a40)"/>
+  <path d="M24 58v36M96 58v36" fill="none" stroke="var(--art-white,#ffffff)" stroke-width="4"/>
+  <rect x="52" y="68" width="16" height="26" fill="var(--art-white,#ffffff)"/>
+  <rect x="55" y="71" width="10" height="23" fill="var(--art-1,#3b5bdb)"/>
+  <rect x="32" y="66" width="12" height="12" fill="var(--art-white,#ffffff)"/>
+  <rect x="34" y="68" width="8" height="8" fill="var(--art-sky,#a5d8ff)"/>
+  <rect x="76" y="66" width="12" height="12" fill="var(--art-white,#ffffff)"/>
+  <rect x="78" y="68" width="8" height="8" fill="var(--art-sky,#a5d8ff)"/>
+  <path d="M82 18c-4-4 2-6-2-10" fill="none" stroke="var(--art-white,#ffffff)" stroke-width="3"/>
+  <path d="M104 94V56l-6-4" fill="none" stroke="var(--art-white,#ffffff)" stroke-width="2.5"/>
+</svg>

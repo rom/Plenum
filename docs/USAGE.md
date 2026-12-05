@@ -689,6 +689,23 @@ Tick **Ask how sure participants are** on a quiz with options, multiple choice, 
 * **Correct sequence** – the *Correct order* quiz, with partial credit.
 * **Categorisation** – the *Categorise* question and the *Sort into groups* quiz; items can be pictures.
 
+### Picture library
+
+Instead of uploading a file you can pick a picture from Plenum's built-in **picture library**: 234 line **icons** and 64 colourful **clipart** illustrations in 16 categories (people, communication, business, education, science, nature, weather, food and drink, travel, sports, celebration, technology, health, arrows and shapes, faces and feelings, Nordic and seasons). All of them were drawn for Plenum (see `internal/art/NOTICE.md`), so there is nothing to license or credit.
+
+**From library** sits next to **Upload image** wherever a picture goes: the slide picture of every slide type, the pictures of an image choice slide, picture items (matching pairs, positioning, best–worst, pairwise, sorting), the pin quiz picture and the **logo** (Design). The background stays an upload or one of the theme backgrounds.
+
+* **Find a picture:** switch between **Icons** and **Clipart**, type in **Search pictures** (names and keywords in English, Swedish, Norwegian, Danish and Finnish; accents and case are ignored, so `alg` finds the moose) or choose a **Category**. In the grid, the arrow keys move between pictures, Home and End jump to the first and last one, Page Up and Page Down move three rows, and the focused picture is selected.
+* **Size:** *Small*, *Medium* or *Large* (half, three quarters or all of the picture's place on the slide).
+* **Colour (icons):** the theme's *Main colour*, *Accent colour*, *Text colour* or *Subdued*, or a *Custom* colour. When the colour has less than 3:1 contrast against the slide background, the picker warns you (WCAG 1.4.11).
+* **Alt text:** filled in with the picture's name in the presentation's language; change it to say what the picture means here. A slide picture that only decorates can be marked **Decorative picture (no alt text)**; screen readers then skip it. Image choice options and picture items always need alt text.
+
+The previews, the editor, the big screen and phones draw library pictures in the presentation's theme: change the theme or the brand colours and every icon and illustration follows (clipart uses the main and accent colours and the third and fourth chart colours; skin, leaves, the sun and outlines keep their own colours so they stay readable on dark themes).
+
+A library picture is stored as a short reference instead of a file, such as `icon:rocket?color=accent&size=l` or `clipart:team-highfive` (see [API](API.md#picture-library-references)), so it is kept by YAML, JSON and Markdown export and import, copies and templates. In the PDF and PowerPoint results a library **logo** is drawn on the title page like an uploaded one; slide and option pictures are not part of the document exports (uploaded ones neither), and options are listed by their alt text.
+
+Slide pictures (uploaded or from the library) now have an **Alt text** field in the slide editor; leave it empty when the picture is only decoration.
+
 ### Video on slides
 
 Any slide except the leaderboard can have a video (**Video** in the slide editor):
@@ -1226,7 +1243,7 @@ The first non-empty row is a header that names the columns. Column names are cas
 | `points` | `score` | Quiz points (default 1000); for `points` slides, the budget to distribute |
 | `body` | `text`, `description` | Text of a content slide, or extra text under a question |
 | `notes` | `speaker_notes` | Presenter notes |
-| `image` | `image_url`, `picture` | An `https://` image link or `/media/<id>` |
+| `image` | `image_url`, `picture` | An `https://` image link, `/media/<id>` or a picture library reference such as `icon:rocket` |
 | `multi_select` | `multiple` | `yes`, `true`, `1`, `x` or `ja` allows several choices |
 | `min_label`, `max_label`, `scale_min`, `scale_max` | | Scale labels and range |
 | `min`, `max`, `unit` | | Number questions and closest-number quizzes: range and unit |

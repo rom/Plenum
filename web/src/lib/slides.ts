@@ -147,7 +147,7 @@ export function yesNoOptions(t: (k: string) => string, dontKnow: boolean, prev: 
 export function quizOfKind(base: Slide, kind: QuizKind, t: (k: string) => string): Slide {
   const opt = (n: number, key = 'editor.option'): Option[] => Array.from({ length: n }, (_, i) => ({ id: localID('o'), label: `${t(key)} ${i + 1}` }));
   const out: Slide = {
-    id: base.id, type: 'quiz', title: base.title, image: base.image, notes: base.notes, video: base.video, explanation: base.explanation,
+    id: base.id, type: 'quiz', title: base.title, image: base.image, image_alt: base.image_alt, notes: base.notes, video: base.video, explanation: base.explanation,
     time_limit: kind === 'graded' ? 60 : base.time_limit && base.time_limit <= 300 ? base.time_limit : 20, points: base.points ?? 1000,
   };
   if (kind) out.quiz_kind = kind;
@@ -309,7 +309,7 @@ export function move<T>(list: T[], from: number, to: number): T[] {
 export function convertSlide(s: Slide, type: SlideType, t: (k: string) => string): Slide {
   const fresh = newSlide(type, t);
   const keepOptions = s.options && s.options.length > 0 && fresh.options !== undefined;
-  const out: Slide = { ...fresh, id: s.id, title: s.title || fresh.title, image: s.image, notes: s.notes, video: s.video };
+  const out: Slide = { ...fresh, id: s.id, title: s.title || fresh.title, image: s.image, image_alt: s.image_alt, notes: s.notes, video: s.video };
   const numeric = (x: SlideType) => x === 'number' || x === 'slider';
   if (numeric(s.type) && numeric(type)) Object.assign(out, { min_value: s.min_value, max_value: s.max_value, step: s.step, unit: s.unit, correct_value: s.correct_value });
   if (keepOptions) out.options = s.options!.map((o) => ({ ...o }));

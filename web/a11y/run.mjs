@@ -523,6 +523,20 @@ async function main() {
         }
       }
 
+      // The picture library: icons with a selected item (size, colour,
+      // contrast and alt text), then the clipart tab.
+      await page.getByRole('button', { name: /^From library\s*:\s*Image$/ }).first().click();
+      await page.waitForSelector('dialog[open] [role=listbox] [role=option]');
+      await check(page, 'editor: picture library (icons)');
+      await page.locator('dialog[open] [role=option]').first().click();
+      await page.locator('dialog[open] input[type=radio][value=muted]').check();
+      await check(page, 'editor: picture library with a selected icon');
+      await page.getByRole('tab', { name: 'Clipart' }).click();
+      await page.waitForSelector('dialog[open] [role=option]');
+      await check(page, 'editor: picture library (clipart)');
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('dialog[open]', { state: 'detached' }).catch(() => {});
+
       // A second editor (another tab) makes the presence list appear.
       const other = await op.newPage();
       await other.goto(srv.url + '/edit/' + pres.id);

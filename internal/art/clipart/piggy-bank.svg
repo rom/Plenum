@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="60" cy="60" r="54" fill="var(--art-soft,#e7ecff)"/>
+  <circle cx="58" cy="28" r="11" fill="var(--art-4,#f59f00)"/>
+  <circle cx="58" cy="28" r="6" fill="none" stroke="var(--art-sun,#ffd43b)" stroke-width="2.5"/>
+  <rect x="36" y="84" width="10" height="18" rx="3" fill="var(--art-pink,#f783ac)"/>
+  <rect x="68" y="84" width="10" height="18" rx="3" fill="var(--art-pink,#f783ac)"/>
+  <path d="M22 66c-6-2-8-8-4-10" fill="none" stroke="var(--art-pink,#f783ac)" stroke-width="3"/>
+  <ellipse cx="56" cy="68" rx="34" ry="26" fill="var(--art-pink,#f783ac)"/>
+  <path d="M70 46l6-10 6 14Z" fill="var(--art-pink,#f783ac)"/>
+  <ellipse cx="90" cy="70" rx="9" ry="8" fill="var(--art-white,#ffffff)" opacity="0.5"/>
+  <circle cx="87" cy="70" r="1.8" fill="var(--art-dark,#343a40)"/>
+  <circle cx="93" cy="70" r="1.8" fill="var(--art-dark,#343a40)"/>
+  <circle cx="76" cy="60" r="2.2" fill="var(--art-dark,#343a40)"/>
+  <rect x="48" y="44" width="20" height="5" rx="2.5" fill="var(--art-dark,#343a40)"/>
+</svg>

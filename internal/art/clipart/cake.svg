@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="60" cy="60" r="54" fill="var(--art-soft,#e7ecff)"/>
+  <ellipse cx="60" cy="102" rx="40" ry="7" fill="var(--art-white,#ffffff)"/>
+  <rect x="24" y="70" width="72" height="32" rx="4" fill="var(--art-pink,#f783ac)"/>
+  <rect x="32" y="46" width="56" height="26" rx="4" fill="var(--art-wood,#b07a4a)"/>
+  <path d="M32 52h56v4c-4 4-8 4-10 0-3 5-9 5-12 0-3 5-9 5-12 0-3 5-9 5-12 0-2 4-6 4-10 0Z" fill="var(--art-white,#ffffff)"/>
+  <path d="M24 76h72v4c-4 4-8 4-11 0-3 5-10 5-13 0-3 5-10 5-13 0-3 5-10 5-13 0-3 5-10 5-13 0-3 4-7 4-9 0Z" fill="var(--art-white,#ffffff)"/>
+  <rect x="44" y="30" width="5" height="16" rx="2" fill="var(--art-1,#3b5bdb)"/>
+  <rect x="58" y="30" width="5" height="16" rx="2" fill="var(--art-3,#2f9e44)"/>
+  <rect x="72" y="30" width="5" height="16" rx="2" fill="var(--art-2,#e8590c)"/>
+  <path d="M46.5 18c-3 4-3 8 0 8s3-4 0-8ZM60.5 18c-3 4-3 8 0 8s3-4 0-8ZM74.5 18c-3 4-3 8 0 8s3-4 0-8Z" fill="var(--art-4,#f59f00)"/>
+  <circle cx="40" cy="90" r="2.5" fill="var(--art-white,#ffffff)"/>
+  <circle cx="60" cy="92" r="2.5" fill="var(--art-white,#ffffff)"/>
+  <circle cx="80" cy="90" r="2.5" fill="var(--art-white,#ffffff)"/>
+</svg>

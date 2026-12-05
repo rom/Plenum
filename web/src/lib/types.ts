@@ -149,8 +149,9 @@ export interface Slide {
   y_label?: string;
   quadrants?: string[];
   max_pins?: number;
-  /** Pin quiz: the image's text alternative and the correct areas (sent to phones only after the reveal). */
+  /** Text alternative of the slide picture (empty: decorative; required on a pin quiz). */
   image_alt?: string;
+  /** Pin quiz: the correct areas (sent to phones only after the reveal). */
   areas?: Area[];
   data_chart?: DataChart;
   merge_words?: boolean;
