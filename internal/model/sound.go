@@ -47,9 +47,11 @@ var LibrarySounds = []string{
 	"alarm", "sadtrombone", "gameshow", "sting", "heartbeat", "fanfare", "tada", "cymbal", "chime", "gong",
 	"bell", "harp", "pop", "coin", "levelup", "boing", "sparkle", "whoosh", "riser", "click",
 	"typing", "shutter", "pageturn", "notification", "thunder", "birds", "waves", "rain",
+	"wind", "fire", "stream", "breakchime", "backtowork", "singingbowl", "kitchentimer", "kettle", "doorbell", "dice",
+	"powerdown", "blip", "swipe", "rewind", "drop",
 	// Music loops.
 	"calm", "lofi", "focus", "lounge", "thinking", "tension", "sunny", "energetic", "cinematic", "chiptune",
-	"festive", "folk", "playful",
+	"festive", "folk", "playful", "coffeebreak", "meditation",
 }
 
 var librarySet = func() map[string]bool {

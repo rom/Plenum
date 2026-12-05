@@ -314,14 +314,19 @@ async function soundChecks(browser, op, srv, ctxOpts) {
   await ed.getByRole('button', { name: 'Browse the sound library' }).first().click();
   await ed.waitForSelector('.slib li');
   await check(ed, 'editor: sound library browser (effects)', { settle: 400 });
-  await ed.locator('.slib .kinds button', { hasText: 'Music' }).click();
+  await ed.locator('.slib [role=tab]', { hasText: 'Music' }).click();
   await check(ed, 'editor: sound library browser (music)', { settle: 400 });
-  await ed.locator('.slib .kinds button', { hasText: 'Organisation' }).click();
+  await ed.locator('.slib [role=tab]', { hasText: 'Organisation' }).click();
   await check(ed, 'editor: sound library browser (organisation)', { settle: 600 });
   await ed.locator('#slide-item-0').click();
   await ed.getByRole('tab', { name: 'Settings' }).click();
   await ed.waitForSelector('.snd-set table');
   await check(ed, 'editor: sound settings (background track and events)');
+  // An event's sound chosen from the sound library (Breaks category).
+  await ed.getByRole('button', { name: /^Choose from the sound library: / }).first().click();
+  await ed.waitForSelector('.snd-set .slib li');
+  await ed.locator('.snd-set .slib select').first().selectOption('break');
+  await check(ed, 'editor: sound library for a live event (breaks)', { settle: 400 });
   await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'start' });
   await ed.goto(srv.url + '/present/' + pres.id);
   await ed.waitForSelector('.card.sound');

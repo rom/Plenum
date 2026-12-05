@@ -80,7 +80,15 @@ describe('SoundLibrary browser', () => {
   it('opens on effects for a cue, with category, search, length and per-item preview and Use buttons', () => {
     const out = html({ kind: 'cue' });
     const effects = LIBRARY.filter((x) => x.kind === 'effect');
-    expect(out).toContain('aria-pressed="true"');
+    // Tabs like the picture library: Sound effects selected, one tab stop.
+    expect(out).toContain('role="tablist"');
+    expect(out).toMatch(/role="tab"[^>]*aria-selected="true"[^>]*tabindex="0"[^>]*>Sound effects</);
+    expect(out).toMatch(/role="tab"[^>]*aria-selected="false"[^>]*tabindex="-1"[^>]*>Music</);
+    expect(out.match(/role="tab"/g)?.length).toBe(3);
+    expect(out).toContain('role="tabpanel"');
+    expect(out).toContain('<option value="break"');
+    // Nothing is playing: every preview button is off.
+    expect(out).not.toContain('aria-pressed="true"');
     expect(out.match(/>Use</g)?.length).toBe(effects.length);
     expect(out.match(/aria-label="Preview /g)?.length).toBe(effects.length);
     expect(out).toContain('aria-label="Preview Applause"');
@@ -101,6 +109,9 @@ describe('SoundLibrary browser', () => {
     expect(out).toContain('Thinking time');
     expect(out).toContain('loops');
     expect(out).not.toContain('Organisation');
+    expect(out).toMatch(/role="tab"[^>]*aria-selected="true"[^>]*>Music</);
+    expect(out.match(/role="tab"/g)?.length).toBe(2);
+    expect(out).toContain('Coffee break');
   });
 
   it('speaks the interface language', () => {
@@ -110,5 +121,23 @@ describe('SoundLibrary browser', () => {
     expect(out).toContain('Applåder');
     expect(out).toContain('Använd');
     expect(out).toContain('Förhandslyssna på Applåder');
+  });
+});
+
+describe('event sounds', () => {
+  it('can be chosen from the sound library, including the new break sounds', async () => {
+    const i18n = await import('../src/state/i18n.svelte');
+    i18n.setLang('en');
+    const { SOUND_EVENTS, DEFAULT_EVENTS } = await import('../src/lib/sound');
+    const Editor = (await import('../src/components/SoundSettingsEditor.svelte')).default as Component<any>;
+    const out = render(Editor, { props: { settings: { sound: { events: { ...DEFAULT_EVENTS } } }, changed() {} } }).body;
+    // One library button per event, closed until pressed.
+    expect(out.match(/aria-label="Choose from the sound library: /g)?.length).toBe(SOUND_EVENTS.length);
+    expect(out).toMatch(/aria-expanded="false"[^>]*aria-controls="[^"]+-evlib"/);
+    expect(out).not.toContain('role="tablist"');
+    // The quick list offers the library's effects by category, breaks included.
+    expect(out).toContain('<optgroup label="Breaks"');
+    expect(out).toContain('value="library:breakchime"');
+    expect(out).not.toContain('value="library:coffeebreak"');
   });
 });

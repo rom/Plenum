@@ -500,6 +500,133 @@ const effects: Record<string, Recipe> = {
     crash(t, r, 0.16, t.seconds - 0.2, 0.25);
     reverb(t.data, t.rate, 0.25, 0.7);
   },
+  // ---------- breaks ----------
+  breakchime(t, r) {
+    // Three soft marimba notes stepping down: "time for a break".
+    ['G5', 'E5', 'C5'].forEach((note, i) => t.mix(modal(t.rate, freq(note), MARIMBA, t.seconds - i * 0.32, 0.002, r), i * 0.32, 0.8));
+    t.mix(modal(t.rate, freq('C4'), TUBE, t.seconds - 0.64, 0.004, r), 0.64, 0.2);
+    reverb(t.data, t.rate, 0.3, 0.75, 0.4);
+  },
+  backtowork(t, r) {
+    // A rising glockenspiel figure that ends on a bright chord: "we start again".
+    ['C5', 'E5', 'G5', 'C6'].forEach((note, i) => t.mix(modal(t.rate, freq(note), GLOCK, 0.9, 0.001, r), i * 0.14, 0.6));
+    for (const note of ['E6', 'G6', 'C7']) t.mix(modal(t.rate, freq(note), TUBE, t.seconds - 0.6, 0.002, r), 0.56, 0.35);
+    reverb(t.data, t.rate, 0.25, 0.7, 0.3);
+  },
+  singingbowl(t, r) {
+    // A struck bowl: pairs of close partials beat slowly, and a soft rub keeps it singing.
+    const parts: Partial[] = [];
+    for (const [ratio, amp, decay] of [[1, 1, 4], [2.71, 0.5, 2.6], [5.1, 0.22, 1.5], [8.2, 0.08, 0.8]] as Partial[]) {
+      parts.push([ratio, amp * 0.6, decay], [ratio * 1.004, amp * 0.4, decay]);
+    }
+    t.mix(modal(t.rate, 196, parts, t.seconds, 0.003, r), 0);
+    t.mix(applyEnv(filter(noise(n(t, 0.03), r), t.rate, 'band', 1500, 1), perc(t.rate, 0.03, 0.0005, 0.006)), 0, 0.15);
+    reverb(t.data, t.rate, 0.3, 0.85, 0.5);
+  },
+  kitchentimer(t, r) {
+    // A small bell hit fast by a hammer, twice: the timer is done.
+    for (let burst = 0; burst < 2; burst++)
+      for (let k = 0; k < 14; k++) t.mix(modal(t.rate, 2350, [[1, 1, 0.25], [2.4, 0.4, 0.12], [3.9, 0.2, 0.06]], 0.3, 0.0008, r), burst * 1 + k * 0.045, 0.35);
+    reverb(t.data, t.rate, 0.12, 0.4);
+  },
+  kettle(t, r) {
+    // Water heating up, then the whistle rises and settles.
+    const N = t.length;
+    const rumble = filter(pink(N, r), t.rate, 'low', (i) => 300 + 900 * (i / N));
+    t.mix(applyEnv(rumble, swell(N, 0.6)), 0, 0.5);
+    const start = 1.2;
+    const len = t.seconds - start - 0.1;
+    const w = tone(t.rate, { f: 1650, dur: len, wave: 'sine', a: 0.6, s: 1, r: 0.3, glide: 2150, glideTime: 1.2, vib: 18, vibRate: 7 });
+    const air = applyEnv(filter(noise(w.length, r), t.rate, 'band', 2100, 3), adsr(t.rate, len, 0.6, 0.2, 1, 0.3));
+    for (let i = 0; i < w.length; i++) w[i] += air[i] * 0.6;
+    t.mix(w, start, 0.35);
+  },
+  doorbell(t, r) {
+    // Ding–dong: two tubular notes a major third apart.
+    t.mix(modal(t.rate, freq('E5'), TUBE, 1.4, 0.002, r), 0, 0.8);
+    t.mix(modal(t.rate, freq('C5'), TUBE, t.seconds - 0.6, 0.002, r), 0.6, 0.8);
+    reverb(t.data, t.rate, 0.2, 0.6, 0.4);
+  },
+  // ---------- game ----------
+  dice(t, r) {
+    // Dice rolling on a table: quick knocks that slow down and stop.
+    let at = 0.01;
+    let gap = 0.03;
+    while (at < t.seconds - 0.15) {
+      knock(t, r, 900 + r() * 1400, at, 0.5 + r() * 0.5);
+      at += gap * (0.7 + r() * 0.6);
+      gap *= 1.18;
+    }
+    reverb(t.data, t.rate, 0.08, 0.3, 0.6);
+  },
+  powerdown(t) {
+    const notes = ['G6', 'E6', 'C6', 'G5', 'E5', 'C5'];
+    notes.forEach((note, i) => t.mix(tone(t.rate, { f: freq(note), dur: 0.07, wave: 'pulse', a: 0.002, d: 0.05, s: 0.8, r: 0.02 }), i * 0.08, 0.5));
+    const at = notes.length * 0.08;
+    t.mix(tone(t.rate, { f: freq('C4'), dur: t.seconds - at - 0.3, wave: 'square', a: 0.003, d: 0.3, s: 0.5, r: 0.25, glide: freq('C3'), cutoff: 3000 }), at, 0.35);
+  },
+  blip(t) {
+    t.mix(tone(t.rate, { f: freq('E6'), dur: 0.05, wave: 'triangle', a: 0.002, s: 1, r: 0.02, glide: freq('B6'), glideTime: 0.05 }), 0, 0.7);
+  },
+  // ---------- transitions ----------
+  swipe(t, r) {
+    const N = t.length;
+    const nz = filter(noise(N, r), t.rate, 'band', (i) => 1200 * 6 ** (i / N), 1.6);
+    t.mix(applyEnv(nz, swell(N, 0.55)), 0);
+  },
+  rewind(t) {
+    // A tape spun back: a warbling saw that rises and slows down.
+    const N = t.length;
+    const w = osc(t.rate, N, 'saw', (i) => {
+      const x = i / N;
+      return (300 + 1600 * Math.sin(Math.PI * x)) * (1 + 0.15 * Math.sin(2 * Math.PI * 22 * (i / t.rate)));
+    });
+    filter(w, t.rate, 'low', 3500);
+    t.mix(applyEnv(w, swell(N, 0.3)), 0, 0.5);
+  },
+  drop(t, r) {
+    // A falling tone that lands on a soft thud.
+    const fall = 0.7;
+    t.mix(tone(t.rate, { f: 900, dur: fall, wave: 'sine', a: 0.01, s: 1, r: 0.05, glide: 90, glideTime: fall }), 0, 0.5);
+    t.mix(kick(t.rate, r, 1, 0.45, 40), fall, 0.9);
+    reverb(t.data, t.rate, 0.2, 0.6, 0.5);
+  },
+  // ---------- nature (loops) ----------
+  wind(t, r) {
+    const N = t.length;
+    const extra = n(t, 0.5);
+    const gust = (i: number) => 0.55 + 0.45 * Math.sin((2 * Math.PI * i) / N) ** 2;
+    const w = filter(seamless(pink(N + extra, r), N), t.rate, 'band', (i) => 350 + 650 * gust(i), 0.9, 2);
+    for (let i = 0; i < N; i++) w[i] *= gust(i);
+    const whistle = filter(seamless(noise(N + extra, r), N), t.rate, 'band', (i) => 900 + 500 * gust(i), 8);
+    for (let i = 0; i < N; i++) w[i] += whistle[i] * 0.25 * gust(i) ** 2;
+    t.mix(w, 0);
+  },
+  fire(t, r) {
+    const N = t.length;
+    const bed = filter(seamless(pink(N + n(t, 0.5), r), N), t.rate, 'low', 900, 0.7, 2);
+    t.mix(bed, 0, 0.6);
+    // Crackles wrap around the loop's end, so it stays seamless.
+    for (let k = 0; k < t.seconds * 14; k++) {
+      const at = r() * t.seconds;
+      const len = 0.004 + r() * 0.02;
+      const c = applyEnv(filter(noise(n(t, len), r), t.rate, 'band', 1500 + r() * 3500, 1.2), perc(t.rate, len, 0.0003, len * 0.3));
+      t.mix(c, at, 0.15 + r() * 0.5);
+    }
+  },
+  stream(t, r) {
+    const N = t.length;
+    const extra = n(t, 0.5);
+    const water = filter(filter(seamless(noise(N + extra, r), N), t.rate, 'band', 1800, 0.5, 2), t.rate, 'low', 5000);
+    t.mix(water, 0, 0.5);
+    // Bubbles: short rising sine blips.
+    for (let k = 0; k < t.seconds * 9; k++) {
+      const at = r() * t.seconds;
+      const len = 0.02 + r() * 0.04;
+      const f0 = 500 + r() * 900;
+      t.mix(applyEnv(osc(t.rate, n(t, len), 'sine', (i) => f0 * (1 + (i / t.rate / len) * 0.8)), perc(t.rate, len, 0.002, len * 0.4)), at, 0.08 + r() * 0.12);
+    }
+  },
 };
 
 export default effects;

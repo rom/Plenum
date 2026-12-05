@@ -1,10 +1,11 @@
 <script lang="ts">
-  // The sound library browser of the sound pickers: built-in effects and
-  // music loops by category, with search, length, a preview play/stop
-  // button per sound (one preview at a time on the page) and "Use"; and
-  // the organisation's shared uploads. Everything is reachable with the
-  // keyboard: the kind buttons, the filters, then per sound its preview
-  // and "Use" buttons in reading order.
+  // The sound library browser of the sound pickers, with tabs like the
+  // picture library: built-in sound effects and music loops by category,
+  // with search, length, a preview play/stop button per sound (one preview
+  // at a time on the page, nothing plays by itself) and "Use"; and the
+  // organisation's shared uploads. Everything is reachable with the
+  // keyboard: the tabs (arrow keys, Home, End), the filters, then per
+  // sound its preview and "Use" buttons in reading order.
   import { onDestroy, onMount } from 'svelte';
   import { DEFAULT_VOLUME, type Sound } from '../lib/sound';
   import { descKey, EFFECT_CATEGORIES, formatSeconds, librarySrc, MUSIC_CATEGORIES, nameKey, searchLibrary, type LibraryItem, type LibraryKind } from '../lib/soundlib/index';
@@ -14,6 +15,7 @@
   import { ask } from '../state/ask.svelte';
   import { toast } from '../state/app.svelte';
   import { t } from '../state/i18n.svelte';
+  import { nextTab } from '../lib/integrations';
   import Icon from './Icon.svelte';
 
   let {
@@ -38,6 +40,16 @@
   let orgList = $state<OrgSound[] | null>(null);
   let playing = $state<string | null>(null);
 
+  const tabs = $derived<Tab[]>(org ? ['effect', 'music', 'org'] : ['effect', 'music']);
+  const TAB_LABEL: Record<Tab, string> = { effect: 'soundlib.tab.effect', music: 'soundlib.tab.music', org: 'soundlib.tab.org' };
+  function onTabKey(e: KeyboardEvent) {
+    const n = nextTab(tabs, tab, e.key);
+    if (!n) return;
+    e.preventDefault();
+    setTab(n);
+    document.getElementById(`${uid}-tab-${n}`)?.focus();
+  }
+
   const categories = $derived<readonly string[]>(tab === 'music' ? MUSIC_CATEGORIES : EFFECT_CATEGORIES);
   const items = $derived(tab === 'org' ? [] : searchLibrary({ kind: tab, category, text }, (k) => t(k)));
   const orgItems = $derived(tab === 'org' && orgList ? filterOrgSounds(orgList, orgKind, text) : []);
@@ -49,6 +61,7 @@
   });
 
   function setTab(next: Tab) {
+    if (next === tab) return;
     tab = next;
     category = '';
     if (next === 'org' && !orgList) void loadOrgSounds().then((l) => (orgList = l.sounds));
@@ -76,11 +89,12 @@
 
 <section class="slib" aria-labelledby="{uid}-h">
   <h3 id="{uid}-h" class="sr-only">{t('soundlib.title')}</h3>
-  <div class="kinds" role="group" aria-label={t('soundlib.kinds')}>
-    <button type="button" class="btn sm" class:on={tab === 'effect'} aria-pressed={tab === 'effect'} onclick={() => setTab('effect')}>{t('soundlib.tab.effect')}</button>
-    <button type="button" class="btn sm" class:on={tab === 'music'} aria-pressed={tab === 'music'} onclick={() => setTab('music')}>{t('soundlib.tab.music')}</button>
-    {#if org}<button type="button" class="btn sm" class:on={tab === 'org'} aria-pressed={tab === 'org'} onclick={() => setTab('org')}>{t('soundlib.tab.org')}</button>{/if}
+  <div class="kinds" role="tablist" aria-label={t('soundlib.kinds')}>
+    {#each tabs as k (k)}
+      <button type="button" role="tab" id="{uid}-tab-{k}" aria-controls="{uid}-panel" aria-selected={tab === k} tabindex={tab === k ? 0 : -1} onkeydown={onTabKey} onclick={() => setTab(k)}>{t(TAB_LABEL[k])}</button>
+    {/each}
   </div>
+  <div class="panel" id="{uid}-panel" role="tabpanel" aria-labelledby="{uid}-tab-{tab}">
   <div class="filters">
     {#if tab === 'org'}
       <label class="field small"><span>{t('soundlib.kind')}</span>
@@ -148,11 +162,15 @@
       {/if}
     </ul>
   {/if}
+  </div>
 </section>
 
 <style>
   .slib { display: grid; gap: 0.5rem; border: 1px solid var(--border); border-radius: 0.6rem; padding: 0.6rem; background: var(--surface); }
-  .kinds { display: flex; gap: 0.3rem; flex-wrap: wrap; }
+  .kinds { display: flex; gap: 0.25rem; flex-wrap: wrap; border-bottom: 1px solid var(--border); }
+  .kinds button { border: 0; background: none; color: var(--text); font: inherit; font-weight: 650; padding: 0.4rem 0.7rem; min-height: 44px; border-bottom: 3px solid transparent; cursor: pointer; }
+  .kinds button[aria-selected='true'] { border-bottom-color: var(--primary); }
+  .panel { display: grid; gap: 0.5rem; }
   .filters { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: end; }
   .filters .field { margin-bottom: 0; }
   .grow { flex: 1 1 10rem; }

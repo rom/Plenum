@@ -197,6 +197,26 @@ export function musicRecipes(tempo: (id: string) => Tempo): Record<string, Recip
       melody(t, 'A4 _ _ _ _ _ _ _ | D5 _ _ _ C5 _ _ _ | Bb4 _ _ _ _ _ _ _ | F4 _ _ _ G4 _ A4 _ | A4 _ _ _ _ _ _ _ | C5 _ _ _ A4 _ _ _ | G4 _ _ _ _ _ _ _ | E4 _ _ _ _ _ _ _', s, (f, d) => strings(t.rate, f, d), 0.14);
       reverb(t.data, t.rate, 0.4, 0.9, 0.5, true);
     },
+    coffeebreak(t, r) {
+      // A light bossa for a coffee break: electric piano on the off-beats,
+      // a walking bass, a shaker and a rim click.
+      const s = beat('coffeebreak') / 2;
+      const kit = { k: filter(kick(t.rate, r, 0.5, 0.2), t.rate, 'low', 1200), c: filter(clap(t.rate, r), t.rate, 'band', 2500), h: shaker(t.rate, r) };
+      drums(t, kit, { k: 'x..x x..x', c: '..x. .x..', h: 'xoxo xoxo' }, s, { k: 0.4, c: 0.15, h: 0.18 });
+      const ep = (f: number, d: number) => filter(epiano(t.rate, f, d), t.rate, 'low', 2600);
+      chords(t, '. Dm9 _ . Dm9 _ . . | . G7 _ . G7 _ . . | . Cmaj7 _ . Cmaj7 _ . . | . A7 _ . Am7 _ . .', s, 3, ep, 0.13);
+      melody(t, 'D2 _ . A2 D2 _ . A2 | G2 _ . D3 G2 _ . D3 | C2 _ . G2 C2 _ . G2 | A2 _ . E2 A2 _ . E2', s, (f, d) => tone(t.rate, { f, dur: d, wave: 'triangle', a: 0.01, d: 0.25, s: 0.5, r: 0.06, cutoff: 700 }), 0.22);
+      melody(t, 'A4 _ _ _ F4 _ E4 _ | D4 _ _ _ . . B3 _ | C4 _ E4 _ G4 _ B4 _ | A4 _ _ _ _ _ . .', s, (f, d) => fm(t.rate, f, d, 1, 0.9, 0.25, 0.01, 0.5, 0.45, 0.25), 0.07);
+      reverb(t.data, t.rate, 0.2, 0.6, 0.5, true);
+    },
+    meditation(t, r) {
+      // A slow drone and soft bowls for a quiet break or a breathing exercise.
+      const b = beat('meditation');
+      chords(t, 'D5 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ A5 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _', b, 2, (f, d) => pad(t.rate, f, d, 700), 0.16);
+      chords(t, 'Dsus2 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Asus4 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _', b, 3, (f, d) => pad(t.rate, f, d, 1100), 0.08);
+      melody(t, 'D5 . . . . . . . . . . . . . . . A4 . . . . . . . E5 . . . . . . .', b, (f, d) => modal(t.rate, f, [[1, 1, 3], [2.71, 0.35, 1.8], [5.1, 0.1, 1]], d + 4, 0.004, r), 0.16);
+      reverb(t.data, t.rate, 0.45, 0.9, 0.5, true);
+    },
     lofi(t, r) {
       const s = beat('lofi') / 4;
       const sw = 0.2;
