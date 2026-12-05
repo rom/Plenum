@@ -1,0 +1,93 @@
+package server
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+
+	"github.com/rom/plenum/internal/live"
+	"github.com/rom/plenum/internal/model"
+)
+
+func TestParticipant_PuzzleFlow(t *testing.T) {
+	e := newEnv(t)
+	o := func(id, l, m string) model.Option { return model.Option{ID: id, Label: l, Match: m} }
+	p := e.admin.createPres(&model.Presentation{Title: "Puzzles", Slides: []model.Slide{
+		{ID: "cw", Type: model.Crossword, Title: "Capitals", Options: []model.Option{o("no", "Norway", "Oslo"), o("se", "Sweden", "Stockholm")}},
+		{ID: "bg", Type: model.Bingo, Title: "Bingo", CardSize: 3, Options: []model.Option{o("a", "A", ""), o("b", "B", ""), o("c", "C", ""),
+			o("d", "D", ""), o("e", "E", ""), o("f", "F", ""), o("g", "G", ""), o("h", "H", ""), o("i", "I", "")}},
+	}})
+	e.admin.control(p.ID, live.Control{Action: "start"})
+	a := e.join(p.Code)
+	send := func(slide, answer string) resp {
+		return a.do("POST", "/api/v1/live/"+p.Code+"/respond", `{"slide_id":"`+slide+`","answer":`+answer+`}`)
+	}
+
+	// The crossword's answers stay on the server until the reveal.
+	st := a.do("GET", "/api/v1/live/"+p.Code+"/state", nil)
+	if strings.Contains(string(st.body), "STOCKHOLM") || strings.Contains(strings.ToLower(string(st.body)), "stockholm") {
+		t.Fatalf("answers leaked: %s", st.body)
+	}
+	var rc live.Receipt
+	r := send("cw", `{"clues":{"no":" o-s l o ","se":"stokholm"}}`)
+	r.json(t, &rc)
+	if r.code != 200 || rc.Answer == nil || len(rc.Answer.Solved) != 1 || rc.Answer.Solved[0] != "no" {
+		t.Fatalf("receipt %d %s", r.code, r.body)
+	}
+	if strings.Contains(strings.ToLower(string(r.body)), "stockholm") {
+		t.Fatalf("receipt leaked the answer: %s", r.body)
+	}
+	if r := send("cw", `{"clues":{"xx":"oslo"}}`); r.code != 400 {
+		t.Fatalf("unknown clue: %d", r.code)
+	}
+	if r := e.admin.control(p.ID, live.Control{Action: "puzzle_reveal", Status: "on"}); r.code != 200 {
+		t.Fatalf("reveal: %d %s", r.code, r.body)
+	}
+	st = a.do("GET", "/api/v1/live/"+p.Code+"/state", nil)
+	if !strings.Contains(string(st.body), "STOCKHOLM") {
+		t.Fatalf("revealed grid missing: %s", st.body)
+	}
+	if r := send("cw", `{"clues":{"se":"stockholm"}}`); r.code != 409 {
+		t.Fatalf("answer after the reveal: %d", r.code)
+	}
+
+	// Bingo: marks must be on the participant's own card; claims are checked.
+	e.admin.control(p.ID, live.Control{Action: "next"})
+	card := model.BingoCard(&p.Slides[1], a.id)
+	row, _ := json.Marshal(card[:3])
+	if r := send("bg", `{"marks":["zz"]}`); r.code != 400 {
+		t.Fatalf("mark off the card: %d", r.code)
+	}
+	r = send("bg", `{"marks":`+string(row)+`,"bingo":true}`)
+	rc = live.Receipt{}
+	r.json(t, &rc)
+	if r.code != 200 || rc.Answer == nil || rc.Answer.Bingo {
+		t.Fatalf("claim before calls must be refused: %d %s", r.code, r.body)
+	}
+	for _, id := range card[:3] {
+		if r := e.admin.control(p.ID, live.Control{Action: "bingo_call", Target: id}); r.code != 200 {
+			t.Fatalf("call: %d %s", r.code, r.body)
+		}
+	}
+	if r := e.admin.control(p.ID, live.Control{Action: "bingo_call", Target: card[0]}); r.code != 400 {
+		t.Fatalf("calling twice: %d", r.code)
+	}
+	r = send("bg", `{"marks":`+string(row)+`,"bingo":true}`)
+	rc = live.Receipt{}
+	r.json(t, &rc)
+	if !rc.Answer.Bingo {
+		t.Fatalf("claim after calls: %s", r.body)
+	}
+	var res struct {
+		Slides []struct {
+			Results *live.Results `json:"results"`
+		} `json:"slides"`
+	}
+	e.admin.do("GET", "/api/v1/presentations/"+p.ID+"/results", nil).json(t, &res)
+	if pr := res.Slides[1].Results.Puzzle; pr == nil || pr.Completed != 1 || len(pr.Finishers) != 1 || len(pr.Called) != 3 {
+		t.Fatalf("bingo results %+v", res.Slides[1].Results.Puzzle)
+	}
+	if pr := res.Slides[0].Results.Puzzle; pr == nil || pr.Parts[0].Count != 1 {
+		t.Fatalf("crossword results %+v", pr)
+	}
+}

@@ -48,6 +48,9 @@ func everyType(t *testing.T) *model.Presentation {
 		{Type: model.Pairwise, Title: "Föredrar du", Options: []model.Option{{Label: "Te"}, {Label: "Kaffe"}, {Label: "Saft"}}, Rounds: 2},
 		{Type: model.Quiz, QuizKind: model.QuizMatch, Title: "Para ihop", Options: []model.Option{{Label: "Sverige", Match: "Stockholm", MatchImage: "/media/sthlm1", MatchAlt: "Stadshuset"}, {Label: "Norge", Match: "Oslo"}}},
 		{Type: model.MultipleChoice, Title: "Säker?", Options: []model.Option{{Label: "Ja"}, {Label: "Nej"}}, Confidence: true},
+		{Type: model.Crossword, Title: "Huvudstäder", Fuzzy: true, SolveShare: 20, Options: []model.Option{{Label: "Norge", Match: "Oslo"}, {Label: "Danmark", Match: "Köpen-hamn"}}},
+		{Type: model.Bingo, Title: "Bingo", CardSize: 3, FreeCenter: true, BingoMode: model.BingoBuzzword, BingoWin: model.BingoFull,
+			Options: []model.Option{{Label: "Synergi"}, {Label: "Agil"}, {Label: "Pivot"}, {Label: "Skala"}, {Label: "Moln"}, {Label: "Lean"}, {Label: "Disrupt"}, {Label: "Tillväxt"}}},
 		{Type: model.Leaderboard, Title: ""},
 		{Type: model.QA, Title: "Frågor"},
 		{Type: model.Content, Title: "", Body: "# not a heading\n- not an item\n\n  indented\n> not notes\n| not table |\n![not](image)\n<!-- not a comment -->\n\\backslash\n1. not a list\n```\ncode\n```\nplain • text --> x", DataChart: &model.DataChart{
@@ -188,7 +191,7 @@ func TestMarkdown_Malformed(t *testing.T) {
 
 func TestImportQuestions_Markdown(t *testing.T) {
 	res, err := ImportQuestions(FormatMarkdown, append([]byte("\xef\xbb\xbf"), MarshalMarkdown(everyType(t))...), "x", "en")
-	if err != nil || len(res.Presentation.Slides) != 27 {
+	if err != nil || len(res.Presentation.Slides) != 29 {
 		t.Fatal(err)
 	}
 	if _, err := ImportQuestions(FormatMarkdown, []byte("## Q\n<!-- type: quiz -->\n- a\n- b\n"), "", "en"); !model.IsValidation(err) {

@@ -44,6 +44,9 @@ func describeAnswer(sl *model.Slide, a model.Answer) string {
 	if s, ok := describeExercise(sl, a); ok {
 		return s
 	}
+	if s, ok := describePuzzle(sl, a); ok {
+		return s
+	}
 	if s, ok := describeQuestion(sl, a); ok {
 		return s
 	}
@@ -94,6 +97,10 @@ func Build(p *model.Presentation, res *store.Results, rounds map[string]int, cur
 			continue
 		}
 		t := string(sl.Type)
+		if rows, ok := summaryPuzzle(n, &sl, r); ok {
+			summary.Rows = append(summary.Rows, rows...)
+			continue
+		}
 		if rows, ok := summaryExercise(n, &sl, r); ok {
 			summary.Rows = append(summary.Rows, rows...)
 			continue

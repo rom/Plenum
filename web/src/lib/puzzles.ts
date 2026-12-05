@@ -1,0 +1,129 @@
+// Helpers of the puzzle types (crossword, bingo). The bingo card mirrors
+// internal/model/puzzles.go exactly: the server rejects marks that are not
+// on the participant's own card.
+import type { CrossEntry, CrosswordGrid, Slide } from './types';
+import { rng } from './exercises';
+
+/** Limits of the puzzle types (internal/model/puzzles.go). */
+export const MIN_CROSSWORD_WORDS = 2;
+export const MAX_CROSSWORD_WORDS = 30;
+export const MAX_CROSSWORD_LETTERS = 20;
+export const MAX_BINGO_TERMS = 75;
+export const MAX_BINGO_RUNES = 60;
+export const BINGO_SIZES = [3, 4, 5];
+
+/** Grid letters of an answer: upper case, NFC, spaces/hyphens/apostrophes left out; null if it holds anything else. */
+export function puzzleLetters(s: string): string | null {
+  let out = '';
+  for (const ch of s.normalize('NFC')) {
+    if (/\p{L}/u.test(ch)) out += ch.toUpperCase();
+    else if (!/[\s\-‐‑'’]/u.test(ch)) return null;
+  }
+  return out;
+}
+
+/** Terms a bingo card holds (the free centre is not a term). */
+export function bingoCells(s: Pick<Slide, 'card_size' | 'free_center'>): number {
+  const n = s.card_size ?? 4;
+  return n * n - (s.free_center ? 1 : 0);
+}
+
+/**
+ * A participant's bingo card, row by row ("" is a free square): a seeded
+ * Fisher–Yates shuffle of the slide's terms, the same as on the server.
+ */
+export function bingoCard(s: Slide, pid: string): string[] {
+  const n = s.card_size ?? 0;
+  if (s.type !== 'bingo' || n <= 0) return [];
+  const ids = (s.options ?? []).map((o) => o.id);
+  const next = rng(`${pid}\0${s.id}\0bingo`);
+  for (let i = ids.length - 1; i > 0; i--) {
+    const j = next() % (i + 1);
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+  }
+  const terms = ids.slice(0, bingoCells(s));
+  const centre = s.free_center ? Math.floor((n * n) / 2) : -1;
+  const card: string[] = [];
+  let k = 0;
+  for (let i = 0; i < n * n; i++) {
+    if (i === centre || k >= terms.length) card.push('');
+    else card.push(terms[k++]);
+  }
+  return card;
+}
+
+/** Square indexes of every line of an n×n card: rows, columns, both diagonals. */
+export function bingoLines(n: number): number[][] {
+  const out: number[][] = [];
+  for (let r = 0; r < n; r++) {
+    out.push(Array.from({ length: n }, (_, c) => r * n + c));
+    out.push(Array.from({ length: n }, (_, c) => c * n + r));
+  }
+  out.push(Array.from({ length: n }, (_, i) => i * n + i));
+  out.push(Array.from({ length: n }, (_, i) => i * n + n - 1 - i));
+  return out;
+}
+
+/** Whether a card is a bingo (same rule as the server): free squares count, marked ones too once called (classic). */
+export function bingoWon(s: Slide, card: string[], marked: Set<string>, called: Set<string>): boolean {
+  const counts = (id: string) => id === '' || (marked.has(id) && (s.bingo_mode === 'buzzword' || called.has(id)));
+  if (card.length === 0) return false;
+  if (s.bingo_win === 'full') return card.every(counts);
+  return bingoLines(s.card_size ?? 0).some((line) => line.every((i) => i < card.length && counts(card[i])));
+}
+
+/** The squares that make a line on the card (marked, not necessarily called), for highlighting. */
+export function bingoLineSquares(s: Slide, card: string[], marked: Set<string>): Set<number> {
+  const on = (i: number) => card[i] === '' || marked.has(card[i]);
+  const out = new Set<number>();
+  for (const line of bingoLines(s.card_size ?? 0)) if (line.every(on)) line.forEach((i) => out.add(i));
+  return out;
+}
+
+/** One cell of a crossword grid. */
+export interface CrossCell {
+  row: number;
+  col: number;
+  /** The letter, when known (presenters, solved words, after the reveal). */
+  letter?: string;
+  /** Clue number shown in the corner, if a word starts here. */
+  number?: number;
+  /** The ids of the words through this cell. */
+  words: string[];
+}
+
+/** Cells of a crossword grid by "row,col". shown limits letters to those words (all when undefined). */
+export function crosswordCells(g: CrosswordGrid | undefined, shown?: Set<string>): Map<string, CrossCell> {
+  const out = new Map<string, CrossCell>();
+  for (const e of g?.entries ?? []) {
+    const letters = e.answer ? Array.from(e.answer) : [];
+    for (let k = 0; k < e.length; k++) {
+      const row = e.down ? e.row + k : e.row;
+      const col = e.down ? e.col : e.col + k;
+      const key = `${row},${col}`;
+      const c = out.get(key) ?? { row, col, words: [] };
+      c.words.push(e.id);
+      if (k === 0) c.number = e.number;
+      if (letters[k] && (!shown || shown.has(e.id))) c.letter = letters[k];
+      out.set(key, c);
+    }
+  }
+  return out;
+}
+
+/** The entries of a crossword in clue-list order: across first, then down, by number. */
+export function clueOrder(g: CrosswordGrid | undefined): { across: CrossEntry[]; down: CrossEntry[] } {
+  const es = [...(g?.entries ?? [])].sort((a, b) => a.number - b.number);
+  return { across: es.filter((e) => !e.down), down: es.filter((e) => e.down) };
+}
+
+/** Milliseconds as m:ss. */
+export function duration(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+/** Whether a slide is one of the puzzle types (participants keep playing: the answer form stays open). */
+export function isPuzzle(t: string | undefined): boolean {
+  return t === 'crossword' || t === 'bingo';
+}

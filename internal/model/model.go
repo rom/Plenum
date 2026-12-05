@@ -46,9 +46,10 @@ const (
 )
 
 // SlideTypes lists all slide types in display order.
-// (The exercise types are declared in exercises.go.)
+// (The exercise types are declared in exercises.go, the puzzle types in
+// puzzles.go.)
 var SlideTypes = []SlideType{MultipleChoice, ImageChoice, YesNo, WordCloud, OpenText, FillBlanks, Scale, NPS, Ranking, Points, Number, Slider, Matrix, Categorize, Pin, Form,
-	QuadrantNotes, Prediction, BeforeAfter, BestWorst, Pairwise, Quiz, Leaderboard, QA, Content}
+	QuadrantNotes, Prediction, BeforeAfter, BestWorst, Pairwise, Crossword, Bingo, Quiz, Leaderboard, QA, Content}
 
 // Interactive reports whether participants can answer the slide.
 func (t SlideType) Interactive() bool {
@@ -57,7 +58,7 @@ func (t SlideType) Interactive() bool {
 		YesNo, NPS, FillBlanks, Categorize, QuadrantNotes, Prediction, BeforeAfter, BestWorst, Pairwise:
 		return true
 	}
-	return false
+	return t.IsPuzzle()
 }
 
 // Valid reports whether t is a known slide type.
@@ -228,6 +229,22 @@ type Slide struct {
 	// Confidence asks for a confidence rating (1–4) with the answer
 	// (quizzes and choice questions).
 	Confidence bool `json:"confidence,omitempty" yaml:"confidence,omitempty"`
+
+	// Puzzle types (see puzzles.go). SolveShare (crossword) is the share
+	// of players in percent who must solve a word before the big screen
+	// fills it in (0: the first correct answer). Bingo: the card size
+	// (3–5 squares per side), a free centre square, the variant ("classic"
+	// or "buzzword") and what wins ("line" or "full"). PoolFrom takes the
+	// terms from the answers to an earlier word cloud or open text slide.
+	SolveShare int    `json:"solve_share,omitempty" yaml:"solve_share,omitempty"`
+	CardSize   int    `json:"card_size,omitempty" yaml:"card_size,omitempty"`
+	FreeCenter bool   `json:"free_center,omitempty" yaml:"free_center,omitempty"`
+	BingoMode  string `json:"bingo_mode,omitempty" yaml:"bingo_mode,omitempty"`
+	BingoWin   string `json:"bingo_win,omitempty" yaml:"bingo_win,omitempty"`
+	PoolFrom   string `json:"pool_from,omitempty" yaml:"pool_from,omitempty"`
+	// Crossword is the grid the server lays out from the clues on every
+	// save (never imported or exported: it is rebuilt).
+	Crossword *CrosswordGrid `json:"crossword,omitempty" yaml:"-"`
 }
 
 // Settings controls presentation behaviour and look.
@@ -659,6 +676,10 @@ func normalizeSlide(s *Slide, index int, lang string) error {
 		if err := normalizeExercise(s, f, lang); err != nil {
 			return err
 		}
+	case Crossword, Bingo:
+		if err := normalizePuzzle(s, f, lang); err != nil {
+			return err
+		}
 	case ImageChoice:
 		if err := normalizeImageChoice(s, f); err != nil {
 			return err
@@ -678,6 +699,7 @@ func normalizeSlide(s *Slide, index int, lang string) error {
 	clearQuestion(s)
 	clearPositioning(s)
 	clearExercise(s)
+	clearPuzzle(s)
 	if s.Video != nil {
 		if err := NormalizeVideo(s.Video, f("video")); err != nil {
 			return err
@@ -764,6 +786,9 @@ func Normalize(p *Presentation) error {
 		}
 		seen[p.Slides[i].ID] = true
 	}
+	if err := normalizePools(p); err != nil {
+		return err
+	}
 	return normalizeBranching(p)
 }
 
@@ -804,6 +829,19 @@ type Answer struct {
 	// cannot send them.
 	Before *BeforeAfterValue `json:"before,omitempty"`
 	After  *BeforeAfterValue `json:"after,omitempty"`
+	// Puzzles (see puzzles.go): Clues are a crossword's typed answers by
+	// clue id; Marks the bingo terms marked on the card and Bingo the
+	// claim (on stored answers: an accepted bingo). Solved (solved clues)
+	// and DoneAt (when the crossword was completed or the bingo accepted,
+	// Unix ms) are set by the server; clients cannot send them.
+	Clues  map[string]string `json:"clues,omitempty"`
+	Marks  []string          `json:"marks,omitempty"`
+	Bingo  bool              `json:"bingo,omitempty"`
+	Solved []string          `json:"solved,omitempty"`
+	DoneAt int64             `json:"done_at,omitempty"`
+	// StartAt is when the participant first answered a puzzle (Unix ms,
+	// set by the server).
+	StartAt int64 `json:"start_at,omitempty"`
 	// Elapsed is set by the server on quiz answers: milliseconds from the
 	// start of the question to the answer (catalogue statistics). Clients
 	// cannot send it.
@@ -915,6 +953,8 @@ func normalizeAnswer(s *Slide, a Answer) (Answer, error) {
 		return normalizeInteractiveAnswer(s, a)
 	case QuadrantNotes, Prediction, BeforeAfter, BestWorst, Pairwise:
 		return normalizeExerciseAnswer(s, a)
+	case Crossword, Bingo:
+		return normalizePuzzleAnswer(s, a)
 	default:
 		return out, verr("slide", "this slide does not accept answers")
 	}

@@ -90,6 +90,9 @@ type Receipt struct {
 	// Saved is set once the answer is committed to the database (durable
 	// mode only; the answer handler sets it after waiting).
 	Saved bool `json:"saved"`
+	// Answer is the stored answer of a puzzle as the server decided it
+	// (solved clues, an accepted or refused bingo claim).
+	Answer *model.Answer `json:"answer,omitempty"`
 }
 
 // Respond records an answer from participant pid.
@@ -129,6 +132,9 @@ func (s *Session) respond(pid, slideID string, raw model.Answer, key string) (*R
 	} else if err := s.selfDeadline(pid, sl, s.m.now().UnixMilli()); err != nil {
 		return nil, w, err
 	}
+	if sl.Type.IsPuzzle() {
+		sl = s.puzzleSlide(sl)
+	}
 	if (sl.Type == model.Number || sl.Type == model.Slider) && s.revealedFor(sl) {
 		// Once the correct value is shown, guesses are closed.
 		return nil, w, ErrLocked
@@ -149,6 +155,11 @@ func (s *Session) respond(pid, slideID string, raw model.Answer, key string) (*R
 	d := s.data(sl.ID)
 	if err := s.checkExercise(sl, pid, &ans, d); err != nil {
 		return nil, w, err
+	}
+	if sl.Type.IsPuzzle() {
+		if err := s.checkPuzzle(sl, pid, &ans, d, now); err != nil {
+			return nil, w, err
+		}
 	}
 	rc := &Receipt{SlideID: sl.ID, Round: d.round}
 
@@ -223,6 +234,10 @@ func (s *Session) respond(pid, slideID string, raw model.Answer, key string) (*R
 		}
 		d.responses[pid] = r
 		w.resp = r
+		if sl.Type.IsPuzzle() {
+			a := ans
+			rc.Answer = &a
+		}
 	}
 	if audiencePace {
 		rc.Next = s.nextAfter(pid, sl.ID)
@@ -480,6 +495,7 @@ func (s *Session) enterSlide(idx int) {
 			s.state.ResultsVisible = true
 		}
 	}
+	s.openPuzzle(sl)
 	s.armTimer()
 	s.resetVideo()
 }
@@ -558,6 +574,10 @@ func (s *Session) Control(c Control) error {
 		if err := s.setPhase(c); err != nil {
 			return err
 		}
+	case "puzzle_reveal", "bingo_call", "bingo_uncall":
+		if err := s.puzzleControl(c); err != nil {
+			return err
+		}
 	case "restart_timer":
 		cur := s.current()
 		if cur == nil || cur.Type != model.Quiz {
@@ -582,6 +602,7 @@ func (s *Session) Control(c Control) error {
 		}
 		s.state.Rounds[id]++
 		delete(s.state.Phases, id)
+		delete(s.state.Puzzles, id)
 		delete(s.state.HiddenWords, id)
 		delete(s.state.Unmerged, id)
 		delete(s.slides, id)
@@ -595,6 +616,7 @@ func (s *Session) Control(c Control) error {
 		s.state.HiddenWords = map[string][]string{}
 		s.state.Unmerged = map[string][]string{}
 		s.state.Phases = map[string]string{}
+		s.state.Puzzles = map[string]*PuzzleState{}
 		s.slides = map[string]*slideData{}
 		s.enterSlide(s.state.SlideIndex)
 	case "entry_status":

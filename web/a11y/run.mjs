@@ -250,6 +250,9 @@ function deck(image, video) {
       { type: 'before_after', title: 'How confident are you with fractions?', format: 'confidence' },
       { type: 'best_worst', title: 'Most and least important', options: opt('Price', 'Speed', 'Support', 'Design'), set_size: 3, rounds: 2 },
       { type: 'pairwise', title: 'Which matters more?', options: opt('Price', 'Speed', 'Support'), rounds: 3 },
+      // Puzzle types.
+      { type: 'crossword', title: 'Nordic capitals', options: [{ label: 'Capital of Norway', match: 'Oslo' }, { label: 'Capital of Sweden', match: 'Stockholm' }, { label: 'Capital of Finland', match: 'Helsinki' }] },
+      { type: 'bingo', title: 'Meeting bingo', card_size: 3, options: opt('Synergy', 'Agile', 'Pivot', 'Scale', 'Cloud', 'Lean', 'Disrupt', 'Growth', 'Impact') },
       { type: 'quiz', title: 'Capital of Denmark?', options: opt('Aarhus', 'Copenhagen'), correct: ['o1'], confidence: true },
       { type: 'leaderboard', title: '' },
       { type: 'qa', title: 'Questions' },
@@ -781,6 +784,19 @@ async function main() {
             }
             await phone.locator('main .bw .row button.primary').click();
           },
+          crossword: async () => {
+            const input = phone.locator('main .cw input').first();
+            await input.fill('oslo');
+            await input.press('Enter');
+            await phone.waitForTimeout(800);
+            await phone.locator('main .cw input').nth(1).fill('stokholm');
+            await phone.locator('main .cw input').nth(1).press('Enter');
+          },
+          bingo: async () => {
+            await phone.locator('main .card button.sq').first().click();
+            await phone.locator('main .card button.sq').nth(1).focus();
+            await phone.keyboard.press('Enter');
+          },
           pairwise: async () => {
             for (let r = 0; r < 3; r++) {
               await phone.locator('main button.side').first().click();
@@ -882,6 +898,19 @@ async function main() {
           await check(phone, 'participant: before_after (after answered)', { settle: 1200 });
           await check(screen, 'screen: before_after (after)');
           await check(page, 'presenter: before_after (after)');
+        } else if (s.type === 'crossword') {
+          await check(screen, 'screen: crossword (one word solved)');
+          await check(page, 'presenter: crossword');
+          await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'puzzle_reveal', status: 'on' });
+          await phone.waitForTimeout(1200);
+          await check(phone, 'participant: crossword revealed');
+          await check(screen, 'screen: crossword revealed');
+        } else if (s.type === 'bingo') {
+          await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'bingo_call' });
+          await phone.waitForTimeout(1200);
+          await check(phone, 'participant: bingo with a called term');
+          await check(screen, 'screen: bingo (heat and called term)');
+          await check(page, 'presenter: bingo call controls');
         } else if (['matrix', 'quadrant_notes', 'best_worst', 'pairwise'].includes(s.type)) {
           await check(screen, `screen: ${s.type}`);
           await check(page, `presenter: ${s.type}`);

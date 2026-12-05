@@ -1,0 +1,197 @@
+package export
+
+// Export of the puzzle types (crossword, bingo) in sheets and reports.
+
+import (
+	"fmt"
+	"sort"
+	"strconv"
+	"strings"
+
+	"github.com/rom/plenum/internal/live"
+	"github.com/rom/plenum/internal/model"
+)
+
+func init() {
+	for _, t := range []model.SlideType{model.Crossword, model.Bingo} {
+		RegisterBlocks(t, puzzleBlocks)
+	}
+}
+
+// puzzleLabel holds report texts for the puzzle types in a language.
+type puzzleLabel struct {
+	Players, Completed, Clue, Answer, Solved, Term, Marked, Called, Winners, Finished, Time, Grid, Bingos string
+}
+
+var puzzleLabels = map[string]puzzleLabel{
+	"en": {"Players", "Completed", "Clue", "Answer", "Solved by", "Term", "Marked by", "Called", "Bingo winners", "Finished first", "Time", "Crossword", "Bingos"},
+	"sv": {"Spelare", "Klara", "Ledtråd", "Svar", "Löst av", "Ord", "Markerat av", "Utropat", "Bingovinnare", "Först klara", "Tid", "Korsord", "Bingor"},
+	"nb": {"Spillere", "Ferdige", "Hint", "Svar", "Løst av", "Ord", "Markert av", "Ropt opp", "Bingovinnere", "Først ferdige", "Tid", "Kryssord", "Bingoer"},
+	"da": {"Spillere", "Færdige", "Ledetråd", "Svar", "Løst af", "Ord", "Markeret af", "Råbt op", "Bingovindere", "Først færdige", "Tid", "Krydsord", "Bingoer"},
+	"fi": {"Pelaajat", "Valmiit", "Vihje", "Vastaus", "Ratkaisseet", "Sana", "Merkinneet", "Huudettu", "Bingon voittajat", "Ensimmäisenä valmiit", "Aika", "Ristikko", "Bingot"},
+}
+
+func puzzleLabelsFor(lang string) puzzleLabel {
+	if l, ok := puzzleLabels[lang]; ok {
+		return l
+	}
+	return puzzleLabels["en"]
+}
+
+// durationText renders milliseconds as m:ss.
+func durationText(ms int64) string {
+	s := ms / 1000
+	return fmt.Sprintf("%d:%02d", s/60, s%60)
+}
+
+// crosswordRows draws a crossword grid as rows of letters ("·" for blocks).
+func crosswordRows(g *model.CrosswordGrid) [][]string {
+	if g == nil || g.Width == 0 || g.Height == 0 {
+		return nil
+	}
+	rows := make([][]string, g.Height)
+	for r := range rows {
+		rows[r] = make([]string, g.Width)
+		for c := range rows[r] {
+			rows[r][c] = "·"
+		}
+	}
+	for _, e := range g.Entries {
+		for k, ch := range []rune(e.Answer) {
+			r, c := e.Row, e.Col+k
+			if e.Down {
+				r, c = e.Row+k, e.Col
+			}
+			if r < g.Height && c < g.Width {
+				rows[r][c] = string(ch)
+			}
+		}
+	}
+	return rows
+}
+
+// puzzleBlocks renders a puzzle's shared board: stats, the parts (clues
+// with their answers and how many solved them, or bingo terms with how
+// many marked them and whether they were called) and the finishers.
+func puzzleBlocks(sl *model.Slide, r *live.Results, rl Labels, lang string) []Block {
+	pr := r.Puzzle
+	if pr == nil {
+		return nil
+	}
+	l := puzzleLabelsFor(lang)
+	done := l.Completed
+	if sl.Type == model.Bingo {
+		done = l.Bingos
+	}
+	out := []Block{{Kind: KindStats, Rows: [][]string{{l.Players, strconv.Itoa(pr.Players)}, {done, strconv.Itoa(pr.Completed)}}}}
+	switch sl.Type {
+	case model.Crossword:
+		if rows := crosswordRows(sl.Crossword); len(rows) > 0 && len(rows[0]) <= 30 {
+			out = append(out, Block{Kind: KindTable, Title: l.Grid, Rows: rows})
+		}
+		num := map[string]string{}
+		if sl.Crossword != nil {
+			for _, e := range sl.Crossword.Entries {
+				d := "→"
+				if e.Down {
+					d = "↓"
+				}
+				num[e.ID] = strconv.Itoa(e.Number) + d
+			}
+		}
+		t := Block{Kind: KindTable, Head: []string{"#", l.Clue, l.Answer, l.Solved}}
+		for i, p := range pr.Parts {
+			ans := ""
+			if i < len(sl.Options) {
+				ans = sl.Options[i].Match
+			}
+			t.Rows = append(t.Rows, []string{num[p.ID], clip(p.Label, 80), clip(ans, 40), fmt.Sprintf("%d (%s)", p.Count, pct(percentOf(p.Count, pr.Players)))})
+		}
+		out = append(out, t)
+	case model.Bingo:
+		parts := append([]live.PuzzlePart(nil), pr.Parts...)
+		sort.SliceStable(parts, func(i, j int) bool { return parts[i].Count > parts[j].Count })
+		bars := make([]Bar, len(parts))
+		for i, p := range parts {
+			label := clip(p.Label, model.MaxBingoRunes)
+			if p.Called {
+				label += " ✓"
+			}
+			bars[i] = Bar{Label: label, Value: float64(p.Count), Display: strconv.Itoa(p.Count), Highlight: p.Called}
+		}
+		out = append(out, barsBlock(l.Marked, bars, 0))
+	}
+	if len(pr.Finishers) > 0 {
+		title := l.Finished
+		if sl.Type == model.Bingo {
+			title = l.Winners
+		}
+		t := Block{Kind: KindTable, Title: title, Head: []string{"#", rl.Participants, l.Time}}
+		for i, f := range pr.Finishers {
+			if i >= MaxReportTexts {
+				t.More = len(pr.Finishers) - i
+				break
+			}
+			t.Rows = append(t.Rows, []string{strconv.Itoa(i + 1), clip(f.Name, model.MaxNicknameRune), durationText(f.Ms)})
+		}
+		out = append(out, t)
+	}
+	return out
+}
+
+// describePuzzle renders an answer to a puzzle type, or false.
+func describePuzzle(sl *model.Slide, a model.Answer) (string, bool) {
+	var out []string
+	switch sl.Type {
+	case model.Crossword:
+		solved := map[string]bool{}
+		for _, id := range a.Solved {
+			solved[id] = true
+		}
+		for _, o := range sl.Options {
+			v, ok := a.Clues[o.ID]
+			if !ok {
+				continue
+			}
+			mark := "✗"
+			if solved[o.ID] {
+				mark = "✓"
+			}
+			out = append(out, fmt.Sprintf("%s: %s %s", o.Label, v, mark))
+		}
+	case model.Bingo:
+		lb := labels(sl.Options)
+		for _, id := range a.Marks {
+			if t, ok := lb[id]; ok {
+				out = append(out, t)
+			} else {
+				out = append(out, id) // a term from an answer pool
+			}
+		}
+		if a.Bingo {
+			out = append(out, "BINGO")
+		}
+	default:
+		return "", false
+	}
+	return strings.Join(out, "; "), true
+}
+
+// summaryPuzzle returns Summary rows for the puzzle types, or false.
+func summaryPuzzle(n string, sl *model.Slide, r *live.Results) ([][]string, bool) {
+	pr := r.Puzzle
+	if pr == nil {
+		return nil, false
+	}
+	t := string(sl.Type)
+	row := func(item, count, avg, pct string) []string { return []string{n, t, sl.Title, item, count, avg, pct} }
+	rows := [][]string{row("Players", strconv.Itoa(pr.Players), "", ""), row("Completed", strconv.Itoa(pr.Completed), "", f1(percentOf(pr.Completed, pr.Players)))}
+	for _, p := range pr.Parts {
+		item := p.Label
+		if p.Called {
+			item += " (called)"
+		}
+		rows = append(rows, row(item, strconv.Itoa(p.Count), "", f1(percentOf(p.Count, pr.Players))))
+	}
+	return rows, true
+}

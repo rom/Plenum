@@ -57,6 +57,7 @@ func (s *Session) selfPacedPublic(sl *model.Slide) PublicSlide {
 	ps := publicSlide(sl, s.state.Rounds[sl.ID], s.revealedState(sl), s.state.QuizSeed)
 	ps.Branching = sl.Branching
 	ps.Phase = s.phase(sl)
+	s.publicPuzzle(sl, &ps)
 	return ps
 }
 

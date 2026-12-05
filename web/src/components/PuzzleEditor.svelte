@@ -1,0 +1,153 @@
+<script lang="ts">
+  import type { BingoMode, BingoWin, Slide } from '../lib/types';
+  import { localID, parseNumber } from '../lib/slides';
+  import { BINGO_SIZES, bingoCells, MAX_BINGO_RUNES, MAX_BINGO_TERMS, MAX_CROSSWORD_WORDS, puzzleLetters } from '../lib/puzzles';
+  import { t } from '../state/i18n.svelte';
+  import Icon from './Icon.svelte';
+  import CrosswordBoard from './CrosswordBoard.svelte';
+
+  // Settings of the puzzle types: a crossword's clues and answers (with a
+  // preview of the grid the server laid out), a bingo's terms, card and
+  // variant. `slides` are the presentation's slides (answer pools come
+  // from an earlier word cloud or open text slide).
+  let { slide, changed, slides = [] }: { slide: Slide; changed: () => void; slides?: Slide[] } = $props();
+  const val = (e: Event) => (e.currentTarget as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement).value;
+
+  // ---------- crossword ----------
+  function patchClue(i: number, patch: { label?: string; match?: string }) {
+    slide.options = (slide.options ?? []).map((o, k) => (k === i ? { ...o, ...patch } : o));
+    changed();
+  }
+  function addClue() {
+    slide.options = [...(slide.options ?? []), { id: localID('o'), label: '', match: '' }];
+    changed();
+  }
+  function removeClue(i: number) {
+    slide.options = (slide.options ?? []).filter((_, k) => k !== i);
+    changed();
+  }
+  const letterCount = (s: string | undefined) => {
+    const w = puzzleLetters(s ?? '');
+    return w === null ? -1 : [...w].length;
+  };
+  // The grid comes from the server: shown when it matches the clues.
+  const gridFresh = $derived.by(() => {
+    const g = slide.crossword;
+    const opts = slide.options ?? [];
+    if (!g || g.entries.length !== opts.length) return false;
+    return opts.every((o) => g.entries.some((e) => e.id === o.id && e.answer === puzzleLetters(o.match ?? '')));
+  });
+
+  // ---------- bingo ----------
+  // Terms are edited as lines; existing ids stay with their line.
+  // svelte-ignore state_referenced_locally
+  let termText = $state((slide.options ?? []).map((o) => o.label).join('\n'));
+  function setTerms(text: string) {
+    termText = text;
+    const lines = text.split('\n').map((l) => l.trim()).filter((l) => l).slice(0, MAX_BINGO_TERMS);
+    const old = slide.options ?? [];
+    slide.options = lines.map((label, i) => ({ id: old[i]?.id ?? localID('o'), label: label.slice(0, MAX_BINGO_RUNES) }));
+    changed();
+  }
+  const termCount = $derived((slide.options ?? []).length);
+  const need = $derived(bingoCells(slide));
+  const pools = $derived.by(() => {
+    const i = slides.findIndex((s) => s.id === slide.id);
+    return slides.slice(0, Math.max(0, i)).filter((s) => s.type === 'word_cloud' || s.type === 'open_text');
+  });
+  function setSize(n: number) {
+    slide.card_size = n;
+    if (n % 2 === 0) slide.free_center = false;
+    changed();
+  }
+  const share = (e: Event) => {
+    const v = parseNumber(val(e));
+    slide.solve_share = v === undefined ? 0 : Math.round(v);
+    changed();
+  };
+</script>
+
+{#if slide.type === 'crossword'}
+  <fieldset class="group">
+    <legend>{t('crossword.clues')}</legend>
+    <p class="hint">{t('crossword.cluesHint')}</p>
+    {#each slide.options ?? [] as o, i (o.id)}
+      {@const n = letterCount(o.match)}
+      <div class="clue">
+        <label class="field"><span>{t('crossword.clue')} {i + 1}</span><input value={o.label} maxlength="200" oninput={(e) => patchClue(i, { label: val(e) })} /></label>
+        <label class="field"><span>{t('crossword.answer')}</span>
+          <input value={o.match ?? ''} maxlength="40" autocomplete="off" spellcheck="false" aria-invalid={n < 2 || n > 20} aria-describedby="len-{o.id}" oninput={(e) => patchClue(i, { match: val(e) })} />
+        </label>
+        <small class="len" id="len-{o.id}" class:bad={n < 2 || n > 20}>{n < 0 ? t('crossword.lettersOnly') : t('crossword.letters', { count: n })}</small>
+        <button class="btn sm ghost icon" type="button" aria-label="{t('editor.remove')} {o.label || t('crossword.clue') + ' ' + (i + 1)}" disabled={(slide.options?.length ?? 0) <= 2} onclick={() => removeClue(i)}><Icon name="x" size={16} /></button>
+      </div>
+    {/each}
+    <button class="btn sm" type="button" disabled={(slide.options?.length ?? 0) >= MAX_CROSSWORD_WORDS} onclick={addClue}><Icon name="plus" size={16} />{t('crossword.addClue')}</button>
+  </fieldset>
+  <label class="check"><input type="checkbox" checked={!!slide.fuzzy} onchange={(e) => { slide.fuzzy = (e.currentTarget as HTMLInputElement).checked; changed(); }} />{t('crossword.fuzzy')}</label>
+  <label class="field small"><span>{t('puzzle.solveShare')}</span>
+    <input type="number" min="0" max="100" value={slide.solve_share ?? 0} oninput={share} aria-describedby="share-{slide.id}" />
+    <small class="hint" id="share-{slide.id}">{t('puzzle.solveShareHint')}</small>
+  </label>
+  <div class="preview">
+    <span class="label">{t('crossword.preview')}</span>
+    {#if slide.crossword && gridFresh}
+      <div class="board"><CrosswordBoard grid={slide.crossword} label={t('crossword.gridLabel', { across: slide.crossword.width, down: slide.crossword.height })} /></div>
+    {:else}
+      <p class="hint">{t('crossword.previewPending')}</p>
+    {/if}
+  </div>
+{:else if slide.type === 'bingo'}
+  <div class="field"><span class="label" id="mode-{slide.id}">{t('bingo.mode')}</span>
+    <div class="seg-wrap" role="group" aria-labelledby="mode-{slide.id}">
+      {#each ['classic', 'buzzword'] as m (m)}
+        <button class="btn sm" type="button" class:on={(slide.bingo_mode ?? 'classic') === m} aria-pressed={(slide.bingo_mode ?? 'classic') === m} onclick={() => { slide.bingo_mode = m as BingoMode; changed(); }}>{t('bingo.mode.' + m)}</button>
+      {/each}
+    </div>
+    <small class="hint">{t('bingo.modeHint.' + (slide.bingo_mode ?? 'classic'))}</small>
+  </div>
+  <div class="grid2">
+    <label class="field"><span>{t('bingo.cardSize')}</span>
+      <select value={slide.card_size ?? 4} onchange={(e) => setSize(Number(val(e)))}>
+        {#each BINGO_SIZES as n (n)}<option value={n}>{n} × {n}</option>{/each}
+      </select>
+    </label>
+    <label class="field"><span>{t('bingo.win')}</span>
+      <select value={slide.bingo_win ?? 'line'} onchange={(e) => { slide.bingo_win = val(e) as BingoWin; changed(); }}>
+        <option value="line">{t('bingo.win.line')}</option>
+        <option value="full">{t('bingo.win.full')}</option>
+      </select>
+    </label>
+  </div>
+  {#if (slide.card_size ?? 4) % 2 === 1}
+    <label class="check"><input type="checkbox" checked={!!slide.free_center} onchange={(e) => { slide.free_center = (e.currentTarget as HTMLInputElement).checked; changed(); }} />{t('bingo.freeCenter')}</label>
+  {/if}
+  <label class="field"><span>{t('bingo.pool')}</span>
+    <select value={slide.pool_from ?? ''} onchange={(e) => { slide.pool_from = val(e) || undefined; changed(); }} aria-describedby="pool-{slide.id}">
+      <option value="">{t('bingo.poolOwn')}</option>
+      {#each pools as p (p.id)}<option value={p.id}>{t('bingo.poolFrom', { title: p.title || t('type.' + p.type) })}</option>{/each}
+    </select>
+    <small class="hint" id="pool-{slide.id}">{pools.length ? t('bingo.poolHint') : t('bingo.poolNone')}</small>
+  </label>
+  <label class="field"><span>{slide.pool_from ? t('bingo.termsExtra') : t('bingo.terms')}</span>
+    <textarea rows="8" value={termText} oninput={(e) => setTerms(val(e))} aria-describedby="terms-{slide.id}"></textarea>
+    <small class="hint" id="terms-{slide.id}" class:bad={!slide.pool_from && termCount < need}>{t('bingo.termsCount', { count: termCount, need })}</small>
+  </label>
+{/if}
+
+<style>
+  .group { border: 0; padding: 0; margin: 0 0 0.8rem; display: grid; gap: 0.4rem; }
+  .group legend { font-weight: 650; padding: 0; margin-bottom: 0.35rem; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 0.7rem; align-items: end; }
+  .hint { display: block; margin: 0 0 0.5rem; color: var(--muted); }
+  .seg-wrap { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+  .btn.on { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+  .clue { display: grid; grid-template-columns: 1.6fr 1fr auto; gap: 0 0.5rem; align-items: end; }
+  .clue .len { grid-column: 2; margin-top: -0.5rem; margin-bottom: 0.4rem; color: var(--muted); }
+  .clue button { grid-column: 3; grid-row: 1; margin-bottom: 0.8rem; }
+  .bad { color: var(--danger) !important; }
+  .preview { margin: 0.5rem 0 1rem; }
+  .preview .label { font-weight: 600; display: block; margin-bottom: 0.3rem; }
+  .board { max-width: 22rem; }
+  @media (max-width: 40rem) { .clue { grid-template-columns: 1fr auto; } .clue .len { grid-column: 1; } .clue button { grid-column: 2; } }
+</style>

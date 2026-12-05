@@ -60,7 +60,8 @@ func TestSlideType(t *testing.T) {
 	inter := map[SlideType]bool{MultipleChoice: true, WordCloud: true, OpenText: true, Scale: true, Ranking: true, Quiz: true,
 		Points: true, Number: true, Matrix: true, Pin: true, Form: true, ImageChoice: true, Slider: true,
 		YesNo: true, NPS: true, FillBlanks: true, Categorize: true,
-		QuadrantNotes: true, Prediction: true, BeforeAfter: true, BestWorst: true, Pairwise: true}
+		QuadrantNotes: true, Prediction: true, BeforeAfter: true, BestWorst: true, Pairwise: true,
+		Crossword: true, Bingo: true}
 	for _, st := range SlideTypes {
 		if !st.Valid() {
 			t.Errorf("%s invalid", st)

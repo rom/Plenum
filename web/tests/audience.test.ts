@@ -158,15 +158,21 @@ describe('rendered audience views follow the audience language', () => {
     mods.InAudience = await import('./fixtures/InAudience.svelte');
   });
 
+  // The grid the server lays out (a plain row of words is enough here).
+  const crosswordOf = (s: Slide) => ({
+    width: 20, height: 2 * (s.options ?? []).length,
+    entries: (s.options ?? []).map((o, i) => ({ id: o.id, number: i + 1, down: false, row: 2 * i, col: 0, length: [...(o.match ?? '')].length, answer: (o.match ?? '').toUpperCase() })),
+  });
   const settings = (language: string): Settings => ({ theme: 'light', font: 'inter', frame: 'none', layout: 'classic', pace: 'presenter', language, show_join_bar: true }) as unknown as Settings;
   const interactive: SlideType[] = [
     'multiple_choice', 'image_choice', 'yes_no', 'word_cloud', 'open_text', 'fill_blanks', 'scale', 'nps', 'ranking', 'points', 'number', 'slider', 'matrix',
-    'categorize', 'pin', 'form', 'quadrant_notes', 'prediction', 'before_after', 'best_worst', 'pairwise', 'quiz',
+    'categorize', 'pin', 'form', 'quadrant_notes', 'prediction', 'before_after', 'best_worst', 'pairwise', 'crossword', 'bingo', 'quiz',
   ];
   const slideIn = (l: Lang, type: SlideType): Slide => {
     const s = newSlide(type, (k) => tIn(l, k));
     if (type === 'multiple_choice') s.confidence = true;
     if (type === 'quiz') s.explanation = 'Selitys';
+    if (type === 'crossword') s.crossword = crosswordOf(s);
     return s;
   };
   // The sample answers are English text; participants' own words are not interface texts.
