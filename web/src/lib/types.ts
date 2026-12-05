@@ -31,7 +31,10 @@ export type SlideType =
   | 'quiz'
   | 'leaderboard'
   | 'qa'
-  | 'content';
+  | 'content'
+  | 'start'
+  | 'pause'
+  | 'end';
 
 export interface Option {
   id: string;
@@ -251,6 +254,15 @@ export interface Slide {
   nono_image?: string;
   nono_check?: boolean;
   nonogram?: NonogramClues;
+  /** Start slide: the agenda. */
+  agenda?: string[];
+  /** Pause slide: the break in minutes and the sound when it is over. */
+  break_minutes?: number;
+  break_sound?: string;
+  /** End slide: feedback link, contact details and a session summary. */
+  feedback_url?: string;
+  contact?: string;
+  show_summary?: boolean;
 }
 
 /** Clues the server computed from a nonogram picture (internal/model/nonogram.go). */
@@ -902,6 +914,38 @@ export interface ParticipantFrame {
   progress?: import('./progress').ProgressView;
   /** The presenter muted sound on phones. */
   sound_muted?: boolean;
+  /** A start, pause or end screen shown now. */
+  special?: SpecialView;
+}
+
+export type SpecialKind = 'start' | 'pause' | 'end';
+
+/** A start, pause or end screen (a slide of that type, or shown by the presenter over the deck). */
+export interface SpecialView {
+  kind: SpecialKind;
+  /** Shown over the deck by the presenter, not a slide. */
+  overlay: boolean;
+  slide_id?: string;
+  title?: string;
+  body?: string;
+  image?: string;
+  image_alt?: string;
+  agenda?: string[];
+  /** Pause: server time (ms) the break ends. */
+  until?: number;
+  minutes?: number;
+  break_sound?: string;
+  feedback_url?: string;
+  contact?: string;
+  summary?: { participants: number; top?: LeaderEntry[] };
+}
+
+/** A start, pause or end screen over the deck (live state). */
+export interface Interstitial {
+  kind: SpecialKind;
+  slide?: string;
+  since: number;
+  until?: number;
 }
 
 export interface LiveState {
@@ -918,6 +962,11 @@ export interface LiveState {
   /** The presenter muted the big screen / told phones to mute. */
   sound_muted?: boolean;
   phones_muted?: boolean;
+  /** A start, pause or end screen the presenter shows over the deck. */
+  interstitial?: Interstitial;
+  /** The break of the current pause slide. */
+  break_slide?: string;
+  break_until?: number;
 }
 
 /** How people join, as the big screen shows it. */
@@ -978,6 +1027,8 @@ export interface PresenterFrame {
   rehearsal?: RehearsalView;
   /** Position for the progress meter (when it is on). */
   progress?: import('./progress').ProgressView;
+  /** A start, pause or end screen shown now. */
+  special?: SpecialView;
 }
 
 export type RehearsalMode = 'rehearsal' | 'demo';

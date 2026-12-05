@@ -17,12 +17,16 @@ settings:
   profanity: mask
   language: en
 slides:
-  - type: content
+  - type: start
     title: Welcome to the keynote
-    body: |
-      Join now with the code at the top of the screen.
-      Send your questions at any time – vote for the ones you want answered and the best rise to the top.
-    notes: Leave this slide up while people take their seats.
+    body: Send your questions at any time – vote for the ones you want answered and the best rise to the top.
+    agenda:
+      - Warm-up
+      - The keynote
+      - Your questions
+    timer: 300
+    timer_start: auto
+    notes: Leave this slide up while people take their seats; the countdown shows when the talk begins.
   - type: multiple_choice
     title: Where are you joining from?
     chart: donut
@@ -74,8 +78,10 @@ slides:
     title: One thing you will do differently tomorrow
     max_entries: 1
     max_length: 200
-  - type: content
+  - type: end
     title: Thank you!
     body: |
       The slides will be shared after the conference.
       Questions we did not get to will be answered in writing.
+    show_summary: true
+    contact: speaker@example.org

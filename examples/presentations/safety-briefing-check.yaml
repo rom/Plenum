@@ -91,7 +91,7 @@ slides:
     body: Blocked exits, trailing cables, missing signs – anything that worries you.
     max_entries: 3
     max_length: 280
-  - type: content
+  - type: end
     title: Stay safe
     body: |
       Thank you for taking part.

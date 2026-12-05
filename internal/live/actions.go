@@ -124,7 +124,7 @@ func (s *Session) respond(pid, slideID string, raw model.Answer, key string) (*R
 		if cur := s.current(); cur == nil || cur.ID != slideID {
 			return nil, w, ErrNotCurrent
 		}
-		if s.state.Locked {
+		if s.state.Locked || s.state.Interstitial != nil {
 			return nil, w, ErrLocked
 		}
 	} else if err := s.checkPath(pid, sl.ID); err != nil {
@@ -502,6 +502,7 @@ func (s *Session) enterSlide(idx int) {
 	s.openPuzzle(sl)
 	s.armTimer()
 	s.resetVideo()
+	s.enterBreak(sl)
 }
 
 // Control applies a presenter command.
@@ -525,10 +526,12 @@ func (s *Session) Control(c Control) error {
 		}
 	case "stop":
 		s.state.Active = false
+		s.state.Interstitial = nil
 	case "goto":
 		if c.Index < 0 || c.Index >= n {
 			return ErrBadAction
 		}
+		s.state.Interstitial = nil
 		s.enterSlide(c.Index)
 	case "next", "prev":
 		// Hidden slides are skipped; "goto" still reaches them.
@@ -540,6 +543,7 @@ func (s *Session) Control(c Control) error {
 		if j < 0 {
 			return ErrBadAction
 		}
+		s.state.Interstitial = nil
 		s.enterSlide(j)
 	case "timer_start", "timer_pause", "timer_add", "timer_stop":
 		if err := s.timerControl(c.Action); err != nil {
@@ -553,6 +557,10 @@ func (s *Session) Control(c Control) error {
 		s.state.Locked = true
 	case "unlock":
 		s.state.Locked = false
+	case "special_show", "special_hide", "break_add":
+		if err := s.specialControl(c); err != nil {
+			return err
+		}
 	case "show_join_qr":
 		s.state.JoinQR = true
 	case "hide_join_qr":

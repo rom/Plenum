@@ -28,6 +28,7 @@
   import { decorationOf, loadThemes } from '../state/themes.svelte';
   import AnswerForm from '../components/AnswerForm.svelte';
   import ResultsView from '../components/ResultsView.svelte';
+  import SpecialScreen from '../components/SpecialScreen.svelte';
   import VideoPlayer from '../components/VideoPlayer.svelte';
   import DataChartView from '../components/DataChartView.svelte';
   import QAList from '../components/QAList.svelte';
@@ -918,6 +919,9 @@
         {#if message}<p class="msg" role="status">{message}</p>{/if}
         <QAList questions={frame.questions ?? []} {myVotes} onvote={qaAsk ? vote : undefined} followup={followupShown} />
       </section>
+    {:else if frame.special}
+      <!-- A start, pause or end screen: calm, nothing to answer. -->
+      <div class="slide special-phone"><SpecialScreen view={frame.special} serverTime={frame.server_time} phone /></div>
     {:else if !frame.active}
       <div class="state">
         <div class="pulse-ring" aria-hidden="true"></div>

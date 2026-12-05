@@ -96,6 +96,8 @@ type TemplateFacets struct {
 // the kind of slide.
 func slideSeconds(s *Slide) int {
 	switch {
+	case s.Type == Pause:
+		return max(s.BreakMinutes, 1) * 60
 	case s.Type == Quiz:
 		tl := s.TimeLimit
 		if tl <= 0 {
@@ -104,7 +106,7 @@ func slideSeconds(s *Slide) int {
 		return tl + 30
 	case s.HasTimer():
 		return s.Timer + 30
-	case s.Type == Content:
+	case s.Type == Content, s.Type == Start, s.Type == End:
 		return 60
 	case s.Type == Leaderboard:
 		return 30

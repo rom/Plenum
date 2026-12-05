@@ -300,12 +300,27 @@ You need the right to edit the presentation *and* to present it (owner, co-owner
 | `T` | Start / pause the countdown |
 | `C` | Projector mode on / off (high contrast on the big screen) |
 | `J` | Show / hide the full-screen join QR code on the big screen |
+| `W` | Show / hide the start screen over the deck |
+| `B` | Start a break (asks for its length) / end it |
+| `E` | Show / hide the end screen over the deck |
 | `+` / `-` / `0` | Zoom the big screen in / out in steps (50–300 %), `0` resets |
 | `?` | Show all shortcuts |
 
 Press `?` in the presenter console to see the bindings for your version.
 
 Presentation clickers that send PageUp and PageDown work out of the box.
+
+### Start, pause and end screens
+
+Three slide types frame a session. Add them from the editor's **Add slide** menu like any other slide; they are not questions, so exports, reports and analytics skip them.
+
+* **Start screen:** a welcome title and text, the join code and QR code (always shown, so the separate join bar is hidden), an optional agenda of up to 12 items, and a "starting in" countdown when the slide has a timer (set it to start automatically to count down from the moment the slide opens). Give the slide a sound for music while people arrive. Phones show a calm "you are in" screen with the agenda.
+* **Break:** a large countdown, the local time the break ends ("back at 10:45", in each viewer's own time zone), a message and an optional picture. The break length is 1–240 minutes (default 10) and starts when the slide opens; going back to the slide starts it again. Pick a sound for when the break is over (played on the big screen if its sound is on). Phones show the same countdown.
+* **End screen:** thanks, an optional summary (the number of participants and, when the presentation has a quiz, the top three), a feedback link (`http` or `https` only; phones get a button, the big screen shows the address) and contact details.
+
+Empty titles use a default in the audience language ("Welcome!", "Break", "Thank you!").
+
+**At any time:** the presenter console's **Screens** buttons (and `W`, `B`, `E` in the console and on the big screen, and the phone remote) show a start, break or end screen over whatever slide is current, using the content of the deck's first slide of that type, or defaults without one. **Break** asks for the length first (`15`, `15 min`, `1:30` or `1 h`; the shortcut on the big screen uses the deck's length). While a break shows, **−5 min** and **+5 min** shorten or extend it. Pressing the button or key again, or moving to another slide, hides the screen and returns to where you were. While a screen is shown over the deck, phones show it too and answers are paused. The screen is part of the session's saved state, so it stays after a reconnect, a restart or a move to another server in a cluster.
 
 ### Projector mode and zoom
 
@@ -1329,7 +1344,7 @@ The first non-empty row is a header that names the columns. Column names are cas
 
 | Column | Aliases | Meaning |
 |---|---|---|
-| `type` | `slide_type`, `question_type`, `kind` | `multiple_choice` (or `poll`, `mc`), `quiz`, `word_cloud`, `open_text` (or `open`), `scale` (or `rating`), `ranking`, `points`, `number`, `qa` (or `q&a`), `content`, `leaderboard`. When empty: options with a correct answer make a quiz, options alone a poll, otherwise an open question. |
+| `type` | `slide_type`, `question_type`, `kind` | `multiple_choice` (or `poll`, `mc`), `quiz`, `word_cloud`, `open_text` (or `open`), `scale` (or `rating`), `ranking`, `points`, `number`, `qa` (or `q&a`), `content`, `leaderboard`, `start` (or `welcome`), `pause` (or `break`, `paus`, `tauko`), `end` (or `thanks`); for a start slide `options` is the agenda. When empty: options with a correct answer make a quiz, options alone a poll, otherwise an open question. |
 | `title` | `question`, `heading` | The question or slide title |
 | `options` | `answers`, `choices`, `alternatives`, `items`, `statements` | Options separated by `\|` (a backslash before a bar keeps it in the text). For a scale: the statements to rate. |
 | `correct` | `correct_answer(s)`, `right_answer` | Quiz: the correct options by text or number (`1` = first), separated by `\|`. Number questions: the correct value. |
@@ -1343,6 +1358,11 @@ The first non-empty row is a header that names the columns. Column names are cas
 | `min`, `max`, `unit` | | Number questions and closest-number quizzes: range and unit |
 | `categories` | `buckets` | Categorise and sort-into-groups quizzes: the groups, separated by `\|` |
 | `explanation` | | Quiz: shown after the reveal |
+| `break_minutes` | `minutes`, `duration` | Break slides: the length in minutes (1–240, `15 min` works too) |
+| `break_sound` | | Break slides: the sound when the break ends, such as `library:chime` |
+| `feedback_url` | `feedback`, `feedback_link` | End slides: an `http(s)` feedback link |
+| `contact` | | End slides: contact details |
+| `show_summary` | `summary` | End slides: `yes` shows participants and the top three |
 | `partial_credit` | | Order, matching and pin quizzes: `yes` gives points for partly correct answers |
 | `areas` | `correct_areas`, `hotspots` | Pin quizzes: the correct areas separated by `\|`, each `circle X Y DIAMETER` or `rect X Y WIDTH HEIGHT` in percent of the image (centre, from the top left), for example `circle 40 60 10 \| rect 80 20 10 15` |
 | `image_alt` | `alt`, `alt_text`, `image_description` | Pin quizzes: the required description of the image |
@@ -1513,17 +1533,17 @@ New presentations can start from these built-in templates (from `examples/presen
 | `planning-workshop` | Check-in form, number guess with reveal, 100 points, effort/impact matrix, pin where you sit |
 | `puzzle-break` | A crossword that fills in on the big screen, a word search, a jigsaw race for points, a sudoku, a nonogram with a hidden snowflake, a classic bingo, and a buzzword bingo with terms from the audience's own word cloud |
 | `decision-workshop` | Every exercise type: SWOT board, prediction → reveal → reflection, before/after confidence, best–worst, pairwise and two-axis positioning, and a quiz with a confidence rating |
-| `new-starter-onboarding` | New starter onboarding: introductions, learning preferences, what is unclear, Q&A |
-| `conference-keynote-qa` | Conference keynote: warm-up, before/after readiness, moderated Q&A, rating |
+| `new-starter-onboarding` | New starter onboarding with a start screen: introductions, learning preferences, what is unclear, Q&A |
+| `conference-keynote-qa` | Conference keynote with start and end screens: warm-up, before/after readiness, moderated Q&A, rating |
 | `university-lecture-recap` | University lecture with a recap quiz of several quiz kinds and the unclear points |
 | `team-health-check` | Team health check: red-to-green areas, what to improve, four Ls |
 | `sprint-review` | Sprint review: burndown chart, demo feedback, backlog on value and risk, Q&A |
 | `customer-feedback-session` | Customer feedback: NPS, roadmap points, desirability/feasibility, follow-up form |
-| `safety-briefing-check` | Safety briefing with a fire safety knowledge check |
+| `safety-briefing-check` | Safety briefing with a fire safety knowledge check and an end screen |
 | `party-quiz-game` | Wedding or party quiz with two teams and sounds |
-| `brainstorm-idea-voting` | Brainstorming: timed ideas, dot voting, best–worst, effort/impact |
+| `brainstorm-idea-voting` | Brainstorming: timed ideas, a five-minute break, dot voting, best–worst, effort/impact |
 | `event-feedback-survey` | Self-paced event feedback survey with a progress meter |
-| `sales-kickoff` | Sales kickoff: regional teams, fundamentals quiz, investment points, Q&A |
+| `sales-kickoff` | Sales kickoff with start and end screens: regional teams, fundamentals quiz, investment points, Q&A |
 | `sports-trivia-night` | Sports trivia night with automatic teams and two leaderboards |
 | `foraldramote-skola` | Swedish parent–teacher evening (*Föräldramöte*) |
 | `exit-ticket-lektion` | Swedish end-of-lesson exit ticket, self-paced |
@@ -1531,7 +1551,7 @@ New presentations can start from these built-in templates (from `examples/presen
 | `valgvake-debattkveld` | Norwegian election or debate night (*Valgvake og debattkveld*) with a Storting quiz |
 | `faellesmode-forandring` | Danish change-management town hall (*Fællesmøde om forandring*) |
 | `trivselstjek` | Danish wellbeing check-in (*Trivselstjek*) with a breathing countdown |
-| `kurssin-aloitus` | Finnish course kickoff and expectations (*Kurssin aloitus*) |
+| `kurssin-aloitus` | Finnish course kickoff and expectations (*Kurssin aloitus*) with a start screen |
 | `tiedemessut` | Finnish science fair (*Tiedemessut*): prediction, science quiz, visitor vote |
 
 Each style template uses the theme of the same name and its suggested font and frame; together the templates use every theme, and each of the five audience languages has templates of its own.

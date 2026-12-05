@@ -33,10 +33,11 @@ slides:
     timer: 300
     timer_start: auto
     notes: Five minutes of silent brainstorming. Approve ideas as they come in so everyone can build on them.
-  - type: content
+  - type: pause
     title: Break – stretch your legs
     body: We'll group the ideas into a shortlist while you take a short break.
-    timer: 300
+    break_minutes: 5
+    break_sound: library:chime
   - type: points
     title: Spend 10 dots on the ideas you like best
     budget: 10

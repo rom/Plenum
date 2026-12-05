@@ -330,6 +330,8 @@ type ParticipantFrame struct {
 	Progress *ProgressView `json:"progress,omitempty"`
 	// SoundMuted tells phones that the presenter muted sound on phones.
 	SoundMuted bool `json:"sound_muted,omitempty"`
+	// Special is the start, pause or end screen shown now (special.go).
+	Special *SpecialView `json:"special,omitempty"`
 }
 
 // PresenterFrame is broadcast to presenter consoles and big screens.
@@ -380,6 +382,8 @@ type PresenterFrame struct {
 	Phase string `json:"phase,omitempty"`
 	// Progress is the position for the progress meter (see progress.go).
 	Progress *ProgressView `json:"progress,omitempty"`
+	// Special is the start, pause or end screen shown now (special.go).
+	Special *SpecialView `json:"special,omitempty"`
 }
 
 // MaxQuestionsInFeed bounds Q&A items sent to participants.
@@ -425,6 +429,7 @@ func (s *Session) participantFrame() *ParticipantFrame {
 	if set.TeamsOn() {
 		f.TeamsLocked = s.teamsLocked()
 	}
+	f.Special = s.specialView()
 	if !s.state.Active {
 		// Questions can be collected before and after the session within
 		// the Q&A opening hours, and the follow-up list can be published.
@@ -508,6 +513,7 @@ func (s *Session) presenterFrame() *PresenterFrame {
 	f.HiddenSlides = s.hiddenIndexes()
 	f.Progress = s.progressView()
 	f.Overlay = s.overlayView()
+	f.Special = s.specialView()
 	if s.rehearsal != nil {
 		v := *s.rehearsal
 		f.Rehearsal = &v
