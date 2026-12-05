@@ -1,6 +1,9 @@
 # Conference keynote: warm up a large audience, gauge prior knowledge,
 # measure readiness before and after the talk and collect moderated
 # questions that the audience upvotes.
+template:
+  category: event
+  tags: [conference, keynote, qa]
 title: Conference keynote with audience Q&A
 settings:
   theme: sunset

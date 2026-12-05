@@ -22,6 +22,16 @@ var files embed.FS
 type Example struct {
 	ID           string
 	Presentation *model.Presentation
+	// Meta is the file's `template:` block: the purpose, tags and
+	// running time the templates dialog filters by.
+	Meta model.TemplateMeta
+}
+
+// file is the YAML of an example: a presentation plus its template
+// metadata.
+type file struct {
+	model.Presentation `yaml:",inline"`
+	Template           *model.TemplateMeta `yaml:"template"`
 }
 
 // Load parses and validates all examples.
@@ -39,16 +49,23 @@ func load(fsys fs.FS) ([]Example, error) {
 		if err != nil {
 			return nil, err
 		}
-		var p model.Presentation
+		var f file
 		dec := yaml.NewDecoder(strings.NewReader(string(b)))
 		dec.KnownFields(true)
-		if err := dec.Decode(&p); err != nil {
+		if err := dec.Decode(&f); err != nil {
 			return nil, fmt.Errorf("%s: %w", n, err)
 		}
+		if f.Template == nil {
+			return nil, fmt.Errorf("%s: the template block (category, tags) is missing", n)
+		}
+		if err := f.Template.Validate(); err != nil {
+			return nil, fmt.Errorf("%s: %w", n, err)
+		}
+		p := f.Presentation
 		if err := model.Normalize(&p); err != nil {
 			return nil, fmt.Errorf("%s: %w", n, err)
 		}
-		out = append(out, Example{ID: strings.TrimSuffix(path.Base(n), ".yaml"), Presentation: &p})
+		out = append(out, Example{ID: strings.TrimSuffix(path.Base(n), ".yaml"), Presentation: &p, Meta: *f.Template})
 	}
 	return out, nil
 }

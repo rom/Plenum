@@ -21,7 +21,7 @@ import (
 
 // TemplateCategories are the gallery's categories (labels are translated
 // by the web app).
-var TemplateCategories = []string{"education", "event", "meeting", "other", "quiz", "retrospective", "survey", "training", "workshop"}
+var TemplateCategories = model.TemplateCategories
 
 // Limits for gallery metadata.
 const (
@@ -44,13 +44,19 @@ type gallerySummary struct {
 	Font          string   `json:"font"`
 	FirstSlide    string   `json:"first_slide"`
 	Types         []string `json:"types"`
+	// Tags and Facets feed the templates dialog's filters.
+	Tags   []string             `json:"tags"`
+	Facets model.TemplateFacets `json:"facets"`
 }
 
 func summarizeTemplate(t *store.OrgTemplate, me string) gallerySummary {
 	p := t.Presentation
 	g := gallerySummary{ID: t.ID, Title: t.Title, Description: t.Description, Category: t.Category, Language: t.Language,
 		Featured: t.Featured, PublisherName: t.PublisherName, Mine: t.PublisherID == me, CreatedAt: t.CreatedAt,
-		Slides: len(p.Slides), Theme: p.Settings.Theme, Font: p.Settings.Font, Types: []string{}}
+		Slides: len(p.Slides), Theme: p.Settings.Theme, Font: p.Settings.Font, Types: []string{}, Tags: t.Tags, Facets: model.Facets(p, 0)}
+	if g.Tags == nil {
+		g.Tags = []string{}
+	}
 	if len(p.Slides) > 0 {
 		g.FirstSlide = p.Slides[0].Title
 	}
@@ -64,14 +70,7 @@ func summarizeTemplate(t *store.OrgTemplate, me string) gallerySummary {
 	return g
 }
 
-func validCategory(c string) bool {
-	for _, x := range TemplateCategories {
-		if x == c {
-			return true
-		}
-	}
-	return false
-}
+func validCategory(c string) bool { return model.ValidTemplateCategory(c) }
 
 // matchesQuery is a case-insensitive search in title, description,
 // publisher and the first slide.
@@ -79,7 +78,7 @@ func matchesQuery(g gallerySummary, q string) bool {
 	if q == "" {
 		return true
 	}
-	hay := strings.ToLower(g.Title + "\n" + g.Description + "\n" + g.PublisherName + "\n" + g.FirstSlide)
+	hay := strings.ToLower(g.Title + "\n" + g.Description + "\n" + g.PublisherName + "\n" + g.FirstSlide + "\n" + strings.Join(g.Tags, " "))
 	for _, w := range strings.Fields(strings.ToLower(q)) {
 		if !strings.Contains(hay, w) {
 			return false

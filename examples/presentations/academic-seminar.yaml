@@ -1,5 +1,8 @@
 # Academic: a university seminar on cognitive biases with prior-knowledge
 # check, concept quiz and a muddiest-point exit question.
+template:
+  category: education
+  tags: [university, seminar, lecture]
 title: "Seminar: cognitive biases in decision making"
 settings:
   theme: academic

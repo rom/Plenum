@@ -1,5 +1,8 @@
 # Remote meeting icebreaker. Works next to Teams/Zoom: share the screen view,
 # participants answer on their phones or in a second browser tab.
+template:
+  category: icebreaker
+  tags: [remote, warm-up, teams-zoom]
 title: Remote meeting warm-up
 settings:
   theme: sky

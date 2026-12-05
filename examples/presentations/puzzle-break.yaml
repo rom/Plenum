@@ -3,6 +3,9 @@
 # solves together, a nonogram whose picture appears as it is painted, a
 # classic bingo the presenter calls, and a buzzword
 # bingo whose terms come from the audience's own word cloud.
+template:
+  category: icebreaker
+  tags: [puzzles, crossword, bingo, break]
 title: Puzzle break
 settings:
   theme: sky

@@ -2,6 +2,9 @@
 # publikum, hvilken side de heller mot før og etter debatten, spørsmål til
 # debattantene, en quiz om Stortinget med poengtavle og en gjetning på
 # valgdeltakelsen.
+template:
+  category: event
+  tags: [debate, election, panel]
 title: Valgvake og debattkveld
 settings:
   theme: midnight

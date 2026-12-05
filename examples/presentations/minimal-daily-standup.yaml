@@ -1,4 +1,8 @@
 # Minimal: a five-minute daily stand-up check-in. Few words, no distractions.
+template:
+  category: meeting
+  tags: [stand-up, team, agile]
+  minutes: 5
 title: Daily stand-up check-in
 settings:
   theme: minimal

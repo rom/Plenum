@@ -1,4 +1,8 @@
 # All-hands pulse: a 15 minute interactive segment for a company meeting.
+template:
+  category: meeting
+  tags: [all-hands, company, pulse]
+  minutes: 15
 title: All-hands pulse
 settings:
   theme: aurora

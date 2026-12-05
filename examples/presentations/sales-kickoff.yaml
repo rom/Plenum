@@ -1,6 +1,9 @@
 # Sales kickoff: an energising start to the year with regional teams,
 # predictions, a sales fundamentals quiz with a team leaderboard, where to
 # invest and open questions for leadership.
+template:
+  category: event
+  tags: [sales, kickoff, teams]
 title: Sales kickoff
 settings:
   theme: dark

@@ -1,6 +1,9 @@
 # Wedding or party quiz game: two teams play against each other with
 # trivia about love and weddings, sounds for the countdown, the reveal and
 # the leaderboard, and wishes for the hosts at the end.
+template:
+  category: quiz
+  tags: [wedding, party, teams, quiz-night]
 title: Wedding and party quiz game
 settings:
   theme: sakura

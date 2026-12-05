@@ -1,4 +1,7 @@
 # Retro: an 80s-themed team trivia night with neon frames and a leaderboard.
+template:
+  category: quiz
+  tags: [trivia, quiz-night, teams, 80s]
 title: Totally 80s team trivia
 settings:
   theme: retro

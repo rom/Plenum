@@ -39,6 +39,8 @@ import (
 type Template struct {
 	ID           string              `json:"id"`
 	Presentation *model.Presentation `json:"presentation"`
+	// Meta is the declared purpose, tags and running time.
+	Meta model.TemplateMeta `json:"meta"`
 }
 
 // Deps are the collaborators of the server.

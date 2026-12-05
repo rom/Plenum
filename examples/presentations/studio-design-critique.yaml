@@ -1,5 +1,8 @@
 # Studio: a structured design critique. Gather first impressions, rate
 # against the brief, then collect specific, actionable feedback.
+template:
+  category: workshop
+  tags: [design, critique, feedback]
 title: Design critique
 settings:
   theme: studio

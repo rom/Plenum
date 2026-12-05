@@ -455,6 +455,16 @@ async function main() {
           await page.getByRole('button', { name: /Organisation/ }).click();
           await page.waitForSelector('dialog[open] .item');
           await check(page, 'dashboard: organisation templates');
+          // Filters: all sources, the filter panel open, one purpose and one
+          // content chip pressed, a sort order.
+          await page.getByRole('button', { name: /^All$/ }).click();
+          const panel = page.locator('dialog[open] details.filters');
+          if (!(await panel.evaluate((d) => d.open))) await panel.locator('summary').click();
+          await panel.locator('fieldset.facet').nth(0).locator('button.chip').first().click();
+          await panel.locator('fieldset.facet').nth(1).locator('button.chip').first().click();
+          await page.locator('dialog[open] .sort select').selectOption('shortest');
+          await page.waitForSelector('dialog[open] .count:not(:empty)');
+          await check(page, 'dashboard: templates dialog with filters');
         }
         await page.keyboard.press('Escape');
         await page.waitForSelector('dialog[open]', { state: 'detached' }).catch(() => {});

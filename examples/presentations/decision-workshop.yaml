@@ -1,6 +1,9 @@
 # Decision workshop: a SWOT board, a prediction with a reveal and
 # reflections, a before/after confidence check, best–worst and pairwise
 # prioritisation, and two-axis positioning on effort and impact.
+template:
+  category: workshop
+  tags: [decision, swot, prioritise]
 title: Decision workshop
 settings:
   theme: sky

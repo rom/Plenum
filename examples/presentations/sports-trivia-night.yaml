@@ -1,6 +1,9 @@
 # Sports trivia night: a team quiz with every kind of quiz question, from
 # put in order and categorise to number guesses, with sounds and two
 # leaderboards.
+template:
+  category: quiz
+  tags: [sports, trivia, quiz-night, teams]
 title: Sports trivia night
 settings:
   theme: summer

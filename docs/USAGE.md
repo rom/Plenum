@@ -1534,13 +1534,37 @@ New presentations can start from these built-in templates (from `examples/presen
 | `kurssin-aloitus` | Finnish course kickoff and expectations (*Kurssin aloitus*) |
 | `tiedemessut` | Finnish science fair (*Tiedemessut*): prediction, science quiz, visitor vote |
 
-Each style template uses the theme of the same name and its suggested font and frame; together the templates use every theme, and each of the five audience languages has templates of its own. In the template picker you can search by title, theme, font, language or question type.
+Each style template uses the theme of the same name and its suggested font and frame; together the templates use every theme, and each of the five audience languages has templates of its own.
+
+### Finding a template
+
+**Templates** on the dashboard lists the built-in templates and your [organisation's templates](#organisation-templates) together. **All**, **Built-in** and **Organisation** choose the source. Type in the search box to search titles, descriptions, tags, publishers, categories, languages and question types (in your own language, accents ignored). Under **Filters** (open on wide screens, folded on phones) you can narrow the list down:
+
+* **Purpose:** education, event, icebreaker, meeting, quiz, retrospective, survey, training, workshop or other. Pick several to see any of them.
+* **Contains:** quiz, polls, word cloud, Q&A, open text, scales and ratings, ranking and priorities, estimates, forms, puzzles, content slides. A template must contain *every* kind you pick, so "Quiz" and "Puzzles" finds templates with both.
+* **Length:** up to 10 minutes, 10–30 minutes or over 30 minutes.
+* **Language:** the template's audience language.
+* **Audience:** quiz points, anonymous (nobody gives a name: no nicknames, teams, forms or scored quiz), self-paced, teams. Every one you pick must apply.
+
+Only filters that match at least one template are offered. The number of matching templates is announced to screen readers as it changes, and **Clear all** removes the search and the filters. **Sort by** orders the list: recommended (featured organisation templates first, then the others, then the built-in ones), title, shortest or longest first, or newest first. Each card shows the purpose, language, number of slides and the estimated running time. The filters are not saved; they are gone when the dialog closes.
+
+What a template contains, its length and its audience are worked out from its slides, so they are always right. The running time is an estimate (a quiz question's time limit or a countdown plus discussion, otherwise a typical time for the kind of slide) unless the template states its own. A built-in template states its purpose and search tags in a `template:` block at the top of its file:
+
+```yaml
+template:
+  category: quiz              # one of the purposes above
+  tags: [trivia, quiz-night]  # up to 8 lower-case words, hyphens allowed
+  minutes: 45                 # optional; otherwise estimated
+title: Sports trivia night
+```
+
+Importing such a file (**Import file**) ignores the block. An organisation template's purpose is the category chosen when it was published, and its tags are its [catalogue](#content-catalogue) tags.
 
 You can import any YAML or JSON presentation document, and export a presentation as YAML to version it or share it.
 
 ### Organisation templates
 
-Besides the built-in templates, your organisation can share its own. Open **Templates** on the dashboard and switch to the **Organisation** tab: search by title, description or publisher, and filter by category and language. Featured templates are listed first. **Use** creates a new presentation of your own from the template.
+Besides the built-in templates, your organisation can share its own. Open **Templates** on the dashboard and choose **Organisation** (or keep **All** to see them next to the built-in ones): search and filter as described in [Finding a template](#finding-a-template). Featured templates are listed first. **Use** creates a new presentation of your own from the template.
 
 * **Publishing:** in the editor, **Publish as template** (shown when you may publish and may share the presentation) asks for a title, description, category and language. The gallery stores a snapshot: later edits to your presentation do not change the template, and you can publish again. Each template gets a generated preview card from its theme, first slide and question types.
 * **Who may publish:** administrators by default. An administrator can let presenters publish with `rbac.grants` in the configuration (see [CONFIG.md](CONFIG.md#rbac)).

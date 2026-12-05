@@ -1,5 +1,8 @@
 # Organic: a sustainability workshop. Baseline knowledge, habits, ideas and
 # commitments for a greener workplace.
+template:
+  category: workshop
+  tags: [sustainability, climate, ideas]
 title: Sustainability workshop
 settings:
   theme: organic

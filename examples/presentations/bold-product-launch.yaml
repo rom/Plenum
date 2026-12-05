@@ -1,5 +1,8 @@
 # Bold: build hype at a product launch event. Big words, reactions on,
 # a quick teaser quiz and live questions for the product team.
+template:
+  category: event
+  tags: [launch, product, hype]
 title: Product launch
 settings:
   theme: bold

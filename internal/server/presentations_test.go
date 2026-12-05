@@ -70,10 +70,14 @@ func TestPresentations_CRUD(t *testing.T) {
 	if r := c.do("POST", "/api/v1/presentations", map[string]string{"template": "nope"}); r.code != 404 {
 		t.Fatal(r.code)
 	}
-	var tpls []Template
+	var tpls []templateOut
 	c.do("GET", "/api/v1/templates", nil).json(t, &tpls)
 	if len(tpls) != 1 {
 		t.Fatal(len(tpls))
+	}
+	// Undeclared metadata falls back to "other"; facets are derived.
+	if m, f := tpls[0].Meta, tpls[0].Facets; m.Category != "other" || m.Tags == nil || f.Slides != len(tpls[0].Presentation.Slides) || f.Minutes < 1 || len(f.Types) == 0 {
+		t.Fatalf("meta %+v facets %+v", m, f)
 	}
 	// Update with optimistic locking.
 	p.Title = "Renamed"
@@ -149,7 +153,12 @@ func TestImportExport_RoundTrip(t *testing.T) {
 	if r.code != 201 || p.Settings.Theme != "dark" || p.Slides[0].MaxEntries != 3 {
 		t.Fatalf("%d %s", r.code, r.body)
 	}
-	for _, bad := range []string{"title: x\nunknown: 1\n", "title: [", "{\"title\": 1}", "{\"title\":\"x\",\"zzz\":1}", "title: \"\"\n"} {
+	// A built-in template's file, with its template block, imports as is.
+	tplDoc := "# A template\ntemplate:\n  category: quiz\n  tags: [a]\ntitle: From a template file\nslides:\n  - type: word_cloud\n    title: Hi\n"
+	if r := c.raw("POST", "/api/v1/presentations/import", strings.NewReader(tplDoc), map[string]string{"Content-Type": "application/yaml"}); r.code != 201 {
+		t.Fatalf("template file: %d %s", r.code, r.body)
+	}
+	for _, bad := range []string{"title: x\nunknown: 1\n", "title: [", "{\"title\": 1}", "{\"title\":\"x\",\"zzz\":1}", "title: \"\"\n", "{\"title\":\"x\",\"template\":{}}"} {
 		r := c.raw("POST", "/api/v1/presentations/import", strings.NewReader(bad), nil)
 		if r.code != 400 {
 			t.Errorf("import %q: %d", bad, r.code)

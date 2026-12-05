@@ -601,7 +601,7 @@ The *Permission* column refers to [RBAC](SECURITY.md#rbac). For per-presentation
 | `DELETE /api/v1/presentations/{id}` | delete | Deletes the presentation, all its results and its access list. `204`; with soft delete `200 {status:"trashed", purge_at}`; `409 legal_hold` (see [Compliance](#compliance)) |
 | `POST /api/v1/presentations/{id}/duplicate` | `presentation.create` + read | `201` with a "Copy of …" title and a new code |
 | `GET /api/v1/presentations/{id}/document[?format=json\|md\|pdf\|pptx\|docx\|rtf\|svg\|jpg]` | read | Download as YAML (default), JSON or Markdown (`format=md` or `markdown`, `text/markdown; charset=utf-8`). All three round-trip through import. The other formats are the slides' content (titles, text, options with correct answers, data charts, speaker notes) as a [document or pictures](#document-and-picture-formats); they cannot be imported. |
-| `GET /api/v1/templates` | logged in | `[{id, presentation}]`: the built-in templates from `examples/presentations` |
+| `GET /api/v1/templates` | logged in | `[{id, presentation, meta, facets}]`: the built-in templates from `examples/presentations`. `meta` is the file's declared `{category, tags, minutes?}`; `facets` is derived from the slides (see [template facets](#template-facets)) |
 | `GET /api/v1/gallery`, `POST /api/v1/presentations/{id}/publish`, … | | Organisation templates: see [template gallery](#organisation-template-gallery) |
 | `GET /api/v1/catalogue`, `POST /api/v1/presentations/{id}/catalogue`, … | | Reusable questions, slides, quiz sets and templates: see [content catalogue](#content-catalogue) |
 | `POST /api/v1/convert/slides?language=&title=&include_content=1&qa=0&rating=0` | `presentation.create` | Body: a `.pptx` file (detected by its ZIP signature, ≤ 50 MiB) or a Markdown/plain-text outline. → `{source:[{title,bullets,notes,image}], presentation, images:{found,stored,skipped}}` (a draft; not saved). Speaker notes become slide notes. With `include_content=1`, each slide's main picture is validated, re-encoded and stored as your media (`media.upload`), then shown on the content slide; see [pictures from PowerPoint](#pictures-from-powerpoint). |
@@ -728,8 +728,8 @@ A lease lasts 20 s from the last heartbeat and is only advisory: saves are never
 
 | Method & path | Permission | Description |
 |---|---|---|
-| `GET /api/v1/gallery[?q=][&category=][&language=]` | `presentation.create` | `{templates:[GalleryTemplate], categories, languages, can_publish, can_manage}`. Featured first, then newest. `q` matches title, description and publisher (≤ 100 characters). |
-| `POST /api/v1/presentations/{id}/publish` | `template.publish` + share | `{title?, description?, category, language?}` → `201 GalleryTemplate`. A snapshot of the slides and settings. `category` is one of `education`, `event`, `meeting`, `other`, `quiz`, `retrospective`, `survey`, `training`, `workshop`; `language` defaults to the presentation's. Description ≤ 1000 characters. `400` for an empty presentation or an image that no longer exists; `409 limit` at 500 templates; `403 forbidden` without the permission (audited as `access.denied`). |
+| `GET /api/v1/gallery[?q=][&category=][&language=]` | `presentation.create` | `{templates:[GalleryTemplate], categories, languages, can_publish, can_manage}`. Featured first, then newest. `q` matches title, description, publisher, first slide and tags (≤ 100 characters). |
+| `POST /api/v1/presentations/{id}/publish` | `template.publish` + share | `{title?, description?, category, language?}` → `201 GalleryTemplate`. A snapshot of the slides and settings. `category` is one of `education`, `event`, `icebreaker`, `meeting`, `other`, `quiz`, `retrospective`, `survey`, `training`, `workshop`; `language` defaults to the presentation's. Description ≤ 1000 characters. `400` for an empty presentation or an image that no longer exists; `409 limit` at 500 templates; `403 forbidden` without the permission (audited as `access.denied`). |
 | `POST /api/v1/gallery/{tid}/use` | `presentation.create` | `{title?}` → `201 Presentation`: a new presentation of yours with a new code. No results, participants or grants are copied; images are referenced. |
 | `PUT /api/v1/gallery/{tid}` | `template.manage` | `{featured}` → `GalleryTemplate` |
 | `DELETE /api/v1/gallery/{tid}` | `template.manage`, or `template.publish` for your own | `204`. Other people's templates answer `404`. |
@@ -742,7 +742,18 @@ GalleryTemplate:
   "slides": 6, "theme": "light", "font": "", "first_slide": "How did the sprint go?", "types": ["word_cloud", "rating"] }
 ```
 
-`theme`, `font`, `first_slide` and `types` are what the web app draws its preview card from.
+`theme`, `font`, `first_slide` and `types` (at most five) are what the web app draws its preview card from. Each GalleryTemplate also has `tags` (its catalogue tags) and `facets`.
+
+#### Template facets
+
+Built-in and gallery templates carry `facets`, derived by the server from the template's settings and slides; the templates dialog filters on them:
+
+```json
+{ "types": ["content", "quiz", "leaderboard"], "slides": 8, "minutes": 12,
+  "scored": true, "anonymous": false, "self_paced": false, "teams": false }
+```
+
+`types` lists every slide type once, in order of appearance. `minutes` is the estimated running time (a quiz question's time limit or a countdown plus 30 seconds, otherwise a typical time per kind of slide), or a built-in template's declared `minutes`. `scored`: has quiz questions. `anonymous`: no nicknames, teams, forms or quiz. `self_paced`: `pace: audience`. Categories (`category` in publishing, `meta.category`) are `education`, `event`, `icebreaker`, `meeting`, `other`, `quiz`, `retrospective`, `survey`, `training`, `workshop`.
 
 The gallery is a view over the [content catalogue](#content-catalogue): published templates are catalogue items of kind `template`, scope `org` and status `approved`, and the ids are the same in both APIs.
 

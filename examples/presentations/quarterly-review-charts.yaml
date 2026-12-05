@@ -1,6 +1,9 @@
 # Quarterly business review: presenter-authored data charts on content
 # slides, mixed with a few audience questions. Doubles as a template that
 # shows several chart types (see docs/USAGE.md, "Charts on content slides").
+template:
+  category: meeting
+  tags: [business-review, charts, quarterly]
 title: Quarterly review with charts
 settings:
   theme: nordic
