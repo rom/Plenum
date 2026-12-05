@@ -351,6 +351,9 @@ type Settings struct {
 	// Sound is the background track and the live event sounds (see
 	// sound.go); nil plays nothing.
 	Sound *SoundSettings `json:"sound,omitempty" yaml:"sound,omitempty"`
+	// Next is the presentation that follows this one (see links.go); nil
+	// ends the session as before.
+	Next *ChainNext `json:"next,omitempty" yaml:"next,omitempty"`
 }
 
 // MaxBreakdownMinGroup bounds Settings.BreakdownMinGroup.
@@ -575,6 +578,9 @@ func NormalizeSettings(s *Settings) error {
 		if err := normalizeProgress(s.Progress); err != nil {
 			return err
 		}
+	}
+	if err := normalizeNext(s); err != nil {
+		return err
 	}
 	return normalizeAccess(s)
 }

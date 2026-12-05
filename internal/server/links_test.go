@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/rom/plenum/internal/auth"
+	"github.com/rom/plenum/internal/collab"
 	"github.com/rom/plenum/internal/live"
 	"github.com/rom/plenum/internal/model"
 	"github.com/rom/plenum/internal/store"
@@ -342,4 +343,109 @@ func TestLinks_ExportImportRoundTrip(t *testing.T) {
 	if r := owner.raw("POST", "/api/v1/presentations/import", bytes.NewReader(b), map[string]string{"Content-Type": "application/json"}); r.code != 400 {
 		t.Fatalf("invalid link: %d", r.code)
 	}
+}
+
+// setNext saves p with the given next presentation.
+func setNext(c *client, p *model.Presentation, n *model.ChainNext) resp {
+	c.e.t.Helper()
+	r := c.do("GET", "/api/v1/presentations/"+p.ID, nil)
+	var cur model.Presentation
+	r.json(c.e.t, &cur)
+	cur.Settings.Next = n
+	return c.do("PUT", "/api/v1/presentations/"+p.ID, cur)
+}
+
+func TestChain_Loops(t *testing.T) {
+	e := newEnv(t)
+	owner := e.user("owner@x.se", auth.RolePresenter)
+	deck := func(title string) *model.Presentation {
+		return owner.createPres(&model.Presentation{Title: title, Slides: []model.Slide{{Type: model.Content, Title: title}}})
+	}
+	a, b, c := deck("A"), deck("B"), deck("C")
+	mustCode(t, setNext(owner, a, &model.ChainNext{Presentation: b.ID, Title: "B", Start: model.ChainAuto}), 200, "a→b")
+	mustCode(t, setNext(owner, b, &model.ChainNext{Presentation: c.ID}), 200, "b→c")
+
+	// The editor asks before saving: c→a comes back to c.
+	var chk struct {
+		Loop bool     `json:"loop"`
+		Path []string `json:"path"`
+	}
+	r := owner.do("POST", "/api/v1/links/chain", map[string]string{"from": c.ID, "to": a.ID})
+	mustCode(t, r, 200, "chain check")
+	r.json(t, &chk)
+	if !chk.Loop || strings.Join(chk.Path, ",") != "A,B,C" {
+		t.Fatalf("check: %+v", chk)
+	}
+	r = owner.do("POST", "/api/v1/links/chain", map[string]string{"from": a.ID, "to": c.ID})
+	r.json(t, &chk)
+	if chk.Loop || strings.Join(chk.Path, ",") != "C" {
+		t.Fatalf("no loop: %+v", chk)
+	}
+	mustCode(t, owner.do("POST", "/api/v1/links/chain", map[string]string{"from": "x/y", "to": a.ID}), 400, "bad id")
+
+	// Saving refuses the loop unless it is confirmed; a presentation
+	// cannot be its own next one either.
+	r = setNext(owner, c, &model.ChainNext{Presentation: a.ID})
+	if r.code != 400 || !strings.Contains(string(r.body), "settings.next") {
+		t.Fatalf("loop saved: %d %s", r.code, r.body)
+	}
+	mustCode(t, setNext(owner, c, &model.ChainNext{Presentation: c.ID}), 400, "self")
+	mustCode(t, setNext(owner, c, &model.ChainNext{Presentation: c.ID, AllowLoop: true}), 400, "self, confirmed")
+	mustCode(t, setNext(owner, c, &model.ChainNext{Presentation: a.ID, AllowLoop: true}), 200, "confirmed loop")
+	// Unrelated edits save without walking the chain again.
+	mustCode(t, setNext(owner, c, &model.ChainNext{Presentation: a.ID, AllowLoop: true}), 200, "unchanged")
+
+	// The collaborative patch path checks it too.
+	r = owner.do("GET", "/api/v1/presentations/"+b.ID, nil)
+	var cur model.Presentation
+	r.json(t, &cur)
+	cur.Settings.Next = &model.ChainNext{Presentation: a.ID}
+	pr, _ := owner.patch(b.ID, collab.Patch{Settings: &collab.SettingsPatch{Base: cur.Revision, Title: cur.Title, Settings: cur.Settings}})
+	if pr.code != 400 {
+		t.Fatalf("patched loop: %d %s", pr.code, pr.body)
+	}
+
+	// A chain through a presentation the user cannot read stops there: it
+	// reveals nothing about what follows.
+	other := e.user("other@x.se", auth.RolePresenter)
+	r = other.do("POST", "/api/v1/links/chain", map[string]string{"from": c.ID, "to": a.ID})
+	r.json(t, &chk)
+	if chk.Loop || len(chk.Path) != 0 {
+		t.Fatalf("unreadable chain: %+v", chk)
+	}
+
+	// Exports keep the next presentation; importing it elsewhere warns.
+	r = owner.do("GET", "/api/v1/presentations/"+a.ID+"/document?format=json", nil)
+	mustCode(t, r, 200, "export")
+	r = other.do("POST", "/api/v1/presentations/import", json.RawMessage(r.body))
+	mustCode(t, r, 201, "import")
+	var imp struct {
+		model.Presentation
+		Warnings []linkWarning `json:"warnings"`
+	}
+	r.json(t, &imp)
+	if imp.Settings.Next == nil || imp.Settings.Next.Presentation != b.ID || len(imp.Warnings) != 1 || imp.Warnings[0].Field != "settings.next" || imp.Warnings[0].Title != "B" {
+		t.Fatalf("import: %+v %+v", imp.Settings.Next, imp.Warnings)
+	}
+}
+
+func TestChain_AutoHopLimit(t *testing.T) {
+	e := newEnv(t)
+	owner := e.user("owner@x.se", auth.RolePresenter)
+	a := owner.createPres(&model.Presentation{Title: "A", Slides: []model.Slide{{Type: model.Content, Title: "A"}}})
+	b := owner.createPres(&model.Presentation{Title: "B", Slides: []model.Slide{{Type: model.Content, Title: "B"}}})
+	stack := func(n int) []map[string]string {
+		out := []map[string]string{{"id": b.ID, "via": "link"}}
+		for i := 0; i < n; i++ {
+			out = append(out, map[string]string{"id": a.ID, "via": "auto"})
+		}
+		return out
+	}
+	r := owner.do("POST", "/api/v1/presentations/"+b.ID+"/live/enter", map[string]any{"via": "auto", "stack": stack(model.MaxAutoHops + 1)})
+	if r.code != 409 || !strings.Contains(string(r.body), "chain_limit") {
+		t.Fatalf("too many automatic starts: %d %s", r.code, r.body)
+	}
+	mustCode(t, owner.do("POST", "/api/v1/presentations/"+b.ID+"/live/enter", map[string]any{"via": "auto", "stack": stack(model.MaxAutoHops)}), 200, "within the limit")
+	// The presenter can always continue by hand.
+	mustCode(t, owner.do("POST", "/api/v1/presentations/"+b.ID+"/live/enter", map[string]any{"via": "chain", "stack": stack(model.MaxAutoHops + 1)}), 200, "by hand")
 }

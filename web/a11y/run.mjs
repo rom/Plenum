@@ -393,7 +393,8 @@ async function soundChecks(browser, op, srv, ctxOpts) {
 // the link picker with the target's slides, the console's link buttons, the
 // breadcrumb after following a link, the "audience moved" notice of the
 // presentation left, and the phone's "the session continues" screen (a
-// QR-only target, so the phone waits instead of moving on).
+// QR-only target, so the phone waits instead of moving on); the next
+// presentation in the editor's settings and the console's countdown.
 async function linkChecks(browser, op, srv, ctxOpts) {
   const target = await api(op, srv.url, 'POST', '/api/v1/presentations/import', {
     title: 'Deep dive',
@@ -405,6 +406,7 @@ async function linkChecks(browser, op, srv, ctxOpts) {
   });
   const origin = await api(op, srv.url, 'POST', '/api/v1/presentations/import', {
     title: 'Menu deck',
+    settings: { next: { presentation: target.id, title: 'Deep dive', start: 'auto', delay: 600 } },
     slides: [
       {
         type: 'content',
@@ -427,6 +429,9 @@ async function linkChecks(browser, op, srv, ctxOpts) {
   await check(ed, 'editor: link picker with a target slide', { settle: 400 });
   await ed.locator('dialog[open] .btn', { hasText: 'Cancel' }).click();
   await ed.waitForSelector('dialog[open]', { state: 'detached' }).catch(() => {});
+  await ed.getByRole('tab', { name: 'Settings' }).click();
+  await ed.waitForSelector('.chain .tgt');
+  await check(ed, 'editor: next presentation (automatic start)', { settle: 600 });
 
   await api(op, srv.url, 'POST', `/api/v1/presentations/${origin.id}/live`, { action: 'start' });
   const pctx = await browser.newContext({ ...ctxOpts, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
@@ -436,6 +441,11 @@ async function linkChecks(browser, op, srv, ctxOpts) {
   await ed.goto(srv.url + '/present/' + origin.id);
   await ed.waitForSelector('.links .lnk button:not([disabled])');
   await check(ed, 'presenter: links to other presentations', { settle: 600 });
+  await ed.locator('.controls button.primary', { hasText: 'Next presentation' }).click();
+  await ed.waitForSelector('.chainbox .count');
+  await check(ed, 'presenter: next presentation countdown', { settle: 400 });
+  await ed.locator('.chainbox button', { hasText: 'Stay here' }).click();
+  await ed.waitForSelector('.chainbox .count', { state: 'detached' });
   await ed.locator('.links .lnk button', { hasText: 'Go deeper' }).click();
   await ed.waitForURL(new RegExp('/present/' + target.id));
   await ed.waitForSelector('.crumbs [aria-current=page]');

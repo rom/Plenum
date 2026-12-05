@@ -163,3 +163,31 @@ describe('link picker', () => {
     expect(mayPresent(items[5])).toBe(true);
   });
 });
+
+describe('next presentation', () => {
+  it('keeps the countdown in range', async () => {
+    const { clampDelay, DEFAULT_DELAY, MIN_DELAY, MAX_DELAY } = await import('../src/lib/links');
+    expect(clampDelay(1)).toBe(MIN_DELAY);
+    expect(clampDelay(9999)).toBe(MAX_DELAY);
+    expect(clampDelay(12.4)).toBe(12);
+    expect(clampDelay(NaN)).toBe(DEFAULT_DELAY);
+  });
+  it('starts by itself only so many times in a row', async () => {
+    const { autoAllowed, autoHops, MAX_AUTO_HOPS } = await import('../src/lib/links');
+    const autos = (n: number): LinkFrame[] => Array.from({ length: n }, (_, i) => ({ id: 'p' + i, title: 'P', via: 'auto' as const }));
+    expect(autoHops(undefined)).toBe(0);
+    expect(autoHops([{ id: 'a', title: 'A', via: 'link' }, ...autos(3)])).toBe(3);
+    expect(autoHops([...autos(3), { id: 'a', title: 'A', via: 'chain' }])).toBe(0);
+    const next = { presentation: 'b', start: 'auto' as const };
+    expect(autoAllowed(next, autos(MAX_AUTO_HOPS - 1))).toBe(true);
+    expect(autoAllowed(next, autos(MAX_AUTO_HOPS))).toBe(false);
+    expect(autoAllowed({ presentation: 'b' }, [])).toBe(false);
+    expect(autoAllowed(undefined, [])).toBe(false);
+  });
+  it('asks the server whether a chain loops', async () => {
+    const { checkChain } = await import('../src/lib/links');
+    const api = { post: vi.fn(async () => ({ loop: true, path: ['B', 'A'] })) } as unknown as Api;
+    expect(await checkChain(api, 'a', 'b')).toEqual({ loop: true, path: ['B', 'A'] });
+    expect(api.post).toHaveBeenCalledWith('/api/v1/links/chain', { from: 'a', to: 'b' });
+  });
+});

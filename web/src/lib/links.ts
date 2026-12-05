@@ -261,3 +261,48 @@ export interface Picked {
   title: string;
   slide_title: string;
 }
+
+/**
+ * The presentation that follows this one (settings.next): when the
+ * presenter passes the last slide or ends the session, the console offers
+ * it, or starts it after `delay` seconds.
+ */
+export interface ChainNext {
+  presentation: string;
+  /** What it was called when chosen (shown when it is gone). */
+  title?: string;
+  /** '' (or absent): a button; 'auto': starts after `delay` seconds. */
+  start?: '' | 'auto';
+  delay?: number;
+  /** The chain comes back to this presentation and the editor confirmed it. */
+  allow_loop?: boolean;
+}
+
+export const MIN_DELAY = 3;
+export const MAX_DELAY = 600;
+export const DEFAULT_DELAY = 10;
+/** Presentations that may start by themselves in a row before the presenter is asked (the server refuses more). */
+export const MAX_AUTO_HOPS = 10;
+
+/** A countdown in seconds within the allowed range. */
+export function clampDelay(n: number): number {
+  if (!Number.isFinite(n)) return DEFAULT_DELAY;
+  return Math.min(MAX_DELAY, Math.max(MIN_DELAY, Math.round(n)));
+}
+
+/** How many presentations in a row were started automatically, at the end of a way back. */
+export function autoHops(stack: LinkFrame[] | undefined): number {
+  let n = 0;
+  for (let i = (stack?.length ?? 0) - 1; i >= 0 && stack![i].via === 'auto'; i--) n++;
+  return n;
+}
+
+/** Whether the next presentation may start by itself now. */
+export function autoAllowed(next: ChainNext | undefined, stack: LinkFrame[] | undefined): boolean {
+  return next?.start === 'auto' && autoHops(stack) < MAX_AUTO_HOPS;
+}
+
+/** POST /api/v1/links/chain: whether choosing `to` after `from` leads back to `from`, with the titles on the way. */
+export function checkChain(api: Api, from: string, to: string): Promise<{ loop: boolean; path: string[] }> {
+  return api.post('/api/v1/links/chain', { from, to });
+}

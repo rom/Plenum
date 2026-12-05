@@ -878,6 +878,7 @@ curl -b cj -H "X-CSRF-Token: $CSRF" --data-binary @deck.pptx \
 | `POST /api/v1/presentations/{id}/live/followup` | write **and** present | [Ask a follow-up](#ask-a-follow-up): insert a question after a slide and optionally show it. |
 | `POST /api/v1/presentations/{id}/live/enter` | present | [Links between presentations](#links-between-presentations): start this presentation at a linked slide, with the way back. |
 | `POST /api/v1/presentations/{id}/live/leave` | present (also on the target) | Hand this presentation's audience over to another presentation and stop it. |
+| `POST /api/v1/links/chain` | `presentation.read.own` | Whether choosing `to` as the [next presentation](#next-presentation-chains) of `from` makes a loop: `{from, to}` → `{loop, path: [titles]}`. |
 | `POST /api/v1/links/resolve` | `presentation.read.own` | Check link targets for the caller: `{refs: [{presentation, slide?}]}` (≤ 200) → `{links: [LinkInfo]}`. |
 | `GET /api/v1/presentations/{id}/join` | present | How people join: `{code, code_url, qr_only, qr_rotate, qr_url?, custom_codes, code_length}` (`qr_url` only for QR-only presentations; `Cache-Control: no-store`) |
 | `PUT /api/v1/presentations/{id}/join/code` | present | [Change the session code](#session-codes): `{"code": "BIOLOGY7"}` or `{"random": true}`. Returns the join info. |
@@ -908,6 +909,14 @@ Both endpoints need the present permission on the presentation in the path; `lea
 ```
 
 `status` is `ok` (the caller may present it), `read_only` (the caller may open it but not present it), `archived`, `slide_missing` (the slide was removed) or `unavailable` (deleted, or not visible to the caller: the two are not told apart, and no title is sent). `slide_index` is −1 for the start of the presentation or a missing slide.
+
+### Next presentation (chains)
+
+`settings.next` names the presentation that follows this one. The console offers it when the presenter passes the last slide or ends the session, and follows it like a link (`enter` with `via: "chain"`, or `"auto"` when it started by itself after `delay` seconds; then `leave`). The countdown runs in the console, so nothing starts while no console is open.
+
+* **Loops.** Saving (`PUT` and `PATCH`) walks the chain through the presentations the saving user can read (at most 50 steps). A chain that comes back to the presentation is refused (`400 invalid`, field `settings.next`) unless `allow_loop` is true; a presentation can never be its own next one. The walk runs only when `next` or `allow_loop` changes, so a change elsewhere in the chain never blocks saving. `POST /api/v1/links/chain` lets the editor ask before saving: `path` holds the titles from `to` to `from` (it stops at a presentation the caller cannot read, which tells nothing about what follows).
+* **Automatic starts.** At most 10 presentations in a row start by themselves: `enter` with `via: "auto"` when the way back already ends with more than 10 automatic steps is `409 chain_limit`, and the console then offers the button instead. A presenter's own start (`via: "chain"`) always works and starts the count again.
+* The next presentation is exported and imported with the settings; when the importing user cannot open it, the import keeps it and reports a warning with `field: "settings.next"`. Embed screen frames leave `settings.next` out.
 
 ### Session codes
 
@@ -1776,6 +1785,7 @@ Also `revision` (bumped by every save) and `collab` (per-part change stamps); se
 | `position` | `top` (default) or `bottom` on phones |
 | `on_screen` | also show the meter on the big screen (bottom centre, presenter pace) |
 | `hide_countdown` | hide the meter while a quiz countdown runs |
+| `next` | `ChainNext` | The [next presentation](#next-presentation-chains): `{presentation, title?, start?: ""\|"auto", delay?: 3–600 (auto only, default 10), allow_loop?}` |
 | `sound` | `SoundSettings` | `{background?, events?, effects?}`: a background `Sound` that continues across slides, event sounds and their chosen effects; see [Sound](#sound) |
 
 
