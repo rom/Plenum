@@ -1,0 +1,71 @@
+package model
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestSpecial_NormalizeAndValidate(t *testing.T) {
+	start := Slide{Type: Start, Agenda: []string{" Intro ", "", "Lunch"}, Timer: 300, TimerStart: TimerStartAuto, Options: []Option{{Label: "x"}},
+		BreakMinutes: 5, FeedbackURL: "https://x.org"}
+	if err := NormalizeSlide(&start, 0); err != nil {
+		t.Fatal(err)
+	}
+	if len(start.Agenda) != 2 || start.Agenda[0] != "Intro" || start.Timer != 300 || start.Options != nil || start.BreakMinutes != 0 || start.FeedbackURL != "" {
+		t.Fatalf("start %+v", start)
+	}
+	pause := Slide{Type: Pause, Timer: 60, Agenda: []string{"x"}, BreakSound: " library:gong "}
+	if err := NormalizeSlide(&pause, 1); err != nil {
+		t.Fatal(err)
+	}
+	if pause.BreakMinutes != DefaultBreakMinutes || pause.Timer != 0 || pause.Agenda != nil || pause.BreakSound != "library:gong" || pause.Title != "" {
+		t.Fatalf("pause %+v", pause)
+	}
+	end := Slide{Type: End, FeedbackURL: " https://example.org/f?a=1 ", Contact: strings.Repeat("c", MaxContactRunes+10), ShowSummary: true, Timer: 30}
+	if err := NormalizeSlide(&end, 2); err != nil {
+		t.Fatal(err)
+	}
+	if end.FeedbackURL != "https://example.org/f?a=1" || len([]rune(end.Contact)) != MaxContactRunes || !end.ShowSummary || end.Timer != 0 {
+		t.Fatalf("end %+v", end)
+	}
+	// Fields of special slides are dropped on other types.
+	mc := Slide{Type: Content, Title: "c", Agenda: []string{"a"}, BreakMinutes: 3, BreakSound: "library:gong", FeedbackURL: "https://x.org", Contact: "c", ShowSummary: true}
+	if err := NormalizeSlide(&mc, 3); err != nil {
+		t.Fatal(err)
+	}
+	if mc.Agenda != nil || mc.BreakMinutes != 0 || mc.BreakSound != "" || mc.FeedbackURL != "" || mc.Contact != "" || mc.ShowSummary {
+		t.Fatalf("content %+v", mc)
+	}
+	many := make([]string, MaxAgendaItems+1)
+	for i := range many {
+		many[i] = "item"
+	}
+	for name, s := range map[string]Slide{
+		"agenda":        {Type: Start, Agenda: many},
+		"long break":    {Type: Pause, BreakMinutes: MaxBreakMinutes + 1},
+		"negative":      {Type: Pause, BreakMinutes: -1},
+		"sound":         {Type: Pause, BreakSound: "https://evil.example/x.mp3"},
+		"script link":   {Type: End, FeedbackURL: "javascript:alert(1)"},
+		"relative link": {Type: End, FeedbackURL: "/feedback"},
+		"credentials":   {Type: End, FeedbackURL: "https://user:pw@example.org/"},
+		"long link":     {Type: End, FeedbackURL: "https://example.org/" + strings.Repeat("a", MaxFeedbackURL)},
+		"quote":         {Type: End, FeedbackURL: "https://example.org/\"x"},
+	} {
+		if err := NormalizeSlide(&s, 0); err == nil {
+			t.Errorf("%s accepted", name)
+		}
+	}
+	if !Start.IsSpecial() || !Pause.IsSpecial() || !End.IsSpecial() || Content.IsSpecial() || Start.Interactive() {
+		t.Fatal("kinds")
+	}
+	if u, err := FeedbackLink(""); u != "" || err != nil {
+		t.Fatal("empty link")
+	}
+}
+
+func TestSpecial_Facets(t *testing.T) {
+	p := &Presentation{Slides: []Slide{{Type: Start}, {Type: Pause, BreakMinutes: 15}, {Type: End}}}
+	if f := Facets(p, 0); f.Minutes != 17 {
+		t.Fatalf("minutes %d", f.Minutes)
+	}
+}

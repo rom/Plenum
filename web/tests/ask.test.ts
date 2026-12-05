@@ -80,6 +80,14 @@ describe('askText', () => {
     await expect(p).resolves.toBeNull();
   });
 
+  it('passes the initial text to the dialog', async () => {
+    const { slot, asker } = setup();
+    const p = asker.askText('How long?', { label: 'Minutes', value: '15' });
+    expect(slot.current?.text).toEqual({ label: 'Minutes', value: '15' });
+    slot.current!.resolve('20');
+    await expect(p).resolves.toBe('20');
+  });
+
   it('is cancelled with null when replaced by a yes/no question', async () => {
     const { asker } = setup();
     const p = asker.askText('Why?', { label: 'Reason' });

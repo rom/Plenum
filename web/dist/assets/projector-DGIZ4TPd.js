@@ -1,0 +1,1 @@
+import{$ as e,Q as t,X as n,tt as r}from"./index-BGv5kLNp.js";var i=n[0],a=n[n.length-1],o=100;function s(t){return e(n,t)}function c(e,t){return r(n,e,t)}function l(e){let n=s(e);return`--ps: ${n/100}; --pc: ${t(n)}`}function u(e){return e.projector_mode?{...e,primary_color:``,accent_color:``,background:``}:e}export{l as a,s as i,a as n,u as o,i as r,c as s,o as t};

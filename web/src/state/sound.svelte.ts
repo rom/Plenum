@@ -50,6 +50,8 @@ export interface SoundDirector {
   setOn(on: boolean): void;
   setVolume(v: number): void;
   setMuted(m: boolean): void;
+  /** Plays one sound now (the end of a break), if sound is on. */
+  cue(src: string): void;
   /** Starts audio after a click or tap when the browser blocked it. */
   unlock(): Promise<boolean>;
   /** Checks whether audio may start without a gesture (big screen). */
@@ -173,6 +175,9 @@ export function soundDirector(device: Device, opts: { persist?: boolean; off?: b
     setMuted(m) {
       s.muted = m;
       engine.setMuted(m);
+    },
+    cue(src) {
+      if (src) engine.play({ src });
     },
     unlock() {
       return engine.unlock();

@@ -1,11 +1,13 @@
 <script lang="ts">
-  import { ask } from '../state/ask.svelte';
+  import { ask, askText } from '../state/ask.svelte';
   import { onDestroy, untrack } from 'svelte';
   import { api } from '../lib/api';
   import { formatCode, joinURL } from '../lib/code';
   import { shortcutFor, shortcutHelp } from '../lib/keys';
   import { clampScale, stepScale, SCALE_DEFAULT, SCALE_MAX, SCALE_MIN } from '../lib/projector';
   import { isInteractive, typeIcon } from '../lib/slides';
+  import { BREAK_STEP, DEFAULT_BREAK_MINUTES, deckSlide, parseMinutes, specialKinds } from '../lib/special';
+  import type { SpecialKind } from '../lib/types';
   import { visibleStep } from '../lib/timer';
   import type { PresPermissions, Presentation, Slide } from '../lib/types';
   import { aiStatus } from '../lib/ai';
@@ -162,6 +164,15 @@
       case 'toggle_join_qr':
         act(st.join_qr ? 'hide_join_qr' : 'show_join_qr');
         break;
+      case 'special_start':
+        toggleSpecial('start');
+        break;
+      case 'special_pause':
+        toggleSpecial('pause');
+        break;
+      case 'special_end':
+        toggleSpecial('end');
+        break;
       case 'toggle_projector':
         live.projector({ enabled: !f?.settings.projector_mode });
         break;
@@ -183,6 +194,33 @@
       default:
         if (a.startsWith('goto:')) act('goto', { index: parseInt(a.slice(5), 10) });
     }
+  }
+
+  // Start, pause and end screens at any time (W, B, E): shown over the
+  // deck on the big screen and phones until hidden again; a break asks
+  // for its length first (the deck's pause slide gives the default).
+  const specialKey: Record<SpecialKind, string> = { start: 'W', pause: 'B', end: 'E' };
+  const inter = $derived(st?.interstitial);
+  const breakOn = $derived(inter?.kind === 'pause' || (!inter && slide?.type === 'pause' && !!st?.break_until));
+  async function toggleSpecial(kind: SpecialKind) {
+    if (!st) return;
+    if (inter?.kind === kind) {
+      act('special_hide');
+      return;
+    }
+    if (kind !== 'pause') {
+      act('special_show', { status: kind });
+      return;
+    }
+    const def = deckSlide(pres?.slides, 'pause')?.break_minutes || DEFAULT_BREAK_MINUTES;
+    const raw = await askText(t('special.askMinutes'), { title: t('special.show.pause'), label: t('special.minutesLabel'), value: String(def), confirm: t('special.startBreak') });
+    if (raw === null) return;
+    const mins = parseMinutes(raw);
+    if (mins === null) {
+      toast(t('special.badMinutes'), 'error');
+      return;
+    }
+    act('special_show', { status: 'pause', index: mins });
   }
 
   // Big screen: projector mode and zoom, switched live (persisted).
@@ -349,6 +387,7 @@
             title={f.title}
             join={f.join}
             showQR={!!st.join_qr}
+            special={f.special}
             preview
             onword={slide?.type === 'word_cloud' ? (w) => act('hide_word', { word: w }) : undefined}
           />
@@ -417,6 +456,19 @@
           <span class="spacer"></span>
           <span class="resp">{t('present.responses', { count: respondents })}</span>
           <button class="btn big primary" disabled={!canNext} onclick={() => act('next')}>{t('present.next')}<Icon name="chevron-right" /></button>
+        </div>
+        <div class="screens" role="group" aria-labelledby="special-ctl">
+          <span id="special-ctl" class="slabel">{t('special.controls')}</span>
+          {#each specialKinds as k (k)}
+            <button class="btn sm" class:on={inter?.kind === k} aria-pressed={inter?.kind === k} aria-keyshortcuts={specialKey[k]} onclick={() => toggleSpecial(k)}>
+              <Icon name={typeIcon[k]} size={16} />{t('special.show.' + k)}
+            </button>
+          {/each}
+          {#if breakOn}
+            <button class="btn sm ghost" onclick={() => act('break_add', { index: -BREAK_STEP })}><Icon name="minus" size={16} />{t('special.less', { count: BREAK_STEP })}</button>
+            <button class="btn sm ghost" onclick={() => act('break_add', { index: BREAK_STEP })}><Icon name="plus" size={16} />{t('special.more', { count: BREAK_STEP })}</button>
+          {/if}
+          {#if inter}<span class="pill" role="status">{t('special.showing.' + inter.kind)}</span>{/if}
         </div>
         {#if f.reactions}
           <div class="reacts" aria-label={t('present.reactions')}>
@@ -611,6 +663,8 @@
   .sec-head h2, .side h2 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0; }
   .stage-box { aspect-ratio: 16 / 9; border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow-lg); border: 1px solid var(--border); }
   .controls { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+  .screens { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; margin-top: 0.5rem; }
+  .slabel { font-weight: 650; font-size: 0.9rem; margin-inline-end: 0.2rem; }
   .resp { font-weight: 800; font-variant-numeric: tabular-nums; padding: 0 0.5rem; }
   .reacts { display: flex; gap: 0.4rem; }
   .next-box { aspect-ratio: 16 / 9; border-radius: var(--radius-sm); overflow: hidden; border: 1px solid var(--border); margin-top: 0.5rem; }

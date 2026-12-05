@@ -5,6 +5,8 @@
   import { flip } from 'svelte/animate';
   import { api, ApiError } from '../lib/api';
   import type { DataChart, Option, Presentation, Settings, Slide, SlideType } from '../lib/types';
+  import { isSpecial } from '../lib/special';
+  import SpecialEditor from '../components/SpecialEditor.svelte';
   import { convertSlide, duplicateSlide, editsOptions, localID, move, newSlide, parseNumber, slideProblems, slideTypes, typeIcon, isInteractive } from '../lib/slides';
   import { sampleResults } from '../lib/sample';
   import { brandingVars, styleString } from '../lib/color';
@@ -867,8 +869,8 @@
                   {#each slideTypes as ty (ty)}<option value={ty}>{t('type.' + ty)}</option>{/each}
                 </select>
               </label>
-              <label class="field"><span>{slide.type === 'content' ? t('editor.heading') : t('editor.question')}</span>
-                <textarea id="q-title" class="qinput" rows="2" bind:value={slide.title} oninput={changed} maxlength="300"></textarea>
+              <label class="field"><span>{slide.type === 'content' || isSpecial(slide.type) ? t('editor.heading') : t('editor.question')}</span>
+                <textarea id="q-title" class="qinput" rows="2" bind:value={slide.title} oninput={changed} maxlength="300" placeholder={isSpecial(slide.type) ? t('special.title.' + slide.type) : undefined}></textarea>
               </label>
               {#if slide.type === 'content'}
                 <label class="field"><span>{t('editor.body')}</span><textarea rows="5" bind:value={slide.body} oninput={changed} maxlength="4000"></textarea></label>
@@ -899,6 +901,7 @@
               {/if}
               {#key slide.id + ':' + restored}<ExerciseEditor {slide} {changed} lang={pres.settings.language} />{/key}
               {#key slide.id + ':' + restored}<PuzzleEditor {slide} {changed} slides={pres.slides} />{/key}
+              {#if isSpecial(slide.type)}{#key slide.id + ':' + restored}<SpecialEditor {slide} {changed} />{/key}{/if}
 
               {#if slide.type === 'image_choice'}
                 {#key slide.id + ':' + restored}<ImageOptionsEditor {slide} {changed} />{/key}

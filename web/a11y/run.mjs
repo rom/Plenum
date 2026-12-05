@@ -1655,6 +1655,56 @@ async function main() {
       await api(op, srv.url, 'POST', `/api/v1/presentations/${cdSurvey.id}/live`, { action: 'stop' });
       await cdCtx.close();
 
+      // Start, pause and end screens: the editor of a start slide, the
+      // console's screen buttons with a break shown over the deck, the big
+      // screen during the break, and the phones during the break and on the
+      // end screen.
+      const sp = await api(op, srv.url, 'POST', '/api/v1/presentations/import', {
+        title: 'Workshop day',
+        slides: [
+          { type: 'start', title: 'Welcome to the workshop', body: 'We start at nine.', agenda: ['Introductions', 'Group work', 'Lunch', 'Summary'], timer: 300 },
+          { type: 'multiple_choice', title: 'Which session did you like?', options: [{ id: 'a', label: 'Morning' }, { id: 'b', label: 'Afternoon' }] },
+          { type: 'pause', body: 'Coffee and tea in the hall.', break_minutes: 15, break_sound: 'library:chime' },
+          { type: 'end', title: 'Thank you!', feedback_url: 'https://example.org/feedback', contact: 'Ann Example, ann@example.org', show_summary: true },
+        ],
+      });
+      const spPage = await op.newPage();
+      spPage.on('pageerror', (e) => console.log('   page error:', e.message));
+      await spPage.goto(srv.url + '/edit/' + sp.id);
+      await spPage.waitForSelector('main');
+      await spPage.getByRole('button', { name: 'Add agenda item' }).waitFor();
+      await check(spPage, 'editor: start slide with agenda', { settle: 600 });
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${sp.id}/live`, { action: 'start' });
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${sp.id}/live`, { action: 'goto', index: 1 });
+      await spPage.goto(srv.url + '/present/' + sp.id);
+      await spPage.waitForSelector('.screens');
+      await spPage.locator('.screens button', { hasText: 'Break' }).click();
+      await spPage.waitForSelector('dialog[open]');
+      await check(spPage, 'presenter: break length dialog');
+      await spPage.locator('dialog[open] button.primary').click();
+      await spPage.waitForSelector('.screens .pill');
+      await check(spPage, 'presenter: break shown over the deck', { settle: 600 });
+      const spScreen = await op.newPage();
+      await spScreen.goto(srv.url + '/screen/' + sp.id);
+      await spScreen.waitForSelector('.special.pause [role=timer]');
+      await spScreen.waitForSelector('.gate', { timeout: 3000 }).then(() => spScreen.click('.gate button:not(.primary)')).catch(() => {});
+      await check(spScreen, 'screen: break', { settle: 600 });
+      const spCtx = await browser.newContext({ ...ctxOpts, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+      const spPhone = await spCtx.newPage();
+      await spPhone.goto(srv.url + '/j/' + sp.code);
+      if (await spPhone.locator('dialog[open]').count()) await spPhone.keyboard.press('Escape');
+      await spPhone.waitForSelector('.special.pause');
+      await check(spPhone, 'participant: break', { settle: 600 });
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${sp.id}/live`, { action: 'goto', index: 3 });
+      await spPhone.waitForSelector('.special.end');
+      await check(spPhone, 'participant: end screen with feedback link', { settle: 600 });
+      await spScreen.waitForSelector('.special.end');
+      await check(spScreen, 'screen: end screen with summary', { settle: 600 });
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${sp.id}/live`, { action: 'stop' });
+      await spCtx.close();
+      await spScreen.close();
+      await spPage.close();
+
       // Big screen fit-to-space: tall content (a scale with three
       // statements, an open-text wall with many answers, a Q&A wall with
       // many questions, a data chart) stays between the title, the join bar

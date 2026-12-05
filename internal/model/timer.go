@@ -33,8 +33,9 @@ const (
 )
 
 // TimerAllowed reports whether a slide type can carry a countdown. Quiz
-// questions have their own time limit and keep their semantics.
-func TimerAllowed(t SlideType) bool { return t.Valid() && t != Quiz }
+// questions have their own time limit and keep their semantics; a break
+// has its own length and an end slide no countdown.
+func TimerAllowed(t SlideType) bool { return t.Valid() && t != Quiz && t != Pause && t != End }
 
 // HasTimer reports whether the slide has a usable countdown.
 func (s *Slide) HasTimer() bool { return s.Timer > 0 && TimerAllowed(s.Type) }

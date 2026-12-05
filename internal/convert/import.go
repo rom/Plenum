@@ -249,6 +249,9 @@ var csvColumns = map[string]string{
 	"jigsaw_size": "jigsaw_size", "pieces_per_side": "jigsaw_size", "rotation": "rotation", "rotate": "rotation",
 	"sudoku_size": "sudoku_size", "sudoku_givens": "sudoku_givens", "givens": "sudoku_givens",
 	"nono_picture": "nono_picture", "nono_cells": "nono_cells", "nono_check": "nono_check", "error_check": "nono_check",
+	"break_minutes": "break_minutes", "minutes": "break_minutes", "duration": "break_minutes", "break_sound": "break_sound",
+	"feedback_url": "feedback_url", "feedback": "feedback_url", "feedback_link": "feedback_url", "contact": "contact",
+	"show_summary": "show_summary", "summary": "show_summary",
 }
 
 var typeAliases = map[string]model.SlideType{
@@ -418,6 +421,8 @@ func importCSVRows(p *model.Presentation, rows []TableRow, sheet string, res *Im
 			st = t
 		} else if t, isPz := puzzleAliases[typ]; isPz {
 			st = t
+		} else if t, isSp := specialAliases[typ]; isSp {
+			st = t
 		} else if typ == "" {
 			switch {
 			case len(opts) > 0 && len(correct) > 0:
@@ -482,6 +487,14 @@ func importCSVRows(p *model.Presentation, rows []TableRow, sheet string, res *Im
 			getr := func(name string) string { return get(r, name) }
 			issue := func(col, format string, a ...any) { res.issue(&res.Errors, r, sheet, col, format, a...) }
 			if !csvPuzzle(&s, opts, getr, issue) {
+				continue
+			}
+		}
+		if st.IsSpecial() {
+			newType = true
+			getr := func(name string) string { return get(r, name) }
+			issue := func(col, format string, a ...any) { res.issue(&res.Errors, r, sheet, col, format, a...) }
+			if !csvSpecial(&s, opts, getr, issue) {
 				continue
 			}
 		}

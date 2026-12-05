@@ -49,7 +49,7 @@ export const contentGroups: Record<string, SlideType[]> = {
   estimate: ['number', 'prediction'],
   form: ['form'],
   puzzle: ['crossword', 'bingo', 'word_search', 'jigsaw', 'sudoku', 'nonogram'],
-  content: ['content'],
+  content: ['content', 'start', 'pause', 'end'],
 };
 
 export const lengthBuckets = ['short', 'medium', 'long'] as const;

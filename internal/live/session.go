@@ -51,6 +51,12 @@ type State struct {
 	EmbedKey string `json:"embed_key,omitempty"`
 	// JoinQR shows the join QR code full screen on the big screen.
 	JoinQR bool `json:"join_qr,omitempty"`
+	// Interstitial is a start, pause or end screen the presenter shows
+	// over the deck; BreakSlide and BreakUntil (Unix ms) are the break of
+	// the current pause slide (see special.go).
+	Interstitial *Interstitial `json:"interstitial,omitempty"`
+	BreakSlide   string        `json:"break_slide,omitempty"`
+	BreakUntil   int64         `json:"break_until,omitempty"`
 	// SoundMuted silences the big screen; PhonesMuted tells phones to
 	// stop playing sound (see sound.go in model).
 	SoundMuted  bool `json:"sound_muted,omitempty"`
