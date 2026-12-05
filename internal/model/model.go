@@ -278,6 +278,10 @@ type Slide struct {
 	NonoImage   string         `json:"nono_image,omitempty" yaml:"nono_image,omitempty"`
 	NonoCheck   bool           `json:"nono_check,omitempty" yaml:"nono_check,omitempty"`
 	Nonogram    *NonogramClues `json:"nonogram,omitempty" yaml:"-"`
+
+	// Links are buttons that take the live session to another
+	// presentation or one of its slides (see links.go). Presenter only.
+	Links []SlideLink `json:"links,omitempty" yaml:"links,omitempty"`
 }
 
 // Settings controls presentation behaviour and look.
@@ -651,6 +655,9 @@ func normalizeSlide(s *Slide, index int, lang string) error {
 	}
 	s.Layout = textutil.Line(s.Layout, 32)
 	if err := normalizeSource(s, f); err != nil {
+		return err
+	}
+	if err := normalizeLinks(s, f); err != nil {
 		return err
 	}
 	var err error

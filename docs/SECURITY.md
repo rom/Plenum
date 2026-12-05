@@ -459,7 +459,7 @@ Audit events are written to `audit_log` (append-only for the application) and mi
 | Content catalogue | `catalogue.create`, `catalogue.edit` (new content and version), `catalogue.update` (metadata; scope moves record the old scope), `catalogue.delete`, `catalogue.submit`, `catalogue.withdraw`, `catalogue.approve` and `catalogue.reject` (version, note, `own` when reviewing one's own item), `catalogue.retire`, `catalogue.insert`, `catalogue.draw` (session, number of questions, or failure), `catalogue.import`, `catalogue.export`, `catalogue.settings`; denials as `access.denied` |
 | Results | `results.export` (format), `results.erase` |
 | Analytics | `analytics.export` (format), `analytics.session_start` (explicit new session), `analytics.session_update` (label or cohort changed) |
-| Live | `live.start`, `live.stop`, `live.reset`, `live.reset_all`, `live.entry_status`, `live.question_status`, `live.question_delete`, `live.hide_word`, `live.show_word` |
+| Live | `live.start`, `live.stop`, `live.reset`, `live.reset_all`, `live.entry_status`, `live.question_status`, `live.question_delete`, `live.hide_word`, `live.show_word`, `live.link_enter`, `live.link_leave` |
 | Media | `media.upload`, `media.delete`, `sound.share` and `sound.unshare` (organisation sound library: title, kind, `own` when removing one's own) |
 | System | `retention.purge` |
 | Settings | `settings.update` (every changed key with its value before and after, secrets as `(set)` / `(not set)`; refused attempts with outcome `denied` and the reason; the command-line reset with actor `plenum settings reset`), `settings.export` |

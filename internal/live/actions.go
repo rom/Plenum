@@ -511,6 +511,8 @@ func (s *Session) Control(c Control) error {
 	n := len(s.pres.Slides)
 	switch c.Action {
 	case "start":
+		// Presenting this presentation again ends a hand-over.
+		s.state.Forward = nil
 		if !s.state.Active {
 			s.state.Active = true
 			s.state.StartedAt = s.m.now().UnixMilli()
@@ -545,6 +547,9 @@ func (s *Session) Control(c Control) error {
 		if err := s.timerControl(c.Action); err != nil {
 			return err
 		}
+	case "link_clear":
+		// Forget the way back (the breadcrumb) and any hand-over.
+		s.state.LinkStack, s.state.Forward = nil, nil
 	case "show_results":
 		s.state.ResultsVisible = true
 	case "hide_results":

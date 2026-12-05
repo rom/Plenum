@@ -113,6 +113,7 @@ func TestAuthz_PresentationRoutesMatrix(t *testing.T) {
 		{"GET", "/live", nil, auth.ActPresent, false},
 		{"GET", "/live/stream", nil, auth.ActPresent, false},
 		{"POST", "/live", map[string]any{"action": "start"}, auth.ActPresent, false},
+		{"POST", "/live/enter", map[string]any{"via": "link"}, auth.ActPresent, false},
 		{"GET", "/results", nil, auth.ActResults, false},
 		{"GET", "/results/export/csv", nil, auth.ActResults, false},
 		{"GET", "/results/export/xlsx", nil, auth.ActResults, false},

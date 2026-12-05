@@ -538,3 +538,64 @@ func TestClusterConcurrentFirstGet(t *testing.T) {
 		t.Fatalf("%d owners", owners)
 	}
 }
+
+// TestClusterLinkHandOver follows a link between presentations owned by
+// different nodes: the target is entered on its owner, the origin hands
+// over on its owner, and phones streaming the origin through a relay on
+// the other node get the hand-over.
+func TestClusterLinkHandOver(t *testing.T) {
+	e := newClusterEnv(t)
+	target := &model.Presentation{ID: model.NewID(), Title: "Deep dive",
+		Slides: []model.Slide{{ID: "t1", Type: model.Content, Title: "Start"}, {ID: "t2", Type: model.Content, Title: "Detail"}}}
+	model.Normalize(target)
+	ctx := context.Background()
+	if err := e.st.CreatePresentation(ctx, target, 6); err != nil {
+		t.Fatal(err)
+	}
+	a, b := e.node("a"), e.node("b")
+	origin, err := a.Get(ctx, e.id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dest, err := b.Get(ctx, target.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := origin.Control(Control{Action: "start"}); err != nil {
+		t.Fatal(err)
+	}
+	src, err := b.Source(ctx, e.id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := src.(*Relay); !ok {
+		t.Fatalf("origin on node b: %T", src)
+	}
+	phone := src.Subscribe(AudienceParticipant)
+	eventually(t, "relayed active frame", func() bool {
+		f, ok := next(t, phone)
+		return ok && f["active"] == true
+	})
+	if _, err := dest.EnterLinked("t2", []LinkFrame{{ID: e.id, Title: "Deck", Via: ViaLink}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := origin.LeaveTo(LinkTarget{ID: target.ID, Title: target.Title, Code: target.Code}); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "relayed hand-over", func() bool {
+		f, ok := next(t, phone)
+		fw, _ := f["follow"].(map[string]any)
+		return ok && fw != nil && fw["code"] == target.Code && fw["title"] == "Deep dive"
+	})
+	// The way back is in the database at once, for a node that takes the
+	// target over.
+	raw, err := e.st.LoadLiveState(ctx, target.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var st State
+	if err := json.Unmarshal(raw, &st); err != nil || len(st.LinkStack) != 1 || st.LinkStack[0].ID != e.id || !st.Active || st.SlideIndex != 1 {
+		t.Fatalf("saved target state: %s %v", raw, err)
+	}
+	src.Unsubscribe(phone)
+}

@@ -5,7 +5,7 @@
   import { store } from '../lib/storage';
   import { createScreenZoom, ZOOM_CONTEXT, type ZoomSlot } from '../lib/zoom';
   import ZoomControls from '../components/ZoomControls.svelte';
-  import { app } from '../state/app.svelte';
+  import { app, navigate } from '../state/app.svelte';
   import { audienceLang, audienceT, provideAudience, tPresenter } from '../state/audience.svelte';
   import { presenterLive } from '../state/presenter.svelte';
   import SlideStage from '../components/SlideStage.svelte';
@@ -129,6 +129,13 @@
 
   $effect(() => {
     if (f) document.title = `${f.title} – ${app.info?.product_name ?? 'Plenum'}`;
+  });
+
+  // The presenter followed a link (or went on to the next presentation):
+  // the big screen follows to the presentation the audience went to.
+  $effect(() => {
+    const fw = f?.state.forward;
+    if (!rid && f && !f.state.active && fw?.id) navigate('/screen/' + encodeURIComponent(fw.id), true);
   });
 </script>
 
