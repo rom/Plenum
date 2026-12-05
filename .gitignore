@@ -16,3 +16,5 @@ coverage.html
 *.test
 /tmp/
 loadtest-results/
+# Certificates and keys from scripts/tls-selfsigned.sh (make tls-selfsigned)
+/tls/

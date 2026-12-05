@@ -55,4 +55,7 @@ If you enable the `CAP_NET_BIND_SERVICE` alternative, the score rises slightly.
 
 Prefer a reverse proxy (examples/nginx, examples/caddy) on 443. If Plenum must
 bind 443 itself, use the commented `CAP_NET_BIND_SERVICE` lines and set
-`server.listen: ":443"` plus `server.tls`.
+`server.listen: ":443"` plus `server.tls`. `scripts/tls-letsencrypt.sh` gets a
+Let's Encrypt certificate that the `plenum` group can read and keeps it
+renewed, and `scripts/tls-selfsigned.sh` makes a self-signed one for testing
+(see [TLS certificates](../../docs/CONFIG.md#tls-certificates)).

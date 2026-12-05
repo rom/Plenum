@@ -65,6 +65,8 @@ jobs:
         run: |
           CGO_ENABLED=0 go build -o plenum ./cmd/plenum
           for f in config/*.yaml; do ./plenum config check -config "$f"; done
+      - name: TLS certificate scripts
+        run: PLENUM=./plenum scripts/tls-scripts-test.sh
       - uses: actions/upload-artifact@v4
         if: matrix.os == 'ubuntu-latest'
         with:

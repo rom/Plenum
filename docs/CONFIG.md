@@ -78,13 +78,47 @@ This works well with systemd `LoadCredential=`, Docker/Kubernetes secrets and Va
 | `max_body_bytes` | int | `65536` | 1 KiB – 16 MiB. The limit for participant answers. Other endpoints have their own fixed limits (see [API.md](API.md#limits)). The v0.7 question and quiz types add no settings; their per-slide limits (blanks, pairs, groups, accepted answers, explanation and grade comment lengths) are fixed and listed in [API.md](API.md#slide). |
 | `trusted_proxies` | []CIDR | `[]` | Each entry must parse as a CIDR. `X-Forwarded-For` is honoured only when the connection comes from one of these, and the right-most untrusted hop becomes the client IP. |
 | `frame_ancestors` | []string | `["'none'"]` | CSP `frame-ancestors` sources for every route except the embed and integration pages (those use `integrations.frame_ancestors`). Entries must be non-empty and contain no `;`, `,` or newlines. Before v0.3 the default was `'self'`; to put the whole app in a frame of your own, add `'self'` or your intranet's origin. |
-| `tls.cert_file` / `tls.key_file` | string | empty | Optional built-in TLS (minimum TLS 1.2, h2). Both or neither. Usually TLS is terminated at a reverse proxy instead. A pair that cannot be loaded stops the start. Renewals are picked up without a restart: Plenum looks at both files at most every 30 s (and at once on `SIGHUP`, e.g. `systemctl reload plenum` or a certbot `--deploy-hook`; without built-in TLS, `SIGHUP` is logged and ignored) and loads them when either changed, also when a renewal replaces them by rename or by pointing a symlink elsewhere (certbot's `live/` links). A new pair that cannot be loaded (unreadable, a key that does not match, a write still in progress) does not replace the one being served: Plenum keeps serving the previous certificate, logs an error (the same error at most every 10 minutes), tries again at the next look, and the `tls_cert` set-up check says so ([INTEGRATIONS.md](INTEGRATIONS.md#tls-certificate)). After sandboxing, the directory of each file and the directory it currently links to stay readable, so keep the pair in a directory of its own. |
+| `tls.cert_file` / `tls.key_file` | string | empty | Optional built-in TLS (minimum TLS 1.2, h2). Both or neither. Usually TLS is terminated at a reverse proxy instead. A pair that cannot be loaded stops the start. Renewals are picked up without a restart: Plenum looks at both files at most every 30 s (and at once on `SIGHUP`, e.g. `systemctl reload plenum` or a certbot `--deploy-hook`; without built-in TLS, `SIGHUP` is logged and ignored) and loads them when either changed, also when a renewal replaces them by rename or by pointing a symlink elsewhere (certbot's `live/` links). A new pair that cannot be loaded (unreadable, a key that does not match, a write still in progress) does not replace the one being served: Plenum keeps serving the previous certificate, logs an error (the same error at most every 10 minutes), tries again at the next look, and the `tls_cert` set-up check says so ([INTEGRATIONS.md](INTEGRATIONS.md#tls-certificate)). After sandboxing, the directory of each file and the directory it currently links to stay readable, so keep the pair in a directory of its own. To make a pair, see [TLS certificates](#tls-certificates). |
 | `hsts` | bool | `false` | Sends `Strict-Transport-Security: max-age=63072000; includeSubDomains`. Enable only behind HTTPS. |
 | `max_streams` | int | `20000` | ≥ 1. Maximum concurrent realtime streams (SSE and WebSocket together). Beyond it, clients get `503` with `Retry-After: 5`. |
 | `websocket.enabled` | bool | `true` | Offer the WebSocket transport (same frames as SSE) for networks whose proxies break SSE. When false, the `/ws` endpoints answer `404` and clients use SSE and polling. |
 | `websocket.prefer` | bool | `false` | Make clients try WebSocket before SSE. |
 | `websocket.max_per_ip` | int | `2000` | ≥ 1. Concurrent WebSocket connections per client address (`429` beyond). A school or company often shares one address: keep it generous. |
 | `websocket.ping_interval` | duration | `25s` | 1s–5m. Keepalive ping; peers that do not answer within the interval are dropped. |
+
+### TLS certificates
+
+Two scripts make a certificate and key for `server.tls`. Both print the configuration to use.
+
+**Self-signed, for testing and closed networks:** [`scripts/tls-selfsigned.sh`](../scripts/tls-selfsigned.sh) (Linux and macOS, needs `openssl`).
+
+```bash
+scripts/tls-selfsigned.sh plenum.lan 192.168.1.20
+```
+
+- It writes `tls/cert.pem` and `tls/key.pem` (ECDSA P-256, valid 397 days; `-o DIR`, `--days N`).
+- Each name becomes a subject alternative name: addresses as IP entries, everything else as DNS entries. Without names it covers `localhost`, `127.0.0.1`, `::1` and the host name.
+- Browsers warn about a self-signed certificate, and phones often refuse it. With `--ca` the script makes a local certificate authority once (`tls/ca.pem`, kept and reused) and signs the certificate with it. Install and trust `ca.pem` on each device, and later certificates from the same CA are trusted too.
+- `--owner root:plenum` lets the service's group read the key (needs root). It refuses to replace an existing pair without `--force`.
+- `make tls-selfsigned NAMES="plenum.lan" CA=1` runs it too.
+
+**Let's Encrypt, for a public server:** [`scripts/tls-letsencrypt.sh`](../scripts/tls-letsencrypt.sh) (Linux, root, needs `certbot`).
+
+```bash
+sudo scripts/tls-letsencrypt.sh -d plenum.example.org -m admin@example.org --staging
+```
+
+```bash
+sudo scripts/tls-letsencrypt.sh -d plenum.example.org -m admin@example.org
+```
+
+- The name must point at the server, and port 80 must be reachable from the internet: certbot answers the HTTP challenge on port 80 itself (Plenum must not use port 80), or, with `--webroot DIR`, a web server you already run there does. Let's Encrypt does not issue certificates for IP addresses, `localhost` or wildcard names; a wildcard needs a certbot DNS plugin, passed after `--`.
+- Try `--staging` (untrusted test certificates, generous rate limits) or `--dry-run` first. A later run without `--staging` replaces a staging certificate.
+- certbot keeps its files readable by root only. The script installs a deploy hook (`/etc/letsencrypt/plenum-deploy-hook-NAME.sh`) that copies the certificate and key to `/etc/plenum/tls` (`--dir`), with the key readable by the `plenum` group (`--group`), and runs `systemctl reload plenum` (`--reload-cmd`). certbot runs the hook after every renewal, and Plenum also picks up the new files by itself within 30 seconds.
+- Renewal is certbot's own systemd timer or cron job; check it with `systemctl list-timers 'certbot*'` and `certbot renew --dry-run`.
+- Binding port 443 needs `CAP_NET_BIND_SERVICE`; see [deploy/systemd](../deploy/systemd/README.md#port-below-1024).
+
+Behind a reverse proxy, the proxy holds the certificate instead (for example Caddy gets one from Let's Encrypt by itself).
 
 ## `database`
 
