@@ -6,6 +6,7 @@
 // English interface and a Finnish or Swedish audience contain no English.
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Component } from 'svelte';
+import { lineClue, NONO_PICTURES } from '../src/lib/nonogram';
 import { render } from 'svelte/server';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, normalize } from 'node:path';
@@ -166,7 +167,7 @@ describe('rendered audience views follow the audience language', () => {
   const settings = (language: string): Settings => ({ theme: 'light', font: 'inter', frame: 'none', layout: 'classic', pace: 'presenter', language, show_join_bar: true }) as unknown as Settings;
   const interactive: SlideType[] = [
     'multiple_choice', 'image_choice', 'yes_no', 'word_cloud', 'open_text', 'fill_blanks', 'scale', 'nps', 'ranking', 'points', 'number', 'slider', 'matrix',
-    'categorize', 'pin', 'form', 'quadrant_notes', 'prediction', 'before_after', 'best_worst', 'pairwise', 'crossword', 'bingo', 'word_search', 'jigsaw', 'sudoku', 'quiz',
+    'categorize', 'pin', 'form', 'quadrant_notes', 'prediction', 'before_after', 'best_worst', 'pairwise', 'crossword', 'bingo', 'word_search', 'jigsaw', 'sudoku', 'nonogram', 'quiz',
   ];
   const slideIn = (l: Lang, type: SlideType): Slide => {
     const s = newSlide(type, (k) => tIn(l, k));
@@ -174,6 +175,7 @@ describe('rendered audience views follow the audience language', () => {
     if (type === 'quiz') s.explanation = 'Selitys';
     if (type === 'crossword') s.crossword = crosswordOf(s);
     if (type === 'sudoku') s.sudoku = { size: 4, box_rows: 2, box_cols: 2, puzzle: '1234341221430000', solution: '1234341221434321', givens: 12 };
+    if (type === 'nonogram') s.nonogram = { rows: 10, cols: 10, row_clues: NONO_PICTURES.heart.map((r) => lineClue([...r].map((c) => c === '#'))), col_clues: Array.from({ length: 10 }, (_, c) => lineClue(NONO_PICTURES.heart.map((r) => r[c] === '#'))), cells: s.nono_cells, colors: Array(100).fill('#aa0000') };
     if (type === 'jigsaw') Object.assign(s, { image: '/media/aaaaaaaaaaaaaaaa', image_alt: 'Vene' });
     if (type === 'word_search') s.word_grid = { size: 6, rows: ['KAHVIX', 'XXXXXX', 'XXXXXX', 'XXXXXX', 'XXXXXX', 'XXXXXX'], words: [{ id: s.options![0].id, row: 0, col: 0, row2: 0, col2: 4 }] };
     return s;

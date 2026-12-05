@@ -80,7 +80,7 @@ type CrossEntry struct {
 
 // IsPuzzle reports whether t is one of the puzzle types.
 func (t SlideType) IsPuzzle() bool {
-	return t == Crossword || t == Bingo || t == WordSearch || t == Jigsaw || t == Sudoku
+	return t == Crossword || t == Bingo || t == WordSearch || t == Jigsaw || t == Sudoku || t == Nonogram
 }
 
 // PuzzleLetters returns the grid letters of an answer or word: upper case,
@@ -165,6 +165,8 @@ func normalizePuzzle(s *Slide, f func(string) string, lang string) error {
 		return normalizeJigsaw(s, f)
 	case Sudoku:
 		return normalizeSudoku(s, f)
+	case Nonogram:
+		return normalizeNonogram(s, f)
 	}
 	return nil
 }
@@ -275,6 +277,9 @@ func clearPuzzle(s *Slide) {
 	if s.Type != Sudoku {
 		s.SudokuSize, s.Difficulty, s.SudokuSeed, s.SudokuGivens, s.Sudoku = 0, "", 0, "", nil
 	}
+	if s.Type != Nonogram {
+		s.NonoRows, s.NonoCols, s.NonoCells, s.NonoPicture, s.NonoColors, s.NonoImage, s.NonoCheck, s.Nonogram = 0, 0, "", "", nil, "", false, nil
+	}
 	if !s.Type.IsPuzzle() || s.Type == Bingo {
 		s.SolveShare = 0
 	}
@@ -333,6 +338,8 @@ func normalizePuzzleAnswer(s *Slide, a Answer) (Answer, error) {
 		return normalizeJigsawAnswer(s, a)
 	case Sudoku:
 		return normalizeSudokuAnswer(s, a)
+	case Nonogram:
+		return normalizeNonogramAnswer(s, a)
 	}
 	return Answer{}, verr("slide", "this slide does not accept answers")
 }

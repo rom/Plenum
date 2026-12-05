@@ -708,7 +708,7 @@ func (sm *Simulator) gen(sl *model.Slide, r *rand.Rand, i int, p *simProfile, se
 		}
 	case model.Form:
 		return sm.genForm(sl, r, i)
-	case model.Crossword, model.Bingo, model.WordSearch, model.Jigsaw, model.Sudoku:
+	case model.Crossword, model.Bingo, model.WordSearch, model.Jigsaw, model.Sudoku, model.Nonogram:
 		return sm.genPuzzle(sl, r, i)
 	default:
 		return a, false
@@ -1061,6 +1061,26 @@ func (sm *Simulator) genPuzzle(sl *model.Slide, r *rand.Rand, i int) (model.Answ
 			}
 		}
 		return a, true
+	case model.Nonogram:
+		// The picture, by ability: weaker players leave cells open or
+		// fill some wrong ones; empty cells are mostly left unmarked.
+		if sl.NonoCells == "" {
+			return a, false
+		}
+		good := r.Float64() < sm.ability[i]
+		a.Cells = make([]int, len(sl.NonoCells))
+		for k := range a.Cells {
+			on := sl.NonoCells[k] == '1'
+			switch {
+			case on && (good || r.Float64() < 0.7):
+				a.Cells[k] = model.NonoFilled
+			case !on && !good && r.Float64() < 0.05:
+				a.Cells[k] = model.NonoFilled
+			case !on && r.Float64() < 0.3:
+				a.Cells[k] = model.NonoMarked
+			}
+		}
+		return a, true
 	}
 	return a, false
 }
@@ -1088,6 +1108,12 @@ func (sm *Simulator) puzzleStart(sl *model.Slide, r *rand.Rand, i int) (model.An
 			}
 		}
 		return a, time.Duration(float64(blanks) * (2 + 4*r.Float64()) * float64(time.Second)), true
+	case model.Nonogram:
+		if sl.NonoCells == "" {
+			return model.Answer{}, 0, false
+		}
+		n := len(sl.NonoCells)
+		return model.Answer{Cells: make([]int, n)}, time.Duration(float64(n) * (0.5 + r.Float64()) * float64(time.Second)), true
 	}
 	return model.Answer{}, 0, false
 }

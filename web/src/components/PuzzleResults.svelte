@@ -8,13 +8,16 @@
   import CrosswordBoard from './CrosswordBoard.svelte';
   import WordGridBoard from './WordGridBoard.svelte';
   import SudokuBoard from './SudokuBoard.svelte';
+  import NonogramBoard from './NonogramBoard.svelte';
   const ta = audienceT();
 
   // The shared board of a puzzle slide on the big screen: a crossword
   // that fills in as words are solved (by the first solver or a share of
   // the players), or a bingo board with how many marked each term (heat),
   // the called terms and the winners in order, a jigsaw whose picture
-  // appears piece by piece, or a sudoku whose cells fill in. Every
+  // appears piece by piece, a sudoku whose cells fill in, or a nonogram
+  // whose picture appears cell by cell (in colour when revealed, if it was
+  // made from an image). Every
   // picture has a list, table or text equivalent for screen readers.
   let { slide, result, size = 'md', lang = 'en' }: { slide: Slide; result: PuzzleResult; size?: 'sm' | 'md' | 'lg'; lang?: string } = $props();
 
@@ -60,6 +63,7 @@
     <span><strong>{result.completed}</strong> {slide.type === 'bingo' ? ta('bingo.bingos', { count: result.completed }) : ta('puzzle.completed', { count: result.completed })}</span>
     {#if slide.type === 'crossword' || slide.type === 'word_search'}<span><strong>{shown.size}</strong>/{result.parts.length} {ta('crossword.wordsShown')}</span>{/if}
     {#if slide.type === 'sudoku'}<span><strong>{shown.size}</strong>/{result.parts.length} {ta('sudoku.cellsShown')}</span>{/if}
+    {#if slide.type === 'nonogram'}<span><strong>{shown.size}</strong>/{result.parts.length} {ta('nonogram.cellsShown')}</span>{/if}
     {#if slide.type === 'jigsaw'}<span><strong>{shown.size}</strong>/{result.parts.length} {ta('jigsaw.piecesShown')}</span>{/if}
     {#if slide.type === 'bingo' && classic}<span><strong>{called.size}</strong> {ta('bingo.calledN', { count: called.size })}</span>{/if}
   </p>
@@ -122,6 +126,11 @@
       <SudokuBoard grid={g} given={slide.sudoku?.puzzle} fresh={new Set([...fresh].map(Number))} emptyText={ta('sudoku.empty')}
         label={ta('sudoku.boardLabel', { shown: shown.size, total: result.parts.length })} />
     </div>
+  {:else if slide.type === 'nonogram' && result.nonogram}
+    <div class="ngr-board">
+      <NonogramBoard grid={result.nonogram} colors={result.nonogram.colors} fresh={new Set([...fresh].map(Number))} filledText={ta('nonogram.filled')} emptyText={ta('nonogram.empty')}
+        label={ta('nonogram.boardLabel', { shown: shown.size, total: result.parts.length })} />
+    </div>
   {:else if slide.type === 'bingo'}
     {#if classic && lastCalled}
       <p class="last" aria-live="polite"><span>{ta('bingo.lastCalled')}</span> <strong>{label(lastCalled)}</strong></p>
@@ -177,6 +186,7 @@
   .jp.fresh { animation: pop 0.5s ease-out; }
   @keyframes pop { from { opacity: 0; transform: scale(0.6); } }
   .sdk-board { width: min(100%, 60vh); margin-inline: auto; }
+  .ngr-board { width: min(100%, 70vh); margin-inline: auto; }
   .last { margin: 0; font-size: 1.3em; }
   .last span { color: var(--muted); }
   .heat { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 0.3em; }

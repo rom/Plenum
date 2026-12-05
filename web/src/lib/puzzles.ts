@@ -133,7 +133,7 @@ export function duration(ms: number): string {
 
 /** Whether a slide is one of the puzzle types (participants keep playing: the answer form stays open). */
 export function isPuzzle(t: string | undefined): boolean {
-  return t === 'crossword' || t === 'bingo' || t === 'word_search' || t === 'jigsaw' || t === 'sudoku';
+  return t === 'crossword' || t === 'bingo' || t === 'word_search' || t === 'jigsaw' || t === 'sudoku' || t === 'nonogram';
 }
 
 /** The cells from (r, c) to (r2, c2) when they lie on a row, column or diagonal (else null). */

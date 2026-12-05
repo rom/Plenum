@@ -52,6 +52,8 @@ func everyType(t *testing.T) *model.Presentation {
 		{Type: model.Bingo, Title: "Bingo", CardSize: 3, FreeCenter: true, BingoMode: model.BingoBuzzword, BingoWin: model.BingoFull,
 			Options: []model.Option{{Label: "Synergi"}, {Label: "Agil"}, {Label: "Pivot"}, {Label: "Skala"}, {Label: "Moln"}, {Label: "Lean"}, {Label: "Disrupt"}, {Label: "Tillväxt"}}},
 		{Type: model.WordSearch, Title: "Ordjakt", GridSize: 9, Backwards: true, SolveShare: 30, Options: []model.Option{{Label: "fika"}, {Label: "smörgås"}}},
+		{Type: model.Nonogram, Title: "Bild", NonoPicture: "cat", NonoCheck: true},
+		{Type: model.Nonogram, Title: "Målad", NonoRows: 5, NonoCols: 6, NonoCells: "110011" + "110011" + "000000" + "100001" + "011110", NonoColors: strings.Split(strings.NewReplacer("1", "#ff0000,", "0", ",").Replace("110011"+"110011"+"000000"+"100001"+"011110"), ",")[:30], NonoImage: "/media/abc123def4567890"},
 		{Type: model.Sudoku, Title: "Sudoku", SudokuSize: 6, Difficulty: model.SudokuHard, SudokuSeed: 42, Points: 300},
 		{Type: model.Sudoku, Title: "Eget", SudokuSize: 4, SudokuGivens: "1234341221434000"},
 		{Type: model.Jigsaw, Title: "Pussel", Image: "/media/abc123def4567890", ImageAlt: "En båt", JigsawSize: 5, Rotation: true, Points: 600, SolveShare: 40},
@@ -195,7 +197,7 @@ func TestMarkdown_Malformed(t *testing.T) {
 
 func TestImportQuestions_Markdown(t *testing.T) {
 	res, err := ImportQuestions(FormatMarkdown, append([]byte("\xef\xbb\xbf"), MarshalMarkdown(everyType(t))...), "x", "en")
-	if err != nil || len(res.Presentation.Slides) != 33 {
+	if err != nil || len(res.Presentation.Slides) != 35 {
 		t.Fatal(err)
 	}
 	if _, err := ImportQuestions(FormatMarkdown, []byte("## Q\n<!-- type: quiz -->\n- a\n- b\n"), "", "en"); !model.IsValidation(err) {
