@@ -1,0 +1,27 @@
+package analytics
+
+import (
+	"testing"
+
+	"github.com/rom/plenum/internal/model"
+	"github.com/rom/plenum/internal/store"
+)
+
+func TestAggregate_Puzzles(t *testing.T) {
+	cw := model.Slide{ID: "cw", Type: model.Crossword, Options: []model.Option{{ID: "a", Label: "Clue A"}, {ID: "b", Label: "Clue B"}}}
+	q := aggregate(&cw, 1, []store.Response{
+		resp("p1", model.Answer{Solved: []string{"a", "b"}, DoneAt: 5}, 0),
+		resp("p2", model.Answer{Solved: []string{"a"}}, 0),
+	}, nil, 2, 1)
+	if len(q.Options) != 2 || q.Options[0].Count != 2 || q.Options[1].Value != 50 || q.Sorted[0].Count != 1 {
+		t.Fatalf("crossword %+v %+v", q.Options, q.Sorted)
+	}
+	bg := model.Slide{ID: "bg", Type: model.Bingo, Options: []model.Option{{ID: "t", Label: "Term"}}}
+	q = aggregate(&bg, 2, []store.Response{
+		resp("p1", model.Answer{Marks: []string{"t", "pool-1"}, Bingo: true}, 0),
+		resp("p2", model.Answer{Marks: []string{"pool-1"}}, 0),
+	}, nil, 2, 1)
+	if len(q.Options) != 2 || q.Options[1].Label != "pool-1" || q.Options[1].Count != 2 || q.Sorted[0].Count != 1 || q.Sorted[0].Value != 50 {
+		t.Fatalf("bingo %+v %+v", q.Options, q.Sorted)
+	}
+}

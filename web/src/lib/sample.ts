@@ -7,6 +7,8 @@ import { contains, samplePins } from './pinquiz';
 
 const sampleWords = ['inspiring', 'teamwork', 'growth', 'clarity', 'fun', 'focus', 'energy', 'trust', 'speed', 'quality', 'learning', 'balance'];
 
+const sampleFinishers = ['Swift Otter', 'Brave Lynx', 'Calm Puffin', 'Lucky Moose', 'Witty Fox'].map((name, i) => ({ name, at: 0, ms: 95_000 + i * 21_000 }));
+
 export function sampleResults(s: Slide): Results {
   const r = sampleBase(s);
   if (s.confidence && r.options?.length) {
@@ -257,6 +259,20 @@ function sampleBase(s: Slide): Results {
           }
         }),
       };
+    case 'crossword': {
+      // The grid of an unsaved slide is laid out by the server: none yet.
+      const parts = opts.map((o, i) => ({ id: o.id, label: o.label || '…', count: n(i, 24), shown: i % 3 !== 2 }));
+      const shown = new Set(parts.filter((p) => p.shown).map((p) => p.id));
+      const g = s.crossword;
+      const crossword = g ? { ...g, entries: g.entries.map((e) => (shown.has(e.id) ? e : { ...e, answer: '' })) } : undefined;
+      for (const p of parts) (p as { value?: string }).value = p.shown ? g?.entries.find((e) => e.id === p.id)?.answer : undefined;
+      return { ...base, puzzle: { players: 24, need: 1, completed: 5, parts, crossword, finishers: sampleFinishers } };
+    }
+    case 'bingo': {
+      const called = s.bingo_mode === 'buzzword' ? [] : opts.filter((_, i) => i % 3 === 0).map((o) => o.id);
+      const parts = opts.map((o, i) => ({ id: o.id, label: o.label || '…', count: n(i, 24), called: called.includes(o.id) }));
+      return { ...base, puzzle: { players: 24, need: 0, completed: 3, parts, card_size: s.card_size ?? 4, free_center: s.free_center, mode: s.bingo_mode ?? 'classic', win: s.bingo_win ?? 'line', called, finishers: sampleFinishers.slice(0, 3) } };
+    }
     case 'leaderboard':
       return { ...base, leaderboard: ['Swift Otter', 'Brave Lynx', 'Calm Puffin', 'Lucky Moose', 'Witty Fox'].map((nm, i) => ({ rank: i + 1, nickname: nm, score: 4200 - i * 650 })) };
     default:

@@ -16,6 +16,7 @@
   import QuestionResults from './QuestionResults.svelte';
   import ExerciseResults from './ExerciseResults.svelte';
   import ConfidenceResults from './ConfidenceResults.svelte';
+  import PuzzleResults from './PuzzleResults.svelte';
   import { audienceT } from '../state/audience.svelte';
   const ta = audienceT();
 
@@ -78,6 +79,8 @@
     <PinResults pins={results.pins} heat={results.heat} image={slide.image} alt={slide.title} {size} />
   {:else if slide.type === 'form' && results.fields}
     <FormResults fields={results.fields} respondents={results.respondents} moderated={results.moderated} {audience} {lang} {size} />
+  {:else if (slide.type === 'crossword' || slide.type === 'bingo') && results.puzzle}
+    <PuzzleResults {slide} result={results.puzzle} {size} {lang} />
   {/if}
   {#if results.confidence && results.confidence.rated > 0 && size !== 'sm'}
     <ConfidenceResults result={results.confidence} options={results.options} {size} {lang} />

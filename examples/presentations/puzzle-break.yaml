@@ -1,0 +1,70 @@
+# Puzzle break: a crossword that fills in on the big screen as words are
+# solved, a classic bingo the presenter calls, and a buzzword bingo whose
+# terms come from the audience's own word cloud.
+title: Puzzle break
+settings:
+  theme: sky
+  layout: classic
+  frame: rounded
+  language: en
+slides:
+  - type: crossword
+    title: Nordic capitals and more
+    fuzzy: true
+    options:
+      - label: Capital of Norway
+        match: Oslo
+      - label: Capital of Sweden
+        match: Stockholm
+      - label: Capital of Finland
+        match: Helsinki
+      - label: Capital of Denmark
+        match: Copenhagen
+      - label: Capital of Iceland
+        match: Reykjavik
+      - label: The northern lights, in Latin
+        match: Aurora borealis
+  - type: bingo
+    title: Nordic bingo
+    card_size: 3
+    bingo_mode: classic
+    bingo_win: line
+    options:
+      - label: Fjord
+      - label: Sauna
+      - label: Moose
+      - label: Herring
+      - label: Midnight sun
+      - label: Lingonberry
+      - label: Viking
+      - label: Fika
+      - label: Hygge
+      - label: Sisu
+      - label: Aurora
+      - label: Reindeer
+  - id: buzz
+    type: word_cloud
+    title: Which buzzwords do you hear most at work?
+    max_entries: 3
+  - type: bingo
+    title: Buzzword bingo
+    card_size: 4
+    bingo_mode: buzzword
+    pool_from: buzz
+    options:
+      - label: Synergy
+      - label: Circle back
+      - label: Low-hanging fruit
+      - label: Deep dive
+      - label: Bandwidth
+      - label: Move the needle
+      - label: Win-win
+      - label: Best practice
+      - label: Paradigm shift
+      - label: Touch base
+      - label: Game changer
+      - label: Leverage
+      - label: Scalable
+      - label: Agile
+      - label: Disrupt
+      - label: Pivot

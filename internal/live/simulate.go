@@ -702,6 +702,8 @@ func (sm *Simulator) gen(sl *model.Slide, r *rand.Rand, i int, p *simProfile, se
 		}
 	case model.Form:
 		return sm.genForm(sl, r, i)
+	case model.Crossword, model.Bingo:
+		return sm.genPuzzle(sl, r, i)
 	default:
 		return a, false
 	}
@@ -968,4 +970,41 @@ func (sm *Simulator) publish() {
 		v.Joined, v.Paused, v.Speed = joined, paused, speed
 		s.version++
 	}
+}
+
+// genPuzzle draws participant i's progress on a puzzle: a crossword with
+// most clues right (by ability), a bingo card with about half its squares
+// marked and a claim when that makes a line. Bingo slides that take their
+// terms from an earlier slide's answers are skipped (their cards only
+// exist in the live session).
+func (sm *Simulator) genPuzzle(sl *model.Slide, r *rand.Rand, i int) (model.Answer, bool) {
+	var a model.Answer
+	switch sl.Type {
+	case model.Crossword:
+		a.Clues = map[string]string{}
+		for _, o := range sl.Options {
+			switch {
+			case r.Float64() < sm.ability[i]:
+				a.Clues[o.ID] = o.Match
+			case r.Float64() < 0.5:
+				a.Clues[o.ID] = clip(sm.bank.words[zipf(len(sm.bank.words), r)], model.MaxCrosswordLetters)
+			}
+		}
+		return a, len(a.Clues) > 0
+	case model.Bingo:
+		if sl.PoolFrom != "" {
+			return a, false
+		}
+		card := model.BingoCard(sl, sm.ids[i])
+		marked := map[string]bool{}
+		for _, id := range card {
+			if id != "" && r.Float64() < 0.55 {
+				a.Marks = append(a.Marks, id)
+				marked[id] = true
+			}
+		}
+		a.Bingo = sl.BingoMode == model.BingoBuzzword && model.BingoWon(sl, card, marked, nil)
+		return a, true
+	}
+	return a, false
 }
