@@ -103,6 +103,11 @@ type PublicSlide struct {
 	PoolFrom   string               `json:"pool_from,omitempty"`
 	Called     []string             `json:"called,omitempty"`
 	Revealed   bool                 `json:"revealed,omitempty"`
+	// Word search: the letter grid, without where the words lie until
+	// revealed.
+	GridSize  int             `json:"grid_size,omitempty"`
+	Backwards bool            `json:"backwards,omitempty"`
+	WordGrid  *model.WordGrid `json:"word_grid,omitempty"`
 }
 
 // hideAnswers returns a copy of a slide without anything that gives the
@@ -126,6 +131,11 @@ func hideAnswers(s *model.Slide, seed string) model.Slide {
 			g.Entries[i] = e
 		}
 		c.Crossword = &g
+	}
+	if s.WordGrid != nil {
+		g := *s.WordGrid
+		g.Words = nil
+		c.WordGrid = &g
 	}
 	if s.IsQuiz(model.QuizMatch) || s.IsQuiz(model.QuizCategorize) || s.Type == model.Crossword {
 		c.Options = make([]model.Option, len(s.Options))
@@ -162,6 +172,7 @@ func publicSlide(s *model.Slide, round int, revealed bool, seed string) PublicSl
 		Steps: s.Steps, Format: s.Format, SetSize: s.SetSize, Rounds: s.Rounds, Confidence: s.Confidence,
 		Crossword: s.Crossword, SolveShare: s.SolveShare, CardSize: s.CardSize, FreeCenter: s.FreeCenter,
 		BingoMode: s.BingoMode, BingoWin: s.BingoWin, PoolFrom: s.PoolFrom,
+		GridSize: s.GridSize, Backwards: s.Backwards, WordGrid: s.WordGrid,
 	}
 	if revealed {
 		p.Correct = s.Correct

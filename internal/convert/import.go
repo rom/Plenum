@@ -245,6 +245,7 @@ var csvColumns = map[string]string{
 	"card_size": "card_size", "card": "card_size", "free_center": "free_center", "free_centre": "free_center", "free_square": "free_center",
 	"bingo_mode": "bingo_mode", "bingo_variant": "bingo_mode", "bingo_win": "bingo_win", "win": "bingo_win",
 	"solve_share": "solve_share", "share_to_solve": "solve_share",
+	"grid_size": "grid_size", "grid": "grid_size", "backwards": "backwards", "reversed": "backwards",
 }
 
 var typeAliases = map[string]model.SlideType{

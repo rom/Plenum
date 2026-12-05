@@ -11,6 +11,11 @@ export const MAX_CROSSWORD_LETTERS = 20;
 export const MAX_BINGO_TERMS = 75;
 export const MAX_BINGO_RUNES = 60;
 export const BINGO_SIZES = [3, 4, 5];
+export const MIN_WORD_GRID = 6;
+export const MAX_WORD_GRID = 16;
+export const MAX_SEARCH_WORDS = 20;
+/** Words one word search answer may mark at once. */
+export const MAX_FINDS = 5;
 
 /** Grid letters of an answer: upper case, NFC, spaces/hyphens/apostrophes left out; null if it holds anything else. */
 export function puzzleLetters(s: string): string | null {
@@ -125,5 +130,32 @@ export function duration(ms: number): string {
 
 /** Whether a slide is one of the puzzle types (participants keep playing: the answer form stays open). */
 export function isPuzzle(t: string | undefined): boolean {
-  return t === 'crossword' || t === 'bingo';
+  return t === 'crossword' || t === 'bingo' || t === 'word_search';
+}
+
+/** The cells from (r, c) to (r2, c2) when they lie on a row, column or diagonal (else null). */
+export function lineCells(r: number, c: number, r2: number, c2: number): [number, number][] | null {
+  const dr = Math.sign(r2 - r);
+  const dc = Math.sign(c2 - c);
+  const n = Math.max(Math.abs(r2 - r), Math.abs(c2 - c));
+  if (n === 0 || (r !== r2 && c !== c2 && Math.abs(r2 - r) !== Math.abs(c2 - c))) return null;
+  return Array.from({ length: n + 1 }, (_, k) => [r + k * dr, c + k * dc] as [number, number]);
+}
+
+/** The letters of a word search grid from (r, c) to (r2, c2), or '' when that is not a straight line. */
+export function lineText(rows: string[], r: number, c: number, r2: number, c2: number): string {
+  const cells = lineCells(r, c, r2, c2);
+  if (!cells) return '';
+  const grid = rows.map((x) => Array.from(x));
+  return cells.map(([y, x]) => grid[y]?.[x] ?? '').join('');
+}
+
+/** The word a straight line of letters spells (either way round), by option id, or ''. */
+export function spelledWord(s: Slide, text: string): string {
+  const back = Array.from(text).reverse().join('');
+  for (const o of s.options ?? []) {
+    const w = puzzleLetters(o.label);
+    if (w && (w === text || w === back)) return o.id;
+  }
+  return '';
 }

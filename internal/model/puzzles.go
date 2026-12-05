@@ -28,8 +28,8 @@ import (
 
 // Puzzle slide types.
 const (
-	Crossword  SlideType = "crossword"
-	Bingo      SlideType = "bingo"
+	Crossword SlideType = "crossword"
+	Bingo     SlideType = "bingo"
 )
 
 // Limits of the puzzle types.
@@ -77,7 +77,7 @@ type CrossEntry struct {
 }
 
 // IsPuzzle reports whether t is one of the puzzle types.
-func (t SlideType) IsPuzzle() bool { return t == Crossword || t == Bingo }
+func (t SlideType) IsPuzzle() bool { return t == Crossword || t == Bingo || t == WordSearch }
 
 // PuzzleLetters returns the grid letters of an answer or word: upper case,
 // NFC, with spaces, hyphens and apostrophes left out. ok is false when it
@@ -152,6 +152,8 @@ func normalizePuzzle(s *Slide, f func(string) string, lang string) error {
 		return normalizeCrossword(s, f)
 	case Bingo:
 		return normalizeBingo(s, f)
+	case WordSearch:
+		return normalizeWordSearch(s, f, lang)
 	}
 	return nil
 }
@@ -247,13 +249,16 @@ func clearPuzzle(s *Slide) {
 	if s.Type != Bingo {
 		s.CardSize, s.FreeCenter, s.BingoMode, s.BingoWin = 0, false, "", ""
 	}
-	if s.Type != Bingo {
+	if s.Type != Bingo && s.Type != WordSearch {
 		s.PoolFrom = ""
 	}
 	if s.Type != Crossword {
 		s.Crossword = nil
 	}
-	if s.Type != Crossword {
+	if s.Type != WordSearch {
+		s.GridSize, s.Backwards, s.WordGrid = 0, false, nil
+	}
+	if s.Type != Crossword && s.Type != WordSearch {
 		s.SolveShare = 0
 	}
 }
@@ -305,6 +310,8 @@ func normalizePuzzleAnswer(s *Slide, a Answer) (Answer, error) {
 			return Answer{}, err
 		}
 		return Answer{Marks: marks, Bingo: a.Bingo}, nil
+	case WordSearch:
+		return normalizeWordSearchAnswer(s, a)
 	}
 	return Answer{}, verr("slide", "this slide does not accept answers")
 }

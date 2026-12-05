@@ -26,6 +26,8 @@ func puzzleDeck() *model.Presentation {
 			{ID: "bz", Type: model.Bingo, Title: "Buzz", CardSize: 3, FreeCenter: true, BingoMode: model.BingoBuzzword, Options: terms(10)},
 			{ID: "wc", Type: model.WordCloud, Title: "Words", MaxEntries: 3},
 			{ID: "bp", Type: model.Bingo, Title: "Pool", CardSize: 3, BingoMode: model.BingoBuzzword, PoolFrom: "wc", Options: terms(2)},
+			{ID: "ws", Type: model.WordSearch, Title: "Find", GridSize: 8, SolveShare: 50, Options: []model.Option{opt("w1", "fika"), opt("w2", "smörgås"), opt("w3", "älg")}},
+			{ID: "wp", Type: model.WordSearch, Title: "Pool search", GridSize: 6, PoolFrom: "wc", Options: []model.Option{opt("w1", "hav")}},
 		}}
 	if err := model.Normalize(p); err != nil {
 		panic(err)
@@ -293,8 +295,88 @@ func TestPuzzles_Helpers(t *testing.T) {
 	if itoa(0) != "0" || itoa(120) != "120" {
 		t.Fatal("itoa")
 	}
-	opts := poolOptions([]string{"A", "b"}, []model.Option{opt("pool-1", "c"), opt("x", "a"), opt("y", "d")})
+	opts := poolOptions([]string{"A", "b"}, []model.Option{opt("pool-1", "c"), opt("x", "a"), opt("y", "d")}, model.MaxBingoTerms)
 	if len(opts) != 3 || opts[2].ID != "y" {
 		t.Fatalf("%+v", opts)
+	}
+}
+
+func TestPuzzles_WordSearch(t *testing.T) {
+	_, s, ck, _ := started(t, puzzleDeck())
+	pids := join(t, s, 3)
+	goTo(t, s, "ws")
+	sl, _ := s.pres.SlideByID("ws")
+	place := map[string]model.WordPlace{}
+	for _, w := range sl.WordGrid.Words {
+		place[w.ID] = w
+	}
+	// Phones get the letters, not where the words lie.
+	pub := s.ParticipantSnapshot()
+	if pub.Slide.WordGrid == nil || len(pub.Slide.WordGrid.Rows) != 8 || len(pub.Slide.WordGrid.Words) != 0 {
+		t.Fatalf("public grid %+v", pub.Slide.WordGrid)
+	}
+	w1, w2, w3 := place["w1"], place["w2"], place["w3"]
+	// A wrong find is dropped; a find either way round counts.
+	rc, err := s.Respond(pids[0], "ws", model.Answer{Finds: []model.GridFind{{Row: w1.Row2, Col: w1.Col2, Row2: w1.Row, Col2: w1.Col}, {Row: 0, Col: 0, Row2: 0, Col2: 1}}})
+	if err != nil || strings.Join(rc.Answer.Solved, ",") != "w1" || len(rc.Answer.Finds) != 1 || rc.Answer.Finds[0].Word != "w1" {
+		t.Fatalf("%v %+v", err, rc.Answer)
+	}
+	ck.add(4 * time.Second)
+	// The typed alternative: a word and the cell where it starts.
+	rc, _ = s.Respond(pids[0], "ws", model.Answer{Finds: []model.GridFind{{Word: "w2", Row: w2.Row, Col: w2.Col}, {Row: w3.Row, Col: w3.Col, Row2: w3.Row2, Col2: w3.Col2}}})
+	if strings.Join(rc.Answer.Solved, ",") != "w1,w2,w3" || rc.Answer.DoneAt == 0 {
+		t.Fatalf("all found %+v", rc.Answer)
+	}
+	respondOK(t, s, pids[1], "ws", model.Answer{Finds: []model.GridFind{{Row: w2.Row, Col: w2.Col, Row2: w2.Row2, Col2: w2.Col2}}})
+	pr := s.Snapshot().Results.Puzzle
+	// Half of the two players must find a word before it is shown.
+	if pr.Need != 1 || pr.Completed != 1 || len(pr.WordGrid.Words) != 3 || pr.Parts[1].Count != 2 || pr.Finishers[0].Ms != 4000 {
+		t.Fatalf("board %+v", pr)
+	}
+	if err := s.Control(Control{Action: "puzzle_reveal"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(s.ParticipantSnapshot().Slide.WordGrid.Words) != 3 {
+		t.Fatal("revealed grid")
+	}
+	if _, err := s.Respond(pids[2], "ws", model.Answer{Finds: []model.GridFind{{Row: 0, Col: 0, Row2: 0, Col2: 1}}}); !errors.Is(err, ErrLocked) {
+		t.Fatalf("after the reveal: %v", err)
+	}
+
+	// A pooled word search builds its grid from the word cloud's words.
+	goTo(t, s, "wc")
+	respondOK(t, s, pids[0], "wc", model.Answer{Words: []string{"fjord", "no way at all", "r2d2"}})
+	respondOK(t, s, pids[1], "wc", model.Answer{Words: []string{"fjord", "sauna", "lingonberry"}})
+	goTo(t, s, "wp")
+	pub = s.ParticipantSnapshot()
+	var labels []string
+	for _, o := range pub.Slide.Options {
+		labels = append(labels, o.Label)
+	}
+	if strings.Join(labels, ",") != "fjord,sauna,hav" || len(pub.Slide.WordGrid.Rows) != 6 || len(pub.Slide.WordGrid.Words) != 0 {
+		t.Fatalf("pool words %v %+v", labels, pub.Slide.WordGrid)
+	}
+	eff := s.puzzleSlideLocked("wp")
+	if len(eff.WordGrid.Words) != 3 {
+		t.Fatalf("pool grid %+v", eff.WordGrid)
+	}
+	p := eff.WordGrid.Words[0]
+	rc, err = s.Respond(pids[2], "wp", model.Answer{Finds: []model.GridFind{{Row: p.Row, Col: p.Col, Row2: p.Row2, Col2: p.Col2}}})
+	if err != nil || len(rc.Answer.Solved) != 1 {
+		t.Fatalf("pool find %v %+v", err, rc)
+	}
+}
+
+func TestPuzzles_PoolGrid(t *testing.T) {
+	// Words that do not fit are left out; no words leave a filler grid.
+	sl := &model.Slide{Type: model.WordSearch, GridSize: 6, Options: []model.Option{opt("a", "abcdef"), opt("b", "ghijkl"), opt("c", "mnopqr"),
+		opt("d", "stuvwx"), opt("e", "yzabcd"), opt("f", "efghij"), opt("g", "klmnop"), opt("h", "qrstuv"), opt("i", "toolongword")}}
+	g := poolGrid(sl, "en")
+	if len(g.Words) == 0 || len(g.Words) >= 8 {
+		t.Fatalf("pool grid kept %d", len(g.Words))
+	}
+	g = poolGrid(&model.Slide{Type: model.WordSearch, GridSize: 6}, "sv")
+	if len(g.Rows) != 6 || len(g.Words) != 0 {
+		t.Fatalf("filler grid %+v", g)
 	}
 }
