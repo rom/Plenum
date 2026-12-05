@@ -1,4 +1,7 @@
 # Quiz with timer, points and leaderboard: one question of every quiz type.
+template:
+  category: quiz
+  tags: [trivia, leaderboard, nordic]
 title: Nordic quiz
 settings:
   theme: midnight

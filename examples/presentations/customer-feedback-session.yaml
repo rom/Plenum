@@ -1,6 +1,9 @@
 # Customer feedback session: Net Promoter Score, where the product helps
 # today, a 100-point budget for the roadmap, desirability against
 # feasibility, and an optional follow-up form with an e-mail address.
+template:
+  category: survey
+  tags: [customer, nps, roadmap]
 title: Customer feedback session
 settings:
   theme: desert

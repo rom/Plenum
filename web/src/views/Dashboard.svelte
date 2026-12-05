@@ -9,9 +9,7 @@
   import { upcoming } from '../lib/schedule';
   import { formatCode } from '../lib/code';
   import { languageNames, supported } from '../lib/i18n';
-  import { decorationOf, loadThemes, themes } from '../state/themes.svelte';
-  import { filterTemplates } from '../lib/themestyle';
-  import { fontById } from '../lib/fonts';
+  import { loadThemes, themes } from '../state/themes.svelte';
   import { cleanFolderName, filterPresentations, organizeLimits, parseTags, tagCounts } from '../lib/organize';
   import { acceptFor, documentType, importFormats, isTextFile, issueWhere, titleFromFileName, type ImportFormat, type ImportIssue } from '../lib/importfmt';
   import { GOOGLE_TARGET_KEY, isGoogleSlidesLink } from '../lib/integrations';
@@ -32,7 +30,6 @@
   let shareOpen = $state(false);
   let templates = $state<Template[]>([]);
   let showTemplates = $state(false);
-  let tplQuery = $state('');
   let showImport = $state(false);
   let showConvert = $state(false);
   let showTranscript = $state(false);
@@ -199,7 +196,6 @@
   }
   const canTag = (p: PresentationSummary) => p.owner_id === app.me?.user.id || can('presentation.write.any');
   const swatch = (name: string) => themes.list.find((x) => x.name === name);
-  const shownTemplates = $derived(filterTemplates(templates, tplQuery, (type) => t('type.' + type)));
 
   async function create(body: Record<string, unknown>) {
     busy = true;
@@ -577,24 +573,7 @@
 {#if shareTarget}<ShareDialog bind:open={shareOpen} presentationId={shareTarget.id} title={shareTarget.title} />{/if}
 
 <Modal bind:open={showTemplates} title={t('dash.fromTemplate')} wide>
-  <TemplatePicker>
-  <label class="search tsearch"><Icon name="search" size={18} /><span class="sr-only">{t('dash.searchTemplates')}</span><input type="search" bind:value={tplQuery} placeholder={t('dash.searchTemplates')} /></label>
-  <ul class="templates" aria-live="polite">
-    {#each shownTemplates as tp (tp.id)}
-      {@const st = tp.presentation.settings}
-      <li>
-        <button class="tpl" onclick={() => create({ template: tp.id })} disabled={busy}>
-          <span class="tthumb stage" data-theme={st.theme} data-font={st.font} data-decoration={decorationOf(st.theme)}><span>{tp.presentation.title}</span></span>
-          <strong>{tp.presentation.title}</strong>
-          <small class="muted">{t('dash.slides', { count: tp.presentation.slides.length })} · {languageNames[st.language as 'en'] ?? ''} · <span class="cap">{st.theme}</span> · {fontById(st.font).name}</small>
-          <span class="types">{[...new Set(tp.presentation.slides.map((s) => t('type.' + s.type)))].slice(0, 3).join(' · ')}</span>
-        </button>
-      </li>
-    {:else}
-      {#if templates.length}<li class="muted">{t('dash.noTemplates')}</li>{/if}
-    {/each}
-  </ul>
-  </TemplatePicker>
+  <TemplatePicker builtins={templates} {busy} oncreate={(id) => create({ template: id })} />
 </Modal>
 
 <Modal bind:open={showImport} title={t('dash.import')} wide>
@@ -766,13 +745,6 @@
   .actions { display: flex; gap: 0.35rem; padding: 0.7rem 1rem 0.9rem; align-items: center; flex-wrap: wrap; }
   .empty { display: grid; justify-items: center; text-align: center; padding: 3rem 1rem; gap: 0.4rem; }
   .pad { padding: 3rem; }
-  .templates { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0.8rem; }
-  .tpl { width: 100%; display: grid; gap: 0.3rem; text-align: start; padding: 0.6rem; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
-  .tpl:hover { border-color: var(--primary); }
-  .tthumb { aspect-ratio: 16 / 9; border-radius: var(--radius-sm); display: grid; place-items: center; padding: 0.6rem; text-align: center; font-weight: 800; font-size: 1rem; line-height: 1.2; }
-  .tsearch { margin-bottom: 1rem; }
-  .cap { text-transform: capitalize; }
-  .types { font-size: 0.78rem; color: var(--muted); }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; }
   .draft { background: var(--surface-2); border-radius: var(--radius); padding: 1rem; max-height: 60vh; overflow: auto; }
   .draft-list { padding-left: 1.2rem; display: grid; gap: 0.5rem; }

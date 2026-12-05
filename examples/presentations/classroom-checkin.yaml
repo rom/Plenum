@@ -1,4 +1,7 @@
 # Lektionsstart för klassrummet (svenska). Visar flerspråkigt stöd.
+template:
+  category: education
+  tags: [classroom, school, check-in]
 title: Lektionsstart – incheckning
 settings:
   theme: spring

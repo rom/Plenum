@@ -1,6 +1,9 @@
 # Team health check: rate the team on nine areas from red to green, spot
 # the trend, choose what to work on with best–worst scaling and reflect on
 # the last quarter with the four Ls. Anonymous, with moderated free text.
+template:
+  category: retrospective
+  tags: [team, health-check, agile]
 title: Team health check
 settings:
   theme: forest

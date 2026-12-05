@@ -1,6 +1,9 @@
 # New starter onboarding: a warm welcome, a short introduction form, how
 # people like to learn, what is still unclear and an open Q&A. A progress
 # meter on the phones shows how far through the session everyone is.
+template:
+  category: training
+  tags: [onboarding, new-starter, welcome]
 title: New starter onboarding
 settings:
   theme: spring

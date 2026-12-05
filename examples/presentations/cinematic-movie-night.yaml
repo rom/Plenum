@@ -1,5 +1,8 @@
 # Cinematic: a film club or movie night. Pick the film, rate it afterwards
 # and discuss the best scenes.
+template:
+  category: event
+  tags: [film, club, rating]
 title: Film club movie night
 settings:
   theme: cinematic

@@ -1,4 +1,7 @@
 # One question per supported language (no, da, fi) — a multilingual demo.
+template:
+  category: other
+  tags: [multilingual, demo]
 title: Nordisk / Pohjoismainen
 settings:
   theme: winter

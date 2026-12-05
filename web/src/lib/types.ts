@@ -1229,9 +1229,29 @@ export interface IntegrationsOverview {
   integrations: IntegrationInfo[];
 }
 
+/** Facets the server derives from a template's slides (templates dialog filters). */
+export interface TemplateFacets {
+  types: string[];
+  slides: number;
+  /** Estimated running time in minutes (or the template's declared time). */
+  minutes: number;
+  scored: boolean;
+  anonymous: boolean;
+  self_paced: boolean;
+  teams: boolean;
+}
+
+export interface TemplateMeta {
+  category: string;
+  tags: string[];
+  minutes?: number;
+}
+
 export interface Template {
   id: string;
   presentation: Presentation;
+  meta?: TemplateMeta;
+  facets?: TemplateFacets;
 }
 
 export interface AuditEvent {
@@ -1315,6 +1335,8 @@ export interface GalleryTemplate {
   font: string;
   first_slide: string;
   types: SlideType[];
+  tags?: string[];
+  facets?: TemplateFacets;
 }
 
 export interface GalleryList {

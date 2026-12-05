@@ -1,6 +1,9 @@
 # Tiedemessut (suomi): tiedevisa, jossa on monta eri visatyyppiä,
 # ennustus pudotuskokeesta, pistetaulu, yleisöäänestys suosikkiprojekteista
 # ja sanapilvi. Sopii koululaisille: kirosanat estetään.
+template:
+  category: quiz
+  tags: [science, school, fair]
 title: Tiedemessut
 settings:
   theme: playful

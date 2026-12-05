@@ -1,5 +1,8 @@
 # Planning workshop: register, estimate, prioritise with 100 points, place
 # ideas on an effort/impact matrix and pin where people sit.
+template:
+  category: workshop
+  tags: [planning, prioritise, estimate]
 title: Planning workshop
 settings:
   theme: sky

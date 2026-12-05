@@ -1,6 +1,9 @@
 # Föräldramöte (svenska): hur barnen trivs, vad terminen ska fokusera på,
 # hur föräldrar vill få information, modererade frågor till lärarna och
 # fritext. Atkinson Hyperlegible för god läsbarhet.
+template:
+  category: meeting
+  tags: [school, parents]
 title: Föräldramöte
 settings:
   theme: autumn

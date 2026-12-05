@@ -1,4 +1,7 @@
 # Workshop retrospective: collect, prioritise and agree on actions.
+template:
+  category: retrospective
+  tags: [team, actions, agile]
 title: Team retrospective
 settings:
   theme: nordic

@@ -1,4 +1,7 @@
 # Moderated anonymous Q&A for a town hall or panel.
+template:
+  category: meeting
+  tags: [town-hall, qa, anonymous]
 title: Town hall Q&A
 settings:
   theme: contrast

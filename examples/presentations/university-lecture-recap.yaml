@@ -2,6 +2,9 @@
 # ideas, then a recap quiz that uses several quiz kinds (choice, true or
 # false, type the answer, number and matching) and ends with the muddiest
 # point. Topic: descriptive statistics.
+template:
+  category: education
+  tags: [university, lecture, statistics]
 title: "Lecture recap: descriptive statistics"
 settings:
   theme: mono

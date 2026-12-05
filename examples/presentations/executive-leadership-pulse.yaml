@@ -1,5 +1,8 @@
 # Executive: a short, anonymous pulse during a board or leadership briefing.
 # Results stay hidden until the chair reveals them, to avoid anchoring.
+template:
+  category: meeting
+  tags: [leadership, board, pulse]
 title: Leadership briefing pulse
 settings:
   theme: executive

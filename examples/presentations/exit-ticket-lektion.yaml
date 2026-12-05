@@ -1,6 +1,9 @@
 # Exit ticket (svenska): en snabb, anonym avstämning i slutet av lektionen
 # som eleverna svarar på i egen takt. Läraren ser vad som behöver tas upp
 # igen nästa gång.
+template:
+  category: education
+  tags: [classroom, school, exit-ticket]
 title: Exit ticket – innan du går
 settings:
   theme: candy

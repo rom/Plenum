@@ -1,6 +1,9 @@
 # Sprint review: show the burndown, react to the demo, place the next
 # backlog items on value and risk, compare them pairwise and take questions
 # from stakeholders.
+template:
+  category: meeting
+  tags: [agile, sprint, demo]
 title: Sprint review
 settings:
   theme: ocean

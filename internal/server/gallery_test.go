@@ -70,6 +70,9 @@ func TestGallery_LogicPublishListUse(t *testing.T) {
 	if tpl.Title != "Team quiz" || tpl.Slides != 5 || tpl.Language != "sv" || !tpl.Mine || tpl.FirstSlide != "Pick" || len(tpl.Types) != 5 {
 		t.Fatalf("%+v", tpl)
 	}
+	if tpl.Tags == nil || tpl.Facets.Slides != 5 || !tpl.Facets.Scored || tpl.Facets.Anonymous || tpl.Facets.Minutes < 1 {
+		t.Fatalf("facets %+v tags %v", tpl.Facets, tpl.Tags)
+	}
 	if e.auditCount("template.publish") != 1 {
 		t.Fatal("publish not audited")
 	}
