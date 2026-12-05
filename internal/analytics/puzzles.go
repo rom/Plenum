@@ -35,6 +35,16 @@ func aggregatePuzzle(q *Question, sl *model.Slide, resp []store.Response) {
 			}
 		}
 	}
+	if sl.Type == model.Nonogram {
+		// A nonogram's parts are its filled cells, "row,column" from 1.
+		for k := 0; k < len(sl.NonoCells) && sl.NonoCols > 0; k++ {
+			if sl.NonoCells[k] == '1' {
+				id := strconv.Itoa(k)
+				labels[id] = strconv.Itoa(k/sl.NonoCols+1) + "," + strconv.Itoa(k%sl.NonoCols+1)
+				order = append(order, id)
+			}
+		}
+	}
 	done := 0
 	for _, r := range resp {
 		ids := r.Answer.Solved

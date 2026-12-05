@@ -31,6 +31,8 @@ func puzzleDeck() *model.Presentation {
 			{ID: "jg", Type: model.Jigsaw, Title: "Picture", Image: "/media/aaaaaaaaaaaaaaaa", ImageAlt: "A boat", JigsawSize: 3, Points: 1000},
 			{ID: "jr", Type: model.Jigsaw, Title: "Turned", Image: "/media/aaaaaaaaaaaaaaaa", ImageAlt: "A boat", JigsawSize: 3, Rotation: true, Points: 500, Timer: 100},
 			{ID: "sd", Type: model.Sudoku, Title: "Sudoku", SudokuSize: 4, SudokuGivens: "1234341221434000", Points: 100},
+			{ID: "ng", Type: model.Nonogram, Title: "Picture", NonoRows: 5, NonoCols: 5, NonoCells: strings.Repeat("11000", 5), NonoCheck: true, Points: 1000,
+				NonoColors: []string{"#112233", "#112233", "", "", "", "#112233", "#112233", "", "", "", "#112233", "#112233", "", "", "", "#112233", "#112233", "", "", "", "#112233", "#112233", "", "", ""}},
 		}}
 	if err := model.Normalize(p); err != nil {
 		panic(err)
@@ -508,6 +510,78 @@ func TestPuzzles_Sudoku(t *testing.T) {
 		t.Fatalf("revealed board %+v", pr.Sudoku)
 	}
 	if _, err := s.Respond(pids[1], "sd", model.Answer{Cells: solved}); !errors.Is(err, ErrLocked) {
+		t.Fatalf("after the reveal: %v", err)
+	}
+}
+
+func TestPuzzles_Nonogram(t *testing.T) {
+	_, s, ck, _ := started(t, puzzleDeck())
+	pids := join(t, s, 2)
+	goTo(t, s, "ng")
+	pub := s.ParticipantSnapshot()
+	if g := pub.Slide.Nonogram; g == nil || g.Cells != "" || g.Colors != nil || len(g.RowClues) != 5 || g.RowClues[0][0] != 2 || !pub.Slide.NonoCheck {
+		t.Fatalf("public nonogram %+v", pub.Slide.Nonogram)
+	}
+	if f := s.ScreenSnapshot(); f.Slide.NonoCells != "" || f.Slide.NonoColors != nil || f.Slide.Nonogram.Cells != "" {
+		t.Fatalf("screen nonogram %+v", f.Slide)
+	}
+	empty := make([]int, 25)
+	rc, err := s.Respond(pids[0], "ng", model.Answer{Cells: empty})
+	if err != nil || rc.Answer.StartAt == 0 || rc.Answer.Solved != nil {
+		t.Fatalf("start %v %+v", err, rc.Answer)
+	}
+	// An error check lists the wrong cells and counts.
+	part := append([]int(nil), empty...)
+	part[0], part[2], part[5] = model.NonoMarked, model.NonoFilled, model.NonoFilled
+	rc, _ = s.Respond(pids[0], "ng", model.Answer{Cells: part, Check: true})
+	if len(rc.Answer.WrongRows) != 1 || rc.Answer.WrongRows[0] != 0 || len(rc.Answer.WrongCols) != 2 || rc.Answer.WrongCols[1] != 2 || rc.Answer.Checks != 1 || rc.Answer.Solved != nil {
+		t.Fatalf("check %+v", rc.Answer)
+	}
+	rc, _ = s.Respond(pids[0], "ng", model.Answer{Cells: part})
+	if rc.Answer.WrongRows != nil || rc.Answer.Checks != 1 {
+		t.Fatalf("progress after a check %+v", rc.Answer)
+	}
+	for k := 0; k < 2; k++ {
+		respondOK(t, s, pids[0], "ng", model.Answer{Cells: part, Check: true})
+	}
+	if _, err := s.Respond(pids[0], "ng", model.Answer{Cells: part, Check: true}); err == nil {
+		t.Fatal("a fourth check")
+	}
+	if pr := s.Snapshot().Results.Puzzle; len(pr.Parts) != 10 || pr.Parts[2].Count != 1 || pr.Nonogram.Cells != "0000010000000000000000000" || pr.Nonogram.Colors != nil {
+		t.Fatalf("board %+v %+v", pr.Parts, pr.Nonogram)
+	}
+	// Any grid with the clues counts, after a plausible time.
+	solved := make([]int, 25)
+	for r := 0; r < 5; r++ {
+		solved[r*5], solved[r*5+1] = 1, 1
+	}
+	rc, _ = s.Respond(pids[1], "ng", model.Answer{Cells: solved})
+	if rc.Answer.DoneAt != 0 {
+		t.Fatal("instant solve counted")
+	}
+	ck.add(2 * time.Second)
+	rc, _ = s.Respond(pids[1], "ng", model.Answer{Cells: solved})
+	if rc.Answer.DoneAt == 0 {
+		t.Fatal("solve not counted")
+	}
+	rc, _ = s.Respond(pids[0], "ng", model.Answer{Cells: solved})
+	if rc.Answer.DoneAt == 0 {
+		t.Fatal("solve with checks not counted")
+	}
+	// Three checks cost 60 % (after the 5 % for finishing second).
+	if sc := s.scoresLocked(); sc[pids[1]] != 1000 || sc[pids[0]] != 380 {
+		t.Fatalf("scores %v", sc)
+	}
+	if err := s.Control(Control{Action: "puzzle_reveal"}); err != nil {
+		t.Fatal(err)
+	}
+	if g := s.ParticipantSnapshot().Slide.Nonogram; g.Cells != strings.Repeat("11000", 5) || g.Colors[0] != "#112233" {
+		t.Fatalf("revealed %+v", g)
+	}
+	if pr := s.Snapshot().Results.Puzzle; pr.Nonogram.Cells != strings.Repeat("11000", 5) || pr.Nonogram.Colors == nil {
+		t.Fatalf("revealed board %+v", pr.Nonogram)
+	}
+	if _, err := s.Respond(pids[1], "ng", model.Answer{Cells: solved}); !errors.Is(err, ErrLocked) {
 		t.Fatalf("after the reveal: %v", err)
 	}
 }
