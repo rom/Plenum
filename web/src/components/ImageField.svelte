@@ -54,7 +54,7 @@
     <button class="btn sm ghost icon" type="button" aria-label="{t('editor.removeImage')}: {name}" onclick={() => onchange(undefined, undefined)}><Icon name="trash" size={16} /></button>
   {/if}
 </div>
-{#if artOpen}<ArtPicker bind:open={artOpen} value={image} {alt} onpick={(ref, a) => onchange(ref, a)} />{/if}
+{#if artOpen}<ArtPicker bind:open={artOpen} place="option" value={image} {alt} onpick={(ref, a) => onchange(ref, a)} />{/if}
 
 <style>
   .imgfield { display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap; }

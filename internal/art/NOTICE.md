@@ -11,6 +11,16 @@ directly in a text editor:
   (`fill="var(--art-1,#3b5bdb)"`) so they follow the presentation theme.
 - `clipart.json`: names and search keywords in English, Swedish, Norwegian
   Bokmål, Danish and Finnish.
+- `avatars/*.svg` and `avatars.json`: the 62 avatars (people, animals,
+  characters and patterns), drawn like the clipart.
+- `animations.json` and `anim/*.svg`: the 53 animations. Most move an icon
+  or illustration of the library; `anim/` holds the few drawn for
+  animation, whose top-level groups move one after another. The files are
+  still pictures in the same SVG subset: the motion is added by
+  `web/src/lib/artanim.ts` from a fixed table.
+- `emoji.json`: 456 Unicode emoji by code point with names and keywords
+  written for Plenum. Emoji are characters drawn by each viewer's own emoji
+  font; no emoji artwork is included.
 
 No third-party icon set, clipart, font outline or generated artwork was
 copied, traced or adapted. The artwork is part of Plenum and is covered by
@@ -18,8 +28,8 @@ the repository's licence (see `LICENSE` in the repository root).
 
 ## Rules for changes
 
-- Ids are stable: presentations refer to items as `icon:<id>` and
-  `clipart:<id>`. Never rename or remove an item; add a new one instead.
+- Ids are stable: presentations refer to items as `icon:<id>`,
+  `clipart:<id>`, `anim:<id>`, `avatar:<id>` and `emoji:<code points>`. Never rename or remove an item; add a new one instead.
 - Illustrations use only `svg`, `g`, `path`, `circle`, `ellipse`, `rect`,
   `line`, `polyline` and `polygon` with plain geometry, `fill`, `stroke`,
   `stroke-width` and `opacity`; every colour is `none` or

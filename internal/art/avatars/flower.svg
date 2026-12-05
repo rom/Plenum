@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="60" cy="60" r="60" fill="var(--art-mint,#c3fae8)"/>
+  <circle cx="60" cy="36" r="15" fill="var(--art-pink,#f783ac)"/>
+  <circle cx="84" cy="54" r="15" fill="var(--art-pink,#f783ac)"/>
+  <circle cx="75" cy="82" r="15" fill="var(--art-pink,#f783ac)"/>
+  <circle cx="45" cy="82" r="15" fill="var(--art-pink,#f783ac)"/>
+  <circle cx="36" cy="54" r="15" fill="var(--art-pink,#f783ac)"/>
+  <circle cx="60" cy="62" r="13" fill="var(--art-sun,#ffd43b)"/>
+</svg>

@@ -474,6 +474,26 @@ func ValidImageRef(s string) bool {
 	return ValidMediaRef(s)
 }
 
+// ValidImageRefIn is ValidImageRef for a picture used in place (art.Place…):
+// animations only as a slide's picture, emoji nowhere they would have to be
+// drawn without a browser (the logo in exports).
+func ValidImageRefIn(s, place string) bool {
+	if art.IsRef(s) {
+		return art.ValidRefIn(s, place)
+	}
+	return ValidMediaRef(s)
+}
+
+// slidePicturePlace is where a slide's picture is used: the board of a pin
+// slide, a pin quiz or a jigsaw (drawn behind pins or cut into pieces), or
+// the slide itself.
+func slidePicturePlace(s *Slide) string {
+	if s.Type == Pin || s.Type == Jigsaw || (s.Type == Quiz && s.QuizKind == QuizPin) {
+		return art.PlaceBoard
+	}
+	return art.PlaceSlide
+}
+
 const imageRefRule = "must be an uploaded image, an https URL or a picture from the library"
 
 func clampDefault(v, lo, hi, def int) int {
@@ -541,7 +561,7 @@ func NormalizeSettings(s *Settings) error {
 	if !ValidMediaRef(s.Background) {
 		return verr("settings.background", "must be an uploaded image or https URL")
 	}
-	if !ValidImageRef(s.Logo) {
+	if !ValidImageRefIn(s.Logo, art.PlaceLogo) {
 		return verr("settings.logo", imageRefRule)
 	}
 	if s.Teams != nil {
@@ -586,7 +606,7 @@ func normalizeOptions(field string, opts []Option, min, max int) ([]Option, erro
 		o.Alt = textutil.Line(o.Alt, MaxAltRunes)
 		o.Match = textutil.Line(o.Match, MaxLabelRunes)
 		o.MatchAlt = textutil.Line(o.MatchAlt, MaxAltRunes)
-		if !ValidImageRef(o.MatchImage) {
+		if !ValidImageRefIn(o.MatchImage, art.PlaceOption) {
 			return nil, verr(fmt.Sprintf("%s[%d].match_image", field, i), "invalid image reference")
 		}
 		if o.ID == "" {
@@ -598,7 +618,7 @@ func normalizeOptions(field string, opts []Option, min, max int) ([]Option, erro
 		if seen[o.ID] {
 			return nil, verr(fmt.Sprintf("%s[%d].id", field, i), "duplicate id")
 		}
-		if !ValidImageRef(o.Image) {
+		if !ValidImageRefIn(o.Image, art.PlaceOption) {
 			return nil, verr(fmt.Sprintf("%s[%d].image", field, i), "invalid image reference")
 		}
 		if o.Label == "" && o.Image == "" {
@@ -637,7 +657,7 @@ func normalizeSlide(s *Slide, index int, lang string) error {
 	s.Notes = textutil.Block(s.Notes, MaxNotesRunes)
 	s.MinLabel = textutil.Line(s.MinLabel, MaxLabelRunes)
 	s.MaxLabel = textutil.Line(s.MaxLabel, MaxLabelRunes)
-	if !ValidImageRef(s.Image) {
+	if !ValidImageRefIn(s.Image, slidePicturePlace(s)) {
 		return verr(f("image"), imageRefRule)
 	}
 	// The text alternative of the slide picture; empty marks it decorative

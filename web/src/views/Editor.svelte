@@ -5,7 +5,7 @@
   import { flip } from 'svelte/animate';
   import { api, ApiError } from '../lib/api';
   import type { DataChart, Option, Presentation, Settings, Slide, SlideType } from '../lib/types';
-  import { convertSlide, duplicateSlide, editsOptions, localID, move, newSlide, parseNumber, slideProblems, slideTypes, typeIcon, isInteractive } from '../lib/slides';
+  import { convertSlide, duplicateSlide, editsOptions, localID, move, newSlide, parseNumber, slideProblems, slideTypes, typeIcon, isInteractive, pinBoard } from '../lib/slides';
   import { sampleResults } from '../lib/sample';
   import { brandingVars, styleString } from '../lib/color';
   import { languageNames, supported } from '../lib/i18n';
@@ -739,7 +739,7 @@
     {#if perms?.actions.present !== false}<ScheduleDialog bind:open={scheduleOpen} id={pres.id} title={pres.title} />{/if}
     <ShareDialog bind:open={shareOpen} presentationId={pres.id} title={pres.title} />
     {#if useInOpen}<UseInDialog bind:open={useInOpen} id={pres.id} code={pres.code ?? ''} />{/if}
-    {#if artOpen}<ArtPicker bind:open={artOpen} value={artFor === 'logo' ? (pres.settings.logo ?? '') : (pres.slides[sel]?.image ?? '')} alt={artFor === 'logo' ? '' : (pres.slides[sel]?.image_alt ?? '')} allowDecorative withAlt={artFor !== 'logo'} onpick={pickArt} />{/if}
+    {#if artOpen}<ArtPicker bind:open={artOpen} value={artFor === 'logo' ? (pres.settings.logo ?? '') : (pres.slides[sel]?.image ?? '')} alt={artFor === 'logo' ? '' : (pres.slides[sel]?.image_alt ?? '')} allowDecorative withAlt={artFor !== 'logo'} place={artFor === 'logo' ? 'logo' : pinBoard(pres.slides[sel]) ? 'board' : 'slide'} onpick={pickArt} />{/if}
     {#if catOpen}<CataloguePanel bind:open={catOpen} presentationId={pres.id} position={sel} language={pres.settings.language} oninsert={insertFromCatalogue} />{/if}
     {#if catSaveOpen}<SaveToCatalogueDialog bind:open={catSaveOpen} {pres} {sel} mode={catSaveMode} />{/if}
     {#if catUpdates.length && !readonly}

@@ -4,6 +4,8 @@
 // properties where the image sits). The library data is loaded the first
 // time a reference is shown, and the picture is redrawn when the theme of
 // its container changes (theme or branding switched in the editor).
+// Animations play a few seconds and rest; when the viewer asks for reduced
+// motion they are drawn as their still picture.
 
 import { isArtRef, parseArtRef } from './artref';
 import type { ArtPalette } from './artlib';
@@ -47,6 +49,11 @@ export function paletteAt(el: Element): ArtPalette {
   return paletteFrom((n) => cs.getPropertyValue(n));
 }
 
+/** Whether the viewer asks for reduced motion. */
+export function reducedMotion(): boolean {
+  return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
 const THEME_ATTRS = ['data-theme', 'style', 'class'];
 
 /** Svelte action: `<img use:art={src} alt=…>`. */
@@ -70,7 +77,7 @@ export function art(node: HTMLImageElement, src: string | undefined | null) {
     }
     const lib = await loadArtLib();
     if (mine !== token) return;
-    const url = lib.artDataURL(ref, paletteAt(node));
+    const url = lib.artDataURL(ref, paletteAt(node), { still: reducedMotion() });
     if (!url) {
       node.removeAttribute('src');
     } else if (url !== lastURL) {
@@ -89,7 +96,7 @@ export function art(node: HTMLImageElement, src: string | undefined | null) {
       else node.removeAttribute('src');
       return;
     }
-    node.setAttribute('data-art', current.startsWith('icon:') ? 'icon' : 'clipart');
+    node.setAttribute('data-art', current.slice(0, current.indexOf(':')));
     if (!observer && typeof MutationObserver !== 'undefined') {
       observer = new MutationObserver(() => void draw());
       const themed = node.closest('[data-theme]');
