@@ -17,6 +17,7 @@
   import ExerciseResults from './ExerciseResults.svelte';
   import ConfidenceResults from './ConfidenceResults.svelte';
   import PuzzleResults from './PuzzleResults.svelte';
+  import { isPuzzle } from '../lib/puzzles';
   import { audienceT } from '../state/audience.svelte';
   const ta = audienceT();
 
@@ -79,7 +80,7 @@
     <PinResults pins={results.pins} heat={results.heat} image={slide.image} alt={slide.title} {size} />
   {:else if slide.type === 'form' && results.fields}
     <FormResults fields={results.fields} respondents={results.respondents} moderated={results.moderated} {audience} {lang} {size} />
-  {:else if (slide.type === 'crossword' || slide.type === 'bingo') && results.puzzle}
+  {:else if isPuzzle(slide.type) && results.puzzle}
     <PuzzleResults {slide} result={results.puzzle} {size} {lang} />
   {/if}
   {#if results.confidence && results.confidence.rated > 0 && size !== 'sm'}

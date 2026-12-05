@@ -268,6 +268,12 @@ function sampleBase(s: Slide): Results {
       for (const p of parts) (p as { value?: string }).value = p.shown ? g?.entries.find((e) => e.id === p.id)?.answer : undefined;
       return { ...base, puzzle: { players: 24, need: 1, completed: 5, parts, crossword, finishers: sampleFinishers } };
     }
+    case 'word_search': {
+      const parts = opts.map((o, i) => ({ id: o.id, label: o.label || '…', count: n(i, 24), shown: i % 3 !== 2 }));
+      const g = s.word_grid;
+      const word_grid = g ? { ...g, words: (g.words ?? []).filter((w) => parts.find((p) => p.id === w.id)?.shown) } : undefined;
+      return { ...base, puzzle: { players: 24, need: 1, completed: 4, parts, word_grid, finishers: sampleFinishers } };
+    }
     case 'bingo': {
       const called = s.bingo_mode === 'buzzword' ? [] : opts.filter((_, i) => i % 3 === 0).map((o) => o.id);
       const parts = opts.map((o, i) => ({ id: o.id, label: o.label || '…', count: n(i, 24), called: called.includes(o.id) }));

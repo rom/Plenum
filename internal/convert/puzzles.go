@@ -2,7 +2,7 @@ package convert
 
 // CSV import of the puzzle types (see docs/USAGE.md, "Importing
 // questions"): a crossword's options are "clue = answer", a bingo's are
-// its terms.
+// its terms and a word search's its words.
 
 import (
 	"strings"
@@ -16,6 +16,8 @@ var puzzleAliases = map[string]model.SlideType{
 	"crossword": model.Crossword, "crossword_puzzle": model.Crossword, "korsord": model.Crossword, "kryssord": model.Crossword,
 	"krydsord": model.Crossword, "ristikko": model.Crossword,
 	"bingo": model.Bingo, "buzzword_bingo": model.Bingo, "bullshit_bingo": model.Bingo,
+	"word_search": model.WordSearch, "wordsearch": model.WordSearch, "word_find": model.WordSearch, "ordjakt": model.WordSearch,
+	"ordsök": model.WordSearch, "ordleting": model.WordSearch, "ordjagt": model.WordSearch, "sanahaku": model.WordSearch,
 }
 
 // csvPuzzle fills the settings of a puzzle type from a CSV row. It reports
@@ -49,6 +51,17 @@ func csvPuzzle(s *model.Slide, opts []string, get func(string) string, issue fun
 			s.BingoMode = model.BingoBuzzword
 		}
 		s.BingoWin = strings.ToLower(strings.TrimSpace(get("bingo_win")))
+	case model.WordSearch:
+		if v := get("grid_size"); v != "" {
+			side, _, _ := strings.Cut(strings.NewReplacer("×", "x", "X", "x").Replace(v), "x")
+			n, ok := parseInt(side)
+			if !ok {
+				issue("grid_size", "give a number from %d to %d", model.MinWordGrid, model.MaxWordGrid)
+				return false
+			}
+			s.GridSize = n
+		}
+		s.Backwards = parseBool(get("backwards"))
 	}
 	if v := get("solve_share"); v != "" {
 		n, ok := parseInt(strings.TrimSuffix(strings.TrimSpace(v), "%"))

@@ -323,9 +323,10 @@ The puzzle types add these participant inputs, all on the existing authenticated
 | Input | Limits and checks |
 |---|---|
 | Crossword `clues` | known clue ids only, at most one value per clue, each ≤ 80 characters; checked on the server against answers the phone never receives before `puzzle_reveal`; refused (`409 locked`) after the reveal |
+| Word search `finds` | 1–5 finds per answer, cells inside the grid, a known word id for typed finds; the server keeps only finds whose straight line spells a listed word, so placements cannot be forged; the positions are not sent to phones before `puzzle_reveal`; refused (`409 locked`) after the reveal |
 | Bingo `marks`, `bingo` | at most `card_size²` unique ids, each on the participant's own card (recomputed on the server from the participant id); a claim is checked against the card, the win rule and, in classic bingo, the called terms; free squares are computed, never sent |
 
-Presenter-side, `puzzle_reveal`, `bingo_call` and `bingo_uncall` need present rights like `reveal`. Presenter limits: 2–30 crossword clues of 2–20 letters and a grid of at most 60 × 60 squares; 3 × 3 to 5 × 5 bingo cards, at most 75 terms of at most 60 characters.
+Presenter-side, `puzzle_reveal`, `bingo_call` and `bingo_uncall` need present rights like `reveal`. Presenter limits: 2–30 crossword clues of 2–20 letters and a grid of at most 60 × 60 squares; 3 × 3 to 5 × 5 bingo cards, at most 75 terms of at most 60 characters; 1–20 word search words in a 6–16 letter grid.
 
 ### Sound and uploaded audio
 
@@ -510,6 +511,7 @@ In a self-paced survey the participant frame is broadcast to everyone (and relay
 | AB114 | A participant reads the crossword answers from the slide data, results or the receipt before the reveal | The public slide and the big screen's slide leave out the answer of every clue and grid entry and `fuzzy`; the results fill in only words already shown on the big screen; the receipt carries the participant's own answers and solved clue ids, never the solution (tested) |
 | AB115 | A participant pushes offensive text onto the big screen through a bingo that takes its terms from a word cloud or open text slide | The pool takes only entries visible on the source slide (moderated, filtered and hidden words stay out), each ≤ 60 characters, at most 75; it is frozen when the bingo slide opens, so later answers cannot change the cards; a `reset` of the bingo slide takes the pool again |
 | AB116 | A presenter (or an imported file) sends a crossword or bingo that is too large or degenerate to slow the server or break the screen | At most 30 clues of 2–20 letters, a 60 × 60 grid, at most 75 bingo terms of at most 60 characters; the layout is a bounded greedy search (tested with 30 words); anything else is `400` |
+| AB117 | A participant forges word search finds: claims words by id without marking them, marks lines that are not straight or outside the grid, or reads the positions from the slide data to finish first | A find counts only when the straight line between its two cells (or, typed, a line of the word's length from the given cell) spells a word on the list in the grid letters, checked on the server; anything else is dropped or `400`; the positions (`word_grid.words`) are left out of the public slide and results until the words are shown or revealed (tested). Solving the grid with a script from the public letters cannot be prevented, as on paper; at most 5 finds per answer and the respond rate limit slow it down |
 
 ## Review cadence
 

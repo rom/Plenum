@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CrosswordGrid, Slide } from '../src/lib/types';
-import { bingoCard, bingoCells, bingoLines, bingoLineSquares, bingoWon, clueOrder, crosswordCells, duration, isPuzzle, puzzleLetters } from '../src/lib/puzzles';
+import { bingoCard, bingoCells, bingoLines, bingoLineSquares, bingoWon, clueOrder, crosswordCells, duration, isPuzzle, lineCells, lineText, puzzleLetters, spelledWord } from '../src/lib/puzzles';
 import { isInteractive, newSlide, puzzleProblems, slideProblems, slideTypes, typeIcon } from '../src/lib/slides';
 import { sampleResults } from '../src/lib/sample';
 
@@ -153,5 +153,41 @@ describe('puzzle sample results', () => {
     expect(b.called).toEqual(['ta', 'td', 'tg']);
     expect(b.finishers).toHaveLength(3);
     expect(sampleResults(bingo({ bingo_mode: 'buzzword' })).puzzle?.called).toEqual([]);
+  });
+});
+
+describe('word search', () => {
+  const rows = ['CATX', 'XOXX', 'XXWX', 'DOGX'];
+  const ws = (over: Partial<Slide> = {}): Slide =>
+    ({ id: 'w', type: 'word_search', title: 'W', grid_size: 8, options: [{ id: 'a', label: 'cat' }, { id: 'b', label: 'Cow' }, { id: 'c', label: 'dog' }], ...over }) as Slide;
+  it('finds straight lines and the words they spell', () => {
+    expect(lineCells(0, 0, 0, 2)).toEqual([[0, 0], [0, 1], [0, 2]]);
+    expect(lineCells(2, 2, 0, 0)).toEqual([[2, 2], [1, 1], [0, 0]]);
+    expect(lineCells(0, 0, 1, 2)).toBeNull();
+    expect(lineCells(1, 1, 1, 1)).toBeNull();
+    expect(lineText(rows, 0, 0, 2, 2)).toBe('COW');
+    expect(lineText(rows, 3, 2, 3, 0)).toBe('GOD');
+    expect(lineText(rows, 0, 0, 1, 2)).toBe('');
+    expect(spelledWord(ws(), 'COW')).toBe('b');
+    expect(spelledWord(ws(), 'GOD')).toBe('c');
+    expect(spelledWord(ws(), 'XYZ')).toBe('');
+    expect(isPuzzle('word_search')).toBe(true);
+  });
+  it('is in the editor and reports problems', () => {
+    expect(slideTypes).toContain('word_search');
+    expect(typeIcon.word_search).toBe('wordsearch');
+    expect(puzzleProblems(newSlide('word_search', (k: string) => (k.startsWith('editor.default.searchWord') ? 'word' + 'abcde'[+k.slice(-1) - 1] : k)))).toEqual([]);
+    expect(puzzleProblems(ws({ grid_size: 5, options: [] }))).toEqual(['editor.problem.gridSize', 'editor.problem.searchWords']);
+    expect(puzzleProblems(ws({ options: [{ id: 'a', label: 'r2d2' }] }))).toEqual(['editor.problem.searchWord']);
+    expect(puzzleProblems(ws({ grid_size: 6, options: [{ id: 'a', label: 'abcdefg' }, { id: 'b', label: 'ab' }, { id: 'c', label: 'a-b' }] }))).toEqual(['editor.problem.wordTooLong', 'editor.problem.duplicateTerms']);
+    expect(puzzleProblems(ws({ options: Array.from({ length: 21 }, (_, i) => ({ id: 'x' + i, label: 'word' + 'abcdefghijklmnopqrstu'[i] })) }))).toEqual(['editor.problem.tooManyWords']);
+    expect(puzzleProblems(ws({ pool_from: 'p', options: [], grid_size: undefined }))).toEqual([]);
+  });
+  it('has sample results', () => {
+    const s = ws({ word_grid: { size: 4, rows, words: [{ id: 'a', row: 0, col: 0, row2: 0, col2: 2 }, { id: 'c', row: 3, col: 2, row2: 3, col2: 0 }] } });
+    const r = sampleResults(s).puzzle!;
+    expect(r.parts).toHaveLength(3);
+    expect(r.word_grid?.words?.map((w) => w.id)).toEqual(['a']);
+    expect(sampleResults(ws()).puzzle?.word_grid).toBeUndefined();
   });
 });

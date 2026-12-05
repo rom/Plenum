@@ -13,7 +13,7 @@ import (
 )
 
 func init() {
-	for _, t := range []model.SlideType{model.Crossword, model.Bingo} {
+	for _, t := range []model.SlideType{model.Crossword, model.Bingo, model.WordSearch} {
 		RegisterBlocks(t, puzzleBlocks)
 	}
 }
@@ -21,14 +21,15 @@ func init() {
 // puzzleLabel holds report texts for the puzzle types in a language.
 type puzzleLabel struct {
 	Players, Completed, Clue, Answer, Solved, Term, Marked, Called, Winners, Finished, Time, Grid, Bingos string
+	Word, Found, Letters                                                                                  string
 }
 
 var puzzleLabels = map[string]puzzleLabel{
-	"en": {"Players", "Completed", "Clue", "Answer", "Solved by", "Term", "Marked by", "Called", "Bingo winners", "Finished first", "Time", "Crossword", "Bingos"},
-	"sv": {"Spelare", "Klara", "Ledtråd", "Svar", "Löst av", "Ord", "Markerat av", "Utropat", "Bingovinnare", "Först klara", "Tid", "Korsord", "Bingor"},
-	"nb": {"Spillere", "Ferdige", "Hint", "Svar", "Løst av", "Ord", "Markert av", "Ropt opp", "Bingovinnere", "Først ferdige", "Tid", "Kryssord", "Bingoer"},
-	"da": {"Spillere", "Færdige", "Ledetråd", "Svar", "Løst af", "Ord", "Markeret af", "Råbt op", "Bingovindere", "Først færdige", "Tid", "Krydsord", "Bingoer"},
-	"fi": {"Pelaajat", "Valmiit", "Vihje", "Vastaus", "Ratkaisseet", "Sana", "Merkinneet", "Huudettu", "Bingon voittajat", "Ensimmäisenä valmiit", "Aika", "Ristikko", "Bingot"},
+	"en": {"Players", "Completed", "Clue", "Answer", "Solved by", "Term", "Marked by", "Called", "Bingo winners", "Finished first", "Time", "Crossword", "Bingos", "Word", "Found by", "Letter grid"},
+	"sv": {"Spelare", "Klara", "Ledtråd", "Svar", "Löst av", "Ord", "Markerat av", "Utropat", "Bingovinnare", "Först klara", "Tid", "Korsord", "Bingor", "Ord", "Hittat av", "Bokstavsrutnät"},
+	"nb": {"Spillere", "Ferdige", "Hint", "Svar", "Løst av", "Ord", "Markert av", "Ropt opp", "Bingovinnere", "Først ferdige", "Tid", "Kryssord", "Bingoer", "Ord", "Funnet av", "Bokstavrutenett"},
+	"da": {"Spillere", "Færdige", "Ledetråd", "Svar", "Løst af", "Ord", "Markeret af", "Råbt op", "Bingovindere", "Først færdige", "Tid", "Krydsord", "Bingoer", "Ord", "Fundet af", "Bogstavgitter"},
+	"fi": {"Pelaajat", "Valmiit", "Vihje", "Vastaus", "Ratkaisseet", "Sana", "Merkinneet", "Huudettu", "Bingon voittajat", "Ensimmäisenä valmiit", "Aika", "Ristikko", "Bingot", "Sana", "Löytäneet", "Kirjainruudukko"},
 }
 
 func puzzleLabelsFor(lang string) puzzleLabel {
@@ -108,6 +109,21 @@ func puzzleBlocks(sl *model.Slide, r *live.Results, rl Labels, lang string) []Bl
 			t.Rows = append(t.Rows, []string{num[p.ID], clip(p.Label, 80), clip(ans, 40), fmt.Sprintf("%d (%s)", p.Count, pct(percentOf(p.Count, pr.Players)))})
 		}
 		out = append(out, t)
+	case model.WordSearch:
+		if g := sl.WordGrid; g != nil {
+			rows := make([][]string, len(g.Rows))
+			for i, r := range g.Rows {
+				for _, ch := range r {
+					rows[i] = append(rows[i], string(ch))
+				}
+			}
+			out = append(out, Block{Kind: KindTable, Title: l.Letters, Rows: rows})
+		}
+		t := Block{Kind: KindTable, Head: []string{l.Word, l.Found}}
+		for _, p := range pr.Parts {
+			t.Rows = append(t.Rows, []string{clip(p.Label, 40), fmt.Sprintf("%d (%s)", p.Count, pct(percentOf(p.Count, pr.Players)))})
+		}
+		out = append(out, t)
 	case model.Bingo:
 		parts := append([]live.PuzzlePart(nil), pr.Parts...)
 		sort.SliceStable(parts, func(i, j int) bool { return parts[i].Count > parts[j].Count })
@@ -170,6 +186,15 @@ func describePuzzle(sl *model.Slide, a model.Answer) (string, bool) {
 		}
 		if a.Bingo {
 			out = append(out, "BINGO")
+		}
+	case model.WordSearch:
+		lb := labels(sl.Options)
+		for _, id := range a.Solved {
+			if t, ok := lb[id]; ok {
+				out = append(out, t)
+			} else {
+				out = append(out, id) // a word from an answer pool
+			}
 		}
 	default:
 		return "", false

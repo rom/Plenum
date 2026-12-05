@@ -49,7 +49,7 @@ const (
 // (The exercise types are declared in exercises.go, the puzzle types in
 // puzzles.go.)
 var SlideTypes = []SlideType{MultipleChoice, ImageChoice, YesNo, WordCloud, OpenText, FillBlanks, Scale, NPS, Ranking, Points, Number, Slider, Matrix, Categorize, Pin, Form,
-	QuadrantNotes, Prediction, BeforeAfter, BestWorst, Pairwise, Crossword, Bingo, Quiz, Leaderboard, QA, Content}
+	QuadrantNotes, Prediction, BeforeAfter, BestWorst, Pairwise, Crossword, Bingo, WordSearch, Quiz, Leaderboard, QA, Content}
 
 // Interactive reports whether participants can answer the slide.
 func (t SlideType) Interactive() bool {
@@ -245,6 +245,12 @@ type Slide struct {
 	// Crossword is the grid the server lays out from the clues on every
 	// save (never imported or exported: it is rebuilt).
 	Crossword *CrosswordGrid `json:"crossword,omitempty" yaml:"-"`
+	// Word search (see wordsearch.go): the grid side in letters (6–16),
+	// whether words may also run backwards, and the grid the server
+	// generates on every save (never imported or exported).
+	GridSize  int       `json:"grid_size,omitempty" yaml:"grid_size,omitempty"`
+	Backwards bool      `json:"backwards,omitempty" yaml:"backwards,omitempty"`
+	WordGrid  *WordGrid `json:"word_grid,omitempty" yaml:"-"`
 }
 
 // Settings controls presentation behaviour and look.
@@ -676,7 +682,7 @@ func normalizeSlide(s *Slide, index int, lang string) error {
 		if err := normalizeExercise(s, f, lang); err != nil {
 			return err
 		}
-	case Crossword, Bingo:
+	case Crossword, Bingo, WordSearch:
 		if err := normalizePuzzle(s, f, lang); err != nil {
 			return err
 		}
@@ -842,6 +848,9 @@ type Answer struct {
 	// StartAt is when the participant first answered a puzzle (Unix ms,
 	// set by the server).
 	StartAt int64 `json:"start_at,omitempty"`
+	// Finds are word search finds; on stored answers the server keeps the
+	// found words only (Word set, both end cells), and Solved their ids.
+	Finds []GridFind `json:"finds,omitempty"`
 	// Elapsed is set by the server on quiz answers: milliseconds from the
 	// start of the question to the answer (catalogue statistics). Clients
 	// cannot send it.
@@ -953,7 +962,7 @@ func normalizeAnswer(s *Slide, a Answer) (Answer, error) {
 		return normalizeInteractiveAnswer(s, a)
 	case QuadrantNotes, Prediction, BeforeAfter, BestWorst, Pairwise:
 		return normalizeExerciseAnswer(s, a)
-	case Crossword, Bingo:
+	case Crossword, Bingo, WordSearch:
 		return normalizePuzzleAnswer(s, a)
 	default:
 		return out, verr("slide", "this slide does not accept answers")

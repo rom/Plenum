@@ -17,6 +17,7 @@ func puzzlePres(lang string) *model.Presentation {
 		{ID: "cw", Type: model.Crossword, Title: "Capitals", Options: []model.Option{o("no", "Norway", "Oslo"), o("se", "Sweden", "Stockholm")}},
 		{ID: "bg", Type: model.Bingo, Title: "Bingo", CardSize: 3, Options: []model.Option{o("a", "Synergy", ""), o("b", "Agile", ""), o("c", "Pivot", ""),
 			o("d", "Scale", ""), o("e", "Cloud", ""), o("f", "Lean", ""), o("g", "Disrupt", ""), o("h", "Growth", ""), o("i", "Impact", "")}},
+		{ID: "ws", Type: model.WordSearch, Title: "Find", GridSize: 6, Options: []model.Option{o("w1", "fika", ""), o("w2", "bulle", "")}},
 	}}
 	if err := model.Normalize(p); err != nil {
 		panic(err)
@@ -32,6 +33,9 @@ func puzzleResults() map[string]*live.Results {
 		"bg": {Respondents: 2, Puzzle: &live.PuzzleResult{Players: 2, Completed: 1, CardSize: 3, Mode: "classic",
 			Parts:     []live.PuzzlePart{{ID: "a", Label: "Synergy", Count: 1, Called: true}, {ID: "b", Label: "Agile", Count: 2}},
 			Finishers: []live.Finisher{{Name: "Bo", Ms: 3000}}}},
+		"ws": {Respondents: 2, Puzzle: &live.PuzzleResult{Players: 2, Completed: 1,
+			Parts:     []live.PuzzlePart{{ID: "w1", Label: "fika", Count: 2, Shown: true}, {ID: "w2", Label: "bulle", Count: 1}},
+			Finishers: []live.Finisher{{Name: "Cy", Ms: 61000}}}},
 	}
 }
 
@@ -40,6 +44,7 @@ func TestBuild_Puzzles(t *testing.T) {
 	res := &store.Results{Responses: []store.Response{
 		{SlideID: "cw", ParticipantID: "x", Answer: model.Answer{Clues: map[string]string{"no": "oslo", "se": "stokholm"}, Solved: []string{"no"}}},
 		{SlideID: "bg", ParticipantID: "x", Answer: model.Answer{Marks: []string{"a", "pool-1"}, Bingo: true}},
+		{SlideID: "ws", ParticipantID: "x", Answer: model.Answer{Solved: []string{"w2", "pool-2"}}},
 	}}
 	sheets := Build(p, res, map[string]int{}, puzzleResults())
 	var b strings.Builder
@@ -49,7 +54,7 @@ func TestBuild_Puzzles(t *testing.T) {
 		}
 	}
 	all := b.String()
-	for _, want := range []string{"crossword|Capitals|Completed|1||50", "Norway|2||100", "Synergy (called)|1", "Norway: oslo ✓; Sweden: stokholm ✗", "Synergy; pool-1; BINGO"} {
+	for _, want := range []string{"crossword|Capitals|Completed|1||50", "Norway|2||100", "Synergy (called)|1", "Norway: oslo ✓; Sweden: stokholm ✗", "Synergy; pool-1; BINGO", "bulle; pool-2", "word_search|Find|fika|2||100"} {
 		if !strings.Contains(all, want) {
 			t.Errorf("missing %q:\n%s", want, all)
 		}
@@ -83,7 +88,7 @@ func TestReport_Puzzles(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := md.String()
-	for _, want := range []string{"Crossword", "Solved by", "Stockholm", "Finished first", "Ada", "1:15", "Bingo winners", "Synergy ✓", "Marked by"} {
+	for _, want := range []string{"Crossword", "Solved by", "Stockholm", "Finished first", "Ada", "1:15", "Bingo winners", "Synergy ✓", "Marked by", "Letter grid", "Found by", "Cy", "1:01"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("markdown missing %q\n%s", want, s)
 		}
