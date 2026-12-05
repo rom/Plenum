@@ -465,6 +465,8 @@ Who can use it: anyone who may present the presentation (owners, editors and peo
 ## Participating
 
 1. Scan the QR code, or open the address and type the code. `123 456` and `123-456` both work, and codes with letters are not case-sensitive (tap **Code has letters** on a phone to get the full keyboard). In [QR-only](#session-code-and-qr-only-joining) presentations only the QR code or its link works.
+
+   If the phone's own camera app does not open QR codes, tap **Join with QR code** on the join page: Plenum asks for the camera (the rear one where there is one), reads the QR code on the screen and opens that session. It only opens join links of this Plenum server (a QR code that leads anywhere else is shown as text and not opened), and the camera is turned off as soon as a code is found, the dialog is closed or you switch away. The camera needs a secure connection (HTTPS, or `localhost` when testing); without one, or when camera access is blocked or there is no camera, the dialog says why. You can always type the code in the same dialog.
 2. Answer with one tap.
 3. You see **"Your answer is saved"** with a green tick, and then **"Waiting for the next question"**. You never see an empty screen.
 

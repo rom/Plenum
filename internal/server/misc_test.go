@@ -105,6 +105,12 @@ func TestSecurityHeaders(t *testing.T) {
 	if h.Get("X-Request-Id") == "" || h.Get("Permissions-Policy") == "" {
 		t.Fatal("missing headers")
 	}
+	// The join page's QR scanner may use the camera of this origin only;
+	// frames from elsewhere get no camera, and nothing gets the microphone.
+	pp := h.Get("Permissions-Policy")
+	if !strings.Contains(pp, "camera=(self)") || !strings.Contains(pp, "microphone=()") || !strings.Contains(pp, "geolocation=()") {
+		t.Errorf("Permissions-Policy=%q", pp)
+	}
 }
 
 func TestStaticAndFallbacks(t *testing.T) {
