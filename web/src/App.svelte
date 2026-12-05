@@ -125,5 +125,5 @@
     padding: 0.8rem 1.2rem; border-radius: 999px; background: var(--text); color: var(--bg); font-weight: 650; box-shadow: var(--shadow-lg);
     animation: rise 0.3s var(--ease); max-width: calc(100vw - 2rem);
   }
-  .toast.error { background: var(--danger); color: #fff; }
+  .toast.error { background: var(--danger); color: var(--surface); }
 </style>
