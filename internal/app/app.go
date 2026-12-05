@@ -43,76 +43,57 @@ import (
 	"github.com/rom/plenum/web"
 )
 
-const usage = `Plenum — live polls, quizzes, word clouds and Q&A.
-
-Usage:
-  plenum [serve] [-config FILE] [-dev] [-listen HOST:PORT | -address HOST -port N] [-public-url URL]
-                                         run the server (default)
-  plenum user add -email E -role R [-name N] [-password-file F]
-  plenum user list
-  plenum migrate                         apply database migrations and exit
-  plenum audit verify FILE [-pubkey KEY] verify a signed audit export (hash chain + Ed25519 signature)
-  plenum audit keygen -out FILE          create an Ed25519 audit signing key (FILE.pub holds the public key)
-  plenum config check  [listen flags]    validate the configuration and exit
-  plenum config print  [listen flags]    print the effective configuration (secrets redacted)
-  plenum settings list                   list the settings changed in the admin interface
-  plenum settings reset [KEY...]         drop admin-interface changes (all, or the keys named)
-                                         so the configuration file applies again
-  plenum healthcheck [-url URL] [-address HOST] [-port N]
-                                         exit 0 if the server answers /healthz
-  plenum version [-json]                 print version, source commit, build date and Go toolchain
-
-Listen flags override server.listen and server.public_url from the config
-file: -listen 0.0.0.0:8080, or -address 0.0.0.0 and/or -port 9000. When only
-the port changes and public_url points at localhost, it follows the new port.
-
-The configuration file defaults to $PLENUM_CONFIG, else ./plenum.yaml if it
-exists, else built-in development defaults.
-`
-
-// Main runs the command line and returns the process exit code.
+// Main runs the command line and returns the process exit code: 0 on
+// success and for help, 1 when the command failed, 2 for an unknown command.
 func Main(args []string, version string, stdout, stderr io.Writer) int {
+	err := runCommand(args, version, stdout, stderr)
+	var ue *usageError
+	switch {
+	case err == nil, errors.Is(err, flag.ErrHelp):
+		return 0
+	case errors.As(err, &ue):
+		fmt.Fprintln(stderr, "plenum:", err)
+		return 2
+	}
+	fmt.Fprintln(stderr, "plenum:", err)
+	return 1
+}
+
+// runCommand dispatches to the command named by args[0] ("serve" when
+// args is empty or starts with a flag).
+func runCommand(args []string, version string, stdout, stderr io.Writer) error {
 	cmd := "serve"
 	if len(args) > 0 {
 		switch a := args[0]; {
-		case a == "-h" || a == "--help" || a == "-help" || a == "--version" || a == "-version":
-			cmd, args = strings.TrimLeft(a, "-"), args[1:]
+		case isHelpArg(a) || a == "h":
+			cmd, args = "help", args[1:]
+		case a == "--version" || a == "-version":
+			cmd, args = "version", args[1:]
 		case !strings.HasPrefix(a, "-"):
 			cmd, args = a, args[1:]
 		}
 	}
-	var err error
 	switch cmd {
 	case "serve":
-		err = cmdServe(args, version, stdout, stderr)
+		return cmdServe(args, version, stdout, stderr)
 	case "user":
-		err = cmdUser(args, stdout, stderr)
+		return cmdUser(args, stdout, stderr)
 	case "migrate":
-		err = cmdMigrate(args, stdout, stderr)
+		return cmdMigrate(args, stdout, stderr)
 	case "audit":
-		err = cmdAudit(args, stdout, stderr)
+		return cmdAudit(args, stdout, stderr)
 	case "config":
-		err = cmdConfig(args, stdout, stderr)
+		return cmdConfig(args, stdout, stderr)
 	case "settings":
-		err = cmdSettings(args, stdout, stderr)
+		return cmdSettings(args, stdout, stderr)
 	case "healthcheck":
-		err = cmdHealthcheck(args, stdout, stderr)
+		return cmdHealthcheck(args, stdout, stderr)
 	case "version":
-		err = cmdVersion(args, version, stdout, stderr)
-	case "help", "h":
-		fmt.Fprint(stdout, usage)
-	default:
-		fmt.Fprintf(stderr, "unknown command %q\n\n%s", cmd, usage)
-		return 2
+		return cmdVersion(args, version, stdout, stderr)
+	case "help":
+		return cmdHelp(args, stdout)
 	}
-	if err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			return 0
-		}
-		fmt.Fprintln(stderr, "plenum:", err)
-		return 1
-	}
-	return 0
+	return &usageError{fmt.Errorf("unknown command %q\n\n%s", cmd, usageText())}
 }
 
 func configPath(flagValue string) string {
@@ -128,10 +109,9 @@ func configPath(flagValue string) string {
 	return ""
 }
 
-func newFlags(name string, stderr io.Writer) (*flag.FlagSet, *string) {
-	fs := flag.NewFlagSet(name, flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	cfg := fs.String("config", "", "path to the YAML configuration file")
+func newFlags(name string) (*cmdFlags, *string) {
+	fs := newCmd(name)
+	cfg := fs.String("config", "", "configuration `file` (YAML)")
 	return fs, cfg
 }
 
@@ -142,11 +122,11 @@ func loadConfig(path string) (*config.Config, error) {
 // addListenFlags registers -listen, -address, -port and -public-url and
 // returns a function that reads them after fs.Parse. Flags override
 // server.listen / server.public_url from the configuration file.
-func addListenFlags(fs *flag.FlagSet) func() config.ListenOverride {
-	listen := fs.String("listen", "", "listen address as host:port, e.g. 0.0.0.0:8080 or [::]:8443 (overrides server.listen)")
-	address := fs.String("address", "", "IP address or host name to listen on, e.g. 0.0.0.0 or :: (keeps the configured port)")
-	port := fs.Int("port", 0, "TCP port to listen on, 0 picks a free port (keeps the configured address)")
-	publicURL := fs.String("public-url", "", "public URL used in join links and QR codes (overrides server.public_url)")
+func addListenFlags(fs *cmdFlags) func() config.ListenOverride {
+	listen := fs.String("listen", "", "listen `address` as host:port, e.g. 0.0.0.0:8080 or [::]:8443 (overrides server.listen)")
+	address := fs.String("address", "", "IP address or `host` name to listen on, e.g. 0.0.0.0 or :: (keeps the configured port)")
+	port := fs.Int("port", 0, "TCP `port` to listen on, 0 picks a free port (keeps the configured address)")
+	publicURL := fs.String("public-url", "", "public `URL` used in join links and QR codes (overrides server.public_url)")
 	return func() config.ListenOverride {
 		o := config.ListenOverride{Listen: *listen, Address: *address, PublicURL: *publicURL}
 		fs.Visit(func(f *flag.Flag) {
@@ -468,10 +448,13 @@ func (rt *Runtime) Close() {
 }
 
 func cmdServe(args []string, version string, stdout, stderr io.Writer) error {
-	fs, cfgPath := newFlags("serve", stderr)
+	fs, cfgPath := newFlags("serve")
 	dev := fs.Bool("dev", false, "development mode: create an admin account with a random password if none exists")
 	listen := addListenFlags(fs)
-	if err := fs.Parse(args); err != nil {
+	if err := fs.parse(args, stdout); err != nil {
+		return err
+	}
+	if err := fs.noArgs(); err != nil {
 		return err
 	}
 	src, err := config.LoadSource(configPath(*cfgPath))
@@ -660,10 +643,12 @@ func Serve(ctx context.Context, rt *Runtime, ln net.Listener) error {
 }
 
 func cmdVersion(args []string, version string, stdout, stderr io.Writer) error {
-	fs := flag.NewFlagSet("version", flag.ContinueOnError)
-	fs.SetOutput(stderr)
+	fs := newCmd("version")
 	asJSON := fs.Bool("json", false, "print JSON")
-	if err := fs.Parse(args); err != nil {
+	if err := fs.parse(args, stdout); err != nil {
+		return err
+	}
+	if err := fs.noArgs(); err != nil {
 		return err
 	}
 	in := buildinfo.Get(version)
@@ -677,8 +662,11 @@ func cmdVersion(args []string, version string, stdout, stderr io.Writer) error {
 }
 
 func cmdMigrate(args []string, stdout, stderr io.Writer) error {
-	fs, cfgPath := newFlags("migrate", stderr)
-	if err := fs.Parse(args); err != nil {
+	fs, cfgPath := newFlags("migrate")
+	if err := fs.parse(args, stdout); err != nil {
+		return err
+	}
+	if err := fs.noArgs(); err != nil {
 		return err
 	}
 	cfg, err := loadConfig(*cfgPath)
@@ -699,27 +687,27 @@ func cmdMigrate(args []string, stdout, stderr io.Writer) error {
 }
 
 func cmdConfig(args []string, stdout, stderr io.Writer) error {
-	if len(args) == 0 {
-		return errors.New("config: expected check or print")
+	sub, args, err := subcommand("config", args, stdout)
+	if err != nil {
+		return err
 	}
-	sub := args[0]
-	fs, cfgPath := newFlags("config "+sub, stderr)
+	fs, cfgPath := newFlags("config " + sub)
 	listen := addListenFlags(fs)
-	if err := fs.Parse(args[1:]); err != nil {
+	if err := fs.parse(args, stdout); err != nil {
+		return err
+	}
+	if err := fs.noArgs(); err != nil {
 		return err
 	}
 	cfg, err := loadConfigWith(*cfgPath, listen())
 	if err != nil {
 		return err
 	}
-	switch sub {
-	case "check":
+	if sub == "check" {
 		fmt.Fprintln(stdout, "configuration OK")
 		return nil
-	case "print":
-		return printYAML(stdout, cfg.Redacted())
 	}
-	return fmt.Errorf("config: unknown subcommand %q", sub)
+	return printYAML(stdout, cfg.Redacted())
 }
 
 // cmdSettings manages the settings changed in the admin interface
@@ -727,16 +715,18 @@ func cmdConfig(args []string, stdout, stderr io.Writer) error {
 // out or keeps the server from working. Running servers pick a reset up
 // within seconds.
 func cmdSettings(args []string, stdout, stderr io.Writer) error {
-	if len(args) == 0 {
-		return errors.New("settings: expected list or reset")
-	}
-	sub := args[0]
-	fs, cfgPath := newFlags("settings "+sub, stderr)
-	if err := fs.Parse(args[1:]); err != nil {
+	sub, args, err := subcommand("settings", args, stdout)
+	if err != nil {
 		return err
 	}
-	if sub != "list" && sub != "reset" {
-		return fmt.Errorf("settings: unknown subcommand %q", sub)
+	fs, cfgPath := newFlags("settings " + sub)
+	if err := fs.parse(args, stdout); err != nil {
+		return err
+	}
+	if sub == "list" {
+		if err := fs.noArgs(); err != nil {
+			return err
+		}
 	}
 	cfg, err := loadConfig(*cfgPath)
 	if err != nil {
@@ -796,80 +786,15 @@ func cmdSettings(args []string, stdout, stderr io.Writer) error {
 	return nil
 }
 
-func cmdUser(args []string, stdout, stderr io.Writer) error {
-	if len(args) == 0 {
-		return errors.New("user: expected add or list")
-	}
-	sub := args[0]
-	fs, cfgPath := newFlags("user "+sub, stderr)
-	email := fs.String("email", "", "e-mail address")
-	name := fs.String("name", "", "display name")
-	role := fs.String("role", "presenter", "role: admin, presenter or analyst")
-	pwFile := fs.String("password-file", "", "file containing the password (default: read PLENUM_PASSWORD, else generate)")
-	if err := fs.Parse(args[1:]); err != nil {
-		return err
-	}
-	cfg, err := loadConfig(*cfgPath)
-	if err != nil {
-		return err
-	}
-	ctx := context.Background()
-	st, err := openStore(ctx, cfg)
-	if err != nil {
-		return err
-	}
-	defer st.Close()
-	switch sub {
-	case "add":
-		pw := os.Getenv("PLENUM_PASSWORD")
-		generated := false
-		if *pwFile != "" {
-			b, err := os.ReadFile(*pwFile)
-			if err != nil {
-				return err
-			}
-			pw = strings.TrimSpace(string(b))
-		}
-		if pw == "" {
-			pw, generated = auth.RandomToken(15), true
-		}
-		u, err := server.CreateUser(ctx, st, cfg.Auth.PasswordMinLength, server.NewUserInput(*email, *name, *role, pw))
-		if err != nil {
-			return err
-		}
-		fmt.Fprintf(stdout, "created %s (%s)\n", u.Email, u.Role)
-		if generated {
-			fmt.Fprintf(stdout, "password: %s\n", pw)
-		}
-		return nil
-	case "list":
-		users, err := st.ListUsers(ctx)
-		if err != nil {
-			return err
-		}
-		for _, u := range users {
-			mfa := "-"
-			if u.MFAEnabled {
-				mfa = "mfa"
-			}
-			state := "active"
-			if u.Disabled {
-				state = "disabled"
-			}
-			fmt.Fprintf(stdout, "%-32s %-10s %-4s %s\n", u.Email, u.Role, mfa, state)
-		}
-		return nil
-	}
-	return fmt.Errorf("user: unknown subcommand %q", sub)
-}
-
 func cmdHealthcheck(args []string, stdout, stderr io.Writer) error {
-	fs := flag.NewFlagSet("healthcheck", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	u := fs.String("url", "http://127.0.0.1:8080/healthz", "health endpoint")
-	address := fs.String("address", "", "host or IP to check (replaces the host in -url)")
-	port := fs.Int("port", 0, "port to check (replaces the port in -url)")
-	if err := fs.Parse(args); err != nil {
+	fs := newCmd("healthcheck")
+	u := fs.String("url", "http://127.0.0.1:8080/healthz", "health endpoint `URL`")
+	address := fs.String("address", "", "`host` or IP to check (replaces the host in -url)")
+	port := fs.Int("port", 0, "`port` to check (replaces the port in -url)")
+	if err := fs.parse(args, stdout); err != nil {
+		return err
+	}
+	if err := fs.noArgs(); err != nil {
 		return err
 	}
 	target, err := url.Parse(*u)

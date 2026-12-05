@@ -1965,8 +1965,9 @@ Configured under `compliance` ([CONFIG.md](CONFIG.md#compliance)); see [SECURITY
 ```
 plenum [serve] [-config FILE] [-dev] [LISTEN FLAGS]
                                        run the server (default command)
-plenum user add -email E -role R [-name N] [-password-file F]
-plenum user list
+plenum user add -email E [-role R] [-name N] [-password | -password-file F | -generatepassword]
+                                       create an operator account
+plenum user list [-role R] [-json]     list operator accounts
 plenum migrate                         apply database migrations and exit
 plenum audit verify FILE [-pubkey KEY] verify a signed audit export (hash chain + Ed25519 signature)
 plenum audit keygen -out FILE          create an Ed25519 audit signing key (FILE.pub holds the public key)
@@ -1977,9 +1978,18 @@ plenum settings reset [KEY...]         drop changes made in Admin → Settings (
 plenum healthcheck [-url URL] [-address HOST] [-port N]
                                        exit 0 if /healthz answers (for container health checks)
 plenum version [-json]                 version, source commit, build date and Go toolchain
+plenum help [COMMAND [SUBCOMMAND]]     help for every command and its flags
 ```
 
-* **`user add`:** reads the password from `-password-file`, or from the `PLENUM_PASSWORD` environment variable. If neither is given, it generates a password and prints it once.
+* **Help:** `plenum help`, `plenum -h` or `plenum --help` lists the commands. `plenum help user add`, `plenum user add -h`, `-help`, `--help` or `plenum user add help` shows one command with its flags; `plenum user -h` lists the subcommands of `user`. Help goes to standard output and exits with 0. A wrong flag prints one line with the error and a pointer to the help, and exits with 1; an unknown command exits with 2.
+* **`user add`:** the role defaults to `presenter` (`admin`, `presenter` or `analyst`). Use at most one password option:
+  * `-password` asks for the password on the terminal, twice and without showing it, and asks again (up to three times) if it is too short, too common or the two do not match. When standard input is not a terminal, it reads the first line instead: `printf '%s\n' "$PW" | plenum user add -email ada@example.org -password`.
+  * `-password-file FILE` reads the first line of FILE.
+  * `-generatepassword` (also `-genpw` or `-genpwd`) generates a random 20-character password and prints it once as `password: …`.
+  * Without one, the password comes from the `PLENUM_PASSWORD` environment variable, or is generated and printed as with `-generatepassword`.
+
+  A password is never accepted as a command-line value (`-password secret` is refused), because other users of the machine could see it in the process list and it would stay in the shell history.
+* **`user list`:** one line per account with e-mail, name, role, whether multi-factor authentication is on, status (`active`, `disabled`, or `locked` after too many failed sign-ins) and the last sign-in in UTC. `-role` lists one role only; `-json` prints a JSON array (`email`, `name`, `role`, `mfa`, `status`, `sso`, `created_at`, `last_login`) for scripts. Password hashes and MFA secrets are never shown.
 * **`-config`:** every command except `audit`, `healthcheck` and `version` accepts `-config`, and otherwise uses `$PLENUM_CONFIG` or `./plenum.yaml`.
 * **`audit verify`:** prints the number of entries, the sequence range and whether the signature is valid, or the first broken link (exit status 1). Without `-pubkey`, the key in the manifest is used and the output says the key is not pinned. It also accepts a bare `audit.jsonl` (chain only). `audit keygen` refuses to overwrite an existing file.
 * **`version`:** the first line is `plenum <version>`; then the source commit (with `(modified)` for a build from a dirty tree), the build date (the commit time) and the Go version and platform. Compare the commit with the release tag after an upgrade; see [RELEASES.md](RELEASES.md#verify-a-download) and [UPGRADING.md](UPGRADING.md).

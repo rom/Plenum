@@ -3,7 +3,6 @@ package app
 import (
 	"crypto/ed25519"
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"os"
@@ -16,16 +15,14 @@ import (
 var errVerifyFailed = errors.New("audit export failed verification")
 
 func cmdAudit(args []string, stdout, stderr io.Writer) error {
-	if len(args) == 0 {
-		return errors.New("audit: expected verify or keygen")
+	sub, args, err := subcommand("audit", args, stdout)
+	if err != nil {
+		return err
 	}
-	switch args[0] {
-	case "verify":
-		return cmdAuditVerify(args[1:], stdout, stderr)
-	case "keygen":
-		return cmdAuditKeygen(args[1:], stdout, stderr)
+	if sub == "verify" {
+		return cmdAuditVerify(args, stdout, stderr)
 	}
-	return fmt.Errorf("audit: unknown subcommand %q", args[0])
+	return cmdAuditKeygen(args, stdout, stderr)
 }
 
 // splitArgs lets the file come before or after the flags.
@@ -56,12 +53,14 @@ func loadPubKey(v string) (ed25519.PublicKey, error) {
 }
 
 func cmdAuditVerify(args []string, stdout, stderr io.Writer) error {
-	fs := flag.NewFlagSet("audit verify", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	pubFlag := fs.String("pubkey", "", "public key (PEM file, or base64) the export must be signed with")
-	anchor := fs.String("anchor", "", "expected prev_hash of the first entry (a head hash from an earlier export or log checkpoint)")
+	fs := newCmd("audit verify")
+	pubFlag := fs.String("pubkey", "", "public `key` (PEM file, or base64) the export must be signed with")
+	anchor := fs.String("anchor", "", "expected prev_hash of the first entry (a head `hash` from an earlier export or log checkpoint)")
+	if len(args) > 0 && args[0] == "help" {
+		return fs.parse(args[:1], stdout)
+	}
 	fl, rest := splitArgs(args)
-	if err := fs.Parse(fl); err != nil {
+	if err := fs.parse(fl, stdout); err != nil {
 		return err
 	}
 	if len(rest) != 1 {
@@ -125,10 +124,12 @@ func cmdAuditVerify(args []string, stdout, stderr io.Writer) error {
 }
 
 func cmdAuditKeygen(args []string, stdout, stderr io.Writer) error {
-	fs := flag.NewFlagSet("audit keygen", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	out := fs.String("out", "", "file for the private key (must not exist); the public key goes to FILE.pub")
-	if err := fs.Parse(args); err != nil {
+	fs := newCmd("audit keygen")
+	out := fs.String("out", "", "`file` for the private key (must not exist); the public key goes to FILE.pub")
+	if err := fs.parse(args, stdout); err != nil {
+		return err
+	}
+	if err := fs.noArgs(); err != nil {
 		return err
 	}
 	if *out == "" {

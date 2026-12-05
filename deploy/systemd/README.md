@@ -15,8 +15,12 @@ journalctl -u plenum -f
 Create the first administrator:
 
 ```bash
-sudo -u plenum PLENUM_CONFIG=/etc/plenum/plenum.yaml plenum user add -email you@example.org -role admin
+sudo -u plenum PLENUM_CONFIG=/etc/plenum/plenum.yaml plenum user add -email you@example.org -role admin -password
 ```
+
+`-password` asks for the password without showing it; use `-genpw` instead to
+have one generated and printed once. `plenum user list` shows the accounts, and
+`plenum help` every command.
 
 ## Layers of protection
 

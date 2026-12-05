@@ -148,7 +148,7 @@ func TestUserAndMigrateCommands(t *testing.T) {
 		t.Fatal("missing password file")
 	}
 	code, out, _ = run("user", "list", "-config", path)
-	if code != 0 || strings.Count(out, "\n") != 3 || !strings.Contains(out, "bo@example.com") || !strings.Contains(out, "presenter") {
+	if code != 0 || strings.Count(out, "\n") != 4 || !strings.HasPrefix(out, "EMAIL ") || !strings.Contains(out, "bo@example.com") || !strings.Contains(out, "presenter") {
 		t.Fatal(code, out)
 	}
 	for _, args := range [][]string{{"user"}, {"user", "frob", "-config", path}, {"user", "list", "-nope"}, {"user", "list", "-config", "/nope.yaml"}} {
