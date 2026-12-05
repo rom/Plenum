@@ -521,6 +521,27 @@ async function main() {
       await page.waitForSelector('dialog[open]', { state: 'detached' });
       await page.waitForSelector('.pcard');
 
+      // Sharing with "@name": the autocomplete list is open with an option
+      // highlighted, then several names at once give per-name results
+      // (one ambiguous with a choice, one unknown address).
+      for (const [email, name] of [['ada.lovelace@example.org', 'Ada Lovelace'], ['adam.berg@example.org', 'Adam Berg'], ['bo.berg@example.org', 'Bo Berg']]) {
+        await api(op, srv.url, 'POST', '/api/v1/admin/users', { email, name, role: 'presenter', password: 'a colleague passphrase' }).catch(() => {});
+      }
+      await page.locator('.pcard button[aria-label^="Share:"]').first().click();
+      const shareInput = page.locator('dialog[open] input[role=combobox]');
+      await shareInput.waitFor();
+      await shareInput.pressSequentially('@ada');
+      await page.waitForSelector('dialog[open] [role=listbox] [role=option]');
+      await shareInput.press('ArrowDown');
+      await check(page, 'dashboard: share dialog, @name suggestions open');
+      await shareInput.press('Escape');
+      await shareInput.fill('@ada @berg nobody@example.org');
+      await page.locator('dialog[open] form.add button[type=submit]').click();
+      await page.waitForSelector('dialog[open] .results .choices button');
+      await check(page, 'dashboard: share dialog, results for several @names');
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('dialog[open]', { state: 'detached' }).catch(() => {});
+
       await page.goto(srv.url + '/edit/' + pres.id);
       await page.waitForSelector('main');
       await check(page, 'editor', { settle: 800 });

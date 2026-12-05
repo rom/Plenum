@@ -74,3 +74,133 @@ export function personLabel(p: { name?: string; email?: string }): string {
   if (name && email && name !== email) return `${name} (${email})`;
   return email || name;
 }
+
+// --- "@" syntax in the share dialog: "@ada @bo carl@example.com".
+
+/** At most this many names or addresses in one go (server: MaxBulkShareTokens). */
+export const MAX_SHARE_TOKENS = 20;
+
+export interface ShareToken {
+  /** As typed (an address taken from "Name <address>" is the address). */
+  raw: string;
+  kind: 'mention' | 'email' | 'invalid';
+  /** The name after "@" or the address, lower case. */
+  value: string;
+}
+
+const MENTION = /^[\p{L}\p{N}._'-]{1,120}$/u;
+const SEPARATOR = /[\s,;]+/u;
+// An address in angle brackets with an optional display name before it:
+// "Ada Lovelace <ada@x.org>", "\"Lovelace, Ada\" <ada@x.org>", "<ada@x.org>".
+const NAMED_ADDRESS = /(?:"[^"<>]*"|(?<=^|[\s,;])[^\s,;<>"@]+(?:[ \t]+[^\s,;<>"@]+)*)?\s*<([^<>\s]+@[^<>\s]+)>/gu;
+
+/** Splits typed or pasted input into @names and e-mail addresses. Commas,
+ *  semicolons and white space separate; "Ada <ada@x.org>" (as copied from a
+ *  mail program) counts as the address; repeats are dropped. */
+export function parseShareTokens(input: string): ShareToken[] {
+  const text = (input ?? '').replace(NAMED_ADDRESS, (_m, addr: string) => ' ' + addr + ' ');
+  const out: ShareToken[] = [];
+  const seen = new Set<string>();
+  for (const raw of text.split(SEPARATOR)) {
+    if (!raw) continue;
+    const tok = classify(raw);
+    const key = tok.kind + ':' + tok.value;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(tok);
+  }
+  return out;
+}
+
+function classify(raw: string): ShareToken {
+  if (raw.startsWith('@')) {
+    const rest = raw.slice(1);
+    if (rest.includes('@')) return looksLikeEmail(rest) ? { raw, kind: 'email', value: rest.toLowerCase() } : { raw, kind: 'invalid', value: raw.toLowerCase() };
+    return MENTION.test(rest) ? { raw, kind: 'mention', value: rest.toLowerCase() } : { raw, kind: 'invalid', value: raw.toLowerCase() };
+  }
+  return looksLikeEmail(raw) ? { raw, kind: 'email', value: raw.toLowerCase() } : { raw, kind: 'invalid', value: raw.toLowerCase() };
+}
+
+/** What the server is sent for a token. */
+export function tokenText(t: ShareToken): string {
+  return t.kind === 'mention' ? '@' + t.value : t.kind === 'email' ? t.value : t.raw;
+}
+
+/** Whether the input needs the bulk endpoint (anything but one address). */
+export function isBulkInput(input: string): boolean {
+  const toks = parseShareTokens(input);
+  return toks.length > 1 || toks.some((t) => t.kind !== 'email');
+}
+
+/** The word around the caret: where it starts and ends, and the text to
+ *  search for (without "@"). `mention` tells whether it starts with "@". */
+export function wordAt(input: string, caret: number): { start: number; end: number; query: string; mention: boolean } | null {
+  const v = input ?? '';
+  const c = Math.max(0, Math.min(caret, v.length));
+  let start = c;
+  while (start > 0 && !SEPARATOR.test(v[start - 1])) start--;
+  let end = c;
+  while (end < v.length && !SEPARATOR.test(v[end])) end++;
+  const word = v.slice(start, end);
+  if (!word) return null;
+  const mention = word.startsWith('@') && !word.slice(1).includes('@');
+  return { start, end, query: mention ? word.slice(1) : word, mention };
+}
+
+/** Replaces input[start, end) with text; the result and the new caret. */
+export function replaceWord(input: string, start: number, end: number, text: string): { value: string; caret: number } {
+  let after = input.slice(end);
+  let before = input.slice(0, start);
+  if (!text) {
+    // Removing a word also removes one separating space.
+    if (/^\s/.test(after)) after = after.replace(/^\s+/, '');
+    else before = before.replace(/\s+$/, '');
+    return { value: before + after, caret: before.length };
+  }
+  const sep = after && !/^[\s,;]/.test(after) ? ' ' : '';
+  return { value: before + text + sep + after, caret: before.length + text.length + sep.length };
+}
+
+export type BulkStatus =
+  | 'shared'
+  | 'updated'
+  | 'unchanged'
+  | 'not_found'
+  | 'ambiguous'
+  | 'too_short'
+  | 'email_required'
+  | 'invalid'
+  | 'duplicate'
+  | 'owner'
+  | 'self'
+  | 'role_not_allowed'
+  | 'limit';
+
+export interface BulkPerson {
+  id: string;
+  email: string;
+  name: string;
+}
+
+/** One token's outcome from POST …/access/bulk. */
+export interface BulkResult {
+  token: string;
+  status: BulkStatus;
+  user?: BulkPerson;
+  candidates?: BulkPerson[];
+  notified?: boolean;
+}
+
+/** Whether a bulk result means the person now has the chosen access. */
+export function bulkOK(status: string): boolean {
+  return status === 'shared' || status === 'updated' || status === 'unchanged';
+}
+
+/** The tokens to leave in the input after a bulk share: those that need
+ *  fixing (not found, invalid, …), not those shared or with a choice. */
+export function leftover(results: Array<{ token: string; status: string }>): string {
+  return results
+    .filter((r) => !bulkOK(r.status) && r.status !== 'ambiguous' && r.status !== 'duplicate' && r.status !== 'owner' && r.status !== 'self')
+    .map((r) => r.token)
+    .join(' ');
+}
