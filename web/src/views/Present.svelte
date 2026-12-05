@@ -3,6 +3,7 @@
   import { onDestroy, untrack } from 'svelte';
   import { api } from '../lib/api';
   import { formatCode, joinURL } from '../lib/code';
+  import { codeCopyText, copyText } from '../lib/clipboard';
   import { shortcutFor, shortcutHelp } from '../lib/keys';
   import { clampScale, stepScale, SCALE_DEFAULT, SCALE_MAX, SCALE_MIN } from '../lib/projector';
   import { isInteractive, typeIcon } from '../lib/slides';
@@ -116,15 +117,36 @@
     else window.open('/screen/' + id, 'plenum-screen-' + id, 'popup,width=1280,height=720');
   }
 
-  async function copyLink() {
-    if (!f) return;
-    try {
-      await navigator.clipboard.writeText(f.join?.qr_only && f.join.url ? f.join.url : joinURL(publicURL, f.code));
+  // The code pill in the header: clicking the code shows (or hides) the
+  // join code and QR on the big screen; the link button copies the code,
+  // the copy button the join link. When the browser refuses the clipboard
+  // the text is shown selected in a read-only field instead.
+  const joinLink = $derived(f ? (f.join?.qr_only && f.join.url ? f.join.url : joinURL(publicURL, f.code)) : '');
+  let manualCopy = $state('');
+  async function copy(text: string, done: string) {
+    if (!text) return;
+    if (await copyText(text)) {
+      manualCopy = '';
       copied = true;
       setTimeout(() => (copied = false), 1800);
-    } catch {
-      /* clipboard may be blocked */
+      toast(done);
+    } else {
+      manualCopy = text;
+      toast(t('present.copyManual'), 'error');
     }
+  }
+  function copyCode() {
+    if (f) copy(codeCopyText(f.code, qrOnly, joinLink), qrOnly ? t('present.linkCopied') : t('present.codeCopied'));
+  }
+  function copyJoinLink() {
+    copy(joinLink, t('present.linkCopied'));
+  }
+  function toggleCodeOnScreen() {
+    if (st) act(st.join_qr ? 'hide_join_qr' : 'show_join_qr');
+  }
+  function selectAll(node: HTMLInputElement) {
+    node.focus();
+    node.select();
   }
 
   function onKey(e: KeyboardEvent) {
@@ -309,7 +331,16 @@
     <div class="ttl">
       <h1>{f?.title ?? pres?.title ?? ''}</h1>
       {#if f && (!f.rehearsal || f.rehearsal.allow_join)}
-        <button class="code" onclick={copyLink} title={qrOnly ? t('joincode.copyLink') : t('present.copyLink')}>{qrOnly ? t('joincode.qrPill') : formatCode(f.code)} <Icon name={copied ? 'check' : 'link'} size={16} /><span class="sr-only">{copied ? t('present.copied') : qrOnly ? t('joincode.copyLink') : t('present.copyLink')}</span></button>
+        <span class="codew" role="group" aria-label={t('present.codeTools')}>
+          {#if rehearsing || !st}
+            <span class="code">{qrOnly ? t('joincode.qrPill') : formatCode(f.code)}</span>
+          {:else}
+            <button class="code" class:shown={!!st.join_qr} aria-pressed={!!st.join_qr} onclick={toggleCodeOnScreen}>{qrOnly ? t('joincode.qrPill') : formatCode(f.code)} <Icon name="qr" size={16} /><span class="sr-only">– {t('present.codeShowHint')}</span></button>
+          {/if}
+          <button class="code-btn" aria-label={qrOnly ? t('joincode.copyLink') : t('present.copyCode')} title={qrOnly ? t('joincode.copyLink') : t('present.copyCode')} onclick={copyCode}><Icon name={copied ? 'check' : 'link'} size={16} /></button>
+          {#if !qrOnly}<button class="code-btn" aria-label={t('present.copyLink')} title={t('present.copyLink')} onclick={copyJoinLink}><Icon name="copy" size={16} /></button>{/if}
+        </span>
+        {#if st?.join_qr && !rehearsing}<span class="onscreen">{t('present.codeOnScreen')}</span>{/if}
         {#if perms?.actions.present && !rehearsing}
           <button class="btn sm ghost" onclick={() => (codeOpen = true)}>{t('joincode.change')}</button>
         {/if}
@@ -345,6 +376,14 @@
       {/if}
     {/if}
   </header>
+  {#if manualCopy}
+    <div class="manualcopy">
+      <label for="manual-copy">{t('present.copyManualLabel')}</label>
+      <input id="manual-copy" readonly value={manualCopy} use:selectAll onfocus={(e) => e.currentTarget.select()} aria-describedby="manual-copy-hint" />
+      <span id="manual-copy-hint" class="muted">{t('present.copyManual')}</span>
+      <button class="btn sm ghost" onclick={() => (manualCopy = '')}>{t('common.close')}</button>
+    </div>
+  {/if}
   {#if f?.rehearsal}
     <RehearsalBar view={f.rehearsal} participants={f.participants} bind:summary />
   {/if}
@@ -646,6 +685,15 @@
   .ttl { display: flex; align-items: center; gap: 0.7rem; min-width: 0; }
   .ttl h1 { font-size: 1.15rem; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40vw; }
   .code { display: inline-flex; align-items: center; gap: 0.3rem; border: 0; border-radius: 999px; padding: 0.3rem 0.7rem; background: var(--primary); color: var(--on-primary); font: inherit; font-weight: 800; letter-spacing: 0.06em; cursor: pointer; }
+  .codew { display: inline-flex; align-items: center; gap: 0.2rem; }
+  span.code { cursor: default; }
+  .code.shown { outline: 3px solid var(--text); outline-offset: 2px; }
+  .code-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text); cursor: pointer; }
+  .code-btn:hover { background: var(--surface-2, var(--bg)); }
+  .onscreen { display: inline-flex; align-items: center; padding: 0.15rem 0.55rem; border-radius: 999px; border: 2px solid var(--success); color: var(--text); font-size: 0.8rem; font-weight: 800; }
+  .manualcopy { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.5rem 1rem; background: var(--surface); border-bottom: 1px solid var(--border); }
+  .manualcopy label { font-weight: 700; }
+  .manualcopy input { min-width: 16rem; font: inherit; padding: 0.3rem 0.5rem; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); }
   .stat { display: inline-flex; align-items: center; gap: 0.3rem; font-weight: 700; font-size: 0.9rem; }
   .teamsizes { gap: 0.5rem; }
   .tsz { display: inline-flex; align-items: center; gap: 0.2rem; }
