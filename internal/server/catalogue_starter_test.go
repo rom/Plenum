@@ -168,6 +168,10 @@ func TestCatalogueStarter_Endpoint(t *testing.T) {
 	if out.Added < 20 {
 		t.Fatalf("added %d", out.Added)
 	}
+	// Every built-in item is valid on its own: none is skipped.
+	if log := e.logText(); strings.Contains(log, "starter catalogue item skipped") {
+		t.Fatalf("starter items skipped:\n%s", log)
+	}
 	// Running it again does not duplicate anything.
 	e.admin.do("POST", "/api/v1/catalogue/starter", map[string]any{}).json(t, &out)
 	if out.Added != 0 {

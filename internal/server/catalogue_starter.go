@@ -98,7 +98,10 @@ func (s *Server) exampleItems() []starterItem {
 		topic := p.Title
 		var quiz []model.Slide
 		for _, sl := range p.Slides {
-			if !sl.Type.Interactive() || sl.Title == "" {
+			// A slide that takes its content from another slide of its
+			// presentation (a bingo pooling an earlier word cloud) means
+			// nothing on its own in the catalogue.
+			if !sl.Type.Interactive() || sl.Title == "" || sl.PoolFrom != "" {
 				continue
 			}
 			if sl.Type == model.Quiz && len(quiz) < maxStarterQuizSet {
