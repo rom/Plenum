@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import type { PuzzleResult, Slide } from '../lib/types';
-  import { clueOrder, duration } from '../lib/puzzles';
+  import { clueOrder, duration, jigsawBackground } from '../lib/puzzles';
   import { formatNumber } from '../lib/format';
   import { audienceT } from '../state/audience.svelte';
   import Confetti from './Confetti.svelte';
@@ -12,8 +12,9 @@
   // The shared board of a puzzle slide on the big screen: a crossword
   // that fills in as words are solved (by the first solver or a share of
   // the players), or a bingo board with how many marked each term (heat),
-  // the called terms and the winners in order. Every picture has a list
-  // or table equivalent for screen readers.
+  // the called terms and the winners in order, or a jigsaw whose picture
+  // appears piece by piece. Every picture has a list, table or text
+  // equivalent for screen readers.
   let { slide, result, size = 'md', lang = 'en' }: { slide: Slide; result: PuzzleResult; size?: 'sm' | 'md' | 'lg'; lang?: string } = $props();
 
   const pct = (n: number) => formatNumber(result.players ? (100 * n) / result.players : 0, lang, 0) + (lang === 'en' ? '%' : ' %');
@@ -57,6 +58,7 @@
     <span><strong>{result.players}</strong> {ta('puzzle.players', { count: result.players })}</span>
     <span><strong>{result.completed}</strong> {slide.type === 'bingo' ? ta('bingo.bingos', { count: result.completed }) : ta('puzzle.completed', { count: result.completed })}</span>
     {#if slide.type === 'crossword' || slide.type === 'word_search'}<span><strong>{shown.size}</strong>/{result.parts.length} {ta('crossword.wordsShown')}</span>{/if}
+    {#if slide.type === 'jigsaw'}<span><strong>{shown.size}</strong>/{result.parts.length} {ta('jigsaw.piecesShown')}</span>{/if}
     {#if slide.type === 'bingo' && classic}<span><strong>{called.size}</strong> {ta('bingo.calledN', { count: called.size })}</span>{/if}
   </p>
 
@@ -94,6 +96,23 @@
           </li>
         {/each}
       </ul>
+    </div>
+  {:else if slide.type === 'jigsaw' && slide.image}
+    {@const k = result.size ?? slide.jigsaw_size ?? 4}
+    <div class="jig" class:whole={result.revealed} role="img" style:--n={k}
+      aria-label={ta('jigsaw.boardLabel', { shown: shown.size, total: result.parts.length, alt: slide.image_alt ?? '' })}>
+      <img src={slide.image} alt="" class:sizer={!result.revealed} />
+      {#if !result.revealed}
+        <div class="cells">
+          {#each result.parts as p, i (p.id)}
+            {#if p.shown}
+              <span class="jp" class:fresh={fresh.has(p.id)} style={jigsawBackground(slide.image, k, i)}></span>
+            {:else}
+              <span class="jp empty"><small>{p.count}</small></span>
+            {/if}
+          {/each}
+        </div>
+      {/if}
     </div>
   {:else if slide.type === 'bingo'}
     {#if classic && lastCalled}
@@ -141,6 +160,14 @@
   .found-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.25em; align-content: start; }
   .found-list li { display: flex; justify-content: space-between; gap: 0.6em; font-weight: 650; }
   .found-list li:not(.shown) .txt { color: var(--muted); }
+  .jig { position: relative; width: min(100%, 60vh); margin-inline: auto; border: 2px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
+  .jig img { display: block; width: 100%; max-height: 60vh; object-fit: contain; }
+  .jig img.sizer { visibility: hidden; max-height: none; }
+  .cells { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); grid-template-rows: repeat(var(--n), minmax(0, 1fr)); gap: 2px; background: var(--border); }
+  .jp { background-repeat: no-repeat; background-color: var(--surface); }
+  .jp.empty { display: grid; place-items: center; color: var(--muted); background: var(--surface-2, var(--surface)); }
+  .jp.fresh { animation: pop 0.5s ease-out; }
+  @keyframes pop { from { opacity: 0; transform: scale(0.6); } }
   .last { margin: 0; font-size: 1.3em; }
   .last span { color: var(--muted); }
   .heat { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 0.3em; }
@@ -157,6 +184,6 @@
   .name { font-weight: 700; overflow-wrap: anywhere; }
   .time { color: var(--muted); font-variant-numeric: tabular-nums; }
   @keyframes slide { from { opacity: 0; transform: translateY(0.4em); } }
-  @media (prefers-reduced-motion: reduce) { .fin li { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .fin li, .jp.fresh { animation: none; } }
   @media (max-width: 40rem) { .cw { grid-template-columns: 1fr; } }
 </style>

@@ -77,6 +77,8 @@ type PuzzleResult struct {
 	Win       string               `json:"win,omitempty"`
 	Called    []string             `json:"called,omitempty"`
 	WordGrid  *model.WordGrid      `json:"word_grid,omitempty"`
+	// Size is a jigsaw's pieces per side.
+	Size int `json:"size,omitempty"`
 }
 
 // puzzle returns the live state of a puzzle slide. Caller holds s.mu.
@@ -360,6 +362,18 @@ func (s *Session) checkPuzzle(sl *model.Slide, pid string, a *model.Answer, d *s
 		if out.DoneAt == 0 && len(sl.Options) > 0 && len(out.Solved) == len(sl.Options) {
 			out.DoneAt = now
 		}
+	case model.Jigsaw:
+		if s.puzzleRevealed(sl) {
+			return ErrLocked
+		}
+		out.Pieces, out.Turns = a.Pieces, a.Turns
+		out.Solved = model.JigsawPlaced(sl, *a)
+		n := sl.JigsawSize * sl.JigsawSize
+		// A completion counts once it is plausible: not a solved
+		// arrangement sent at once (see model.JigsawMinMsPerPiece).
+		if out.DoneAt == 0 && len(out.Solved) == n && now-out.StartAt >= int64(n*model.JigsawMinMsPerPiece) {
+			out.DoneAt = now
+		}
 	}
 	*a = out
 	return nil
@@ -550,6 +564,20 @@ func (s *Session) puzzleResults(sl *model.Slide, d *slideData, r *Results) {
 			}
 			pr.WordGrid = &g
 		}
+	case model.Jigsaw:
+		placed := map[string]int{}
+		for _, x := range resp {
+			for _, id := range x.Answer.Solved {
+				placed[id]++
+			}
+		}
+		for slot := 0; slot < sl.JigsawSize*sl.JigsawSize; slot++ {
+			id := itoa(slot)
+			p := PuzzlePart{ID: id, Label: id, Count: placed[id]}
+			p.Shown = ps.Revealed || p.Count >= pr.Need
+			pr.Parts = append(pr.Parts, p)
+		}
+		pr.Size = sl.JigsawSize
 	case model.Bingo:
 		marks := map[string]int{}
 		for _, x := range resp {
@@ -593,4 +621,36 @@ func (s *Session) publicPuzzle(sl *model.Slide, p *PublicSlide) {
 		p.Called = append([]string{}, ps.Called...)
 	}
 	p.Revealed = ps.Revealed
+}
+
+// puzzleScore is what an answer to a puzzle with points is worth: nothing
+// until the puzzle is finished (a bingo won), then, fixed at that moment,
+// the points scaled by speed. With a countdown on the slide that is
+// points × (1 − 0.5 × elapsed / countdown); without one, by the order of
+// finishing: 5 % less for each player who finished earlier, down to
+// half. Caller holds s.mu.
+func (s *Session) puzzleScore(sl *model.Slide, pid string, a model.Answer, d *slideData) int {
+	if sl.Points <= 0 || a.DoneAt == 0 || (sl.Type == model.Bingo && !a.Bingo) {
+		return 0
+	}
+	if r, ok := d.responses[pid]; ok && r.Answer.DoneAt > 0 && r.Score > 0 {
+		return r.Score
+	}
+	f := 1.0
+	if sl.Timer > 0 {
+		start := a.StartAt
+		if opened := s.puzzle(sl.ID).OpenedAt; opened > 0 && opened < start && s.pres.Settings.Pace != "audience" {
+			start = opened
+		}
+		f = 1 - 0.5*float64(a.DoneAt-start)/float64(sl.Timer*1000)
+	} else {
+		earlier := 0
+		for id, r := range d.responses {
+			if id != pid && r.Answer.DoneAt > 0 && (sl.Type != model.Bingo || r.Answer.Bingo) {
+				earlier++
+			}
+		}
+		f = 1 - 0.05*float64(earlier)
+	}
+	return int(math.Round(float64(sl.Points) * math.Min(1, math.Max(0.5, f))))
 }

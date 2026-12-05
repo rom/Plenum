@@ -52,6 +52,7 @@ func everyType(t *testing.T) *model.Presentation {
 		{Type: model.Bingo, Title: "Bingo", CardSize: 3, FreeCenter: true, BingoMode: model.BingoBuzzword, BingoWin: model.BingoFull,
 			Options: []model.Option{{Label: "Synergi"}, {Label: "Agil"}, {Label: "Pivot"}, {Label: "Skala"}, {Label: "Moln"}, {Label: "Lean"}, {Label: "Disrupt"}, {Label: "Tillväxt"}}},
 		{Type: model.WordSearch, Title: "Ordjakt", GridSize: 9, Backwards: true, SolveShare: 30, Options: []model.Option{{Label: "fika"}, {Label: "smörgås"}}},
+		{Type: model.Jigsaw, Title: "Pussel", Image: "/media/abc123def4567890", ImageAlt: "En båt", JigsawSize: 5, Rotation: true, Points: 600, SolveShare: 40},
 		{Type: model.Leaderboard, Title: ""},
 		{Type: model.QA, Title: "Frågor"},
 		{Type: model.Content, Title: "", Body: "# not a heading\n- not an item\n\n  indented\n> not notes\n| not table |\n![not](image)\n<!-- not a comment -->\n\\backslash\n1. not a list\n```\ncode\n```\nplain • text --> x", DataChart: &model.DataChart{
@@ -192,7 +193,7 @@ func TestMarkdown_Malformed(t *testing.T) {
 
 func TestImportQuestions_Markdown(t *testing.T) {
 	res, err := ImportQuestions(FormatMarkdown, append([]byte("\xef\xbb\xbf"), MarshalMarkdown(everyType(t))...), "x", "en")
-	if err != nil || len(res.Presentation.Slides) != 30 {
+	if err != nil || len(res.Presentation.Slides) != 31 {
 		t.Fatal(err)
 	}
 	if _, err := ImportQuestions(FormatMarkdown, []byte("## Q\n<!-- type: quiz -->\n- a\n- b\n"), "", "en"); !model.IsValidation(err) {

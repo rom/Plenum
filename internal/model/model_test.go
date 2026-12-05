@@ -61,7 +61,7 @@ func TestSlideType(t *testing.T) {
 		Points: true, Number: true, Matrix: true, Pin: true, Form: true, ImageChoice: true, Slider: true,
 		YesNo: true, NPS: true, FillBlanks: true, Categorize: true,
 		QuadrantNotes: true, Prediction: true, BeforeAfter: true, BestWorst: true, Pairwise: true,
-		Crossword: true, Bingo: true, WordSearch: true}
+		Crossword: true, Bingo: true, WordSearch: true, Jigsaw: true}
 	for _, st := range SlideTypes {
 		if !st.Valid() {
 			t.Errorf("%s invalid", st)

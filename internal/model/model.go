@@ -49,7 +49,7 @@ const (
 // (The exercise types are declared in exercises.go, the puzzle types in
 // puzzles.go.)
 var SlideTypes = []SlideType{MultipleChoice, ImageChoice, YesNo, WordCloud, OpenText, FillBlanks, Scale, NPS, Ranking, Points, Number, Slider, Matrix, Categorize, Pin, Form,
-	QuadrantNotes, Prediction, BeforeAfter, BestWorst, Pairwise, Crossword, Bingo, WordSearch, Quiz, Leaderboard, QA, Content}
+	QuadrantNotes, Prediction, BeforeAfter, BestWorst, Pairwise, Crossword, Bingo, WordSearch, Jigsaw, Quiz, Leaderboard, QA, Content}
 
 // Interactive reports whether participants can answer the slide.
 func (t SlideType) Interactive() bool {
@@ -251,6 +251,10 @@ type Slide struct {
 	GridSize  int       `json:"grid_size,omitempty" yaml:"grid_size,omitempty"`
 	Backwards bool      `json:"backwards,omitempty" yaml:"backwards,omitempty"`
 	WordGrid  *WordGrid `json:"word_grid,omitempty" yaml:"-"`
+	// Jigsaw (see jigsaw.go): pieces per side (3–6) of the slide image and
+	// whether pieces start turned.
+	JigsawSize int  `json:"jigsaw_size,omitempty" yaml:"jigsaw_size,omitempty"`
+	Rotation   bool `json:"rotation,omitempty" yaml:"rotation,omitempty"`
 }
 
 // Settings controls presentation behaviour and look.
@@ -682,7 +686,7 @@ func normalizeSlide(s *Slide, index int, lang string) error {
 		if err := normalizeExercise(s, f, lang); err != nil {
 			return err
 		}
-	case Crossword, Bingo, WordSearch:
+	case Crossword, Bingo, WordSearch, Jigsaw:
 		if err := normalizePuzzle(s, f, lang); err != nil {
 			return err
 		}
@@ -722,6 +726,8 @@ func normalizeSlide(s *Slide, index int, lang string) error {
 	}
 	if s.Type != Quiz {
 		s.TimeLimit = 0
+	}
+	if s.Type != Quiz && !s.Type.IsPuzzle() {
 		s.Points = 0
 	}
 	clearQuiz(s)
@@ -851,6 +857,10 @@ type Answer struct {
 	// Finds are word search finds; on stored answers the server keeps the
 	// found words only (Word set, both end cells), and Solved their ids.
 	Finds []GridFind `json:"finds,omitempty"`
+	// Pieces and Turns are a jigsaw arrangement: the piece in each slot
+	// and its quarter turns clockwise.
+	Pieces []int `json:"pieces,omitempty"`
+	Turns  []int `json:"turns,omitempty"`
 	// Elapsed is set by the server on quiz answers: milliseconds from the
 	// start of the question to the answer (catalogue statistics). Clients
 	// cannot send it.
@@ -962,7 +972,7 @@ func normalizeAnswer(s *Slide, a Answer) (Answer, error) {
 		return normalizeInteractiveAnswer(s, a)
 	case QuadrantNotes, Prediction, BeforeAfter, BestWorst, Pairwise:
 		return normalizeExerciseAnswer(s, a)
-	case Crossword, Bingo, WordSearch:
+	case Crossword, Bingo, WordSearch, Jigsaw:
 		return normalizePuzzleAnswer(s, a)
 	default:
 		return out, verr("slide", "this slide does not accept answers")

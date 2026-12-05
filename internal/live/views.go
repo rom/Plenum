@@ -108,6 +108,11 @@ type PublicSlide struct {
 	GridSize  int             `json:"grid_size,omitempty"`
 	Backwards bool            `json:"backwards,omitempty"`
 	WordGrid  *model.WordGrid `json:"word_grid,omitempty"`
+	// Jigsaw: pieces per side and whether pieces start turned. Points are
+	// what finishing a puzzle is worth (0: none).
+	JigsawSize   int  `json:"jigsaw_size,omitempty"`
+	Rotation     bool `json:"rotation,omitempty"`
+	PuzzlePoints int  `json:"puzzle_points,omitempty"`
 }
 
 // hideAnswers returns a copy of a slide without anything that gives the
@@ -173,6 +178,10 @@ func publicSlide(s *model.Slide, round int, revealed bool, seed string) PublicSl
 		Crossword: s.Crossword, SolveShare: s.SolveShare, CardSize: s.CardSize, FreeCenter: s.FreeCenter,
 		BingoMode: s.BingoMode, BingoWin: s.BingoWin, PoolFrom: s.PoolFrom,
 		GridSize: s.GridSize, Backwards: s.Backwards, WordGrid: s.WordGrid,
+		JigsawSize: s.JigsawSize, Rotation: s.Rotation,
+	}
+	if s.Type.IsPuzzle() {
+		p.PuzzlePoints = s.Points
 	}
 	if revealed {
 		p.Correct = s.Correct

@@ -1,6 +1,7 @@
-// Helpers of the puzzle types (crossword, bingo). The bingo card mirrors
-// internal/model/puzzles.go exactly: the server rejects marks that are not
-// on the participant's own card.
+// Helpers of the puzzle types (crossword, bingo, word search, jigsaw). The
+// bingo card and the jigsaw's starting arrangement mirror internal/model
+// exactly: the server rejects marks that are not on the participant's own
+// card.
 import type { CrossEntry, CrosswordGrid, Slide } from './types';
 import { rng } from './exercises';
 
@@ -16,6 +17,8 @@ export const MAX_WORD_GRID = 16;
 export const MAX_SEARCH_WORDS = 20;
 /** Words one word search answer may mark at once. */
 export const MAX_FINDS = 5;
+export const JIGSAW_SIZES = [3, 4, 5, 6];
+export const MAX_PUZZLE_POINTS = 10000;
 
 /** Grid letters of an answer: upper case, NFC, spaces/hyphens/apostrophes left out; null if it holds anything else. */
 export function puzzleLetters(s: string): string | null {
@@ -130,7 +133,7 @@ export function duration(ms: number): string {
 
 /** Whether a slide is one of the puzzle types (participants keep playing: the answer form stays open). */
 export function isPuzzle(t: string | undefined): boolean {
-  return t === 'crossword' || t === 'bingo' || t === 'word_search';
+  return t === 'crossword' || t === 'bingo' || t === 'word_search' || t === 'jigsaw';
 }
 
 /** The cells from (r, c) to (r2, c2) when they lie on a row, column or diagonal (else null). */
@@ -158,4 +161,37 @@ export function spelledWord(s: Slide, text: string): string {
     if (w && (w === text || w === back)) return o.id;
   }
   return '';
+}
+
+/**
+ * A participant's starting jigsaw (model.JigsawStart): a seeded shuffle of
+ * the pieces, never already solved, and with rotation a quarter-turn
+ * count per slot.
+ */
+export function jigsawStart(s: Slide, pid: string): { pieces: number[]; turns?: number[] } {
+  const k = s.jigsaw_size ?? 0;
+  const n = k * k;
+  if (s.type !== 'jigsaw' || n < 4) return { pieces: [] };
+  const next = rng(`${pid}\0${s.id}\0jigsaw`);
+  const pieces = Array.from({ length: n }, (_, i) => i);
+  for (let i = n - 1; i > 0; i--) {
+    const j = next() % (i + 1);
+    [pieces[i], pieces[j]] = [pieces[j], pieces[i]];
+  }
+  if (pieces.every((p, i) => p === i)) [pieces[0], pieces[1]] = [pieces[1], pieces[0]];
+  if (!s.rotation) return { pieces };
+  return { pieces, turns: Array.from({ length: n }, () => next() % 4) };
+}
+
+/** Whether the piece in a slot is in place and upright. */
+export function jigsawPlaced(pieces: number[], turns: number[] | undefined, slot: number): boolean {
+  return pieces[slot] === slot && !(turns?.[slot] ?? 0);
+}
+
+/** CSS background of piece p of an n×n cut of an image. */
+export function jigsawBackground(image: string, n: number, p: number): string {
+  const r = Math.floor(p / n);
+  const c = p % n;
+  const at = (i: number) => (n > 1 ? (100 * i) / (n - 1) : 0);
+  return `background-image: url("${image.replace(/["\\]/g, '')}"); background-size: ${n * 100}% ${n * 100}%; background-position: ${at(c)}% ${at(r)}%;`;
 }

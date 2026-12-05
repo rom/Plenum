@@ -28,6 +28,8 @@ func puzzleDeck() *model.Presentation {
 			{ID: "bp", Type: model.Bingo, Title: "Pool", CardSize: 3, BingoMode: model.BingoBuzzword, PoolFrom: "wc", Options: terms(2)},
 			{ID: "ws", Type: model.WordSearch, Title: "Find", GridSize: 8, SolveShare: 50, Options: []model.Option{opt("w1", "fika"), opt("w2", "smörgås"), opt("w3", "älg")}},
 			{ID: "wp", Type: model.WordSearch, Title: "Pool search", GridSize: 6, PoolFrom: "wc", Options: []model.Option{opt("w1", "hav")}},
+			{ID: "jg", Type: model.Jigsaw, Title: "Picture", Image: "/media/aaaaaaaaaaaaaaaa", ImageAlt: "A boat", JigsawSize: 3, Points: 1000},
+			{ID: "jr", Type: model.Jigsaw, Title: "Turned", Image: "/media/aaaaaaaaaaaaaaaa", ImageAlt: "A boat", JigsawSize: 3, Rotation: true, Points: 500, Timer: 100},
 		}}
 	if err := model.Normalize(p); err != nil {
 		panic(err)
@@ -379,4 +381,74 @@ func TestPuzzles_PoolGrid(t *testing.T) {
 	if len(g.Rows) != 6 || len(g.Words) != 0 {
 		t.Fatalf("filler grid %+v", g)
 	}
+}
+
+func TestPuzzles_Jigsaw(t *testing.T) {
+	_, s, ck, _ := started(t, puzzleDeck())
+	pids := join(t, s, 3)
+	goTo(t, s, "jg")
+	sl, _ := s.pres.SlideByID("jg")
+	solved := []int{0, 1, 2, 3, 4, 5, 6, 7, 8}
+	if pub := s.ParticipantSnapshot(); pub.Slide.JigsawSize != 3 || pub.Slide.Image == "" || pub.Slide.PuzzlePoints != 1000 {
+		t.Fatalf("public %+v", pub.Slide)
+	}
+	// A solved arrangement sent at once is not a solve.
+	rc, err := s.Respond(pids[0], "jg", model.Answer{Pieces: solved})
+	if err != nil || rc.Answer.DoneAt != 0 || len(rc.Answer.Solved) != 9 {
+		t.Fatalf("instant %v %+v", err, rc.Answer)
+	}
+	ck.add(20 * time.Second)
+	rc, _ = s.Respond(pids[0], "jg", model.Answer{Pieces: solved})
+	if rc.Answer.DoneAt == 0 {
+		t.Fatalf("solve %+v", rc.Answer)
+	}
+	// The second finisher gets 5 % less.
+	start, _ := model.JigsawStart(sl, pids[1])
+	respondOK(t, s, pids[1], "jg", model.Answer{Pieces: start})
+	ck.add(10 * time.Second)
+	respondOK(t, s, pids[1], "jg", model.Answer{Pieces: solved})
+	ck.add(time.Second)
+	respondOK(t, s, pids[0], "jg", model.Answer{Pieces: solved}) // the score stays
+	respondOK(t, s, pids[2], "jg", model.Answer{Pieces: []int{1, 0, 2, 3, 4, 5, 6, 7, 8}})
+	sc := s.scoresLocked()
+	if sc[pids[0]] != 1000 || sc[pids[1]] != 950 || sc[pids[2]] != 0 {
+		t.Fatalf("scores %v", sc)
+	}
+	pr := s.Snapshot().Results.Puzzle
+	if pr.Size != 3 || len(pr.Parts) != 9 || pr.Parts[0].Count != 2 || pr.Parts[2].Count != 3 || pr.Completed != 2 || !pr.Parts[0].Shown {
+		t.Fatalf("board %+v", pr)
+	}
+	if _, err := s.Respond(pids[0], "jg", model.Answer{Pieces: []int{0, 1}}); err == nil {
+		t.Fatal("wrong size accepted")
+	}
+	if err := s.Control(Control{Action: "puzzle_reveal"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Respond(pids[2], "jg", model.Answer{Pieces: solved}); !errors.Is(err, ErrLocked) {
+		t.Fatalf("after the reveal: %v", err)
+	}
+
+	// With a countdown, points shrink with the time taken (to half at the end).
+	goTo(t, s, "jr")
+	jr, _ := s.pres.SlideByID("jr")
+	p0, t0 := model.JigsawStart(jr, pids[0])
+	respondOK(t, s, pids[0], "jr", model.Answer{Pieces: p0, Turns: t0})
+	ck.add(50 * time.Second)
+	up := make([]int, 9)
+	respondOK(t, s, pids[0], "jr", model.Answer{Pieces: solved, Turns: up})
+	if sc := s.scoresLocked(); sc[pids[0]] != 1000+375 {
+		t.Fatalf("timed score %v", sc)
+	}
+	turned := append([]int(nil), up...)
+	turned[4] = 2
+	rc, _ = s.Respond(pids[1], "jr", model.Answer{Pieces: solved, Turns: turned})
+	if len(rc.Answer.Solved) != 8 || rc.Answer.DoneAt != 0 {
+		t.Fatalf("turned piece %+v", rc.Answer)
+	}
+}
+
+func (s *Session) scoresLocked() map[string]int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.scores()
 }

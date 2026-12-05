@@ -226,6 +226,9 @@ func (s *Session) respond(pid, slideID string, raw model.Answer, key string) (*R
 			}
 			s.ensureTeam(pid)
 		}
+		if sl.Type.IsPuzzle() {
+			score = s.puzzleScore(sl, pid, ans, d)
+		}
 		r := &store.Response{PresentationID: s.pres.ID, SlideID: sl.ID, Round: d.round, ParticipantID: pid,
 			Answer: ans, Score: score, CreatedAt: now}
 		var ok bool

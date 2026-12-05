@@ -274,6 +274,11 @@ function sampleBase(s: Slide): Results {
       const word_grid = g ? { ...g, words: (g.words ?? []).filter((w) => parts.find((p) => p.id === w.id)?.shown) } : undefined;
       return { ...base, puzzle: { players: 24, need: 1, completed: 4, parts, word_grid, finishers: sampleFinishers } };
     }
+    case 'jigsaw': {
+      const k = s.jigsaw_size ?? 4;
+      const parts = Array.from({ length: k * k }, (_, i) => ({ id: String(i), label: String(i), count: n(i, 24), shown: (i * 7) % 5 !== 0 }));
+      return { ...base, puzzle: { players: 24, need: 1, completed: 6, parts, size: k, finishers: sampleFinishers } };
+    }
     case 'bingo': {
       const called = s.bingo_mode === 'buzzword' ? [] : opts.filter((_, i) => i % 3 === 0).map((o) => o.id);
       const parts = opts.map((o, i) => ({ id: o.id, label: o.label || '…', count: n(i, 24), called: called.includes(o.id) }));
