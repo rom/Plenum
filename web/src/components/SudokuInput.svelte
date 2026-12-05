@@ -150,7 +150,9 @@
                 class:bc={(i % n) % bc === bc - 1 && i % n !== n - 1} class:br={r % br === br - 1 && r !== n - 1}
                 class:peer={sel !== i && v !== 0 && v === view[sel]}
                 onclick={() => focusCell(i)} onkeydown={(e) => key(e, i)} onfocus={() => (sel = i)}>
-                {#if v}<span class="v">{v}</span>{:else if marks[i].length}<span class="marks" style:--bc={bc} aria-hidden="true">{#each Array.from({ length: n }, (_, k) => k + 1) as d (d)}<i>{marks[i].includes(d) ? d : ''}</i>{/each}</span>{/if}
+                <!-- Pencil marks are separated by spaces (invisible in the grid) so their
+                     visible text "2 3" is part of the cell's name, "pencil marks 2, 3" (WCAG 2.5.3). -->
+                {#if v}<span class="v">{v}</span>{:else if marks[i].length}<span class="marks" style:--bc={bc} aria-hidden="true">{#each Array.from({ length: n }, (_, k) => k + 1) as d (d)}<i>{marks[i].includes(d) ? d : ''}</i>{' '}{/each}</span>{/if}
               </div>
             {/each}
           </div>
