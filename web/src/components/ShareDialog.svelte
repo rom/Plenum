@@ -1,7 +1,23 @@
 <script lang="ts">
   import { api, ApiError } from '../lib/api';
   import type { AccessList, ShareGrant, UserMatch } from '../lib/types';
-  import { moveActive, personLabel, searchReady, shareRoles, type ShareRole } from '../lib/sharing';
+  import {
+    MAX_SHARE_TOKENS,
+    bulkOK,
+    isBulkInput,
+    leftover,
+    moveActive,
+    parseShareTokens,
+    personLabel,
+    replaceWord,
+    searchReady,
+    shareRoles,
+    tokenText,
+    wordAt,
+    type BulkPerson,
+    type BulkResult,
+    type ShareRole,
+  } from '../lib/sharing';
   import { app, errorText } from '../state/app.svelte';
   import { t } from '../state/i18n.svelte';
   import Modal from './Modal.svelte';
@@ -21,6 +37,10 @@
   let suggestions = $state<UserMatch[]>([]);
   let active = $state(-1);
   let expanded = $state(false);
+  // The word at the caret the suggestions are for ("@ada" or an address).
+  let word = $state<ReturnType<typeof wordAt>>(null);
+  let input: HTMLInputElement | undefined = $state();
+  let results = $state<BulkResult[]>([]);
   let timer: ReturnType<typeof setTimeout> | undefined;
   let seq = 0;
 
@@ -41,6 +61,7 @@
       email = '';
       error = '';
       status = '';
+      results = [];
       load();
     }
   });
@@ -49,7 +70,8 @@
     error = '';
     active = -1;
     clearTimeout(timer);
-    const q = email;
+    word = wordAt(email, input?.selectionStart ?? email.length);
+    const q = word?.query ?? '';
     if (!searchReady(q, access?.user_search ?? 'prefix')) {
       suggestions = [];
       expanded = false;
@@ -70,11 +92,27 @@
     }, 250);
   }
 
-  function pick(u: UserMatch) {
-    email = u.email;
+  // Picking a suggestion for "@name" shares at once with the chosen
+  // access; for a typed address it fills in the address.
+  async function pick(u: UserMatch) {
+    const w = word;
     suggestions = [];
     expanded = false;
     active = -1;
+    word = null;
+    if (w?.mention) {
+      const rest = replaceWord(email, w.start, w.end, '');
+      if (await shareOne(u)) email = rest.value;
+      input?.focus();
+      return;
+    }
+    if (!w) {
+      email = u.email;
+      return;
+    }
+    const r = replaceWord(email, w.start, w.end, u.email);
+    email = r.value;
+    queueMicrotask(() => input?.setSelectionRange(r.caret, r.caret));
   }
 
   function onKey(e: KeyboardEvent) {
@@ -85,6 +123,9 @@
     } else if (e.key === 'Enter' && active >= 0) {
       e.preventDefault();
       pick(suggestions[active]);
+    } else if (e.key === 'Tab' && !e.shiftKey && suggestions.length > 0 && (active >= 0 || word?.mention)) {
+      e.preventDefault();
+      pick(suggestions[Math.max(active, 0)]);
     } else if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
@@ -103,20 +144,70 @@
     return errorText(e, t('common.error'));
   }
 
-  async function add(e: SubmitEvent) {
-    e.preventDefault();
-    busy = true;
+  /** Shares with one person by address; true when it worked. */
+  async function shareOne(u: { email: string }): Promise<boolean> {
     error = '';
     try {
-      const g = await api.post<{ email: string; name: string }>(base, { email: email.trim(), role, notify: notify && !!access?.notify });
+      const g = await api.post<{ email: string; name: string }>(base, { email: u.email, role, notify: notify && !!access?.notify });
       status = t('share.added', { name: personLabel(g) });
-      email = '';
-      suggestions = [];
+      await load();
+      return true;
+    } catch (err) {
+      error = explain(err);
+      return false;
+    }
+  }
+
+  async function add(e: SubmitEvent) {
+    e.preventDefault();
+    const toks = parseShareTokens(email);
+    if (!toks.length) return;
+    if (toks.length > MAX_SHARE_TOKENS) {
+      error = t('share.tooMany', { max: MAX_SHARE_TOKENS });
+      return;
+    }
+    busy = true;
+    error = '';
+    suggestions = [];
+    expanded = false;
+    try {
+      if (!isBulkInput(email)) {
+        results = [];
+        if (await shareOne({ email: toks[0].value })) email = '';
+        return;
+      }
+      const r = await api.post<{ results: BulkResult[] }>(base + '/bulk', { tokens: toks.map(tokenText), role, notify: notify && !!access?.notify });
+      results = r.results;
+      email = leftover(r.results);
+      status = t('share.bulkDone', { count: r.results.filter((x) => bulkOK(x.status)).length, total: r.results.length });
       await load();
     } catch (err) {
       error = explain(err);
     } finally {
       busy = false;
+    }
+  }
+
+  // An ambiguous "@name": the person picked one of the matches.
+  async function choose(i: number, c: BulkPerson) {
+    if (await shareOne(c)) results[i] = { ...results[i], status: 'shared', user: c, candidates: [] };
+  }
+
+  function resultText(r: BulkResult): string {
+    const name = r.user ? personLabel(r.user) : r.token;
+    switch (r.status) {
+      case 'shared':
+        return t('share.added', { name });
+      case 'updated':
+        return t('share.updated', { name });
+      case 'owner':
+        return t('share.isOwner');
+      case 'self':
+        return t('share.self');
+      case 'role_not_allowed':
+        return t('share.roleNotAllowed');
+      default:
+        return t('share.res.' + r.status, { name });
     }
   }
 
@@ -153,6 +244,7 @@
         <label class="field">
           <span>{t('share.emailLabel')}</span>
           <input
+            bind:this={input}
             type="text"
             inputmode="email"
             autocomplete="off"
@@ -163,7 +255,7 @@
             aria-controls="share-suggestions"
             aria-activedescendant={active >= 0 ? 'share-opt-' + active : undefined}
             aria-describedby="share-hint"
-            maxlength="320"
+            maxlength="4000"
             required
             bind:value={email}
             oninput={onInput}
@@ -171,7 +263,7 @@
             onblur={() => setTimeout(() => (expanded = false), 150)}
           />
         </label>
-        <p id="share-hint" class="muted small">{access.user_search === 'exact' ? t('share.hintExact') : t('share.hint')}</p>
+        <p id="share-hint" class="muted small">{access.user_search === 'exact' ? t('share.hintExact') + ' ' + t('share.hintManyExact') : t('share.hint') + ' ' + t('share.hintMany')}</p>
         {#if expanded}
           <ul id="share-suggestions" role="listbox" class="suggest card" aria-label={t('share.suggestions')}>
             {#each suggestions as u, i (u.id)}
@@ -192,6 +284,27 @@
       {#if access.notify}<label class="check"><input type="checkbox" bind:checked={notify} />{t('share.notify')}</label>{/if}
       {#if error}<p class="error-text" role="alert">{error}</p>{/if}
     </form>
+    {#if results.length}
+      <section class="results" aria-labelledby="share-res-title">
+        <h3 id="share-res-title">{t('share.res.title')}</h3>
+        <ul>
+          {#each results as r, i (i)}
+            <li>
+              <span class="mark" aria-hidden="true"><Icon name={bulkOK(r.status) ? 'check' : r.status === 'ambiguous' ? 'question' : 'x'} size={16} /></span>
+              <span class="tok">{r.token}</span>
+              <span class="what">{resultText(r)}</span>
+              {#if r.status === 'ambiguous' && r.candidates?.length}
+                <ul class="choices" aria-label={t('share.res.choose', { name: r.token })}>
+                  {#each r.candidates as c (c.id)}
+                    <li><button class="btn sm" type="button" onclick={() => choose(i, c)}>{t('share.shareWith', { name: personLabel(c) })}</button></li>
+                  {/each}
+                </ul>
+              {/if}
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/if}
 
     <h3>{t('share.people')}</h3>
     <ul class="people">
@@ -233,6 +346,12 @@
   .suggest { position: absolute; z-index: 5; left: 0; right: 0; top: calc(100% - 1.2rem); list-style: none; margin: 0; padding: 0.3rem; max-height: 260px; overflow: auto; box-shadow: var(--shadow-lg); }
   .suggest li { display: grid; padding: 0.55rem 0.7rem; min-height: 44px; border-radius: var(--radius-sm); cursor: pointer; }
   .suggest li.active, .suggest li:hover { background: var(--primary-soft); }
+  .results > ul { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: 0.3rem; }
+  .results > ul > li { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 0.2rem 0.5rem; align-items: start; padding: 0.35rem 0; border-bottom: 1px solid var(--border); }
+  .results .tok { font-weight: 650; overflow-wrap: anywhere; }
+  .results .what { overflow-wrap: break-word; }
+  .results .mark { display: inline-flex; padding-top: 0.15rem; }
+  .results .choices { grid-column: 1 / -1; list-style: none; margin: 0; display: flex; flex-wrap: wrap; gap: 0.4rem; padding: 0 0 0 1.5rem; }
   .row2 { display: flex; gap: 0.6rem; align-items: flex-end; flex-wrap: wrap; }
   .row2 .field { flex: 1; min-width: 12rem; margin: 0; }
   .row2 .btn { min-height: 44px; }

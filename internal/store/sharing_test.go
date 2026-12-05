@@ -147,6 +147,16 @@ func TestSearchUsers(t *testing.T) {
 		if r := got("annika berg", false); len(r) != 1 {
 			t.Fatalf("name: %v", r)
 		}
+		// A later word of the name matches from its start, not inside it.
+		if r := got("svens", false); len(r) != 1 || r[0] != "anna.svensson@x.se" {
+			t.Fatalf("later word: %v", r)
+		}
+		if r := got("BERG", false); len(r) != 1 || r[0] != "annika@x.se" {
+			t.Fatalf("later word, not inside a word: %v", r)
+		}
+		if r := got("vensson", false); len(r) != 0 {
+			t.Fatalf("inside a word: %v", r)
+		}
 		// LIKE wildcards are literal.
 		if r := got("bo_", false); len(r) != 1 || r[0] != "bo_1@x.se" {
 			t.Fatalf("underscore: %v", r)

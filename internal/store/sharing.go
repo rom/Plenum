@@ -151,7 +151,7 @@ type UserMatch struct {
 
 // SearchUsers finds enabled accounts for the share dialog, excluding
 // excludeID. With exact set only a full e-mail address matches; otherwise
-// the e-mail address or the name must start with q. At most limit results
+// the e-mail address, the name or a later word of the name must start with q. At most limit results
 // are returned.
 func (s *Store) SearchUsers(ctx context.Context, q string, exact bool, excludeID string, limit int) ([]UserMatch, error) {
 	q = strings.ToLower(strings.TrimSpace(q))
@@ -160,9 +160,11 @@ func (s *Store) SearchUsers(ctx context.Context, q string, exact bool, excludeID
 	if exact {
 		rows, err = s.query(ctx, `SELECT id,email,name FROM users WHERE email=? AND disabled=0 AND id<>? ORDER BY email LIMIT ?`, q, excludeID, limit)
 	} else {
+		// The address or the name starts with q, or a later word of the
+		// name does ("svens" finds Anna Svensson).
 		pat := likeEscape(q) + "%"
-		rows, err = s.query(ctx, `SELECT id,email,name FROM users WHERE (email LIKE ? ESCAPE '!' OR LOWER(name) LIKE ? ESCAPE '!') AND disabled=0 AND id<>? ORDER BY email LIMIT ?`,
-			pat, pat, excludeID, limit)
+		rows, err = s.query(ctx, `SELECT id,email,name FROM users WHERE (email LIKE ? ESCAPE '!' OR LOWER(name) LIKE ? ESCAPE '!' OR LOWER(name) LIKE ? ESCAPE '!') AND disabled=0 AND id<>? ORDER BY email LIMIT ?`,
+			pat, pat, "% "+pat, excludeID, limit)
 	}
 	if err != nil {
 		return nil, err
