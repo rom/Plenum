@@ -32,4 +32,12 @@ func TestAggregate_Puzzles(t *testing.T) {
 	if len(q.Options) != 9 || q.Options[4].Label != "2,2" || q.Options[4].Count != 2 || q.Options[0].Value != 50 || q.Sorted[0].Count != 1 {
 		t.Fatalf("jigsaw %+v %+v", q.Options, q.Sorted)
 	}
+	sd := model.Slide{ID: "sd", Type: model.Sudoku, Sudoku: &model.SudokuGrid{Size: 4, Puzzle: "1234341221434000", Solution: "1234341221434321"}}
+	q = aggregate(&sd, 4, []store.Response{
+		resp("p1", model.Answer{Solved: []string{"13", "15"}, DoneAt: 9}, 0),
+		resp("p2", model.Answer{Solved: []string{"13"}}, 0),
+	}, nil, 2, 1)
+	if len(q.Options) != 3 || q.Options[0].Label != "4,2" || q.Options[0].Count != 2 || q.Options[2].Value != 50 || q.Sorted[0].Count != 1 {
+		t.Fatalf("sudoku %+v %+v", q.Options, q.Sorted)
+	}
 }

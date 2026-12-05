@@ -21,6 +21,7 @@ var puzzleAliases = map[string]model.SlideType{
 	"ordsök": model.WordSearch, "ordleting": model.WordSearch, "ordjagt": model.WordSearch, "sanahaku": model.WordSearch,
 	"jigsaw": model.Jigsaw, "jigsaw_puzzle": model.Jigsaw, "pussel": model.Jigsaw, "puslespill": model.Jigsaw,
 	"puslespil": model.Jigsaw, "palapeli": model.Jigsaw,
+	"sudoku": model.Sudoku,
 }
 
 // csvPuzzle fills the settings of a puzzle type from a CSV row. It reports
@@ -77,6 +78,23 @@ func csvPuzzle(s *model.Slide, opts []string, get func(string) string, issue fun
 		}
 		s.Rotation = parseBool(get("rotation"))
 		s.ImageAlt = get("image_alt")
+		s.Options = nil
+	case model.Sudoku:
+		if v := get("sudoku_size"); v != "" {
+			side, _, _ := strings.Cut(strings.NewReplacer("×", "x", "X", "x").Replace(v), "x")
+			n, ok := parseInt(side)
+			if !ok {
+				issue("sudoku_size", "give 4, 6 or 9")
+				return false
+			}
+			s.SudokuSize = n
+		}
+		// The catalogue's difficulty column (1–5 or easy, medium, hard
+		// in five languages) also sets the sudoku's level.
+		if n, ok := parseDifficulty(get("difficulty")); ok {
+			s.Difficulty = []string{model.SudokuEasy, model.SudokuEasy, model.SudokuMedium, model.SudokuHard, model.SudokuHard}[n-1]
+		}
+		s.SudokuGivens = get("sudoku_givens")
 		s.Options = nil
 	}
 	if v := get("solve_share"); v != "" {

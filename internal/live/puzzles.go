@@ -79,6 +79,9 @@ type PuzzleResult struct {
 	WordGrid  *model.WordGrid      `json:"word_grid,omitempty"`
 	// Size is a jigsaw's pieces per side.
 	Size int `json:"size,omitempty"`
+	// Sudoku is the puzzle with the digits of the shown cells filled in
+	// (never the rest of the solution before the reveal).
+	Sudoku *model.SudokuGrid `json:"sudoku,omitempty"`
 }
 
 // puzzle returns the live state of a puzzle slide. Caller holds s.mu.
@@ -374,9 +377,31 @@ func (s *Session) checkPuzzle(sl *model.Slide, pid string, a *model.Answer, d *s
 		if out.DoneAt == 0 && len(out.Solved) == n && now-out.StartAt >= int64(n*model.JigsawMinMsPerPiece) {
 			out.DoneAt = now
 		}
+	case model.Sudoku:
+		if s.puzzleRevealed(sl) {
+			return ErrLocked
+		}
+		out.Cells = a.Cells
+		var blanks int
+		out.Solved, blanks = model.SudokuCorrect(sl.Sudoku, a.Cells)
+		// As for the jigsaw: the solution can be computed from the
+		// givens, so a completion must take a plausible time.
+		if out.DoneAt == 0 && len(out.Solved) == blanks && now-out.StartAt >= int64(blanks*model.SudokuMinMsPerCell) {
+			out.DoneAt = now
+		}
 	}
 	*a = out
 	return nil
+}
+
+// phoneAnswer is a stored puzzle answer as its participant may see it:
+// a sudoku's solved cells would tell which digits are right, so only the
+// completion is kept.
+func phoneAnswer(sl *model.Slide, a model.Answer) model.Answer {
+	if sl != nil && sl.Type == model.Sudoku {
+		a.Solved = nil
+	}
+	return a
 }
 
 // puzzleControl applies a presenter command on the current puzzle slide:
@@ -578,6 +603,33 @@ func (s *Session) puzzleResults(sl *model.Slide, d *slideData, r *Results) {
 			pr.Parts = append(pr.Parts, p)
 		}
 		pr.Size = sl.JigsawSize
+	case model.Sudoku:
+		if sl.Sudoku == nil {
+			break
+		}
+		right := map[string]int{}
+		for _, x := range resp {
+			for _, id := range x.Answer.Solved {
+				right[id]++
+			}
+		}
+		g := *sl.Sudoku
+		cells := []byte(g.Puzzle)
+		n := g.Size
+		for i := range cells {
+			if g.Puzzle[i] != '0' {
+				continue
+			}
+			id := itoa(i)
+			p := PuzzlePart{ID: id, Label: itoa(i/n+1) + "," + itoa(i%n+1), Count: right[id]}
+			p.Shown = ps.Revealed || p.Count >= pr.Need
+			if p.Shown {
+				cells[i] = g.Solution[i]
+			}
+			pr.Parts = append(pr.Parts, p)
+		}
+		g.Puzzle, g.Solution = string(cells), ""
+		pr.Sudoku = &g
 	case model.Bingo:
 		marks := map[string]int{}
 		for _, x := range resp {
@@ -619,6 +671,13 @@ func (s *Session) publicPuzzle(sl *model.Slide, p *PublicSlide) {
 	}
 	if sl.Type == model.Bingo {
 		p.Called = append([]string{}, ps.Called...)
+	}
+	if sl.Type == model.Sudoku && sl.Sudoku != nil {
+		g := *sl.Sudoku
+		if !ps.Revealed {
+			g.Solution = ""
+		}
+		p.Sudoku = &g
 	}
 	p.Revealed = ps.Revealed
 }

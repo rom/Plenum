@@ -25,6 +25,16 @@ func aggregatePuzzle(q *Question, sl *model.Slide, resp []store.Response) {
 		labels[id] = strconv.Itoa(k/sl.JigsawSize+1) + "," + strconv.Itoa(k%sl.JigsawSize+1)
 		order = append(order, id)
 	}
+	if g := sl.Sudoku; g != nil && sl.Type == model.Sudoku {
+		// A sudoku's parts are its empty cells, "row,column" from 1.
+		for k := 0; k < len(g.Puzzle); k++ {
+			if g.Puzzle[k] == '0' {
+				id := strconv.Itoa(k)
+				labels[id] = strconv.Itoa(k/g.Size+1) + "," + strconv.Itoa(k%g.Size+1)
+				order = append(order, id)
+			}
+		}
+	}
 	done := 0
 	for _, r := range resp {
 		ids := r.Answer.Solved

@@ -1,7 +1,7 @@
 # Puzzle break: a crossword that fills in on the big screen as words are
-# solved, a word search, a jigsaw race for points, a classic bingo the
-# presenter calls, and a buzzword bingo whose terms come from the
-# audience's own word cloud.
+# solved, a word search, a jigsaw race for points, a sudoku everyone
+# solves together, a classic bingo the presenter calls, and a buzzword
+# bingo whose terms come from the audience's own word cloud.
 title: Puzzle break
 settings:
   theme: sky
@@ -44,6 +44,12 @@ slides:
     jigsaw_size: 4
     points: 1000
     timer: 180
+  - type: sudoku
+    title: A sudoku for the coffee break
+    sudoku_size: 6
+    difficulty: medium
+    sudoku_seed: 2024
+    solve_share: 30
   - type: bingo
     title: Nordic bingo
     card_size: 3
