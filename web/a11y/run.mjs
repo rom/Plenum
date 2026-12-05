@@ -671,6 +671,25 @@ async function main() {
       await qrScreen.close();
       await page.locator('header button', { hasText: 'Show QR' }).click();
       await page.waitForSelector('.stage-box .qr-overlay', { state: 'detached' });
+      // The code in the header: clicking it shows the join code and QR on
+      // the big screen (a toggle); the link button copies the code, with a
+      // confirmation, and a selected read-only field when copying is blocked.
+      await page.locator('header button.code').click();
+      await page.waitForSelector('header button.code[aria-pressed="true"]');
+      await page.waitForSelector('.stage-box .qr-overlay');
+      await check(page, 'presenter: code shown on screen', { settle: 600 });
+      await page.locator('header button.code').click();
+      await page.waitForSelector('.stage-box .qr-overlay', { state: 'detached' });
+      await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.resolve() } }));
+      await page.getByRole('button', { name: 'Copy join code', exact: true }).click();
+      await page.waitForSelector('.toast[role=status]:has-text("Join code copied")');
+      await check(page, 'presenter: code copied', { settle: 300 });
+      await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined }));
+      await page.getByRole('button', { name: 'Copy join link', exact: true }).click();
+      await page.waitForSelector('#manual-copy');
+      await check(page, 'presenter: copy blocked, text selected', { settle: 300 });
+      await page.locator('.manualcopy button').click();
+      await page.waitForSelector('#manual-copy', { state: 'detached' });
       const embed = await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/embed`, {});
       const framed = await op.newPage();
       await framed.goto(embed.url);
