@@ -1732,6 +1732,7 @@ async function main() {
       // figures).
       const kindsDeck = await api(op, srv.url, 'POST', '/api/v1/presentations/import', {
         title: 'Chart kinds',
+        settings: { show_join_bar: true },
         slides: [
           { type: 'content', title: 'Visits by day and time', data_chart: { type: 'heatmap', labels: ['Mon', 'Tue', 'Wed'], series: [{ name: 'Morning', values: [12, 18, 15] }, { name: 'Midday', values: [30, 26, 34] }, { name: 'Afternoon', values: [18, 21, 17] }] } },
           { type: 'content', title: 'Budget by area', data_chart: { type: 'treemap', labels: ['Staff', 'Rent', 'Travel', 'Training', 'Other'], series: [{ name: 'Budget', values: [40, 25, 15, 12, 8] }] } },
@@ -1752,7 +1753,7 @@ async function main() {
       for (const [idx, kind] of [[0, 'heat map'], [1, 'treemap'], [2, 'box plot'], [3, '100 % bars'], [4, 'dumbbell'], [5, 'bubble'], [6, 'histogram'], [7, 'lollipop'], [8, 'grouped bars']]) {
         await api(op, srv.url, 'POST', `/api/v1/presentations/${kindsDeck.id}/live`, { action: 'goto', index: idx });
         await kindsScreen.goto(srv.url + '/screen/' + kindsDeck.id);
-        await kindsScreen.waitForSelector('.dchart svg');
+        await kindsScreen.waitForSelector('.dchart svg', { state: 'attached' });
         await check(kindsScreen, `screen: ${kind} chart`, { settle: 900 });
       }
       await kindsScreen.close();
@@ -1768,7 +1769,7 @@ async function main() {
         await kindsNick.locator('button.primary').first().click();
         await kindsPhone.waitForSelector('[role=dialog][aria-modal=true]', { state: 'detached' }).catch(() => {});
       }
-      await kindsPhone.waitForSelector('.dchart svg', { timeout: 15000 });
+      await kindsPhone.waitForSelector('.dchart svg', { state: 'attached', timeout: 15000 });
       await check(kindsPhone, 'participant: 100 % bars chart', { settle: 900 });
       await kindsCtx.close();
 
