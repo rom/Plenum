@@ -18,6 +18,7 @@ func TestParticipant_PuzzleFlow(t *testing.T) {
 		{ID: "bg", Type: model.Bingo, Title: "Bingo", CardSize: 3, Options: []model.Option{o("a", "A", ""), o("b", "B", ""), o("c", "C", ""),
 			o("d", "D", ""), o("e", "E", ""), o("f", "F", ""), o("g", "G", ""), o("h", "H", ""), o("i", "I", "")}},
 		{ID: "ws", Type: model.WordSearch, Title: "Find", GridSize: 7, Options: []model.Option{o("w1", "fika", ""), o("w2", "bulle", "")}},
+		{ID: "jg", Type: model.Jigsaw, Title: "Boat", Image: "/media/aaaaaaaaaaaaaaaa", ImageAlt: "A boat", JigsawSize: 3, Points: 900},
 	}})
 	e.admin.control(p.ID, live.Control{Action: "start"})
 	a := e.join(p.Code)
@@ -107,5 +108,24 @@ func TestParticipant_PuzzleFlow(t *testing.T) {
 	}
 	if r := send("ws", `{"finds":[{"r":9,"c":0,"r2":0,"c2":0}]}`); r.code != 400 {
 		t.Fatalf("outside the grid: %d", r.code)
+	}
+
+	// Jigsaw: the arrangement must be a permutation; the server decides
+	// which pieces are in place and gives points only for a real solve.
+	e.admin.control(p.ID, live.Control{Action: "next"})
+	if st := a.do("GET", "/api/v1/live/"+p.Code+"/state", nil); !strings.Contains(string(st.body), `"jigsaw_size":3`) || !strings.Contains(string(st.body), `"puzzle_points":900`) {
+		t.Fatalf("jigsaw state: %s", st.body)
+	}
+	if r := send("jg", `{"pieces":[0,0,1,2,3,4,5,6,7]}`); r.code != 400 {
+		t.Fatalf("not a permutation: %d", r.code)
+	}
+	if r := send("jg", `{"pieces":[0,1,2,3,4,5,6,7,8],"turns":[0,0,0,0,0,0,0,0,0]}`); r.code != 400 {
+		t.Fatalf("turns without rotation: %d", r.code)
+	}
+	r = send("jg", `{"pieces":[0,1,2,3,4,5,6,7,8]}`)
+	rc = live.Receipt{}
+	r.json(t, &rc)
+	if r.code != 200 || len(rc.Answer.Solved) != 9 || rc.Answer.DoneAt != 0 {
+		t.Fatalf("an instant solve must not count: %d %s", r.code, r.body)
 	}
 }

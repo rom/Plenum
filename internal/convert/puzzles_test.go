@@ -55,4 +55,16 @@ func TestImportQuestions_PuzzlesCSV(t *testing.T) {
 	if w := res.Presentation.Slides[0]; w.Type != model.WordSearch || w.GridSize != 12 || !w.Backwards || w.WordGrid == nil || len(w.Options) != 3 {
 		t.Fatalf("word search %+v", w)
 	}
+
+	jg := "type,title,image,image_alt,jigsaw_size,rotation,points\npussel,Båten,/media/aaaaaaaaaaaaaaaa,En röd båt,5x5,ja,800\njigsaw,Bad,/media/aaaaaaaaaaaaaaaa,Alt,many,,\n"
+	res, err = ImportQuestions(FormatCSV, []byte(jg), "t", "sv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Presentation.Slides) != 1 || len(res.Errors) != 1 {
+		t.Fatalf("jigsaw import %+v %+v", res.Presentation.Slides, res.Errors)
+	}
+	if j := res.Presentation.Slides[0]; j.Type != model.Jigsaw || j.JigsawSize != 5 || !j.Rotation || j.ImageAlt != "En röd båt" || j.Points != 800 || len(j.Options) != 0 {
+		t.Fatalf("jigsaw %+v", j)
+	}
 }

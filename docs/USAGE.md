@@ -578,6 +578,7 @@ Accessibility: every design is a progress bar for screen readers with its value 
 | **Categorise** | Puts each item into one of the groups (a radio group per item: works with arrow keys, screen readers and touch) | A table: for each item, the share of people who put it in each group | 2–6 groups (`categories`), 2–20 items (`options`) |
 | **Crossword** | Types an answer per numbered clue (a small grid shows their letters when it fits); solved clues get a tick | A grid that fills in as words are solved, solved counts per clue and the fastest solvers | 2–30 clues with answers of 2–20 letters, typo tolerance, share of players needed to show a word (see [Puzzles](#puzzles)) |
 | **Word search** | Drags (or taps, or uses the arrow keys) from the first to the last letter of a word; found words are struck through | The grid with each word marked once found (by the first player or a share), counts per word and the players who found them all | 1–20 words, grid 6–16 letters, backwards words, words typed in or taken from an earlier word cloud or open text slide (see [Puzzles](#puzzles)) |
+| **Jigsaw** | Swaps pieces of the picture by tapping, dragging or with the keyboard (and turns them, with rotation) until it is whole | The picture appearing piece by piece (by the first player or a share), finishers and the fastest solvers, and the whole picture on reveal | Picture with alt text, 3 × 3 to 6 × 6 pieces, optional rotation, optional points (see [Jigsaw](#jigsaw)) |
 | **Bingo** | Taps squares on their own shuffled card and presses *Bingo!* | All terms with how many marked each (heat), the called terms and the winners in order | Classic (the presenter calls terms) or buzzword, 3 × 3 to 5 × 5, free centre, line or full card, terms typed in or taken from an earlier word cloud or open text slide (see [Puzzles](#puzzles)) |
 | **Quiz** | Answers against a timer: picks an option, says true or false, types the answer, puts items in order, guesses a number, matches pairs, sorts items into groups, places a pin on an image or writes a graded answer (see [Quiz](#quiz)) | Countdown, then the correct answer, the distribution and the explanation | 5–300 s (graded: up to 900 s), points, `quiz_kind`, `explanation` |
 | **Leaderboard** | – | Top 10 by quiz score | – |
@@ -694,7 +695,9 @@ Tick **Ask how sure participants are** on a quiz with options, multiple choice, 
 
 ### Puzzles
 
-Puzzle slides are played together: everyone works on their phone at the same time, and the big screen shows the shared progress. They are not quiz questions: they have no points and do not count for the leaderboard (a quiz question is one timed answer, while a puzzle takes many small steps), but the slide [countdown](#countdown) can limit the time, and the results list the fastest players with their times. Rehearsals fill them with synthetic players, and they work in self-paced surveys too (participants move on with *Next* when they like).
+Puzzle slides are played together: everyone works on their phone at the same time, and the big screen shows the shared progress. The slide [countdown](#countdown) can limit the time, and the results list the fastest players with their times.
+
+**Points.** A puzzle gives no points unless **Points** is set (0–10 000). Then each player who finishes it (or wins an accepted bingo) scores on the [leaderboard](#leaderboard), and faster is more: with a countdown, the points shrink with the time taken, to half at the end of the countdown; without one, each player who finished earlier takes 5 % off, again down to half. The score is fixed when the player finishes. Puzzle points are not sent to an LMS gradebook, which only receives quiz questions. Rehearsals fill them with synthetic players, and they work in self-paced surveys too (participants move on with *Next* when they like).
 
 #### Crossword
 
@@ -715,6 +718,16 @@ List the **words**, one per line (1–20; letters only, spaces and hyphens are l
 On the phone, a participant marks a word by **dragging** from its first to its last letter, or by **tapping** both ends. With a keyboard, the arrow keys move around the grid, Enter or Space marks the first and then the last letter, and Escape starts over; screen readers announce each letter with its row and column. *Type a word you found* is a third way: type the word and the row and column of its first or last letter. The phone checks that the line spells a word on the list; the server checks it against the grid (the positions never reach the phones before the reveal) and found words are struck through.
 
 The big screen shows the grid and marks a word once one player found it, or the share set under **Show a word on the big screen when solved by (%)**. Next to it are the words with how many found each, and the players who found them all, fastest first. **Reveal solution** marks every word on the big screen and the phones.
+
+#### Jigsaw
+
+*Useful for:* a quick race after a break, revealing a picture together, a calm task for small groups.
+
+Upload a **picture** and describe it in the **alt text** (required: screen reader users hear it). Choose **3 × 3 to 6 × 6 pieces** (4 × 4 by default). Every participant starts from their own shuffle of the pieces (the same every time they open it; never already solved). With **Pieces start turned** every piece also starts turned by a random number of quarter turns, and players turn them upright. Rotation works best with square pictures.
+
+On the phone, **tap** a piece and then the slot to swap it with, or **drag** it there. With a keyboard, the arrow keys move between slots, Enter or Space picks a piece and then swaps it with the one in focus, R turns it and Escape lets it go; **Undo** takes back the last move. Screen readers announce every slot as *Row 2, column 3: correct* or *incorrect* (with the piece number and its turn when shown), and each move is announced the same way. **Show piece numbers and pieces in place** numbers every piece (piece 1 belongs top left, then row by row) and outlines the pieces in place, for anyone who finds the picture hard to tell apart. The phone sends the arrangement after each move; the server decides which pieces are in place and when the picture is complete. A completion counts only after at least 0.2 seconds per piece from the participant's first arrangement, so an instant "solve" does not count.
+
+The big screen starts with an empty frame. A piece appears once one player has it in place, or the share set under **Show a piece on the big screen when placed by (%)**; empty slots show how many players have their piece in place. Next to it are how many finished and the fastest solvers, with confetti for each new one (unless reduced motion is on). **Reveal solution** shows the whole picture on the big screen and the phones and stops moves. With **Points** set, faster solvers score more (see [Points](#puzzles) above). Exports and reports list the picture's alt text, the players and finishers, how many players had each piece in place and the fastest times; the picture itself is not embedded in the files.
 
 #### Bingo
 
@@ -1306,7 +1319,8 @@ The first non-empty row is a header that names the columns. Column names are cas
 | `confidence` | | `yes` asks for confidence on quiz and choice questions |
 | `card_size`, `free_center`, `bingo_mode`, `bingo_win` | | Bingo: card size (`3`–`5`, also `4x4`), `yes` for a free centre, `classic` or `buzzword`, `line` or `full` |
 | `grid_size`, `backwards` | | Word search: letters per side (`6`–`16`, also `10x10`) and `yes` for backwards words |
-| `solve_share` | | Crossword and word search: percentage of players that must solve a word before it shows on the big screen (`0`–`100`, `%` allowed) |
+| `jigsaw_size`, `rotation` | | Jigsaw: pieces per side (`3`–`6`, also `4x4`) and `yes` for pieces that start turned; the picture is the `image` column, with `image_alt` |
+| `solve_share` | | Crossword, word search and jigsaw: percentage of players that must solve a word before it shows on the big screen (`0`–`100`, `%` allowed) |
 | `topic` | `subject` | Catalogue import: the topic |
 | `objective` | `learning_objective`, `goal` | Catalogue import: the learning objective |
 
@@ -1332,6 +1346,7 @@ The first non-empty row is a header that names the columns. Column names are cas
 * `pairwise` (`this_or_that`, `pairwise_comparison`): items in `options`, `rounds`.
 * `crossword` (`korsord`, `kryssord`, `krydsord`, `ristikko`): `options` are clues written `Clue = Answer` (or `->`, `→`); `fuzzy`, `solve_share`.
 * `word_search` (`wordsearch`, `ordjakt`, `ordsök`, `ordleting`, `ordjagt`, `sanahaku`): words in `options`; `grid_size`, `backwards`, `solve_share`.
+* `jigsaw` (`jigsaw_puzzle`, `pussel`, `puslespill`, `puslespil`, `palapeli`): `image`, `image_alt`, `jigsaw_size`, `rotation`, `solve_share`. Every puzzle type also takes `points`.
 * `bingo` (`buzzword_bingo`, `bullshit_bingo`): terms in `options`; `card_size` (`4` or `4x4`), `free_center`, `bingo_mode` (`classic` or `buzzword`; a type spelled with *buzzword* means buzzword), `bingo_win` (`line` or `full`).
 
 Plenum accepts what spreadsheet programs write: comma, semicolon or tab as separator (detected from the header row), quoted fields with separators, quotes (`""`) and line breaks inside, a UTF-8 byte order mark, UTF-16 ("Unicode text") and Windows-1252 (Excel's "CSV (semicolon delimited)" on Nordic Windows). Decimal commas (`12,5`) work in number columns. An `.xlsx` file with the same columns in its first worksheet works too.
@@ -1453,7 +1468,7 @@ New presentations can start from these built-in templates (from `examples/presen
 | `organic-sustainability-workshop` | Sustainability workshop: habits, ideas, commitments |
 | `quarterly-review-charts` | Business review with data charts: columns, donut, line, funnel, KPI gauge, waterfall, radar, stacked bars, table |
 | `planning-workshop` | Check-in form, number guess with reveal, 100 points, effort/impact matrix, pin where you sit |
-| `puzzle-break` | A crossword that fills in on the big screen, a word search, a classic bingo, and a buzzword bingo with terms from the audience's own word cloud |
+| `puzzle-break` | A crossword that fills in on the big screen, a word search, a jigsaw race for points, a classic bingo, and a buzzword bingo with terms from the audience's own word cloud |
 | `decision-workshop` | Every exercise type: SWOT board, prediction → reveal → reflection, before/after confidence, best–worst, pairwise and two-axis positioning, and a quiz with a confidence rating |
 | `new-starter-onboarding` | New starter onboarding: introductions, learning preferences, what is unclear, Q&A |
 | `conference-keynote-qa` | Conference keynote: warm-up, before/after readiness, moderated Q&A, rating |

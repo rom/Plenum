@@ -246,6 +246,7 @@ var csvColumns = map[string]string{
 	"bingo_mode": "bingo_mode", "bingo_variant": "bingo_mode", "bingo_win": "bingo_win", "win": "bingo_win",
 	"solve_share": "solve_share", "share_to_solve": "solve_share",
 	"grid_size": "grid_size", "grid": "grid_size", "backwards": "backwards", "reversed": "backwards",
+	"jigsaw_size": "jigsaw_size", "pieces_per_side": "jigsaw_size", "rotation": "rotation", "rotate": "rotation",
 }
 
 var typeAliases = map[string]model.SlideType{

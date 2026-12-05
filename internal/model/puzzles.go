@@ -41,7 +41,9 @@ const (
 	// MaxCrosswordSide bounds the width and height of a crossword grid.
 	MaxCrosswordSide = 60
 	MaxBingoTerms    = 75
-	MaxBingoRunes    = 60
+	// MaxPuzzlePoints bounds the points for finishing a puzzle.
+	MaxPuzzlePoints = 10000
+	MaxBingoRunes   = 60
 )
 
 // Bingo variants and win rules.
@@ -77,7 +79,9 @@ type CrossEntry struct {
 }
 
 // IsPuzzle reports whether t is one of the puzzle types.
-func (t SlideType) IsPuzzle() bool { return t == Crossword || t == Bingo || t == WordSearch }
+func (t SlideType) IsPuzzle() bool {
+	return t == Crossword || t == Bingo || t == WordSearch || t == Jigsaw
+}
 
 // PuzzleLetters returns the grid letters of an answer or word: upper case,
 // NFC, with spaces, hyphens and apostrophes left out. ok is false when it
@@ -144,6 +148,9 @@ func normalizePuzzle(s *Slide, f func(string) string, lang string) error {
 	if s.SolveShare < 0 || s.SolveShare > 100 {
 		return verr(f("solve_share"), "must be between 0 and 100 %%")
 	}
+	if s.Points < 0 || s.Points > MaxPuzzlePoints {
+		return verr(f("points"), "must be between 0 and %d", MaxPuzzlePoints)
+	}
 	if s.PoolFrom != "" && !ValidID(s.PoolFrom) {
 		return verr(f("pool_from"), "invalid slide id")
 	}
@@ -154,6 +161,8 @@ func normalizePuzzle(s *Slide, f func(string) string, lang string) error {
 		return normalizeBingo(s, f)
 	case WordSearch:
 		return normalizeWordSearch(s, f, lang)
+	case Jigsaw:
+		return normalizeJigsaw(s, f)
 	}
 	return nil
 }
@@ -258,7 +267,10 @@ func clearPuzzle(s *Slide) {
 	if s.Type != WordSearch {
 		s.GridSize, s.Backwards, s.WordGrid = 0, false, nil
 	}
-	if s.Type != Crossword && s.Type != WordSearch {
+	if s.Type != Jigsaw {
+		s.JigsawSize, s.Rotation = 0, false
+	}
+	if !s.Type.IsPuzzle() || s.Type == Bingo {
 		s.SolveShare = 0
 	}
 }
@@ -312,6 +324,8 @@ func normalizePuzzleAnswer(s *Slide, a Answer) (Answer, error) {
 		return Answer{Marks: marks, Bingo: a.Bingo}, nil
 	case WordSearch:
 		return normalizeWordSearchAnswer(s, a)
+	case Jigsaw:
+		return normalizeJigsawAnswer(s, a)
 	}
 	return Answer{}, verr("slide", "this slide does not accept answers")
 }

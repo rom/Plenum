@@ -471,6 +471,12 @@ func (sm *Simulator) planSlide(sl *model.Slide, key string, offset time.Duration
 		if !ok {
 			continue
 		}
+		// Puzzles played over time: the starting position first, the
+		// result some time later.
+		if start, took, ok := sm.puzzleStart(sl, r, i); ok {
+			sm.push(simEvent{at: at, kind: simAnswer, who: i, slide: sl.ID, ans: start})
+			at += took
+		}
 		sm.push(simEvent{at: at, kind: simAnswer, who: i, slide: sl.ID, ans: ans})
 		if changeable(sl) && r.Float64() < 0.08 {
 			if again, ok := sm.gen(sl, r, i, &prof, seed); ok {
@@ -702,7 +708,7 @@ func (sm *Simulator) gen(sl *model.Slide, r *rand.Rand, i int, p *simProfile, se
 		}
 	case model.Form:
 		return sm.genForm(sl, r, i)
-	case model.Crossword, model.Bingo, model.WordSearch:
+	case model.Crossword, model.Bingo, model.WordSearch, model.Jigsaw:
 		return sm.genPuzzle(sl, r, i)
 	default:
 		return a, false
@@ -1016,6 +1022,38 @@ func (sm *Simulator) genPuzzle(sl *model.Slide, r *rand.Rand, i int) (model.Answ
 			}
 		}
 		return a, len(a.Finds) > 0
+	case model.Jigsaw:
+		// Better players put more pieces in place; the best finish.
+		a.Pieces, a.Turns = model.JigsawStart(sl, sm.ids[i])
+		fix := len(a.Pieces)
+		if r.Float64() > sm.ability[i] {
+			fix = r.IntN(len(a.Pieces))
+		}
+		for slot := 0; slot < fix; slot++ {
+			for j := range a.Pieces {
+				if a.Pieces[j] == slot {
+					a.Pieces[j], a.Pieces[slot] = a.Pieces[slot], a.Pieces[j]
+					if a.Turns != nil {
+						a.Turns[j], a.Turns[slot] = a.Turns[slot], 0
+					}
+					break
+				}
+			}
+		}
+		return a, true
 	}
 	return a, false
+}
+
+// puzzleStart returns the first answer of a puzzle played over time (a
+// jigsaw's starting shuffle) and how long participant i then takes.
+func (sm *Simulator) puzzleStart(sl *model.Slide, r *rand.Rand, i int) (model.Answer, time.Duration, bool) {
+	switch sl.Type {
+	case model.Jigsaw:
+		var a model.Answer
+		a.Pieces, a.Turns = model.JigsawStart(sl, sm.ids[i])
+		n := len(a.Pieces)
+		return a, time.Duration(float64(n) * (1.5 + 2.5*r.Float64()) * float64(time.Second)), n > 0
+	}
+	return model.Answer{}, 0, false
 }
