@@ -46,6 +46,7 @@ var remoteActions = map[string]bool{
 	"reveal": true, "restart_timer": true, "question_status": true, "phase": true,
 	"timer_start": true, "timer_pause": true, "timer_add": true, "timer_stop": true,
 	"show_join_qr": true, "hide_join_qr": true,
+	"special_show": true, "special_hide": true, "break_add": true,
 	"sound_mute": true, "sound_unmute": true, "phones_mute": true, "phones_unmute": true,
 	"video_play": true, "video_pause": true, "video_restart": true,
 }

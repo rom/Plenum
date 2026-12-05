@@ -73,7 +73,8 @@ type Timed = Pick<Slide, 'type' | 'timer' | 'timer_start' | 'timer_end' | 'timer
 
 /** Whether a slide type can carry a countdown: every type except a quiz question. */
 export function timerAllowed(type: SlideType | undefined): boolean {
-  return !!type && type !== 'quiz';
+  // Breaks have their own length and end screens no countdown.
+  return !!type && type !== 'quiz' && type !== 'pause' && type !== 'end';
 }
 
 /** Whether the slide has a countdown. */

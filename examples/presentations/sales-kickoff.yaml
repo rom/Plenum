@@ -32,11 +32,16 @@ settings:
       reveal: both
       leaderboard: screen
 slides:
-  - type: content
+  - type: start
     title: Sales kickoff
     body: |
       New year, new targets, same team.
       Join with the code, choose your region and pick a nickname – the quiz is a team competition.
+    agenda:
+      - Predictions
+      - Sales fundamentals quiz
+      - Where we invest
+      - Questions for leadership
     notes: Rename the teams in the settings to match your regions or business units.
   - type: word_cloud
     title: In one word, what will make this our best year yet?
@@ -110,8 +115,9 @@ slides:
       - label: Customer success
   - type: qa
     title: Ask the leadership team
-  - type: content
+  - type: end
     title: Let's make it happen!
+    show_summary: true
     body: |
       Congratulations to the winning region.
       Your answers and questions go to the leadership team, and we'll follow up on all of them.

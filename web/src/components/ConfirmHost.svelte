@@ -18,9 +18,12 @@
       open = false;
       return;
     }
-    value = '';
+    value = c.text?.value ?? '';
     open = true;
-    tick().then(() => (c.text ? input : c.opts.danger ? cancelBtn : okBtn)?.focus());
+    tick().then(() => {
+      (c.text ? input : c.opts.danger ? cancelBtn : okBtn)?.focus();
+      if (c.text && value) input?.select();
+    });
   });
 
   // Closing by Escape, the backdrop or the close button cancels.

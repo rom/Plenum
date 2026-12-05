@@ -12,6 +12,8 @@
   import FollowUpDialog from '../components/FollowUpDialog.svelte';
   import JoinQRImage from '../components/JoinQRImage.svelte';
   import { formatCode, joinURL } from '../lib/code';
+  import { specialKinds } from '../lib/special';
+  import { typeIcon } from '../lib/slides';
   import { joinTarget, showsCode } from '../lib/joinqr';
   import { remotePath, resultMessage, sendFollowUp, type FollowUpResult } from '../lib/followup';
   import { clampScale, stepScale, SCALE_DEFAULT, SCALE_MAX, SCALE_MIN } from '../lib/projector';
@@ -211,6 +213,9 @@
       {#if canFollowUp}<button class="btn" type="button" disabled={busy} onclick={() => (fuOpen = true)}><Icon name="plus" />{t('followup.ask')}</button>{/if}
       <button class="btn" type="button" aria-pressed={!!st.join_qr} disabled={busy} onclick={() => act(st.join_qr ? 'hide_join_qr' : 'show_join_qr')}><Icon name="qr" />{t('joincode.showQR')}</button>
       <button class="btn" type="button" aria-pressed={phoneQR} onclick={() => (phoneQR = !phoneQR)}><Icon name="phone" />{t('joincode.showOnPhone')}</button>
+      {#each specialKinds as k (k)}
+        <button class="btn" type="button" aria-pressed={st.interstitial?.kind === k} disabled={busy} onclick={() => act(st.interstitial?.kind === k ? 'special_hide' : 'special_show', { status: k })}><Icon name={typeIcon[k]} />{t('special.show.' + k)}</button>
+      {/each}
     </div>
 
     {#if frame.timer && st.active}

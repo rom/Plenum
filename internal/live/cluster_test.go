@@ -538,3 +538,43 @@ func TestClusterConcurrentFirstGet(t *testing.T) {
 		t.Fatalf("%d owners", owners)
 	}
 }
+
+// A break shown over the deck on the owner reaches the edge's phones and
+// big screens, and a new owner after a takeover still shows it.
+func TestClusterSpecialRelayAndTakeover(t *testing.T) {
+	e := newClusterEnv(t)
+	a, b := e.node("a"), e.node("b")
+	ctx := context.Background()
+	sess, err := a.Get(ctx, e.id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	src, err := b.Source(ctx, e.id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	part := src.Subscribe(AudienceParticipant)
+	screen := src.Subscribe(AudienceScreen)
+	if err := sess.Control(Control{Action: "start"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := sess.Control(Control{Action: "special_show", Status: "pause", Index: 5}); err != nil {
+		t.Fatal(err)
+	}
+	until := sess.State().Interstitial.Until
+	special := func(f map[string]any) bool {
+		sp, ok := f["special"].(map[string]any)
+		return ok && sp["kind"] == "pause" && sp["until"] == float64(until) && sp["overlay"] == true
+	}
+	eventually(t, "relayed break on phones", func() bool { f, ok := next(t, part); return ok && special(f) })
+	eventually(t, "relayed break on the screen", func() bool { f, ok := next(t, screen); return ok && special(f) })
+	a.Close()
+	waitClosed(t, part)
+	s2, err := b.Get(ctx, e.id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if in := s2.State().Interstitial; in == nil || in.Kind != "pause" || in.Until != until {
+		t.Fatalf("new owner lost the break: %+v", in)
+	}
+}

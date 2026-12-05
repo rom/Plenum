@@ -96,6 +96,9 @@
     folder: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z',
     tag: 'M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8ZM7.5 7.5h.01',
     pause: 'M8 5v14M16 5v14',
+    flag: 'M5 21V4M5 4h12l-2.5 4L17 12H5',
+    coffee: 'M4 10h12v4a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5ZM16 11h1.5a2.5 2.5 0 0 1 0 5H16M8 3c-.8 1 .8 2 0 3M12 3c-.8 1 .8 2 0 3M3 21h14',
+    finish: 'M5 21V4M5 4h14v9H5M9 4v9M13 4v9M17 4v9M5 8.5h14',
   };
   const d = $derived(paths[name] ?? paths.question);
 </script>

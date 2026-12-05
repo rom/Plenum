@@ -49,7 +49,7 @@ const (
 // (The exercise types are declared in exercises.go, the puzzle types in
 // puzzles.go.)
 var SlideTypes = []SlideType{MultipleChoice, ImageChoice, YesNo, WordCloud, OpenText, FillBlanks, Scale, NPS, Ranking, Points, Number, Slider, Matrix, Categorize, Pin, Form,
-	QuadrantNotes, Prediction, BeforeAfter, BestWorst, Pairwise, Crossword, Bingo, WordSearch, Jigsaw, Sudoku, Nonogram, Quiz, Leaderboard, QA, Content}
+	QuadrantNotes, Prediction, BeforeAfter, BestWorst, Pairwise, Crossword, Bingo, WordSearch, Jigsaw, Sudoku, Nonogram, Quiz, Leaderboard, QA, Content, Start, Pause, End}
 
 // Interactive reports whether participants can answer the slide.
 func (t SlideType) Interactive() bool {
@@ -278,6 +278,17 @@ type Slide struct {
 	NonoImage   string         `json:"nono_image,omitempty" yaml:"nono_image,omitempty"`
 	NonoCheck   bool           `json:"nono_check,omitempty" yaml:"nono_check,omitempty"`
 	Nonogram    *NonogramClues `json:"nonogram,omitempty" yaml:"-"`
+
+	// Start, pause and end slides (see special.go): the start slide's
+	// agenda; the length of a break in minutes and the sound that plays
+	// on the big screen when it is over; the end slide's feedback link,
+	// contact details and whether it shows a summary of the session.
+	Agenda       []string `json:"agenda,omitempty" yaml:"agenda,omitempty"`
+	BreakMinutes int      `json:"break_minutes,omitempty" yaml:"break_minutes,omitempty"`
+	BreakSound   string   `json:"break_sound,omitempty" yaml:"break_sound,omitempty"`
+	FeedbackURL  string   `json:"feedback_url,omitempty" yaml:"feedback_url,omitempty"`
+	Contact      string   `json:"contact,omitempty" yaml:"contact,omitempty"`
+	ShowSummary  bool     `json:"show_summary,omitempty" yaml:"show_summary,omitempty"`
 }
 
 // Settings controls presentation behaviour and look.
@@ -728,6 +739,9 @@ func normalizeSlide(s *Slide, index int, lang string) error {
 	default:
 		s.Options = nil
 	}
+	if err := normalizeSpecial(s, f); err != nil {
+		return err
+	}
 	clearInteractive(s)
 	clearQuestion(s)
 	clearPositioning(s)
@@ -768,7 +782,7 @@ func normalizeSlide(s *Slide, index int, lang string) error {
 		s.MultiSelect = false
 		s.MaxChoices = 0
 	}
-	if s.Title == "" && s.Type != Content && s.Type != Leaderboard && s.Type != QA {
+	if s.Title == "" && s.Type != Content && s.Type != Leaderboard && s.Type != QA && !s.Type.IsSpecial() {
 		return verr(f("title"), "a question is required")
 	}
 	return nil

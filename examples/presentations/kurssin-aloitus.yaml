@@ -15,7 +15,7 @@ settings:
   qa_enabled: true
   language: fi
 slides:
-  - type: content
+  - type: start
     title: Tervetuloa kurssille!
     body: |
       Ennen kuin aloitamme, kerro meille, mitä odotat kurssilta.

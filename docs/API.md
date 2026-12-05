@@ -959,6 +959,9 @@ Editors with the presentation open receive the change as a normal saved revision
 | `timer_add` | – | Add 30 s (capped at 30 min). After it ran out, runs again for 30 s and, on a slide that closes answers at zero, reopens voting. Also from the phone remote |
 | `timer_stop` | – | Cancel the countdown and reset it to the full duration. Voting stays as it is. Also from the phone remote |
 | `show_join_qr` / `hide_join_qr` | – | Show or hide the full-screen join QR code on the big screens (also from the phone remote) |
+| `special_show` | `status` (`start`/`pause`/`end`), `index?` (pause: minutes 1–240; 0 uses the slide's length or 10), `target?` (slide ID of that type) | Show a [start, pause or end screen](#start-pause-and-end-screens) over the deck without moving (also from the phone remote). The content comes from `target`, else the deck's first slide of that type, else defaults. Replaces a screen already shown. |
+| `special_hide` | – | Hide it again; the deck is where it was. `next`, `prev`, `goto` and `stop` hide it too. |
+| `break_add` | `index` (minutes, −60 to 120, not 0) | Lengthen or shorten the break shown, or that of the current pause slide; never ends before now (`400 bad_action` without a break). Also from the phone remote |
 | `sound_mute` / `sound_unmute` | – | Silence every big screen ([sound](#sound)); `state.sound_muted`. Also from the phone remote |
 | `phones_mute` / `phones_unmute` | – | Tell phones to stop playing sound; `state.phones_muted`, and `sound_muted` in the `ParticipantFrame`. Also from the phone remote |
 | `reset` | `target?` (slide ID) | Start a new round for the slide (current slide by default). Old answers are kept in the database but excluded from results and export. |
@@ -996,6 +999,22 @@ Presenter clock (presenter pace, and content slides in any pace):
 * `TimerView`: `{duration (s), running, deadline? (Unix ms, while running), remaining (ms, as of server_time), expired?, auto?, lock?, show? ("screen" or "phones")}`.
 
 Participant clock (audience pace): a question with `timer_start: auto` runs a countdown per participant, from the first [`/countdown`](#post-apiv1livecodecountdown) call or, without one, the participant's first answer, on the server's clock. With `lock` the server refuses answers more than 3 s after the participant's deadline (`409 time_up`), whatever the phone's clock says. A `manual` countdown is not used in audience pace. The participants' start times are stored in the database (first start wins), so a restart or a move to another node keeps every deadline; they are deleted with the presentation's results and by the retention purge. `reset` starts a new round and new countdowns.
+
+### Start, pause and end screens
+
+`start`, `pause` and `end` slides are not questions: they take no answers, have no results, and exports, reports and analytics skip them. A `start` slide may have a `timer` (the "starting in" countdown); `pause` and `end` slides may not.
+
+Both frames carry `special` while such a screen is shown, either because the current slide (presenter pace) is one, or because the presenter showed one over the deck with `special_show` (any pace):
+
+```json
+"special": { "kind": "pause", "overlay": true, "slide_id": "br", "title": "", "body": "Coffee in the hall",
+  "image": "icon:coffee", "until": 1796227716577, "minutes": 15, "break_sound": "library:chime" }
+```
+
+* `kind` is `start`, `pause` or `end`; `overlay` is true for a screen shown over the deck. `slide_id` names the slide the content comes from (empty for defaults).
+* `start`: `agenda`. `pause`: `until` (server ms; compare with `server_time`), `minutes`, `break_sound`. `end`: `feedback_url`, `contact`, and with `show_summary` a `summary` of `{participants, top?}` (`top`: up to three `{rank, nickname, score}` when the deck has a quiz).
+* An empty `title` means the client's default in the audience language.
+* The shown screen is part of the persisted live state (`state.interstitial` `{kind, slide?, since, until?}`; a pause slide's break is `state.break_slide` and `state.break_until`), so it survives reconnects, restarts and an owner change in a cluster. Answers are refused with `409 locked` while an overlay screen is shown.
 
 ### Hidden slides
 
@@ -1819,8 +1838,14 @@ Teams lock when the quiz starts: a quiz slide is open in a running session, or a
 | Field | Applies to | Rules |
 |---|---|---|
 | `id` | all | `[A-Za-z0-9_-]{1,32}`, generated if empty, unique |
-| `type` | all | `multiple_choice`, `image_choice`, `yes_no`, `word_cloud`, `open_text`, `fill_blanks`, `scale`, `nps`, `ranking`, `points`, `number`, `slider`, `matrix`, `categorize`, `pin`, `form`, `quadrant_notes`, `prediction`, `before_after`, `best_worst`, `pairwise`, `crossword`, `bingo`, `word_search`, `jigsaw`, `sudoku`, `nonogram`, `quiz`, `leaderboard`, `qa`, `content` |
-| `title` | all | required for interactive types, ≤ 300 characters |
+| `type` | all | `multiple_choice`, `image_choice`, `yes_no`, `word_cloud`, `open_text`, `fill_blanks`, `scale`, `nps`, `ranking`, `points`, `number`, `slider`, `matrix`, `categorize`, `pin`, `form`, `quadrant_notes`, `prediction`, `before_after`, `best_worst`, `pairwise`, `crossword`, `bingo`, `word_search`, `jigsaw`, `sudoku`, `nonogram`, `quiz`, `leaderboard`, `qa`, `content`, `start`, `pause`, `end` |
+| `title` | all | required for interactive types, ≤ 300 characters; may be empty on `start`, `pause` and `end` slides (the screens show a default in the audience language) |
+| `agenda` | start | up to 12 items, each one line; empty items are dropped |
+| `break_minutes` | pause | 1–240 (default 10) |
+| `break_sound` | pause | a [sound](#sound) source (`library:<id>` or `/media/<id>`), played on the big screen when the break ends |
+| `feedback_url` | end | absolute `http`/`https` link with a host, no user name or password, no spaces, `<`, `>` or `"`, ≤ 500 characters (`400 invalid` otherwise) |
+| `contact` | end | ≤ 500 characters, multi-line |
+| `show_summary` | end | show the number of participants and, when the deck has a quiz, the top three |
 | `body` | all | ≤ 4000 characters, multi-line |
 | `image` | all | media ref or a [picture library reference](#picture-library-references) |
 | `image_alt` | all | text alternative of `image`, one line ≤ 300 characters; empty marks the picture as decorative; dropped when there is no `image` |

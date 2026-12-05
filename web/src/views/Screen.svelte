@@ -21,6 +21,7 @@
   import SoundControls from '../components/SoundControls.svelte';
   import { soundDirector } from '../state/sound.svelte';
   import { hasSound } from '../lib/sound';
+  import { breakEnded, secondsUntil } from '../lib/special';
   import { fit } from '../lib/fit';
   import { reserveControls, reserveStyle } from '../lib/overlays';
   import { provideQRZoom } from '../state/qrzoom';
@@ -51,7 +52,7 @@
   // (presenter pace; the server sends no position for self-paced surveys).
   const progSet = $derived(progressSettings(f?.settings.progress));
   const meter = $derived.by(() => {
-    if (!f || !progSet?.on_screen || !f.state.active || qaWall || f.overlay || f.state.join_qr) return null;
+    if (!f || !progSet?.on_screen || !f.state.active || qaWall || f.overlay || f.state.join_qr || f.special) return null;
     if (hiddenNow(progSet, f.slide?.type, f.quiz, f.slide?.timer_show === 'phones' ? null : f.timer)) return null;
     return fromView(f.progress, progSet.count);
   });
@@ -85,7 +86,27 @@
   // Sound on the big screen: follows the frames; a click enables it when
   // the browser blocks autoplay.
   const sound = soundDirector('screen');
-  const soundy = $derived(!!f && hasSound(f.settings.sound, [f.slide], 'screen'));
+  const soundy = $derived(!!f && (hasSound(f.settings.sound, [f.slide], 'screen') || !!f.special?.break_sound));
+  // The end of a break plays the pause slide's sound once, here only.
+  let breakLeft: number | null = null;
+  $effect(() => {
+    const sp = f?.special;
+    if (!sp || sp.kind !== 'pause' || !sp.until || !sp.break_sound) {
+      breakLeft = null;
+      return;
+    }
+    const skew = f!.server_time - Date.now();
+    const src = sp.break_sound;
+    const until = sp.until;
+    const check = () => {
+      const left = secondsUntil(until, Date.now() + skew);
+      if (breakEnded(breakLeft, left)) sound.cue(src);
+      breakLeft = left;
+    };
+    check();
+    const id = setInterval(check, 500);
+    return () => clearInterval(id);
+  });
   let probed = false;
   $effect(() => {
     if (!f) return;
@@ -121,6 +142,12 @@
     else if (a === 'start_stop') live.control(st.active ? 'stop' : 'start');
     else if (a === 'toggle_timer' && f.timer) live.control(f.timer.running ? 'timer_pause' : 'timer_start');
     else if (a === 'toggle_join_qr') live.control(st.join_qr ? 'hide_join_qr' : 'show_join_qr');
+    else if (a === 'special_start' || a === 'special_pause' || a === 'special_end') {
+      // The screen window has no dialog: a break gets its default length.
+      const kind = a === 'special_start' ? 'start' : a === 'special_pause' ? 'pause' : 'end';
+      if (st.interstitial?.kind === kind) live.control('special_hide');
+      else live.control('special_show', { status: kind });
+    }
     else if (a === 'toggle_projector') live.projector({ enabled: !f.settings.projector_mode });
     else if (a === 'text_bigger' || a === 'text_smaller') zc.step(shared, a === 'text_bigger' ? 1 : -1);
     else if (a === 'zoom_reset') zc.reset();
@@ -180,6 +207,7 @@
       title={f.title}
       join={f.join}
       showQR={!!f.state.join_qr}
+      special={f.special}
     />
   {/if}
   {#if f && meter && progSet}

@@ -18,7 +18,7 @@ settings:
     enabled: true
     design: steps
 slides:
-  - type: content
+  - type: start
     title: Welcome aboard!
     body: |
       Today you meet the team, learn how we work and find out where to get help.

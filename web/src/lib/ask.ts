@@ -14,13 +14,15 @@ export interface AskOptions {
 export interface AskTextOptions extends AskOptions {
   /** Visible label of the text field. */
   label: string;
+  /** Text the field starts with (selected, so typing replaces it). */
+  value?: string;
 }
 
 export interface PendingAsk {
   id: number;
   message: string;
   opts: AskOptions;
-  text?: { label: string };
+  text?: { label: string; value?: string };
   /** Settles the question: true or the typed text to confirm, false or null to cancel. */
   resolve: (value: string | boolean | null) => void;
 }
@@ -41,7 +43,7 @@ export function createAsker(slot: AskSlot): Asker {
   let seq = 0;
   const cancelled = (p: PendingAsk) => (p.text ? null : false);
 
-  function open(message: string, opts: AskOptions, text?: { label: string }): Promise<string | boolean | null> {
+  function open(message: string, opts: AskOptions, text?: { label: string; value?: string }): Promise<string | boolean | null> {
     // A new question replaces one still open: the old one counts as cancelled.
     if (slot.current) slot.current.resolve(cancelled(slot.current));
     return new Promise((resolve) => {
@@ -65,7 +67,7 @@ export function createAsker(slot: AskSlot): Asker {
   return {
     ask: (message, opts = {}) => open(message, opts).then((v) => v === true),
     askText: (message, opts) =>
-      open(message, opts, { label: opts.label }).then((v) => (typeof v === 'string' && v.trim() ? v.trim() : null)),
+      open(message, opts, { label: opts.label, value: opts.value }).then((v) => (typeof v === 'string' && v.trim() ? v.trim() : null)),
     cancel() {
       if (slot.current) slot.current.resolve(cancelled(slot.current));
     },

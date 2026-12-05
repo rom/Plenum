@@ -1,6 +1,6 @@
 <script lang="ts">
   import { art } from '../lib/artimg';
-  import type { JoinView, QuestionView, QuizView, Results, Settings, Slide, TimerView, VideoView } from '../lib/types';
+  import type { JoinView, QuestionView, QuizView, Results, Settings, Slide, SpecialView, TimerView, VideoView } from '../lib/types';
   import { app } from '../state/app.svelte';
   import VideoPlayer from './VideoPlayer.svelte';
   import { brandingVars, styleString } from '../lib/color';
@@ -18,6 +18,8 @@
   import DataChartView from './DataChartView.svelte';
   import SlideTimer from './SlideTimer.svelte';
   import { fit } from '../lib/fit';
+  import { viewOfSlide } from '../lib/special';
+  import SpecialScreen from './SpecialScreen.svelte';
 
   let {
     slide,
@@ -40,6 +42,7 @@
     video,
     join,
     showQR = false,
+    special,
   }: {
     slide: Slide | undefined;
     settings: Settings;
@@ -61,6 +64,8 @@
     video?: VideoView;
     join?: JoinView;
     showQR?: boolean;
+    /** A start, pause or end screen (the frame's `special`); previews of such slides build their own. */
+    special?: SpecialView;
   } = $props();
 
   loadThemes();
@@ -84,6 +89,9 @@
   let dropped = $state(0);
   const isWall = $derived(slide?.type === 'qa' || (slide?.type === 'open_text' && showResults));
   const fitKey = $derived(`${slide?.id ?? ''}:${showResults}:${layout}`);
+  // The start, pause or end screen to show: the live one (also over the
+  // deck and before the session starts), or a preview of such a slide.
+  const sp = $derived(special ?? (slide && active ? viewOfSlide(slide, serverTime || Date.now()) : undefined));
 </script>
 
 {#snippet player(s: Slide)}
@@ -100,16 +108,18 @@
   style={vars}
   lang={lang}
 >
-  {#if settings.show_join_bar !== false && code && layout !== 'minimal'}
+  {#if settings.show_join_bar !== false && code && layout !== 'minimal' && sp?.kind !== 'start'}
     <JoinBar {code} {publicURL} qr={!preview} compact={preview} {join} />
   {/if}
   {#if settings.logo}<img class="logo" use:art={settings.logo} alt="" />{/if}
 
   <div class="frame body" data-frame={settings.frame}>
-    {#if active && showTimer && slide?.type === 'content'}
+    {#if active && showTimer && slide?.type === 'content' && !sp}
       <div class="cclock"><SlideTimer timer={timer!} {serverTime} big={!preview} announce={!preview} /></div>
     {/if}
-    {#if !active}
+    {#if sp}
+      <SpecialScreen view={sp} {serverTime} {code} {publicURL} {join} timer={!sp.overlay && showTimer ? timer : undefined} {preview} />
+    {:else if !active}
       <div class="hero">
         <h1 class="title">{title}</h1>
         <p class="sub">{ta('screen.startingSoon')}</p>
