@@ -663,7 +663,7 @@ The owner can set a retention for a single presentation on its results page: the
 The dependency set is deliberately small and well known:
 
 * the Go standard library
-* `golang.org/x/{crypto,sys,oauth2}`
+* `golang.org/x/{crypto,sys,oauth2}`, and `golang.org/x/term` (reads a password without echo for `plenum user add -password`)
 * `github.com/coreos/go-oidc/v3`
 * `github.com/russellhaering/goxmldsig` and `github.com/beevik/etree` (SAML signature verification over a small, inspectable XML tree; chosen over a full SAML framework so Plenum controls exactly which element is trusted). `goxmldsig` pulls in `github.com/jonboulle/clockwork`. All are pure Go and build with `CGO_ENABLED=0`.
 * the database drivers (`modernc.org/sqlite`, `jackc/pgx/v5`, `go-sql-driver/mysql`)
