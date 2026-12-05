@@ -36,6 +36,12 @@ test-race: ## Run Go tests with the race detector
 test-web: ## Run frontend unit tests with coverage thresholds
 	cd web && npm run coverage
 
+test-tls-scripts: ## Test the TLS certificate scripts (PLENUM=bin/plenum also serves a generated certificate)
+	scripts/tls-scripts-test.sh
+
+tls-selfsigned: ## Self-signed certificate in ./tls for built-in TLS (NAMES="plenum.lan 192.168.1.20", CA=1 for a local CA)
+	scripts/tls-selfsigned.sh $(if $(CA),--ca) $(NAMES)
+
 cover: ## Go coverage with floor (COVER_FLOOR, default 90)
 	COVER_FLOOR=$(COVER_FLOOR) scripts/coverage.sh
 
@@ -92,4 +98,4 @@ clean: ## Remove build outputs (bin/, coverage files, SELinux build dir)
 	rm -f coverage.out coverage.html deploy/selinux/plenum.pp
 	rm -f $(BIN)/plenum $(BIN)/plenum-loadtest
 
-.PHONY: help web build all test test-race test-web cover fuzz lint integrations config-check loadtest screenshots dev run docker repro-check k8s seccomp-profile selinux clean
+.PHONY: help web build all test test-race test-web test-tls-scripts tls-selfsigned cover fuzz lint integrations config-check loadtest screenshots dev run docker repro-check k8s seccomp-profile selinux clean
