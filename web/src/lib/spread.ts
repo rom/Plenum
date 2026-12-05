@@ -135,3 +135,73 @@ export function setConsoleSpread(on: boolean): void {
 export function exportQuery(on: boolean): string {
   return on ? '?spread=1' : '';
 }
+
+// ------------------------------------------------- raw observations (charts)
+// Mirrors of internal/spread's Quantile, Summarize and Distribution, used by
+// the histogram and box plot content-slide charts, which carry raw
+// observations instead of answers.
+
+const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const round2 = (v: number) => Math.round(v * 100) / 100;
+
+/** Quantile q (0–1) of sorted values with linear interpolation. */
+export function quantile(sorted: number[], q: number): number {
+  if (sorted.length === 0) return 0;
+  const p = Math.min(1, Math.max(0, q)) * (sorted.length - 1);
+  const lo = Math.floor(p);
+  const hi = Math.min(lo + 1, sorted.length - 1);
+  return sorted[lo] + (sorted[hi] - sorted[lo]) * (p - lo);
+}
+
+/** Five-number summary, mean and sample SD (n ≥ 2) rounded to two decimals; null for no values. */
+export function summarize(values: number[]): SpreadSummary | null {
+  const vs = values.filter(finite).sort((a, b) => a - b);
+  const n = vs.length;
+  if (n === 0) return null;
+  const mean = vs.reduce((a, b) => a + b, 0) / n;
+  const out: SpreadSummary = {
+    n,
+    min: round2(vs[0]),
+    q1: round2(quantile(vs, 0.25)),
+    median: round2(quantile(vs, 0.5)),
+    q3: round2(quantile(vs, 0.75)),
+    max: round2(vs[n - 1]),
+    mean: round2(mean),
+  };
+  if (n >= 2) out.sd = round2(Math.sqrt(vs.reduce((a, v) => a + (v - mean) ** 2, 0) / (n - 1)));
+  return out;
+}
+
+/** Smallest and largest finite value ([0, 0] for none). */
+export function range(values: number[]): [number, number] {
+  const vs = values.filter(finite);
+  return vs.length ? [Math.min(...vs), Math.max(...vs)] : [0, 0];
+}
+
+/** Most bins of one whole number each; above that, ten equal bins. */
+export const maxBins = 21;
+const equalBins = 10;
+
+/**
+ * Counts values in bins over lo–hi: one bin per whole number when every
+ * value and both ends are whole and there are at most 21 of them,
+ * otherwise ten bins of equal width (the last one closed).
+ */
+export function distribution(values: number[], lo: number, hi: number): SpreadBin[] {
+  if (hi < lo) [lo, hi] = [hi, lo];
+  const whole = Number.isInteger(lo) && Number.isInteger(hi) && hi - lo + 1 <= maxBins && values.every((v) => !finite(v) || Number.isInteger(v));
+  const bins: SpreadBin[] = [];
+  if (whole) for (let x = lo; x <= hi; x++) bins.push({ from: x, to: x, count: 0 });
+  else if (hi === lo) bins.push({ from: lo, to: hi, count: 0 });
+  else {
+    const w = (hi - lo) / equalBins;
+    for (let i = 0; i < equalBins; i++) bins.push({ from: round2(lo + i * w), to: round2(lo + (i + 1) * w), count: 0 });
+    bins[equalBins - 1].to = round2(hi);
+  }
+  for (const v of values) {
+    if (!finite(v)) continue;
+    const i = whole ? v - lo : hi === lo ? 0 : Math.floor(((v - lo) / (hi - lo)) * equalBins);
+    bins[Math.min(Math.max(i, 0), bins.length - 1)].count++;
+  }
+  return bins;
+}

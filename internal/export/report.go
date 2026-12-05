@@ -239,7 +239,7 @@ func BuildReport(in ReportInput) *Report {
 			if sl.DataChart == nil {
 				continue
 			}
-			rs.Blocks = dataChartBlocks(sl.DataChart)
+			rs.Blocks = dataChartBlocks(sl.DataChart, lang)
 		case sl.Type == model.Leaderboard:
 			if r == nil || len(r.Leaderboard) == 0 {
 				continue
@@ -470,11 +470,21 @@ func leaderboardBlocks(r *live.Results) []Block {
 }
 
 // singleSeries lists the data chart types drawn from the first series.
-var singleSeries = map[string]bool{"bar": true, "column": true, "pie": true, "donut": true, "funnel": true, "gauge": true, "waterfall": true}
+var singleSeries = map[string]bool{"bar": true, "column": true, "pie": true, "donut": true, "funnel": true, "gauge": true, "waterfall": true,
+	"lollipop": true, "treemap": true}
 
-func dataChartBlocks(c *model.DataChart) []Block {
+// dataChartBlocks draws a content slide's chart: single-series charts as
+// bars or columns, histograms as columns of their bins, box plots as box
+// plots with a table of their figures, and everything else as a table.
+func dataChartBlocks(c *model.DataChart, lang string) []Block {
 	title := clip(c.Title, model.MaxChartTitleRunes)
 	unit := clip(c.Unit, model.MaxChartUnitRunes)
+	switch {
+	case c.Type == "histogram" && len(c.Series) > 0:
+		return histogramBlocks(c, title, lang)
+	case c.Type == "box_plot" && len(c.Series) > 0:
+		return boxPlotBlocks(c, title, unit, lang)
+	}
 	if singleSeries[c.Type] && len(c.Series) > 0 {
 		var bars []Bar
 		maxV := 0.0

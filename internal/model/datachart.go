@@ -24,6 +24,22 @@ import (
 //     and a total bar is appended.
 //   - gauge: the first value of the first series is the KPI; YMax, when set,
 //     is the target (full ring) and YMin the ring's start (default 0).
+//   - grouped_bar: every series, as horizontal bars side by side.
+//   - percent_bar: every series, stacked to 100 % per label (shares of each
+//     row's total); values cannot be negative.
+//   - lollipop, treemap: the first series only; treemap values cannot be
+//     negative and need one above zero.
+//   - dumbbell: the first two series, a line from the first to the second
+//     value per label (before and after).
+//   - bubble: each label is a bubble; the first series holds the x values,
+//     the second the y values and the third the sizes (not negative).
+//   - heatmap: a grid of labels (rows) by series (columns), the value in
+//     every cell.
+//   - histogram: the first series holds raw observations (one per label);
+//     the chart counts them in bins (one per whole number when at most 21,
+//     otherwise ten of equal width).
+//   - box_plot: every series is a group of raw observations (one per
+//     label); one box plot per series.
 type DataChart struct {
 	Type       string        `json:"type" yaml:"type"`
 	Title      string        `json:"title,omitempty" yaml:"title,omitempty"`
@@ -47,6 +63,8 @@ var DataChartTypes = []string{
 	"bar", "column", "grouped_column", "stacked_column", "stacked_bar",
 	"line", "area", "stacked_area", "pie", "donut", "scatter", "radar",
 	"funnel", "gauge", "waterfall", "table",
+	"grouped_bar", "percent_bar", "lollipop", "dumbbell", "bubble",
+	"heatmap", "treemap", "histogram", "box_plot",
 }
 
 // Limits on data charts.
@@ -125,7 +143,7 @@ func NormalizeDataChart(c *DataChart, field string) error {
 	}
 	first := c.Series[0].Values
 	switch c.Type {
-	case "pie", "donut", "funnel":
+	case "pie", "donut", "funnel", "treemap":
 		total := 0.0
 		for j, v := range first {
 			if v < 0 {
@@ -143,6 +161,27 @@ func NormalizeDataChart(c *DataChart, field string) error {
 	case "scatter":
 		if len(c.Series) < 2 {
 			return verr(f("series"), "scatter charts need an x series and at least one y series")
+		}
+	case "dumbbell":
+		if len(c.Series) < 2 {
+			return verr(f("series"), "dumbbell charts need two series (from and to)")
+		}
+	case "bubble":
+		if len(c.Series) < 3 {
+			return verr(f("series"), "bubble charts need an x, a y and a size series")
+		}
+		for j, v := range c.Series[2].Values {
+			if v < 0 {
+				return verr(fmt.Sprintf("%s[2].values[%d]", f("series"), j), "bubble sizes cannot be negative")
+			}
+		}
+	case "percent_bar":
+		for i := range c.Series {
+			for j, v := range c.Series[i].Values {
+				if v < 0 {
+					return verr(fmt.Sprintf("%s[%d].values[%d]", f("series"), i, j), "100 %% bars cannot show negative values")
+				}
+			}
 		}
 	}
 	return nil

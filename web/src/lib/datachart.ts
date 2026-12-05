@@ -1,9 +1,11 @@
 // Pure maths and helpers for presenter-authored data charts on content
-// slides: nice axis ticks, scales, stacking, waterfall and funnel steps,
-// radar geometry, value formatting, CSV/TSV paste parsing, sample data and
+// slides: nice axis ticks, scales, stacking (also to 100 %), waterfall and
+// funnel steps, radar geometry, histogram bins, box plot figures, treemap
+// tiles, bubble sizes, heatmap shades, value formatting, CSV/TSV paste parsing, sample data and
 // client-side validation that mirrors internal/model/datachart.go.
 import type { ChartSeries, DataChart } from './types';
 import { locale } from './format';
+import { distribution, range, summarize, type SpreadBin, type SpreadSummary } from './spread';
 
 export type DataChartType =
   | 'bar'
@@ -21,21 +23,39 @@ export type DataChartType =
   | 'funnel'
   | 'gauge'
   | 'waterfall'
-  | 'table';
+  | 'table'
+  | 'grouped_bar'
+  | 'percent_bar'
+  | 'lollipop'
+  | 'dumbbell'
+  | 'bubble'
+  | 'heatmap'
+  | 'treemap'
+  | 'histogram'
+  | 'box_plot';
 
 export const dataChartTypes: DataChartType[] = [
   'column',
   'bar',
   'grouped_column',
+  'grouped_bar',
   'stacked_column',
   'stacked_bar',
+  'percent_bar',
+  'lollipop',
+  'dumbbell',
   'line',
   'area',
   'stacked_area',
   'pie',
   'donut',
+  'treemap',
   'scatter',
+  'bubble',
   'radar',
+  'heatmap',
+  'histogram',
+  'box_plot',
   'funnel',
   'gauge',
   'waterfall',
@@ -45,16 +65,20 @@ export const dataChartTypes: DataChartType[] = [
 /** Server-side limits (keep in sync with internal/model/datachart.go). */
 export const chartLimits = { labels: 50, series: 8, labelRunes: 80, titleRunes: 200, unitRunes: 16, value: 1e15 } as const;
 
-const single = new Set<string>(['bar', 'column', 'pie', 'donut', 'funnel', 'waterfall', 'gauge']);
+const single = new Set<string>(['bar', 'column', 'pie', 'donut', 'funnel', 'waterfall', 'gauge', 'lollipop', 'treemap', 'histogram']);
+/** Types that draw a fixed number of series (the rest are kept but not drawn). */
+const fixedSeries: Record<string, number> = { dumbbell: 2, bubble: 3 };
 
-/** Whether a chart type draws every series (false: only the first). */
+/** Whether a chart type draws every series (false: only the first, or the first two or three). */
 export function usesAllSeries(type: string): boolean {
-  return !single.has(type);
+  return !single.has(type) && !(type in fixedSeries);
 }
 
 /** Series actually drawn for a chart. */
 export function drawnSeries(c: DataChart): ChartSeries[] {
-  return usesAllSeries(c.type) ? c.series : c.series.slice(0, 1);
+  if (single.has(c.type)) return c.series.slice(0, 1);
+  if (c.type in fixedSeries) return c.series.slice(0, fixedSeries[c.type]);
+  return c.series;
 }
 
 const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
@@ -197,6 +221,135 @@ export function gaugeFraction(value: number, min: number, max: number): number {
   return Math.min(1, Math.max(0, (num(value) - min) / (max - min)));
 }
 
+/** Stacks series as shares (0–100) of each label's total; negative values count as 0. */
+export function percentStack(series: number[][]): Band[][] {
+  const n = Math.max(0, ...series.map((s) => s.length));
+  const totals = Array.from({ length: n }, (_, i) => series.reduce((a, s) => a + Math.max(0, num(s[i])), 0));
+  const acc = new Array<number>(n).fill(0);
+  return series.map((s) =>
+    Array.from({ length: n }, (_, i) => {
+      const share = totals[i] > 0 ? (Math.max(0, num(s[i])) / totals[i]) * 100 : 0;
+      const b = { y0: acc[i], y1: acc[i] + share };
+      acc[i] += share;
+      return b;
+    }),
+  );
+}
+
+/** Raw observations of a series (one per label). */
+function observations(c: DataChart, k: number): number[] {
+  return (c.series[k]?.values ?? []).slice(0, c.labels.length);
+}
+
+/** Histogram bins of raw observations, over their own range (as the server's exports). */
+export function histogramBins(values: number[]): SpreadBin[] {
+  if (values.length === 0) return [];
+  const [lo, hi] = range(values);
+  return distribution(values, lo, hi);
+}
+
+/** Bins of a histogram chart (its first series). */
+export function chartBins(c: DataChart): SpreadBin[] {
+  return histogramBins(observations(c, 0));
+}
+
+/** Label of a histogram bin: "3" or "1.5–3". */
+export function binLabel(b: SpreadBin, lang = 'en'): string {
+  const f = (v: number) => formatValue(v, lang);
+  return b.from === b.to ? f(b.from) : `${f(b.from)}–${f(b.to)}`;
+}
+
+export interface BoxGroup {
+  name: string;
+  stats: SpreadSummary | null;
+}
+
+/** One box plot per series of a box plot chart. */
+export function boxGroups(c: DataChart): BoxGroup[] {
+  return c.series.map((s, k) => ({ name: s.name, stats: summarize(observations(c, k)) }));
+}
+
+export interface Tile {
+  /** Index of the label. */
+  i: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * Squarified treemap: tiles for the positive values (largest first) inside
+ * a w × h rectangle, each with an area proportional to its value.
+ */
+export function treemap(values: number[], w: number, h: number): Tile[] {
+  const items = values.map((v, i) => ({ i, v: Math.max(0, num(v)) })).filter((d) => d.v > 0).sort((a, b) => b.v - a.v || a.i - b.i);
+  const total = items.reduce((a, d) => a + d.v, 0);
+  const out: Tile[] = [];
+  if (!(total > 0) || !(w > 0) || !(h > 0)) return out;
+  const scale = (w * h) / total;
+  let rect = { x: 0, y: 0, w, h };
+  let rest = items.map((d) => ({ i: d.i, a: d.v * scale }));
+  const worst = (row: { a: number }[], side: number) => {
+    const sum = row.reduce((a, d) => a + d.a, 0);
+    const mx = Math.max(...row.map((d) => d.a));
+    const mn = Math.min(...row.map((d) => d.a));
+    return Math.max((side * side * mx) / (sum * sum), (sum * sum) / (side * side * mn));
+  };
+  while (rest.length) {
+    const side = Math.min(rect.w, rect.h);
+    let row = [rest[0]];
+    let k = 1;
+    while (k < rest.length && worst([...row, rest[k]], side) <= worst(row, side)) row = [...row, rest[k++]];
+    rest = rest.slice(k);
+    const sum = row.reduce((a, d) => a + d.a, 0);
+    if (rect.w >= rect.h) {
+      // a column on the left
+      const cw = rest.length ? sum / rect.h : rect.w;
+      let y = rect.y;
+      for (const d of row) {
+        const th = row.length === 1 && !rest.length ? rect.h : d.a / cw;
+        out.push({ i: d.i, x: r2(rect.x), y: r2(y), w: r2(cw), h: r2(th) });
+        y += th;
+      }
+      rect = { x: rect.x + cw, y: rect.y, w: rect.w - cw, h: rect.h };
+    } else {
+      // a row on top
+      const rh = rest.length ? sum / rect.w : rect.h;
+      let x = rect.x;
+      for (const d of row) {
+        const tw = row.length === 1 && !rest.length ? rect.w : d.a / rh;
+        out.push({ i: d.i, x: r2(x), y: r2(rect.y), w: r2(tw), h: r2(rh) });
+        x += tw;
+      }
+      rect = { x: rect.x, y: rect.y + rh, w: rect.w, h: rect.h - rh };
+    }
+  }
+  return out;
+}
+
+/** Bubble radii: area proportional to size, the largest bubble gets maxR (0 sizes get 0). */
+export function bubbleRadii(sizes: number[], maxR: number): number[] {
+  const clean = sizes.map((v) => Math.max(0, num(v)));
+  const mx = Math.max(0, ...clean);
+  return clean.map((v) => (mx > 0 ? r2(Math.sqrt(v / mx) * maxR) : 0));
+}
+
+/** Heatmap shade of a value, 0 (lowest) to 1 (highest) over all cells. */
+export function heatLevel(v: number, lo: number, hi: number): number {
+  if (!(hi > lo)) return 0.5;
+  return Math.min(1, Math.max(0, (num(v) - lo) / (hi - lo)));
+}
+
+/** Lowest and highest value of a heatmap's cells. */
+export function heatRange(c: DataChart): [number, number] {
+  const vs = c.series.flatMap((s) => s.values.slice(0, c.labels.length)).map(num);
+  return vs.length ? [Math.min(...vs), Math.max(...vs)] : [0, 0];
+}
+
+/** Chart types whose value axis follows the data instead of starting at zero. */
+const floating = new Set(['line', 'scatter', 'bubble', 'dumbbell', 'box_plot']);
+
 /** Data extent [lo, hi] that the value axis must cover for a chart. */
 export function valueExtent(c: DataChart): [number, number] {
   let vals: number[];
@@ -212,6 +365,15 @@ export function valueExtent(c: DataChart): [number, number] {
     case 'scatter':
       vals = c.series.slice(1).flatMap((s) => s.values);
       break;
+    case 'bubble':
+      vals = c.series[1]?.values ?? [];
+      break;
+    case 'percent_bar':
+      vals = [0, 100];
+      break;
+    case 'histogram':
+      vals = chartBins(c).map((b) => b.count);
+      break;
     default:
       vals = drawnSeries(c).flatMap((s) => s.values);
   }
@@ -221,7 +383,7 @@ export function valueExtent(c: DataChart): [number, number] {
   let hi = Math.max(...vals);
   // Bars and areas are measured from zero; lines and scatter show the trend.
   // Lines and scatter points get 5% headroom so marks never sit on the frame.
-  if (c.type !== 'line' && c.type !== 'scatter') {
+  if (!floating.has(c.type)) {
     lo = Math.min(0, lo);
     hi = Math.max(0, hi);
   } else {
@@ -525,7 +687,52 @@ export function sampleChart(type: DataChartType, t: T): DataChart {
       };
     case 'bar':
     case 'column':
+    case 'lollipop':
       return { type, labels: q(4), series: [{ name: t('chart.sample.sales'), values: [12, 19, 15, 24] }] };
+    case 'treemap':
+      return { type, labels: [t('chart.sample.a'), t('chart.sample.b'), t('chart.sample.c'), t('chart.sample.e'), t('chart.sample.d')], series: [{ name: t('chart.sample.sales'), values: [40, 25, 15, 12, 8] }] };
+    case 'dumbbell':
+      return {
+        type,
+        labels: [t('chart.sample.a'), t('chart.sample.b'), t('chart.sample.c'), t('chart.sample.d')],
+        series: [
+          { name: t('chart.sample.before'), values: [42, 55, 61, 38] },
+          { name: t('chart.sample.after'), values: [58, 63, 59, 52] },
+        ],
+      };
+    case 'bubble':
+      return {
+        type,
+        labels: ['A', 'B', 'C', 'D', 'E'],
+        series: [
+          { name: t('chart.sample.x'), values: [2, 4, 5, 7, 9] },
+          { name: t('chart.sample.y'), values: [30, 55, 42, 70, 60] },
+          { name: t('chart.sample.size'), values: [10, 40, 25, 15, 60] },
+        ],
+      };
+    case 'heatmap':
+      return {
+        type,
+        labels: [t('chart.sample.mon'), t('chart.sample.tue'), t('chart.sample.wed'), t('chart.sample.thu'), t('chart.sample.fri')],
+        series: [
+          { name: t('chart.sample.morning'), values: [12, 18, 15, 20, 9] },
+          { name: t('chart.sample.midday'), values: [30, 26, 34, 28, 22] },
+          { name: t('chart.sample.afternoon'), values: [18, 21, 17, 24, 12] },
+        ],
+      };
+    case 'histogram': {
+      const v = [3, 5, 4, 6, 5, 7, 4, 5, 6, 8, 5, 6, 4, 7, 5, 6, 3, 5, 6, 7];
+      return { type, labels: v.map((_, i) => `${t('chart.sample.obs')} ${i + 1}`), series: [{ name: t('chart.sample.y'), values: v }] };
+    }
+    case 'box_plot':
+      return {
+        type,
+        labels: Array.from({ length: 8 }, (_, i) => `${t('chart.sample.obs')} ${i + 1}`),
+        series: [
+          { name: t('chart.sample.groupA'), values: [12, 15, 14, 18, 20, 16, 13, 17] },
+          { name: t('chart.sample.groupB'), values: [9, 22, 14, 25, 19, 11, 21, 16] },
+        ],
+      };
     default:
       return {
         type,
@@ -543,7 +750,15 @@ export function changeChartType(c: DataChart, type: DataChartType, t: T): DataCh
   const out: DataChart = JSON.parse(JSON.stringify(c));
   out.type = type;
   if (type === 'radar') while (out.labels.length < 3) addRow(out, `${t('chart.row')} ${out.labels.length + 1}`);
-  if (type === 'scatter' && out.series.length < 2) addSeries(out, t('chart.sample.y'));
+  if ((type === 'scatter' || type === 'bubble' || type === 'dumbbell') && out.series.length < 2) addSeries(out, type === 'dumbbell' ? t('chart.sample.after') : t('chart.sample.y'));
+  if (type === 'bubble' && out.series.length < 3) {
+    addSeries(out, t('chart.sample.size'));
+    out.series[2].values = out.labels.map(() => 1);
+  }
+  if (type === 'percent_bar' || type === 'treemap' || type === 'bubble') {
+    const ss = type === 'percent_bar' ? out.series : type === 'treemap' ? out.series.slice(0, 1) : out.series.slice(2, 3);
+    for (const se of ss) se.values = se.values.map((v) => Math.max(0, v));
+  }
   return out;
 }
 
@@ -582,9 +797,12 @@ export function chartProblems(c: DataChart): string[] {
   if (c.series.some((s) => s.values.length !== c.labels.length || s.values.some((v) => !Number.isFinite(v) || Math.abs(v) > chartLimits.value))) p.push('chart.problem.values');
   if (c.y_min !== undefined && c.y_max !== undefined && c.y_min >= c.y_max) p.push('chart.problem.range');
   const first = c.series[0]?.values ?? [];
-  if (['pie', 'donut', 'funnel'].includes(c.type) && (first.some((v) => v < 0) || !(first.reduce((a, b) => a + b, 0) > 0))) p.push('chart.problem.positive');
+  if (['pie', 'donut', 'funnel', 'treemap'].includes(c.type) && (first.some((v) => v < 0) || !(first.reduce((a, b) => a + b, 0) > 0))) p.push('chart.problem.positive');
   if (c.type === 'radar' && c.labels.length < 3) p.push('chart.problem.radar');
   if (c.type === 'scatter' && c.series.length < 2) p.push('chart.problem.scatter');
+  if (c.type === 'dumbbell' && c.series.length < 2) p.push('chart.problem.dumbbell');
+  if (c.type === 'bubble' && (c.series.length < 3 || c.series[2].values.some((v) => v < 0))) p.push('chart.problem.bubble');
+  if (c.type === 'percent_bar' && c.series.some((s) => s.values.some((v) => v < 0))) p.push('chart.problem.percent');
   return p;
 }
 

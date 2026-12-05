@@ -232,3 +232,12 @@ func TestComputeUnsupportedAndJSON(t *testing.T) {
 		t.Fatal("json")
 	}
 }
+
+func TestRange(t *testing.T) {
+	if lo, hi := Range(nil); lo != 0 || hi != 0 {
+		t.Fatal("empty")
+	}
+	if lo, hi := Range([]float64{math.NaN(), 3, -2, math.Inf(1), 7}); lo != -2 || hi != 7 {
+		t.Fatalf("%v %v", lo, hi)
+	}
+}

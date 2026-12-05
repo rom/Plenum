@@ -858,6 +858,15 @@ Content slides can show **your own numbers** as a chart – a sales trend, a bud
 | Funnel | Conversion steps; shows each step's share of the first | first series |
 | KPI gauge | One big number; with a *target* it gets a progress ring | first value |
 | Waterfall | How a start value changes step by step; a total bar is added | first series (first value = start) |
+| Grouped bars | Series side by side per category, with long category names | all series |
+| 100 % bars | Each category's mix: every bar is split into the series' shares of its total (values must be ≥ 0) | all series |
+| Lollipop | Many categories with less ink than columns | first series |
+| Dumbbell | Before and after per category; the right-hand column shows "before → after" | first series = before, second = after |
+| Bubble | Three measures at once; each row is a bubble whose area shows the size | first = X, second = Y, third = size (≥ 0) |
+| Heat map | A grid of rows × series (weekday × time of day); darker means higher, values are written in the cells | all series |
+| Treemap | Shares of one whole as tiles, for more parts than a pie can show (values must be ≥ 0) | first series |
+| Histogram | How raw observations are distributed: enter one observation per row; they are counted in bins (one per whole number when there are at most 21, otherwise ten equal bins) | first series |
+| Box plot | Comparing the spread of groups: each series is a group of raw observations (one per row); each gets a box from the lower to the upper quartile, a median line, a mean dot and whiskers to the lowest and highest value | all series |
 | Table | The exact numbers | all series |
 
 **Editing data.** The grid works like a small spreadsheet: rows are labels (categories, months, slices, funnel steps), columns are series. *Enter* moves down and adds a row at the end; *Add row* / *Add series* grow the table (up to 50 rows and 8 series). Set a *unit* (`%`, `kr`, `$`, `MSEK`…) to show it with every value, fix the axis with *Axis from / to*, and hide value labels or the legend when a slide gets crowded.
@@ -875,7 +884,9 @@ Numbers are read with this rule, so both Nordic and English spreadsheets work:
 
 Cells that are empty or not numbers become 0.
 
-**On the big screen** charts are drawn as SVG in the theme's chart colours and font, with large labels, nice round axis ticks and short animations (none when the viewer prefers reduced motion). Participants see the same chart on their phones. Every chart carries a hidden data table for screen readers; lines and legends use different marker shapes, slices are labelled with percentages, and colours beyond the sixth series are hatched so colour is never the only cue.
+**On the big screen** charts are drawn as SVG in the theme's chart colours and font, with large labels, nice round axis ticks and short animations (none when the viewer prefers reduced motion). Participants see the same chart on their phones. Every chart carries a hidden data table for screen readers; lines and legends use different marker shapes, slices are labelled with percentages, and colours beyond the sixth series are hatched so colour is never the only cue. Heat-map cells and treemap tiles carry their values as text, dumbbells use two marker shapes, and histograms and box plots also get a hidden table of their bins or figures (n, minimum, quartiles, median, maximum, mean).
+
+**In exports** (PDF, PowerPoint, Word, RTF) single-series charts such as lollipops and treemaps are drawn as bars, histograms as columns of their bins and box plots as box plots with a table of their figures; the other types are exported as a table of the numbers. Markdown, YAML and JSON keep every type unchanged (`data_chart.type`).
 
 ---
 

@@ -160,7 +160,7 @@ func ContentReport(m TableMeta, decks []*model.Presentation, notes bool) *Report
 				rs.Blocks = append(rs.Blocks, Block{Kind: KindList, Title: cl.Correct, Items: clipAll(sl.Accepted)})
 			}
 			if sl.DataChart != nil {
-				rs.Blocks = append(rs.Blocks, dataChartBlocks(sl.DataChart)...)
+				rs.Blocks = append(rs.Blocks, dataChartBlocks(sl.DataChart, rep.Lang)...)
 			}
 			if n := lines(sl.Notes); notes && len(n) > 0 {
 				rs.Blocks = append(rs.Blocks, Block{Kind: KindList, Title: cl.Notes, Items: n})
