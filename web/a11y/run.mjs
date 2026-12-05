@@ -811,17 +811,19 @@ async function main() {
             await phone.locator('main .ws details button[type=submit]').click();
           },
           sudoku: async () => {
-            // Keyboard: the first empty cell, a digit, a pencil mark, a conflict; then the number pad.
-            const cell = phone.locator('main .sd [role=gridcell][tabindex="0"]');
-            await cell.focus();
+            // Keyboard on empty cells (givens take no input and disable the
+            // pad): a digit, then pencil marks; then the number pad.
+            const empty = phone.locator('main .sd [role=gridcell]:not(.given)');
+            await empty.nth(0).click();
             await phone.keyboard.press('1');
-            await phone.keyboard.press('ArrowRight');
+            await empty.nth(1).click();
             await phone.keyboard.press('p');
             await phone.keyboard.press('2');
             await phone.keyboard.press('3');
             await check(phone, 'participant: sudoku with a digit and pencil marks');
             await phone.keyboard.press('p');
-            await phone.locator('main .sd .pad button.digit').first().click();
+            await empty.nth(2).click();
+            await phone.locator('main .sd .pad button.digit:not([disabled])').first().click();
           },
           nonogram: async () => {
             // Keyboard: fill, move, mark empty; then a tap in X mode and an error check.
