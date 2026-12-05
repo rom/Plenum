@@ -212,6 +212,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/v1/presentations/{id}/permissions", full(s.handlePermissions))
 	mux.HandleFunc("GET /api/v1/presentations/{id}/access", full(s.handleListAccess))
 	mux.HandleFunc("POST /api/v1/presentations/{id}/access", full(s.handleGrantAccess))
+	mux.HandleFunc("POST /api/v1/presentations/{id}/access/bulk", full(s.handleBulkGrantAccess))
 	mux.HandleFunc("PUT /api/v1/presentations/{id}/access/{user}", full(s.handleUpdateAccess))
 	mux.HandleFunc("DELETE /api/v1/presentations/{id}/access/{user}", full(s.handleRevokeAccess))
 	mux.HandleFunc("POST /api/v1/presentations/{id}/access/groups", full(s.handleGrantGroupAccess))

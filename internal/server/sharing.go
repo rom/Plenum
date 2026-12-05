@@ -130,20 +130,15 @@ func (s *Server) handleListAccess(w http.ResponseWriter, r *http.Request) {
 
 // shareTarget validates a share role for a grantee.
 func (s *Server) shareTarget(w http.ResponseWriter, r *http.Request, p *model.Presentation, target *store.User, role string) bool {
-	me := principalFrom(r.Context()).user
-	switch {
-	case !auth.ValidShareRole(role):
+	if !auth.ValidShareRole(role) {
 		s.fail(w, r, &model.ValidationError{Field: "role", Message: "role must be viewer, moderator, editor or co-owner"})
-	case target.ID == p.OwnerID:
-		writeErr(w, http.StatusConflict, "owner", "this person owns the presentation")
-	case target.ID == me.ID:
-		writeErr(w, http.StatusConflict, "self", "you cannot change your own access")
-	case !auth.ShareRoleFits(target.Role, role):
-		writeErr(w, http.StatusUnprocessableEntity, "role_not_allowed", "this person's account role cannot use that access level")
-	default:
-		return true
+		return false
 	}
-	return false
+	if status, code, msg := shareRefusal(p, principalFrom(r.Context()).user, target, role); code != "" {
+		writeErr(w, status, code, msg)
+		return false
+	}
+	return true
 }
 
 func (s *Server) handleGrantAccess(w http.ResponseWriter, r *http.Request) {

@@ -268,10 +268,11 @@ A presentation can be shared with individual colleagues (accounts on the same in
 * **Lifecycle.** Deleting a presentation deletes its grants; deleting a user deletes their grants. Disabled accounts cannot sign in, so their grants are inert, and they are shown as disabled in the share dialog.
 * **Account enumeration.** To share, presenters must be able to find colleagues, which unavoidably reveals that an address has an account. Plenum keeps that to what sharing needs:
   * only roles that can share (`presentation.write.own`) can search; analysts and participants cannot;
-  * the search needs at least 3 characters and returns at most 8 enabled accounts, never the caller, with only ID, e-mail and name (no role, status or login times);
+  * the search needs at least 3 characters and returns at most 8 enabled accounts whose address, name or a later word of the name starts with the query, never the caller, with only ID, e-mail and name (no role, status or login times);
   * `sharing.user_search: exact` turns suggestions off, so only someone who already knows a full address can confirm it exists;
   * searches and share attempts share a per-user rate limit (60/minute, burst 30), so bulk harvesting is slow and visible in the audit log (`share.*`);
-  * an unknown address and a disabled account give the same `404 no_user`.
+  * an unknown address and a disabled account give the same `404 no_user`;
+  * the share dialog's `@name` syntax and bulk sharing (`POST …/access/bulk`, at most 20 names or addresses) resolve names through the same search with the same rules, so they reveal nothing the suggestions would not: candidates for an ambiguous name are the search's own results (at most 8), a two-letter name (`@bo`) only matches an address before the `@` or a first name exactly, `exact` mode refuses names (`email_required`), and every token costs one unit of the same per-user rate limit, so a bulk request is never cheaper than the same number of searches. Each resulting grant is checked and audited exactly like a single share.
 
   Operators who consider the staff directory sensitive should use `exact`.
 
