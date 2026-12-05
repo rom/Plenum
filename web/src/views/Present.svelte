@@ -40,6 +40,8 @@
   import { soundDirector } from '../state/sound.svelte';
   import { eventOn, hasSound, trackFor } from '../lib/sound';
   import { provideQRZoom } from '../state/qrzoom';
+  import SpreadView from '../components/SpreadView.svelte';
+  import { consoleSpread, setConsoleSpread } from '../lib/spread';
 
   // With rid set this is the console of a rehearsal or demo run: the same
   // controls drive a private, unsaved copy with a simulated audience.
@@ -69,6 +71,13 @@
   });
 
   let help = $state(false);
+  // "Show spread": the presenter's own view (remembered in this browser);
+  // the big screen shows it only on the separate "on the big screen" toggle.
+  let showSpread = $state(consoleSpread());
+  function toggleSpread() {
+    showSpread = !showSpread;
+    setConsoleSpread(showSpread);
+  }
   let tab = $state<'qa' | 'entries' | 'words' | 'grading'>('qa');
   let showQA = $state(true);
   let copied = $state(false);
@@ -349,6 +358,7 @@
             title={f.title}
             join={f.join}
             showQR={!!st.join_qr}
+            spread={!!st.spread_screen}
             preview
             onword={slide?.type === 'word_cloud' ? (w) => act('hide_word', { word: w }) : undefined}
           />
@@ -418,6 +428,21 @@
           <span class="resp">{t('present.responses', { count: respondents })}</span>
           <button class="btn big primary" disabled={!canNext} onclick={() => act('next')}>{t('present.next')}<Icon name="chevron-right" /></button>
         </div>
+        {#if f.results?.spread}
+          <section class="spreadbox" aria-labelledby="spread-h">
+            <div class="sec-head">
+              <h3 id="spread-h">{t('spread.title')}</h3>
+              <span class="spacer"></span>
+              <button class="btn sm toggle" class:on={showSpread} aria-pressed={showSpread} aria-describedby="spread-hint" onclick={toggleSpread}><Icon name="bars" size={16} />{t('spread.show')}</button>
+              <button class="btn sm toggle" class:on={!!st.spread_screen} aria-pressed={!!st.spread_screen} aria-describedby="spread-screen-hint" onclick={() => act(st.spread_screen ? 'hide_spread' : 'show_spread')}><Icon name="screen" size={16} />{t('spread.onScreen')}</button>
+            </div>
+            <p class="hint" id="spread-hint">{t('spread.showHint')}</p>
+            <p class="hint" id="spread-screen-hint">{t('spread.onScreenHint')}</p>
+            {#if showSpread}
+              <SpreadView spread={f.results.spread} {slide} lang={lang()} />
+            {/if}
+          </section>
+        {/if}
         {#if f.reactions}
           <div class="reacts" aria-label={t('present.reactions')}>
             {#each Object.entries(f.reactions) as [k, n] (k)}<span class="pill">{({ like: '👍', love: '❤️', laugh: '😂', wow: '😮', clap: '👏' } as Record<string, string>)[k]} {n}</span>{/each}
@@ -653,4 +678,7 @@
   @media (max-width: 1100px) {
     .layout { grid-template-columns: 1fr; grid-template-areas: 'now' 'mod' 'side'; }
   }
+  .spreadbox { margin-top: 0.8rem; padding: 0.8rem 1rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
+  .spreadbox h3 { margin: 0; font-size: 1rem; }
+  .spreadbox .hint { margin: 0.3rem 0 0; }
 </style>

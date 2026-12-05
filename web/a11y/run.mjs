@@ -1230,6 +1230,7 @@ async function main() {
       const current = await api(op, srv.url, 'GET', `/api/v1/presentations/${pres.id}`);
       const dayIdx = current.slides.findIndex((x) => x.type === 'multiple_choice' && !x.multi_select);
       const coffeeIdx = current.slides.findIndex((x) => x.type === 'yes_no');
+      const scaleIdx = current.slides.findIndex((x) => x.type === 'scale');
       const crowd = [];
       for (let i = 0; i < 12; i++) {
         const j = await fetch(srv.url + '/api/v1/join', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: created.code }) }).then((r) => r.json());
@@ -1238,6 +1239,7 @@ async function main() {
       for (const [idx, answer] of [
         [dayIdx, (i) => ({ choices: [i % 2 ? 'o0' : 'o1'] })],
         [coffeeIdx, (i) => ({ choices: [i % 3 ? 'yes' : 'no'] })],
+        [scaleIdx, (i) => ({ scores: { o0: 1 + (i % 5), o1: 3 + (i % 3) } })],
       ]) {
         await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'goto', index: idx });
         for (let i = 0; i < crowd.length; i++) {
@@ -1260,6 +1262,24 @@ async function main() {
       await check(screen, 'screen: breakdown overlay', { settle: 600 });
       await check(page, 'presenter: breakdown on big screen', { settle: 400 });
       await page.locator('.bd.compact').getByRole('button', { name: 'Hide from big screen' }).click();
+      // The spread of the answers: the console's own view (a scale and a
+      // choice question), then also on the big screen.
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'goto', index: scaleIdx });
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'show_results' });
+      await page.waitForSelector('.spreadbox');
+      if ((await page.locator('.spreadbox figure').count()) === 0) await page.locator('.spreadbox').getByRole('button', { name: 'Show spread' }).click();
+      await page.waitForSelector('.spreadbox figure table');
+      await check(page, 'presenter: spread of the answers (scale)', { settle: 600 });
+      await page.locator('.spreadbox').getByRole('button', { name: 'Spread on the big screen' }).click();
+      await screen.waitForSelector('.res figure.spread', { timeout: 10000 });
+      await check(screen, 'screen: spread of the answers (scale)', { settle: 600 });
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'goto', index: coffeeIdx });
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'show_results' });
+      await screen.waitForSelector('.res figure.spread .ci', { timeout: 10000 });
+      await check(screen, 'screen: spread of the answers (choice)', { settle: 600 });
+      await page.waitForSelector('.spreadbox figure .ci');
+      await check(page, 'presenter: spread of the answers (choice)', { settle: 600 });
+      await page.locator('.spreadbox').getByRole('button', { name: 'Spread on the big screen' }).click();
 
       // Rehearsal mode: the start dialog, the console with its banner and
       // audience controls, the big screen and a real phone (both with the
@@ -1317,6 +1337,10 @@ async function main() {
       await page.locator('.bd select').nth(1).selectOption({ label: coffeeLabel });
       await page.waitForSelector('.bd figure svg');
       await check(page, 'results', { settle: 1000 });
+      await page.getByRole('checkbox', { name: 'Show spread' }).check();
+      await page.waitForSelector('.list figure.spread table');
+      await check(page, 'results: spread of the answers', { settle: 600 });
+      await page.getByRole('checkbox', { name: 'Show spread' }).uncheck();
       // "More formats" (Word, RTF, SVG, JPG) next to the downloads.
       await page.locator('.head .more-formats > summary').click();
       await page.waitForSelector('.head .more-formats[open] .menu a');
@@ -1440,6 +1464,9 @@ async function main() {
       await page.goto(srv.url + '/analytics/' + pres.id);
       await page.waitForSelector('#h-trend');
       await check(page, 'analytics (two sessions, compare and trend)', { settle: 1200 });
+      await page.getByRole('checkbox', { name: 'Show spread' }).check();
+      await page.waitForTimeout(400);
+      await check(page, 'analytics: compare with the spread', { settle: 600 });
 
       // Scheduled sessions: a weekly schedule with invited recipients, the
       // schedule dialog, upcoming starts on the dashboard, the participant

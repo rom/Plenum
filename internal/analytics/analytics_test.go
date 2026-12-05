@@ -158,8 +158,14 @@ func TestAggregate_LogicEveryType(t *testing.T) {
 	if nu := find(qs, "nu").Num; nu.Count != 4 || nu.Mean != 25 {
 		t.Fatalf("number %+v", nu)
 	}
-	if ot := find(qs, "ot"); ot.Respondents != 4 || ot.Suppressed {
+	if ot := find(qs, "ot"); ot.Respondents != 4 || ot.Suppressed || ot.Spread != nil {
 		t.Fatalf("open text %+v", ot)
+	}
+	if sp := find(qs, "sc").Spread; sp == nil || sp.Items[0].Stats == nil || sp.Items[0].Stats.N != 4 || sp.Items[0].Stats.Median != 2.5 || sp.MinGroup != 2 {
+		t.Fatalf("scale spread %+v", sp)
+	}
+	if sp := find(qs, "mc").Spread; sp == nil || sp.Kind != "choice" || *sp.Items[0].Share != 100 || sp.Agreement == nil || *sp.Agreement != 1 {
+		t.Fatalf("choice spread %+v", sp)
 	}
 }
 
@@ -208,7 +214,7 @@ func TestAggregate_SecuritySmallGroupSuppressed(t *testing.T) {
 		t.Fatalf("group %+v", g)
 	}
 	for _, q := range ix.Aggregate(g) {
-		if !q.Suppressed || q.Options != nil || q.Words != nil || q.Statements != nil || q.Quiz != nil || q.Num != nil || q.Ranking != nil || q.Points != nil {
+		if !q.Suppressed || q.Options != nil || q.Words != nil || q.Statements != nil || q.Quiz != nil || q.Num != nil || q.Ranking != nil || q.Points != nil || q.Spread != nil {
 			t.Fatalf("breakdown leaked for %s: %+v", q.SlideID, q)
 		}
 		sl, _ := ix.Pres.SlideByID(q.SlideID)

@@ -10,6 +10,7 @@
   import MoreFormats from '../components/MoreFormats.svelte';
   import { extraFormats, type TableFormat } from '../lib/exportformats';
   import SessionInsights from '../components/SessionInsights.svelte';
+  import SpreadView from '../components/SpreadView.svelte';
   import { occurrencePair } from '../lib/schedule';
   import {
     analyticsExportURL,
@@ -49,6 +50,8 @@
   let metric = $state('');
   let edits = $state<Record<string, { label: string; cohort: string }>>({});
   let busy = $state(false);
+  // "Show spread" in the comparison: each group's spread side by side.
+  let withSpread = $state(false);
 
   async function load() {
     try {
@@ -261,6 +264,7 @@
             <span><strong>A</strong> {cmp.a.label} · {t('analytics.participantsN', { count: cmp.a.participants })}</span>
             <span><strong>B</strong> {cmp.b.label} · {t('analytics.participantsN', { count: cmp.b.participants })}</span>
           </p>
+          <label class="check"><input type="checkbox" bind:checked={withSpread} />{t('spread.show')}</label>
           <ol class="qlist">
             {#each cmp.questions as q (q.slide_id)}
               <li class="q">
@@ -295,6 +299,17 @@
                     </tbody>
                   </table>
                 </div>
+                {#if withSpread && (q.a.spread || q.b.spread)}
+                  <div class="spreads">
+                    {#each [{ g: 'A', r: q.a, label: cmp.a.label }, { g: 'B', r: q.b, label: cmp.b.label }] as side (side.g)}
+                      {#if side.r.spread}
+                        <SpreadView spread={side.r.spread} lang={lang()} caption={side.g + ' · ' + side.label} />
+                      {:else}
+                        <p class="note">{side.g}: {t('analytics.hidden', { min: data.min_group })}</p>
+                      {/if}
+                    {/each}
+                  </div>
+                {/if}
                 {#if q.a.statements?.length || q.b.statements?.length}
                   <dl class="dist">
                     {#each q.a.statements ?? q.b.statements ?? [] as st, i (st.id)}
@@ -438,4 +453,5 @@
   .tick, .lbl { fill: var(--muted); font-size: 12px; }
   .val { fill: var(--text); font-size: 13px; font-weight: 700; }
   table caption { text-align: start; font-weight: 650; padding: 0.3rem 0; }
+  .spreads { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1rem; margin-top: 0.6rem; }
 </style>

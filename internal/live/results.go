@@ -5,6 +5,7 @@ import (
 	"sort"
 
 	"github.com/rom/plenum/internal/model"
+	"github.com/rom/plenum/internal/spread"
 	"github.com/rom/plenum/internal/store"
 	"github.com/rom/plenum/internal/wordgroup"
 )
@@ -107,6 +108,10 @@ type Results struct {
 
 	// Puzzle types (see puzzles.go): the shared board.
 	Puzzle *PuzzleResult `json:"puzzle,omitempty"`
+
+	// Spread is how the answers are spread out (presenter views only;
+	// small groups suppressed, see internal/spread).
+	Spread *spread.Result `json:"spread,omitempty"`
 }
 
 // MaxWords bounds the number of distinct words sent to clients.

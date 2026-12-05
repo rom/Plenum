@@ -69,6 +69,8 @@ export interface QuestionResult {
   participation: number;
   suppressed?: boolean;
   statements?: Stat[];
+  /** How the answers are spread out; absent when suppressed. */
+  spread?: import('./spread').Spread;
 }
 
 export interface Row {

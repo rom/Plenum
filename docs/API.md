@@ -947,6 +947,7 @@ Editors with the presentation open receive the change as a normal saved revision
 | `timer_add` | – | Add 30 s (capped at 30 min). After it ran out, runs again for 30 s and, on a slide that closes answers at zero, reopens voting. Also from the phone remote |
 | `timer_stop` | – | Cancel the countdown and reset it to the full duration. Voting stays as it is. Also from the phone remote |
 | `show_join_qr` / `hide_join_qr` | – | Show or hide the full-screen join QR code on the big screens (also from the phone remote) |
+| `show_spread` / `hide_spread` | – | Also show the [spread of the answers](#spread-of-the-answers) on the big screens under the results (`state.spread_screen`); the console shows it on its own |
 | `sound_mute` / `sound_unmute` | – | Silence every big screen ([sound](#sound)); `state.sound_muted`. Also from the phone remote |
 | `phones_mute` / `phones_unmute` | – | Tell phones to stop playing sound; `state.phones_muted`, and `sound_muted` in the `ParticipantFrame`. Also from the phone remote |
 | `reset` | `target?` (slide ID) | Start a new round for the slide (current slide by default). Old answers are kept in the database but excluded from results and export. |
@@ -1245,6 +1246,8 @@ curl -b cj -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' \
 | `GET /api/v1/presentations/{id}/results/export/pptx` | results | Results report as PowerPoint (16:9) |
 | `GET /api/v1/presentations/{id}/results/export/md` | results | Results report as Markdown (`text/markdown`) |
 | `GET /api/v1/presentations/{id}/results/export/{docx\|rtf\|svg\|jpg}` | results | Results report as Word, RTF, SVG or JPEG (see [Document and picture formats](#document-and-picture-formats)) |
+
+Add `?spread=1` to any `results/export/{format}` URL to include the [spread of the answers](#spread-of-the-answers): documents and pictures get a chart and a table per question, CSV and XLSX a *Spread* sheet (`#, Type, Question, Item, Axis, n, Min, Q1, Median, Q3, Max, Mean, SD, Consensus, Count, Percent, CI low, CI high, Agreement, Note`; suppressed questions and items have a note instead of figures). The audit event `results.export` records `spread`.
 
 Additional sheets appear when they apply: *Paths* (audience pace with skip logic: the slide numbers each participant visited, slides on the path, how many were answered, whether the last one was answered) and *Teams* plus *Team members* (team play: rank, members, total, average and score per team; team and quiz points per participant).
 | `GET /api/v1/presentations/{id}/results` | results | `{presentation, slides:[{slide, results}], questions, participants}`. Content slides are included with their `data_chart` (and `results: null`). |
@@ -2036,6 +2039,26 @@ A test pins the result: with six items `o1`…`o6`, `set_size` 3, 4 rounds, slid
 * Categorise: `sorted` per item, `counts` aligned with the slide's `categories`. For a sort-into-groups quiz `match` (the correct category) and `right` are sent to presenters, and to the audience after the reveal.
 * Quiz kinds other than choice and true/false send `quiz` instead of `options`. `correct` and `partial` (counts) appear for presenters and, after the reveal, for everyone. Type-the-answer: `answers` groups typed answers by their matching key (at most 30; `correct` after the reveal; with text moderation on the audience only gets the correct ones). Order: `items` with how many put each item in its place (`right`, after the reveal) and its `avg_position`; before the reveal they are sorted by label. Matching: `items` with `match` and `right` after the reveal. Closest number: `number` as for a number guess, with `correct` and `tolerance` after the reveal. Sort into groups: `sorted` (above). Graded free text: `pending` (answers without a grade) for everyone; presenters also get `answers` and `grading` (newest first, at most 500; `key` is a pseudonymous handle, not the participant id). Graded texts never reach participants or the big screen.
 * With team play on, leaderboard results add `teams`: `[{rank, id, name, color, score, total, members}]` for every team (empty ones too), ranked by `score` (the rounded average or the sum, per `scoring`); ties share a rank and keep the configured team order. `members` counts everyone assigned to the team, including members who scored 0.
+
+
+### Spread of the answers
+
+Presenter views of the results (`presenter` frames, `GET /results`, `ResultsFor` in exports) carry `spread` for the types that have one; participant frames, embeds and shared results never do. Analytics questions (`/analytics`, comparisons) carry the same object computed over the group, absent when the question is suppressed.
+
+```json
+"spread": {
+  "kind": "numeric", "n": 24, "min_group": 5, "lo": 1, "hi": 5, "lower": false,
+  "items": [
+    { "id": "s1", "label": "Content", "stats": { "n": 24, "min": 1, "q1": 3, "median": 4, "q3": 5, "max": 5, "mean": 3.8, "sd": 1.1 },
+      "bins": [ { "from": 1, "to": 1, "count": 1 } ], "consensus": 0.71 },
+    { "id": "s2", "label": "Venue", "suppressed": true }
+  ]
+}
+```
+
+* `kind` is `numeric` (scale, NPS, ranking positions with `lower: true`, points per option, number, slider, number quiz, and matrix items twice with `axis` `x` and `y`) or `choice` (multiple choice, yes/no, image choice, choice and true/false quizzes: per option `count`, `share`, `low` and `high` in percent, a 95 % Wilson score interval, and `agreement` (0–1) for single-choice questions).
+* Quartiles interpolate linearly between the closest ranks; `sd` is the sample standard deviation and is left out below two answers. `bins` has one bin per whole value when the range has at most 21, otherwise ten bins of equal width over `lo`–`hi`. `consensus` (scale and NPS) is the Tastle–Wierman consensus.
+* `suppressed` on the object: fewer than `min_group` respondents, no figures at all; on an item: fewer than `min_group` answered that item. `min_group` is the live breakdown minimum (`privacy.breakdown_min_group_size`, raised by `settings.breakdown_min_group`, at least 2) and in analytics `privacy.min_group_size`.
 
 ### QuestionView
 

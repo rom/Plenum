@@ -180,6 +180,7 @@
       title={f.title}
       join={f.join}
       showQR={!!f.state.join_qr}
+      spread={!!f.state.spread_screen}
     />
   {/if}
   {#if f && meter && progSet}

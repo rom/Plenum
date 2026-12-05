@@ -544,8 +544,9 @@ func (s *Server) handleExportResults(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	withSpread := r.URL.Query().Get("spread") == "1"
 	if export.IsDocumentFormat(format) {
-		s.writeReport(w, r, p, sess, byID, format)
+		s.writeReport(w, r, p, sess, byID, format, withSpread)
 		return
 	}
 	s.live.Flush()
@@ -564,6 +565,9 @@ func (s *Server) handleExportResults(w http.ResponseWriter, r *http.Request) {
 	if items := sess.Followup(); len(items) > 0 {
 		sheets = append(sheets, export.FollowupSheet(s.followupRows(r.Context(), items)))
 	}
+	if withSpread {
+		sheets = append(sheets, export.SpreadSheet(p, byID))
+	}
 	name := safeFilename(p.Title) + "-results-" + s.now().UTC().Format("20060102")
 	var buf bytes.Buffer
 	if format == "csv" {
@@ -579,7 +583,7 @@ func (s *Server) handleExportResults(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Disposition", `attachment; filename="`+name+"."+format+`"`)
 	w.Header().Set("Cache-Control", "no-store")
-	s.audit(r.Context(), r, "", "results.export", "presentation", p.ID, "success", map[string]any{"format": format})
+	s.audit(r.Context(), r, "", "results.export", "presentation", p.ID, "success", map[string]any{"format": format, "spread": withSpread})
 	_, _ = w.Write(buf.Bytes())
 }
 

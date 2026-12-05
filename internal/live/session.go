@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/rom/plenum/internal/model"
+	"github.com/rom/plenum/internal/spread"
 	"github.com/rom/plenum/internal/store"
 )
 
@@ -51,6 +52,9 @@ type State struct {
 	EmbedKey string `json:"embed_key,omitempty"`
 	// JoinQR shows the join QR code full screen on the big screen.
 	JoinQR bool `json:"join_qr,omitempty"`
+	// SpreadScreen also shows the spread of the answers on the big
+	// screens (the presenter console shows it on its own toggle).
+	SpreadScreen bool `json:"spread_screen,omitempty"`
 	// SoundMuted silences the big screen; PhonesMuted tells phones to
 	// stop playing sound (see sound.go in model).
 	SoundMuted  bool `json:"sound_muted,omitempty"`
@@ -585,5 +589,20 @@ func (s *Session) results(sl *model.Slide, audience bool) *Results {
 	s.moderateForm(r, audience)
 	s.moderateQuestion(r, audience)
 	s.groupWords(sl, r, audience)
+	if !audience {
+		r.Spread = spreadOf(sl, d, s.minGroup())
+	}
 	return r
+}
+
+// spreadOf computes the spread of the current round's answers.
+func spreadOf(sl *model.Slide, d *slideData, minGroup int) *spread.Result {
+	if !spread.Supported(sl) {
+		return nil
+	}
+	answers := make([]model.Answer, 0, len(d.responses))
+	for _, r := range d.responses { // order does not matter
+		answers = append(answers, r.Answer)
+	}
+	return spread.Compute(sl, answers, minGroup)
 }

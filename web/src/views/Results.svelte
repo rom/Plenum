@@ -21,6 +21,8 @@
   import ResultShares from '../components/ResultShares.svelte';
   import { exportURL, mergedGroups, moreReportFormats, reportFormats, type ReportFormat } from '../lib/wordgroups';
   import MoreFormats from '../components/MoreFormats.svelte';
+  import SpreadView from '../components/SpreadView.svelte';
+  import { exportQuery } from '../lib/spread';
 
   let props: { id: string } = $props();
   const id = untrack(() => props.id);
@@ -28,6 +30,8 @@
   let data = $state<Data | null>(null);
   let error = $state('');
   let busy = $state(false);
+  // "Show spread": under every question and in the downloads.
+  let withSpread = $state(false);
 
   async function load() {
     try {
@@ -91,10 +95,14 @@
       <a class="btn" href="/analytics/{id}"><Icon name="activity" size={18} />{t('results.analytics')}</a>
       <div class="downloads" role="group" aria-label={t('results.downloads')}>
         {#each reportFormats as f, i (f.format)}
-          <a class="btn" class:primary={i === 0} href={exportURL(id, f.format)} download><Icon name="download" size={18} />{t(f.label)}</a>
+          <a class="btn" class:primary={i === 0} href={exportURL(id, f.format) + exportQuery(withSpread)} download><Icon name="download" size={18} />{t(f.label)}</a>
         {/each}
-        <MoreFormats formats={moreReportFormats} href={(f) => exportURL(id, f as ReportFormat)} />
+        <MoreFormats formats={moreReportFormats} href={(f) => exportURL(id, f as ReportFormat) + exportQuery(withSpread)} />
       </div>
+    </div>
+    <div class="spreadopt">
+      <label class="check"><input type="checkbox" bind:checked={withSpread} aria-describedby="spread-export-hint" />{t('spread.show')}</label>
+      <span class="hint" id="spread-export-hint">{t('spread.exportHint')}</span>
     </div>
     <div class="card recap">
       <div><h2><Icon name="wand" /> {t('results.recap')}</h2><p class="muted">{t('results.recapHint')}</p></div>
@@ -120,6 +128,9 @@
               <div class="res" class:cloud={s.slide.type === 'word_cloud'}>
                 <ResultsView slide={s.slide} results={s.results} lang={lang()} revealed audience={false} />
               </div>
+              {#if withSpread && s.results.spread}
+                <SpreadView spread={s.results.spread} slide={s.slide} lang={lang()} />
+              {/if}
               {#if s.slide.type === 'open_text'}
                 <TextThemes themes={s.results.themes} entries={s.results.entries} />
               {:else if s.slide.type === 'word_cloud' && mergedGroups(s.results.words).length}
@@ -179,6 +190,8 @@
   .n { width: 1.8rem; height: 1.8rem; border-radius: 50%; display: grid; place-items: center; background: var(--surface-3); font-weight: 800; font-size: 0.85rem; }
   .res.cloud { height: 320px; }
   .downloads { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+  .spreadopt { display: flex; align-items: center; gap: 0.4rem 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+  .spreadopt .hint { color: var(--muted); font-size: 0.9rem; }
   .merged { margin-top: 0.75rem; }
   .merged summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 700; }
   .merged ul { margin: 0.25rem 0 0; padding-left: 1.2rem; }

@@ -55,6 +55,7 @@ flowchart LR
 | `internal/ratelimit` | Sharded token buckets with bounded memory |
 | `internal/catalogue` | Content catalogue logic without I/O: question statistics (correct share, time, option distribution, discrimination index, flags, small-group suppression), the random draw (sampling, placing drawn slides into a deck), and the `plenum-catalogue` import/export format |
 | `internal/analytics` | Analytics over time: assigns stored answers to sessions, aggregates sessions, rounds and cohorts, comparisons with deltas, trends, small-group suppression, comparison sheets and the report trend section |
+| `internal/spread` | The spread of the answers to a question without I/O: five-number summary, mean and standard deviation, distributions, Wilson intervals of shares, agreement and consensus indices, small-group suppression; used by `internal/live` (presenter results), `internal/analytics` and the exports |
 | `internal/export` | CSV and a dependency-free XLSX writer, result sheets; results reports (one layout engine drawing PDF and PowerPoint pages, plus Markdown) |
 | `internal/pdf` | Small PDF 1.4 writer: vector shapes, standard Helvetica text (WinAnsi), PNG/JPEG images |
 | `internal/wordgroup` | Deterministic merging of similar words (folding, plural stemming, typo distance) and keyword themes for open text |
