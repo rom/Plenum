@@ -38,6 +38,7 @@ var Langs = []string{"en", "sv", "nb", "da", "fi"}
 var Categories = []string{
 	"people", "communication", "business", "education", "science", "nature", "weather", "food",
 	"travel", "sports", "celebration", "technology", "health", "shapes", "emotions", "nordic",
+	"break", "animals", "office", "arts", "games", "home",
 }
 
 // Item is one icon or illustration.

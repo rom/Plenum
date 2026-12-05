@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="60" cy="60" r="54" fill="var(--art-soft,#e7ecff)"/>
+  <ellipse cx="60" cy="100" rx="42" ry="6" fill="var(--art-stone,#dee2e6)"/>
+  <rect x="58" y="28" width="42" height="42" rx="9" fill="var(--art-1,#3b5bdb)"/>
+  <circle cx="69" cy="39" r="4" fill="var(--art-white,#ffffff)"/>
+  <circle cx="79" cy="49" r="4" fill="var(--art-white,#ffffff)"/>
+  <circle cx="89" cy="59" r="4" fill="var(--art-white,#ffffff)"/>
+  <rect x="18" y="48" width="46" height="46" rx="10" fill="var(--art-2,#e8590c)"/>
+  <circle cx="30" cy="60" r="4.5" fill="var(--art-white,#ffffff)"/>
+  <circle cx="52" cy="60" r="4.5" fill="var(--art-white,#ffffff)"/>
+  <circle cx="41" cy="71" r="4.5" fill="var(--art-white,#ffffff)"/>
+  <circle cx="30" cy="82" r="4.5" fill="var(--art-white,#ffffff)"/>
+  <circle cx="52" cy="82" r="4.5" fill="var(--art-white,#ffffff)"/>
+</svg>

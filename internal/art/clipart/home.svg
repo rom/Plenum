@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="60" cy="60" r="54" fill="var(--art-soft,#e7ecff)"/>
+  <path d="M10.5 84h99A54 54 0 0 1 10.5 84Z" fill="var(--art-leaf,#40a060)"/>
+  <rect x="76" y="30" width="9" height="20" fill="var(--art-wood-2,#7a4e2d)"/>
+  <path d="M80 26c-3-4 3-6 0-10" fill="none" stroke="var(--art-muted,#868e96)" stroke-width="3"/>
+  <rect x="30" y="56" width="60" height="42" fill="var(--art-4,#f59f00)"/>
+  <polygon points="22,60 60,26 98,60" fill="var(--art-2,#e8590c)"/>
+  <path d="M60 54c-6-4-8-6.5-8-9a4 4 0 0 1 8-2 4 4 0 0 1 8 2c0 2.5-2 5-8 9Z" fill="var(--art-white,#ffffff)"/>
+  <rect x="52" y="74" width="16" height="24" rx="2" fill="var(--art-1,#3b5bdb)"/>
+  <circle cx="64" cy="86" r="1.8" fill="var(--art-sun,#ffd43b)"/>
+  <rect x="36" y="66" width="12" height="12" rx="1" fill="var(--art-sky,#a5d8ff)"/>
+  <rect x="72" y="66" width="12" height="12" rx="1" fill="var(--art-sky,#a5d8ff)"/>
+</svg>

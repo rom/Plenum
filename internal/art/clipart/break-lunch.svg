@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="60" cy="60" r="54" fill="var(--art-soft,#e7ecff)"/>
+  <circle cx="60" cy="62" r="34" fill="var(--art-white,#ffffff)"/>
+  <circle cx="60" cy="62" r="26" fill="none" stroke="var(--art-stone,#dee2e6)" stroke-width="2"/>
+  <rect x="56" y="46" width="24" height="16" rx="5" fill="var(--art-wood,#b07a4a)"/>
+  <path d="M38 66c0-10 8-16 16-14-2 8-8 14-16 14Z" fill="var(--art-leaf,#40a060)"/>
+  <path d="M44 60c4-1 7-3 9-6" fill="none" stroke="var(--art-leaf-2,#2b7a4b)" stroke-width="2"/>
+  <circle cx="52" cy="74" r="6" fill="var(--art-red,#e03131)"/>
+  <circle cx="70" cy="72" r="8" fill="var(--art-white,#ffffff)" stroke="var(--art-stone,#dee2e6)" stroke-width="1.5"/>
+  <circle cx="70" cy="72" r="4" fill="var(--art-sun,#ffd43b)"/>
+  <path d="M12 38v12a4 4 0 0 0 8 0V38M16 38v12M16 54v40" fill="none" stroke="var(--art-muted,#868e96)" stroke-width="3.5"/>
+  <path d="M106 94V38c-5 3-7 9-7 20h7" fill="none" stroke="var(--art-muted,#868e96)" stroke-width="3.5"/>
+</svg>

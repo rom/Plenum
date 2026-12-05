@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="60" cy="60" r="54" fill="var(--art-soft,#e7ecff)"/>
+  <path d="M11.6 84h96.8A54 54 0 0 1 11.6 84Z" fill="var(--art-leaf,#40a060)"/>
+  <path d="M30 40v44M40 40v44M50 40v44M60 40v44M70 40v44M80 40v44M90 40v44M20 50h80M20 60h80M20 70h80" fill="none" stroke="var(--art-white,#ffffff)" stroke-width="1.5" opacity="0.6"/>
+  <path d="M20 86V40h80v46" fill="none" stroke="var(--art-white,#ffffff)" stroke-width="5"/>
+  <path d="M34 94h14M38 102h10" fill="none" stroke="var(--art-white,#ffffff)" stroke-width="3"/>
+  <circle cx="68" cy="90" r="13" fill="var(--art-white,#ffffff)" stroke="var(--art-dark,#343a40)" stroke-width="2"/>
+  <polygon points="68,84 74,88 72,95 64,95 62,88" fill="var(--art-dark,#343a40)"/>
+</svg>

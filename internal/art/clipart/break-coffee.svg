@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="60" cy="60" r="54" fill="var(--art-soft,#e7ecff)"/>
+  <ellipse cx="60" cy="99" rx="44" ry="8" fill="var(--art-stone,#dee2e6)"/>
+  <ellipse cx="56" cy="96" rx="36" ry="6" fill="var(--art-white,#ffffff)"/>
+  <path d="M80 50h7a12 12 0 0 1 0 24h-7" fill="none" stroke="var(--art-1,#3b5bdb)" stroke-width="7"/>
+  <path d="M28 42h52v36a16 16 0 0 1-16 16H44a16 16 0 0 1-16-16Z" fill="var(--art-1,#3b5bdb)"/>
+  <rect x="43" y="55" width="7" height="24" rx="2" fill="var(--art-white,#ffffff)"/>
+  <rect x="58" y="55" width="7" height="24" rx="2" fill="var(--art-white,#ffffff)"/>
+  <path d="M42 34c-4-5 4-9 0-14M54 32c-4-5 4-9 0-14M66 34c-4-5 4-9 0-14" fill="none" stroke="var(--art-muted,#868e96)" stroke-width="3.5"/>
+  <circle cx="99" cy="91" r="9" fill="var(--art-wood,#b07a4a)"/>
+  <circle cx="96" cy="88" r="1.8" fill="var(--art-wood-2,#7a4e2d)"/>
+  <circle cx="102" cy="93" r="1.8" fill="var(--art-wood-2,#7a4e2d)"/>
+  <circle cx="97" cy="95" r="1.5" fill="var(--art-wood-2,#7a4e2d)"/>
+</svg>

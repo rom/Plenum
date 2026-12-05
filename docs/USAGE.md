@@ -785,7 +785,7 @@ Players can use the card with a keyboard: Tab or the arrow keys move between squ
 
 ### Picture library
 
-Instead of uploading a file you can pick a picture from Plenum's built-in **picture library**: 234 line **icons** and 64 colourful **clipart** illustrations in 16 categories (people, communication, business, education, science, nature, weather, food and drink, travel, sports, celebration, technology, health, arrows and shapes, faces and feelings, Nordic and seasons). All of them were drawn for Plenum (see `internal/art/NOTICE.md`), so there is nothing to license or credit.
+Instead of uploading a file you can pick a picture from Plenum's built-in **picture library**: 354 line **icons** and 101 colourful **clipart** illustrations in 22 categories (people, communication, business, education, science, nature, weather, food and drink, travel, sports, celebration, technology, health, arrows and shapes, faces and feelings, Nordic and seasons, breaks and pauses, animals, office and tools, music and arts, games and play, home and everyday). **Breaks and pauses** has pictures for a pause slide: a coffee or tea break, a pause sign, an hourglass, a "back soon" sign with a clock, stretching, a walk outside, fruit, water, lunch and a power nap. All of them were drawn for Plenum (see `internal/art/NOTICE.md`), so there is nothing to license or credit.
 
 **From library** sits next to **Upload image** wherever a picture goes: the slide picture of every slide type, the pictures of an image choice slide, picture items (matching pairs, positioning, best–worst, pairwise, sorting), the pin quiz picture and the **logo** (Design). The background stays an upload or one of the theme backgrounds.
 
