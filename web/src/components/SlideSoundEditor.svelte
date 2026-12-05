@@ -25,8 +25,8 @@
 
 <details class="snd-ed" open={!!slide.sound}>
   <summary>{t('sound.slideTitle')}</summary>
-  <SoundField label={t('sound.open')} kind="cue" value={slide.sound?.open} onchange={(s) => setPart('open', s)} {info} />
-  <SoundField label={t('sound.slideTrack')} kind="track" value={slide.sound?.track} onchange={(s) => setPart('track', s)} {info} hint={t('sound.slideTrackHint')} />
+  <SoundField label={t('sound.open')} kind="cue" value={slide.sound?.open} onchange={(s) => setPart('open', s)} {info} {slide} />
+  <SoundField label={t('sound.slideTrack')} kind="track" value={slide.sound?.track} onchange={(s) => setPart('track', s)} {info} hint={t('sound.slideTrackHint')} {slide} />
   {#if settings.sound?.background && !slide.sound?.track}
     <label class="check"><input type="checkbox" checked={!!slide.sound?.silence} onchange={(e) => setSilence((e.currentTarget as HTMLInputElement).checked)} />{t('sound.silence')}</label>
   {/if}

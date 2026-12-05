@@ -902,6 +902,9 @@ export interface ParticipantFrame {
   progress?: import('./progress').ProgressView;
   /** The presenter muted sound on phones. */
   sound_muted?: boolean;
+  /** When the current slide opened and its answer was revealed (server ms): sound start times are scheduled on them. */
+  slide_at?: number;
+  reveal_at?: number;
 }
 
 export interface LiveState {
@@ -913,6 +916,9 @@ export interface LiveState {
   quiz_slide?: string;
   quiz_start?: number;
   started_at?: number;
+  /** When the current slide opened and its answer was revealed (server ms). */
+  slide_at?: number;
+  reveal_at?: number;
   /** The join QR code is shown full screen on the big screen. */
   join_qr?: boolean;
   /** The presenter muted the big screen / told phones to mute. */

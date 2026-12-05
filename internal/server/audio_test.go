@@ -369,3 +369,47 @@ func TestMP4Box_Boundary(t *testing.T) {
 		t.Error("ADTS frame shorter than its header accepted")
 	}
 }
+
+// Sound start times (relative to the slide, the countdown or the reveal)
+// and event offsets survive an import, a YAML export and a re-import;
+// out-of-range or misplaced ones are refused with the field.
+func TestSoundStart_ImportExportRoundTrip(t *testing.T) {
+	e := newEnv(t)
+	pres := e.user("snd4@example.com", auth.RolePresenter)
+	doc := map[string]any{"title": "Timing", "slides": []map[string]any{
+		{"type": "multiple_choice", "title": "Q", "timer": 30, "options": []map[string]any{{"label": "a"}, {"label": "b"}}, "sound": map[string]any{
+			"open":  map[string]any{"src": "library:drumroll", "start": map[string]any{"at": "countdown_end", "offset": -3}},
+			"track": map[string]any{"src": "library:tension", "start": map[string]any{"at": "slide", "offset": 12}},
+		}},
+	}, "settings": map[string]any{"sound": map[string]any{
+		"events":  map[string]any{"time_up": "both"},
+		"offsets": map[string]any{"time_up": -2.5},
+	}}}
+	var p model.Presentation
+	r := pres.do("POST", "/api/v1/presentations/import", doc)
+	r.json(t, &p)
+	if r.code != 201 {
+		t.Fatalf("%d %s", r.code, r.body)
+	}
+	y := pres.raw("GET", "/api/v1/presentations/"+p.ID+"/document", nil, nil)
+	if y.code != 200 || !strings.Contains(string(y.body), "countdown_end") {
+		t.Fatalf("export %d %s", y.code, y.body)
+	}
+	var back model.Presentation
+	r = pres.raw("POST", "/api/v1/presentations/import", bytes.NewReader(y.body), map[string]string{"Content-Type": "application/yaml"})
+	r.json(t, &back)
+	snd := back.Slides[0].Sound
+	if r.code != 201 || snd.Open.Start == nil || *snd.Open.Start != (model.SoundStart{At: model.StartCountdownEnd, Offset: -3}) ||
+		snd.Track.Start == nil || snd.Track.Start.Offset != 12 || back.Settings.Sound.Offsets["time_up"] != -2.5 {
+		t.Fatalf("re-import %d %s", r.code, r.body)
+	}
+	for field, bad := range map[string]map[string]any{
+		"sound.open.start.at":     {"at": "reveal", "offset": 2},
+		"sound.open.start.offset": {"at": "countdown_end", "offset": -601},
+	} {
+		doc["slides"].([]map[string]any)[0]["sound"] = map[string]any{"open": map[string]any{"src": "builtin:gong", "start": bad}}
+		if r := pres.do("POST", "/api/v1/presentations/import", doc); r.code != 400 || !strings.Contains(string(r.body), field) {
+			t.Errorf("%v accepted: %d %s", bad, r.code, r.body)
+		}
+	}
+}

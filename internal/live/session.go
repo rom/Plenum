@@ -24,6 +24,11 @@ type State struct {
 	QuizSlide      string              `json:"quiz_slide,omitempty"`
 	QuizStart      int64               `json:"quiz_start,omitempty"`
 	StartedAt      int64               `json:"started_at,omitempty"`
+	// SlideAt is when the current slide opened and RevealAt when its
+	// answer was revealed (server Unix ms, 0 when unknown): the anchors
+	// devices schedule sound start times on (model.SoundStart).
+	SlideAt  int64 `json:"slide_at,omitempty"`
+	RevealAt int64 `json:"reveal_at,omitempty"`
 	// MergeWords overrides a word cloud slide's merge_words setting;
 	// Unmerged lists spellings the presenter split off a merged word.
 	MergeWords map[string]bool     `json:"merge_words,omitempty"`
@@ -503,6 +508,8 @@ func (s *Session) autoReveal() {
 	if s.m.now().UnixMilli() >= deadline {
 		s.state.Revealed = true
 		s.state.ResultsVisible = true
+		// The reveal happened at the deadline, even if noticed later.
+		s.state.RevealAt = deadline
 		s.touch(true)
 	}
 }

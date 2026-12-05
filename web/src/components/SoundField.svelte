@@ -12,7 +12,8 @@
   import { libraryId, nameKey } from '../lib/soundlib/index';
   import { loadOrgSounds, shareOrgSound } from '../lib/orgsounds';
   import { previewer } from '../lib/soundpreview';
-  import type { AudioInfo } from '../lib/types';
+  import type { AudioInfo, Slide } from '../lib/types';
+  import { MAX_OFFSET, roundOffset, slideAnchors, startProblems, type SoundStart, type StartAnchor } from '../lib/soundstart';
   import { askText } from '../state/ask.svelte';
   import { toast } from '../state/app.svelte';
   import { lang, t } from '../state/i18n.svelte';
@@ -27,7 +28,17 @@
     kind = 'cue',
     info,
     hint = '',
-  }: { value: Sound | undefined; onchange: (s: Sound | undefined) => void; label: string; kind?: 'cue' | 'track'; info?: AudioInfo | null; hint?: string } = $props();
+    slide,
+  }: {
+    value: Sound | undefined;
+    onchange: (s: Sound | undefined) => void;
+    label: string;
+    kind?: 'cue' | 'track';
+    info?: AudioInfo | null;
+    hint?: string;
+    /** A slide's sound: offers a start time relative to the slide's opening, countdown or reveal. */
+    slide?: Pick<Slide, 'type' | 'timer' | 'time_limit' | 'correct_value'>;
+  } = $props();
 
   const uid = $props.id();
   let busy = $state(false);
@@ -122,6 +133,20 @@
     }
   }
 
+  // Start time: "[3] s [before] [the countdown reaches zero]".
+  const anchors = $derived(slideAnchors(slide));
+  const startAt = $derived<StartAnchor>(value?.start?.at ?? 'slide');
+  const startSecs = $derived(Math.abs(value?.start?.offset ?? 0));
+  const startBefore = $derived((value?.start?.offset ?? 0) < 0);
+  const startErr = $derived(slide && value ? startProblems(value.start, slide) : []);
+  function setStart(at: StartAnchor, secs: number, before: boolean) {
+    const n = roundOffset(Math.min(MAX_OFFSET, Math.max(0, Number.isFinite(secs) ? secs : 0)));
+    // Only the countdown's end is known ahead: other anchors start after.
+    const offset = before && at === 'countdown_end' ? -n : n;
+    const start: SoundStart | undefined = at === 'slide' && offset === 0 ? undefined : { at, ...(offset ? { offset } : {}) };
+    patch({ start });
+  }
+
   const secs = (ms?: number) => (ms ? ms / 1000 : 0);
   const ms = (v: string) => Math.round(Math.min(MAX_FADE_MS / 1000, Math.max(0, Number(v) || 0)) * 1000) || undefined;
 </script>
@@ -156,6 +181,30 @@
         <label class="field small"><span>{t('sound.fadeIn')}</span><input type="number" min="0" max={MAX_FADE_MS / 1000} step="0.5" value={secs(value.fade_in)} onchange={(e) => patch({ fade_in: ms((e.currentTarget as HTMLInputElement).value) })} /></label>
         <label class="field small"><span>{t('sound.fadeOut')}</span><input type="number" min="0" max={MAX_FADE_MS / 1000} step="0.5" value={secs(value.fade_out)} onchange={(e) => patch({ fade_out: ms((e.currentTarget as HTMLInputElement).value) })} /></label>
       </div>
+    {/if}
+    {#if slide}
+      <fieldset class="start" aria-describedby="{uid}-st-hint{startErr.length ? ` ${uid}-st-err` : ''}">
+        <legend>{t('sound.start')}</legend>
+        <div class="row">
+          <label class="field small"><span>{t('sound.startSeconds')}</span>
+            <span class="unit"><input type="number" min="0" max={MAX_OFFSET} step="0.1" inputmode="decimal" value={startSecs} onchange={(e) => setStart(startAt, Number((e.currentTarget as HTMLInputElement).value), startBefore)} /><span aria-hidden="true">{t('sound.unitSeconds')}</span></span>
+          </label>
+          <label class="field small"><span>{t('sound.startDir')}</span>
+            <select value={startBefore ? 'before' : 'after'} onchange={(e) => setStart(startAt, startSecs, (e.currentTarget as HTMLSelectElement).value === 'before')}>
+              <option value="after">{t('sound.startAfter')}</option>
+              {#if startAt === 'countdown_end'}<option value="before">{t('sound.startBefore')}</option>{/if}
+            </select>
+          </label>
+          <label class="field small"><span>{t('sound.startAnchor')}</span>
+            <select value={startAt} onchange={(e) => setStart((e.currentTarget as HTMLSelectElement).value as StartAnchor, startSecs, startBefore)}>
+              {#each anchors as a (a)}<option value={a}>{t('sound.anchor.' + a)}</option>{/each}
+              {#if !anchors.includes(startAt)}<option value={startAt}>{t('sound.anchor.' + startAt)}</option>{/if}
+            </select>
+          </label>
+        </div>
+        <small class="hint" id="{uid}-st-hint">{kind === 'track' ? t('sound.startHintTrack') : t('sound.startHint')}</small>
+        {#if startErr.length}<small class="error-text" id="{uid}-st-err">{startErr.map((k) => t(k)).join(' ')}</small>{/if}
+      </fieldset>
     {/if}
     {#if isUpload}
       <label class="field"><span>{t('sound.titleLabel')}</span><input value={value.title ?? ''} maxlength="200" oninput={(e) => patch({ title: (e.currentTarget as HTMLInputElement).value || undefined })} /></label>
@@ -198,4 +247,8 @@
   .upload:focus-within { box-shadow: var(--focus); }
   .hint { margin: 0; }
   input[type='range'] { accent-color: var(--primary); }
+  .start { border: 1px solid var(--border); border-radius: 8px; padding: 0.4rem 0.6rem 0.5rem; margin: 0; display: grid; gap: 0.3rem; }
+  .start legend { font-weight: 650; font-size: 0.95rem; padding: 0 0.2rem; margin: 0; }
+  .unit { display: inline-flex; align-items: center; gap: 0.3rem; }
+  .unit input { width: 6rem; }
 </style>

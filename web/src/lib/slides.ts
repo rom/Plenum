@@ -3,6 +3,7 @@ import type { FieldKind, FormField, Option, QuizKind, Slide, SlideType } from '.
 import { chartProblems } from './datachart';
 import { mediaProblems } from './media';
 import { soundProblems } from './sound';
+import { startProblems } from './soundstart';
 import { checkSudoku, newSudokuSeed, SUDOKU_SIZES } from './sudoku';
 import { MAX_NONO_SIDE, MIN_NONO_SIDE, nonoPicture } from './nonogram';
 import { bingoCells, JIGSAW_SIZES, MAX_PUZZLE_POINTS, MAX_BINGO_TERMS, MAX_SEARCH_WORDS, MAX_WORD_GRID, MIN_WORD_GRID, MAX_CROSSWORD_LETTERS, MAX_CROSSWORD_WORDS, MIN_CROSSWORD_WORDS, puzzleLetters } from './puzzles';
@@ -398,7 +399,7 @@ export function slideProblems(s: Slide): string[] {
     else if (kind === 'number' && s.correct_value === undefined) p.push('editor.problem.correctValue');
   }
   p.push(...mediaProblems(s));
-  for (const x of [...soundProblems(s.sound?.open), ...soundProblems(s.sound?.track)]) if (!p.includes(x)) p.push(x);
+  for (const x of [...soundProblems(s.sound?.open), ...soundProblems(s.sound?.track), ...startProblems(s.sound?.open?.start, s), ...startProblems(s.sound?.track?.start, s)]) if (!p.includes(x)) p.push(x);
   if (s.type === 'form') {
     const fields = s.fields ?? [];
     if (fields.length === 0) p.push('editor.problem.fields');

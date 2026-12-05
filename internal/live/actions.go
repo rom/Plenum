@@ -486,6 +486,7 @@ func (s *Session) enterSlide(idx int) {
 	s.state.SlideIndex = idx
 	s.state.Locked = false
 	s.state.Revealed = false
+	s.state.SlideAt, s.state.RevealAt = s.m.now().UnixMilli(), 0
 	sl := &s.pres.Slides[idx]
 	s.state.ResultsVisible = !s.pres.Settings.HideResults
 	if sl.Type == model.Quiz {
@@ -572,6 +573,9 @@ func (s *Session) Control(c Control) error {
 		if cur == nil || (cur.Type != model.Quiz && !cur.HasTarget()) {
 			return ErrBadAction
 		}
+		if !s.state.Revealed {
+			s.state.RevealAt = s.m.now().UnixMilli()
+		}
 		s.state.Revealed = true
 		s.state.ResultsVisible = true
 	case "phase":
@@ -590,6 +594,7 @@ func (s *Session) Control(c Control) error {
 		s.state.QuizSlide = cur.ID
 		s.state.QuizStart = s.m.now().UnixMilli()
 		s.state.Revealed = false
+		s.state.RevealAt = 0
 		s.state.ResultsVisible = false
 	case "reset":
 		cur := s.current()

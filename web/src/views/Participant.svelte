@@ -720,6 +720,8 @@
       settings: settings?.sound, slide: soundSlide, active: frame.active, quiz: frame.quiz,
       timer: selfPacedNow ? curTimer : frame.timer, skew: selfPacedNow && curCountdown ? cdSkew(curCountdown) : frame.server_time - Date.now(),
       answered: answeredCount, verdict: quizResult, remoteMuted: !!frame.sound_muted,
+      // Self-paced questions start when this phone opens them.
+      slideAt: settings?.pace === 'audience' ? undefined : frame.slide_at, revealAt: frame.reveal_at,
     });
   });
   const quizResult = $derived.by(() => {
