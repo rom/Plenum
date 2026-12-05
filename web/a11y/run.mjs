@@ -405,6 +405,14 @@ async function main() {
       await page.goto(srv.url + '/');
       await page.waitForSelector('#code');
       await check(page, 'join (home)');
+      // Join with QR code: the headless browser has no camera, so the
+      // dialog shows its error state with the typed-code fallback.
+      await page.click('main button.scan');
+      await page.waitForSelector('dialog[open] #scan-code');
+      await page.waitForSelector('dialog[open] .error-text', { timeout: 8000 }).catch(() => {});
+      await check(page, 'join: QR code scanner dialog (no camera)', { settle: 400 });
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('dialog[open]', { state: 'detached' }).catch(() => {});
       await page.fill('#code', '1');
       await page.press('#code', 'Enter');
       await check(page, 'join (invalid code error)');

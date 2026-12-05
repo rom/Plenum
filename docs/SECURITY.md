@@ -305,13 +305,14 @@ Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'
   frame-ancestors <server.frame_ancestors>; manifest-src 'self'; worker-src 'self'
 X-Content-Type-Options: nosniff
 Referrer-Policy: strict-origin-when-cross-origin
-Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()
+Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()
 Cross-Origin-Opener-Policy: same-origin
 Cross-Origin-Resource-Policy: same-origin
 Strict-Transport-Security: max-age=63072000; includeSubDomains   (when server.hsts)
 X-Request-Id: <random>
 ```
 
+* **Camera:** `camera=(self)` lets the join page's *Join with QR code* scanner use the phone's camera; frames from other origins (including video embeds) get none. The scanner asks only after the button press, stops every track when it closes, finds a code or the page is hidden, and opens only join links of this server (see [Join with QR code](#join-with-qr-code)).
 * **Video embeds:** the policy has no `frame-src` until an operator enables a video provider in `media.video.embeds`; then it gets `frame-src 'self'` plus exactly the enabled origins (`https://www.youtube-nocookie.com`, `https://player.vimeo.com`, `https://<peertube host>`). PeerTube hosts are validated as plain DNS names at start-up, so configuration cannot inject CSP directives. Embeds are sandboxed iframes (`allow-scripts allow-same-origin allow-presentation`), never autoplay, and on phones load only after the participant taps; saving a slide with an embed from a provider that is not enabled is refused.
 
 `script-src 'self'` forbids inline and injected scripts. `'unsafe-inline'` is allowed for styles only, because the UI sets dynamic CSS custom properties for themes and branding.
@@ -332,6 +333,13 @@ X-Request-Id: <random>
 | `*.zip`, Google Slides sources | `'none'` | – | `default-src 'none'; sandbox`, `Content-Disposition: attachment` or `text/plain` |
 
 The vendor scripts run only on their own pages, which hold no session and talk to the API with the embed or remote token only. The main app makes no third-party requests.
+
+### Join with QR code
+
+The participant join page can read the join QR code on the big screen with the phone's camera (`web/src/lib/qrscan.ts`). It decodes with the browser's `BarcodeDetector` where available and otherwise with jsQR, loaded as a separate chunk only when the scanner opens. Everything happens in the browser; no picture leaves the phone.
+
+* **Only this server's join links.** A decoded text is followed only when it is a bare join code, or an `http(s)` link whose host is the app's own origin or the host of `server.public_url` and whose path is a join route (`/j/CODE`, `/join/CODE`, `/embed/j/CODE`, `/CODE`) or a QR join link (`/q#TOKEN`). The page then opened is rebuilt from the code or token alone (`/j/CODE` or `/q#TOKEN`), never taken from the QR text, so query strings, extra path segments, user info, other hosts, encoded characters and `javascript:`/`data:` URLs cannot lead anywhere (tested in `web/tests/qrscan.test.ts`). Anything else is shown as text with a note that it was not opened.
+* **Camera.** Requested only after the person presses *Join with QR code*, video only with the rear camera preferred, and stopped (every track) when the dialog closes, a code is found, the page is hidden or left. Browsers offer the camera only on HTTPS or localhost; the dialog says so instead of failing silently. Typing the code always stays available in the dialog.
 
 ### Embed links
 
@@ -669,6 +677,10 @@ The dependency set is deliberately small and well known:
 * the database drivers (`modernc.org/sqlite`, `jackc/pgx/v5`, `go-sql-driver/mysql`)
 * `gopkg.in/yaml.v3`
 * `rsc.io/qr`
+
+The web app's only runtime dependencies besides the self-hosted fonts are:
+
+* `jsqr` 1.4.0 (Apache-2.0, pure JavaScript, no dependencies), pinned exactly. It decodes QR codes for *Join with QR code* in browsers without the native `BarcodeDetector` (for example Safari on iOS and Firefox). It is imported dynamically, so it is a separate chunk that is only downloaded when someone opens the scanner (it is not in the service worker's precache list), and it only ever gets pixels from the camera, never network data. It is small and stable rather than actively developed; if it needs replacing, the decoder sits behind the `FrameDecoder` interface in `web/src/lib/qrscan.ts`.
 
 There are no web frameworks, ORMs or Excel libraries; Plenum includes its own XLSX writer and metrics registry. Run `govulncheck ./...` in CI and when updating dependencies. Frontend dependencies are pinned in `web/package-lock.json` and audited with `npm audit`.
 
