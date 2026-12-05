@@ -247,6 +247,7 @@ var csvColumns = map[string]string{
 	"solve_share": "solve_share", "share_to_solve": "solve_share",
 	"grid_size": "grid_size", "grid": "grid_size", "backwards": "backwards", "reversed": "backwards",
 	"jigsaw_size": "jigsaw_size", "pieces_per_side": "jigsaw_size", "rotation": "rotation", "rotate": "rotation",
+	"sudoku_size": "sudoku_size", "sudoku_givens": "sudoku_givens", "givens": "sudoku_givens",
 }
 
 var typeAliases = map[string]model.SlideType{

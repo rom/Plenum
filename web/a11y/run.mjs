@@ -254,6 +254,7 @@ function deck(image, video) {
       { type: 'crossword', title: 'Nordic capitals', options: [{ label: 'Capital of Norway', match: 'Oslo' }, { label: 'Capital of Sweden', match: 'Stockholm' }, { label: 'Capital of Finland', match: 'Helsinki' }] },
       { type: 'bingo', title: 'Meeting bingo', card_size: 3, options: opt('Synergy', 'Agile', 'Pivot', 'Scale', 'Cloud', 'Lean', 'Disrupt', 'Growth', 'Impact') },
       { type: 'word_search', title: 'Find the fruit', grid_size: 8, options: opt('Apple', 'Pear', 'Plum', 'Kiwi', 'Lime') },
+      { type: 'sudoku', title: 'A small sudoku', sudoku_size: 6, difficulty: 'easy', sudoku_seed: 7, points: 300 },
       { type: 'jigsaw', title: 'Put the square together', image, image_alt: 'A grey square', jigsaw_size: 3, rotation: true, points: 500 },
       { type: 'quiz', title: 'Capital of Denmark?', options: opt('Aarhus', 'Copenhagen'), correct: ['o1'], confidence: true },
       { type: 'leaderboard', title: '' },
@@ -808,6 +809,21 @@ async function main() {
             await phone.locator('main .ws details input[type=number]').last().fill('1');
             await phone.locator('main .ws details button[type=submit]').click();
           },
+          sudoku: async () => {
+            // Keyboard on empty cells (givens take no input and disable the
+            // pad): a digit, then pencil marks; then the number pad.
+            const empty = phone.locator('main .sd [role=gridcell]:not(.given)');
+            await empty.nth(0).click();
+            await phone.keyboard.press('1');
+            await empty.nth(1).click();
+            await phone.keyboard.press('p');
+            await phone.keyboard.press('2');
+            await phone.keyboard.press('3');
+            await check(phone, 'participant: sudoku with a digit and pencil marks');
+            await phone.keyboard.press('p');
+            await empty.nth(2).click();
+            await phone.locator('main .sd .pad button.digit:not([disabled])').first().click();
+          },
           jigsaw: async () => {
             // Keyboard: pick a piece, move, swap, turn; then a tap swap.
             const piece = phone.locator('main .jg .piece').first();
@@ -941,6 +957,13 @@ async function main() {
           await phone.waitForTimeout(1200);
           await check(phone, 'participant: word_search revealed');
           await check(screen, 'screen: word_search revealed');
+        } else if (s.type === 'sudoku') {
+          await check(screen, 'screen: sudoku');
+          await check(page, 'presenter: sudoku');
+          await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'puzzle_reveal', status: 'on' });
+          await phone.waitForTimeout(1200);
+          await check(phone, 'participant: sudoku revealed');
+          await check(screen, 'screen: sudoku revealed');
         } else if (s.type === 'jigsaw') {
           await check(screen, 'screen: jigsaw');
           await check(page, 'presenter: jigsaw');

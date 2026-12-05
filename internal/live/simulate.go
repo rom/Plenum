@@ -708,7 +708,7 @@ func (sm *Simulator) gen(sl *model.Slide, r *rand.Rand, i int, p *simProfile, se
 		}
 	case model.Form:
 		return sm.genForm(sl, r, i)
-	case model.Crossword, model.Bingo, model.WordSearch, model.Jigsaw:
+	case model.Crossword, model.Bingo, model.WordSearch, model.Jigsaw, model.Sudoku:
 		return sm.genPuzzle(sl, r, i)
 	default:
 		return a, false
@@ -1041,6 +1041,26 @@ func (sm *Simulator) genPuzzle(sl *model.Slide, r *rand.Rand, i int) (model.Answ
 			}
 		}
 		return a, true
+	case model.Sudoku:
+		// The givens and, by ability, the right digits; weaker players
+		// leave cells empty or get some wrong.
+		g := sl.Sudoku
+		if g == nil {
+			return a, false
+		}
+		good := r.Float64() < sm.ability[i]
+		a.Cells = make([]int, len(g.Puzzle))
+		for k := range a.Cells {
+			switch {
+			case g.Puzzle[k] != '0', good:
+				a.Cells[k] = int(g.Solution[k] - '0')
+			case r.Float64() < 0.6:
+				a.Cells[k] = int(g.Solution[k] - '0')
+			case r.Float64() < 0.3:
+				a.Cells[k] = 1 + r.IntN(g.Size)
+			}
+		}
+		return a, true
 	}
 	return a, false
 }
@@ -1054,6 +1074,20 @@ func (sm *Simulator) puzzleStart(sl *model.Slide, r *rand.Rand, i int) (model.An
 		a.Pieces, a.Turns = model.JigsawStart(sl, sm.ids[i])
 		n := len(a.Pieces)
 		return a, time.Duration(float64(n) * (1.5 + 2.5*r.Float64()) * float64(time.Second)), n > 0
+	case model.Sudoku:
+		if sl.Sudoku == nil {
+			return model.Answer{}, 0, false
+		}
+		g := sl.Sudoku
+		a := model.Answer{Cells: make([]int, len(g.Puzzle))}
+		blanks := 0
+		for k := range a.Cells {
+			a.Cells[k] = int(g.Puzzle[k] - '0')
+			if a.Cells[k] == 0 {
+				blanks++
+			}
+		}
+		return a, time.Duration(float64(blanks) * (2 + 4*r.Float64()) * float64(time.Second)), true
 	}
 	return model.Answer{}, 0, false
 }

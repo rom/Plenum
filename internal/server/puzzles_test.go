@@ -19,6 +19,7 @@ func TestParticipant_PuzzleFlow(t *testing.T) {
 			o("d", "D", ""), o("e", "E", ""), o("f", "F", ""), o("g", "G", ""), o("h", "H", ""), o("i", "I", "")}},
 		{ID: "ws", Type: model.WordSearch, Title: "Find", GridSize: 7, Options: []model.Option{o("w1", "fika", ""), o("w2", "bulle", "")}},
 		{ID: "jg", Type: model.Jigsaw, Title: "Boat", Image: "/media/aaaaaaaaaaaaaaaa", ImageAlt: "A boat", JigsawSize: 3, Points: 900},
+		{ID: "sd", Type: model.Sudoku, Title: "Sudoku", SudokuSize: 9, Difficulty: model.SudokuHard, SudokuSeed: 7},
 	}})
 	e.admin.control(p.ID, live.Control{Action: "start"})
 	a := e.join(p.Code)
@@ -127,5 +128,30 @@ func TestParticipant_PuzzleFlow(t *testing.T) {
 	r.json(t, &rc)
 	if r.code != 200 || len(rc.Answer.Solved) != 9 || rc.Answer.DoneAt != 0 {
 		t.Fatalf("an instant solve must not count: %d %s", r.code, r.body)
+	}
+
+	// Sudoku: the solution stays on the server, and receipts do not say
+	// which digits are right.
+	e.admin.control(p.ID, live.Control{Action: "next"})
+	g := model.GenerateSudoku(9, model.SudokuHard, 7)
+	st = a.do("GET", "/api/v1/live/"+p.Code+"/state", nil)
+	if !strings.Contains(string(st.body), g.Puzzle) || strings.Contains(string(st.body), g.Solution) || strings.Contains(string(st.body), `"solution"`) {
+		t.Fatalf("sudoku state: %s", st.body)
+	}
+	cells := make([]string, 81)
+	for i := range cells {
+		cells[i] = string(g.Solution[i])
+	}
+	r = send("sd", `{"cells":[`+strings.Join(cells, ",")+`]}`)
+	if r.code != 200 || strings.Contains(string(r.body), `"solved"`) || strings.Contains(string(r.body), `"done_at"`) {
+		t.Fatalf("sudoku receipt: %d %s", r.code, r.body)
+	}
+	if r := send("sd", `{"cells":[1,2,3]}`); r.code != 400 {
+		t.Fatalf("short grid: %d", r.code)
+	}
+	var mine live.MyAnswers
+	a.do("GET", "/api/v1/live/"+p.Code+"/me", nil).json(t, &mine)
+	if sd := mine.Answers["sd"]; len(sd.Cells) != 81 || sd.Solved != nil || mine.Answers["cw"].Solved == nil {
+		t.Fatalf("mine: %+v", mine.Answers)
 	}
 }
