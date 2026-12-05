@@ -1,5 +1,8 @@
 # Elegant: guest interaction at a gala dinner or wedding reception. Warm
 # wishes, a little couple trivia and moderated questions for the speakers.
+template:
+  category: event
+  tags: [gala, wedding, party]
 title: Gala evening guest moments
 settings:
   theme: elegant

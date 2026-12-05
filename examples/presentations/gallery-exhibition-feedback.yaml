@@ -1,5 +1,8 @@
 # Gallery: visitor feedback on a QR code by the exit. Audience pace, so
 # visitors answer whenever they pass by; results stay hidden from phones.
+template:
+  category: survey
+  tags: [exhibition, museum, visitors]
 title: Exhibition visitor feedback
 settings:
   theme: gallery

@@ -4,6 +4,10 @@ Ready-made presentations, deployment recipes and API scripts. The YAML files
 in [`presentations/`](presentations) are also built into the binary as the
 **templates** offered under **Templates** on the dashboard.
 
+Each file starts with a `template:` block (`category`, `tags`, optional
+`minutes`) that the templates dialog filters by; it is checked when Plenum
+starts and ignored when the file is imported as a presentation.
+
 ## Use cases
 
 | Scenario | Presentation | What it shows |

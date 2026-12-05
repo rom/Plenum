@@ -138,6 +138,35 @@ func TestLoad_DocumentedTemplates(t *testing.T) {
 	}
 }
 
+// TestLoad_TemplateMeta checks every template's declared metadata and that
+// the templates dialog's filters have something to offer.
+func TestLoad_TemplateMeta(t *testing.T) {
+	ex, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cats := map[string]int{}
+	for _, e := range ex {
+		if !model.ValidTemplateCategory(e.Meta.Category) {
+			t.Errorf("%s: category %q", e.ID, e.Meta.Category)
+		}
+		if len(e.Meta.Tags) == 0 {
+			t.Errorf("%s: no tags", e.ID)
+		}
+		cats[e.Meta.Category]++
+	}
+	for _, c := range model.TemplateCategories {
+		if c != "other" && cats[c] == 0 {
+			t.Errorf("no built-in template in category %s", c)
+		}
+	}
+	good := "template: {category: quiz, tags: [a, b-c], minutes: 12}\ntitle: x\nslides: []\n"
+	got, err := load(fstest.MapFS{"presentations/a.yaml": {Data: []byte(good)}})
+	if err != nil || len(got) != 1 || got[0].Meta.Minutes != 12 || len(got[0].Meta.Tags) != 2 || got[0].Meta.Category != "quiz" {
+		t.Fatalf("got %+v, %v", got, err)
+	}
+}
+
 func TestLoad_Determinism(t *testing.T) {
 	a, _ := Load()
 	b, _ := Load()
@@ -149,11 +178,17 @@ func TestLoad_Determinism(t *testing.T) {
 }
 
 func TestLoad_Malformed(t *testing.T) {
+	const tpl = "template: {category: quiz}\n"
 	cases := map[string]string{
-		"unknown field": "title: x\ncolour: red\n",
-		"syntax":        "title: [\n",
-		"invalid":       "title: x\nslides:\n  - type: nope\n",
-		"no title":      "slides: []\n",
+		"unknown field":    tpl + "title: x\ncolour: red\n",
+		"syntax":           tpl + "title: [\n",
+		"invalid":          tpl + "title: x\nslides:\n  - type: nope\n",
+		"no title":         tpl + "slides: []\n",
+		"no template":      "title: x\nslides: []\n",
+		"bad category":     "template: {category: party}\ntitle: x\nslides: []\n",
+		"bad tag":          "template: {category: quiz, tags: [Big Tag]}\ntitle: x\nslides: []\n",
+		"bad minutes":      "template: {category: quiz, minutes: 9999}\ntitle: x\nslides: []\n",
+		"unknown template": "template: {category: quiz, colour: red}\ntitle: x\nslides: []\n",
 	}
 	for name, body := range cases {
 		fsys := fstest.MapFS{"presentations/a.yaml": {Data: []byte(body)}}

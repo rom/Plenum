@@ -1,5 +1,8 @@
 # Futuristic: ideation at an innovation day or hackathon. Generate ideas,
 # vote on them and form teams.
+template:
+  category: workshop
+  tags: [hackathon, innovation, ideas]
 title: Innovation hackathon ideation
 settings:
   theme: futuristic

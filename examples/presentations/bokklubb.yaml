@@ -1,6 +1,9 @@
 # Bokklubb (norsk bokmål): hvor langt alle kom, boka i ett ord, vurdering
 # av handling og personer, plassering av personene på to akser,
 # terningkast, diskusjonsspørsmål med stemmer og valg av neste sjanger.
+template:
+  category: event
+  tags: [book-club, discussion, dice]
 title: Bokklubb
 settings:
   theme: coffee

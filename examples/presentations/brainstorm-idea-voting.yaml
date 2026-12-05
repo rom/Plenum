@@ -1,6 +1,9 @@
 # Brainstorming with idea voting: diverge with timed open answers, warm up
 # with a word cloud, converge with dot voting and best–worst scaling, then
 # place the shortlist on effort and impact.
+template:
+  category: workshop
+  tags: [brainstorm, ideas, dot-voting, break]
 title: Brainstorming with idea voting
 settings:
   theme: rainbow

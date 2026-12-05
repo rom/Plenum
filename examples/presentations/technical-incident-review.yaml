@@ -1,5 +1,8 @@
 # Technical: a blameless incident review or engineering retrospective.
 # Answers are anonymous and pre-moderated so people speak freely.
+template:
+  category: retrospective
+  tags: [incident, engineering, blameless]
 title: Incident review (blameless)
 settings:
   theme: technical

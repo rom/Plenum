@@ -319,15 +319,23 @@ func parseDocument(ct string, body []byte) (*model.Presentation, error) {
 		}
 		return &p, nil
 	}
+	// A built-in template's file carries a `template:` block (its
+	// category and tags for the templates dialog); it is accepted and
+	// ignored so the example files can be imported as they are.
+	var doc struct {
+		model.Presentation `yaml:",inline"`
+		Template           map[string]any `yaml:"template"`
+	}
 	dec := yaml.NewDecoder(bytes.NewReader(body))
 	dec.KnownFields(true)
-	if err := dec.Decode(&p); err != nil {
+	if err := dec.Decode(&doc); err != nil {
 		msg := err.Error()
 		if len(msg) > 160 {
 			msg = msg[:160]
 		}
 		return nil, fmt.Errorf("%w: %s", errBadJSON, msg)
 	}
+	p = doc.Presentation
 	return &p, nil
 }
 
@@ -703,6 +711,28 @@ func (s *Server) handleRecap(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"themes": convert.Themes(texts, 8), "presentation": rp})
 }
 
+// templateOut is a built-in template as the templates dialog gets it: the
+// presentation, its declared metadata and the facets derived from it.
+type templateOut struct {
+	Template
+	Facets model.TemplateFacets `json:"facets"`
+}
+
 func (s *Server) handleTemplates(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, s.templates)
+	out := make([]templateOut, 0, len(s.templates))
+	for _, t := range s.templates {
+		if t.Presentation == nil {
+			continue
+		}
+		m := t.Meta
+		if m.Tags == nil {
+			m.Tags = []string{}
+		}
+		if m.Category == "" {
+			m.Category = "other"
+		}
+		t.Meta = m
+		out = append(out, templateOut{Template: t, Facets: model.Facets(t.Presentation, m.Minutes)})
+	}
+	writeJSON(w, http.StatusOK, out)
 }

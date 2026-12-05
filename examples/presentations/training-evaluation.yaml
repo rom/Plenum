@@ -1,5 +1,8 @@
 # Self-paced course evaluation. Participants answer in their own time
 # (audience pace) — use it as an asynchronous survey after a training.
+template:
+  category: survey
+  tags: [course, evaluation, self-paced]
 title: Training evaluation
 settings:
   theme: light

@@ -1,5 +1,8 @@
 # Playful: a friendly classroom quiz for children (about 8–11 years).
 # Nicknames and a leaderboard, profanity blocked, results on phones.
+template:
+  category: quiz
+  tags: [children, classroom, animals]
 title: Animal kingdom quiz
 settings:
   theme: playful

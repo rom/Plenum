@@ -196,7 +196,7 @@ func Templates() ([]server.Template, error) {
 	}
 	out := make([]server.Template, 0, len(ex))
 	for _, e := range ex {
-		out = append(out, server.Template{ID: e.ID, Presentation: e.Presentation})
+		out = append(out, server.Template{ID: e.ID, Presentation: e.Presentation, Meta: e.Meta})
 	}
 	return out, nil
 }

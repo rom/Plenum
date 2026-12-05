@@ -23,8 +23,10 @@ type OrgTemplate struct {
 	Category      string `json:"category"`
 	Language      string `json:"language"`
 	Featured      bool   `json:"featured"`
-	CreatedAt     int64  `json:"created_at"`
-	UpdatedAt     int64  `json:"updated_at"`
+	// Tags are the catalogue item's tags.
+	Tags      []string `json:"tags"`
+	CreatedAt int64    `json:"created_at"`
+	UpdatedAt int64    `json:"updated_at"`
 	// Presentation is the snapshot (title, settings and slides only).
 	Presentation *model.Presentation `json:"-"`
 }
@@ -49,7 +51,7 @@ func scanTemplate(sc interface{ Scan(...any) error }) (*OrgTemplate, error) {
 		return nil, err
 	}
 	return &OrgTemplate{ID: it.ID, SourceID: it.SourceID, PublisherID: it.OwnerID, PublisherName: it.OwnerName, Title: it.Title,
-		Description: it.Description, Category: it.Category, Language: it.Language, Featured: it.Featured, CreatedAt: it.CreatedAt,
+		Description: it.Description, Category: it.Category, Language: it.Language, Featured: it.Featured, Tags: it.Tags, CreatedAt: it.CreatedAt,
 		UpdatedAt: it.UpdatedAt, Presentation: &model.Presentation{Title: d.Title, Settings: d.Settings, Slides: d.Slides}}, nil
 }
 

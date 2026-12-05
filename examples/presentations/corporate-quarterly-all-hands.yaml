@@ -1,5 +1,8 @@
 # Corporate: quarterly all-hands with a pulse check, a light quiz on the
 # numbers and moderated Q&A for the leadership team.
+template:
+  category: meeting
+  tags: [all-hands, quarterly, company]
 title: Quarterly all-hands
 settings:
   theme: corporate

@@ -1,5 +1,8 @@
 # Artisan: feedback at the end of a hands-on craft workshop (ceramics,
 # woodwork, bread baking …). Warm and handwritten in feel.
+template:
+  category: survey
+  tags: [feedback, craft, course]
 title: Craft workshop feedback
 settings:
   theme: artisan

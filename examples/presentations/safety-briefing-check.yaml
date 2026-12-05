@@ -1,6 +1,9 @@
 # Safety briefing with a knowledge check: the essentials of fire safety,
 # a short quiz with explanations (choice, true or false, put in order and
 # type the answer), confidence before and after, and reported hazards.
+template:
+  category: training
+  tags: [safety, compliance, knowledge-check]
 title: Safety briefing with knowledge check
 settings:
   theme: camouflage

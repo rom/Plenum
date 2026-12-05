@@ -1,6 +1,9 @@
 # Fællesmøde om forandring (dansk): stemningen før og efter, forståelse
 # for hvorfor, hvad medarbejderne har brug for, start/stop/fortsæt,
 # modererede spørgsmål til ledelsen og en offentlig opfølgningsliste.
+template:
+  category: meeting
+  tags: [town-hall, change, leadership]
 title: Fællesmøde om forandring
 settings:
   theme: corporate

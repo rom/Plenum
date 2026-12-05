@@ -1,6 +1,9 @@
 # Trivselstjek (dansk): et kort, anonymt tjek af trivsel og energi med en
 # vejrtrækningspause på et minut (nedtælling på en indholdsside), og hvor
 # man kan få hjælp. Fritekst modereres.
+template:
+  category: survey
+  tags: [wellbeing, anonymous, breathing]
 title: Trivselstjek
 settings:
   theme: lavender

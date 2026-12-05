@@ -1,5 +1,8 @@
 # Professional: kick off a client workshop. Align on goals, surface risks
 # early and agree how you will work together.
+template:
+  category: workshop
+  tags: [client, kickoff, risks]
 title: Client workshop kickoff
 settings:
   theme: professional

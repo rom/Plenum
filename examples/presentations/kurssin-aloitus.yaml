@@ -1,6 +1,9 @@
 # Kurssin aloitus (suomi): odotukset, lähtötaso ennen ja jälkeen,
 # oppimistavat, ajankäyttö, aiheiden painotus 100 pisteellä ja kysymykset
 # kurssista.
+template:
+  category: training
+  tags: [course, kickoff, expectations]
 title: Kurssin aloitus – odotukset
 settings:
   theme: winter

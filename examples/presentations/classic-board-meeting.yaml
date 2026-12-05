@@ -1,5 +1,8 @@
 # Classic: a formal board or association meeting with anonymous votes on
 # agenda items. Results stay hidden until the chair announces them.
+template:
+  category: meeting
+  tags: [board, vote, association]
 title: Annual board meeting
 settings:
   theme: classic

@@ -1,6 +1,9 @@
 # Event feedback survey: a self-paced survey people answer on their way
 # home – overall score, sessions attended, organisation ratings, what to
 # keep and what to change – with a road-style progress meter.
+template:
+  category: survey
+  tags: [event, feedback, nps]
 title: Event feedback survey
 settings:
   theme: aurora

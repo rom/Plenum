@@ -1,7 +1,7 @@
 // The organisation's template gallery (client side helpers).
 
 /** Gallery categories; labels are translated as `gallery.cat.<name>`. */
-export const templateCategories = ['education', 'event', 'meeting', 'other', 'quiz', 'retrospective', 'survey', 'training', 'workshop'];
+export const templateCategories = ['education', 'event', 'icebreaker', 'meeting', 'other', 'quiz', 'retrospective', 'survey', 'training', 'workshop'];
 
 export interface GalleryFilter {
   query: string;
