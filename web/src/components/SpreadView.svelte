@@ -97,7 +97,9 @@
     {#if spread.agreement !== undefined}
       <p class="agree"><strong>{ta('spread.agreement')}: {fig(spread.agreement, lang)}</strong> <span class="muted">({ta('spread.agreementHint')})</span></p>
     {/if}
-    <div class="tbl" class:sr-only={!table}>
+    <!-- A visible table may scroll sideways, so it takes focus (keyboard scrolling); the hidden one must not scroll at all. -->
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+    <div class={table ? 'tbl' : 'sr-only'} tabindex={table ? 0 : undefined} role={table ? 'region' : undefined} aria-label={table ? ta('spread.title') + (caption ? ' · ' + caption : '') : undefined}>
       <table class="data">
         <caption class="sr-only">{ta('spread.title')}{caption ? ' · ' + caption : ''}</caption>
         <thead>
@@ -171,6 +173,7 @@
   .legend { margin: 0.4em 0 0; font-size: 0.85em; color: var(--muted); }
   .agree { margin: 0.4em 0 0; }
   .tbl { overflow-x: auto; margin-top: 0.5em; }
+  .tbl:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
   .tbl table { font-size: 0.9em; }
   .num { text-align: end; font-variant-numeric: tabular-nums; }
   abbr { text-decoration: none; }
