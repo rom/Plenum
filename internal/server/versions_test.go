@@ -452,3 +452,70 @@ func TestVersions_ResilienceStoreFaults(t *testing.T) {
 		t.Fatal("lookup failure not logged")
 	}
 }
+
+type slideHistoryResp struct {
+	SlideID string        `json:"slide_id"`
+	Current bool          `json:"current"`
+	Changes []slideChange `json:"changes"`
+}
+
+func TestSlideHistory_Logic(t *testing.T) {
+	e := newEnv(t)
+	viewer := e.user("viewer@x.se", auth.RolePresenter)
+	stranger := e.user("stranger@x.se", auth.RolePresenter)
+	p := e.admin.createPres(collabDeck())
+	e.grant(p.ID, "viewer@x.se", auth.ShareViewer)
+	vpath := "/api/v1/presentations/" + p.ID + "/versions"
+	var cur model.Presentation
+	e.admin.do("GET", "/api/v1/presentations/"+p.ID, nil).json(t, &cur)
+	s2 := cur.Slides[1].ID
+	// v2: slide two changed; v3: deleted; v4: back again.
+	cur.Slides[1].Title = "Two, edited"
+	e.admin.do("PUT", "/api/v1/presentations/"+p.ID, cur).json(t, &cur)
+	e.admin.do("POST", vpath, map[string]string{"name": "Edited"})
+	two := cur.Slides[1]
+	cur.Slides = append(cur.Slides[:1], cur.Slides[2:]...)
+	e.admin.do("PUT", "/api/v1/presentations/"+p.ID, cur).json(t, &cur)
+	e.admin.do("POST", vpath, map[string]string{"name": "Deleted"})
+	// A version without the slide that follows another without it adds
+	// nothing to its history.
+	e.admin.saveTitle(p.ID, "Retitled")
+	e.admin.do("POST", vpath, map[string]string{"name": "Retitled"})
+	path := "/api/v1/presentations/" + p.ID + "/slides/" + s2 + "/history"
+	var h slideHistoryResp
+	viewer.do("GET", path, nil).json(t, &h)
+	if h.SlideID != s2 || h.Current || len(h.Changes) != 3 {
+		t.Fatalf("%+v", h)
+	}
+	if c := h.Changes[0]; c.Kind != collab.DiffRemoved || c.Version.Name != "Deleted" || c.Slide.Title != "Two, edited" || c.Position != 2 || c.After != cur.Slides[0].ID {
+		t.Fatalf("removed %+v", c)
+	}
+	if c := h.Changes[1]; c.Kind != collab.DiffChanged || c.Version.Name != "Edited" || c.Slide.Title != "Two, edited" {
+		t.Fatalf("changed %+v", c)
+	}
+	if c := h.Changes[2]; c.Kind != collab.DiffAdded || c.Version.Reason != store.ReasonImport || c.Slide.Title != "Two" || c.Position != 2 {
+		t.Fatalf("added %+v", c)
+	}
+	// Put it back: it is current, and its return counts as added.
+	e.admin.do("GET", "/api/v1/presentations/"+p.ID, nil).json(t, &cur)
+	cur.Slides = append(cur.Slides, two)
+	e.admin.do("PUT", "/api/v1/presentations/"+p.ID, cur)
+	e.admin.do("POST", vpath, map[string]string{"name": "Back"})
+	e.admin.do("GET", path, nil).json(t, &h)
+	if !h.Current || len(h.Changes) != 4 || h.Changes[0].Kind != collab.DiffAdded || h.Changes[0].Position != 3 {
+		t.Fatalf("%+v", h)
+	}
+	// Unknown slides have no history; bad ids and strangers get 404.
+	e.admin.do("GET", "/api/v1/presentations/"+p.ID+"/slides/"+model.NewID()+"/history", nil).json(t, &h)
+	if len(h.Changes) != 0 || h.Current {
+		t.Fatalf("%+v", h)
+	}
+	if r := e.admin.do("GET", "/api/v1/presentations/"+p.ID+"/slides/bad*id/history", nil); r.code != 404 {
+		t.Fatalf("bad id %d", r.code)
+	}
+	if r := stranger.do("GET", path, nil); r.code != 404 {
+		t.Fatalf("stranger %d", r.code)
+	}
+	e.sqlExec("DROP TABLE presentation_versions")
+	expect5xx(t, "history", e.admin.do("GET", path, nil))
+}

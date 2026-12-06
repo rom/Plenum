@@ -8,7 +8,8 @@
   import Icon from './Icon.svelte';
   import { api } from '../lib/api';
   import { formatDateTime } from '../lib/format';
-  import { canSaveNamed, diffKey, formatSize, groupDiff, reasonKey, summaryParts, type Diff, type DiffKind, type VersionDoc, type VersionList, type VersionMeta } from '../lib/versions';
+  import type { Slide } from '../lib/types';
+  import { afterOf, canSaveNamed, diffKey, formatSize, groupDiff, reasonKey, summaryParts, type Diff, type DiffKind, type VersionDoc, type VersionList, type VersionMeta } from '../lib/versions';
   import { errorText, toast } from '../state/app.svelte';
   import { ask, askText } from '../state/ask.svelte';
   import { lang, t } from '../state/i18n.svelte';
@@ -18,12 +19,15 @@
     presentationId,
     canWrite = false,
     onrestore,
+    onrestoreslide,
   }: {
     open?: boolean;
     presentationId: string;
     canWrite?: boolean;
     /** Restores a version in the editor; resolves true when it was restored. */
     onrestore?: (v: VersionMeta) => Promise<boolean>;
+    /** Puts one slide of a version back in the editor (one undoable edit). */
+    onrestoreslide?: (slide: Slide, after: string, position: number) => void;
   } = $props();
 
   let list = $state<VersionList | null>(null);
@@ -148,6 +152,22 @@
     await load();
   }
 
+  // Puts one slide of the shown version back (from the preview, or a
+  // changed or removed slide of the comparison).
+  async function restoreSlide(id: string) {
+    if (!onrestoreslide || !current) return;
+    try {
+      const d = doc && doc.version.id === current.id ? doc : await api.get<VersionDoc>(base + '/' + current.id);
+      const slides = d.presentation.slides;
+      const i = slides.findIndex((s) => s.id === id);
+      if (i < 0) return;
+      onrestoreslide(slides[i], afterOf(slides, id), i + 1);
+      open = false;
+    } catch (e) {
+      toast(errorText(e, t('common.error')), 'error');
+    }
+  }
+
   const docSlide = $derived(doc ? doc.presentation.slides[Math.min(slideIdx, doc.presentation.slides.length - 1)] : undefined);
 </script>
 
@@ -218,6 +238,9 @@
             <div class="vstage" aria-hidden="true" inert>
               <SlideStage slide={docSlide} settings={doc.presentation.settings} preview title={doc.presentation.title} />
             </div>
+            {#if canWrite && onrestoreslide}
+              <button class="btn sm" type="button" onclick={() => restoreSlide(docSlide.id)}><Icon name="reset" size={16} />{t('versions.restoreSlide')}<span class="sr-only">: {docSlide.title || t('editor.untitled')}</span></button>
+            {/if}
           {/if}
           <h4 class="outline-h">{t('versions.outline')}</h4>
           {#if doc.presentation.slides.length}<CataloguePreview slides={doc.presentation.slides} headingLevel={5} />{:else}<p class="muted">{t('versions.noSlides')}</p>{/if}
@@ -252,6 +275,9 @@
                       {:else if d.from !== d.to}{t('versions.pos.moved', { from: d.from, to: d.to })}
                       {:else}{t('versions.pos.at', { n: d.to })}{/if}
                     </span>
+                    {#if canWrite && onrestoreslide && (k === 'removed' || k === 'changed')}
+                      <button class="btn sm ghost" type="button" onclick={() => restoreSlide(d.id)}><Icon name="reset" size={16} />{t('versions.restoreSlide')}<span class="sr-only">: {d.title || t('editor.untitled')}</span></button>
+                    {/if}
                   </li>
                 {/each}
               </ul>
@@ -286,7 +312,8 @@
   .pvnav { display: flex; align-items: center; gap: 0.5rem; margin: 0.4rem 0; }
   .vstage { aspect-ratio: 16 / 9; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
   .outline-h { margin-top: 1rem; }
-  .diff { margin: 0; padding-inline-start: 1.2rem; display: grid; gap: 0.25rem; }
+  .diff { margin: 0; padding-inline-start: 1.2rem; display: grid; gap: 0.35rem; }
+  .diff .btn { margin-inline-start: 0.4rem; }
   .diff .muted { font-size: 0.8rem; margin-inline-end: 0.3rem; }
   .pos { font-size: 0.85rem; color: var(--muted); margin-inline-start: 0.3rem; }
   .dk { display: flex; align-items: center; gap: 0.35rem; }
