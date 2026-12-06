@@ -526,9 +526,10 @@ func TestResultShare_LogicStoredSessionTextAndQA(t *testing.T) {
 	p := e.admin.createPres(d)
 	e.admin.control(p.ID, live.Control{Action: "start"})
 	e.admin.control(p.ID, live.Control{Action: "goto", Index: 2})
-	a, b := e.join(p.Code), e.join(p.Code)
+	a, b, c := e.join(p.Code), e.join(p.Code), e.join(p.Code)
 	a.respond("ot", model.Answer{Text: "Visible thought about planning"})
 	b.respond("ot", model.Answer{Text: "SECRETHIDDEN thought"})
+	c.respond("ot", model.Answer{Text: "visible thought about  planning!"})
 	var res struct {
 		Slides []slideResults `json:"slides"`
 	}
@@ -559,7 +560,8 @@ func TestResultShare_LogicStoredSessionTextAndQA(t *testing.T) {
 	_, out := e.admin.createShare(p.ID, map[string]any{"label": "s1", "mode": "live", "open_text": true, "qa": true, "sessions": []string{sess[0].ID}})
 	v := e.viewShare(out.Token)
 	body := string(v.body)
-	for _, want := range []string{"Visible thought about planning", "Answered in session one?", "Yes, answered.", "Popular question?"} {
+	// Identical replies are listed once with their count.
+	for _, want := range []string{"Visible thought about planning ×2", "Answered in session one?", "Yes, answered.", "Popular question?"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("missing %q: %s", want, body)
 		}

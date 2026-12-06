@@ -191,7 +191,7 @@ func (c *recCanvas) image(*Logo, float64, float64, float64, float64) {}
 func TestSpreadSheet(t *testing.T) {
 	in, p := spreadFixture(t)
 	sh := SpreadSheet(p, in.Results)
-	if sh.Name != "Spread" || len(sh.Rows[0]) != 20 {
+	if sh.Name != "Spread" || len(sh.Rows[0]) != 21 || sh.Rows[0][20] != "Answers per value" {
 		t.Fatalf("head %v", sh.Rows[0])
 	}
 	var buf bytes.Buffer
@@ -208,7 +208,7 @@ func TestSpreadSheet(t *testing.T) {
 		t.Fatal("questions without answers or spread listed")
 	}
 	for _, r := range sh.Rows[1:] {
-		if len(r) != 20 {
+		if len(r) != 21 {
 			t.Fatalf("row width %d: %v", len(r), r)
 		}
 	}

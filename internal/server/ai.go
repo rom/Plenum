@@ -255,7 +255,12 @@ func slideItems(sl model.Slide, res *live.Results, moderated bool) []ai.Item {
 	case model.OpenText:
 		for _, e := range res.Entries {
 			if e.Status == store.StatusVisible {
-				add(sl.Title, e.Body, 0)
+				// A grouped reply counts its identical replies as votes.
+				votes := 0
+				if e.Count > 1 {
+					votes = e.Count
+				}
+				add(sl.Title, e.Body, votes)
 			}
 		}
 	case model.WordCloud:

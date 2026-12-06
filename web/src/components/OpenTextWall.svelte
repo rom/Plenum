@@ -1,6 +1,9 @@
 <script lang="ts">
   import { fly } from 'svelte/transition';
   import type { EntryView } from '../lib/types';
+  import ReplyCount from './ReplyCount.svelte';
+  import { audienceT } from '../state/audience.svelte';
+  const ta = audienceT();
 
   let {
     entries,
@@ -15,11 +18,11 @@
 <ul class="wall {layout === 'list' ? 'list' : 'cards'} {size}">
   {#each shown as e, i (e.id)}
     <li class:pending={e.status === 'pending'} class:hidden={e.status === 'hidden'} in:fly={{ y: 16, duration: 400 }} style:--c="var(--chart-{(i % 6) + 1})">
-      <p>{e.body}</p>
+      <p>{e.body}<ReplyCount count={e.count} /></p>
       {#if moderate}
         <div class="mod">
-          {#if e.status !== 'visible'}<button class="btn sm" type="button" onclick={() => moderate?.(e.id, 'visible')}>✓</button>{/if}
-          {#if e.status !== 'hidden'}<button class="btn sm danger" type="button" onclick={() => moderate?.(e.id, 'hidden')}>✕</button>{/if}
+          {#if e.status !== 'visible'}<button class="btn sm" type="button" aria-label={ta('results.approve')} title={ta('results.approve')} onclick={() => moderate?.(e.id, 'visible')}>✓</button>{/if}
+          {#if e.status !== 'hidden'}<button class="btn sm danger" type="button" aria-label={ta('results.hide')} title={ta('results.hide')} onclick={() => moderate?.(e.id, 'hidden')}>✕</button>{/if}
         </div>
       {/if}
     </li>

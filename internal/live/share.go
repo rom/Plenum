@@ -41,6 +41,7 @@ func (s *Session) ShareSnapshot() *ShareView {
 				}
 				r.Themes = wordgroup.Themes(docs, s.pres.Settings.Language, 0)
 			}
+			groupReplies(sl, s.data(sl.ID), r, true)
 		}
 		if r != nil {
 			v.Results[sl.ID] = r

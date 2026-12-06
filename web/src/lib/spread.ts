@@ -112,6 +112,23 @@ export function numericCells(it: SpreadItem, lang = 'en'): string[] {
   return [String(s.n), fig(s.min, lang), fig(s.q1, lang), fig(s.median, lang), fig(s.q3, lang), fig(s.max, lang), fig(s.mean, lang), fig(s.sd, lang)];
 }
 
+/** The value (or range) of a distribution bin: "3" or "1.5–2.25". */
+export function binLabel(b: SpreadBin, lang = 'en'): string {
+  return b.to === b.from ? fig(b.from, lang) : `${fig(b.from, lang)}–${fig(b.to, lang)}`;
+}
+
+/** How many gave each value of an item: "1: 3 · 2: 5 · 4: 1"; values nobody gave are left out ("–" for none). */
+export function binsText(bins: SpreadBin[] | undefined, lang = 'en'): string {
+  const parts = (bins ?? []).filter((b) => b.count > 0).map((b) => `${binLabel(b, lang)}: ${formatNumber(b.count, lang, 0)}`);
+  return parts.length ? parts.join(' · ') : '–';
+}
+
+/** Font size (in viewBox units) of the count over a bin of width w, so that the number fits. */
+export function binFont(count: number, w: number): number {
+  const digits = String(Math.max(0, Math.round(count))).length;
+  return Math.max(4, Math.min(10, (w - 1) / (digits * 0.6)));
+}
+
 /** The interval text of a choice item: "75 % (51–90 %)". */
 export function intervalText(it: SpreadItem, lang = 'en'): string {
   if (it.share === undefined) return '–';

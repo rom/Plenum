@@ -37,6 +37,11 @@ type EntryView struct {
 	CreatedAt int64  `json:"created_at"`
 	// Area is the area id of a quadrant brainstorming note.
 	Area string `json:"area,omitempty"`
+	// Count is how many participants gave this reply (identical replies
+	// of open text, quadrant notes and reflections are grouped; see
+	// replies.go). The id, text and area are those of the first reply of
+	// the group and CreatedAt is the time of its latest one.
+	Count int `json:"count,omitempty"`
 }
 
 // StatementResult is the result of one scale statement.
@@ -129,6 +134,7 @@ type slideData struct {
 	entries   []*store.Entry
 	perPart   map[string]int // entry count by participant
 	byID      map[string]*store.Entry
+	keys      map[string]string // grouping key by entry id (replies.go)
 }
 
 func newSlideData(round int) *slideData {
