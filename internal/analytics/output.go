@@ -12,6 +12,7 @@ import (
 	"github.com/rom/plenum/internal/model"
 	"github.com/rom/plenum/internal/store"
 	"github.com/rom/plenum/internal/textutil"
+	"github.com/rom/plenum/internal/wordgroup"
 )
 
 // Labels are the fixed texts of breakdown and insight outputs.
@@ -308,6 +309,22 @@ func (ix *Index) Texts(i int, slide string) []string {
 	for _, e := range ix.ent[i][slide][rs[len(rs)-1]] {
 		if e.Status == store.StatusVisible {
 			out = append(out, e.Body)
+		}
+	}
+	return out
+}
+
+// Replies lists the visible open text replies of session i to a slide
+// (latest round) with their authors, for grouping identical replies.
+func (ix *Index) Replies(i int, slide string) []wordgroup.Reply {
+	rs := ix.rounds(i, slide)
+	if len(rs) == 0 {
+		return nil
+	}
+	var out []wordgroup.Reply
+	for _, e := range ix.ent[i][slide][rs[len(rs)-1]] {
+		if e.Status == store.StatusVisible {
+			out = append(out, wordgroup.Reply{Text: e.Body, Author: e.ParticipantID})
 		}
 	}
 	return out

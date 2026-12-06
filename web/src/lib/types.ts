@@ -586,6 +586,8 @@ export interface EntryView {
   created_at: number;
   /** Quadrant brainstorm: the area id. */
   area?: string;
+  /** How many identical replies this one stands for (grouped by the server; missing = 1). */
+  count?: number;
 }
 export interface StatementResult {
   id: string;

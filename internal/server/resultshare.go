@@ -47,6 +47,7 @@ import (
 	"github.com/rom/plenum/internal/model"
 	"github.com/rom/plenum/internal/store"
 	"github.com/rom/plenum/internal/textutil"
+	"github.com/rom/plenum/internal/wordgroup"
 )
 
 // Result sharing limits.
@@ -434,13 +435,15 @@ func (sh *shareParts) storedSection(i int) *shareSection {
 					th.Max = max(th.Max, float64(t.Count))
 				}
 				list := export.Block{Kind: export.KindList, Title: el.Answers}
-				for _, t := range texts {
+				// Identical replies are listed once with their count.
+				groups := wordgroup.GroupReplies(sh.ix.Replies(i, sh.p.Slides[rs.Number-1].ID))
+				for _, g := range groups {
 					if len(list.Items) == export.MaxReportTexts {
 						break
 					}
-					list.Items = append(list.Items, textutil.Line(t, export.MaxReportTextRunes))
+					list.Items = append(list.Items, export.ReplyText(textutil.Line(g.Text, export.MaxReportTextRunes), g.Count))
 				}
-				list.More = len(texts) - len(list.Items)
+				list.More = len(groups) - len(list.Items)
 				var bs []export.Block
 				if len(th.Bars) > 0 {
 					bs = append(bs, th)

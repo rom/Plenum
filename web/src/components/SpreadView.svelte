@@ -6,7 +6,7 @@
   // console and the results page, for screen readers only on the big
   // screen).
   import type { Slide } from '../lib/types';
-  import { axisTicks, binHeights, boxMarks, fig, intervalText, itemLabel, numericCells, pos, type Spread } from '../lib/spread';
+  import { axisTicks, binFont, binHeights, binsText, boxMarks, fig, intervalText, itemLabel, numericCells, pos, type Spread } from '../lib/spread';
   import { formatNumber } from '../lib/format';
   import { audienceT } from '../state/audience.svelte';
   const ta = audienceT();
@@ -57,10 +57,12 @@
             {#if numeric && it.stats}
               {@const m = boxMarks(it.stats, spread.lo, spread.hi, W)}
               {@const hs = binHeights(it.bins)}
-              <svg viewBox="0 0 {W} 44" class="plot" focusable="false">
+              <svg viewBox="0 -11 {W} 55" class="plot" focusable="false">
                 {#each hs as h, k (k)}
                   {@const bw = W / hs.length}
+                  {@const n = it.bins?.[k]?.count ?? 0}
                   <rect x={k * bw + 1} y={18 - h * 16} width={Math.max(bw - 2, 1)} height={Math.max(h * 16, h > 0 ? 1.5 : 0)} fill={color} opacity="0.55" />
+                  {#if n > 0}<text x={k * bw + bw / 2} y={16 - h * 16} font-size={binFont(n, bw)} text-anchor="middle" class="binc">{n}</text>{/if}
                 {/each}
                 <line x1="0" y1="20" x2={W} y2="20" class="base" />
                 <line x1={m.min} y1="32" x2={m.max} y2="32" class="ink" stroke-width="2" />
@@ -79,7 +81,7 @@
                 <line x1={pos(it.high ?? 0, 0, 100) * W} y1="5" x2={pos(it.high ?? 0, 0, 100) * W} y2="19" class="ink" stroke-width="2" />
                 <circle cx={pos(it.share, 0, 100) * W} cy="12" r="6" fill={color} class="dot" />
               </svg>
-              <span class="val">{intervalText(it, lang)}</span>
+              <span class="val">{intervalText(it, lang)}<small class="cnt">{ta('spread.answers', { count: it.count ?? 0 })}</small></span>
             {:else}
               <span class="plot none">{it.suppressed ? ta('spread.itemSuppressed') : '–'}</span>
               <span class="val"></span>
@@ -115,6 +117,7 @@
               <th scope="col" class="num">{ta('spread.mean')}</th>
               <th scope="col" class="num"><abbr title={ta('spread.sdLong')}>{ta('spread.sd')}</abbr></th>
               {#if withConsensus}<th scope="col" class="num">{ta('spread.consensus')}</th>{/if}
+              <th scope="col">{ta('spread.perValue')}</th>
             </tr>
           {:else}
             <tr>
@@ -131,10 +134,11 @@
               <th scope="row">{label(i)}</th>
               {#if numeric}
                 {#if it.suppressed}
-                  <td colspan={withConsensus ? 9 : 8}>{ta('spread.itemSuppressed')}</td>
+                  <td colspan={withConsensus ? 10 : 9}>{ta('spread.itemSuppressed')}</td>
                 {:else}
                   {#each numericCells(it, lang) as c, k (k)}<td class="num">{c}</td>{/each}
                   {#if withConsensus}<td class="num">{fig(it.consensus, lang)}</td>{/if}
+                  <td class="bins">{binsText(it.bins, lang)}</td>
                 {/if}
               {:else}
                 <td class="num">{it.count ?? 0}</td>
@@ -163,6 +167,9 @@
   .plot { width: 100%; height: auto; display: block; overflow: visible; }
   .plot.none { color: var(--muted); font-size: 0.85em; }
   .val { font-variant-numeric: tabular-nums; font-weight: 650; white-space: nowrap; }
+  .cnt { display: block; font-size: 0.8em; font-weight: 600; color: var(--muted); }
+  .binc { fill: var(--text); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .bins { min-width: 10em; font-variant-numeric: tabular-nums; }
   .base { stroke: var(--border); stroke-width: 1; }
   .ink { stroke: var(--text); }
   .box { stroke: var(--text); stroke-width: 1.5; }

@@ -7,6 +7,7 @@
   import ChoiceChart from './ChoiceChart.svelte';
   import NumberResults from './NumberResults.svelte';
   import OpenTextWall from './OpenTextWall.svelte';
+  import ReplyCount from './ReplyCount.svelte';
   const ta = audienceT();
 
   // Results of the exercise types: the quadrant board, prediction against
@@ -44,7 +45,7 @@
         <ul>
           {#each notes.slice(0, max) as e (e.id)}
             <li class:pending={e.status === 'pending'} class:hidden={e.status === 'hidden'}>
-              <span class="body">{e.body}</span>
+              <span class="body">{e.body}<ReplyCount count={e.count} /></span>
               {#if moderate}
                 <span class="mod">
                   {#if e.status !== 'visible'}<button class="btn sm" onclick={() => moderate(e.id, 'visible')}>{ta('results.approve')}</button>{/if}
