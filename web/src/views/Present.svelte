@@ -24,6 +24,8 @@
   import QAModerator from '../components/QAModerator.svelte';
   import type { Person } from '../lib/qa';
   import OpenTextWall from '../components/OpenTextWall.svelte';
+  import ReplyNavigator from '../components/ReplyNavigator.svelte';
+  import { clampTop, screenReplies, scrollsReplies, throttle, zoomsReplies } from '../lib/replynav';
   import TextThemes from '../components/TextThemes.svelte';
   import MergedWords from '../components/MergedWords.svelte';
   import AIInsights from '../components/AIInsights.svelte';
@@ -89,6 +91,11 @@
   const f = $derived(live.frame);
   const st = $derived(f?.state);
   const slide = $derived(f?.slide);
+  const navItems = $derived(
+    f && slide && zoomsReplies(slide.type)
+      ? screenReplies({ type: slide.type, entries: f.results?.entries, questions: f.questions, resultsVisible: !!st?.results_visible, revealed: f.results?.prediction?.phase === 'reflect' })
+      : [],
+  );
   const publicURL = $derived(app.info?.public_url ?? location.origin);
   const pendingQs = $derived((f?.questions ?? []).filter((q) => q.status === 'pending').length);
   const isQuiz = $derived(slide?.type === 'quiz');
@@ -121,6 +128,11 @@
   function act(action: string, extra: Record<string, unknown> = {}) {
     return live.control(action, extra);
   }
+
+  // The big screen's reply list: scrolled and zoomed from the console's
+  // preview and its reply navigator (lib/replynav.ts).
+  const previewScroll = throttle((top: number) => act('replies_scroll', { index: top }), 250);
+  onDestroy(() => previewScroll.cancel());
 
   function openScreen() {
     if (rehearsing) window.open(screenURL(rid), 'plenum-rehearsal-screen', 'popup,width=1280,height=720');
@@ -161,6 +173,12 @@
 
   function onKey(e: KeyboardEvent) {
     if (help && e.key !== '?' && e.key !== 'Escape') return;
+    // Esc closes an open dialog first, then the answer shown large.
+    if (!help && e.key === 'Escape' && f?.replies?.zoom && !e.defaultPrevented && !document.querySelector('dialog[open]')) {
+      e.preventDefault();
+      act('replies_unzoom');
+      return;
+    }
     const a = shortcutFor(e);
     if (!a || !st) return;
     e.preventDefault();
@@ -575,6 +593,11 @@
             showQR={!!st.join_qr}
             special={f.special}
             spread={!!st.spread_screen}
+            replies={f.replies}
+            onscroll={(top) => previewScroll.push(top)}
+            onpick={(rid) => act('replies_zoom', { target: rid })}
+            onunzoom={() => act('replies_unzoom')}
+            pageKeys
             preview
             onword={slide?.type === 'word_cloud' ? (w) => act('hide_word', { word: w }) : undefined}
           />
@@ -657,6 +680,17 @@
           {/if}
           {#if inter}<span class="pill" role="status">{t('special.showing.' + inter.kind)}</span>{/if}
         </div>
+        {#if slide && zoomsReplies(slide.type) && navItems.length > 0 && st.active}
+          <ReplyNavigator
+            items={navItems}
+            top={clampTop(f.replies?.top ?? 0, navItems.length)}
+            zoomed={f.replies?.zoom?.id ?? ''}
+            scrolls={scrollsReplies(slide.type)}
+            onscroll={(top) => act('replies_scroll', { index: top })}
+            onzoom={(rid) => act('replies_zoom', { target: rid })}
+            onunzoom={() => act('replies_unzoom')}
+          />
+        {/if}
         {#if f.results?.spread}
           <section class="spreadbox" aria-labelledby="spread-h">
             <div class="sec-head">

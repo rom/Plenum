@@ -130,5 +130,6 @@ export const shortcutHelp: Array<[string, string]> = [
   ['E', 'shortcut.specialEnd'],
   ['+ / − / 0', 'shortcut.textSize'],
   ['1–9', 'shortcut.goto'],
+  ['Esc', 'shortcut.unzoom'],
   ['?', 'shortcut.help'],
 ];

@@ -25,6 +25,7 @@
   import { fit } from '../lib/fit';
   import { reserveControls, reserveStyle } from '../lib/overlays';
   import { provideQRZoom } from '../state/qrzoom';
+  import { throttle } from '../lib/replynav';
 
   // The audience screen: what the projector shows. It follows the presenter
   // stream but only reveals results when the presenter has made them visible.
@@ -71,6 +72,11 @@
   const zoom = $derived(zc.zoom(shared));
   setContext(ZOOM_CONTEXT, () => zoom / 100);
 
+  // The presenter can scroll the reply list and zoom a reply right here
+  // (wheel, arrow keys, a click); every big screen follows. Scrolling is
+  // sent at most four times a second.
+  const scrollSync = throttle((top: number) => live.control('replies_scroll', { index: top }), 250);
+
   function wake() {
     idle = false;
     clearTimeout(idleTimer);
@@ -79,6 +85,7 @@
   wake();
   onDestroy(() => {
     live.stop();
+    scrollSync.cancel();
     clearTimeout(idleTimer);
     sound.stop();
   });
@@ -129,6 +136,12 @@
   // Presentation clickers send PageUp/PageDown: the screen window can be
   // driven directly when it is the focused window.
   function onKey(e: KeyboardEvent) {
+    // Esc closes an open dialog first, then the answer shown large.
+    if (e.key === 'Escape' && f?.replies?.zoom && !e.defaultPrevented && !document.querySelector('dialog[open]')) {
+      e.preventDefault();
+      live.control('replies_unzoom');
+      return;
+    }
     const a = shortcutFor(e);
     if (!a || !f) return;
     e.preventDefault();
@@ -217,6 +230,10 @@
       showQR={!!f.state.join_qr}
       special={f.special}
       spread={!!f.state.spread_screen}
+      replies={f.replies}
+      onscroll={(top) => scrollSync.push(top)}
+      onpick={(id) => live.control('replies_zoom', { target: id })}
+      onunzoom={() => live.control('replies_unzoom')}
     />
   {/if}
   {#if f && meter && progSet}
