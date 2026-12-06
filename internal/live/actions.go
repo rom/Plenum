@@ -695,20 +695,32 @@ func validStatus(st string, allowAnswered bool) bool {
 	return false
 }
 
-// setEntryStatus moderates an open text or word cloud entry. Caller holds
-// s.mu.
+// setEntryStatus moderates an open text or word cloud entry, or a group of
+// identical replies (see replies.go). Caller holds s.mu.
 func (s *Session) setEntryStatus(id, status string) error {
 	if !validStatus(status, false) {
 		return ErrBadAction
 	}
 	for _, d := range s.slides {
 		if e, ok := d.byID[id]; ok {
-			upd := *e
-			upd.Status = status
-			if !s.m.w.enqueue(store.PutEntry{E: upd}) {
+			// Grouped replies are moderated together (replies.go).
+			group := s.entryGroup(d, e)
+			ops := make(store.Atomic, 0, len(group))
+			for _, x := range group {
+				upd := *x
+				upd.Status = status
+				ops = append(ops, store.PutEntry{E: upd})
+			}
+			var op store.Op = ops
+			if len(ops) == 1 {
+				op = ops[0]
+			}
+			if !s.m.w.enqueue(op) {
 				return ErrBusy
 			}
-			e.Status = status
+			for _, x := range group {
+				x.Status = status
+			}
 			s.touch(false)
 			return nil
 		}

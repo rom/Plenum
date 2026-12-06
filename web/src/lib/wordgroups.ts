@@ -31,7 +31,8 @@ export interface ThemeView {
 /**
  * Pairs each theme with up to `perTheme` of its answers. Answers are looked
  * up among `entries` (ids that are no longer shown are skipped). `other`
- * counts the shown, non-hidden answers that belong to no theme.
+ * counts the shown, non-hidden answers that belong to no theme (a grouped
+ * reply counts as many answers as it stands for).
  */
 export function themeViews(themes: TextTheme[] | undefined, entries: EntryView[] | undefined, perTheme = 3): { themes: ThemeView[]; other: number } {
   const byID = new Map((entries ?? []).map((e) => [e.id, e]));
@@ -47,7 +48,7 @@ export function themeViews(themes: TextTheme[] | undefined, entries: EntryView[]
     views.push({ label: th.label, keywords: th.keywords ?? [], count: th.count, samples });
   }
   let other = 0;
-  for (const e of entries ?? []) if (e.status !== 'hidden' && !inTheme.has(e.id)) other++;
+  for (const e of entries ?? []) if (e.status !== 'hidden' && !inTheme.has(e.id)) other += Math.max(1, e.count ?? 1);
   return { themes: views, other };
 }
 

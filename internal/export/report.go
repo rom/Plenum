@@ -379,7 +379,7 @@ func resultBlocks(sl *model.Slide, r *live.Results, l Labels) []Block {
 			}
 			n++
 			if len(list.Items) < MaxReportTexts {
-				list.Items = append(list.Items, clip(e.Body, MaxReportTextRunes))
+				list.Items = append(list.Items, ReplyText(e.Body, e.Count))
 			}
 		}
 		list.More = n - len(list.Items)
@@ -389,6 +389,16 @@ func resultBlocks(sl *model.Slide, r *live.Results, l Labels) []Block {
 		return out
 	}
 	return nil
+}
+
+// ReplyText is a grouped reply in a report list: the text (clipped) and,
+// when several participants gave it, the count ("Yes ×3").
+func ReplyText(body string, count int) string {
+	t := clip(body, MaxReportTextRunes)
+	if count > 1 {
+		t += " ×" + strconv.Itoa(count)
+	}
+	return t
 }
 
 func numberBlocks(sl *model.Slide, nr *live.NumberResult, l Labels) []Block {

@@ -608,6 +608,7 @@ func (s *Session) results(sl *model.Slide, audience bool) *Results {
 	s.moderateForm(r, audience)
 	s.moderateQuestion(r, audience)
 	s.groupWords(sl, r, audience)
+	groupReplies(sl, d, r, audience)
 	if !audience {
 		r.Spread = spreadOf(sl, d, s.minGroup())
 	}

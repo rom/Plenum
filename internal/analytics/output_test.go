@@ -160,4 +160,7 @@ func TestQuestionSlides_LogicStoredSession(t *testing.T) {
 	if texts := ix.Texts(0, "ot"); len(texts) != 6 || ix.Texts(0, "nope") != nil {
 		t.Fatalf("texts %v", texts)
 	}
+	if rs := ix.Replies(0, "ot"); len(rs) != 6 || rs[0].Author == "" || rs[0].Text != ix.Texts(0, "ot")[0] || ix.Replies(0, "nope") != nil {
+		t.Fatalf("replies %v", rs)
+	}
 }

@@ -1019,7 +1019,7 @@ Editors with the presentation open receive the change as a normal saved revision
 | `reset` | `target?` (slide ID) | Start a new round for the slide (current slide by default). Old answers are kept in the database but excluded from results and export. |
 | `reset_all` | – | New round for every slide |
 | `link_clear` | – | Forget the [way back](#links-between-presentations) (`state.link_stack`) and where the audience was handed over to (`state.forward`) |
-| `entry_status` | `target` (entry ID), `status` (`visible`/`hidden`/`pending`) | Moderate an open-text or word-cloud entry |
+| `entry_status` | `target` (entry ID), `status` (`visible`/`hidden`/`pending`) | Moderate an open-text or word-cloud entry. On open text, quadrant note and reflection slides the target stands for its group: every reply of the current round with the same text (as grouped in `entries`), area and status is changed in one write |
 | `hide_word` / `show_word` | `word` | Remove a word from, or restore it to, the current word cloud. With merging on, hiding a word hides every spelling merged with it. |
 | `merge_words` | `status` (`on`/`off`) | Merge similar words on the current word cloud (overrides the slide's `merge_words`) |
 | `split_word` / `join_word` | `word` | Keep a spelling out of merging, or merge it again (at most 200 per slide; cleared by `reset`) |
@@ -1330,7 +1330,7 @@ curl -b cj -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' \
 | `GET /api/v1/presentations/{id}/results/export/md` | results | Results report as Markdown (`text/markdown`) |
 | `GET /api/v1/presentations/{id}/results/export/{docx\|rtf\|svg\|jpg}` | results | Results report as Word, RTF, SVG or JPEG (see [Document and picture formats](#document-and-picture-formats)) |
 
-Add `?spread=1` to any `results/export/{format}` URL to include the [spread of the answers](#spread-of-the-answers): documents and pictures get a chart and a table per question, CSV and XLSX a *Spread* sheet (`#, Type, Question, Item, Axis, n, Min, Q1, Median, Q3, Max, Mean, SD, Consensus, Count, Percent, CI low, CI high, Agreement, Note`; suppressed questions and items have a note instead of figures). The audit event `results.export` records `spread`.
+Add `?spread=1` to any `results/export/{format}` URL to include the [spread of the answers](#spread-of-the-answers): documents and pictures get a chart and a table per question, CSV and XLSX a *Spread* sheet (`#, Type, Question, Item, Axis, n, Min, Q1, Median, Q3, Max, Mean, SD, Consensus, Count, Percent, CI low, CI high, Agreement, Note, Answers per value`; suppressed questions and items have a note instead of figures; *Answers per value* lists the non-empty `bins` of numeric items as `value: count` pairs, such as `1: 3 · 2: 5`). Report tables add the same *Answers per value* table per numeric question, and the confidence interval chart shows each option's count next to its share. The audit event `results.export` records `spread`.
 
 Additional sheets appear when they apply: *Paths* (audience pace with skip logic: the slide numbers each participant visited, slides on the path, how many were answered, whether the last one was answered) and *Teams* plus *Team members* (team play: rank, members, total, average and score per team; team and quiz points per participant).
 | `GET /api/v1/presentations/{id}/results` | results | `{presentation, slides:[{slide, results}], questions, participants}`. Content slides are included with their `data_chart` (and `results: null`). |
@@ -2093,7 +2093,7 @@ A test pins the result: with six items `o1`…`o6`, `set_size` 3, 4 rounds, slid
   "slide_id": "…", "type": "multiple_choice", "round": 0, "respondents": 37,
   "options":    [ { "id": "a", "label": "Yes", "image": "", "alt": "", "count": 20, "percent": 54.1, "correct": false } ],
   "words":      [ { "text": "fika", "count": 12, "variants": [ { "text": "fika", "count": 10 }, { "text": "fikat", "count": 2 } ] } ],
-  "entries":    [ { "id": "…", "body": "…", "status": "visible", "created_at": 0 } ],
+  "entries":    [ { "id": "…", "body": "…", "status": "visible", "created_at": 0, "count": 3 } ],
   "statements": [ { "id": "s1", "label": "Content", "count": 30, "average": 4.2, "histogram": [0, 1, 3, 10, 16] } ],
   "ranking":    [ { "id": "a", "label": "Planning", "score": 3.4, "avg_position": 1.8, "count": 25 } ],
   "leaderboard": [ { "rank": 1, "nickname": "Swift Fox", "score": 2875 } ],
@@ -2124,7 +2124,7 @@ A test pins the result: with six items `o1`…`o6`, `set_size` 3, 4 rounds, slid
 * `percent` is relative to `respondents`, so it can sum to more than 100 % for multi-select.
 * `words`: at most 120, most frequent first. Hidden, pending and masked words are excluded. With `merged` (merge similar words on), similar spellings are counted together under the most frequent one; presenters also get `variants`.
 * `themes` (open text, presenter views only): answers grouped by a shared keyword, largest first, at most 8; see [Smarter word clouds](USAGE.md#smarter-word-clouds-and-themes).
-* `entries`: at most 300, newest first. Participants see `visible` entries only, and `status` is omitted for them.
+* `entries`: at most 300. Identical replies (open text, quadrant notes in the same `area`, reflections) are grouped: `count` is the number of different participants who gave the reply, `id`, `body` and `area` are those of the group's first reply and `created_at` is the time of its latest one; sorted by `count`, then `created_at`, newest first (see [Identical answers](USAGE.md#identical-answers) for what counts as identical). In presenter views a group also has one `status`: replies with the same text but another status form their own group. Participants see `visible` entries only, and `status` is omitted for them. Theme `ids` point at the groups.
 * Ranking `score` is the average Borda points per response (n points for first place).
 * Points: `average` is total points / respondents (people who gave an option nothing count as 0), sorted by total.
 * Number: `bins` cover the observed answers. When they span ≤ 20 step values every value gets a bar (`from` = `to`); otherwise the range is cut into about √n "nice" bins (`[from, to)`, the last one including `to`). `correct` is present for presenters, and for participants only after the presenter's **reveal** (the screen shows it once `state.revealed` is true, as for quizzes). Leaving the slide hides it again.
@@ -2164,7 +2164,7 @@ Presenter views of the results (`presenter` frames, `GET /results`, `ResultsFor`
 ```
 
 * `kind` is `numeric` (scale, NPS, ranking positions with `lower: true`, points per option, number, slider, number quiz, and matrix items twice with `axis` `x` and `y`) or `choice` (multiple choice, yes/no, image choice, choice and true/false quizzes: per option `count`, `share`, `low` and `high` in percent, a 95 % Wilson score interval, and `agreement` (0–1) for single-choice questions).
-* Quartiles interpolate linearly between the closest ranks; `sd` is the sample standard deviation and is left out below two answers. `bins` has one bin per whole value when the range has at most 21, otherwise ten bins of equal width over `lo`–`hi`. `consensus` (scale and NPS) is the Tastle–Wierman consensus.
+* Quartiles interpolate linearly between the closest ranks; `sd` is the sample standard deviation and is left out below two answers. `bins` has one bin per whole value when the range has at most 21, otherwise ten bins of equal width over `lo`–`hi`; each bin's `count` is shown over its bar and in the table's *Answers per value* column. `consensus` (scale and NPS) is the Tastle–Wierman consensus.
 * `suppressed` on the object: fewer than `min_group` respondents, no figures at all; on an item: fewer than `min_group` answered that item. `min_group` is the live breakdown minimum (`privacy.breakdown_min_group_size`, raised by `settings.breakdown_min_group`, at least 2) and in analytics `privacy.min_group_size`.
 
 ### QuestionView

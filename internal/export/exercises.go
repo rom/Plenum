@@ -244,7 +244,7 @@ func exerciseBlocks(sl *model.Slide, r *live.Results, rl Labels, lang string) ([
 				}
 				n++
 				if len(list.Items) < MaxReportTexts {
-					list.Items = append(list.Items, clip(e.Body, MaxReportTextRunes))
+					list.Items = append(list.Items, ReplyText(e.Body, e.Count))
 				}
 			}
 			list.More = n - len(list.Items)
@@ -283,7 +283,7 @@ func exerciseBlocks(sl *model.Slide, r *live.Results, rl Labels, lang string) ([
 			}
 			n++
 			if len(list.Items) < MaxReportTexts {
-				list.Items = append(list.Items, clip(e.Body, MaxReportTextRunes))
+				list.Items = append(list.Items, ReplyText(e.Body, e.Count))
 			}
 		}
 		list.More = n - len(list.Items)

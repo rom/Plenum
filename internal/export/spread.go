@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"math"
 	"strconv"
+	"strings"
 
 	"github.com/rom/plenum/internal/live"
 	"github.com/rom/plenum/internal/model"
@@ -31,20 +32,20 @@ type Box struct {
 
 type spreadLabels struct {
 	Spread, Interval, Hidden, Items, N, Min, Q1, Median, Q3, Max, Mean, SD,
-	Count, Share, CI, Agreement, Consensus, Position, X, Y string
+	Count, Share, CI, Agreement, Consensus, Position, X, Y, PerValue string
 }
 
 var spreadText = map[string]spreadLabels{
 	"en": {"Spread of the answers", "Shares with 95 % confidence intervals", "Fewer than %d answers: the spread is not shown.", "Item",
-		"n", "Min", "Q1", "Median", "Q3", "Max", "Mean", "SD", "Count", "%", "95 % CI", "Agreement (0–1)", "Consensus (0–1)", "Item (position 1 = top)", "X", "Y"},
+		"n", "Min", "Q1", "Median", "Q3", "Max", "Mean", "SD", "Count", "%", "95 % CI", "Agreement (0–1)", "Consensus (0–1)", "Item (position 1 = top)", "X", "Y", "Answers per value"},
 	"sv": {"Svarens spridning", "Andelar med 95 % konfidensintervall", "Färre än %d svar: spridningen visas inte.", "Del",
-		"n", "Min", "Q1", "Median", "Q3", "Max", "Medel", "SA", "Antal", "%", "95 % KI", "Enighet (0–1)", "Samstämmighet (0–1)", "Del (placering 1 = högst)", "X", "Y"},
+		"n", "Min", "Q1", "Median", "Q3", "Max", "Medel", "SA", "Antal", "%", "95 % KI", "Enighet (0–1)", "Samstämmighet (0–1)", "Del (placering 1 = högst)", "X", "Y", "Svar per värde"},
 	"nb": {"Spredning i svarene", "Andeler med 95 % konfidensintervall", "Færre enn %d svar: spredningen vises ikke.", "Del",
-		"n", "Min", "Q1", "Median", "Q3", "Maks", "Snitt", "SA", "Antall", "%", "95 % KI", "Enighet (0–1)", "Samstemthet (0–1)", "Del (plassering 1 = øverst)", "X", "Y"},
+		"n", "Min", "Q1", "Median", "Q3", "Maks", "Snitt", "SA", "Antall", "%", "95 % KI", "Enighet (0–1)", "Samstemthet (0–1)", "Del (plassering 1 = øverst)", "X", "Y", "Svar per verdi"},
 	"da": {"Spredning i svarene", "Andele med 95 % konfidensinterval", "Færre end %d svar: spredningen vises ikke.", "Del",
-		"n", "Min", "Q1", "Median", "Q3", "Maks", "Gns.", "SA", "Antal", "%", "95 % KI", "Enighed (0–1)", "Samstemmighed (0–1)", "Del (placering 1 = øverst)", "X", "Y"},
+		"n", "Min", "Q1", "Median", "Q3", "Maks", "Gns.", "SA", "Antal", "%", "95 % KI", "Enighed (0–1)", "Samstemmighed (0–1)", "Del (placering 1 = øverst)", "X", "Y", "Svar pr. værdi"},
 	"fi": {"Vastausten hajonta", "Osuudet 95 %:n luottamusväleineen", "Alle %d vastausta: hajontaa ei näytetä.", "Kohta",
-		"n", "Min", "Q1", "Mediaani", "Q3", "Maks", "Ka", "Kh", "Määrä", "%", "95 %:n lv", "Yksimielisyys (0–1)", "Konsensus (0–1)", "Kohta (sijoitus 1 = paras)", "X", "Y"},
+		"n", "Min", "Q1", "Mediaani", "Q3", "Maks", "Ka", "Kh", "Määrä", "%", "95 %:n lv", "Yksimielisyys (0–1)", "Konsensus (0–1)", "Kohta (sijoitus 1 = paras)", "X", "Y", "Vastauksia arvoittain"},
 }
 
 func spreadLabelsFor(lang string) spreadLabels {
@@ -76,6 +77,31 @@ func cmpOr(a, b string) string {
 	return b
 }
 
+// BinsText lists how many gave each value or range of an item's
+// distribution: "1: 3 · 2: 5 · 4: 1". Values nobody gave are left out.
+func BinsText(bins []spread.Bin) string {
+	var b strings.Builder
+	for _, x := range bins {
+		if x.Count == 0 {
+			continue
+		}
+		if b.Len() > 0 {
+			b.WriteString(" · ")
+		}
+		b.WriteString(binLabel(x))
+		b.WriteString(": ")
+		b.WriteString(strconv.Itoa(x.Count))
+	}
+	return b.String()
+}
+
+func binLabel(x spread.Bin) string {
+	if x.To == x.From {
+		return numText(x.From)
+	}
+	return numText(x.From) + "–" + numText(x.To)
+}
+
 func optNum(v *float64) string {
 	if v == nil {
 		return "–"
@@ -102,6 +128,7 @@ func spreadBlocks(sl *model.Slide, r *spread.Result, lang string) []Block {
 		head[0] = sp.Position
 	}
 	table := Block{Kind: KindTable, Head: head}
+	perValue := Block{Kind: KindTable, Head: []string{head[0], sp.PerValue}}
 	var cons [][]string
 	for _, it := range r.Items {
 		lb := spreadItemLabel(sl, it, sp)
@@ -131,8 +158,18 @@ func spreadBlocks(sl *model.Slide, r *spread.Result, lang string) []Block {
 		if it.Consensus != nil {
 			cons = append(cons, []string{lb, numText(*it.Consensus)})
 		}
+		if t := BinsText(it.Bins); t != "" && it.Stats != nil {
+			if len(perValue.Rows) == MaxReportRows {
+				perValue.More++
+			} else {
+				perValue.Rows = append(perValue.Rows, []string{lb, t})
+			}
+		}
 	}
 	out := []Block{chart, table}
+	if len(perValue.Rows) > 0 {
+		out = append(out, perValue)
+	}
 	if len(cons) > MaxReportRows {
 		cons = cons[:MaxReportRows]
 	}
@@ -155,7 +192,8 @@ func choiceSpreadBlocks(sl *model.Slide, r *spread.Result, sp spreadLabels) []Bl
 			table.More++
 			continue
 		}
-		chart.Boxes = append(chart.Boxes, Box{Label: lb, Interval: true, Min: *it.Low, Q1: *it.Share, Median: *it.Share, Q3: *it.Share, Max: *it.High, Display: pct(*it.Share)})
+		chart.Boxes = append(chart.Boxes, Box{Label: lb, Interval: true, Min: *it.Low, Q1: *it.Share, Median: *it.Share, Q3: *it.Share, Max: *it.High,
+			Display: strconv.Itoa(it.Count) + " · " + pct(*it.Share)})
 		table.Rows = append(table.Rows, []string{lb, strconv.Itoa(it.Count), pct(*it.Share), pct(*it.Low) + " – " + pct(*it.High)})
 	}
 	out := []Block{chart, table}
@@ -170,7 +208,7 @@ func choiceSpreadBlocks(sl *model.Slide, r *spread.Result, sp spreadLabels) []Bl
 // have a note instead of figures.
 func SpreadSheet(p *model.Presentation, current map[string]*live.Results) Sheet {
 	sh := Sheet{Name: "Spread", Rows: [][]string{{"#", "Type", "Question", "Item", "Axis", "n", "Min", "Q1", "Median", "Q3", "Max", "Mean", "SD",
-		"Consensus", "Count", "Percent", "CI low", "CI high", "Agreement", "Note"}}}
+		"Consensus", "Count", "Percent", "CI low", "CI high", "Agreement", "Note", "Answers per value"}}}
 	for i := range p.Slides {
 		sl := &p.Slides[i]
 		r := current[sl.ID]
@@ -180,14 +218,14 @@ func SpreadSheet(p *model.Presentation, current map[string]*live.Results) Sheet 
 		sp := r.Spread
 		base := []string{strconv.Itoa(i + 1), string(sl.Type), sl.Title}
 		if sp.Suppressed {
-			row := append(append([]string(nil), base...), make([]string, 17)...)
+			row := append(append([]string(nil), base...), make([]string, 18)...)
 			row[19] = fmt.Sprintf("suppressed: fewer than %d answers", sp.MinGroup)
 			sh.Rows = append(sh.Rows, row)
 			continue
 		}
 		for _, it := range sp.Items {
 			row := append(append([]string(nil), base...), it.Label, it.Axis)
-			row = append(row, make([]string, 15)...)
+			row = append(row, make([]string, 16)...)
 			if s := it.Stats; s != nil {
 				copy(row[5:], []string{strconv.Itoa(s.N), f1(s.Min), f1(s.Q1), f1(s.Median), f1(s.Q3), f1(s.Max), f1(s.Mean), sheetNum(s.SD), sheetNum(it.Consensus)})
 			}
@@ -196,6 +234,8 @@ func SpreadSheet(p *model.Presentation, current map[string]*live.Results) Sheet 
 			}
 			if it.Suppressed {
 				row[19] = fmt.Sprintf("suppressed: fewer than %d answers", sp.MinGroup)
+			} else if it.Stats != nil {
+				row[20] = BinsText(it.Bins)
 			}
 			sh.Rows = append(sh.Rows, row)
 		}
