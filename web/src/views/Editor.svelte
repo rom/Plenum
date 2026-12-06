@@ -62,6 +62,7 @@
   import SaveToCatalogueDialog from '../components/SaveToCatalogueDialog.svelte';
   import DrawSettingsEditor from '../components/DrawSettingsEditor.svelte';
   import ProgressSettingsEditor from '../components/ProgressSettingsEditor.svelte';
+  import ChainEditor from '../components/ChainEditor.svelte';
   import { canShuffleQuestions, insertAfter, replaceSlide } from '../lib/catalogue';
   import { clampScale } from '../lib/projector';
   import { zoomChoices } from '../lib/zoom';
@@ -1190,6 +1191,7 @@
             {#if pres.settings.teams?.enabled || pres.slides.some((x) => x.type === 'quiz')}<TeamsEditor settings={pres.settings} {changed} />{/if}
             <JoinSettingsEditor settings={pres.settings} changed={() => changed('settings')} code={pres.code} presId={pres.id} canPresent={!!perms?.actions.present && !readonly} oncode={(c) => pres && (pres.code = c)} />
             <ParticipantAccessEditor settings={pres.settings} changed={() => changed('settings')} />
+            <ChainEditor settings={pres.settings} changed={() => changed('settings')} presId={pres.id} {readonly} />
             <label class="field"><span>{t('editor.profanity')}</span>
               <select value={pres.settings.profanity || 'inherit'} onchange={(e) => setSetting('profanity', (e.currentTarget as HTMLSelectElement).value)}>
                 {#each ['inherit', 'mask', 'block', 'off'] as p (p)}<option value={p}>{t('editor.profanity.' + p)}</option>{/each}

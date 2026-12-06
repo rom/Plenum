@@ -124,6 +124,10 @@ func (s *Server) handleUpdatePresentation(w http.ResponseWriter, r *http.Request
 			s.fail(w, r, err)
 			return
 		}
+		if err := s.checkChain(r.Context(), u, next, p); err != nil {
+			s.fail(w, r, err)
+			return
+		}
 		_, err := s.commitPres(r.Context(), p, next, u)
 		if errors.Is(err, store.ErrStale) && attempt < maxSaveAttempts {
 			continue
@@ -179,6 +183,10 @@ func (s *Server) handlePatchPresentation(w http.ResponseWriter, r *http.Request)
 			return
 		}
 		if err := s.checkVideoPolicy(next, cur); err != nil {
+			s.fail(w, r, err)
+			return
+		}
+		if err := s.checkChain(r.Context(), u, next, cur); err != nil {
 			s.fail(w, r, err)
 			return
 		}

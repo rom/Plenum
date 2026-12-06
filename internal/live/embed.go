@@ -80,9 +80,9 @@ func (s *Session) screenFrame() *PresenterFrame {
 	f := s.presenterFrame()
 	f.Next, f.HiddenWords, f.UnmergedWords, f.HiddenSlides, f.TeamSizes, f.Labels = nil, nil, nil, nil, nil, nil
 	f.Questions = s.feedQuestions()
-	// Links and the way back name other presentations: embeds never see
-	// them.
-	f.State.Forward, f.State.LinkStack = nil, nil
+	// Links, the way back and the next presentation name other
+	// presentations: embeds never see them.
+	f.State.Forward, f.State.LinkStack, f.Settings.Next = nil, nil, nil
 	if f.Rehearsal != nil {
 		f.Rehearsal.PresentationID = ""
 	}

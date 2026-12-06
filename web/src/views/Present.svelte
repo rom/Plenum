@@ -15,7 +15,7 @@
   import { consolePath, resultMessage, sendFollowUp, type FollowUpResult } from '../lib/followup';
   import FollowUpDialog from '../components/FollowUpDialog.svelte';
   import { app, errorText, navigate, toast, uiTheme } from '../state/app.svelte';
-  import { canFollow, followLink, goBack, linkLabel, linkRefs, problemKey, refKey, resolveLinks, targetText, type LinkInfo, type SlideLink } from '../lib/links';
+  import { MAX_AUTO_HOPS, autoAllowed, canFollow, followLink, goBack, linkLabel, linkRefs, problemKey, refKey, resolveLinks, targetText, type LinkInfo, type SlideLink } from '../lib/links';
   import { t, lang } from '../state/i18n.svelte';
   import { formatDateTime } from '../lib/format';
   import { presenterLive } from '../state/presenter.svelte';
@@ -166,7 +166,7 @@
     e.preventDefault();
     switch (a) {
       case 'next':
-        act('next');
+        nextOrChain();
         break;
       case 'prev':
         act('prev');
@@ -373,6 +373,79 @@
   const trail = $derived(st?.link_stack ?? []);
   const lastStep = $derived(trail.at(-1));
 
+  // The next presentation (settings.next): offered when the presenter
+  // passes the last slide or ends the session; in automatic mode it starts
+  // after a countdown the presenter can cancel. After MAX_AUTO_HOPS
+  // automatic starts in a row the presenter starts it by hand.
+  const next = $derived(rehearsing ? undefined : f?.settings.next);
+  let chainInfo = $state<LinkInfo | undefined>();
+  $effect(() => {
+    const n = next?.presentation;
+    chainInfo = undefined;
+    if (!n) return;
+    resolveLinks(api, [{ presentation: n }])
+      .then((m) => (chainInfo = m.get(n + '/')))
+      .catch(() => {});
+  });
+  const chainReady = $derived(!!next && canFollow(chainInfo));
+  const chainTitle = $derived(chainInfo?.title || next?.title || t('links.unknown'));
+  const autoOk = $derived(autoAllowed(next, st?.link_stack));
+  // Whether the presenter ended the session in this console (not: opened
+  // the console of a presentation that is not running).
+  let ended = $state(false);
+  let wasActive = false;
+  let countdown = $state<number | null>(null);
+  let countTimer: ReturnType<typeof setInterval> | undefined;
+  $effect(() => {
+    const a = !!st?.active;
+    if (wasActive && !a && !st?.forward) {
+      ended = true;
+      if (untrack(() => chainReady && autoOk)) startCountdown();
+    }
+    if (a) ended = false;
+    wasActive = a;
+  });
+  // Going back from the last slide cancels a countdown.
+  $effect(() => {
+    if (st?.active && canNext && untrack(() => countdown) !== null) stopCountdown();
+  });
+  const showChain = $derived(!!next && !!st && !(st.forward && !st.active) && ((st.active && !canNext) || ended));
+  function startCountdown() {
+    stopCountdown();
+    countdown = next?.delay ?? 10;
+    countTimer = setInterval(() => {
+      if (countdown === null) return;
+      countdown -= 1;
+      if (countdown <= 0) followChain('auto');
+    }, 1000);
+  }
+  function stopCountdown() {
+    clearInterval(countTimer);
+    countTimer = undefined;
+    countdown = null;
+  }
+  onDestroy(stopCountdown);
+  function nextOrChain() {
+    if (canNext) act('next');
+    else if (chainReady && countdown === null) {
+      if (autoOk) startCountdown();
+      else followChain('chain');
+    }
+  }
+  async function followChain(via: 'chain' | 'auto') {
+    stopCountdown();
+    if (!f || !st || !next || linkBusy) return;
+    linkBusy = true;
+    try {
+      await followLink(api, { from: { id, slide: slide?.id, title: f.title }, stack: st.link_stack, to: next.presentation, via });
+      navigate('/present/' + encodeURIComponent(next.presentation));
+    } catch (e) {
+      toast(errorText(e, t('links.followFailed')), 'error');
+    } finally {
+      linkBusy = false;
+    }
+  }
+
   // People questions can be assigned to (names for the Q&A panel).
   let people = $state<Person[]>([]);
   if (!rehearsing) api.get<Person[]>(`/api/v1/presentations/${realId}/qa/assignees`).then((p) => (people = p)).catch(() => {});
@@ -569,7 +642,7 @@
           {/if}
           <span class="spacer"></span>
           <span class="resp">{t('present.responses', { count: respondents })}</span>
-          <button class="btn big primary" disabled={!canNext} onclick={() => act('next')}>{t('present.next')}<Icon name="chevron-right" /></button>
+          <button class="btn big primary" disabled={!canNext && (!chainReady || countdown !== null || linkBusy)} onclick={nextOrChain}>{canNext || !chainReady ? t('present.next') : t('chain.next')}<Icon name="chevron-right" /></button>
         </div>
         <div class="screens" role="group" aria-labelledby="special-ctl">
           <span id="special-ctl" class="slabel">{t('special.controls')}</span>
@@ -613,6 +686,25 @@
               </div>
             {/each}
           </div>
+        {/if}
+        {#if showChain && next}
+          <section class="chainbox" aria-labelledby="chain-h">
+            <h3 id="chain-h">{t('chain.consoleTitle', { title: chainTitle })}</h3>
+            {#if ended}<p>{t('chain.ended')}</p>{/if}
+            {#if chainInfo && !chainReady}
+              <p><strong>{t('links.broken')}</strong> {t(problemKey(chainInfo))}</p>
+            {:else if chainReady}
+              {#if countdown !== null}
+                <p class="count" aria-hidden="true">{t('chain.startsIn', { count: countdown })}</p>
+              {/if}
+              <p class="sr-only" role="status">{countdown !== null ? t('chain.announce', { title: chainTitle, count: next.delay ?? 10 }) : ''}</p>
+              {#if next.start === 'auto' && !autoOk}<p class="hint">{t('chain.capped', { count: MAX_AUTO_HOPS })}</p>{/if}
+              <div class="row">
+                <button class="btn primary" disabled={linkBusy} onclick={() => followChain('chain')}><Icon name="play" size={16} />{t('chain.startNow', { title: chainTitle })}</button>
+                {#if countdown !== null}<button class="btn" onclick={stopCountdown}>{t('chain.stay')}</button>{/if}
+              </div>
+            {/if}
+          </section>
         {/if}
         {#if f.reactions}
           <div class="reacts" aria-label={t('present.reactions')}>
@@ -824,6 +916,11 @@
   .links h3 { flex-basis: 100%; margin: 0; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
   .lnk { display: grid; gap: 0.2rem; max-width: 22rem; }
   .lnk-why { font-weight: 650; color: var(--text); }
+  .chainbox { display: grid; gap: 0.4rem; padding: 0.7rem 0.9rem; border: 2px solid var(--primary); border-radius: var(--radius-sm); }
+  .chainbox h3 { margin: 0; font-size: 1rem; }
+  .chainbox p { margin: 0; }
+  .chainbox .count { font-size: 1.3rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .chainbox .row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
   .linkbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.8rem; padding: 0.5rem 1rem; background: var(--surface-2); border-bottom: 1px solid var(--border); }
   .crumbs ol { list-style: none; display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0; padding: 0; font-size: 0.9rem; }
   .crumbs li { display: inline-flex; align-items: center; gap: 0.3rem; }

@@ -429,6 +429,18 @@ The editor checks every link for you and marks it:
 * **Export and import:** links are part of the YAML, JSON and Markdown exports (`links` on each slide). Importing into another account or server keeps every link, even when its target does not exist there: the import reports how many links could not be found, and the editor marks them as broken so you can choose new targets.
 * Every link followed and every hand-over is in the audit log (`live.link_enter`, `live.link_leave`).
 
+#### Next presentation
+
+A presentation can name the presentation that **follows it**: a course in several parts, a welcome deck followed by the day's quiz, or a loop of decks on a screen in the lobby. In the editor choose **Settings → Next presentation → Choose the next presentation**, then how it starts:
+
+* **Offer a button to start it** (the default): when you are on the last slide, **Next** becomes **Next presentation**, and the console shows *Start "…" now*. After you end the session, the console offers it as well.
+* **Start it automatically after a countdown** (3 to 600 seconds, 10 by default): pressing **Next** on the last slide, or ending the session, starts the countdown in the console. **Start now** skips it and **Stay here** cancels it; going back to an earlier slide cancels it too. The countdown runs in your console only: closing the console stops it.
+
+Starting the next presentation works exactly like following a link: the big screen and the phones move along, the breadcrumb lets you go back, and each presentation keeps its own results. You need to be allowed to present the next presentation, and rehearsals never continue to another presentation.
+
+**Loops.** If the chain of next presentations comes back to the one you are editing (A → B → C → A), the editor shows the whole way and asks you to confirm the loop; without your confirmation it is not saved. Even in a confirmed loop, at most 10 presentations start automatically in a row: then the console waits for you to start the next one, so a forgotten screen never cycles forever.
+
+
 ---
 
 ## Scheduled and recurring sessions

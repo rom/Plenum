@@ -470,6 +470,8 @@ export interface Settings {
   progress?: import('./progress').ProgressSettings;
   /** Background track and live event sounds (lib/sound.ts). */
   sound?: import('./sound').SoundSettings;
+  /** The presentation that follows this one (lib/links.ts). */
+  next?: import('./links').ChainNext;
 }
 
 export interface Presentation {
