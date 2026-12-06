@@ -413,7 +413,8 @@ async function quietSignIn(page, ctx, srv) {
 // sign-in of a new account, dismissing it with Escape (it stays away after
 // a reload), and Account → Recent sign-ins.
 async function signInChecks(browser, op, srv, ctxOpts) {
-  const email = 'first.signin@example.org';
+  // A new account in each theme's pass, so each one signs in for the first time.
+  const email = `first.signin.${Date.now()}@example.org`;
   const password = 'a first sign-in passphrase';
   await api(op, srv.url, 'POST', '/api/v1/admin/users', { email, name: 'First Sign-in', role: 'presenter', password });
   for (const [label, viewport, who, pw] of [

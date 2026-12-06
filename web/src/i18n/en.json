@@ -2008,6 +2008,8 @@
  "signin.failed.other": "{count} failed sign-in attempts since then.",
  "signin.failedBefore.one": "{count} failed sign-in attempt before this one.",
  "signin.failedBefore.other": "{count} failed sign-in attempts before this one.",
+ "signin.failedBetween.one": "{count} failed sign-in attempt between your previous sign-in and this one.",
+ "signin.failedBetween.other": "{count} failed sign-in attempts between your previous sign-in and this one.",
  "signin.failedHint": "If that wasn’t you, change your password and turn on two-step verification.",
  "signin.first": "This is your first sign-in.",
  "signin.from": "IP address",

@@ -185,7 +185,7 @@
             </tbody>
           </table>
         </div>
-        {#if signins.failed_since > 0}<p class="small">{t(signins.previous ? 'signin.failed' : 'signin.failedBefore', { count: signins.failed_since })}</p>{/if}
+        {#if signins.failed_since > 0}<p class="small">{t(signins.previous ? 'signin.failedBetween' : 'signin.failedBefore', { count: signins.failed_since })}</p>{/if}
       {/if}
     </section>
     <AppearancePicker />
@@ -201,6 +201,7 @@
   h2 { display: flex; align-items: center; gap: 0.5rem; font-size: 1.15rem; }
   .trash { margin-top: 1.5rem; }
   .signins { margin-top: 1rem; }
+  #signins-h { scroll-margin-top: 5rem; }
   .scroll { overflow-x: auto; }
   table { width: 100%; border-collapse: collapse; }
   th, td { text-align: start; padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--border); vertical-align: top; }

@@ -2008,6 +2008,8 @@
  "signin.failed.other": "{count} mislykkede påloggingsforsøk siden da.",
  "signin.failedBefore.one": "{count} mislykket påloggingsforsøk før denne påloggingen.",
  "signin.failedBefore.other": "{count} mislykkede påloggingsforsøk før denne påloggingen.",
+ "signin.failedBetween.one": "{count} mislykket påloggingsforsøk mellom forrige pålogging og denne.",
+ "signin.failedBetween.other": "{count} mislykkede påloggingsforsøk mellom forrige pålogging og denne.",
  "signin.failedHint": "Hvis det ikke var deg, bytt passord og slå på totrinnsbekreftelse.",
  "signin.first": "Dette er første gang du logger på.",
  "signin.from": "IP-adresse",

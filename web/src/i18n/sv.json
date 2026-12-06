@@ -2008,6 +2008,8 @@
  "signin.failed.other": "{count} misslyckade inloggningsförsök sedan dess.",
  "signin.failedBefore.one": "{count} misslyckat inloggningsförsök före den här inloggningen.",
  "signin.failedBefore.other": "{count} misslyckade inloggningsförsök före den här inloggningen.",
+ "signin.failedBetween.one": "{count} misslyckat inloggningsförsök mellan din förra inloggning och den här.",
+ "signin.failedBetween.other": "{count} misslyckade inloggningsförsök mellan din förra inloggning och den här.",
  "signin.failedHint": "Om det inte var du, byt lösenord och slå på tvåstegsverifiering.",
  "signin.first": "Det här är din första inloggning.",
  "signin.from": "IP-adress",

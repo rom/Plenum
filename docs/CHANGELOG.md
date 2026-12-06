@@ -419,6 +419,7 @@ Everything since 0.1.0: the v0.2 to v0.7 items of the [roadmap](ROADMAP.md) and 
 - **Answer latency** (v0.7): with the default `live.durability: durable`, answer requests wait for the database commit, about 10–15 ms more per answer in the load test. Set `live.durability: fast` for the old behaviour, which now says *sent*, not *saved*. SQLite runs with `synchronous=FULL` in durable mode.
 
 ### Fixed
+- **Account button's name:** the round button with your initials in the header was named only by your e-mail address, so speech-input users could not say the initials they see (WCAG 2.5.3); its name now starts with the initials.
 - **Data charts with the join bar turned off:** on the big screen, a content slide with a data chart collapsed to no height when the presentation's join bar was off (also in the minimal layout and on start screens). The slide area now always takes the screen's free height
 - **Nonogram source picture:** the picture field offered **From library**, but the server takes only an uploaded picture for a nonogram's source, so saving failed. The field now offers upload only; the built-in nonogram pictures stay available as their own source
 - **Error messages in the dark theme:** the error toast used white text on the light red of dark themes (contrast 2.3:1); it now uses the theme's surface colour like other solid danger elements
