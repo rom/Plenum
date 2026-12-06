@@ -162,16 +162,18 @@ func forwarded(r *http.Request) *forwardInfo {
 
 // streamPatterns are the live streams edges serve from relays.
 var streamPatterns = map[string]bool{
-	"GET /api/v1/live/{code}/stream":             true,
-	"GET /api/v1/live/{code}/ws":                 true,
-	"GET /api/v1/presentations/{id}/live/stream": true,
-	"GET /api/v1/presentations/{id}/live/ws":     true,
-	"GET /api/v1/presentations/{id}/qa/stream":   true,
-	"GET /api/v1/presentations/{id}/qa/ws":       true,
-	"GET /api/v1/remote/stream":                  true,
-	"GET /api/v1/remote/ws":                      true,
-	"GET /api/v1/embed/stream":                   true,
-	"GET /api/v1/embed/ws":                       true,
+	"GET /api/v1/live/{code}/stream":               true,
+	"GET /api/v1/live/{code}/ws":                   true,
+	"GET /api/v1/presentations/{id}/live/stream":   true,
+	"GET /api/v1/presentations/{id}/live/ws":       true,
+	"GET /api/v1/presentations/{id}/qa/stream":     true,
+	"GET /api/v1/presentations/{id}/qa/ws":         true,
+	"GET /api/v1/presentations/{id}/cohost/stream": true,
+	"GET /api/v1/presentations/{id}/cohost/ws":     true,
+	"GET /api/v1/remote/stream":                    true,
+	"GET /api/v1/remote/ws":                        true,
+	"GET /api/v1/embed/stream":                     true,
+	"GET /api/v1/embed/ws":                         true,
 }
 
 // target resolves the presentation a request is about. ok is false for

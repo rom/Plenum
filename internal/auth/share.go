@@ -8,14 +8,22 @@ const (
 	// label, assign, merge, mark answered). It cannot edit the
 	// presentation, change slides or control the live session.
 	ShareModerator = "moderator"
-	ShareEditor    = "editor"   // viewer + moderate, edit and present
-	ShareCoOwner   = "co-owner" // editor + share, delete and erase results
+	// ShareCoHost is viewer + the co-host console, plus the capabilities
+	// chosen for the grant (see Caps): moderate replies, manage the Q&A,
+	// ask follow-up questions, move between slides. It never edits the
+	// presentation or starts, stops or resets the session. Only people
+	// can be co-hosts, not groups.
+	ShareCoHost  = "co-host"
+	ShareEditor  = "editor"   // viewer + moderate, edit and present
+	ShareCoOwner = "co-owner" // editor + share, delete and erase results
 )
 
 // ShareRoles lists the share roles from least to most privileged. Every
 // role can do everything the roles before it can, so the strongest of
-// several grants never loses an action.
-var ShareRoles = []string{ShareViewer, ShareModerator, ShareEditor, ShareCoOwner}
+// several grants never loses an action. A co-host's capabilities are
+// kept apart from the role (Subject.Caps), so a stronger group grant
+// never takes them away either.
+var ShareRoles = []string{ShareViewer, ShareCoHost, ShareModerator, ShareEditor, ShareCoOwner}
 
 // ValidShareRole reports whether r is a known share role.
 func ValidShareRole(r string) bool {
@@ -23,16 +31,25 @@ func ValidShareRole(r string) bool {
 	return ok
 }
 
+// ValidGroupShareRole reports whether r may be granted to a group: every
+// share role except co-host, which is chosen per person.
+func ValidGroupShareRole(r string) bool {
+	return ValidShareRole(r) && r != ShareCoHost
+}
+
 var shareActions = map[string]map[Action]bool{
 	ShareViewer:    {ActRead: true, ActResults: true},
-	ShareModerator: {ActRead: true, ActResults: true, ActModerate: true},
-	ShareEditor:    {ActRead: true, ActResults: true, ActModerate: true, ActWrite: true, ActPresent: true, ActShareResults: true},
-	ShareCoOwner: {ActRead: true, ActResults: true, ActModerate: true, ActWrite: true, ActPresent: true, ActDelete: true, ActShare: true,
-		ActShareResults: true},
+	ShareCoHost:    {ActRead: true, ActResults: true, ActCohost: true},
+	ShareModerator: {ActRead: true, ActResults: true, ActCohost: true, ActModerate: true},
+	ShareEditor: {ActRead: true, ActResults: true, ActCohost: true, ActModerate: true, ActWrite: true, ActPresent: true, ActShareResults: true,
+		ActModerateReplies: true, ActFollowUp: true, ActNavigate: true},
+	ShareCoOwner: {ActRead: true, ActResults: true, ActCohost: true, ActModerate: true, ActWrite: true, ActPresent: true, ActDelete: true, ActShare: true,
+		ActShareResults: true, ActModerateReplies: true, ActFollowUp: true, ActNavigate: true},
 }
 
 // AllActions lists every presentation action (for tests and the UI).
-var AllActions = []Action{ActRead, ActWrite, ActPresent, ActResults, ActDelete, ActShare, ActModerate, ActShareResults}
+var AllActions = []Action{ActRead, ActWrite, ActPresent, ActResults, ActDelete, ActShare, ActModerate, ActShareResults,
+	ActModerateReplies, ActFollowUp, ActNavigate, ActCohost}
 
 // String names an action (used in API responses).
 func (a Action) String() string {
@@ -53,6 +70,14 @@ func (a Action) String() string {
 		return "moderate"
 	case ActShareResults:
 		return "share_results"
+	case ActModerateReplies:
+		return "moderate_replies"
+	case ActFollowUp:
+		return "followup"
+	case ActNavigate:
+		return "navigate"
+	case ActCohost:
+		return "cohost"
 	}
 	return "unknown"
 }
@@ -65,9 +90,10 @@ func actionPerms(a Action) (own, anyP Permission, ok bool) {
 		return PermPresentationReadOwn, PermPresentationReadAny, true
 	case ActWrite, ActDelete, ActShare:
 		return PermPresentationWriteOwn, PermPresentationWriteAny, true
-	case ActPresent, ActModerate:
+	case ActPresent, ActModerate, ActModerateReplies, ActFollowUp, ActNavigate, ActCohost:
 		// Moderating Q&A is part of presenting: whoever may present may
 		// moderate, and a moderator grant needs a role that may present.
+		// The same holds for every co-host capability.
 		return PermPresentOwn, PermPresentAny, true
 	case ActResults, ActShareResults:
 		// Sharing results outside needs the results permission: an
@@ -87,6 +113,10 @@ type Subject struct {
 	// UnitScope is set when the caller is a unit admin whose scope covers
 	// the owner's home unit (read access, see scope.go).
 	UnitScope bool
+	// Caps are the co-host capabilities of the caller's personal co-host
+	// grant (0 without one). They add actions to the share role's, again
+	// capped by the global role.
+	Caps Caps
 }
 
 // Allowed is the single access decision for presentation actions. Every
@@ -117,7 +147,7 @@ func Allowed(s Subject, a Action) bool {
 	if s.UserID == s.OwnerID {
 		return Can(s.Role, own)
 	}
-	if shareActions[s.Share][a] && Can(s.Role, own) {
+	if (shareActions[s.Share][a] || ValidShareRole(s.Share) && s.Caps.allows(a)) && Can(s.Role, own) {
 		return true
 	}
 	return s.UnitScope && unitScopeActions[a] && Can(s.Role, own)

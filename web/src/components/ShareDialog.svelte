@@ -12,10 +12,14 @@
     replaceWord,
     searchReady,
     shareRoles,
+    cohostCaps,
+    defaultCohostCaps,
+    toggleCap,
     tokenText,
     wordAt,
     type BulkPerson,
     type BulkResult,
+    type CohostCap,
     type ShareRole,
   } from '../lib/sharing';
   import { app, errorText } from '../state/app.svelte';
@@ -30,6 +34,8 @@
   let loadError = $state('');
   let email = $state('');
   let role = $state<ShareRole>('editor');
+  // Co-host capabilities for new co-hosts (role co-host only).
+  let caps = $state<CohostCap[]>([...defaultCohostCaps]);
   let notify = $state(true);
   let busy = $state(false);
   let error = $state('');
@@ -148,7 +154,7 @@
   async function shareOne(u: { email: string }): Promise<boolean> {
     error = '';
     try {
-      const g = await api.post<{ email: string; name: string }>(base, { email: u.email, role, notify: notify && !!access?.notify });
+      const g = await api.post<{ email: string; name: string }>(base, { email: u.email, role, ...capsBody(), notify: notify && !!access?.notify });
       status = t('share.added', { name: personLabel(g) });
       await load();
       return true;
@@ -176,7 +182,7 @@
         if (await shareOne({ email: toks[0].value })) email = '';
         return;
       }
-      const r = await api.post<{ results: BulkResult[] }>(base + '/bulk', { tokens: toks.map(tokenText), role, notify: notify && !!access?.notify });
+      const r = await api.post<{ results: BulkResult[] }>(base + '/bulk', { tokens: toks.map(tokenText), role, ...capsBody(), notify: notify && !!access?.notify });
       results = r.results;
       email = leftover(r.results);
       status = t('share.bulkDone', { count: r.results.filter((x) => bulkOK(x.status)).length, total: r.results.length });
@@ -215,6 +221,19 @@
     try {
       await api.put(base + '/' + g.user_id, { role: r });
       status = t('share.updated', { name: personLabel(g) });
+    } catch (err) {
+      status = explain(err);
+    }
+    await load();
+  }
+
+  // Only co-host grants carry capabilities.
+  const capsBody = () => (role === 'co-host' ? { caps } : {});
+
+  async function setCap(g: ShareGrant, cap: CohostCap, on: boolean) {
+    try {
+      await api.put(base + '/' + g.user_id, { role: 'co-host', caps: toggleCap(g.caps, cap, on) });
+      status = t('share.capsChanged', { name: personLabel(g) });
     } catch (err) {
       status = explain(err);
     }
@@ -281,6 +300,15 @@
         </label>
         <button class="btn primary" type="submit" disabled={busy || !email.trim()}><Icon name="share" size={18} />{t('share.submit')}</button>
       </div>
+      {#if role === 'co-host'}
+        <fieldset class="caps" aria-describedby="share-cohost-hint">
+          <legend>{t('share.caps')}</legend>
+          {#each cohostCaps as c (c)}
+            <label class="check"><input type="checkbox" checked={caps.includes(c)} onchange={(e) => (caps = toggleCap(caps, c, (e.currentTarget as HTMLInputElement).checked))} />{t('share.cap.' + c)}</label>
+          {/each}
+          <p id="share-cohost-hint" class="muted small">{t('share.cohostHint')}</p>
+        </fieldset>
+      {/if}
       {#if access.notify}<label class="check"><input type="checkbox" bind:checked={notify} />{t('share.notify')}</label>{/if}
       {#if error}<p class="error-text" role="alert">{error}</p>{/if}
     </form>
@@ -324,6 +352,15 @@
             </select>
           {/if}
           <button class="btn ghost icon" type="button" aria-label={t('share.remove', { name: personLabel(g) })} title={t('share.remove', { name: personLabel(g) })} onclick={() => remove(g)}><Icon name="x" size={18} /></button>
+          {#if g.role === 'co-host'}
+            <fieldset class="caps grantcaps" disabled={g.user_id === app.me?.user.id}>
+              <legend>{t('share.capsFor', { name: personLabel(g) })}</legend>
+              {#each cohostCaps as c (c)}
+                <label class="check"><input type="checkbox" checked={(g.caps ?? []).includes(c)} onchange={(e) => setCap(g, c, (e.currentTarget as HTMLInputElement).checked)} />{t('share.cap.' + c)}</label>
+              {/each}
+              {#if !(g.caps ?? []).length}<p class="muted small">{t('share.capsNone')}</p>{/if}
+            </fieldset>
+          {/if}
         </li>
       {:else}
         <li class="muted">{t('share.nobody')}</li>
@@ -361,4 +398,7 @@
   .who { display: flex; align-items: center; gap: 0.5rem; flex: 1 1 14rem; min-width: 0; overflow-wrap: break-word; }
   .who > span { min-width: 0; }
   .people select { min-height: 44px; width: auto; max-width: 100%; }
+  .caps { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.3rem 0.8rem 0.5rem; margin: 0; display: grid; gap: 0; }
+  .caps legend { font-weight: 650; padding: 0 0.3rem; }
+  .grantcaps { flex: 1 1 100%; margin: 0 0 0.4rem; }
 </style>

@@ -815,6 +815,11 @@ func (s *Session) setQuestionStatus(id, status string) error {
 	if err != nil {
 		return err
 	}
+	if status != store.StatusVisible && s.state.QAPinned == id {
+		// Answered or hidden: no longer "now answering".
+		s.state.QAPinned = ""
+		s.touch(true)
+	}
 	s.touch(false)
 	return nil
 }

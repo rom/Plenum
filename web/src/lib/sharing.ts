@@ -1,18 +1,39 @@
 // Pure helpers for sharing presentations and the e-mail account flows.
 // The server is the authority on access; these only shape the UI.
 
-export type ShareRole = 'viewer' | 'moderator' | 'editor' | 'co-owner';
+export type ShareRole = 'viewer' | 'co-host' | 'moderator' | 'editor' | 'co-owner';
 export type Access = 'owner' | 'role' | ShareRole;
-export type PresAction = 'read' | 'write' | 'present' | 'results' | 'delete' | 'share' | 'moderate';
+export type PresAction = 'read' | 'write' | 'present' | 'results' | 'delete' | 'share' | 'moderate' | 'cohost';
 
-export const shareRoles: ShareRole[] = ['viewer', 'moderator', 'editor', 'co-owner'];
+export const shareRoles: ShareRole[] = ['viewer', 'co-host', 'moderator', 'editor', 'co-owner'];
+/** Groups can have every role but co-host, which is chosen per person. */
+export const groupShareRoles: ShareRole[] = shareRoles.filter((r) => r !== 'co-host');
 
 const shareActions: Record<ShareRole, PresAction[]> = {
   viewer: ['read', 'results'],
-  moderator: ['read', 'results', 'moderate'],
-  editor: ['read', 'results', 'moderate', 'write', 'present'],
-  'co-owner': ['read', 'results', 'moderate', 'write', 'present', 'delete', 'share'],
+  'co-host': ['read', 'results', 'cohost'],
+  moderator: ['read', 'results', 'moderate', 'cohost'],
+  editor: ['read', 'results', 'moderate', 'cohost', 'write', 'present'],
+  'co-owner': ['read', 'results', 'moderate', 'cohost', 'write', 'present', 'delete', 'share'],
 };
+
+/** What a co-host may do during a live session (auth.Caps on the server). */
+export type CohostCap = 'replies' | 'qa' | 'followup' | 'slides';
+export const cohostCaps: CohostCap[] = ['replies', 'qa', 'followup', 'slides'];
+/** New co-hosts get everything but slide control. */
+export const defaultCohostCaps: CohostCap[] = ['replies', 'qa', 'followup'];
+
+export function isCohostCap(c: unknown): c is CohostCap {
+  return typeof c === 'string' && (cohostCaps as string[]).includes(c);
+}
+
+/** Turns one capability on or off; the result is in display order without repeats. */
+export function toggleCap(caps: readonly string[] | undefined, cap: CohostCap, on: boolean): CohostCap[] {
+  const set = new Set((caps ?? []).filter(isCohostCap));
+  if (on) set.add(cap);
+  else set.delete(cap);
+  return cohostCaps.filter((c) => set.has(c));
+}
 
 /** The moderator view of a presentation (link for the moderator role). */
 export function moderatorLink(origin: string, id: string): string {
