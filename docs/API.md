@@ -486,6 +486,7 @@ For networks whose proxies buffer or cut SSE, every stream also exists as a WebS
 * Use `server_time` together with `quiz.deadline` (or `timer.deadline`) to show a countdown that does not depend on the phone's clock.
 * `rehearsal` (`"rehearsal"` or `"demo"`) is set in a [rehearsal or demo run](#rehearsal-and-demo-runs).
 * `progress` (`{current, total, counted}`) is sent in presenter pace while the session runs and the [progress meter](#settings) (`settings.progress.enabled`) is on. `total` counts the visible (not hidden) slides that the meter counts: questions only (every interactive type, quizzes included) or all slides (`settings.progress.count`). `current` is the 1-based number of the current slide among them; when the current slide is not counted (a content slide between questions, or a hidden slide reached with `goto`), it is the number of counted slides before it and `counted` is false. Only these numbers are sent, nothing about hidden slides. Self-paced phones compute their progress from their [read-ahead window](#post-apiv1livecodeahead) and their own answers, so `progress` is not sent in audience pace. Rehearsal runs, team quizzes, drawn catalogue questions and follow-ups inserted during the session are counted like any other slide.
+* `follow` (`{code?, title, qr_only?}`) is sent while the session is not running because the presenter [followed a link](#links-between-presentations) to another presentation: phones move on to `code` (left out for a QR-only target, whose phones ask people to scan the big screen).
 * `sound_muted` is true while the presenter has muted phones (`phones_mute`). `settings.sound` and `slide.sound` carry only the [sounds](#sound) that play on phones.
 
 ### `PresenterFrame` (`type: "presenter"`)
@@ -518,6 +519,7 @@ Sent on the presenter stream (presenter console and big screen):
 * `slide` and `next` are full slides, including speaker `notes` and quiz `correct` answers. `next` is the next slide that is not hidden.
 * `hidden_slides` lists the indexes of hidden slides, so consoles can dim them and disable *previous*/*next* when only hidden slides remain.
 * `state` also carries the timer fields `timer_slide`, `timer_running`, `timer_deadline`, `timer_remaining` and `timer_expired`; `timer` is the ready-to-display view. The big screen of an [embed](#embed-links) does not get `timer` when the countdown is shown on phones only.
+* `state.link_stack` (`[{id, slide?, title, via?}]`, newest last) is the [way back](#links-between-presentations) for the breadcrumb; `state.forward` (`{id, title, code?, qr_only?, at}`) is where the audience was handed over to. Screen frames for [embeds](#embed-links) leave both out, and slides' `links`.
 * `results` are always included. The big screen decides whether to show them using `state.results_visible`.
 * `join` (`{qr_only?, url?}`) says how people join: for QR-only presentations `qr_only: true` and `url` is the QR join link to show instead of the code. `state.join_qr` is true while the full-screen join QR is shown on the big screen.
 * `questions` include `pending` and `hidden` items for moderation, with all replies (with `visibility`, `author_id`, `author_name`), `labels` (label ids), `assignee` (user id), `followup` and `merged` (the merged originals: `{id, body, nickname?, status, votes, created_at, merged_at, replies?}`). `labels` lists the presentation's labels as `LabelView` `{id, name, color, bg, fg}`. The big screen receives the participant projection instead.
@@ -594,7 +596,7 @@ The *Permission* column refers to [RBAC](SECURITY.md#rbac). For per-presentation
 |---|---|---|
 | `GET /api/v1/presentations[?scope=all\|shared][&folder=][&tag=][&q=]` | `presentation.read.own` | Summaries of your presentations. `scope=all` needs `presentation.read.any`. `scope=shared` lists presentations other people shared with you; those items also carry `access` (`viewer`, `moderator`, `editor`, `co-owner`), `owner_email` and `owner_name`. Scheduled presentations carry `next: {starts_at, ends_at?, status: "upcoming"|"open"}` with the current or next start. Optional filters: `folder` (one of your folder IDs, or `none` for unfiled), `tag` (normalised like stored tags; invalid → `400`), `q` (title, join code or tag substring). |
 | `POST /api/v1/presentations` | `presentation.create` | `{title?, language?, template?}` → `201 Presentation`. Without a template, creates one starter multiple-choice question. |
-| `POST /api/v1/presentations/import[?format=md]` | `presentation.create` | Body: a presentation document as JSON, YAML or [Plenum Markdown](USAGE.md#markdown) (≤ 2 MiB). Markdown is selected by `Content-Type: text/markdown` (or `text/x-markdown`) or `?format=md`; it must be UTF-8 (a BOM is fine). → `201` |
+| `POST /api/v1/presentations/import[?format=md]` | `presentation.create` | Body: a presentation document as JSON, YAML or [Plenum Markdown](USAGE.md#markdown) (≤ 2 MiB). Markdown is selected by `Content-Type: text/markdown` (or `text/x-markdown`) or `?format=md`; it must be UTF-8 (a BOM is fine). → `201` with the presentation and, when links point to presentations the importing user cannot open, `warnings: [{code: "unresolved_link", field, presentation, slide?, title?}]` (the links are kept and show as broken) |
 | `GET /api/v1/presentations/{id}` | read | `Presentation` |
 | `PUT /api/v1/presentations/{id}` | write | `Presentation` fields plus optional `revision` (or the older `expect_updated_at`): when it is not the stored revision, `409 stale` with the current document in `presentation`. Without either, the save overwrites. Fully normalised and validated. Live sessions pick up changes immediately. See [collaborative editing](#collaborative-editing). |
 | `PATCH /api/v1/presentations/{id}` | write | A slide-level patch against a base revision; merges with other people's edits. → `200 {presentation, conflicts:[]}` or `409 conflict`. See [collaborative editing](#collaborative-editing). |
@@ -897,9 +899,38 @@ curl -b cj -H "X-CSRF-Token: $CSRF" --data-binary @deck.pptx \
 | `POST /api/v1/presentations/{id}/remote` | present | Create a phone remote link. `201` with `{"url", "token", "expires_at" (ms), "qr" (data: URI of an SVG QR code)}`, `Cache-Control: no-store`. Audited. |
 | `DELETE /api/v1/presentations/{id}/remote` | present | Revoke every remote link of the presentation. `204`. Audited. |
 | `POST /api/v1/presentations/{id}/live/followup` | write **and** present | [Ask a follow-up](#ask-a-follow-up): insert a question after a slide and optionally show it. |
+| `POST /api/v1/presentations/{id}/live/enter` | present | [Links between presentations](#links-between-presentations): start this presentation at a linked slide, with the way back. |
+| `POST /api/v1/presentations/{id}/live/leave` | present (also on the target) | Hand this presentation's audience over to another presentation and stop it. |
+| `POST /api/v1/links/resolve` | `presentation.read.own` | Check link targets for the caller: `{refs: [{presentation, slide?}]}` (≤ 200) → `{links: [LinkInfo]}`. |
 | `GET /api/v1/presentations/{id}/join` | present | How people join: `{code, code_url, qr_only, qr_rotate, qr_url?, custom_codes, code_length}` (`qr_url` only for QR-only presentations; `Cache-Control: no-store`) |
 | `PUT /api/v1/presentations/{id}/join/code` | present | [Change the session code](#session-codes): `{"code": "BIOLOGY7"}` or `{"random": true}`. Returns the join info. |
 | `POST /api/v1/presentations/{id}/join/qr` | present | Rotate the QR join link: the old link stops admitting new people at once. Returns the join info. Audited as `presentation.join_link_rotate`. |
+
+### Links between presentations
+
+A slide's `links` are buttons in the presenter console that move the live session to another presentation (see [USAGE](USAGE.md#links-between-presentations) and [ARCHITECTURE](ARCHITECTURE.md#links-between-presentations)). Every presentation keeps its own session, code, participants and results; following a link is two requests, each sent to (and in a cluster routed to the owner of) its own presentation:
+
+1. `POST /api/v1/presentations/{target}/live/enter` `{"slide": "<slide id or empty>", "via": "link", "stack": [{"id": "<presentation>", "slide": "<slide id>", "via": "link"}]}` starts the target at the slide (or its first visible slide when the slide is empty or was removed) and stores the way back (`state.link_stack`). → `{frame: PresenterFrame, slide_found}`.
+2. `POST /api/v1/presentations/{origin}/live/leave` `{"to": "<target id>", "via": "link"}` stops the origin and records where its audience went (`state.forward`); its participant frame then carries `follow`, and phones move on to the target's code. → `PresenterFrame`.
+
+Going back is the same pair in the other direction with `via: "back"`: `enter` on the previous presentation with the remaining stack, then `leave` on the current one.
+
+| Field | Rules |
+|---|---|
+| `via` | `link`, `chain`, `auto` or `back` (`400 bad_action` otherwise; stack entries take `link`, `chain` or `auto`). |
+| `slide` | Empty or a slide id; an unknown id falls back to the first visible slide with `slide_found: false`. |
+| `stack` | Newest last, at most 64 entries in the request. Every entry must be a presentation the caller may present now: others are dropped. Titles come from the database. The stored way back keeps the last 16. |
+| `to` | A presentation the caller may present (`404 not_found` otherwise, audited as denied), not the presentation itself (`400 bad_action`). |
+
+Both endpoints need the present permission on the presentation in the path; `leave` checks the target too. Archived presentations are `409 archived`; [rehearsal runs](#rehearsal-and-demo-runs) refuse links (`400 bad_action`). `enter` opens or resumes the target's analytics run, `leave` ends the origin's. Audited as `live.link_enter` (`via`, `from`, `slide`, `slide_found`, `depth`) and `live.link_leave` (`to`, `via`). A `start` control clears `state.forward`; the `link_clear` control clears the way back and `forward`.
+
+`LinkInfo` (from `POST /api/v1/links/resolve`, which needs no present permission):
+
+```json
+{ "presentation": "…", "slide": "…", "status": "ok", "title": "Deep dive", "slide_title": "Which part?", "slide_index": 2, "slides": 9 }
+```
+
+`status` is `ok` (the caller may present it), `read_only` (the caller may open it but not present it), `archived`, `slide_missing` (the slide was removed) or `unavailable` (deleted, or not visible to the caller: the two are not told apart, and no title is sent). `slide_index` is −1 for the start of the presentation or a missing slide.
 
 ### Session codes
 
@@ -978,6 +1009,7 @@ Editors with the presentation open receive the change as a normal saved revision
 | `phones_mute` / `phones_unmute` | – | Tell phones to stop playing sound; `state.phones_muted`, and `sound_muted` in the `ParticipantFrame`. Also from the phone remote |
 | `reset` | `target?` (slide ID) | Start a new round for the slide (current slide by default). Old answers are kept in the database but excluded from results and export. |
 | `reset_all` | – | New round for every slide |
+| `link_clear` | – | Forget the [way back](#links-between-presentations) (`state.link_stack`) and where the audience was handed over to (`state.forward`) |
 | `entry_status` | `target` (entry ID), `status` (`visible`/`hidden`/`pending`) | Moderate an open-text or word-cloud entry |
 | `hide_word` / `show_word` | `word` | Remove a word from, or restore it to, the current word cloud. With merging on, hiding a word hides every spelling merged with it. |
 | `merge_words` | `status` (`on`/`off`) | Merge similar words on the current word cloud (overrides the slide's `merge_words`) |
@@ -1914,6 +1946,7 @@ Teams lock when the quiz starts: a quiz slide is open in a running session, or a
 | `fields` | form | 1–30 `FormField`s (below) |
 | `layout` | any | free-form hint for the UI (for example `cards` for open text) |
 | `branching` | self-paced types (all interactive types except quiz) | skip logic, see below |
+| `links` | any | At most 6 [links to other presentations](#links-between-presentations): `[{id, label?, presentation, slide?, title?, slide_title?}]`. `id` is generated when empty; `presentation` and `slide` are ids (the slide is optional: empty links to the start); `label` ≤ 80 characters (the button text, the target's title when empty); `title` and `slide_title` remember what the target was called, for broken links. Targets are not checked when saving or importing, only when a link is followed. Left out of embed screen frames |
 | `hidden` | any | `true` skips the slide when presenting (see [Hidden slides](#hidden-slides)) |
 | `timer` | every type except quiz | countdown in seconds, 10–1800, or 0/absent for none; out of range → `400`; dropped on quiz slides (see [Countdowns](#countdowns)) |
 | `timer_start` | with `timer` | `manual` (default) or `auto`; anything else → `400` |

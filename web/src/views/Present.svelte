@@ -14,7 +14,8 @@
   import { aiStatus } from '../lib/ai';
   import { consolePath, resultMessage, sendFollowUp, type FollowUpResult } from '../lib/followup';
   import FollowUpDialog from '../components/FollowUpDialog.svelte';
-  import { app, errorText, toast, uiTheme } from '../state/app.svelte';
+  import { app, errorText, navigate, toast, uiTheme } from '../state/app.svelte';
+  import { canFollow, followLink, goBack, linkLabel, linkRefs, problemKey, refKey, resolveLinks, targetText, type LinkInfo, type SlideLink } from '../lib/links';
   import { t, lang } from '../state/i18n.svelte';
   import { formatDateTime } from '../lib/format';
   import { presenterLive } from '../state/presenter.svelte';
@@ -327,6 +328,51 @@
     }
   });
 
+  // Links to other presentations on the current slide (presenter only):
+  // following one moves the live session there, phones and big screen
+  // follow; the way back is kept as a breadcrumb.
+  let linkInfo = $state(new Map<string, LinkInfo>());
+  let linkBusy = $state(false);
+  $effect(() => {
+    const refs = linkRefs(slide ? [slide] : []).filter((r) => !untrack(() => linkInfo).has(refKey(r)));
+    if (!refs.length || rehearsing) return;
+    resolveLinks(api, refs)
+      .then((m) => (linkInfo = new Map([...untrack(() => linkInfo), ...m])))
+      .catch(() => {});
+  });
+  const infoOf = (l: SlideLink) => linkInfo.get(refKey({ presentation: l.presentation, slide: l.slide || undefined }));
+  async function follow(l: SlideLink) {
+    if (!f || !st || !slide || linkBusy) return;
+    linkBusy = true;
+    try {
+      const r = await followLink(api, { from: { id, slide: slide.id, title: f.title }, stack: st.link_stack, to: l.presentation, slide: l.slide, via: 'link' });
+      if (!r.slideFound) toast(t('links.slideGone'), 'error');
+      navigate('/present/' + encodeURIComponent(l.presentation));
+    } catch (e) {
+      toast(errorText(e, t('links.followFailed')), 'error');
+      linkInfo = new Map();
+    } finally {
+      linkBusy = false;
+    }
+  }
+  async function back() {
+    if (!st?.link_stack?.length || linkBusy) return;
+    linkBusy = true;
+    try {
+      const to = await goBack(api, id, st.link_stack);
+      if (to) navigate('/present/' + encodeURIComponent(to.id));
+    } catch (e) {
+      toast(errorText(e, t('links.backFailed')), 'error');
+    } finally {
+      linkBusy = false;
+    }
+  }
+  async function clearTrail() {
+    if (await ask(t('links.clearConfirm'), { confirm: t('links.clearTrail') })) act('link_clear');
+  }
+  const trail = $derived(st?.link_stack ?? []);
+  const lastStep = $derived(trail.at(-1));
+
   // People questions can be assigned to (names for the Q&A panel).
   let people = $state<Person[]>([]);
   if (!rehearsing) api.get<Person[]>(`/api/v1/presentations/${realId}/qa/assignees`).then((p) => (people = p)).catch(() => {});
@@ -395,6 +441,25 @@
   {/if}
   {#if f?.rehearsal}
     <RehearsalBar view={f.rehearsal} participants={f.participants} bind:summary />
+  {/if}
+  {#if f && st && !rehearsing && (trail.length || (st.forward && !st.active))}
+    <div class="linkbar">
+      {#if trail.length}
+        <nav class="crumbs" aria-label={t('links.breadcrumb')}>
+          <ol>
+            {#each trail as step, i (i)}<li>{step.title}</li>{/each}
+            <li aria-current="page">{f.title}</li>
+          </ol>
+        </nav>
+        {#if lastStep}
+          <button class="btn sm" disabled={linkBusy} onclick={back}><Icon name="undo" size={16} />{t('links.back', { title: lastStep.title })}</button>
+        {/if}
+        <button class="btn sm ghost" disabled={linkBusy} onclick={clearTrail}>{t('links.clearTrail')}</button>
+      {/if}
+      {#if st.forward && !st.active}
+        <p class="forwarded" role="status"><Icon name="link" size={16} />{t('links.audienceMoved', { title: st.forward.title })} <a href="/present/{st.forward.id}">{t('links.openConsole')}</a></p>
+      {/if}
+    </div>
   {/if}
 
   <main id="main" tabindex="-1" class="pmain">
@@ -533,6 +598,21 @@
               <SpreadView spread={f.results.spread} {slide} lang={lang()} />
             {/if}
           </section>
+        {/if}
+        {#if slide?.links?.length}
+          <div class="links" role="group" aria-labelledby="links-h">
+            <h3 id="links-h">{t('links.consoleTitle')}</h3>
+            {#each slide.links as l (l.id)}
+              {@const li = infoOf(l)}
+              {@const why = rehearsing ? 'links.rehearsalHint' : problemKey(li)}
+              <div class="lnk">
+                <button class="btn" disabled={rehearsing || linkBusy || !canFollow(li)} aria-describedby="lnk-{l.id}" onclick={() => follow(l)}>
+                  <Icon name="link" size={16} />{linkLabel(l, li) || t('links.unknown')}<Icon name="chevron-right" size={16} />
+                </button>
+                <small class="muted" id="lnk-{l.id}">{targetText(l, li, t)}{#if why}. <span class="lnk-why">{t(why)}</span>{/if}</small>
+              </div>
+            {/each}
+          </div>
         {/if}
         {#if f.reactions}
           <div class="reacts" aria-label={t('present.reactions')}>
@@ -740,6 +820,16 @@
   .slabel { font-weight: 650; font-size: 0.9rem; margin-inline-end: 0.2rem; }
   .resp { font-weight: 800; font-variant-numeric: tabular-nums; padding: 0 0.5rem; }
   .reacts { display: flex; gap: 0.4rem; }
+  .links { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: flex-start; padding: 0.6rem 0.8rem; border: 1px dashed var(--border); border-radius: var(--radius-sm); }
+  .links h3 { flex-basis: 100%; margin: 0; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .lnk { display: grid; gap: 0.2rem; max-width: 22rem; }
+  .lnk-why { font-weight: 650; color: var(--text); }
+  .linkbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.8rem; padding: 0.5rem 1rem; background: var(--surface-2); border-bottom: 1px solid var(--border); }
+  .crumbs ol { list-style: none; display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0; padding: 0; font-size: 0.9rem; }
+  .crumbs li { display: inline-flex; align-items: center; gap: 0.3rem; }
+  .crumbs li + li::before { content: '›' / ''; color: var(--muted); }
+  .crumbs li[aria-current='page'] { font-weight: 800; }
+  .forwarded { display: inline-flex; align-items: center; gap: 0.4rem; margin: 0; font-weight: 650; }
   .next-box { aspect-ratio: 16 / 9; border-radius: var(--radius-sm); overflow: hidden; border: 1px solid var(--border); margin-top: 0.5rem; }
   .next-title { display: flex; gap: 0.4rem; align-items: center; font-weight: 650; margin: 0.5rem 0 0; font-size: 0.9rem; }
   .notes-text { white-space: pre-line; font-size: 1.05rem; margin: 0.5rem 0 0; max-height: 30vh; overflow: auto; }

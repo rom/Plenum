@@ -80,6 +80,12 @@ type State struct {
 	// Puzzles holds the live state of puzzle slides by slide id (see
 	// puzzles.go).
 	Puzzles map[string]*PuzzleState `json:"puzzles,omitempty"`
+	// Forward is where this presentation's audience went when the
+	// presenter followed a link away (see links.go); phones move on
+	// while the presentation is stopped. LinkStack is the way back to
+	// the presentations the presenter came from.
+	Forward   *LinkTarget `json:"forward,omitempty"`
+	LinkStack []LinkFrame `json:"link_stack,omitempty"`
 }
 
 func (st *State) normalize(slides int) {

@@ -80,6 +80,9 @@ func (s *Session) screenFrame() *PresenterFrame {
 	f := s.presenterFrame()
 	f.Next, f.HiddenWords, f.UnmergedWords, f.HiddenSlides, f.TeamSizes, f.Labels = nil, nil, nil, nil, nil, nil
 	f.Questions = s.feedQuestions()
+	// Links and the way back name other presentations: embeds never see
+	// them.
+	f.State.Forward, f.State.LinkStack = nil, nil
 	if f.Rehearsal != nil {
 		f.Rehearsal.PresentationID = ""
 	}
@@ -89,6 +92,7 @@ func (s *Session) screenFrame() *PresenterFrame {
 			f.Slide = &h
 		}
 		f.Slide.Notes = ""
+		f.Slide.Links = nil
 		if !cur.TimerOnScreen() {
 			f.Timer = nil // shown on phones only
 		}

@@ -337,6 +337,9 @@ type ParticipantFrame struct {
 	// times on them (see State).
 	SlideAt  int64 `json:"slide_at,omitempty"`
 	RevealAt int64 `json:"reveal_at,omitempty"`
+	// Follow is set when the session continues in another presentation:
+	// phones move on to it (see links.go).
+	Follow *FollowView `json:"follow,omitempty"`
 }
 
 // PresenterFrame is broadcast to presenter consoles and big screens.
@@ -436,6 +439,7 @@ func (s *Session) participantFrame() *ParticipantFrame {
 	}
 	f.Special = s.specialView()
 	if !s.state.Active {
+		f.Follow = s.followView()
 		// Questions can be collected before and after the session within
 		// the Q&A opening hours, and the follow-up list can be published.
 		if s.qaOffline() {

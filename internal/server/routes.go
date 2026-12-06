@@ -133,6 +133,10 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/v1/presentations/{id}/live", full(s.handleControl))
 	mux.HandleFunc("GET /api/v1/presentations/{id}/live/ws", full(s.handlePresenterWS))
 	mux.HandleFunc("POST /api/v1/presentations/{id}/live/followup", full(s.handleFollowUp))
+	// Links between presentations (see links.go).
+	mux.HandleFunc("POST /api/v1/presentations/{id}/live/enter", full(s.handleLinkEnter))
+	mux.HandleFunc("POST /api/v1/presentations/{id}/live/leave", full(s.handleLinkLeave))
+	mux.HandleFunc("POST /api/v1/links/resolve", p(auth.PermPresentationReadOwn, s.handleResolveLinks))
 	mux.HandleFunc("POST /api/v1/presentations/{id}/projector", full(s.handleProjector))
 	// Rehearsal and demo runs (node-local sandbox, rehearsal.go).
 	mux.HandleFunc("POST /api/v1/presentations/{id}/rehearsals", full(s.handleStartRehearsal))
