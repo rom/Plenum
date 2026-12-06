@@ -9,15 +9,18 @@
   // An optional picture with its required text alternative: used for the
   // right-hand side of matching pairs and for the items of positioning,
   // best–worst and pairwise slides. `noAlt` leaves out the text
-  // alternative for a picture that is never shown (a nonogram's source).
+  // alternative for a picture that is never shown (a nonogram's source);
+  // `uploadOnly` leaves out the picture library where the server takes
+  // only uploads (a nonogram's source picture).
   let {
     image,
     alt,
     name,
     id,
     noAlt = false,
+    uploadOnly = false,
     onchange,
-  }: { image?: string; alt?: string; name: string; id: string; noAlt?: boolean; onchange: (image: string | undefined, alt: string | undefined) => void } = $props();
+  }: { image?: string; alt?: string; name: string; id: string; noAlt?: boolean; uploadOnly?: boolean; onchange: (image: string | undefined, alt: string | undefined) => void } = $props();
 
   let busy = $state(false);
   let artOpen = $state(false);
@@ -45,7 +48,9 @@
     <Icon name="upload" size={16} />{busy ? t('editor.uploading') : image ? t('editor.replaceImage') : t('editor.addImage')}
     <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" class="sr-only" aria-label="{t('editor.addImage')}: {name}" onchange={upload} />
   </label>
-  <button class="btn sm" type="button" onclick={() => (artOpen = true)}><Icon name="palette" size={16} />{t('art.open')}<span class="sr-only">: {name}</span></button>
+  {#if !uploadOnly}
+    <button class="btn sm" type="button" onclick={() => (artOpen = true)}><Icon name="palette" size={16} />{t('art.open')}<span class="sr-only">: {name}</span></button>
+  {/if}
   {#if image}
     {#if !noAlt}
       <label class="sr-only" for="alt-{id}">{t('editor.altFor', { item: name })}</label>
@@ -54,7 +59,7 @@
     <button class="btn sm ghost icon" type="button" aria-label="{t('editor.removeImage')}: {name}" onclick={() => onchange(undefined, undefined)}><Icon name="trash" size={16} /></button>
   {/if}
 </div>
-{#if artOpen}<ArtPicker bind:open={artOpen} place="option" value={image} {alt} onpick={(ref, a) => onchange(ref, a)} />{/if}
+{#if artOpen && !uploadOnly}<ArtPicker bind:open={artOpen} place="option" value={image} {alt} onpick={(ref, a) => onchange(ref, a)} />{/if}
 
 <style>
   .imgfield { display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap; }
