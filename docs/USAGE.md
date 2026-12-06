@@ -412,6 +412,8 @@ Three slide types frame a session. Add them from the editor's **Add slide** menu
 
 Empty titles use a default in the audience language ("Welcome!", "Break", "Thank you!").
 
+**Start and end screens on phones:** by default phones show the start and end screens too. Turn off **Show the start screen on phones too** or **Show the end screen on phones too** (**Settings → This presentation → Start and end screens on phones**) and phones show the plain "you are in" waiting screen before the start, or a plain thank-you at the end, instead; the big screen, previews and the presenter console are unchanged. The server leaves the screen's title, agenda, text, feedback link, contact and summary out of what it sends to phones, also when the screen is shown over the deck. Break screens always reach phones.
+
 **At any time:** the presenter console's **Screens** buttons (and `W`, `B`, `E` in the console and on the big screen, and the phone remote) show a start, break or end screen over whatever slide is current, using the content of the deck's first slide of that type, or defaults without one. **Break** asks for the length first (`15`, `15 min`, `1:30` or `1 h`; the shortcut on the big screen uses the deck's length). While a break shows, **−5 min** and **+5 min** shorten or extend it. Pressing the button or key again, or moving to another slide, hides the screen and returns to where you were. While a screen is shown over the deck, phones show it too and answers are paused. The screen is part of the session's saved state, so it stays after a reconnect, a restart or a move to another server in a cluster.
 
 ### Projector mode and zoom

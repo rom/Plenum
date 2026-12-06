@@ -1279,6 +1279,12 @@
             {/if}
             <ProgressSettingsEditor settings={pres.settings} changed={() => changed('settings')} />
             <LogoSettingsEditor settings={pres.settings} {slide} slides={pres.slides} code={pres.code} {publicURL} title={pres.title} changed={() => changed('settings')} disabled={readonly} ondesign={() => (panel = 'design')} />
+            <fieldset class="group special-phones" disabled={readonly}>
+              <legend>{t('special.phones')}</legend>
+              <label class="check"><input type="checkbox" checked={!pres.settings.hide_start_on_phones} aria-describedby="special-phones-hint" onchange={(e) => setSetting('hide_start_on_phones', !(e.currentTarget as HTMLInputElement).checked)} />{t('special.phones.start')}</label>
+              <label class="check"><input type="checkbox" checked={!pres.settings.hide_end_on_phones} aria-describedby="special-phones-hint" onchange={(e) => setSetting('hide_end_on_phones', !(e.currentTarget as HTMLInputElement).checked)} />{t('special.phones.end')}</label>
+              <p class="hint" id="special-phones-hint">{t('special.phones.hint')}</p>
+            </fieldset>
             <DrawSettingsEditor settings={pres.settings} presentationId={pres.id} changed={() => changed('settings')} />
             <label class="check"><input type="checkbox" checked={pres.settings.results_on_phones} onchange={(e) => setSetting('results_on_phones', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.resultsOnPhones')}</label>
             <label class="check"><input type="checkbox" checked={!!pres.settings.hide_results} onchange={(e) => setSetting('hide_results', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.hideResults')}</label>

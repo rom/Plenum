@@ -1333,6 +1333,50 @@ async function logoChecks(browser, op, srv, ctxOpts) {
   await lctx.close();
   await api(op, srv.url, 'POST', `/api/v1/presentations/${lp.id}/live`, { action: 'stop' });
   await api(op, srv.url, 'DELETE', `/api/v1/presentations/${lp.id}`);
+
+  // Start and end screens kept off phones: the editor's two check boxes,
+  // then the phone's plain waiting and thank-you screens, which must not
+  // show the start screen's agenda or the end screen's contact.
+  const cp = await api(op, srv.url, 'POST', '/api/v1/presentations/import', {
+    title: 'Calm phones',
+    slides: [
+      { type: 'start', title: 'Welcome to the workshop', agenda: ['Hidden agenda item'] },
+      { type: 'multiple_choice', title: 'Ready?', options: [{ id: 'a', label: 'Yes' }, { id: 'b', label: 'No' }] },
+      { type: 'end', title: 'See you soon', contact: 'hidden-contact@example.org' },
+    ],
+  });
+  const ce = await op.newPage();
+  ce.on('pageerror', (e) => console.log('   page error:', e.message));
+  await ce.goto(srv.url + '/edit/' + cp.id);
+  await ce.getByRole('tab', { name: 'Settings' }).click();
+  for (const name of ['Show the start screen on phones too', 'Show the end screen on phones too']) {
+    const box = ce.getByRole('checkbox', { name });
+    await box.uncheck();
+    if (await box.isChecked()) throw new Error(name + ' stays checked');
+  }
+  await check(ce, 'editor: start and end screens kept off phones', { settle: 400 });
+  for (let i = 0; i < 40; i++) {
+    const cur = await api(op, srv.url, 'GET', `/api/v1/presentations/${cp.id}`);
+    if (cur.settings.hide_start_on_phones && cur.settings.hide_end_on_phones) break;
+    if (i === 39) throw new Error('the phone settings were not saved');
+    await ce.waitForTimeout(250);
+  }
+  await ce.close();
+  await api(op, srv.url, 'POST', `/api/v1/presentations/${cp.id}/live`, { action: 'start' });
+  const cctx = await browser.newContext({ ...ctxOpts, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const cph = await cctx.newPage();
+  await cph.goto(srv.url + '/j/' + cp.code);
+  if (await cph.locator('dialog[open]').count()) await cph.keyboard.press('Escape');
+  await cph.waitForSelector('[data-calm=start]');
+  if (await cph.getByText('Hidden agenda item').count()) throw new Error('the phone shows the hidden start screen');
+  await check(cph, 'participant: plain waiting screen instead of the start screen', { settle: 400 });
+  await api(op, srv.url, 'POST', `/api/v1/presentations/${cp.id}/live`, { action: 'goto', index: 2 });
+  await cph.waitForSelector('[data-calm=end]');
+  if (await cph.getByText('hidden-contact@example.org').count()) throw new Error('the phone shows the hidden end screen');
+  await check(cph, 'participant: plain thank-you instead of the end screen', { settle: 400 });
+  await cctx.close();
+  await api(op, srv.url, 'POST', `/api/v1/presentations/${cp.id}/live`, { action: 'stop' });
+  await api(op, srv.url, 'DELETE', `/api/v1/presentations/${cp.id}`);
 }
 
 async function main() {
