@@ -8,11 +8,11 @@
 </script>
 
 {#if (count ?? 1) > 1}
-  <span class="count"><span aria-hidden="true">×{count}</span><span class="sr-only">{ta('replies.count', { count: count ?? 1 })}</span></span>
+  <span class="replycount"><span aria-hidden="true">×{count}</span><span class="sr-only">{ta('replies.count', { count: count ?? 1 })}</span></span>
 {/if}
 
 <style>
-  .count {
+  .replycount {
     display: inline-block;
     margin-inline-start: 0.5em;
     padding: 0.05em 0.5em;
