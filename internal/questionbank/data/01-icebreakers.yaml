@@ -211,3 +211,148 @@ questions:
     fi:
       title: "Mikä välipala voittaa?"
       options: [Suklaa, Sipsit, Hedelmät, Korvapuustit]
+
+  - id: ice-emoji-week
+    slide: {type: word_cloud, max_entries: 1}
+    en:
+      title: "Which emoji sums up your week?"
+    sv:
+      title: "Vilken emoji sammanfattar din vecka?"
+    nb:
+      title: "Hvilken emoji oppsummerer uka di?"
+    da:
+      title: "Hvilken emoji opsummerer din uge?"
+    fi:
+      title: "Mikä emoji kuvaa viikkoasi parhaiten?"
+
+  - id: ice-first-job
+    slide: {type: open_text, max_entries: 1}
+    en:
+      title: "What was your very first job?"
+    sv:
+      title: "Vad var ditt allra första jobb?"
+    nb:
+      title: "Hva var den aller første jobben din?"
+    da:
+      title: "Hvad var dit allerførste job?"
+    fi:
+      title: "Mikä oli ihan ensimmäinen työsi?"
+
+  - id: ice-cats-dogs
+    slide: {type: multiple_choice}
+    en:
+      title: "Cats, dogs or neither?"
+      options: [Cats, Dogs, Both, Neither]
+    sv:
+      title: "Katter, hundar eller ingetdera?"
+      options: [Katter, Hundar, Båda, Ingetdera]
+    nb:
+      title: "Katter, hunder eller ingen av delene?"
+      options: [Katter, Hunder, Begge deler, Ingen av delene]
+    da:
+      title: "Katte, hunde eller ingen af delene?"
+      options: [Katte, Hunde, Begge dele, Ingen af delene]
+    fi:
+      title: "Kissat, koirat vai ei kumpikaan?"
+      options: [Kissat, Koirat, Molemmat, Ei kumpikaan]
+
+  - id: ice-ideal-holiday
+    slide: {type: multiple_choice, multi_select: true, max_choices: 2}
+    en:
+      title: "What does your ideal holiday look like?"
+      options: [A city break, A beach, Mountains and hiking, A cottage in the countryside, A road trip, A holiday at home]
+    sv:
+      title: "Hur ser din drömsemester ut?"
+      options: [Storstad, Strand, Fjäll och vandring, Stuga på landet, Bilsemester, Hemester]
+    nb:
+      title: "Hvordan ser drømmeferien din ut?"
+      options: [Storbyferie, Strandferie, Fjellet og fotturer, Hytte på landet, Biltur, Ferie hjemme]
+    da:
+      title: "Hvordan ser din drømmeferie ud?"
+      options: [Storbyferie, Strandferie, Bjerge og vandreture, Sommerhus på landet, Biltur, Ferie derhjemme]
+    fi:
+      title: "Millainen on unelmalomasi?"
+      options: [Kaupunkiloma, Rantaloma, Tunturit ja vaellus, Mökki maalla, Automatka, Kotiloma]
+
+  - id: ice-skill-for-fun
+    slide: {type: word_cloud, max_entries: 2}
+    en:
+      title: "Which skill would you like to learn just for fun?"
+    sv:
+      title: "Vad skulle du vilja lära dig bara för att det är kul?"
+    nb:
+      title: "Hva skulle du gjerne lært deg bare for moro skyld?"
+    da:
+      title: "Hvad kunne du tænke dig at lære bare for sjov?"
+    fi:
+      title: "Minkä taidon haluaisit oppia ihan vain huvin vuoksi?"
+
+  - id: ice-recommend
+    slide: {type: open_text, max_entries: 2}
+    en:
+      title: "Which book, film or series would you recommend to the group?"
+    sv:
+      title: "Vilken bok, film eller serie vill du tipsa gruppen om?"
+    nb:
+      title: "Hvilken bok, film eller serie vil du anbefale gruppen?"
+    da:
+      title: "Hvilken bog, film eller serie vil du anbefale gruppen?"
+    fi:
+      title: "Minkä kirjan, elokuvan tai sarjan suosittelisit ryhmälle?"
+
+  - id: ice-languages-instruments
+    slide: {type: multiple_choice}
+    en:
+      title: "Would you rather speak every language or play every instrument?"
+      options: [Speak every language, Play every instrument]
+    sv:
+      title: "Skulle du hellre kunna tala alla språk eller spela alla instrument?"
+      options: [Tala alla språk, Spela alla instrument]
+    nb:
+      title: "Vil du heller kunne snakke alle språk eller spille alle instrumenter?"
+      options: [Snakke alle språk, Spille alle instrumenter]
+    da:
+      title: "Vil du hellere kunne tale alle sprog eller spille alle instrumenter?"
+      options: [Tale alle sprog, Spille alle instrumenter]
+    fi:
+      title: "Osaisitko mieluummin puhua kaikkia kieliä vai soittaa kaikkia soittimia?"
+      options: [Puhua kaikkia kieliä, Soittaa kaikkia soittimia]
+
+  - id: ice-countries-visited
+    slide: {type: number, min_value: 0, max_value: 200, step: 1}
+    en:
+      title: "How many countries have you visited?"
+    sv:
+      title: "Hur många länder har du besökt?"
+    nb:
+      title: "Hvor mange land har du besøkt?"
+    da:
+      title: "Hvor mange lande har du besøgt?"
+    fi:
+      title: "Kuinka monessa maassa olet käynyt?"
+
+  - id: ice-good-news
+    slide: {type: open_text, max_entries: 1}
+    en:
+      title: "Share a piece of good news from the past week"
+    sv:
+      title: "Dela en god nyhet från den senaste veckan"
+    nb:
+      title: "Del en god nyhet fra den siste uka"
+    da:
+      title: "Del en god nyhed fra den seneste uge"
+    fi:
+      title: "Kerro jokin hyvä uutinen viime viikolta"
+
+  - id: ice-best-advice
+    slide: {type: open_text, max_entries: 1}
+    en:
+      title: "What is the best advice you have ever been given?"
+    sv:
+      title: "Vilket är det bästa råd du har fått?"
+    nb:
+      title: "Hva er det beste rådet du har fått?"
+    da:
+      title: "Hvad er det bedste råd, du nogensinde har fået?"
+    fi:
+      title: "Mikä on paras neuvo, jonka olet koskaan saanut?"

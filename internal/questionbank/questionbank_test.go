@@ -31,8 +31,8 @@ func normalized(t *testing.T, id, lang string, s model.Slide) model.Slide {
 
 func TestBank_Size(t *testing.T) {
 	b := mustLoad(t)
-	if len(b.Questions) < 120 {
-		t.Fatalf("%d questions, want at least 120", len(b.Questions))
+	if len(b.Questions) < 300 {
+		t.Fatalf("%d questions, want at least 300", len(b.Questions))
 	}
 	cats, types, quizKinds := map[string]int{}, map[model.SlideType]int{}, map[string]int{}
 	for _, q := range b.Questions {
@@ -43,21 +43,21 @@ func TestBank_Size(t *testing.T) {
 			quizKinds[s.QuizKind]++
 		}
 	}
-	if len(cats) < 10 {
+	if len(cats) < 25 {
 		t.Fatalf("categories %v", cats)
 	}
-	if len(types) < 15 {
+	if len(types) < 20 {
 		t.Fatalf("only %d slide types: %v", len(types), types)
 	}
-	for _, k := range []string{model.QuizChoice, model.QuizTrueFalse, model.QuizTypeAnswer, model.QuizOrder, model.QuizNumber, model.QuizMatch, model.QuizCategorize} {
+	for _, k := range []string{model.QuizChoice, model.QuizTrueFalse, model.QuizTypeAnswer, model.QuizOrder, model.QuizNumber, model.QuizMatch, model.QuizCategorize, model.QuizGraded} {
 		if quizKinds[k] == 0 {
 			t.Errorf("no quiz of kind %q", k)
 		}
 	}
-	if quizKinds[model.QuizChoice]+quizKinds[model.QuizTrueFalse] < 20 {
+	if quizKinds[model.QuizChoice]+quizKinds[model.QuizTrueFalse] < 80 {
 		t.Errorf("quiz kinds %v", quizKinds)
 	}
-	if len(b.Sets) < 5 {
+	if len(b.Sets) < 12 {
 		t.Fatalf("%d quiz sets", len(b.Sets))
 	}
 }

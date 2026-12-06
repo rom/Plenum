@@ -1,0 +1,257 @@
+# Sustainability: everyday habits, priorities and a climate and
+# environment quiz.
+category: sustainability
+topic: {en: Sustainability, sv: Hållbarhet, nb: Bærekraft, da: Bæredygtighed, fi: Kestävä kehitys}
+set: {en: Sustainability quiz, sv: Hållbarhetsquiz, nb: Bærekraftsquiz, da: Bæredygtighedsquiz, fi: Kestävän kehityksen visa}
+tags: [sustainability]
+questions:
+  - id: sust-commute
+    slide: {type: multiple_choice}
+    en:
+      title: "How do you usually get to work or school?"
+      options: [On foot, By bike, By public transport, By car, Car sharing, I work from home]
+    sv:
+      title: "Hur tar du dig oftast till jobbet eller skolan?"
+      options: [Till fots, Med cykel, Med kollektivtrafik, Med bil, Samåkning, Jag arbetar hemifrån]
+    nb:
+      title: "Hvordan kommer du deg vanligvis til jobb eller skole?"
+      options: [Til fots, Med sykkel, Med kollektivtransport, Med bil, Samkjøring, Jeg jobber hjemmefra]
+    da:
+      title: "Hvordan kommer du som regel på arbejde eller i skole?"
+      options: [Til fods, På cykel, Med offentlig transport, I bil, Samkørsel, Jeg arbejder hjemmefra]
+    fi:
+      title: "Miten tavallisesti kuljet töihin tai kouluun?"
+      options: [Kävellen, Pyörällä, Joukkoliikenteellä, Autolla, Kimppakyydillä, Teen etätöitä]
+
+  - id: sust-habits
+    slide: {type: multiple_choice, multi_select: true}
+    en:
+      title: "Which of these do you already do?"
+      options: [Sort my waste, Eat vegetarian several days a week, Repair things instead of buying new, Buy second-hand, Choose the train over the plane]
+    sv:
+      title: "Vilka av de här gör du redan?"
+      options: [Källsorterar, Äter vegetariskt flera dagar i veckan, Lagar saker i stället för att köpa nytt, Köper begagnat, Väljer tåget framför flyget]
+    nb:
+      title: "Hvilke av disse gjør du allerede?"
+      options: [Kildesorterer avfall, Spiser vegetarisk flere dager i uka, Reparerer ting i stedet for å kjøpe nytt, Kjøper brukt, Velger toget fremfor flyet]
+    da:
+      title: "Hvilke af disse gør du allerede?"
+      options: [Sorterer mit affald, Spiser vegetarisk flere dage om ugen, Reparerer ting i stedet for at købe nyt, Køber brugt, Vælger toget frem for flyet]
+    fi:
+      title: "Mitä näistä teet jo nyt?"
+      options: [Lajittelen jätteet, Syön kasvisruokaa useana päivänä viikossa, Korjaan tavaroita uusien ostamisen sijaan, Ostan käytettyä, Valitsen junan lentokoneen sijaan]
+
+  - id: sust-focus
+    slide: {type: points, budget: 100}
+    en:
+      title: "Spread 100 points: where should we focus to cut our climate footprint?"
+      options: [Business travel, Energy use, Purchasing, Food, IT equipment]
+    sv:
+      title: "Fördela 100 poäng: var bör vi lägga kraften för att minska vårt klimatavtryck?"
+      options: [Tjänsteresor, Energianvändning, Inköp, Mat, It-utrustning]
+    nb:
+      title: "Fordel 100 poeng: Hvor bør vi sette inn kreftene for å kutte klimafotavtrykket vårt?"
+      options: [Tjenestereiser, Energibruk, Innkjøp, Mat, IT-utstyr]
+    da:
+      title: "Fordel 100 point: Hvor skal vi sætte ind for at mindske vores klimaaftryk?"
+      options: [Tjenesterejser, Energiforbrug, Indkøb, Mad, IT-udstyr]
+    fi:
+      title: "Jaa 100 pistettä: mihin meidän pitäisi keskittyä hiilijalanjälkemme pienentämiseksi?"
+      options: [Työmatkat, Energiankulutus, Hankinnat, Ruoka, IT-laitteet]
+
+  - id: sust-idea
+    slide: {type: open_text, max_entries: 2}
+    en:
+      title: "Suggest one change that would make our workplace greener"
+    sv:
+      title: "Föreslå en förändring som skulle göra vår arbetsplats grönare"
+    nb:
+      title: "Foreslå én endring som ville gjort arbeidsplassen vår grønnere"
+    da:
+      title: "Foreslå én ændring, der ville gøre vores arbejdsplads grønnere"
+    fi:
+      title: "Ehdota yksi muutos, joka tekisi työpaikastamme vihreämmän"
+
+  - id: sust-daily-choices
+    slide: {type: slider, min_value: 1, max_value: 10, step: 1}
+    en:
+      title: "How much does the climate affect your everyday choices?"
+      min_label: "Not at all"
+      max_label: "A great deal"
+    sv:
+      title: "Hur mycket påverkar klimatet dina vardagliga val?"
+      min_label: "Inte alls"
+      max_label: "Väldigt mycket"
+    nb:
+      title: "Hvor mye påvirker klimaet valgene du tar i hverdagen?"
+      min_label: "Ikke i det hele tatt"
+      max_label: "Svært mye"
+    da:
+      title: "Hvor meget påvirker klimaet dine valg i hverdagen?"
+      min_label: "Slet ikke"
+      max_label: "Rigtig meget"
+    fi:
+      title: "Kuinka paljon ilmasto vaikuttaa arkisiin valintoihisi?"
+      min_label: "Ei lainkaan"
+      max_label: "Todella paljon"
+
+  - id: sust-waste-hierarchy
+    difficulty: 3
+    slide: {type: quiz, quiz_kind: order, partial_credit: true}
+    en:
+      title: "Put the waste hierarchy in order, best option first"
+      options: [Prevent waste, Reuse, Recycle, Recover energy, Send to landfill]
+      explanation: "This is the order set out in the EU Waste Framework Directive: the less waste we create, the better."
+    sv:
+      title: "Ordna avfallstrappan, det bästa alternativet först"
+      options: [Förebygga avfall, Återanvända, Materialåtervinna, Utvinna energi, Deponera]
+      explanation: "Ordningen kommer från EU:s avfallsdirektiv: ju mindre avfall vi skapar, desto bättre."
+    nb:
+      title: "Sett avfallspyramiden i riktig rekkefølge, det beste alternativet først"
+      options: [Forebygge avfall, Ombruke, Materialgjenvinne, Utnytte energien, Deponere]
+      explanation: "Rekkefølgen kommer fra EUs rammedirektiv for avfall: jo mindre avfall vi lager, jo bedre."
+    da:
+      title: "Sæt affaldshierarkiet i rækkefølge, den bedste mulighed først"
+      options: [Forebygge affald, Genbruge, Genanvende materialer, Udnytte energien, Deponere]
+      explanation: "Rækkefølgen kommer fra EU's affaldsrammedirektiv: jo mindre affald vi skaber, jo bedre."
+    fi:
+      title: "Järjestä jätehierarkia, paras vaihtoehto ensin"
+      options: [Jätteen synnyn ehkäisy, Uudelleenkäyttö, Kierrätys materiaalina, Hyödyntäminen energiana, Loppusijoitus kaatopaikalle]
+      explanation: "Järjestys tulee EU:n jätedirektiivistä: mitä vähemmän jätettä syntyy, sitä parempi."
+
+  - id: sust-sdg-count
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: number, min_value: 1, max_value: 30, step: 1, correct_value: 17, tolerance: 0}
+    en:
+      title: "How many Sustainable Development Goals are there in the UN's 2030 Agenda?"
+      explanation: "17 goals, adopted by all UN member states in 2015."
+    sv:
+      title: "Hur många globala mål för hållbar utveckling finns det i FN:s Agenda 2030?"
+      explanation: "17 mål, som antogs av FN:s alla medlemsländer 2015."
+    nb:
+      title: "Hvor mange bærekraftsmål er det i FNs Agenda 2030?"
+      explanation: "17 mål, vedtatt av alle FNs medlemsland i 2015."
+    da:
+      title: "Hvor mange verdensmål for bæredygtig udvikling er der i FN's 2030-dagsorden?"
+      explanation: "17 mål, som alle FN's medlemslande vedtog i 2015."
+    fi:
+      title: "Montako kestävän kehityksen tavoitetta YK:n Agenda 2030 sisältää?"
+      explanation: "17 tavoitetta, jotka kaikki YK:n jäsenmaat hyväksyivät vuonna 2015."
+
+  - id: sust-paris
+    difficulty: 2
+    slide: {type: quiz, correct: [b], shuffle: false}
+    en:
+      title: "The Paris Agreement aims to keep global warming well below how many degrees?"
+      options: ["1 °C", "2 °C", "3 °C", "4 °C"]
+      explanation: "Well below 2 °C above pre-industrial levels, while pursuing efforts to limit the rise to 1.5 °C."
+    sv:
+      title: "Parisavtalet ska hålla den globala uppvärmningen väl under hur många grader?"
+      options: ["1 °C", "2 °C", "3 °C", "4 °C"]
+      explanation: "Väl under 2 °C jämfört med förindustriell nivå, och man ska sträva efter att begränsa ökningen till 1,5 °C."
+    nb:
+      title: "Parisavtalen skal holde den globale oppvarmingen godt under hvor mange grader?"
+      options: ["1 °C", "2 °C", "3 °C", "4 °C"]
+      explanation: "Godt under 2 °C sammenlignet med førindustrielt nivå, og man skal arbeide for å begrense økningen til 1,5 °C."
+    da:
+      title: "Parisaftalen skal holde den globale opvarmning et godt stykke under hvor mange grader?"
+      options: ["1 °C", "2 °C", "3 °C", "4 °C"]
+      explanation: "Et godt stykke under 2 °C i forhold til førindustrielt niveau, og man skal stræbe efter at begrænse stigningen til 1,5 °C."
+    fi:
+      title: "Pariisin ilmastosopimuksen tavoite on pitää ilmaston lämpeneminen selvästi alle kuinka monen asteen?"
+      options: ["1 °C", "2 °C", "3 °C", "4 °C"]
+      explanation: "Selvästi alle 2 °C:n esiteolliseen aikaan verrattuna, ja pyrkimyksenä on rajata nousu 1,5 °C:seen."
+
+  - id: sust-energy-sources
+    difficulty: 1
+    slide:
+      type: quiz
+      quiz_kind: categorize
+      options: [{match: a}, {match: b}, {match: a}, {match: b}, {match: a}, {match: b}]
+    en:
+      title: "Sort the energy sources: renewable or fossil?"
+      categories: [Renewable, Fossil]
+      options: [Solar power, Coal, Wind power, Natural gas, Hydropower, Oil]
+    sv:
+      title: "Sortera energikällorna: förnybara eller fossila?"
+      categories: [Förnybar, Fossil]
+      options: [Solkraft, Kol, Vindkraft, Naturgas, Vattenkraft, Olja]
+    nb:
+      title: "Sorter energikildene: fornybare eller fossile?"
+      categories: [Fornybar, Fossil]
+      options: [Solkraft, Kull, Vindkraft, Naturgass, Vannkraft, Olje]
+    da:
+      title: "Sortér energikilderne: vedvarende eller fossile?"
+      categories: [Vedvarende, Fossil]
+      options: [Solenergi, Kul, Vindenergi, Naturgas, Vandkraft, Olie]
+    fi:
+      title: "Lajittele energialähteet: uusiutuva vai fossiilinen?"
+      categories: [Uusiutuva, Fossiilinen]
+      options: [Aurinkovoima, Kivihiili, Tuulivoima, Maakaasu, Vesivoima, Öljy]
+
+  - id: sust-glass
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: true_false, correct: ["true"]}
+    en:
+      title: "Glass can be recycled again and again without losing quality."
+      explanation: "True. Glass can be melted down and made into new bottles and jars over and over."
+    sv:
+      title: "Glas kan återvinnas om och om igen utan att kvaliteten försämras."
+      explanation: "Sant. Glas kan smältas ner och bli nya flaskor och burkar gång på gång."
+    nb:
+      title: "Glass kan gjenvinnes om og om igjen uten å miste kvalitet."
+      explanation: "Sant. Glass kan smeltes om og bli til nye flasker og glass gang på gang."
+    da:
+      title: "Glas kan genanvendes igen og igen uden at miste kvalitet."
+      explanation: "Sandt. Glas kan smeltes om og blive til nye flasker og glas igen og igen."
+    fi:
+      title: "Lasia voi kierrättää yhä uudelleen ilman, että sen laatu heikkenee."
+      explanation: "Tosi. Lasin voi sulattaa ja tehdä siitä uusia pulloja ja purkkeja kerta toisensa jälkeen."
+
+  - id: sust-co2
+    difficulty: 2
+    slide: {type: quiz, correct: [a], shuffle: true}
+    en:
+      title: "Which greenhouse gas contributes most to human-caused global warming?"
+      options: [Carbon dioxide, Methane, Nitrous oxide, Ozone]
+      explanation: "Carbon dioxide, mainly from burning coal, oil and gas. Methane comes second."
+    sv:
+      title: "Vilken växthusgas bidrar mest till den uppvärmning som människan orsakar?"
+      options: [Koldioxid, Metan, Lustgas, Ozon]
+      explanation: "Koldioxid, främst från förbränning av kol, olja och gas. Metan kommer på andra plats."
+    nb:
+      title: "Hvilken klimagass bidrar mest til den menneskeskapte globale oppvarmingen?"
+      options: [Karbondioksid, Metan, Lystgass, Ozon]
+      explanation: "Karbondioksid, først og fremst fra forbrenning av kull, olje og gass. Metan kommer på andreplass."
+    da:
+      title: "Hvilken drivhusgas bidrager mest til den menneskeskabte globale opvarmning?"
+      options: [Kuldioxid, Metan, Lattergas, Ozon]
+      explanation: "Kuldioxid, primært fra afbrænding af kul, olie og gas. Metan kommer ind på andenpladsen."
+    fi:
+      title: "Mikä kasvihuonekaasu vaikuttaa eniten ihmisen aiheuttamaan ilmaston lämpenemiseen?"
+      options: [Hiilidioksidi, Metaani, Dityppioksidi, Otsoni]
+      explanation: "Hiilidioksidi, joka syntyy pääosin hiilen, öljyn ja kaasun poltosta. Metaani on toisena."
+
+  - id: sust-food-footprint
+    difficulty: 1
+    slide: {type: quiz, correct: [a], shuffle: true}
+    en:
+      title: "Which of these foods usually has the largest climate footprint per kilo?"
+      options: [Beef, Chicken, Lentils, Potatoes]
+      explanation: "Beef, by a wide margin: cattle release methane and need a lot of land and feed."
+    sv:
+      title: "Vilket av de här livsmedlen har oftast störst klimatavtryck per kilo?"
+      options: [Nötkött, Kyckling, Linser, Potatis]
+      explanation: "Nötkött, med bred marginal: nötkreatur släpper ut metan och kräver mycket mark och foder."
+    nb:
+      title: "Hvilken av disse matvarene har vanligvis størst klimafotavtrykk per kilo?"
+      options: [Storfekjøtt, Kylling, Linser, Poteter]
+      explanation: "Storfekjøtt, med god margin: storfe slipper ut metan og krever mye areal og fôr."
+    da:
+      title: "Hvilken af disse fødevarer har som regel det største klimaaftryk per kilo?"
+      options: [Oksekød, Kylling, Linser, Kartofler]
+      explanation: "Oksekød, med stor afstand: kvæg udleder metan og kræver meget jord og foder."
+    fi:
+      title: "Millä näistä elintarvikkeista on yleensä suurin hiilijalanjälki kiloa kohden?"
+      options: [Naudanlihalla, Kanalla, Linsseillä, Perunalla]
+      explanation: "Naudanlihalla, selvällä erolla: nautakarja tuottaa metaania ja tarvitsee paljon maata ja rehua."

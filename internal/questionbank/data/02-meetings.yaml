@@ -187,3 +187,83 @@ questions:
     fi:
       title: "Olisiko tämä kokous voinut olla sähköposti?"
       options: [Kyllä, Ei, Osittain]
+
+  - id: meet-check-in
+    slide: {type: word_cloud, max_entries: 1}
+    en:
+      title: "Check-in: what is on your mind as we start?"
+    sv:
+      title: "Incheckning: vad har du i tankarna när vi börjar?"
+    nb:
+      title: "Innsjekk: Hva har du i tankene nå som vi begynner?"
+    da:
+      title: "Check-in: Hvad fylder i dine tanker, nu hvor vi begynder?"
+    fi:
+      title: "Aloituskierros: mitä sinulla on mielessä, kun aloitamme?"
+
+  - id: meet-prepared
+    slide: {type: yes_no}
+    en:
+      title: "Did you have time to read the material before the meeting?"
+    sv:
+      title: "Hann du läsa underlaget före mötet?"
+    nb:
+      title: "Rakk du å lese sakspapirene før møtet?"
+    da:
+      title: "Nåede du at læse materialet før mødet?"
+    fi:
+      title: "Ehditkö lukea materiaalin ennen kokousta?"
+
+  - id: meet-decisions-clear
+    slide: {type: multiple_choice}
+    en:
+      title: "How clear are today's decisions to you?"
+      options: [Completely clear, Mostly clear, Somewhat unclear, Unclear]
+    sv:
+      title: "Hur tydliga är dagens beslut för dig?"
+      options: [Helt tydliga, Mestadels tydliga, Något oklara, Oklara]
+    nb:
+      title: "Hvor tydelige er dagens beslutninger for deg?"
+      options: [Helt tydelige, Stort sett tydelige, Litt uklare, Uklare]
+    da:
+      title: "Hvor klare er dagens beslutninger for dig?"
+      options: [Helt klare, Overvejende klare, Lidt uklare, Uklare]
+    fi:
+      title: "Kuinka selkeitä tämän päivän päätökset ovat sinulle?"
+      options: [Täysin selkeitä, Enimmäkseen selkeitä, Hieman epäselviä, Epäselviä]
+
+  - id: meet-next-agenda
+    slide: {type: open_text, max_entries: 2}
+    en:
+      title: "What should be on the agenda next time?"
+    sv:
+      title: "Vad ska stå på dagordningen nästa gång?"
+    nb:
+      title: "Hva bør stå på dagsordenen neste gang?"
+    da:
+      title: "Hvad skal på dagsordenen næste gang?"
+    fi:
+      title: "Mitä asialistalla pitäisi olla ensi kerralla?"
+
+  - id: meet-keep-change-drop
+    slide: {type: categorize}
+    en:
+      title: "Sort our recurring meetings: keep, change or drop?"
+      categories: [Keep as it is, Change, Drop]
+      options: [Daily stand-up, Weekly status meeting, Monthly all-hands, Friday demo, Planning day each quarter]
+    sv:
+      title: "Sortera våra återkommande möten: behålla, ändra eller slopa?"
+      categories: [Behåll som det är, Ändra, Slopa]
+      options: [Daglig avstämning, Veckovist statusmöte, Månatligt personalmöte, Demo på fredagar, Planeringsdag varje kvartal]
+    nb:
+      title: "Sorter de faste møtene våre: beholde, endre eller droppe?"
+      categories: [Behold som det er, Endre, Dropp]
+      options: [Daglig standup, Ukentlig statusmøte, Månedlig allmøte, Demo på fredager, Planleggingsdag hvert kvartal]
+    da:
+      title: "Sortér vores faste møder: beholde, ændre eller droppe?"
+      categories: [Behold som det er, Ændr, Drop]
+      options: [Dagligt standup, Ugentligt statusmøde, Månedligt fællesmøde, Demo om fredagen, Planlægningsdag hvert kvartal]
+    fi:
+      title: "Lajittele toistuvat palaverimme: säilytetään, muutetaan vai lopetetaan?"
+      categories: [Säilytetään ennallaan, Muutetaan, Lopetetaan]
+      options: [Päivittäinen lyhyt tilannekatsaus, Viikoittainen tilannepalaveri, Kuukausittainen henkilöstöinfo, Perjantain demo, Suunnittelupäivä joka neljännes]

@@ -150,3 +150,89 @@ questions:
       title: "Millä kielellä on maailmassa eniten äidinkielisiä puhujia?"
       options: [Englanti, Espanja, Mandariinikiina, Hindi]
       explanation: "Mandariinikiinaa puhuu äidinkielenään yli 900 miljoonaa ihmistä. Kun mukaan lasketaan toisena kielenä puhuvat, englanti on suurin."
+
+  - id: lang-rolig
+    difficulty: 3
+    slide: {type: quiz, correct: [a], shuffle: true}
+    en:
+      title: "In Swedish \"rolig\" means funny. What does it mean in Danish and Norwegian?"
+      options: [Calm, Sad, Strange, Tired]
+      explanation: "Calm. Words that look alike but mean different things are called false friends, and Scandinavian has plenty of them."
+    sv:
+      title: "På svenska betyder \"rolig\" kul. Vad betyder det på danska och norska?"
+      options: [Lugn, Ledsen, Konstig, Trött]
+      explanation: "Lugn. Ord som ser likadana ut men betyder olika kallas falska vänner, och det finns gott om dem i de skandinaviska språken."
+    nb:
+      title: "På norsk betyr \"rolig\" stille og fredelig. Hva betyr det på svensk?"
+      options: [Morsom, Trist, Rar, Trøtt]
+      explanation: "Morsom. Ord som ser like ut, men betyr forskjellige ting, kalles falske venner, og det finnes mange av dem i de skandinaviske språkene."
+    da:
+      title: "På dansk betyder \"rolig\" stille og fredelig. Hvad betyder det på svensk?"
+      options: [Sjov, Trist, Mærkelig, Træt]
+      explanation: "Sjov. Ord, der ligner hinanden, men betyder noget forskelligt, kaldes falske venner, og der er mange af dem i de skandinaviske sprog."
+    fi:
+      title: "Ruotsiksi \"rolig\" tarkoittaa hauskaa. Mitä se tarkoittaa tanskaksi ja norjaksi?"
+      options: [Rauhallinen, Surullinen, Outo, Väsynyt]
+      explanation: "Rauhallista. Samannäköisiä mutta eri asiaa tarkoittavia sanoja kutsutaan petollisiksi ystäviksi, ja skandinaavisissa kielissä niitä on paljon."
+
+  - id: lang-esperanto
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: type_answer, accepted: [Esperanto], fuzzy: true}
+    en:
+      title: "Which language did L. L. Zamenhof create in 1887 as an easy international language?"
+      explanation: "Esperanto, which means \"one who hopes\"."
+    sv:
+      title: "Vilket språk skapade L. L. Zamenhof 1887 som ett enkelt internationellt språk?"
+      explanation: "Esperanto, som betyder \"den som hoppas\"."
+    nb:
+      title: "Hvilket språk skapte L. L. Zamenhof i 1887 som et enkelt internasjonalt språk?"
+      explanation: "Esperanto, som betyr \"en som håper\"."
+    da:
+      title: "Hvilket sprog skabte L. L. Zamenhof i 1887 som et enkelt internationalt sprog?"
+      explanation: "Esperanto, som betyder \"en, der håber\"."
+    fi:
+      title: "Minkä kielen L. L. Zamenhof loi vuonna 1887 helpoksi kansainväliseksi kieleksi?"
+      explanation: "Esperanton. Nimi tarkoittaa \"toivova\"."
+
+  - id: lang-sami-official
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: true_false, correct: ["true"]}
+    en:
+      title: "Sámi languages have official status in Norway, Sweden and Finland."
+      explanation: "True. Sámi is an official language in Norway, a national minority language in Sweden, and has its own language act in Finland."
+    sv:
+      title: "Samiska språk har officiell ställning i Norge, Sverige och Finland."
+      explanation: "Sant. Samiska är officiellt språk i Norge, nationellt minoritetsspråk i Sverige och har en egen språklag i Finland."
+    nb:
+      title: "Samiske språk har offisiell status i Norge, Sverige og Finland."
+      explanation: "Sant. Samisk er offisielt språk i Norge, nasjonalt minoritetsspråk i Sverige og har en egen språklov i Finland."
+    da:
+      title: "Samiske sprog har officiel status i Norge, Sverige og Finland."
+      explanation: "Sandt. Samisk er officielt sprog i Norge, nationalt mindretalssprog i Sverige og har sin egen sproglov i Finland."
+    fi:
+      title: "Saamen kielillä on virallinen asema Norjassa, Ruotsissa ja Suomessa."
+      explanation: "Tosi. Saame on virallinen kieli Norjassa, kansallinen vähemmistökieli Ruotsissa, ja Suomessa sillä on oma kielilakinsa."
+
+  - id: lang-loanwords
+    difficulty: 3
+    slide: {type: quiz, quiz_kind: match, partial_credit: true}
+    en:
+      title: "Match the word with the language that gave it to the world"
+      options: [Ombudsman, Ski, Hygge, Geyser]
+      matches: [Swedish, Norwegian, Danish, Icelandic]
+    sv:
+      title: "Para ihop ordet med språket som gav det till världen"
+      options: [Ombudsman, Ski, Hygge, Gejser]
+      matches: [Svenska, Norska, Danska, Isländska]
+    nb:
+      title: "Koble ordet med språket som ga det til verden"
+      options: [Ombudsmann, Ski, Hygge, Geysir]
+      matches: [Svensk, Norsk, Dansk, Islandsk]
+    da:
+      title: "Forbind ordet med det sprog, der gav det til verden"
+      options: [Ombudsmand, Ski, Hygge, Gejser]
+      matches: [Svensk, Norsk, Dansk, Islandsk]
+    fi:
+      title: "Yhdistä sana ja kieli, josta se on levinnyt maailmalle"
+      options: [Ombudsman, Ski, Hygge, Geysir]
+      matches: [Ruotsi, Norja, Tanska, Islanti]
