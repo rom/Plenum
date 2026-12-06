@@ -14,6 +14,8 @@ import {
   fxState,
   HARD_CAP,
   isMotion,
+  isText,
+  onContent,
   MAX_EARTHQUAKE_DURATION,
   MAX_EFFECT_DURATION,
   MAX_SHAKE_PX,
@@ -223,17 +225,18 @@ function fakeCtx() {
   const count = (k: string) => () => void (calls[k] = (calls[k] ?? 0) + 1);
   const ctx: Ctx & { calls: Record<string, number> } = {
     calls,
-    globalAlpha: 1, fillStyle: '', strokeStyle: '', lineWidth: 1, lineCap: 'butt',
+    globalAlpha: 1, fillStyle: '', strokeStyle: '', lineWidth: 1, lineCap: 'butt', font: '', textAlign: 'start', textBaseline: 'alphabetic',
+    fillText: count('fillText'),
     save: count('save'), restore: count('restore'), clearRect: count('clearRect'), fillRect: count('fillRect'),
     beginPath: count('beginPath'), closePath: count('closePath'), moveTo: count('moveTo'), lineTo: count('lineTo'),
     quadraticCurveTo: count('quadraticCurveTo'), arc: count('arc'), ellipse: count('ellipse'), fill: count('fill'), stroke: count('stroke'),
-    translate: count('translate'), rotate: count('rotate'),
+    translate: count('translate'), rotate: count('rotate'), scale: count('scale'),
     createLinearGradient: () => (count('linear')(), grad), createRadialGradient: () => (count('radial')(), grad),
   };
   return ctx;
 }
 
-const SCENES: SceneKind[] = ['confetti', 'fireworks', 'rain', 'snow', 'bubbles', 'leaves', 'lava', 'spotlights', 'sunshine'];
+const SCENES = EFFECT_KINDS.filter((k) => !onContent(k)) as SceneKind[];
 
 describe('scenes', () => {
   it('caps particles by kind, intensity and size', () => {

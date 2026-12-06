@@ -517,6 +517,17 @@ func (s *Server) handleLiveSnapshot(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, sess.Snapshot())
 }
 
+// allowEffectPlay rate-limits "Play effect now" per user on top of the
+// session's own spacing (live.EffectPlayGapMs), and answers 429 when the
+// user played too many.
+func (s *Server) allowEffectPlay(w http.ResponseWriter, r *http.Request, c live.Control) bool {
+	if c.Action != "effect_play" || s.d().lim.effectPlay.Allow(principalFrom(r.Context()).user.ID) {
+		return true
+	}
+	writeErr(w, http.StatusTooManyRequests, "rate_limited", "too many effects, wait a moment")
+	return false
+}
+
 // auditedControls are presenter actions worth an audit record.
 var auditedControls = map[string]bool{"start": true, "stop": true, "reset": true, "reset_all": true,
 	"entry_status": true, "question_status": true, "question_delete": true, "hide_word": true, "show_word": true, "grade": true}
@@ -529,6 +540,9 @@ func (s *Server) handleControl(w http.ResponseWriter, r *http.Request) {
 	var c live.Control
 	if err := decode(w, r, 4096, &c); err != nil {
 		s.fail(w, r, err)
+		return
+	}
+	if !s.allowEffectPlay(w, r, c) {
 		return
 	}
 	sess, err := s.live.Get(r.Context(), p.ID)

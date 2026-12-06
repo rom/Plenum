@@ -82,6 +82,9 @@ type State struct {
 	// phone (see model.SlideEffect); a session starts with the
 	// presentation's effects_off setting.
 	EffectsOff bool `json:"effects_off,omitempty"`
+	// EffectPlay is the effect the presenter last played on demand
+	// ("Play effect now", see effects.go).
+	EffectPlay *EffectPlay `json:"effect_play,omitempty"`
 	// QuizSeed keys the opaque ids and shuffled order of quiz items
 	// (order and matching quizzes). Never sent to clients.
 	QuizSeed string `json:"quiz_seed,omitempty"`

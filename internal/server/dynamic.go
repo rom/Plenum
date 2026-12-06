@@ -135,6 +135,7 @@ func (s *Server) newLimiters(rl config.RateLimit) limiters {
 	l.search = s.rl.New("search", 60, 30, keys)
 	l.shareView = s.rl.New("share_view", 60, 20, keys)
 	l.codeChange = s.rl.New("code_change", 10, 5, keys)
+	l.effectPlay = s.rl.New("effect_play", 20, 6, keys)
 	return l
 }
 

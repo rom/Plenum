@@ -357,6 +357,9 @@ func (s *Server) handleRehearsalControl(w http.ResponseWriter, r *http.Request) 
 		s.fail(w, r, err)
 		return
 	}
+	if !s.allowEffectPlay(w, r, c) {
+		return
+	}
 	sess := run.Session()
 	if err := sess.Control(c); err != nil {
 		s.fail(w, r, err)

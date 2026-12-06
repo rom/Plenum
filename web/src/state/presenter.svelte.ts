@@ -65,6 +65,7 @@ export function presenterLive(id: string, opts: { moderator?: boolean; rehearsal
         accept(await api.post<PresenterFrame>(`${base}/live`, { action, ...extra }));
       } catch (e) {
         if (e instanceof ApiError && e.code === 'bad_action') return; // e.g. "next" on the last slide
+        if (e instanceof ApiError && e.code === 'rate_limited') return toast(t('present.tooFast'), 'error');
         toast(errorText(e, t('common.error')), 'error');
       }
     },

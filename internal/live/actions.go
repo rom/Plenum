@@ -630,6 +630,10 @@ func (s *Session) Control(c Control) error {
 		s.state.PhonesMuted = c.Action == "phones_mute"
 	case "effects_off", "effects_on":
 		s.state.EffectsOff = c.Action == "effects_off"
+	case "effect_play":
+		if err := s.playEffect(c); err != nil {
+			return err
+		}
 	case "reveal":
 		cur := s.current()
 		if cur != nil && cur.Type == model.Prediction {

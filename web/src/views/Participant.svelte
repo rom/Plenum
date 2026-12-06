@@ -52,7 +52,7 @@
   import AvatarPicker from '../components/AvatarPicker.svelte';
   import AvatarImg from '../components/AvatarImg.svelte';
   import SlideEffects from '../components/SlideEffects.svelte';
-  import { fxState } from '../lib/effects';
+  import { effectEmoji, fxState } from '../lib/effects';
 
   let props: { code: string } = $props();
   // The view is keyed by code in App.svelte, so reading it once is correct.
@@ -881,7 +881,7 @@
     <button class="tsize" type="button" aria-expanded={textOpen} aria-controls="tsize-panel" aria-label={ta('part.textSize')} title={ta('part.textSize')} onclick={() => (textOpen = !textOpen)}><Icon name="text" size={20} /></button>
   </header>
   {#if frame && fxSlide?.effect}
-    <SlideEffects effect={fxSlide.effect} slide={fxSlide.id} variant="phone" {...fxState({ ...frame, revealed: frame.quiz?.revealed }, frame.timer, frame.quiz, frame.server_time)} />
+    <SlideEffects effect={fxSlide.effect} slide={fxSlide.id} variant="phone" emoji={effectEmoji(frame.reaction_set)} {...fxState({ ...frame, revealed: frame.quiz?.revealed }, frame.timer, frame.quiz, frame.server_time)} />
   {/if}
   <div id="tsize-panel" class="tsize-panel" hidden={!textOpen} inert={showNick} onkeydown={(e) => e.key === 'Escape' && (textOpen = false)} role="presentation">
     <ZoomControls
