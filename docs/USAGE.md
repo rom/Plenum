@@ -208,7 +208,23 @@ The editor's **Settings** tab has two clearly titled sections, each with a headi
 * **This slide (slide N: title)** (a page icon, dashed border) holds what applies to the selected slide only: its **Sound**, its **Reactions on this slide** and its **Effect** (see [Visual effects](#visual-effects)). A setting that also exists for the whole presentation says **Uses the presentation setting: …** (for example the presentation's emoji or its background track) with an **Override for this slide** button. Once overridden it says *Overridden for this slide*, shows the slide's own value and has **Use presentation setting** to go back. Each also says on how many slides it is overridden. The slide's **Countdown** and **Hide this slide** stay on the **Content** tab with the slide's text; **Slide settings (sound, reactions, effects)** on the Content tab jumps to this section.
 * **This presentation (all slides)** (a globe icon) holds everything that applies to every slide: pace, progress, results on phones, joining, Q&A, the presentation's emoji set, sound and event sounds, nicknames and avatars, language and export. Under the emoji set and the sound settings it says **Overridden on N slides** when some slides have their own.
 
-Theme, fonts, background and logo are on the **Design** tab and are always presentation-wide; the countdown is always per slide.
+Theme, fonts, background and logo are on the **Design** tab and are always presentation-wide; where the logo sits and how it looks is under **This presentation → Logo** (see [Logo placement](#logo-placement)), and **This slide → Logo** can hide it on one slide. The countdown is always per slide.
+
+### Logo placement
+
+After a logo is uploaded or picked on the **Design** tab, **Settings → This presentation → Logo** controls how it appears, with a small preview of the selected slide:
+
+* **Place on the big screen:** top left, top centre, top right, middle left, middle right, bottom left, bottom centre or bottom right (the default, where the logo has always been). The places are radio buttons laid out as a 3 × 3 grid around the word "Slide"; the chosen place is also written below the grid.
+* **Size:** small, medium (the default, the old size) or large: about 4.5 %, 7 % or 11 % of the screen's height, and at most 11 %, 16 % or 24 % of its width (7 %, 10 % or 14 % in the middle places, where tall logos fit best). They grow and shrink with the big screen's zoom like the join bar.
+* **Logo opacity:** 10 to 100 %.
+* **Background behind the logo:** a box (plate) behind the logo in the theme's colour, white or black, with an opacity from 0 % (no box, the default) to 100 %, so a dark logo stays visible on a dark theme and the other way round.
+* **Remove white background** (uploaded pictures only): makes a plain white background that touches the edges of the logo transparent, for example the white box around a JPEG logo, while white inside the logo stays. It works in the browser on a canvas (large pictures are first scaled to at most 2048 pixels on their longest side), softens the white fringe along the cut, and uploads the result as a new PNG like any other upload; the old picture is kept and **Undo** brings it back. When no plain white background is found along the edges, nothing changes. Library drawings already have transparent backgrounds and links elsewhere cannot be processed, so the button is only shown for uploads.
+
+**No collisions.** The logo never covers anything else on the big screen: the slide keeps a band free for it on its side, as wide as the logo's largest size plus its plate and a small gap, and moves its title, countdown, results and footer out of that band. At the top the logo sits below the join bar (or at the top edge on start screens and without a join bar); at the bottom it sits above the band kept free for the screen controls and the progress meter (bottom left zoom, bottom centre progress, bottom right sound); in the middle places the slide gets narrower on that side. Reactions float over everything as before.
+
+**Where it applies:** the big screen, the presenter console's previews, the editor's previews, embeds and the version history previews use the place, size, opacity and plate. On phones the logo stays in the top bar at its usual size, with the same opacity and plate. The PDF and PowerPoint results show the logo on their title page as before (a processed logo is a PNG, which they embed). YAML and JSON exports and imports keep the settings (`settings.logo_style`, `slide.hide_logo`).
+
+**Hide on one slide:** **Settings → This slide → Logo** says **Uses the presentation setting: shown (place)**; **Override for this slide** hides the logo on that slide (for example a full-screen picture), and the presentation's Logo section says on how many slides it is hidden. A start, pause or end screen shown over the deck always shows the logo.
 
 ### Undo and redo in the editor
 
