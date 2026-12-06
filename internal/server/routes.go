@@ -180,6 +180,11 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/v1/presentations/{id}/qa/ws", full(s.handleQAWS))
 	mux.HandleFunc("GET /api/v1/presentations/{id}/qa/assignees", full(s.handleQAAssignees))
 	mux.HandleFunc("GET /api/v1/presentations/{id}/qa/followup", full(s.handleQAFollowup))
+	// Co-host console (cohost.go).
+	mux.HandleFunc("GET /api/v1/presentations/{id}/cohost", full(s.handleCohostSnapshot))
+	mux.HandleFunc("POST /api/v1/presentations/{id}/cohost", full(s.handleCohostControl))
+	mux.HandleFunc("GET /api/v1/presentations/{id}/cohost/stream", full(s.handleCohostStream))
+	mux.HandleFunc("GET /api/v1/presentations/{id}/cohost/ws", full(s.handleCohostWS))
 	mux.HandleFunc("GET /api/v1/presentations/{id}/qa/followup/export/{format}", full(s.handleQAFollowupExport))
 	// LMS links and grade passback (present access).
 	mux.HandleFunc("GET /api/v1/presentations/{id}/lti", full(s.handleLTIStatus))

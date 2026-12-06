@@ -301,6 +301,8 @@ type QuestionView struct {
 	// replies: public ones for participants, all for moderators.
 	Followup string      `json:"followup,omitempty"`
 	Replies  []ReplyView `json:"replies,omitempty"`
+	// Pinned marks the question pinned to the top ("now answering").
+	Pinned bool `json:"pinned,omitempty"`
 	// Moderator view only (see qa.go).
 	Labels   []string     `json:"labels,omitempty"`
 	Assignee string       `json:"assignee,omitempty"`

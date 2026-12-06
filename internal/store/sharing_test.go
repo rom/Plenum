@@ -285,3 +285,45 @@ func TestSharing_ClosedStore(t *testing.T) {
 		t.Fatal("delete links")
 	}
 }
+
+// TestGrants_CohostCaps: a co-host grant keeps its capabilities, a role
+// change replaces them and the access list returns them.
+func TestGrants_CohostCaps(t *testing.T) {
+	each(t, func(t *testing.T, s *Store) {
+		owner, ann := newUser("owner@x.se", "presenter"), newUser("ann@x.se", "presenter")
+		for _, u := range []*User{owner, ann} {
+			if err := s.CreateUser(ctx, u); err != nil {
+				t.Fatal(err)
+			}
+		}
+		p := samplePres(owner.ID)
+		if err := s.CreatePresentation(ctx, p, 6); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := s.GetGrant(ctx, p.ID, ann.ID); !errors.Is(err, ErrNotFound) {
+			t.Fatal("grant before sharing", err)
+		}
+		if _, err := s.PutGrant(ctx, &Grant{PresentationID: p.ID, UserID: ann.ID, Role: "co-host", Caps: "replies,qa", GrantedBy: owner.ID}); err != nil {
+			t.Fatal(err)
+		}
+		if r, c, err := s.GetGrant(ctx, p.ID, ann.ID); err != nil || r != "co-host" || c != "replies,qa" {
+			t.Fatal(r, c, err)
+		}
+		if list, _ := s.ListGrants(ctx, p.ID); len(list) != 1 || list[0].Caps != "replies,qa" {
+			t.Fatalf("%+v", list)
+		}
+		prev, err := s.PutGrant(ctx, &Grant{PresentationID: p.ID, UserID: ann.ID, Role: "co-host", Caps: "slides", GrantedBy: owner.ID})
+		if err != nil || prev != "co-host" {
+			t.Fatal(prev, err)
+		}
+		if _, c, _ := s.GetGrant(ctx, p.ID, ann.ID); c != "slides" {
+			t.Fatal("caps not replaced", c)
+		}
+		if _, err := s.PutGrant(ctx, &Grant{PresentationID: p.ID, UserID: ann.ID, Role: "viewer", GrantedBy: owner.ID}); err != nil {
+			t.Fatal(err)
+		}
+		if r, c, _ := s.GetGrant(ctx, p.ID, ann.ID); r != "viewer" || c != "" {
+			t.Fatal("role change kept capabilities", r, c)
+		}
+	})
+}

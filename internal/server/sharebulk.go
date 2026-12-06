@@ -100,16 +100,21 @@ func (s *Server) handleBulkGrantAccess(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		Tokens []string `json:"tokens"`
-		Role   string   `json:"role"`
-		Notify bool     `json:"notify"`
+		Tokens []string  `json:"tokens"`
+		Role   string    `json:"role"`
+		Caps   *[]string `json:"caps"`
+		Notify bool      `json:"notify"`
 	}
 	if err := decode(w, r, 16<<10, &in); err != nil {
 		s.fail(w, r, err)
 		return
 	}
 	if !auth.ValidShareRole(in.Role) {
-		s.fail(w, r, &model.ValidationError{Field: "role", Message: "role must be viewer, moderator, editor or co-owner"})
+		s.fail(w, r, errShareRole)
+		return
+	}
+	if _, err := grantCaps(in.Role, in.Caps, "", ""); err != nil {
+		s.fail(w, r, err)
 		return
 	}
 	if len(in.Tokens) == 0 || len(in.Tokens) > MaxBulkShareTokens {
@@ -159,12 +164,13 @@ func (s *Server) handleBulkGrantAccess(w http.ResponseWriter, r *http.Request) {
 			out = append(out, res)
 			continue
 		}
-		before, err := s.store.GetGrantRole(r.Context(), p.ID, target.ID)
+		before, beforeCaps, err := s.store.GetGrant(r.Context(), p.ID, target.ID)
 		if err != nil && !errors.Is(err, store.ErrNotFound) {
 			s.fail(w, r, err)
 			return
 		}
-		if before == in.Role {
+		caps, _ := grantCaps(in.Role, in.Caps, before, beforeCaps)
+		if before == in.Role && caps == beforeCaps {
 			res.Status = "unchanged"
 			out = append(out, res)
 			continue
@@ -181,7 +187,7 @@ func (s *Server) handleBulkGrantAccess(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 		}
-		previous, err := s.store.PutGrant(r.Context(), &store.Grant{PresentationID: p.ID, UserID: target.ID, Role: in.Role, GrantedBy: me.ID})
+		previous, err := s.store.PutGrant(r.Context(), &store.Grant{PresentationID: p.ID, UserID: target.ID, Role: in.Role, Caps: caps, GrantedBy: me.ID})
 		if err != nil {
 			s.fail(w, r, err)
 			return
@@ -191,8 +197,9 @@ func (s *Server) handleBulkGrantAccess(w http.ResponseWriter, r *http.Request) {
 		if previous != "" {
 			res.Status, action = "updated", "share.update"
 		}
-		s.audit(r.Context(), r, "", action, "presentation", p.ID, "success",
-			map[string]any{"user_id": target.ID, "email": target.Email, "role": in.Role, "before": previous, "via": "bulk"})
+		detail := grantDetail(target, in.Role, caps, previous, beforeCaps)
+		detail["via"] = "bulk"
+		s.audit(r.Context(), r, "", action, "presentation", p.ID, "success", detail)
 		if previous == "" && notify {
 			res.Notified = s.notifyShare(me, target, p, in.Role)
 		}

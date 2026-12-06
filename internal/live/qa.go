@@ -83,7 +83,7 @@ type QAAction struct {
 
 // QAActions lists the moderation commands.
 var QAActions = []string{"status", "delete", "reply", "reply_edit", "reply_delete", "labels", "assign",
-	"followup", "merge", "unmerge", "label_create", "label_update", "label_delete"}
+	"followup", "merge", "unmerge", "label_create", "label_update", "label_delete", "pin", "unpin"}
 
 // qaGate checks that participants may ask and vote now. Caller holds s.mu.
 func (s *Session) qaGate() error {
@@ -226,7 +226,8 @@ func (s *Session) sortedQuestions(audience bool) []QuestionView {
 		}
 		kids := children[id]
 		v := QuestionView{ID: q.q.ID, Body: q.q.Body, Nickname: q.q.Nickname, Status: q.q.Status,
-			Votes: voteCount(q, kids), CreatedAt: q.q.CreatedAt, Replies: replyViews(q, !audience)}
+			Votes: voteCount(q, kids), CreatedAt: q.q.CreatedAt, Replies: replyViews(q, !audience),
+			Pinned: id == s.state.QAPinned && q.q.Status == store.StatusVisible}
 		if showFollow {
 			v.Followup = q.followup()
 		}
@@ -241,6 +242,9 @@ func (s *Session) sortedQuestions(audience bool) []QuestionView {
 		out = append(out, v)
 	}
 	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].Pinned != out[j].Pinned {
+			return out[i].Pinned
+		}
 		ai, aj := out[i].Status == store.StatusAnswered, out[j].Status == store.StatusAnswered
 		if ai != aj {
 			return !ai
@@ -301,6 +305,10 @@ func (s *Session) moderate(a QAAction, by QAActor) (string, error) {
 		return s.moderateLabel(a)
 	case "merge":
 		return "", s.merge(a.Target, a.IDs)
+	case "unpin":
+		s.state.QAPinned = ""
+		s.touch(true)
+		return "", nil
 	}
 	q, ok := s.questions[a.Target]
 	if !ok {
@@ -324,6 +332,14 @@ func (s *Session) moderate(a QAAction, by QAActor) (string, error) {
 		return "", s.updateQuestion(q, func(x *store.Question) { x.Assignee = a.Assignee })
 	case "followup":
 		return "", s.setFollowup(q, a.Status)
+	case "pin":
+		// Only a visible question can be pinned: approve it first.
+		if q.q.MergedInto != "" || q.q.Status != store.StatusVisible {
+			return "", ErrBadAction
+		}
+		s.state.QAPinned = q.q.ID
+		s.touch(true)
+		return "", nil
 	case "unmerge":
 		if q.q.MergedInto == "" {
 			return "", ErrBadAction

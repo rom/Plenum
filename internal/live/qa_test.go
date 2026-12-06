@@ -463,3 +463,45 @@ func TestQAWindow_Settings(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// TestQA_Pin: a pinned question comes first for everyone until it is
+// answered, hidden or unpinned; only visible questions can be pinned.
+func TestQA_Pin(t *testing.T) {
+	s, _, _ := startedQA(t, deck())
+	pids := join(t, s, 2)
+	a := askVisible(t, s, pids[0], "Popular?")
+	b := askVisible(t, s, pids[1], "Quiet?")
+	if _, err := s.Upvote(pids[1], a, true); err != nil {
+		t.Fatal(err)
+	}
+	moderate(t, s, QAAction{Action: "pin", Target: b})
+	for name, qs := range map[string][]QuestionView{"presenter": s.Snapshot().Questions, "participant": s.ParticipantSnapshot().Questions} {
+		if len(qs) != 2 || qs[0].ID != b || !qs[0].Pinned || qs[1].Pinned {
+			t.Fatalf("%s: %+v", name, qs)
+		}
+	}
+	// Answering it drops the pin for good.
+	moderate(t, s, QAAction{Action: "status", Target: b, Status: store.StatusAnswered})
+	moderate(t, s, QAAction{Action: "status", Target: b, Status: store.StatusVisible})
+	if qs := s.Snapshot().Questions; qs[0].ID != a || qs[0].Pinned || qs[1].Pinned || s.State().QAPinned != "" {
+		t.Fatalf("after answering: %+v", qs)
+	}
+	moderate(t, s, QAAction{Action: "pin", Target: b})
+	moderate(t, s, QAAction{Action: "unpin"})
+	if qs := s.Snapshot().Questions; qs[0].ID != a {
+		t.Fatalf("after unpin: %+v", qs)
+	}
+	// Hidden, pending, merged and unknown questions cannot be pinned.
+	moderate(t, s, QAAction{Action: "status", Target: b, Status: store.StatusHidden})
+	if _, err := s.Moderate(QAAction{Action: "pin", Target: b}, mod); !errors.Is(err, ErrBadAction) {
+		t.Fatal("pinned a hidden question", err)
+	}
+	if _, err := s.Moderate(QAAction{Action: "pin", Target: "nope"}, mod); !errors.Is(err, ErrNotFound) {
+		t.Fatal("pinned an unknown question", err)
+	}
+	c := askVisible(t, s, pids[0], "Same as popular?")
+	moderate(t, s, QAAction{Action: "merge", Target: a, IDs: []string{c}})
+	if _, err := s.Moderate(QAAction{Action: "pin", Target: c}, mod); !errors.Is(err, ErrBadAction) {
+		t.Fatal("pinned a merged question", err)
+	}
+}

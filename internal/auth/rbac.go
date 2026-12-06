@@ -86,6 +86,19 @@ const (
 	// an editor or co-owner grant: viewers and moderators may look at
 	// results but not hand them to outsiders.
 	ActShareResults
+	// ActModerateReplies: approve or hide open replies, quadrant notes
+	// and word cloud words during a live session.
+	ActModerateReplies
+	// ActFollowUp: insert a follow-up question after the current slide
+	// during a live session ("Ask follow-up"). Owners and editors need
+	// write access as well (see the server); a co-host needs the
+	// follow-up capability.
+	ActFollowUp
+	// ActNavigate: move the live session to another slide (next,
+	// previous, go to) without the other presenter controls.
+	ActNavigate
+	// ActCohost: open the co-host console of the live session.
+	ActCohost
 )
 
 // CanOnPresentation decides access for a user with role and id to a

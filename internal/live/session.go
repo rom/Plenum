@@ -15,6 +15,9 @@ import (
 // State is the presenter-controlled state of a session. It is persisted so
 // a restart resumes exactly where the presenter was.
 type State struct {
+	// QAPinned is the Q&A question pinned to the top of every list ("now
+	// answering"); only a visible question shows as pinned.
+	QAPinned       string              `json:"qa_pinned,omitempty"`
 	Active         bool                `json:"active"`
 	SlideIndex     int                 `json:"slide_index"`
 	ResultsVisible bool                `json:"results_visible"`
