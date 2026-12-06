@@ -1,0 +1,160 @@
+# Swedish standard questions: the right of public access
+# (allemansrätten), as described by the Swedish Environmental Protection
+# Agency (naturvardsverket.se, "Allemansrätten – vad gäller?"), the Act on
+# the Supervision of Dogs and Cats (2007:1150, section 16) and the
+# Off-Road Driving Act (1975:1313). The wording is written for Plenum.
+category: sv-allemansratten
+topic: {en: Right of public access, sv: Allemansrätten, nb: Allemannsretten, da: Allemandsretten, fi: Jokamiehenoikeudet}
+set: {en: Right of public access quiz, sv: Allemansrättsquiz, nb: Quiz om allemannsretten, da: Quiz om allemandsretten, fi: Jokamiehenoikeusvisa}
+tags: [svensk-standard, quiz, nature]
+questions:
+  - id: sv-ar-motto
+    difficulty: 1
+    slide: {type: quiz, correct: [a], shuffle: true}
+    en:
+      title: "How is the Swedish right of public access (allemansrätten) often summed up?"
+      options: ["Do not disturb, do not destroy", "First come, first served", Everything not fenced in is free to use, Take only what you can carry]
+      explanation: "\"Inte störa, inte förstöra\": you may move freely in nature as long as you show consideration for nature, animals, landowners and other people."
+    sv:
+      title: "Hur brukar allemansrätten sammanfattas?"
+      options: ["Inte störa, inte förstöra", Först till kvarn, Allt som inte är inhägnat får användas fritt, Ta bara det du kan bära]
+      explanation: "Du får röra dig fritt i naturen så länge du tar hänsyn till natur, djur, markägare och andra människor."
+    nb:
+      title: "Hvordan oppsummeres den svenske allemannsretten (allemansrätten) ofte?"
+      options: ["Ikke forstyrre, ikke ødelegge", Førstemann til mølla, Alt som ikke er inngjerdet kan brukes fritt, Ta bare det du kan bære]
+      explanation: "\"Inte störa, inte förstöra\": du kan ferdes fritt i naturen så lenge du tar hensyn til natur, dyr, grunneiere og andre mennesker."
+    da:
+      title: "Hvordan bliver den svenske allemandsret (allemansrätten) ofte opsummeret?"
+      options: ["Ikke forstyrre, ikke ødelægge", Først til mølle, "Alt, der ikke er indhegnet, må bruges frit", "Tag kun det, du kan bære"]
+      explanation: "\"Inte störa, inte förstöra\": du må færdes frit i naturen, så længe du tager hensyn til natur, dyr, lodsejere og andre mennesker."
+    fi:
+      title: "Miten Ruotsin jokamiehenoikeus (allemansrätten) usein tiivistetään?"
+      options: ["Älä häiritse, älä hävitä", Ken ensin ehtii, Kaikki aitaamaton on vapaasti käytettävissä, "Ota vain, mitä jaksat kantaa"]
+      explanation: "\"Inte störa, inte förstöra\": luonnossa saa liikkua vapaasti, kunhan ottaa huomioon luonnon, eläimet, maanomistajat ja muut ihmiset."
+
+  - id: sv-ar-tent
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: true_false, correct: ["true"]}
+    en:
+      title: "Under the Swedish right of public access, you may pitch a tent for a night or two in the same place, as long as it is not too close to a house."
+      explanation: "True. For a longer stay, a larger group or a place near houses, ask the landowner first."
+    sv:
+      title: "Enligt allemansrätten får du tälta en eller ett par nätter på samma ställe, om det inte är för nära ett bostadshus."
+      explanation: "Sant. Vill du stanna längre, är ni en större grupp eller vill du tälta nära hus ska du fråga markägaren först."
+    nb:
+      title: "Etter den svenske allemannsretten kan du sette opp telt en natt eller to på samme sted, så lenge det ikke er for nær et hus."
+      explanation: "Sant. Skal du bli lenger, er dere en større gruppe eller vil du telte nær hus, må du spørre grunneieren først."
+    da:
+      title: "Efter den svenske allemandsret må du slå et telt op en nat eller to på samme sted, så længe det ikke er for tæt på et hus."
+      explanation: "Sandt. Vil du blive længere, er I en større gruppe, eller vil du telte tæt på huse, skal du spørge lodsejeren først."
+    fi:
+      title: "Ruotsin jokamiehenoikeuden mukaan saat leiriytyä teltalla yön tai pari samaan paikkaan, kunhan se ei ole liian lähellä asuintaloa."
+      explanation: "Tosi. Jos haluat jäädä pidemmäksi aikaa, olette isompi ryhmä tai haluat leiriytyä talojen lähelle, kysy ensin maanomistajalta."
+
+  - id: sv-ar-distance
+    difficulty: 3
+    slide: {type: quiz, correct: [d], shuffle: false}
+    en:
+      title: "How far from a house must you stay when you walk or camp in the Swedish countryside?"
+      options: [50 metres, 100 metres, 150 metres, There is no fixed distance]
+      explanation: "There is no set distance. You must not disturb the privacy of the home (hemfrid), and how far that reaches depends on the terrain and the view."
+    sv:
+      title: "Hur långt från ett bostadshus måste du hålla dig när du går eller tältar i naturen?"
+      options: [50 meter, 100 meter, 150 meter, Det finns inget fast avstånd]
+      explanation: "Det finns inget bestämt avstånd. Du får inte störa hemfriden, och hur långt den sträcker sig beror på terräng och insyn."
+    nb:
+      title: "Hvor langt fra et hus må du holde deg når du går eller telter i den svenske naturen?"
+      options: [50 meter, 100 meter, 150 meter, Det finnes ingen fast avstand]
+      explanation: "Det finnes ingen fast avstand i Sverige. Du skal ikke forstyrre privatlivet ved boligen (hemfrid), og hvor langt det rekker, avhenger av terreng og innsyn. I Norge gjelder 150 meter for telting."
+    da:
+      title: "Hvor langt fra et hus skal du holde dig, når du går eller telter i den svenske natur?"
+      options: [50 meter, 100 meter, 150 meter, Der er ingen fast afstand]
+      explanation: "Der er ingen fast afstand. Du må ikke forstyrre privatlivets fred ved boligen (hemfrid), og hvor langt den rækker, afhænger af terræn og indkig."
+    fi:
+      title: "Kuinka kaukana asuintalosta sinun on pysyttävä, kun liikut tai leiriydyt Ruotsin luonnossa?"
+      options: [50 metriä, 100 metriä, 150 metriä, Kiinteää etäisyyttä ei ole]
+      explanation: "Kiinteää etäisyyttä ei ole. Kotirauhaa ei saa häiritä, ja sen ulottuvuus riippuu maastosta ja näkyvyydestä."
+
+  - id: sv-ar-berries
+    difficulty: 1
+    slide: {type: quiz, quiz_kind: true_false, correct: ["true"]}
+    en:
+      title: "In Sweden you may pick wild berries and mushrooms in the forest, even on someone else's land."
+      explanation: "True, as long as the species is not protected and you are not in someone's garden."
+    sv:
+      title: "Du får plocka bär och svamp i skogen, även på någon annans mark."
+      explanation: "Sant, så länge arten inte är fridlyst och du inte är på någons tomt."
+    nb:
+      title: "I Sverige kan du plukke ville bær og sopp i skogen, også på andres eiendom."
+      explanation: "Sant, så lenge arten ikke er fredet og du ikke er i noens hage."
+    da:
+      title: "I Sverige må du plukke vilde bær og svampe i skoven, også på andres jord."
+      explanation: "Sandt, så længe arten ikke er fredet, og du ikke er i nogens have."
+    fi:
+      title: "Ruotsissa saat poimia metsästä marjoja ja sieniä myös toisen maalta."
+      explanation: "Tosi, kunhan laji ei ole rauhoitettu eikä ole kenenkään pihapiirissä."
+
+  - id: sv-ar-fire
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: true_false, correct: ["false"]}
+    en:
+      title: "The right of public access means you may always light a fire wherever you like in nature."
+      explanation: "False. Only where there is no risk of fire, never directly on bare rock, which can crack, and never when there is a fire ban."
+    sv:
+      title: "Allemansrätten innebär att du alltid får elda var du vill i naturen."
+      explanation: "Falskt. Bara där det inte finns risk för brand, aldrig direkt på berghällar som kan spricka och aldrig när det är eldningsförbud."
+    nb:
+      title: "Allemannsretten betyr at du alltid kan tenne bål hvor du vil i naturen."
+      explanation: "Usant. Bare der det ikke er fare for brann, aldri rett på berg som kan sprekke, og aldri når det er bålforbud."
+    da:
+      title: "Allemandsretten betyder, at du altid må tænde bål, hvor du vil i naturen."
+      explanation: "Falsk. Kun hvor der ikke er risiko for brand, aldrig direkte på klipper, der kan revne, og aldrig når der er afbrændingsforbud."
+    fi:
+      title: "Jokamiehenoikeus tarkoittaa, että luonnossa saa aina sytyttää tulen mihin haluaa."
+      explanation: "Epätosi. Tulen saa tehdä vain, jos palovaaraa ei ole, ei koskaan suoraan kalliolle, joka voi haljeta, eikä koskaan metsäpalovaroituksen tai tulentekokiellon aikana."
+
+  - id: sv-ar-allowed
+    difficulty: 2
+    slide:
+      type: quiz
+      quiz_kind: categorize
+      options: [{match: a}, {match: b}, {match: a}, {match: b}, {match: a}, {match: b}]
+    en:
+      title: "Allowed under the Swedish right of public access, or not?"
+      categories: [Allowed, Not allowed]
+      options: [Picking blueberries, Breaking branches off living trees, Paddling a canoe on a lake, Driving a car off-road, Swimming from a beach away from any house, Picking protected flowers]
+    sv:
+      title: "Tillåtet enligt allemansrätten eller inte?"
+      categories: [Tillåtet, Inte tillåtet]
+      options: [Plocka blåbär, Bryta kvistar från levande träd, Paddla kanot på en sjö, Köra bil i terrängen, Bada från en strand som inte ligger vid någons hus, Plocka fridlysta blommor]
+    nb:
+      title: "Tillatt etter den svenske allemannsretten, eller ikke?"
+      categories: [Tillatt, Ikke tillatt]
+      options: [Plukke blåbær, Brekke greiner av levende trær, Padle kano på et vann, Kjøre bil i terrenget, Bade fra en strand som ikke ligger ved noens hus, Plukke fredede blomster]
+    da:
+      title: "Tilladt efter den svenske allemandsret eller ej?"
+      categories: [Tilladt, Ikke tilladt]
+      options: [Plukke blåbær, Brække grene af levende træer, Padle kano på en sø, Køre bil i terrænet, Bade fra en strand der ikke ligger ved nogens hus, Plukke fredede blomster]
+    fi:
+      title: "Sallittua Ruotsin jokamiehenoikeuden mukaan vai ei?"
+      categories: [Sallittua, Ei sallittua]
+      options: [Mustikoiden poimiminen, Oksien katkominen elävistä puista, Melominen kanootilla järvellä, Autolla ajaminen maastossa, "Uiminen rannalta, joka ei ole kenenkään talon vieressä", Rauhoitettujen kukkien poimiminen]
+
+  - id: sv-ar-dogs
+    difficulty: 3
+    slide: {type: quiz, quiz_kind: true_false, correct: ["true"]}
+    en:
+      title: "In Sweden, from 1 March to 20 August, dogs in areas with wildlife must be kept under such control that they cannot run loose."
+      explanation: "True. This protects animals and birds during the breeding season. Many people simply keep their dog on a lead."
+    sv:
+      title: "Mellan den 1 mars och den 20 augusti ska hundar hållas under sådan tillsyn att de inte kan springa lösa i marker där det finns vilt."
+      explanation: "Sant. Det skyddar djur och fåglar under tiden då de får ungar. Många väljer helt enkelt att ha hunden i koppel."
+    nb:
+      title: "I Sverige skal hunder fra 1. mars til 20. august holdes under slik kontroll at de ikke kan springe løse der det finnes vilt."
+      explanation: "Sant. Det beskytter dyr og fugler i yngletiden. I Norge er båndtvangen fra 1. april til 20. august."
+    da:
+      title: "I Sverige skal hunde fra 1. marts til 20. august holdes under sådan kontrol, at de ikke kan løbe løse, hvor der er vildt."
+      explanation: "Sandt. Det beskytter dyr og fugle i yngletiden. Mange vælger simpelthen at have hunden i snor."
+    fi:
+      title: "Ruotsissa koirat on pidettävä 1.3.–20.8. riistamailla niin hyvässä valvonnassa, etteivät ne pääse juoksemaan vapaana."
+      explanation: "Tosi. Se suojaa eläimiä ja lintuja pesimäaikana. Suomessa koirat on pidettävä kytkettynä 1.3.–19.8."

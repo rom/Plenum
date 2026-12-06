@@ -1,0 +1,145 @@
+# Swedish standard questions: the school wellbeing survey (trivselenkät)
+# that Swedish schools use in their work against degrading treatment
+# (plan mot kränkande behandling, Education Act 2010:800, chapter 6). The
+# themes, safety, calm to study and influence, are also those of the
+# Swedish Schools Inspectorate's school survey; the wording is written
+# for Plenum.
+category: sv-skola
+topic: {en: School wellbeing survey, sv: Trivselenkät i skolan, nb: Trivselundersøkelse i skolen, da: Trivselsmåling i skolen, fi: Kouluviihtyvyyskysely}
+tags: [svensk-standard, classroom]
+questions:
+  - id: sv-sk-safe
+    slide: {type: scale, scale_min: 1, scale_max: 4}
+    en:
+      title: "How safe do you feel at school?"
+      options: [I feel safe at school, There is an adult at school I can talk to if something happens, I have friends at school, Nobody at school is treated badly because of who they are]
+      min_label: "Not true at all"
+      max_label: "Completely true"
+    sv:
+      title: "Hur trygg känner du dig i skolan?"
+      options: [Jag känner mig trygg i skolan, Det finns en vuxen i skolan som jag kan prata med om något händer, Jag har kompisar i skolan, Ingen i skolan behandlas illa för den hen är]
+      min_label: "Stämmer inte alls"
+      max_label: "Stämmer helt"
+    nb:
+      title: "Hvor trygg føler du deg på skolen?"
+      options: [Jeg føler meg trygg på skolen, Det finnes en voksen på skolen som jeg kan snakke med hvis noe skjer, Jeg har venner på skolen, Ingen på skolen blir behandlet dårlig for den de er]
+      min_label: "Stemmer ikke i det hele tatt"
+      max_label: "Stemmer helt"
+    da:
+      title: "Hvor tryg føler du dig i skolen?"
+      options: [Jeg føler mig tryg i skolen, Der er en voksen på skolen som jeg kan tale med hvis der sker noget, Jeg har venner i skolen, Ingen på skolen bliver behandlet dårligt for den de er]
+      min_label: "Passer slet ikke"
+      max_label: "Passer helt"
+    fi:
+      title: "Kuinka turvalliseksi tunnet olosi koulussa?"
+      options: [Tunnen oloni turvalliseksi koulussa, "Koulussa on aikuinen, jolle voin puhua, jos jotain tapahtuu", Minulla on kavereita koulussa, "Ketään koulussa ei kohdella huonosti sen vuoksi, kuka hän on"]
+      min_label: "Ei pidä lainkaan paikkaansa"
+      max_label: "Pitää täysin paikkansa"
+
+  - id: sv-sk-study-calm
+    slide: {type: scale, scale_min: 1, scale_max: 4}
+    en:
+      title: "How are the lessons for you?"
+      options: [It is usually calm enough to work in lessons, My teachers help me when I need it, I know what I need to learn to reach the goals, My teachers expect me to do well]
+      min_label: "Not true at all"
+      max_label: "Completely true"
+    sv:
+      title: "Hur är lektionerna för dig?"
+      options: [Det är oftast arbetsro på lektionerna, Lärarna hjälper mig när jag behöver det, Jag vet vad jag ska lära mig för att nå målen, Mina lärare förväntar sig att jag ska lyckas]
+      min_label: "Stämmer inte alls"
+      max_label: "Stämmer helt"
+    nb:
+      title: "Hvordan er timene for deg?"
+      options: [Det er som regel arbeidsro i timene, Lærerne hjelper meg når jeg trenger det, Jeg vet hva jeg skal lære for å nå målene, Lærerne mine forventer at jeg skal lykkes]
+      min_label: "Stemmer ikke i det hele tatt"
+      max_label: "Stemmer helt"
+    da:
+      title: "Hvordan er timerne for dig?"
+      options: [Der er som regel arbejdsro i timerne, Lærerne hjælper mig når jeg har brug for det, Jeg ved hvad jeg skal lære for at nå målene, Mine lærere forventer at jeg klarer mig godt]
+      min_label: "Passer slet ikke"
+      max_label: "Passer helt"
+    fi:
+      title: "Millaisia oppitunnit ovat sinulle?"
+      options: [Tunneilla on yleensä työrauha, "Opettajat auttavat minua, kun tarvitsen apua", "Tiedän, mitä minun pitää oppia tavoitteiden saavuttamiseksi", "Opettajani odottavat, että onnistun"]
+      min_label: "Ei pidä lainkaan paikkaansa"
+      max_label: "Pitää täysin paikkansa"
+
+  - id: sv-sk-influence
+    slide: {type: yes_no, dont_know: true}
+    en:
+      title: "Do you get to have a say in how you work in lessons?"
+    sv:
+      title: "Får du vara med och påverka hur ni arbetar på lektionerna?"
+    nb:
+      title: "Får du være med på å bestemme hvordan dere jobber i timene?"
+    da:
+      title: "Får du lov til at være med til at bestemme, hvordan I arbejder i timerne?"
+    fi:
+      title: "Saatko vaikuttaa siihen, miten tunneilla työskennellään?"
+
+  - id: sv-sk-unsafe-place
+    slide: {type: open_text, max_entries: 2}
+    en:
+      title: "Is there a place at school where you do not feel safe? Where?"
+    sv:
+      title: "Finns det någon plats i skolan där du inte känner dig trygg? Var?"
+    nb:
+      title: "Finnes det et sted på skolen der du ikke føler deg trygg? Hvor?"
+    da:
+      title: "Er der et sted på skolen, hvor du ikke føler dig tryg? Hvor?"
+    fi:
+      title: "Onko koulussa paikkaa, jossa et tunne oloasi turvalliseksi? Missä?"
+
+  - id: sv-sk-school-lunch
+    slide: {type: slider, min_value: 1, max_value: 10, step: 1}
+    en:
+      title: "What do you think of the school lunch?"
+      min_label: "Not good at all"
+      max_label: "Really good"
+    sv:
+      title: "Vad tycker du om skollunchen?"
+      min_label: "Inte alls god"
+      max_label: "Jättegod"
+    nb:
+      title: "Hva synes du om skolematen?"
+      min_label: "Ikke god i det hele tatt"
+      max_label: "Kjempegod"
+    da:
+      title: "Hvad synes du om skolemaden?"
+      min_label: "Slet ikke god"
+      max_label: "Rigtig god"
+    fi:
+      title: "Mitä mieltä olet kouluruoasta?"
+      min_label: "Ei lainkaan hyvää"
+      max_label: "Todella hyvää"
+
+  - id: sv-sk-school-word
+    slide: {type: word_cloud, max_entries: 2}
+    en:
+      title: "Describe our school in a word or two"
+    sv:
+      title: "Beskriv vår skola med ett eller två ord"
+    nb:
+      title: "Beskriv skolen vår med ett eller to ord"
+    da:
+      title: "Beskriv vores skole med et eller to ord"
+    fi:
+      title: "Kuvaile kouluamme sanalla tai kahdella"
+
+  - id: sv-sk-break
+    slide: {type: multiple_choice}
+    en:
+      title: "Where do you most like to spend your breaks?"
+      options: [Outside in the schoolyard, In the library, In the common room, In the classroom, In the canteen, Somewhere else]
+    sv:
+      title: "Var trivs du bäst på rasterna?"
+      options: [Ute på skolgården, I biblioteket, I uppehållsrummet, I klassrummet, I matsalen, Någon annanstans]
+    nb:
+      title: "Hvor trives du best i friminuttene?"
+      options: [Ute i skolegården, På biblioteket, I fellesrommet, I klasserommet, I kantina, Et annet sted]
+    da:
+      title: "Hvor er du gladest for at være i frikvartererne?"
+      options: [Ude i skolegården, På biblioteket, I fællesrummet, I klasselokalet, I kantinen, Et andet sted]
+    fi:
+      title: "Missä viihdyt välitunneilla parhaiten?"
+      options: [Ulkona koulun pihalla, Kirjastossa, Oleskelutilassa, Luokassa, Ruokalassa, Jossain muualla]

@@ -1,0 +1,138 @@
+# Swedish standard questions: equal treatment (likabehandling) and the
+# Swedish Discrimination Act (2008:567): the seven grounds of
+# discrimination, active measures and the Equality Ombudsman (DO).
+# Source: do.se and the act itself. The wording is written for Plenum.
+category: sv-likabehandling
+topic: {en: Equal treatment, sv: Likabehandling, nb: Likebehandling, da: Ligebehandling, fi: Yhdenvertaisuus}
+set: {en: Equal treatment quiz, sv: Quiz om likabehandling, nb: Quiz om likebehandling, da: Quiz om ligebehandling, fi: Yhdenvertaisuusvisa}
+tags: [svensk-standard, hr]
+questions:
+  - id: sv-lb-climate
+    slide: {type: scale, scale_min: 1, scale_max: 5}
+    en:
+      title: "How do we treat each other here?"
+      options: [Everyone is treated equally whatever their background, I know where to turn if I am discriminated against, We speak up about jokes or comments that cross the line]
+      min_label: "Not true at all"
+      max_label: "Completely true"
+    sv:
+      title: "Hur behandlar vi varandra här?"
+      options: [Alla behandlas lika oavsett bakgrund, Jag vet vart jag vänder mig om jag blir diskriminerad, Vi säger ifrån mot skämt eller kommentarer som går över gränsen]
+      min_label: "Stämmer inte alls"
+      max_label: "Stämmer helt"
+    nb:
+      title: "Hvordan behandler vi hverandre her?"
+      options: [Alle blir behandlet likt uansett bakgrunn, Jeg vet hvor jeg skal henvende meg hvis jeg blir diskriminert, Vi sier ifra om vitser eller kommentarer som går over streken]
+      min_label: "Stemmer ikke i det hele tatt"
+      max_label: "Stemmer helt"
+    da:
+      title: "Hvordan behandler vi hinanden her?"
+      options: [Alle behandles ens uanset baggrund, Jeg ved hvor jeg skal henvende mig hvis jeg bliver diskrimineret, Vi siger fra over for vittigheder eller kommentarer der går over stregen]
+      min_label: "Passer slet ikke"
+      max_label: "Passer helt"
+    fi:
+      title: "Miten kohtelemme toisiamme täällä?"
+      options: [Kaikkia kohdellaan samalla tavalla taustasta riippumatta, "Tiedän, kenen puoleen kääntyä, jos minua syrjitään", "Puutumme vitseihin ja kommentteihin, jotka menevät liian pitkälle"]
+      min_label: "Ei pidä lainkaan paikkaansa"
+      max_label: "Pitää täysin paikkansa"
+
+  - id: sv-lb-welcome
+    slide: {type: open_text, max_entries: 2}
+    en:
+      title: "What could we do so that more people feel welcome here?"
+    sv:
+      title: "Vad kan vi göra för att fler ska känna sig välkomna här?"
+    nb:
+      title: "Hva kan vi gjøre for at flere skal føle seg velkomne her?"
+    da:
+      title: "Hvad kan vi gøre, for at flere føler sig velkomne her?"
+    fi:
+      title: "Mitä voisimme tehdä, jotta useampi tuntisi olevansa täällä tervetullut?"
+
+  - id: sv-lb-grounds-count
+    difficulty: 3
+    slide: {type: quiz, quiz_kind: number, min_value: 1, max_value: 15, step: 1, correct_value: 7, tolerance: 0}
+    en:
+      title: "How many grounds of discrimination does the Swedish Discrimination Act list?"
+      explanation: "Seven: sex, transgender identity or expression, ethnicity, religion or other belief, disability, sexual orientation and age."
+    sv:
+      title: "Hur många diskrimineringsgrunder finns det i diskrimineringslagen?"
+      explanation: "Sju: kön, könsöverskridande identitet eller uttryck, etnisk tillhörighet, religion eller annan trosuppfattning, funktionsnedsättning, sexuell läggning och ålder."
+    nb:
+      title: "Hvor mange diskrimineringsgrunnlag har den svenske diskrimineringsloven?"
+      explanation: "Sju: kjønn, kjønnsoverskridende identitet eller uttrykk, etnisitet, religion eller annet livssyn, funksjonsnedsettelse, seksuell orientering og alder."
+    da:
+      title: "Hvor mange diskriminationsgrunde har den svenske diskriminationslov?"
+      explanation: "Syv: køn, kønsoverskridende identitet eller udtryk, etnisk oprindelse, religion eller anden tro, handicap, seksuel orientering og alder."
+    fi:
+      title: "Montako syrjintäperustetta Ruotsin syrjintälaissa on?"
+      explanation: "Seitsemän: sukupuoli, sukupuoli-identiteetti tai sukupuolen ilmaisu, etninen alkuperä, uskonto tai muu vakaumus, vammaisuus, seksuaalinen suuntautuminen ja ikä."
+
+  - id: sv-lb-grounds-sort
+    difficulty: 3
+    slide:
+      type: quiz
+      quiz_kind: categorize
+      options: [{match: a}, {match: b}, {match: a}, {match: b}, {match: a}, {match: b}]
+    en:
+      title: "Is it a ground of discrimination in the Swedish Discrimination Act?"
+      categories: [A ground of discrimination, Not one of the grounds]
+      options: [Age, Political opinion, Disability, Place of residence, Sexual orientation, Level of education]
+    sv:
+      title: "Är det en diskrimineringsgrund i diskrimineringslagen?"
+      categories: [Diskrimineringsgrund, Inte en av grunderna]
+      options: [Ålder, Politisk åsikt, Funktionsnedsättning, Bostadsort, Sexuell läggning, Utbildningsnivå]
+    nb:
+      title: "Er det et diskrimineringsgrunnlag i den svenske diskrimineringsloven?"
+      categories: [Diskrimineringsgrunnlag, Ikke et av grunnlagene]
+      options: [Alder, Politisk syn, Funksjonsnedsettelse, Bosted, Seksuell orientering, Utdanningsnivå]
+    da:
+      title: "Er det en diskriminationsgrund i den svenske diskriminationslov?"
+      categories: [Diskriminationsgrund, Ikke en af grundene]
+      options: [Alder, Politisk holdning, Handicap, Bopæl, Seksuel orientering, Uddannelsesniveau]
+    fi:
+      title: "Onko se syrjintäperuste Ruotsin syrjintälaissa?"
+      categories: [Syrjintäperuste, Ei syrjintäperuste]
+      options: [Ikä, Poliittinen mielipide, Vammaisuus, Asuinpaikka, Seksuaalinen suuntautuminen, Koulutustaso]
+
+  - id: sv-lb-ombudsman
+    difficulty: 2
+    slide: {type: quiz, correct: [a], shuffle: true}
+    en:
+      title: "Which Swedish authority makes sure the Discrimination Act is followed?"
+      options: [The Equality Ombudsman (DO), The Work Environment Authority, The Authority for Privacy Protection (IMY), The National Agency for Education]
+      explanation: "The Equality Ombudsman, Diskrimineringsombudsmannen (DO)."
+    sv:
+      title: "Vilken myndighet har tillsyn över att diskrimineringslagen följs?"
+      options: [Diskrimineringsombudsmannen (DO), Arbetsmiljöverket, Integritetsskyddsmyndigheten (IMY), Skolverket]
+      explanation: "Diskrimineringsombudsmannen, DO."
+    nb:
+      title: "Hvilken svensk myndighet fører tilsyn med at diskrimineringsloven blir fulgt?"
+      options: [Diskrimineringsombudsmannen (DO), Arbetsmiljöverket, Integritetsskyddsmyndigheten (IMY), Skolverket]
+      explanation: "Diskrimineringsombudsmannen (DO). I Norge heter tilsvarende instans Likestillings- og diskrimineringsombudet."
+    da:
+      title: "Hvilken svensk myndighed fører tilsyn med, at diskriminationsloven bliver overholdt?"
+      options: [Diskrimineringsombudsmannen (DO), Arbetsmiljöverket, Integritetsskyddsmyndigheten (IMY), Skolverket]
+      explanation: "Diskrimineringsombudsmannen (DO), den svenske ligebehandlingsombudsmand."
+    fi:
+      title: "Mikä ruotsalainen viranomainen valvoo syrjintälain noudattamista?"
+      options: [Diskrimineringsombudsmannen (DO), Arbetsmiljöverket, Integritetsskyddsmyndigheten (IMY), Skolverket]
+      explanation: "Diskrimineringsombudsmannen (DO) eli syrjintäasiamies. Suomessa vastaava viranomainen on yhdenvertaisuusvaltuutettu."
+
+  - id: sv-lb-active-measures
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: true_false, correct: ["true"]}
+    en:
+      title: "Swedish employers must work with active measures to prevent discrimination, not just react when something has happened."
+      explanation: "True. The Discrimination Act requires employers to investigate risks, analyse causes, take action and follow up, continuously."
+    sv:
+      title: "Arbetsgivare i Sverige ska arbeta med aktiva åtgärder för att förebygga diskriminering, inte bara agera när något har hänt."
+      explanation: "Sant. Enligt diskrimineringslagen ska arbetsgivaren löpande undersöka risker, analysera orsaker, vidta åtgärder och följa upp."
+    nb:
+      title: "Svenske arbeidsgivere skal jobbe aktivt for å forebygge diskriminering, ikke bare reagere når noe har skjedd."
+      explanation: "Sant. Etter den svenske diskrimineringsloven skal arbeidsgiveren løpende undersøke risikoer, analysere årsaker, sette inn tiltak og følge opp."
+    da:
+      title: "Svenske arbejdsgivere skal arbejde med aktive tiltag for at forebygge diskrimination, ikke kun reagere, når noget er sket."
+      explanation: "Sandt. Ifølge den svenske diskriminationslov skal arbejdsgiveren løbende undersøge risici, analysere årsager, gennemføre tiltag og følge op."
+    fi:
+      title: "Ruotsalaisten työnantajien on ehkäistävä syrjintää aktiivisin toimin eikä vain reagoitava, kun jotain on tapahtunut."
+      explanation: "Tosi. Ruotsin syrjintälain mukaan työnantajan on jatkuvasti selvitettävä riskit, analysoitava syyt, ryhdyttävä toimiin ja seurattava tuloksia."
