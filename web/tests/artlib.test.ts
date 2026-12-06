@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { supported, type Lang } from '../src/lib/i18n';
 import {
-  ART_CATEGORIES, ART_SCALE, CLIPART, ICONS, artDataURL, artName, artSVG, artVars, categoriesOf, fold, iconColor, lookupArt, mixHex, refFor, searchArt,
+  ANIMS, ART_CATEGORIES, ART_SCALE, AVATARS, CLIPART, ICONS, artDataURL, artName, artSVG, artVars, categoriesOf, fold, iconColor, lookupArt, mixHex, refFor, searchArt,
   type ArtItem, type ArtPalette,
 } from '../src/lib/artlib';
 import { formatArtRef, isArtRef, parseArtRef } from '../src/lib/artref';
@@ -114,9 +114,11 @@ describe('picture library contents', () => {
     }
   });
 
-  it('clipart parses and uses only allowed elements, attributes and colours', () => {
+  it('clipart, avatars and animations parse and use only allowed elements, attributes and colours', () => {
     const fallbacks = new Map<string, string>();
-    for (const it of CLIPART) {
+    const drawn = [...CLIPART, ...AVATARS, ...ANIMS.filter((it) => !it.base)];
+    expect(drawn.length).toBeGreaterThanOrEqual(CLIPART.length + AVATARS.length + 5);
+    for (const it of drawn) {
       const svg = it.svg!;
       expect(svg, it.id).toBeTruthy();
       for (const bad of [/<script/i, /href/i, /url\(/i, /javascript:/i, /<!/, /<\?/, /\son\w+=/i, /style=/i, /<style/i, /@import/i, /&/])
@@ -150,7 +152,7 @@ describe('picture library contents', () => {
 
   it('matches the server: the same files are embedded by internal/art', () => {
     const goSrc = readFileSync(join(__dirname, '../../internal/art/art.go'), 'utf8');
-    expect(goSrc).toContain('//go:embed icons.json clipart.json clipart/*.svg');
+    expect(goSrc).toContain('//go:embed icons.json clipart.json clipart/*.svg avatars.json avatars/*.svg animations.json anim/*.svg emoji.json');
     const notice = readFileSync(join(__dirname, '../../internal/art/NOTICE.md'), 'utf8');
     expect(notice).toMatch(/drawn for Plenum by hand/);
   });
@@ -203,12 +205,16 @@ describe('library references', () => {
     ['icon:x?size=s', { kind: 'icon', id: 'x', color: 'primary', size: 's' }],
     ['clipart:team-highfive', { kind: 'clipart', id: 'team-highfive', size: 'm' }],
     ['clipart:sun?size=l', { kind: 'clipart', id: 'sun', size: 'l' }],
+    ['avatar:person-short-hair?size=s', { kind: 'avatar', id: 'person-short-hair', size: 's' }],
+    ['anim:hourglass-flip', { kind: 'anim', id: 'hourglass-flip', size: 'm' }],
+    ['emoji:1f600', { kind: 'emoji', id: '1f600', size: 'm' }],
+    ['emoji:2764-fe0f?size=l', { kind: 'emoji', id: '2764-fe0f', size: 'l' }],
   ] as const;
   const bad = [
     '', 'icon', 'icon:', 'Icon:rocket', 'emoji:x', 'icon:Rocket', 'icon:-a', 'icon:a--b', 'icon:a b', 'icon:' + 'a'.repeat(41),
     'icon:rocket?', 'icon:rocket?color', 'icon:rocket?color=primary', 'icon:rocket?size=m', 'icon:rocket?size=l&color=accent',
     'icon:rocket?color=accent&color=text', 'icon:rocket?color=ABCDEF', 'icon:rocket?color=#abcdef', 'icon:rocket?color=red',
-    'icon:rocket?x=1', 'clipart:sun?color=accent', 'icon:rocket#x', 'icon:rocket?size=l&size=s', 'icon:' + 'a'.repeat(30) + '?color=abcdef&size=l&x=' + 'y'.repeat(30),
+    'icon:rocket?x=1', 'clipart:sun?color=accent', 'icon:rocket#x', 'icon:rocket?size=l&size=s', 'emoji:1f600?color=accent', 'emoji:d800', 'emoji:110000', 'emoji:1', 'emoji:1F600', 'avatar:x?color=text', 'anim:spin?color=accent', 'sound:bell', 'icon:' + 'a'.repeat(30) + '?color=abcdef&size=l&x=' + 'y'.repeat(30),
   ];
 
   it('parses the canonical grammar (as internal/art)', () => {

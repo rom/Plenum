@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="60" cy="60" r="54" fill="var(--art-soft,#e7ecff)"/>
+  <path d="M22 42a12 12 0 0 1 12-12h52a12 12 0 0 1 12 12v24a12 12 0 0 1-12 12H52l-14 12V78h-4a12 12 0 0 1-12-12Z" fill="var(--art-white,#ffffff)"/>
+  <g><circle cx="42" cy="54" r="6" fill="var(--art-1,#3b5bdb)"/></g>
+  <g><circle cx="60" cy="54" r="6" fill="var(--art-1,#3b5bdb)"/></g>
+  <g><circle cx="78" cy="54" r="6" fill="var(--art-1,#3b5bdb)"/></g>
+</svg>

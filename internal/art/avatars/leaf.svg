@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="60" cy="60" r="60" fill="var(--art-peach,#ffe8cc)"/>
+  <path d="M28 92C28 52 52 28 92 28c0 40-24 64-64 64Z" fill="var(--art-leaf,#40a060)"/>
+  <path d="M28 92 78 42M48 72V54M60 60l14 0M70 50V40" fill="none" stroke="var(--art-leaf-2,#2b7a4b)" stroke-width="3"/>
+</svg>

@@ -1,8 +1,8 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
-  import { ART_SIZES, COLOR_TOKENS, parseArtRef, type ArtKind, type ArtSize } from '../lib/artref';
-  import { CLIPART, ICONS, artDataURL, artName, categoriesOf, iconColor, lookupArt, refFor, searchArt, type ArtItem, type ArtPalette } from '../lib/artlib';
-  import { paletteAt, toHex } from '../lib/artimg';
+  import { ART_SIZES, COLOR_TOKENS, kindsFor, parseArtRef, type ArtKind, type ArtPlace, type ArtSize } from '../lib/artref';
+  import { artDataURL, artName, categoriesOf, iconColor, itemsOf, lookupArt, refFor, searchArt, type ArtItem, type ArtPalette } from '../lib/artlib';
+  import { paletteAt, reducedMotion, toHex } from '../lib/artimg';
   import { gridColumns, gridMove } from '../lib/gridnav';
   import { nextTab } from '../lib/integrations';
   import { brandingVars, contrast, styleString } from '../lib/color';
@@ -10,22 +10,40 @@
   import { lang, t } from '../state/i18n.svelte';
   import Modal from './Modal.svelte';
 
-  // The picture library: icons and clipart drawn in the presentation's
-  // theme. Picking one returns its reference ("icon:rocket?size=l") and a
-  // text alternative, prefilled with the item's name in the presentation's
-  // language; where a picture may be decorative the alt text can be left
-  // out on purpose.
+  // The picture library: icons, clipart, animations, avatars and emoji
+  // drawn in the presentation's theme. Picking one returns its reference
+  // ("icon:rocket?size=l") and a text alternative, prefilled with the
+  // item's name in the presentation's language; where a picture may be
+  // decorative the alt text can be left out on purpose. `place` says where
+  // the picture goes and so which kinds it may be (as the server checks).
   let {
     open = $bindable(false),
     value = '',
     alt = '',
     allowDecorative = false,
     withAlt = true,
+    place = 'slide',
     onpick,
-  }: { open?: boolean; value?: string; alt?: string; allowDecorative?: boolean; withAlt?: boolean; onpick: (ref: string, alt: string) => void } = $props();
+  }: { open?: boolean; value?: string; alt?: string; allowDecorative?: boolean; withAlt?: boolean; place?: ArtPlace; onpick: (ref: string, alt: string) => void } = $props();
 
   const uid = 'art' + Math.random().toString(36).slice(2, 8);
-  const TABS: ArtKind[] = ['icon', 'clipart'];
+  const TABS = $derived(kindsFor(place));
+  const TAB_LABEL: Record<ArtKind, string> = { icon: 'art.icons', clipart: 'art.clipart', anim: 'art.anims', avatar: 'art.avatars', emoji: 'art.emoji' };
+  const CAT_PREFIX: Record<ArtKind, string> = { icon: 'art.cat.', clipart: 'art.cat.', anim: 'art.animCat.', avatar: 'art.avatarCat.', emoji: 'art.emojiCat.' };
+  const HINT: Partial<Record<ArtKind, string>> = { anim: 'art.animHint', avatar: 'art.avatarHint', emoji: 'art.emojiHint' };
+
+  // Emoji names are loaded the first time the Emoji tab is opened.
+  let emoji = $state<ArtItem[] | null>(null);
+  let emojiFailed = $state(false);
+  function loadEmoji() {
+    if (emoji || emojiFailed) return;
+    import('../lib/emojilib').then(
+      (m) => (emoji = m.EMOJI),
+      () => (emojiFailed = true),
+    );
+  }
+  const reduce = reducedMotion();
+  let replay = $state(0);
 
   let tab = $state<ArtKind>('icon');
   let query = $state('');
@@ -42,8 +60,10 @@
   let palette = $state<ArtPalette>({ primary: '#3b5bdb', accent: '#e8590c', text: '#1f2330', muted: '#5c6370', surface: '#ffffff' });
   let bg = $state('#ffffff');
 
-  const items = $derived(searchArt(tab === 'icon' ? ICONS : CLIPART, query, lang(), cat));
-  const selected = $derived<ArtItem | undefined>(selId ? lookupArt(tab, selId) : undefined);
+  const pool = $derived(tab === 'emoji' ? (emoji ?? []) : itemsOf(tab));
+  const loading = $derived(tab === 'emoji' && !emoji);
+  const items = $derived(searchArt(pool, query, lang(), cat));
+  const selected = $derived<ArtItem | undefined>(selId ? (tab === 'emoji' ? emoji?.find((it) => it.id === selId) : lookupArt(tab, selId)) : undefined);
   const activeIdx = $derived(Math.max(0, items.findIndex((it) => it.id === selId)));
   const colorValue = $derived(color === 'custom' ? custom.toLowerCase().replace('#', '') : color);
   const shown = $derived(iconColor(colorValue, palette));
@@ -55,8 +75,10 @@
   // Start from the current picture when the dialog opens.
   function init() {
     const r = parseArtRef(value);
-    tab = r?.kind ?? 'icon';
-    selId = r?.id ?? '';
+    const ok = r && TABS.includes(r.kind);
+    tab = ok ? r.kind : 'icon';
+    selId = ok ? r.id : '';
+    if (tab === 'emoji') loadEmoji();
     size = r?.size ?? 'm';
     const c = r?.color ?? 'primary';
     if (/^[0-9a-f]{6}$/.test(c)) {
@@ -86,6 +108,7 @@
   });
 
   function select(it: ArtItem) {
+    if (selId !== it.id) replay = 0;
     selId = it.id;
     if (!altEdited) altText = artName(it, artContext.lang);
   }
@@ -95,6 +118,7 @@
     tab = k;
     cat = '';
     selId = '';
+    if (k === 'emoji') loadEmoji();
     if (!altEdited) altText = '';
   }
 
@@ -142,14 +166,15 @@
     open = false;
   }
 
-  const thumb = (it: ArtItem) => artDataURL({ kind: it.kind, id: it.id, color: colorValue, size: 'l' }, palette) ?? '';
+  // Thumbnails stand still; the preview plays an animation.
+  const thumb = (it: ArtItem) => artDataURL({ kind: it.kind, id: it.id, color: colorValue, size: 'l' }, palette, { still: true }) ?? '';
 </script>
 
 <Modal bind:open title={t('art.title')} wide id="{uid}-title">
   <div class="picker" data-theme={artContext.theme} style={themeStyle} bind:this={themeEl}>
     <div class="tabs" role="tablist" aria-label={t('art.kinds')}>
       {#each TABS as k (k)}
-        <button role="tab" type="button" id="{uid}-tab-{k}" aria-controls="{uid}-panel" aria-selected={tab === k} tabindex={tab === k ? 0 : -1} onkeydown={onTabKey} onclick={() => setTab(k)}>{t(k === 'icon' ? 'art.icons' : 'art.clipart')}</button>
+        <button role="tab" type="button" id="{uid}-tab-{k}" aria-controls="{uid}-panel" aria-selected={tab === k} tabindex={tab === k ? 0 : -1} onkeydown={onTabKey} onclick={() => setTab(k)}>{t(TAB_LABEL[k])}</button>
       {/each}
     </div>
     <div class="panel" id="{uid}-panel" role="tabpanel" aria-labelledby="{uid}-tab-{tab}">
@@ -160,16 +185,17 @@
         <label class="field"><span>{t('art.category')}</span>
           <select bind:value={cat}>
             <option value="">{t('art.allCategories')}</option>
-            {#each cats as c (c)}<option value={c}>{t('art.cat.' + c)}</option>{/each}
+            {#each cats as c (c)}<option value={c}>{t(CAT_PREFIX[tab] + c)}</option>{/each}
           </select>
         </label>
       </div>
-      <p class="count" id="{uid}-count" role="status" aria-live="polite">{items.length ? t('art.count', { count: items.length }) : t('art.none')}</p>
+      {#if HINT[tab]}<p class="hint tabhint">{t(HINT[tab] ?? '')}</p>{/if}
+      <p class="count" id="{uid}-count" role="status" aria-live="polite">{loading ? (emojiFailed ? t('art.loadFailed') : t('art.loading')) : items.length ? t('art.count', { count: items.length }) : t('art.none')}</p>
       <div class="body">
-        <div class="grid" role="listbox" tabindex="-1" aria-label={t(tab === 'icon' ? 'art.icons' : 'art.clipart')} bind:this={gridEl} onkeydown={onGridKey}>
+        <div class="grid" role="listbox" tabindex="-1" aria-label={t(TAB_LABEL[tab])} bind:this={gridEl} onkeydown={onGridKey}>
           {#each items as it, i (it.kind + it.id)}
             <div role="option" id="{uid}-opt-{it.id}" class="opt" aria-selected={it.id === selId} tabindex={i === activeIdx ? 0 : -1} onclick={() => select(it)} onkeydown={() => {}}>
-              <img src={thumb(it)} alt="" width="48" height="48" />
+              {#if it.char}<span class="emo" aria-hidden="true">{it.char}</span>{:else}<img src={thumb(it)} alt="" width="48" height="48" />{/if}
               <span>{artName(it, lang())}</span>
             </div>
           {/each}
@@ -177,9 +203,18 @@
         <div class="side">
           {#if selected}
             <div class="preview" data-art-preview>
-              <img src={artDataURL({ kind: selected.kind, id: selected.id, color: colorValue, size }, palette) ?? ''} alt="" />
+              {#key replay}
+                <img src={artDataURL({ kind: selected.kind, id: selected.id, color: colorValue, size }, palette, { still: reduce }) ?? ''} alt="" />
+              {/key}
             </div>
             <p class="name">{artName(selected, lang())}</p>
+            {#if selected.kind === 'anim'}
+              {#if reduce}
+                <p class="hint">{t('art.reducedMotion')}</p>
+              {:else}
+                <button class="btn" type="button" onclick={() => replay++}>{t('art.replay')}</button>
+              {/if}
+            {/if}
             <fieldset>
               <legend>{t('art.size')}</legend>
               <div class="seg">
@@ -230,8 +265,8 @@
 <style>
   /* The picker is shown in the presentation's theme, like the slides. */
   .picker { background: var(--surface); color: var(--text); border-radius: var(--radius-sm); padding: 0.2rem; }
-  .tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--border); margin-bottom: 0.7rem; }
-  .tabs button { border: 0; background: none; color: var(--text); font: inherit; font-weight: 650; padding: 0.5rem 0.8rem; border-bottom: 3px solid transparent; cursor: pointer; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 0.25rem; border-bottom: 1px solid var(--border); margin-bottom: 0.7rem; }
+  .tabs button { border: 0; background: none; color: var(--text); font: inherit; font-weight: 650; padding: 0.5rem 0.7rem; min-height: 44px; border-bottom: 3px solid transparent; cursor: pointer; }
   .tabs button[aria-selected='true'] { border-bottom-color: var(--primary); }
   .filters { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: end; }
   .grow { flex: 1; min-width: 12rem; }
@@ -243,6 +278,8 @@
   .opt:hover { border-color: var(--border); }
   .opt[aria-selected='true'] { border-color: var(--primary); background: var(--primary-soft); }
   .opt img { width: 48px; height: 48px; }
+  .opt .emo { font-size: 40px; line-height: 48px; height: 48px; font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Twemoji Mozilla', sans-serif; }
+  .tabhint { margin-top: 0.4rem; }
   .opt span { font-size: 0.75rem; line-height: 1.2; overflow-wrap: anywhere; }
   .side { display: grid; gap: 0.6rem; align-content: start; }
   .preview { aspect-ratio: 4 / 3; display: grid; place-items: center; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); }

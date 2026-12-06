@@ -1491,14 +1491,25 @@ Videos and audio files are served from a shared in-memory cache bounded by `medi
 
 ```
 icon:<id>[?color=<color>][&size=<size>]     clipart:<id>[?size=<size>]
+anim:<id>[?size=<size>]                     avatar:<id>[?size=<size>]
+emoji:<code points>[?size=<size>]
 ```
 
-* `id`: an existing library item (1–40 of `a–z`, `0–9` and single hyphens), such as `rocket`, `moose` or `team-highfive`; the ids are listed in `internal/art/icons.json` and `internal/art/clipart.json` and never change
+* `id`: an existing library item (1–40 of `a–z`, `0–9` and single hyphens), such as `rocket`, `moose` or `team-highfive`; the ids are listed in `internal/art/icons.json`, `clipart.json`, `animations.json` and `avatars.json` and never change
+* `code points` (emoji): the emoji's Unicode code points in lowercase hexadecimal joined by hyphens, such as `1f389` or `2764-fe0f`; only the emoji listed in `internal/art/emoji.json` are accepted
 * `color` (icons only): `accent`, `text`, `muted` or six lowercase hex digits such as `0a7c86`; leave it out for the default, the theme's `primary` colour
 * `size`: `s` or `l`; leave it out for the default, `m`
 * parameters in this order, each once, at most 80 characters in all
 
-Anything else with an `icon:` or `clipart:` prefix (an unknown id, `color=primary`, upper-case hex, a `#`, parameters in another order or on clipart) is `400 invalid` with the field's path. Phones and the big screen receive the reference unchanged and draw the picture in the presentation's theme; result exports draw a library logo as a PNG.
+Where a kind may be used:
+
+| Kind | `slide.image` | `slide.image` of a pin slide, pin quiz or jigsaw | `option.image`, `option.match_image` | `settings.logo` |
+|---|---|---|---|---|
+| `icon`, `clipart`, `avatar` | yes | yes | yes | yes |
+| `anim` | yes | no | no | no |
+| `emoji` | yes | yes | yes | no |
+
+Anything else with a library prefix (an unknown id or emoji, `color=primary`, upper-case hex, a `#`, parameters in another order or a colour on anything but an icon, a kind where it may not be used) is `400 invalid` with the field's path. Phones and the big screen receive the reference unchanged and draw the picture in the presentation's theme: an animation plays a few seconds and then rests (as its still picture with reduced motion), an emoji is drawn by the device's emoji font. Result exports draw a library logo as a PNG.
 
 ---
 

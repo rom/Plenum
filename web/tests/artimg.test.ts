@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { art, loadArtLib, paletteAt, paletteFrom, toHex } from '../src/lib/artimg';
+import { art, loadArtLib, paletteAt, paletteFrom, reducedMotion, toHex } from '../src/lib/artimg';
 
 // A minimal <img> and the browser APIs the action uses.
 class FakeImg {
@@ -125,6 +125,34 @@ describe('use:art', () => {
     expect(img.getAttribute('src')).toBe('/media/xyz');
     expect(observers[0].disconnected).toBe(true);
     a.destroy();
+  });
+
+  it('plays animations, or shows their still picture when reduced motion is asked for', async () => {
+    expect(reducedMotion()).toBe(false); // no matchMedia: motion allowed
+    const img = new FakeImg();
+    art(img as unknown as HTMLImageElement, 'anim:hourglass-flip');
+    expect(img.getAttribute('data-art')).toBe('anim');
+    await settle();
+    expect(svgOf(img)).toContain('@keyframes');
+    expect(svgOf(img)).toContain('prefers-reduced-motion');
+
+    g.matchMedia = (q: string) => ({ matches: q === '(prefers-reduced-motion: reduce)' });
+    try {
+      expect(reducedMotion()).toBe(true);
+      const still = new FakeImg();
+      art(still as unknown as HTMLImageElement, 'anim:hourglass-flip');
+      await settle();
+      expect(svgOf(still)).toMatch(/^<svg/);
+      expect(svgOf(still)).not.toContain('@keyframes');
+    } finally {
+      delete g.matchMedia;
+    }
+
+    const emo = new FakeImg();
+    art(emo as unknown as HTMLImageElement, 'emoji:1f389?size=l');
+    expect(emo.getAttribute('data-art')).toBe('emoji');
+    await settle();
+    expect(svgOf(emo)).toContain('>\u{1f389}</text>');
   });
 
   it('shows nothing for broken or unknown references', async () => {

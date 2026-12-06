@@ -648,7 +648,7 @@ async function main() {
       }
 
       // The picture library: icons with a selected item (size, colour,
-      // contrast and alt text), then the clipart tab.
+      // contrast and alt text), then the other tabs.
       await page.getByRole('button', { name: /^From library\s*:\s*Image$/ }).first().click();
       await page.waitForSelector('dialog[open] [role=listbox] [role=option]');
       await check(page, 'editor: picture library (icons)');
@@ -658,6 +658,19 @@ async function main() {
       await page.getByRole('tab', { name: 'Clipart' }).click();
       await page.waitForSelector('dialog[open] [role=option]');
       await check(page, 'editor: picture library (clipart)');
+      // Animations (with a playing preview and Play again), avatars and
+      // the lazily loaded emoji.
+      await page.getByRole('tab', { name: 'Animations' }).click();
+      await page.waitForSelector('dialog[open] [role=option]');
+      await page.locator('dialog[open] [role=option]').first().click();
+      await check(page, 'editor: picture library (animations, selected)', { settle: 600 });
+      await page.getByRole('tab', { name: 'Avatars' }).click();
+      await page.waitForSelector('dialog[open] [role=option]');
+      await page.locator('dialog[open] [role=option]').first().click();
+      await check(page, 'editor: picture library (avatars, selected)');
+      await page.getByRole('tab', { name: 'Emoji' }).click();
+      await page.waitForSelector('dialog[open] [role=option] .emo');
+      await check(page, 'editor: picture library (emoji)');
       await page.keyboard.press('Escape');
       await page.waitForSelector('dialog[open]', { state: 'detached' }).catch(() => {});
 

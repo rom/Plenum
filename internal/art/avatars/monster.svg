@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="60" cy="60" r="60" fill="var(--art-mint,#c3fae8)"/>
+  <polygon points="34,34 30,14 46,26" fill="var(--art-white,#ffffff)"/>
+  <polygon points="86,34 90,14 74,26" fill="var(--art-white,#ffffff)"/>
+  <path d="M20.3 105C22 70 30 24 60 24s38 46 39.7 81A60 60 0 0 1 20.3 105Z" fill="var(--art-purple,#7950f2)"/>
+  <circle cx="60" cy="50" r="16" fill="var(--art-white,#ffffff)"/>
+  <circle cx="62" cy="52" r="8" fill="var(--art-dark,#343a40)"/>
+  <circle cx="65" cy="49" r="2.5" fill="var(--art-white,#ffffff)"/>
+  <path d="M40 76c8 10 32 10 40 0Z" fill="var(--art-dark,#343a40)"/>
+  <polygon points="48,78 52,78 50,83" fill="var(--art-white,#ffffff)"/>
+  <polygon points="68,78 72,78 70,83" fill="var(--art-white,#ffffff)"/>
+</svg>

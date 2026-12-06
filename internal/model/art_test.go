@@ -67,3 +67,73 @@ func TestNormalize_LibraryPictures(t *testing.T) {
 		}
 	}
 }
+
+func TestValidImageRefIn_Places(t *testing.T) {
+	cases := []struct {
+		ref                        string
+		slide, board, option, logo bool
+	}{
+		{"/media/abc", true, true, true, true},
+		{"icon:rocket", true, true, true, true},
+		{"avatar:person-short-hair?size=l", true, true, true, true},
+		{"anim:hourglass-flip", true, false, false, false},
+		{"emoji:1f600", true, true, true, false},
+		{"emoji:1f600?size=s", true, true, true, false},
+		{"emoji:1f600-1f600", false, false, false, false},
+		{"emoji:1F600", false, false, false, false},
+		{"avatar:no-such-avatar", false, false, false, false},
+		{"anim:hourglass-flip?color=accent", false, false, false, false},
+	}
+	for _, c := range cases {
+		got := []bool{ValidImageRefIn(c.ref, "slide"), ValidImageRefIn(c.ref, "board"), ValidImageRefIn(c.ref, "option"), ValidImageRefIn(c.ref, "logo")}
+		want := []bool{c.slide, c.board, c.option, c.logo}
+		for i := range got {
+			if got[i] != want[i] {
+				t.Errorf("%s in place %d: got %v", c.ref, i, got[i])
+			}
+		}
+	}
+	if ValidImageRefIn("icon:rocket", "background") {
+		t.Error("unknown place accepted")
+	}
+}
+
+func TestNormalize_PicturePlaces(t *testing.T) {
+	ok := Presentation{Title: "Art", Settings: Settings{Logo: "avatar:person-short-hair"}, Slides: []Slide{
+		{Type: Content, Title: "Break", Image: "anim:hourglass-flip", ImageAlt: "Hourglass"},
+		{Type: Content, Title: "Hi", Image: "emoji:1f600"},
+		{Type: ImageChoice, Title: "Pick", Options: []Option{{Image: "emoji:1f600", Alt: "Smile"}, {Image: "avatar:person-long-hair", Alt: "Person"}}},
+	}}
+	if err := Normalize(&ok); err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		name, field string
+		edit        func(*Presentation)
+	}{
+		{"anim option", "options[0].image", func(p *Presentation) { p.Slides[2].Options[0].Image = "anim:hourglass-flip" }},
+		{"anim match", "match_image", func(p *Presentation) { p.Slides[2].Options[0].MatchImage = "anim:hourglass-flip" }},
+		{"anim logo", "settings.logo", func(p *Presentation) { p.Settings.Logo = "anim:hourglass-flip" }},
+		{"emoji logo", "settings.logo", func(p *Presentation) { p.Settings.Logo = "emoji:1f600" }},
+		{"anim pin board", "slides[0].image", func(p *Presentation) {
+			p.Slides[0] = Slide{Type: Pin, Title: "Where?", Image: "anim:hourglass-flip", ImageAlt: "Board"}
+		}},
+		{"anim jigsaw", "slides[0].image", func(p *Presentation) {
+			p.Slides[0] = Slide{Type: Jigsaw, Title: "Puzzle", Image: "anim:hourglass-flip", ImageAlt: "Board"}
+		}},
+		{"anim pin quiz", "slides[0].image", func(p *Presentation) {
+			p.Slides[0] = Slide{Type: Quiz, QuizKind: QuizPin, Title: "Where?", Image: "anim:hourglass-flip", ImageAlt: "Board"}
+		}},
+	}
+	for _, c := range cases {
+		q := Presentation{Title: "Art", Slides: []Slide{
+			{Type: Content, Title: "a"}, {Type: Content, Title: "b"},
+			{Type: ImageChoice, Title: "Pick", Options: []Option{{Image: "clipart:sun", Alt: "Sun"}, {Image: "icon:moon", Alt: "Moon"}}},
+		}}
+		c.edit(&q)
+		err := Normalize(&q)
+		if !IsValidation(err) || !strings.Contains(err.Error(), c.field) {
+			t.Errorf("%s: %v", c.name, err)
+		}
+	}
+}

@@ -10,7 +10,7 @@ import (
 
 func TestLibraryLogo(t *testing.T) {
 	set := model.Settings{Theme: "light", PrimaryColor: "#aa0000"}
-	for _, ref := range []string{"icon:rocket", "icon:star?color=accent&size=l", "clipart:team-highfive"} {
+	for _, ref := range []string{"icon:rocket", "icon:star?color=accent&size=l", "clipart:team-highfive", "avatar:person-short-hair", "anim:hourglass-flip"} {
 		l := LibraryLogo(set, ref)
 		if l == nil || l.MIME != "image/png" {
 			t.Fatalf("%s: no logo", ref)
@@ -35,7 +35,7 @@ func TestLibraryLogo(t *testing.T) {
 	if !found {
 		t.Error("icon not drawn in the primary colour")
 	}
-	for _, bad := range []string{"", "/media/abc", "icon:", "icon:no-such-icon", "clipart:rocket?color=accent"} {
+	for _, bad := range []string{"emoji:1f600", "", "/media/abc", "icon:", "icon:no-such-icon", "clipart:rocket?color=accent"} {
 		if LibraryLogo(set, bad) != nil {
 			t.Errorf("%q drawn", bad)
 		}

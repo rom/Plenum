@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="60" cy="60" r="60" fill="var(--art-sky,#a5d8ff)"/>
+  <path d="M60 22V12" fill="none" stroke="var(--art-dark,#343a40)" stroke-width="3"/>
+  <circle cx="60" cy="10" r="4" fill="var(--art-2,#e8590c)"/>
+  <path d="M20.3 105C24 92 38 88 60 88s36 4 39.7 17A60 60 0 0 1 20.3 105Z" fill="var(--art-1,#3b5bdb)"/>
+  <rect x="54" y="78" width="12" height="12" fill="var(--art-muted,#868e96)"/>
+  <rect x="26" y="44" width="8" height="18" rx="3" fill="var(--art-muted,#868e96)"/>
+  <rect x="86" y="44" width="8" height="18" rx="3" fill="var(--art-muted,#868e96)"/>
+  <rect x="32" y="22" width="56" height="58" rx="12" fill="var(--art-stone,#dee2e6)"/>
+  <rect x="40" y="34" width="40" height="22" rx="8" fill="var(--art-dark,#343a40)"/>
+  <circle cx="51" cy="45" r="5" fill="var(--art-water,#4dabf7)"/>
+  <circle cx="69" cy="45" r="5" fill="var(--art-water,#4dabf7)"/>
+  <rect x="46" y="64" width="28" height="7" rx="3.5" fill="var(--art-white,#ffffff)"/>
+  <path d="M53 64v7M60 64v7M67 64v7" fill="none" stroke="var(--art-muted,#868e96)" stroke-width="1.5"/>
+</svg>

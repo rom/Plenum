@@ -82,7 +82,7 @@
   {/each}
   <button class="btn sm" type="button" disabled={opts.length >= MAX_IMAGE_OPTIONS} onclick={add}><Icon name="plus" size={16} />{t('editor.addImage')}</button>
 </fieldset>
-{#if artOpen && opts[artIdx]}<ArtPicker bind:open={artOpen} value={opts[artIdx].image ?? ''} alt={opts[artIdx].alt ?? ''} onpick={(ref, alt) => update(artIdx, { image: ref, alt })} />{/if}
+{#if artOpen && opts[artIdx]}<ArtPicker bind:open={artOpen} place="option" value={opts[artIdx].image ?? ''} alt={opts[artIdx].alt ?? ''} onpick={(ref, alt) => update(artIdx, { image: ref, alt })} />{/if}
 
 <style>
   .imgopts { border: 0; padding: 0; margin: 0; display: grid; gap: 0.7rem; }

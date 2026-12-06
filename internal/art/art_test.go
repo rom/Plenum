@@ -86,6 +86,12 @@ func TestParseRef(t *testing.T) {
 		"icon:arrow-up?size=s":               {KindIcon, "arrow-up", "primary", "s"},
 		"clipart:team-highfive":              {KindClipart, "team-highfive", "", "m"},
 		"clipart:team-highfive?size=l":       {KindClipart, "team-highfive", "", "l"},
+		"anim:confetti":                      {KindAnim, "confetti", "", "m"},
+		"anim:hourglass-flip?size=s":         {KindAnim, "hourglass-flip", "", "s"},
+		"avatar:person-hijab":                {KindAvatar, "person-hijab", "", "m"},
+		"avatar:robot?size=l":                {KindAvatar, "robot", "", "l"},
+		"emoji:1f389":                        {KindEmoji, "1f389", "", "m"},
+		"emoji:2764-fe0f?size=s":             {KindEmoji, "2764-fe0f", "", "s"},
 		"icon:face-happy?color=muted&size=s": {KindIcon, "face-happy", "muted", "s"},
 	}
 	for s, want := range good {
@@ -107,6 +113,8 @@ func TestParseRef(t *testing.T) {
 		"icon:rocket?foo=1", "icon:rocket?color", "clipart:sun?color=accent", "image:rocket", "icon:-rocket",
 		"icon:rock--et", "icon:rocket/../x", "icon:" + strings.Repeat("a", 41), "icon:a?" + strings.Repeat("x", 80),
 		"https://example.org/x.png", "/media/abc", "icon:rocket&size=l", "javascript:alert(1)",
+		"anim:confetti?color=accent", "avatar:robot?color=text", "emoji:1f389?color=accent", "emoji:1F389", "emoji:U+1F389",
+		"emoji:1f389-", "anim:", "avatar:Robot", "emojis:1f389", "Anim:confetti", "emoji:🎉", "emoji:x", "emoji:d800", "emoji:110000", "emoji:1",
 	}
 	for _, s := range bad {
 		if _, ok := ParseRef(s); ok {
@@ -116,10 +124,11 @@ func TestParseRef(t *testing.T) {
 			t.Errorf("ValidRef(%q) accepted", s)
 		}
 	}
-	if ValidRef("icon:no-such-icon") || ValidRef("clipart:rocket") {
+	if ValidRef("icon:no-such-icon") || ValidRef("clipart:rocket") || ValidRef("anim:rocket") || ValidRef("avatar:no-one") ||
+		ValidRef("emoji:1f60") || ValidRef("emoji:41") || ValidRef("emoji:1f600-1f600") {
 		t.Error("unknown items must not validate")
 	}
-	if !IsRef("icon:whatever") || IsRef("/media/x") {
+	if !IsRef("icon:whatever") || IsRef("/media/x") || !IsRef("anim:x") || !IsRef("avatar:x") || !IsRef("emoji:x") || IsRef("emojis:x") || IsRef("anim") {
 		t.Error("IsRef")
 	}
 	if (Ref{Kind: KindIcon, ID: "x"}).String() != "icon:x" {
@@ -147,7 +156,7 @@ func TestPaletteColor(t *testing.T) {
 }
 
 func TestRenderEverything(t *testing.T) {
-	for _, it := range append(append([]*Item{}, Icons()...), Clipart()...) {
+	for _, it := range append(append(append(append([]*Item{}, Icons()...), Clipart()...), Avatars()...), Anims()...) {
 		r := Ref{Kind: it.Kind, ID: it.ID, Color: "accent", Size: DefaultSize}
 		doc, err := SVG(r, testPalette)
 		if err != nil {
@@ -215,7 +224,16 @@ var (
 // every file.
 func TestClipartSubset(t *testing.T) {
 	fallback := map[string]string{}
-	for _, it := range Clipart() {
+	var drawn []*Item
+	for _, it := range append(append(append([]*Item{}, Clipart()...), Avatars()...), Anims()...) {
+		if it.SVG != "" {
+			drawn = append(drawn, it)
+		}
+	}
+	if len(drawn) < len(Clipart())+len(Avatars())+1 {
+		t.Fatalf("only %d drawn pictures", len(drawn))
+	}
+	for _, it := range drawn {
 		dec := xml.NewDecoder(strings.NewReader(it.SVG))
 		depth := 0
 		for {
@@ -362,4 +380,131 @@ func FuzzParseRef(f *testing.F) {
 		}
 		_ = ValidRef(s)
 	})
+}
+
+func TestOtherKinds(t *testing.T) {
+	for _, k := range []struct {
+		kind string
+		min  int
+	}{{KindAnim, 30}, {KindAvatar, 48}, {KindEmoji, 300}} {
+		items := ItemsOf(k.kind)
+		if len(items) < k.min {
+			t.Errorf("%d %s items, want at least %d", len(items), k.kind, k.min)
+		}
+		used := map[string]bool{}
+		seen := map[string]bool{}
+		for _, it := range items {
+			if it.Kind != k.kind || seen[it.ID] || !idRe.MatchString(it.ID) || len(it.ID) > 40 {
+				t.Errorf("bad or duplicate %s id %q", k.kind, it.ID)
+			}
+			seen[it.ID] = true
+			if !oneOf(it.Category, CategoriesOf(k.kind)) {
+				t.Errorf("%s:%s: unknown category %q", it.Kind, it.ID, it.Category)
+			}
+			used[it.Category] = true
+			for _, l := range Langs {
+				if strings.TrimSpace(it.Names[l]) == "" || strings.TrimSpace(it.Keywords[l]) == "" {
+					t.Errorf("%s:%s has no name or keywords in %s", it.Kind, it.ID, l)
+				}
+			}
+			ref := it.Kind + ":" + it.ID
+			if !ValidRef(ref) || Lookup(it.Kind, it.ID) != it {
+				t.Errorf("%s does not validate", ref)
+			}
+		}
+		for _, c := range CategoriesOf(k.kind) {
+			if !used[c] {
+				t.Errorf("no %s items in category %s", k.kind, c)
+			}
+		}
+		if len(IDs(k.kind)) != len(items) {
+			t.Errorf("IDs(%s)", k.kind)
+		}
+	}
+	if ItemsOf("nope") != nil || CategoriesOf(KindIcon)[0] != Categories[0] {
+		t.Error("ItemsOf or CategoriesOf")
+	}
+	// Animations move an existing still picture (or their own) with a
+	// known motion; tracing needs strokes.
+	own := 0
+	for _, it := range Anims() {
+		if !oneOf(it.Motion, Motions) {
+			t.Errorf("anim:%s: unknown motion %q", it.ID, it.Motion)
+		}
+		if it.Base == "" {
+			own++
+			if it.SVG == "" || !strings.Contains(it.SVG, "<g>") {
+				t.Errorf("anim:%s needs its own picture with groups", it.ID)
+			}
+			continue
+		}
+		r, ok := ParseRef(it.Base)
+		if !ok || r.String() != it.Base || r.Kind == KindAnim || r.Kind == KindEmoji || r.Item() == nil {
+			t.Errorf("anim:%s: bad base %q", it.ID, it.Base)
+		}
+		if (it.Motion == "draw" || it.Motion == "ring" || strings.HasPrefix(it.Motion, "stagger-")) && r.Kind != KindIcon {
+			t.Errorf("anim:%s: %s needs an icon or its own picture", it.ID, it.Motion)
+		}
+	}
+	if own == 0 {
+		t.Error("no animation with its own picture")
+	}
+	for _, it := range Emoji() {
+		if it.Char == "" || EmojiText(it.ID) != it.Char {
+			t.Errorf("emoji:%s has no text", it.ID)
+		}
+	}
+	for _, bad := range []string{"", "x", "1", "zz", "1f600-", "110000", "d800", "1234567"} {
+		if EmojiText(bad) != "" {
+			t.Errorf("EmojiText(%q) accepted", bad)
+		}
+	}
+	if EmojiText("2764-fe0f") != "\u2764\ufe0f" {
+		t.Error("EmojiText")
+	}
+}
+
+func TestPlacesAndStills(t *testing.T) {
+	cases := []struct {
+		ref                        string
+		slide, board, option, logo bool
+	}{
+		{"icon:rocket", true, true, true, true},
+		{"clipart:sauna", true, true, true, true},
+		{"avatar:robot", true, true, true, true},
+		{"emoji:1f389", true, true, true, false},
+		{"anim:confetti", true, false, false, false},
+		{"anim:nope", false, false, false, false},
+		{"/media/x", false, false, false, false},
+	}
+	for _, c := range cases {
+		for place, want := range map[string]bool{PlaceSlide: c.slide, PlaceBoard: c.board, PlaceOption: c.option, PlaceLogo: c.logo} {
+			if ValidRefIn(c.ref, place) != want {
+				t.Errorf("ValidRefIn(%q, %s) = %v", c.ref, place, !want)
+			}
+		}
+	}
+	if AllowedIn(KindIcon, "elsewhere") {
+		t.Error("unknown place")
+	}
+	// The still picture of an animation is its base, drawn like the base.
+	a, _ := SVG(Ref{Kind: KindAnim, ID: "hourglass-flip", Size: "m"}, testPalette)
+	b, _ := SVG(Ref{Kind: KindIcon, ID: "hourglass", Color: DefaultColor, Size: "m"}, testPalette)
+	if string(a) != string(b) {
+		t.Errorf("animation still %s", a)
+	}
+	own, err := SVG(Ref{Kind: KindAnim, ID: "confetti", Size: "m"}, testPalette)
+	if err != nil || strings.Contains(string(own), "var(") || !strings.Contains(string(own), "<g>") {
+		t.Errorf("own animation still: %v %s", err, own)
+	}
+	e, err := SVG(Ref{Kind: KindEmoji, ID: "1f389", Size: "m"}, testPalette)
+	if err != nil || !strings.Contains(string(e), "\U0001f389") || !strings.Contains(string(e), "<text") {
+		t.Errorf("emoji svg: %v %s", err, e)
+	}
+	if _, err := PNG(Ref{Kind: KindEmoji, ID: "1f389"}, testPalette, 32); !errors.Is(err, ErrNoRaster) {
+		t.Errorf("emoji png: %v", err)
+	}
+	if _, err := PNG(Ref{Kind: KindAvatar, ID: "person-hijab"}, testPalette, 32); err != nil {
+		t.Error(err)
+	}
 }

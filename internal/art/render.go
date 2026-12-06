@@ -13,6 +13,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"html"
 	"image"
 	"image/color"
 	"image/png"
@@ -91,15 +92,34 @@ func IconSVG(path, col string) string {
 // ErrUnknown is returned for references to items that do not exist.
 var ErrUnknown = errors.New("art: unknown library item")
 
+// ErrNoRaster is returned for pictures the rasteriser cannot draw
+// (emoji, which need the viewer's emoji font).
+var ErrNoRaster = errors.New("art: emoji are drawn by the viewer's font")
+
 // SVG returns the picture of a reference as a standalone SVG document
-// with the palette's colours filled in.
+// with the palette's colours filled in. An animation is its still picture
+// (what exports and reduced motion show); an emoji is a text element that
+// needs an emoji font.
 func SVG(r Ref, p Palette) ([]byte, error) {
 	it := r.Item()
 	if it == nil {
 		return nil, ErrUnknown
 	}
-	if it.Kind == KindIcon {
+	switch it.Kind {
+	case KindIcon:
 		return []byte(IconSVG(it.Path, p.Color(r.Color))), nil
+	case KindAnim:
+		if it.Base != "" {
+			base, ok := ParseRef(it.Base)
+			if !ok {
+				return nil, ErrUnknown
+			}
+			base.Size = r.Size
+			return SVG(base, p)
+		}
+	case KindEmoji:
+		return []byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><text x="60" y="60" font-size="90" text-anchor="middle" dominant-baseline="central">` +
+			html.EscapeString(it.Char) + `</text></svg>`), nil
 	}
 	return []byte(resolve(it.SVG, p.vars())), nil
 }
@@ -124,6 +144,9 @@ func PNG(r Ref, p Palette, px int) ([]byte, error) {
 func Render(r Ref, p Palette, px int) (*image.RGBA, error) {
 	if px < 1 || px > MaxPixels {
 		return nil, fmt.Errorf("art: size %d out of range", px)
+	}
+	if r.Kind == KindEmoji {
+		return nil, ErrNoRaster
 	}
 	doc, err := SVG(r, p)
 	if err != nil {

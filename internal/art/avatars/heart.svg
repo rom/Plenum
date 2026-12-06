@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="60" cy="60" r="60" fill="var(--art-pink,#f783ac)"/>
+  <path d="M60 94C36 78 24 64 24 50a18 18 0 0 1 36-8 18 18 0 0 1 36 8c0 14-12 28-36 44Z" fill="var(--art-red,#e03131)"/>
+  <path d="M36 46a8 8 0 0 1 8-8" fill="none" stroke="var(--art-white,#ffffff)" stroke-width="4" opacity="0.6"/>
+</svg>
