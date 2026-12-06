@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  aiBlocked,
+  aiReasonKey,
+  aiRequest,
   answerKey,
   bankRequest,
   buildQuestions,
@@ -15,6 +18,7 @@ import {
   questionProblems,
   slideCount,
   toggleCorrect,
+  MAX_AI_TOPIC,
   MAX_QUESTIONS,
   MAX_ISSUES,
   type GenQuestion,
@@ -217,5 +221,25 @@ describe('editing the preview', () => {
 
   it('sends slides with their origin', () => {
     expect(buildQuestions([q('a', {})])).toEqual([{ slide: q('a', {}).slide, origin: { kind: 'bank' } }]);
+  });
+});
+
+describe('the AI source', () => {
+  it('clamps the request to what the server takes', () => {
+    const r = aiRequest({ topic: '  ' + 'x'.repeat(300), text: ' text \n', language: 'fi', count: 80, kinds: ['choice', 'pin', 'order'], difficulty: 9 });
+    expect(r).toEqual({ source: 'ai', language: 'fi', topic: 'x'.repeat(MAX_AI_TOPIC), text: 'text', count: 50, kinds: ['choice', 'order'], difficulty: 5 });
+    expect(aiRequest({ topic: 'Fjords', text: '', language: 'en', count: NaN, kinds: [], difficulty: NaN })).toMatchObject({ count: 10, difficulty: 0, kinds: [] });
+  });
+
+  it('says why the AI cannot be used', () => {
+    expect(aiBlocked(false, false)).toBe('quizgen.ai.off');
+    expect(aiBlocked(false, true)).toBe('quizgen.ai.off');
+    expect(aiBlocked(true, true)).toBe('quizgen.ai.optedOut');
+    expect(aiBlocked(true, false)).toBe('');
+  });
+
+  it('explains a result that could not be used', () => {
+    expect(aiReasonKey({ source: 'fallback', reason: 'rate_limited' })).toBe('quizgen.ai.reason.rate_limited');
+    expect(aiReasonKey(undefined)).toBe('quizgen.ai.reason.unavailable');
   });
 });
