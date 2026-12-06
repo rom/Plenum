@@ -28,6 +28,7 @@ export const routes: Route[] = [
   // Q&A moderator view (moderator role) and the speaker's "my questions".
   { name: 'moderate', pattern: '/moderate/:id' },
   { name: 'speaker', pattern: '/speaker/:id' },
+  { name: 'cohost', pattern: '/cohost/:id' },
   { name: 'analytics', pattern: '/analytics/:id' },
   // Every run (session) of the presentations whose results you may see.
   { name: 'sessions', pattern: '/sessions' },
@@ -89,7 +90,7 @@ export function isBareCode(seg: string): boolean {
 
 /** Operator views require a signed-in user. */
 export function needsAuth(name: string): boolean {
-  return ['dashboard', 'catalogue', 'edit', 'present', 'screen', 'results', 'analytics', 'sessions', 'admin', 'account', 'presentfrom', 'googleimport', 'moderate', 'speaker', 'rehearse', 'rehearsescreen'].includes(name);
+  return ['dashboard', 'catalogue', 'edit', 'present', 'screen', 'results', 'analytics', 'sessions', 'admin', 'account', 'presentfrom', 'googleimport', 'moderate', 'speaker', 'cohost', 'rehearse', 'rehearsescreen'].includes(name);
 }
 
 /** Whether a popstate from one location to another needs a new route. Only

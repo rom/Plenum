@@ -14,7 +14,8 @@ import (
 
 // TestCluster_CohostRouting: a co-host on other nodes than the one that
 // owns the live session streams through a relay, and their controls are
-// proxied to the owner, where the capability is checked and audited.
+// proxied to the owner, where the capability is checked and audited;
+// their presence and activity reach the relayed presenter frames.
 func TestCluster_CohostRouting(t *testing.T) {
 	eachCluster(t, func(t *testing.T, driver, dsn string) {
 		c := newCluster(t, driver, dsn, 3)
@@ -43,6 +44,13 @@ func TestCluster_CohostRouting(t *testing.T) {
 			t.Fatalf("next via b: %d %s", r.code, r.body)
 		}
 		st.waitFor(t, func(f string) bool { return strings.Contains(f, `"slide_index":1`) })
+		// Presence and the activity line reach the stream relayed by c.
+		if r := cc.do("POST", cohostPath(p.ID)+"/presence", map[string]any{}); r.code != 204 {
+			t.Fatalf("presence via c: %d %s", r.code, r.body)
+		}
+		st.waitFor(t, func(f string) bool {
+			return strings.Contains(f, `"cohosts":[{"id"`) && strings.Contains(f, `"kind":"slide"`)
+		})
 		if r := cc.do("GET", cohostPath(p.ID), nil); r.code != 200 || !strings.Contains(string(r.body), `"slide_index":1`) {
 			t.Fatalf("snapshot via c: %d %s", r.code, r.body)
 		}

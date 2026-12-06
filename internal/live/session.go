@@ -251,6 +251,10 @@ type Session struct {
 	// rehearsal marks a sandbox session (rehearsal.go); nil for real
 	// sessions.
 	rehearsal *RehearsalView
+	// cohosts and activity: co-host presence and recent actions
+	// (cohost.go); never persisted.
+	cohosts  map[string]*cohostSeen
+	activity []CohostActivity
 
 	// Cluster mode (see cluster.go). leaseUntil is the local fencing
 	// deadline (Unix ns): no state is persisted and no request served
@@ -489,6 +493,7 @@ func (s *Session) tick() {
 	s.autoReveal()
 	s.autoExpire()
 	s.autoQAWindow()
+	s.autoCohostExpire()
 	var remote [3]bool
 	anyRemote := false
 	if len(s.remote) > 0 {

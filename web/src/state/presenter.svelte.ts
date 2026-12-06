@@ -1,6 +1,7 @@
 import { api, ApiError } from '../lib/api';
 import { LiveStream, realtimeOptions, type ConnState } from '../lib/sse';
-import type { PresenterFrame } from '../lib/types';
+import type { CohostConsole, PresenterFrame } from '../lib/types';
+import { cohostHeaders } from '../lib/cohost';
 import { runBase } from '../lib/rehearsal';
 import { app, errorText, toast } from './app.svelte';
 import { t } from './i18n.svelte';
@@ -21,14 +22,25 @@ export interface PresenterLive {
  * Subscribes to a presentation's presenter stream (used by console and screen).
  * With moderator: true it uses the Q&A moderation endpoints, which the
  * moderator role may use (same frames, no session control).
+ * With cohost: true it uses the co-host console endpoints: the frames of
+ * .../cohost, live controls the co-host's capabilities allow, and Q&A
+ * commands marked as the console's (the presenter's activity line).
  * With rehearsal: true, id is a rehearsal run id and every request goes to
  * the run's sandbox endpoints instead of the real session.
  */
-export function presenterLive(id: string, opts: { moderator?: boolean; rehearsal?: boolean } = {}): PresenterLive {
+export function presenterLive(id: string, opts: { moderator?: boolean; rehearsal?: boolean; cohost?: boolean } = {}): PresenterLive {
   const base = opts.rehearsal ? runBase(id) : `/api/v1/presentations/${id}`;
-  const snapURL = opts.moderator && !opts.rehearsal ? `${base}/qa` : `${base}/live`;
-  const streamURL = opts.moderator && !opts.rehearsal ? `${base}/qa/stream` : `${base}/live/stream`;
-  const wsURL = opts.moderator && !opts.rehearsal ? `${base}/qa/ws` : `${base}/live/ws`;
+  const kind = opts.rehearsal ? 'live' : opts.cohost ? 'cohost' : opts.moderator ? 'qa' : 'live';
+  const snapURL = `${base}/${kind}`;
+  const streamURL = `${base}/${kind}/stream`;
+  const wsURL = `${base}/${kind}/ws`;
+  const controlURL = `${base}/${opts.cohost && !opts.rehearsal ? 'cohost' : 'live'}`;
+  const headers = opts.cohost && !opts.rehearsal ? cohostHeaders : undefined;
+  // The co-host snapshot wraps the frame with what the caller may do.
+  const snapshot = async () => {
+    const r = await api.get<PresenterFrame | CohostConsole>(snapURL);
+    return 'live' in r && !('type' in r) ? r.live : (r as PresenterFrame);
+  };
   const s = $state({ frame: null as PresenterFrame | null, conn: 'connecting' as ConnState, error: '' });
   const accept = (f: PresenterFrame) => {
     if (f.type !== 'presenter') return;
@@ -41,12 +53,11 @@ export function presenterLive(id: string, opts: { moderator?: boolean; rehearsal
     ...realtimeOptions(app.info?.realtime, wsURL, location, typeof WebSocket !== 'undefined'),
     onFrame: accept,
     onState: (c) => (s.conn = c),
-    poll: () => api.get<PresenterFrame>(snapURL),
+    poll: snapshot,
     staleMs: 45000,
   }).start();
   // First paint without waiting for the stream.
-  api
-    .get<PresenterFrame>(snapURL)
+  snapshot()
     .then(accept)
     .catch((e) => (s.error = e instanceof ApiError && e.status === 404 ? t('common.forbidden') : errorText(e, t('common.error'))));
 
@@ -62,7 +73,7 @@ export function presenterLive(id: string, opts: { moderator?: boolean; rehearsal
     },
     async control(action, extra = {}) {
       try {
-        accept(await api.post<PresenterFrame>(`${base}/live`, { action, ...extra }));
+        accept(await api.post<PresenterFrame>(controlURL, { action, ...extra }));
       } catch (e) {
         if (e instanceof ApiError && e.code === 'bad_action') return; // e.g. "next" on the last slide
         toast(errorText(e, t('common.error')), 'error');
@@ -77,7 +88,7 @@ export function presenterLive(id: string, opts: { moderator?: boolean; rehearsal
     },
     async qa(action, extra = {}) {
       try {
-        const r = await api.post<{ id: string; frame: PresenterFrame }>(`${base}/qa`, { action, ...extra });
+        const r = await api.post<{ id: string; frame: PresenterFrame }>(`${base}/qa`, { action, ...extra }, headers);
         accept(r.frame);
         return r.id || undefined;
       } catch (e) {
