@@ -91,6 +91,43 @@ export function feedbackLinkOK(raw: string | undefined): boolean {
   }
 }
 
+/** Longest agenda item in characters (model.MaxLabelRunes). */
+export const MAX_AGENDA_ITEM = 200;
+
+// Characters the server's text cleaning (internal/textutil) drops: control
+// characters other than whitespace, soft hyphens, zero-width and bidi
+// formatting, BOMs, interlinear annotations, tag and private-use characters.
+const INVISIBLE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F­᠎​-‏‪-‮⁠-⁯﻿￹-￻-]|\uDB40[\uDC00-\uDC7F]|[\uDB80-\uDBFF][\uDC00-\uDFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+
+/**
+ * One agenda item cleaned the way the server stores it (textutil.Line):
+ * invisible characters removed, whitespace collapsed to single spaces and
+ * trimmed, at most MAX_AGENDA_ITEM characters.
+ */
+export function cleanAgendaItem(raw: string): string {
+  const s = raw.replace(INVISIBLE, '').replace(/\s+/gu, ' ').trim();
+  const chars = Array.from(s);
+  return chars.length > MAX_AGENDA_ITEM ? chars.slice(0, MAX_AGENDA_ITEM).join('').trimEnd() : s;
+}
+
+/**
+ * The agenda a slide stores for the rows of the editor: each row cleaned,
+ * blank rows left out. The editor keeps its rows (with a new, still empty
+ * one and the spaces being typed) apart from the slide, and saves exactly
+ * what the server would keep, so the saved copy that comes back never
+ * differs from it and never replaces the rows being edited.
+ */
+export function agendaOf(rows: string[]): string[] {
+  return rows.map(cleanAgendaItem).filter((a) => a !== '');
+}
+
+/** Whether two agendas are the same list (a missing one is empty). */
+export function sameAgenda(a: string[] | undefined, b: string[] | undefined): boolean {
+  const x = a ?? [];
+  const y = b ?? [];
+  return x.length === y.length && x.every((v, i) => v === y[i]);
+}
+
 /** Problems that would make the server reject a special slide (i18n keys). */
 export function specialProblems(s: Slide): string[] {
   const p: string[] = [];

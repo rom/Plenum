@@ -1,1 +1,0 @@
-import{Ft as e,Lt as t,Mt as n,Pt as r}from"./index-DsvLM4d1.js";var i=n[0],a=n[n.length-1],o=100;function s(t){return e(n,t)}function c(e,r){return t(n,e,r)}function l(e){let t=s(e);return`--ps: ${t/100}; --pc: ${r(t)}`}function u(e){return e.projector_mode?{...e,primary_color:``,accent_color:``,background:``}:e}export{l as a,s as i,a as n,u as o,i as r,c as s,o as t};

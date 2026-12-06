@@ -1,0 +1,77 @@
+{
+ "comment": "Agenda items as typed and as the server stores them (textutil.Line with model.MaxLabelRunes). Shared by internal/model/special_test.go and web/tests/special.test.ts so the editor saves exactly what the server keeps.",
+ "cases": [
+  {
+   "in": "",
+   "out": ""
+  },
+  {
+   "in": "   ",
+   "out": ""
+  },
+  {
+   "in": "Intro",
+   "out": "Intro"
+  },
+  {
+   "in": "Intro ",
+   "out": "Intro"
+  },
+  {
+   "in": "  Group   work\t\n",
+   "out": "Group work"
+  },
+  {
+   "in": "Lunch break",
+   "out": "Lunch break"
+  },
+  {
+   "in": "Sum​mary",
+   "out": "Summary"
+  },
+  {
+   "in": "Q‮&A",
+   "out": "Q&A"
+  },
+  {
+   "in": "Ka­ffe",
+   "out": "Kaffe"
+  },
+  {
+   "in": "Tab\u000bbed\f",
+   "out": "Tabbed"
+  },
+  {
+   "in": "Över sikt",
+   "out": "Över sikt"
+  },
+  {
+   "in": "Emoji 🎉 time",
+   "out": "Emoji 🎉 time"
+  },
+  {
+   "in": "Tag󠁁 char",
+   "out": "Tag char"
+  },
+  {
+   "in": "﻿BOM",
+   "out": "BOM"
+  },
+  {
+   "in": "Privateuse",
+   "out": "Privateuse"
+  },
+  {
+   "in": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "out": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  {
+   "in": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx yz",
+   "out": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  {
+   "in": "ååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååå",
+   "out": "åååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååååå"
+  }
+ ]
+}
