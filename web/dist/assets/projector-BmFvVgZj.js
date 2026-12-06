@@ -1,1 +1,0 @@
-import{Dt as e,Et as t,kt as n,wt as r}from"./index-B1uZ1Iie.js";var i=r[0],a=r[r.length-1],o=100;function s(t){return e(r,t)}function c(e,t){return n(r,e,t)}function l(e){let n=s(e);return`--ps: ${n/100}; --pc: ${t(n)}`}function u(e){return e.projector_mode?{...e,primary_color:``,accent_color:``,background:``}:e}export{l as a,s as i,a as n,u as o,i as r,c as s,o as t};

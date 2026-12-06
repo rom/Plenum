@@ -155,7 +155,7 @@ Also available:
 * **Puzzles:** a crossword that fills in on the big screen as words are solved, a word search, a jigsaw whose picture appears piece by piece, a sudoku (generated at three levels or typed in), a nonogram whose hidden picture (painted, built in or converted from an image) appears cell by cell, and bingo (classic with called terms, or buzzword) with a shuffled card per player; optional points for the fastest solvers.
 * **Quiz kinds:** choice, true or false, type the answer, correct order, matching pairs, closest number, sort into groups and graded free text.
 * **Content slides** with text, pictures, video with captions, sound and data charts (columns, bars, line, pie, scatter, radar, funnel, gauge, waterfall, table and more).
-* **Picture library:** 354 icons and 101 clipart illustrations in 22 categories, including breaks and pauses, that take on the presentation's theme colours, plus 53 short animations that respect reduced motion, 62 inclusive avatars and 456 emoji, searchable in five languages ([USAGE](docs/USAGE.md#picture-library)).
+* **Picture library:** 354 icons and 101 clipart illustrations in 22 categories, including breaks and pauses, that take on the presentation's theme colours, plus 53 short animations that respect reduced motion, 112 inclusive avatars and 456 emoji, searchable in five languages ([USAGE](docs/USAGE.md#picture-library)).
 
 [USAGE.md](docs/USAGE.md#question-types) describes each type and its options.
 

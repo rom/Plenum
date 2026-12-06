@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="60" cy="60" r="60" fill="var(--art-3,#2f9e44)"/>
+  <rect x="15" y="45" width="15" height="15" opacity="0.85" fill="var(--art-white,#ffffff)"/>
+  <rect x="15" y="75" width="15" height="15" opacity="0.85" fill="var(--art-white,#ffffff)"/>
+  <rect x="30" y="30" width="15" height="15" opacity="0.85" fill="var(--art-white,#ffffff)"/>
+  <rect x="30" y="60" width="15" height="15" opacity="0.85" fill="var(--art-white,#ffffff)"/>
+  <rect x="30" y="90" width="15" height="15" opacity="0.85" fill="var(--art-white,#ffffff)"/>
+  <rect x="45" y="15" width="15" height="15" opacity="0.85" fill="var(--art-white,#ffffff)"/>
+  <rect x="45" y="45" width="15" height="15" opacity="0.85" fill="var(--art-white,#ffffff)"/>
+  <rect x="45" y="75" width="15" height="15" opacity="0.85" fill="var(--art-white,#ffffff)"/>
+  <rect x="60" y="30" width="15" height="15" opacity="0.85" fill="var(--art-white,#ffffff)"/>
+  <rect x="60" y="60" width="15" height="15" opacity="0.85" fill="var(--art-white,#ffffff)"/>
+  <rect x="60" y="90" width="15" height="15" opacity="0.85" fill="var(--art-white,#ffffff)"/>
+  <rect x="75" y="15" width="15" height="15" opacity="0.85" fill="var(--art-white,#ffffff)"/>
+  <rect x="75" y="45" width="15" height="15" opacity="0.85" fill="var(--art-white,#ffffff)"/>
+  <rect x="75" y="75" width="15" height="15" opacity="0.85" fill="var(--art-white,#ffffff)"/>
+  <rect x="90" y="30" width="15" height="15" opacity="0.85" fill="var(--art-white,#ffffff)"/>
+  <rect x="90" y="60" width="15" height="15" opacity="0.85" fill="var(--art-white,#ffffff)"/>
+</svg>
