@@ -968,6 +968,20 @@ A background picture fills the big screen behind the slide, with the theme's bac
 
 The pictures are stored as `bg:<id>` (see [API](API.md#background-pictures)) and kept by YAML, JSON and Markdown export and import, copies and templates. Results exports (PDF, PowerPoint, Word and so on) do not draw slide backgrounds.
 
+#### Picture tools
+
+**Edit picture** next to a background (the presentation's or a slide's own) and next to a slide picture opens the picture tools. They never change the picture: the edits are stored with the presentation and the picture is drawn edited wherever it is shown, so the same picture can be used cropped on one slide and whole on another. **Apply** keeps the edits, **Cancel** (or Escape) drops them, **Undo all edits** goes back to the picture as it is. Choosing another picture drops the edits. The picker shows *edited* next to an edited background.
+
+* **Turn and mirror:** **Rotate left 90°**, **Rotate right 90°**, **Fine rotation** (−45° to 45° in half degrees), **Mirror horizontally** and **Mirror vertically** (pressed buttons show which are on).
+* **Zoom and position:** **Zoom** from 100 % to 500 %; **Horizontal position** and **Vertical position** choose which part of the zoomed (or turned) picture shows, from −100 % (left or top edge) to 100 % (right or bottom edge).
+* **Crop:** a **Shape** (*Free*, 16:9, 4:3 or 1:1) and the crop area on the whole picture: drag it, or drag its corners; with the keyboard, focus the area, then the arrow keys move it by 1 % (Page Up and Page Down by 10 %) and Shift with the arrow keys changes its size. **Left**, **Top**, **Width** and **Height** set it in percent. **Show the whole picture** removes the crop.
+* **Colours and blur:** **Brightness**, **Contrast** and **Saturation** (−100 % to 100 %; −100 % saturation is black and white), **Blur** (0 to 20 pixels on a full HD screen, scaled to every screen) and a **Colour tint** with its colour and strength (5 % to 90 %).
+* **Readability** (backgrounds): the theme's background colour lies over the picture so text stays readable. **Automatic** chooses the lightest overlay that keeps the theme's text at 4.5:1 or more on most of the picture (from its brightness, measured when the library was built; uploads and web addresses get 72 %, as before). **Choose the strength** sets it from 0 to 95 %.
+
+Every slider has a number field next to it. The preview shows the selected slide with the edited picture on the big screen and on a phone and, for a background, the lowest text contrast that results (*Text contrast at least 6.2:1: readable* or a warning below 4.5:1); for a picture from another site the contrast cannot be measured. Background edits work on uploads and web addresses as well as on library pictures. Pin board and jigsaw pictures cannot be edited, because their areas and pieces sit on the picture as it is.
+
+The big screen, the presenter's previews, phones, start, pause and end screens and embeds draw the edited picture the same way, laid out for their own size. Results exports (PDF, PowerPoint, Word, pictures) draw neither backgrounds nor slide pictures, edited or not; YAML, JSON and Markdown documents keep the edits (`background_fx`, `image_fx`).
+
 The previews, the editor, the big screen and phones draw library pictures in the presentation's theme: change the theme or the brand colours and every icon and illustration follows (clipart uses the main and accent colours and the third and fourth chart colours; skin, leaves, the sun and outlines keep their own colours so they stay readable on dark themes).
 
 A library picture is stored as a short reference instead of a file, such as `icon:rocket?color=accent&size=l`, `clipart:team-highfive`, `anim:hourglass-flip` or `emoji:1f389` (see [API](API.md#picture-library-references)), so it is kept by YAML, JSON and Markdown export and import, copies and templates. In the PDF and PowerPoint results a library **logo** is drawn on the title page like an uploaded one; slide and option pictures are not part of the document exports (uploaded ones neither), and options are listed by their alt text.

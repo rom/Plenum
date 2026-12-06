@@ -140,8 +140,8 @@ table.data tbody tr:hover { background: var(--surface-2); }
   position: relative; isolation: isolate; overflow: hidden;
   color: var(--text); background: var(--bg-gradient, var(--bg)); font-family: var(--font);
 }
-.stage.has-bg { background-size: cover; background-position: center; }
-.stage.has-bg::before { content: ''; position: absolute; inset: 0; z-index: -1; background: color-mix(in srgb, var(--bg) 72%, transparent); }
+/* A background picture (SlideStage's .bg-layer) under the theme colour; --bg-veil is the overlay (lib/imagefx.ts). */
+.stage.has-bg::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--bg); opacity: var(--bg-veil, 0.72); }
 
 /* Decorations: subtle, never behind text in a way that hurts contrast. */
 .stage[data-decoration]::after { content: ''; position: absolute; inset: 0; z-index: -2; pointer-events: none; opacity: 0.55; }

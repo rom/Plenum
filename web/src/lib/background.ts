@@ -5,6 +5,7 @@
 // plain theme there.
 
 import { bgURL, parseArtRef } from './artref';
+import type { ImageFx } from './imagefx';
 
 /** A slide background that shows no picture, even when the presentation has one. */
 export const BG_NONE = 'none';
@@ -28,4 +29,17 @@ export function backgroundURL(ref: string | undefined | null): string {
     return r?.kind === 'bg' ? bgURL(r.id) : '';
   }
   return ref;
+}
+
+/**
+ * The transform of the background shown on a slide: the slide's own with
+ * its own background, else the presentation's (model.SlideBackgroundFx).
+ */
+export function effectiveBackgroundFx(
+  settings: { background_fx?: ImageFx } | null | undefined,
+  slide?: { background?: string; background_fx?: ImageFx } | null,
+): ImageFx | undefined {
+  const own = slide?.background ?? '';
+  if (own === BG_NONE) return undefined;
+  return own ? slide?.background_fx : settings?.background_fx;
 }

@@ -183,7 +183,15 @@ describe('library pictures are shown through use:art', () => {
     }
   });
   it('slide pictures carry their alt text on the big screen and phones', () => {
-    expect(readFileSync(join(src, 'components/SlideStage.svelte'), 'utf8')).toContain("use:art={slide.image} alt={slide.image_alt ?? ''}");
-    expect(readFileSync(join(src, 'views/Participant.svelte'), 'utf8')).toContain("use:art={slide.image} alt={slide.image_alt ?? ''}");
+    // The big screen draws every slide picture through one snippet: as it
+    // is, or with its transform (FxPicture), with the alt text either way.
+    const stage = readFileSync(join(src, 'components/SlideStage.svelte'), 'utf8');
+    expect(stage).toContain("use:art={s.image} alt={s.image_alt ?? ''}");
+    expect(stage).toContain("fx={s.image_fx} alt={s.image_alt ?? ''}");
+    expect(stage).not.toMatch(/use:art=\{slide\.image\}/);
+    expect((stage.match(/\{@render picture\(slide, /g) ?? []).length).toBe(4);
+    const phone = readFileSync(join(src, 'views/Participant.svelte'), 'utf8');
+    expect(phone).toContain("use:art={slide.image} alt={slide.image_alt ?? ''}");
+    expect(phone).toContain("fx={slide.image_fx} alt={slide.image_alt ?? ''}");
   });
 });

@@ -106,7 +106,7 @@ export function specialProblems(s: Slide): string[] {
 /** The screen of a special slide as the server would send it (editor previews). */
 export function viewOfSlide(s: Slide, serverNow: number): SpecialView | undefined {
   if (!isSpecial(s.type)) return undefined;
-  const v: SpecialView = { kind: s.type, overlay: false, slide_id: s.id, title: s.title, body: s.body, image: s.image, image_alt: s.image_alt };
+  const v: SpecialView = { kind: s.type, overlay: false, slide_id: s.id, title: s.title, body: s.body, image: s.image, image_alt: s.image_alt, image_fx: s.image_fx };
   if (s.type === 'start') v.agenda = (s.agenda ?? []).filter((a) => a.trim());
   if (s.type === 'pause') {
     v.minutes = s.break_minutes || DEFAULT_BREAK_MINUTES;

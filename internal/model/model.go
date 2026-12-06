@@ -132,6 +132,10 @@ type Slide struct {
 	// background picture, an upload or URL, or "none" for the plain theme
 	// (see background.go). Empty uses the presentation's.
 	Background string `json:"background,omitempty" yaml:"background,omitempty"`
+	// BackgroundFx is the transform of the slide's own Background and
+	// ImageFx that of Image (see imagefx.go).
+	BackgroundFx *ImageFx `json:"background_fx,omitempty" yaml:"background_fx,omitempty"`
+	ImageFx      *ImageFx `json:"image_fx,omitempty" yaml:"image_fx,omitempty"`
 
 	// Form: the fields participants fill in.
 	Fields []FormField `json:"fields,omitempty" yaml:"fields,omitempty"`
@@ -386,6 +390,8 @@ type Settings struct {
 	// Next is the presentation that follows this one (see links.go); nil
 	// ends the session as before.
 	Next *ChainNext `json:"next,omitempty" yaml:"next,omitempty"`
+	// BackgroundFx is the transform of Background (see imagefx.go).
+	BackgroundFx *ImageFx `json:"background_fx,omitempty" yaml:"background_fx,omitempty"`
 }
 
 // MaxBreakdownMinGroup bounds Settings.BreakdownMinGroup.
@@ -600,6 +606,9 @@ func NormalizeSettings(s *Settings) error {
 	if !ValidBackgroundRef(s.Background) {
 		return verr("settings.background", backgroundRule)
 	}
+	if err := normalizeBackgroundFx(&s.BackgroundFx, s.Background, "settings.background_fx"); err != nil {
+		return err
+	}
 	if !ValidImageRefIn(s.Logo, art.PlaceLogo) {
 		return verr("settings.logo", imageRefRule)
 	}
@@ -713,6 +722,9 @@ func normalizeSlide(s *Slide, index int, lang string) error {
 	}
 	if s.Background != BackgroundNone && !ValidBackgroundRef(s.Background) {
 		return verr(f("background"), backgroundRule)
+	}
+	if err := normalizeSlideFx(s, f); err != nil {
+		return err
 	}
 	if s.Chart != "" && !oneOf(s.Chart, Charts) {
 		return verr(f("chart"), "unknown chart %q", s.Chart)

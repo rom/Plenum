@@ -18,3 +18,10 @@ export type BgGroup = (typeof BG_GROUPS)[number];
 export function backgroundsOf(group: BgGroup | '' = ''): ArtItem[] {
   return group ? BACKGROUNDS.filter((it) => it.bg?.group === group) : BACKGROUNDS;
 }
+
+/** The size and brightness of a background picture of the library, from a bg: reference. */
+export function bgInfoOf(ref: string | undefined | null): ArtItem['bg'] | undefined {
+  if (!ref?.startsWith('bg:')) return undefined;
+  const id = ref.slice(3);
+  return BACKGROUNDS.find((it) => it.id === id)?.bg;
+}

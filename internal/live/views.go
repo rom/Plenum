@@ -31,6 +31,10 @@ type PublicSlide struct {
 
 	// DataChart is the presenter-authored chart of a content slide.
 	DataChart *model.DataChart `json:"data_chart,omitempty"`
+	// BackgroundFx and ImageFx are the transforms of the slide's own
+	// background and of its picture (model/imagefx.go).
+	BackgroundFx *model.ImageFx `json:"background_fx,omitempty"`
+	ImageFx      *model.ImageFx `json:"image_fx,omitempty"`
 	// Background is the slide's own background (see model/background.go).
 	Background   string            `json:"background,omitempty"`
 	Fields       []model.FormField `json:"fields,omitempty"`
@@ -190,7 +194,7 @@ func publicSlide(s *model.Slide, round int, revealed bool, seed string) PublicSl
 		MultiSelect: s.MultiSelect, MaxChoices: s.MaxChoices, TimeLimit: s.TimeLimit,
 		ScaleMin: s.ScaleMin, ScaleMax: s.ScaleMax, MinLabel: s.MinLabel, MaxLabel: s.MaxLabel,
 		MaxEntries: s.MaxEntries, MaxLength: s.MaxLength, Chart: s.Chart, Layout: s.Layout, Round: round,
-		DataChart: s.DataChart, Background: s.Background,
+		DataChart: s.DataChart, Background: s.Background, BackgroundFx: s.BackgroundFx, ImageFx: s.ImageFx,
 		Fields: s.Fields, Budget: s.Budget, MinValue: s.MinValue, MaxValue: s.MaxValue, Step: s.Step,
 		Unit: s.Unit, XLabel: s.XLabel, YLabel: s.YLabel, Quadrants: s.Quadrants, MaxPins: s.MaxPins,
 		ImageAlt: s.ImageAlt, Areas: s.Areas,
@@ -248,6 +252,8 @@ type PublicSettings struct {
 	Progress *model.ProgressSettings `json:"progress,omitempty"`
 	// Sound is the background track and event sounds that play on phones.
 	Sound *model.SoundSettings `json:"sound,omitempty"`
+	// BackgroundFx is the transform of Background.
+	BackgroundFx *model.ImageFx `json:"background_fx,omitempty"`
 }
 
 // PublicSettingsOf projects settings for participants.
@@ -260,7 +266,7 @@ func publicSettings(s model.Settings) PublicSettings {
 		Nicknames: s.Nicknames, Avatars: s.Avatars, Reactions: s.Reactions, Teams: publicTeams(s),
 		QAOpensAt: s.QAOpensAt, QAClosesAt: s.QAClosesAt, QAPublishFollowup: s.QAPublishFollowup,
 		Progress: publicProgress(s),
-		Sound:    s.Sound.ForPhones()}
+		Sound:    s.Sound.ForPhones(), BackgroundFx: s.BackgroundFx}
 }
 
 func publicProgress(s model.Settings) *model.ProgressSettings {

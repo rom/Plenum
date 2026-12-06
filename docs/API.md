@@ -1585,6 +1585,24 @@ The 200 background pictures (abstract and photographic, 15 categories) are WebP 
 
 Both are public (like `/static`), answer `GET` and `HEAD` with `Content-Type: image/webp`, `Cache-Control: public, max-age=604800`, an `ETag` (`If-None-Match` gives `304`), `Content-Security-Policy: default-src 'none'; sandbox` and `Cross-Origin-Resource-Policy: same-site`. Only ids of the manifest are served; anything else (other names, other folders, `..`) is not a picture. The manifest `internal/art/backgrounds.json` lists each picture's id, group (`abstract`, `photo`), category, size, average colour, tone (`light`, `dark`), the 5th and 95th percentile of its relative luminance (`lo`, `hi`) and a name and keywords in the five languages; the web app bundles it for the picture library.
 
+#### Picture transforms
+
+`settings.background_fx`, `slides[i].background_fx` and `slides[i].image_fx` hold a non-destructive transform of the picture; the picture itself is never changed. Every field is optional and its zero value is the default, so an untouched picture stores nothing:
+
+| Field | Range | Meaning |
+|---|---|---|
+| `rotate` | −180–180 (−180 is stored as 180), 0.1° steps | clockwise degrees: quarter turns plus a fine rotation |
+| `flip_h`, `flip_v` | boolean | mirror horizontally, vertically |
+| `zoom` | 1–5 | 1 is stored as absent |
+| `x`, `y` | −1–1 | which part of a zoomed picture shows: −1 the left (top) edge, 1 the right (bottom) edge |
+| `crop` | `{x, y, w, h, aspect?}` | the part shown, in fractions of the picture: inside it and at least 0.05 each way; `aspect` (`16:9`, `4:3`, `1:1`) is the editor's shape |
+| `brightness`, `contrast`, `saturate` | −100–100 (integers) | percent change (−100 saturation is grey) |
+| `blur` | 0–20, 0.1 steps | pixels on a 1920-pixel-wide screen, scaled with the screen |
+| `tint`, `tint_opacity` | `#rrggbb`, 0.05–0.9 | a colour laid over the picture; both or neither |
+| `overlay` | 0–0.95 (backgrounds only) | the theme colour over the picture; absent is automatic (the lightest overlay giving the theme's text 4.5:1 on the picture's 5th to 95th luminance percentile, 0.72 when the picture is not from the library) |
+
+Values outside a range, `NaN` or infinities (possible in YAML), a tint without its strength or an `overlay` on `image_fx` are `400 invalid` with the field's path (`slides[0].image_fx.crop`). Values are rounded (four decimals) so documents compare and round-trip exactly. A transform without its picture is dropped, and so is `image_fx` on pin slides, pin quizzes and jigsaws. The participant frame carries them as `settings.background_fx`, `slide.background_fx`, `slide.image_fx` and `special.image_fx`; viewers lay the picture out for their own size (`web/src/lib/imagefx.ts`). Results exports draw neither backgrounds nor slide pictures; document exports (YAML, JSON, Markdown) keep the transforms.
+
 ---
 
 ## Administration
@@ -1876,6 +1894,7 @@ Also `revision` (bumped by every save) and `collab` (per-part change stamps); se
 | `theme` | string | one of 39 themes, default `light` |
 | `font` | string | `inter` (default), `atkinson`, `fraunces`, `space`, `system`, `mono`, `montserrat`, `nunito`, `raleway`, `plex`, `outfit`, `worksans`, `lora`, `playfair`, `sourceserif`, `garamond`, `oswald`, `orbitron`, `caveat`, `plexmono`, `lexend` |
 | `background`, `logo` | media ref | `""`, `/media/<id>`, `/static/<path>` or an `https://` URL; `background` also takes a background picture `bg:<id>` and `logo` a [library reference](#picture-library-references) |
+| `background_fx` | object | the [transform](#picture-transforms) of `background` (with `overlay`); dropped without a background |
 | `frame` | string | `none` (default), `rounded`, `card`, `polaroid`, `neon`, `glass` |
 | `layout` | string | `classic` (default), `split`, `focus`, `minimal` |
 | `primary_color`, `accent_color` | `#RRGGBB` | optional brand override |
@@ -2012,6 +2031,8 @@ Teams lock when the quiz starts: a quiz slide is open in a running session, or a
 | `body` | all | ≤ 4000 characters, multi-line |
 | `image` | all | media ref or a [picture library reference](#picture-library-references) |
 | `background` | all | the slide's own background: a `bg:` reference, a media ref (`/media/<id>`, `/static/<path>`, `https://` URL) or `none` (the theme without a picture even when the presentation has a background); empty uses `settings.background`. Phones and the big screen receive it in `slide.background` |
+| `background_fx` | all | the [transform](#picture-transforms) of the slide's own `background`; dropped without one or with `none` |
+| `image_fx` | all but pin slides, pin quizzes and jigsaws | the [transform](#picture-transforms) of `image` (no `overlay`); dropped without a picture |
 | `image_alt` | all | text alternative of `image`, one line ≤ 300 characters; empty marks the picture as decorative; dropped when there is no `image` |
 | `notes` | all | speaker notes (presenter only), ≤ 8000 characters |
 | `options` | multiple choice (1–30), image choice (2–12), quiz (2–8), ranking (2–20), scale statements (1–20), points (2–20), matrix items (1–20) | `[{id, label, image?, alt?}]` (`image`: media ref or library reference); image choice needs `image` and `alt` (≤ 300 characters) on every option, `label` is optional |

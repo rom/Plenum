@@ -376,6 +376,9 @@ func parseDocument(ct string, body []byte) (*model.Presentation, error) {
 		return nil, fmt.Errorf("%w: %s", errBadJSON, msg)
 	}
 	p = doc.Presentation
+	if err := model.CheckFxNumbers(&p); err != nil {
+		return nil, err
+	}
 	return &p, nil
 }
 

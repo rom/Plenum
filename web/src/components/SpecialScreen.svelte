@@ -7,6 +7,7 @@
   // optional picture. End: thanks, an optional summary, a feedback link and
   // contact details. Empty texts get the defaults of the audience language.
   import { art } from '../lib/artimg';
+  import FxPicture from './FxPicture.svelte';
   import AvatarImg from './AvatarImg.svelte';
   import { displayHost, displayURL, formatCode, joinURL } from '../lib/code';
   import { backAt, clock, defaultTitleKey, secondsUntil } from '../lib/special';
@@ -59,7 +60,7 @@
   {#if view.kind === 'pause'}
     <div class="pausebox">
       {#if view.image}
-        <img use:art={view.image} alt={view.image_alt ?? ''} class="pic" />
+        {#if view.image_fx}<FxPicture src={view.image} fx={view.image_fx} alt={view.image_alt ?? ''} class="pic" />{:else}<img use:art={view.image} alt={view.image_alt ?? ''} class="pic" />{/if}
       {:else}
         <span class="badge" aria-hidden="true"><Icon name="coffee" size={phone ? 44 : 72} /></span>
       {/if}
@@ -78,7 +79,7 @@
   {:else if view.kind === 'start'}
     <div class="startbox" class:has-agenda={!!view.agenda?.length && !phone}>
       <div class="intro">
-        {#if view.image && !phone}<img use:art={view.image} alt={view.image_alt ?? ''} class="pic small" />{/if}
+        {#if view.image && !phone}{#if view.image_fx}<FxPicture src={view.image} fx={view.image_fx} alt={view.image_alt ?? ''} class="pic small" />{:else}<img use:art={view.image} alt={view.image_alt ?? ''} class="pic small" />{/if}{/if}
         <h1 id="special-title-{view.kind}" class="title">{title}</h1>
         {#if view.body}<p class="text">{view.body}</p>{/if}
         {#if timer && !phone}
@@ -106,7 +107,7 @@
     </div>
   {:else}
     <div class="endbox">
-      {#if view.image && !phone}<img use:art={view.image} alt={view.image_alt ?? ''} class="pic small" />{/if}
+      {#if view.image && !phone}{#if view.image_fx}<FxPicture src={view.image} fx={view.image_fx} alt={view.image_alt ?? ''} class="pic small" />{:else}<img use:art={view.image} alt={view.image_alt ?? ''} class="pic small" />{/if}{/if}
       <h1 id="special-title-{view.kind}" class="title">{title}</h1>
       {#if view.body}<p class="text">{view.body}</p>{/if}
       {#if view.summary}
@@ -140,8 +141,10 @@
   .pausebox, .endbox { display: grid; justify-items: center; gap: 2cqh; max-width: 80cqw; }
   .badge { display: grid; place-items: center; width: min(16cqh, 14cqw); aspect-ratio: 1; border-radius: 50%; background: var(--primary); color: var(--on-primary); }
   .badge :global(svg) { width: 55%; height: 55%; }
-  .pic { max-height: 30cqh; max-width: 40cqw; border-radius: var(--radius); object-fit: contain; }
-  .pic.small { max-height: 18cqh; }
+  .pic, :global(.fxpic.pic) { max-height: 30cqh; max-width: 40cqw; border-radius: var(--radius); object-fit: contain; }
+  /* A transformed picture takes its shape from its width. */
+  :global(.fxpic.pic) { width: 40cqw; }
+  .pic.small, :global(.fxpic.pic.small) { max-height: 18cqh; }
   .big { font-size: min(clamp(28px, 13cqw, 280px), 26cqh); font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1; margin: 0; }
   .big.over { font-size: min(clamp(18px, 6cqw, 120px), 14cqh); }
   .back { font-size: min(clamp(12px, 3cqw, 60px), 8cqh); font-weight: 750; margin: 0; }
@@ -174,7 +177,7 @@
   .phone .back { font-size: 1.25rem; }
   .phone .pausebox, .phone .endbox { gap: 0.9rem; max-width: none; }
   .phone .badge { width: 5rem; }
-  .phone .pic { max-height: 30vh; max-width: 100%; }
+  .phone .pic, .phone :global(.fxpic.pic) { max-height: 30vh; max-width: 100%; }
   .phone .intro { gap: 0.8rem; }
   .phone .startbox { gap: 1rem; }
   .phone .agenda { padding: 1rem; }

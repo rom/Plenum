@@ -46,6 +46,7 @@ type SpecialView struct {
 	Body        string          `json:"body,omitempty"`
 	Image       string          `json:"image,omitempty"`
 	ImageAlt    string          `json:"image_alt,omitempty"`
+	ImageFx     *model.ImageFx  `json:"image_fx,omitempty"`
 	Agenda      []string        `json:"agenda,omitempty"`
 	Until       int64           `json:"until,omitempty"`
 	Minutes     int             `json:"minutes,omitempty"`
@@ -195,7 +196,7 @@ func (s *Session) specialView() *SpecialView {
 
 // fillSpecial copies a special slide's content into v. Caller holds s.mu.
 func (s *Session) fillSpecial(v *SpecialView, sl *model.Slide) {
-	v.SlideID, v.Title, v.Body, v.Image, v.ImageAlt = sl.ID, sl.Title, sl.Body, sl.Image, sl.ImageAlt
+	v.SlideID, v.Title, v.Body, v.Image, v.ImageAlt, v.ImageFx = sl.ID, sl.Title, sl.Body, sl.Image, sl.ImageAlt, sl.ImageFx
 	switch sl.Type {
 	case model.Start:
 		v.Agenda = sl.Agenda
