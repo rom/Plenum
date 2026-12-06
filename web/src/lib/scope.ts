@@ -17,6 +17,8 @@ export const SLIDE_OVERRIDES = {
   reactions: (s: Slide) => s.reaction_mode === 'custom' || s.reaction_mode === 'off',
   /** Own soundtrack or opening sound, or silence instead of the background track. */
   sound: (s: Slide) => !!(s.sound && (s.sound.track || s.sound.open || s.sound.silence)),
+  /** Own background picture, or none, instead of the presentation's. */
+  background: (s: Slide) => !!s.background,
 } satisfies Record<string, (s: Slide) => boolean>;
 
 export type OverrideKey = keyof typeof SLIDE_OVERRIDES;

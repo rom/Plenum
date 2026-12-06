@@ -5,16 +5,18 @@
 // kind ":" id, then optionally "?color=…" (icons only: primary, accent,
 // text, muted or six lowercase hex digits) and "&size=…" (s or l).
 // Defaults (colour primary, size m) are left out. An emoji's id is its
-// code points in lowercase hex joined by "-".
+// code points in lowercase hex joined by "-". Background pictures
+// ("bg:alpine-lake-at-rose-dawn") are photos and artwork served by the
+// server (bgURL); their ids may be 60 characters long and they have no size.
 
-export type ArtKind = 'icon' | 'clipart' | 'anim' | 'avatar' | 'emoji';
+export type ArtKind = 'icon' | 'clipart' | 'anim' | 'avatar' | 'emoji' | 'bg';
 /** Where a picture is used (internal/art Place…). */
-/** Where a picture goes; 'reaction' is a reaction set (emoji only, chosen in the editor). */
-export type ArtPlace = 'slide' | 'board' | 'option' | 'logo' | 'reaction';
+/** Where a picture goes; 'reaction' is a reaction set (emoji only, chosen in the editor); 'background' a slide or presentation background. */
+export type ArtPlace = 'slide' | 'board' | 'option' | 'logo' | 'reaction' | 'background';
 export type ArtColorToken = 'primary' | 'accent' | 'text' | 'muted';
 export type ArtSize = 's' | 'm' | 'l';
 
-export const ART_KINDS: ArtKind[] = ['icon', 'clipart', 'anim', 'avatar', 'emoji'];
+export const ART_KINDS: ArtKind[] = ['icon', 'clipart', 'anim', 'avatar', 'emoji', 'bg'];
 export const COLOR_TOKENS: ArtColorToken[] = ['primary', 'accent', 'text', 'muted'];
 export const ART_SIZES: ArtSize[] = ['s', 'm', 'l'];
 export const DEFAULT_COLOR: ArtColorToken = 'primary';
@@ -29,6 +31,8 @@ export interface ArtRef {
 }
 
 const MAX_REF = 80;
+const MAX_ID = 40;
+const MAX_BG_ID = 60;
 const idRe = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const hexRe = /^[0-9a-f]{6}$/;
 
@@ -43,12 +47,13 @@ export function isArtRef(s: string | undefined | null): s is string {
  * The kinds of pictures a place takes (as internal/art AllowedIn): every
  * kind on a slide; no animations on pictures that participants work on
  * (pin boards, jigsaws) or on options; the logo, which PDF and PowerPoint
- * results draw, only still artwork.
+ * results draw, only still artwork; backgrounds only background pictures.
  */
 export function kindsFor(place: ArtPlace): ArtKind[] {
   if (place === 'slide') return [...ART_KINDS];
   if (place === 'logo') return ['icon', 'clipart', 'avatar'];
   if (place === 'reaction') return ['emoji'];
+  if (place === 'background') return ['bg'];
   return ART_KINDS.filter((k) => k !== 'anim');
 }
 
@@ -60,7 +65,7 @@ export function parseArtRef(s: string | undefined | null): ArtRef | null {
   const rest = s.slice(colon + 1);
   const q = rest.indexOf('?');
   const id = q < 0 ? rest : rest.slice(0, q);
-  if (id.length > 40 || !idRe.test(id) || (kind === 'emoji' && !emojiChars(id))) return null;
+  if (id.length > (kind === 'bg' ? MAX_BG_ID : MAX_ID) || !idRe.test(id) || (kind === 'emoji' && !emojiChars(id))) return null;
   const ref: ArtRef = { kind, id, size: DEFAULT_SIZE };
   if (kind === 'icon') ref.color = DEFAULT_COLOR;
   if (q < 0) return ref;
@@ -77,7 +82,7 @@ export function parseArtRef(s: string | undefined | null): ArtRef | null {
       ref.color = v;
       seen = 1;
     } else if (k === 'size') {
-      if (seen >= 2 || v === DEFAULT_SIZE || !(ART_SIZES as string[]).includes(v)) return null;
+      if (kind === 'bg' || seen >= 2 || v === DEFAULT_SIZE || !(ART_SIZES as string[]).includes(v)) return null;
       ref.size = v as ArtSize;
       seen = 2;
     } else {
@@ -95,7 +100,7 @@ export function formatArtRef(r: { kind: ArtKind; id: string; color?: string; siz
     if (!(COLOR_TOKENS as string[]).includes(color) && !hexRe.test(color)) color = DEFAULT_COLOR;
     if (color !== DEFAULT_COLOR) params.push('color=' + color);
   }
-  if (r.size && r.size !== DEFAULT_SIZE) params.push('size=' + r.size);
+  if (r.size && r.size !== DEFAULT_SIZE && r.kind !== 'bg') params.push('size=' + r.size);
   return `${r.kind}:${r.id}${params.length ? '?' + params.join('&') : ''}`;
 }
 
@@ -106,4 +111,9 @@ export function emojiChars(id: string): string {
   const cps = parts.map((x) => parseInt(x, 16));
   if (cps.some((c) => c > 0x10ffff || (c >= 0xd800 && c <= 0xdfff))) return '';
   return String.fromCodePoint(...cps);
+}
+
+/** The URL of a background picture (served from the binary), or of its 400 px thumbnail. */
+export function bgURL(id: string, thumb = false): string {
+  return `/art/bg/${thumb ? 'thumb/' : ''}${encodeURIComponent(id)}.webp`;
 }

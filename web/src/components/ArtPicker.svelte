@@ -1,6 +1,8 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
-  import { ART_SIZES, COLOR_TOKENS, kindsFor, parseArtRef, type ArtKind, type ArtPlace, type ArtSize } from '../lib/artref';
+  import { ART_SIZES, COLOR_TOKENS, bgURL, kindsFor, parseArtRef, type ArtKind, type ArtPlace, type ArtSize } from '../lib/artref';
+  import type { Settings, Slide } from '../lib/types';
+  import SlideStage from './SlideStage.svelte';
   import { artDataURL, artName, categoriesOf, iconColor, itemsOf, lookupArt, refFor, searchArt, type ArtItem, type ArtPalette } from '../lib/artlib';
   import { paletteAt, reducedMotion, toHex } from '../lib/artimg';
   import { gridColumns, gridMove } from '../lib/gridnav';
@@ -16,6 +18,9 @@
   // item's name in the presentation's language; where a picture may be
   // decorative the alt text can be left out on purpose. `place` says where
   // the picture goes and so which kinds it may be (as the server checks).
+  // With `previewOf` the picture is shown in place on the actual slide
+  // (big screen and phone size) before it is used: backgrounds and the
+  // slide picture.
   let {
     open = $bindable(false),
     value = '',
@@ -23,14 +28,31 @@
     allowDecorative = false,
     withAlt = true,
     place = 'slide',
+    title = '',
+    insertLabel = '',
+    previewOf,
     onpick,
-  }: { open?: boolean; value?: string; alt?: string; allowDecorative?: boolean; withAlt?: boolean; place?: ArtPlace; onpick: (ref: string, alt: string) => void } = $props();
+  }: {
+    open?: boolean;
+    value?: string;
+    alt?: string;
+    allowDecorative?: boolean;
+    withAlt?: boolean;
+    place?: ArtPlace;
+    /** The dialog title (default: the picture library). */
+    title?: string;
+    /** The label of the button that uses the picture (default: Insert). */
+    insertLabel?: string;
+    /** The slide and settings as they would be with a picture, for the live preview. */
+    previewOf?: (ref: string) => { slide?: Slide; settings: Settings; code?: string; title?: string };
+    onpick: (ref: string, alt: string) => void;
+  } = $props();
 
   const uid = 'art' + Math.random().toString(36).slice(2, 8);
   const TABS = $derived(kindsFor(place));
-  const TAB_LABEL: Record<ArtKind, string> = { icon: 'art.icons', clipart: 'art.clipart', anim: 'art.anims', avatar: 'art.avatars', emoji: 'art.emoji' };
-  const CAT_PREFIX: Record<ArtKind, string> = { icon: 'art.cat.', clipart: 'art.cat.', anim: 'art.animCat.', avatar: 'art.avatarCat.', emoji: 'art.emojiCat.' };
-  const HINT: Partial<Record<ArtKind, string>> = { anim: 'art.animHint', avatar: 'art.avatarHint', emoji: 'art.emojiHint' };
+  const TAB_LABEL: Record<ArtKind, string> = { icon: 'art.icons', clipart: 'art.clipart', anim: 'art.anims', avatar: 'art.avatars', emoji: 'art.emoji', bg: 'art.backgrounds' };
+  const CAT_PREFIX: Record<ArtKind, string> = { icon: 'art.cat.', clipart: 'art.cat.', anim: 'art.animCat.', avatar: 'art.avatarCat.', emoji: 'art.emojiCat.', bg: 'art.bgCat.' };
+  const HINT: Partial<Record<ArtKind, string>> = { anim: 'art.animHint', avatar: 'art.avatarHint', emoji: 'art.emojiHint', bg: 'art.bgHint' };
 
   // Emoji names are loaded the first time the Emoji tab is opened.
   let emoji = $state<ArtItem[] | null>(null);
@@ -41,6 +63,21 @@
       (m) => (emoji = m.EMOJI),
       () => (emojiFailed = true),
     );
+  }
+  // Background pictures (their names, and thumbnails from the server) are
+  // loaded the first time the Backgrounds tab is opened.
+  let bgs = $state<ArtItem[] | null>(null);
+  let bgsFailed = $state(false);
+  function loadBgs() {
+    if (bgs || bgsFailed) return;
+    import('../lib/bglib').then(
+      (m) => (bgs = m.BACKGROUNDS),
+      () => (bgsFailed = true),
+    );
+  }
+  function loadKind(k: ArtKind) {
+    if (k === 'emoji') loadEmoji();
+    if (k === 'bg') loadBgs();
   }
   const reduce = reducedMotion();
   let replay = $state(0);
@@ -60,10 +97,13 @@
   let palette = $state<ArtPalette>({ primary: '#3b5bdb', accent: '#e8590c', text: '#1f2330', muted: '#5c6370', surface: '#ffffff' });
   let bg = $state('#ffffff');
 
-  const pool = $derived(tab === 'emoji' ? (emoji ?? []) : itemsOf(tab));
-  const loading = $derived(tab === 'emoji' && !emoji);
-  const items = $derived(searchArt(pool, query, lang(), cat));
-  const selected = $derived<ArtItem | undefined>(selId ? (tab === 'emoji' ? emoji?.find((it) => it.id === selId) : lookupArt(tab, selId)) : undefined);
+  const pool = $derived(tab === 'emoji' ? (emoji ?? []) : tab === 'bg' ? (bgs ?? []) : itemsOf(tab));
+  const loading = $derived((tab === 'emoji' && !emoji) || (tab === 'bg' && !bgs));
+  const loadFailed = $derived(tab === 'emoji' ? emojiFailed : bgsFailed);
+  // Background pictures can also be filtered by group: "group:abstract", "group:photo".
+  const groupFilter = $derived(cat.startsWith('group:') ? cat.slice(6) : '');
+  const items = $derived(searchArt(groupFilter ? pool.filter((it) => it.bg?.group === groupFilter) : pool, query, lang(), groupFilter ? '' : cat));
+  const selected = $derived<ArtItem | undefined>(selId ? (tab === 'emoji' ? emoji?.find((it) => it.id === selId) : tab === 'bg' ? bgs?.find((it) => it.id === selId) : lookupArt(tab, selId)) : undefined);
   const activeIdx = $derived(Math.max(0, items.findIndex((it) => it.id === selId)));
   const colorValue = $derived(color === 'custom' ? custom.toLowerCase().replace('#', '') : color);
   const shown = $derived(iconColor(colorValue, palette));
@@ -78,7 +118,7 @@
     const ok = r && TABS.includes(r.kind);
     tab = ok ? r.kind : TABS[0];
     selId = ok ? r.id : '';
-    if (tab === 'emoji') loadEmoji();
+    loadKind(tab);
     size = r?.size ?? 'm';
     const c = r?.color ?? 'primary';
     if (/^[0-9a-f]{6}$/.test(c)) {
@@ -118,7 +158,7 @@
     tab = k;
     cat = '';
     selId = '';
-    if (k === 'emoji') loadEmoji();
+    loadKind(k);
     if (!altEdited) altText = '';
   }
 
@@ -168,9 +208,13 @@
 
   // Thumbnails stand still; the preview plays an animation.
   const thumb = (it: ArtItem) => artDataURL({ kind: it.kind, id: it.id, color: colorValue, size: 'l' }, palette, { still: true }) ?? '';
+  const BG_GROUP_CATS: Record<string, string[]> = { abstract: ['abstract-calm', 'abstract-vivid'], photo: categoriesOf('bg').filter((c) => !c.startsWith('abstract-')) };
+  // The live preview of the slide with the selected picture.
+  const candidate = $derived(selected ? refFor(selected, colorValue, size) : '');
+  const pv = $derived(previewOf && candidate ? previewOf(candidate) : undefined);
 </script>
 
-<Modal bind:open title={t('art.title')} wide id="{uid}-title">
+<Modal bind:open title={title || t('art.title')} wide id="{uid}-title">
   <div class="picker" data-theme={artContext.theme} style={themeStyle} bind:this={themeEl}>
     <div class="tabs" role="tablist" aria-label={t('art.kinds')}>
       {#each TABS as k (k)}
@@ -185,27 +229,46 @@
         <label class="field"><span>{t('art.category')}</span>
           <select bind:value={cat}>
             <option value="">{t('art.allCategories')}</option>
-            {#each cats as c (c)}<option value={c}>{t(CAT_PREFIX[tab] + c)}</option>{/each}
+            {#if tab === 'bg'}
+              {#each Object.entries(BG_GROUP_CATS) as [g, list] (g)}
+                <optgroup label={t('art.bgGroup.' + g)}>
+                  <option value="group:{g}">{t('art.bgGroupAll.' + g)}</option>
+                  {#each list as c (c)}<option value={c}>{t(CAT_PREFIX.bg + c)}</option>{/each}
+                </optgroup>
+              {/each}
+            {:else}
+              {#each cats as c (c)}<option value={c}>{t(CAT_PREFIX[tab] + c)}</option>{/each}
+            {/if}
           </select>
         </label>
       </div>
       {#if HINT[tab]}<p class="hint tabhint">{t(HINT[tab] ?? '')}</p>{/if}
-      <p class="count" id="{uid}-count" role="status" aria-live="polite">{loading ? (emojiFailed ? t('art.loadFailed') : t('art.loading')) : items.length ? t('art.count', { count: items.length }) : t('art.none')}</p>
-      <div class="body">
-        <div class="grid" role="listbox" tabindex="-1" aria-label={t(TAB_LABEL[tab])} bind:this={gridEl} onkeydown={onGridKey}>
+      <p class="count" id="{uid}-count" role="status" aria-live="polite">{loading ? (loadFailed ? t('art.loadFailed') : t('art.loading')) : items.length ? t('art.count', { count: items.length }) : t('art.none')}</p>
+      <div class="body" class:with-stage={!!previewOf}>
+        <div class="grid" class:photos={tab === 'bg'} role="listbox" tabindex="-1" aria-label={t(TAB_LABEL[tab])} bind:this={gridEl} onkeydown={onGridKey}>
           {#each items as it, i (it.kind + it.id)}
             <div role="option" id="{uid}-opt-{it.id}" class="opt" aria-selected={it.id === selId} tabindex={i === activeIdx ? 0 : -1} onclick={() => select(it)} onkeydown={() => {}}>
-              {#if it.char}<span class="emo" aria-hidden="true">{it.char}</span>{:else}<img src={thumb(it)} alt="" width="48" height="48" />{/if}
+              {#if it.char}<span class="emo" aria-hidden="true">{it.char}</span>{:else if it.kind === 'bg'}<img class="ph" src={bgURL(it.id, true)} alt="" width="160" height="90" loading="lazy" decoding="async" />{:else}<img src={thumb(it)} alt="" width="48" height="48" />{/if}
               <span>{artName(it, lang())}</span>
             </div>
           {/each}
         </div>
         <div class="side">
-          {#if selected}
-            <div class="preview" data-art-preview>
-              {#key replay}
-                <img src={artDataURL({ kind: selected.kind, id: selected.id, color: colorValue, size }, palette, { still: reduce }) ?? ''} alt="" />
-              {/key}
+          {#if selected && pv}
+            <figure class="stages" data-art-stage>
+              <div class="pv-screen" aria-hidden="true" inert><SlideStage slide={pv.slide} settings={pv.settings} code={pv.code ?? ''} title={pv.title ?? ''} preview active={!!pv.slide} /></div>
+              <div class="pv-phone" aria-hidden="true" inert><SlideStage slide={pv.slide} settings={pv.settings} code={pv.code ?? ''} title={pv.title ?? ''} preview active={!!pv.slide} /></div>
+              <figcaption class="hint">{t('art.stagePreview', { name: artName(selected, lang()) })}</figcaption>
+            </figure>
+          {:else if selected}
+            <div class="preview" class:photo={selected.kind === 'bg'} data-art-preview>
+              {#if selected.kind === 'bg'}
+                <img src={bgURL(selected.id)} alt="" />
+              {:else}
+                {#key replay}
+                  <img src={artDataURL({ kind: selected.kind, id: selected.id, color: colorValue, size }, palette, { still: reduce }) ?? ''} alt="" />
+                {/key}
+              {/if}
             </div>
             <p class="name">{artName(selected, lang())}</p>
             {#if selected.kind === 'anim'}
@@ -215,7 +278,7 @@
                 <button class="btn" type="button" onclick={() => replay++}>{t('art.replay')}</button>
               {/if}
             {/if}
-            {#if place !== 'reaction'}
+            {#if place !== 'reaction' && selected.kind !== 'bg'}
             <fieldset>
               <legend>{t('art.size')}</legend>
               <div class="seg">
@@ -260,7 +323,7 @@
   </div>
   {#snippet footer()}
     <button class="btn" type="button" onclick={() => (open = false)}>{t('common.cancel')}</button>
-    <button class="btn primary" type="button" disabled={!canInsert} onclick={insert}>{t('art.insert')}</button>
+    <button class="btn primary" type="button" disabled={!canInsert} onclick={insert}>{insertLabel || t('art.insert')}</button>
   {/snippet}
 </Modal>
 
@@ -286,6 +349,17 @@
   .side { display: grid; gap: 0.6rem; align-content: start; }
   .preview { aspect-ratio: 4 / 3; display: grid; place-items: center; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); }
   .preview img { width: 70%; height: 90%; object-fit: contain; }
+  .preview.photo { aspect-ratio: 16 / 9; overflow: hidden; }
+  .preview.photo img { width: 100%; height: 100%; object-fit: cover; }
+  .grid.photos { grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); }
+  .opt img.ph { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: calc(var(--radius-sm) - 2px); background: var(--surface-2); }
+  .body.with-stage { grid-template-columns: 1fr 22rem; }
+  @media (max-width: 860px) { .body.with-stage { grid-template-columns: 1fr; } }
+  /* The slide as it will look: on the big screen (16:9) and on a phone held upright. */
+  .stages { margin: 0; display: grid; grid-template-columns: 1fr 6.2rem; gap: 0.5rem; align-items: end; }
+  .pv-screen { aspect-ratio: 16 / 9; border-radius: var(--radius-sm); overflow: hidden; border: 1px solid var(--border); grid-column: 1 / -1; }
+  .pv-phone { aspect-ratio: 9 / 19.5; border-radius: 14px; overflow: hidden; border: 4px solid #111; grid-column: 2; grid-row: 2; }
+  .stages figcaption { grid-column: 1; grid-row: 2; align-self: start; }
   .name { margin: 0; font-weight: 700; }
   fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 0.35rem; }
   legend { font-weight: 650; padding: 0; margin-bottom: 0.25rem; }

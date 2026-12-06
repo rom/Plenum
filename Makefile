@@ -67,6 +67,12 @@ config-check: build ## Validate every sample configuration
 loadtest: build ## Load test a running server: make loadtest CODE=123456 N=2000
 	$(BIN)/plenum-loadtest -url $${URL:-http://localhost:8080} -code $(CODE) -participants $${N:-1000}
 
+backgrounds: ## Rebuild the background pictures' web versions and manifest from internal/art/backgrounds (Python 3 + Pillow)
+	python3 scripts/backgrounds.py
+
+backgrounds-check: ## Check that the background pictures' web versions and manifest match their sources
+	python3 scripts/backgrounds.py --check
+
 screenshots: ## Regenerate the USAGE.md and README.md screenshots in docs/screenshots (Playwright + Chromium)
 	cd web && npm run screenshots
 
@@ -101,4 +107,4 @@ clean: ## Remove build outputs (bin/, coverage files, SELinux build dir)
 	rm -f coverage.out coverage.html deploy/selinux/plenum.pp
 	rm -f $(BIN)/plenum $(BIN)/plenum-loadtest
 
-.PHONY: help web build all test test-race test-web test-tls-scripts tls-selfsigned cover fuzz lint integrations config-check loadtest screenshots dev run docker repro-check k8s seccomp-profile seccomp-verify selinux clean
+.PHONY: help web build all test test-race test-web test-tls-scripts tls-selfsigned cover fuzz lint integrations config-check loadtest backgrounds backgrounds-check screenshots dev run docker repro-check k8s seccomp-profile seccomp-verify selinux clean

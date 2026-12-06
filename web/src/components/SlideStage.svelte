@@ -25,6 +25,7 @@
   import { clampTop, keyTop, screenReplies, scrollsReplies, wheelSteps, zoomsReplies, type RepliesView } from '../lib/replynav';
   import SlideEffects from './SlideEffects.svelte';
   import type { FxStage, Motion } from '../lib/effects';
+  import { backgroundURL, effectiveBackground } from '../lib/background';
 
   let {
     slide,
@@ -101,7 +102,9 @@
   const ta = audienceT();
   const audience = audienceLang();
   const lang = $derived(audience());
-  const vars = $derived(styleString({ ...brandingVars(settings.primary_color, settings.accent_color), ...(settings.background ? { 'background-image': `url("${settings.background}")` } : {}) }));
+  // The slide's own background or the presentation's (lib/background.ts).
+  const bgSrc = $derived(backgroundURL(effectiveBackground(settings, active ? slide : undefined)));
+  const vars = $derived(styleString({ ...brandingVars(settings.primary_color, settings.accent_color), ...(bgSrc ? { 'background-image': `url("${bgSrc}")` } : {}) }));
   const layout = $derived(settings.layout || 'classic');
   const showResults = $derived(!!slide && (slide.type === 'leaderboard' || (resultsVisible && isInteractive(slide.type))));
   const qrOnly = $derived(!!join?.qr_only && !!join.url);
@@ -197,7 +200,7 @@
 
 <div
   class="stage screen layout-{layout}"
-  class:has-bg={!!settings.background}
+  class:has-bg={!!bgSrc}
   class:preview
   data-theme={settings.theme}
   data-font={settings.font}

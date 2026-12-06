@@ -212,10 +212,11 @@ describe('emoji', () => {
 
 describe('places', () => {
   it('offer the kinds the server accepts there', () => {
-    expect(kindsFor('slide')).toEqual(['icon', 'clipart', 'anim', 'avatar', 'emoji']);
-    expect(kindsFor('board')).toEqual(['icon', 'clipart', 'avatar', 'emoji']);
-    expect(kindsFor('option')).toEqual(['icon', 'clipart', 'avatar', 'emoji']);
+    expect(kindsFor('slide')).toEqual(['icon', 'clipart', 'anim', 'avatar', 'emoji', 'bg']);
+    expect(kindsFor('board')).toEqual(['icon', 'clipart', 'avatar', 'emoji', 'bg']);
+    expect(kindsFor('option')).toEqual(['icon', 'clipart', 'avatar', 'emoji', 'bg']);
     expect(kindsFor('logo')).toEqual(['icon', 'clipart', 'avatar']);
+    expect(kindsFor('background')).toEqual(['bg']);
     expect(itemsOf('icon')).toBe(ICONS);
   });
 });
