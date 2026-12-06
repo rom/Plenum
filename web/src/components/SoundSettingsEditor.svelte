@@ -11,6 +11,7 @@
   import { t } from '../state/i18n.svelte';
   import Icon from './Icon.svelte';
   import SoundField from './SoundField.svelte';
+  import SoundLibrary from './SoundLibrary.svelte';
 
   let { settings, changed, info }: { settings: Settings; changed: () => void; info?: AudioInfo | null } = $props();
   const uid = $props.id();
@@ -19,6 +20,8 @@
   const effects = $derived(settings.sound?.effects ?? {});
   const libEffects = EFFECT_CATEGORIES.map((c) => ({ c, items: LIBRARY.filter((x) => x.kind === 'effect' && x.category === c) }));
   const anyEvent = $derived(Object.keys(events).length > 0);
+  // The event whose sound is being chosen in the sound library, if any.
+  let browseEv = $state<SoundEvent | null>(null);
 
   function store(next: SoundSettings) {
     if (next.events && Object.keys(next.events).length === 0) delete next.events;
@@ -111,11 +114,22 @@
                 <span>{t('sound.anchor.' + OFFSET_EVENTS[ev].anchor)}</span>
               {/if}
             </td>
-            <td><button class="btn sm ghost icon" type="button" aria-label={t('sound.previewEvent', { event: t('sound.event.' + ev) })} title={t('sound.preview')} onclick={() => previewer.play(eventSrc(ev))}><Icon name="play" size={16} /></button></td>
+            <td><div class="acts">
+              <button class="btn sm ghost icon" type="button" aria-label={t('sound.previewEvent', { event: t('sound.event.' + ev) })} title={t('sound.preview')} onclick={() => previewer.play(eventSrc(ev))}><Icon name="play" size={16} /></button>
+              <button class="btn sm ghost icon" type="button" aria-expanded={browseEv === ev} aria-controls="{uid}-evlib" aria-label={t('sound.browseEvent', { event: t('sound.event.' + ev) })} title={t('soundlib.browse')} onclick={() => (browseEv = browseEv === ev ? null : ev)}><Icon name="search" size={16} /></button>
+            </div></td>
           </tr>
         {/each}
       </tbody>
     </table>
+    <div id="{uid}-evlib" hidden={!browseEv}>
+      {#if browseEv}
+        {@const ev = browseEv}
+        <p class="evlib-h"><strong>{t('sound.browsingEvent', { event: t('sound.event.' + ev) })}</strong>
+          <button class="btn sm" type="button" onclick={() => (browseEv = null)}>{t('soundlib.close')}</button></p>
+        <SoundLibrary kind="cue" org={info?.upload !== false} onpick={(snd) => { setEffect(ev, snd.src); browseEv = null; }} />
+      {/if}
+    </div>
     <p class="hint">{t('sound.eventsHint')} {t('sound.eventStartHint')}</p>
   {/if}
 </fieldset>
@@ -132,4 +146,6 @@
   .unit { display: inline-flex; align-items: center; gap: 0.2rem; }
   .unit input { width: 5rem; }
   .evts .when select { min-width: 0; }
+  .acts { display: flex; gap: 0.2rem; }
+  .evlib-h { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; justify-content: space-between; margin: 0.4rem 0; }
 </style>
