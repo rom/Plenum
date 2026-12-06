@@ -43,7 +43,8 @@ NoNewPrivileges=yes
 CapabilityBoundingSet=
 AmbientCapabilities=
 # To bind directly to :443 instead of using a reverse proxy, replace the two
-# lines above with:
+# lines above with these, and uncomment SystemCallFilter=capset under
+# "System calls" so that Plenum can drop the capability after binding:
 #CapabilityBoundingSet=CAP_NET_BIND_SERVICE
 #AmbientCapabilities=CAP_NET_BIND_SERVICE
 SecureBits=noroot-locked
@@ -88,6 +89,13 @@ SystemCallFilter=~@privileged @resources @mount @debug @module @raw-io @reboot @
 # exactly those; without this line they fail with EPERM and
 # hardening.landlock/seccomp: required refuses to start.
 SystemCallFilter=@sandbox
+# Only with the CAP_NET_BIND_SERVICE lines (see Privileges): capset is in
+# @privileged, but Plenum calls it to drop that capability once it listens.
+# Without this line the drop fails ("dropping capabilities failed: operation
+# not permitted" in the sandbox log line) and the capability stays. Under
+# NoNewPrivileges capset can only lower privileges. It must come after the
+# ~@privileged line above.
+#SystemCallFilter=capset
 SystemCallErrorNumber=EPERM
 
 # ---- Network ------------------------------------------------------------

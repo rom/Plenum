@@ -53,7 +53,7 @@ If the process starts with any effective capabilities (for example as root, or w
 2. drops every capability from the bounding set (0–63);
 3. sets the effective, permitted and inheritable sets to empty with `capset` (v3) on all threads.
 
-Under the recommended systemd unit the service already starts without capabilities, and this step is a no-op.
+Under the recommended systemd unit the service already starts without capabilities, and this step is a no-op. With the unit's port-443 alternative (`AmbientCapabilities=CAP_NET_BIND_SERVICE`), also uncomment `SystemCallFilter=capset` in the unit: `capset` is part of systemd's `@privileged` group, and without it the drop fails with the warning `dropping capabilities failed: operation not permitted` and the capability stays.
 
 ### Landlock
 
@@ -88,6 +88,31 @@ A classic BPF filter is installed with `SECCOMP_FILTER_FLAG_TSYNC`, which applie
 
 Supported architectures are amd64 and arm64. On others, seccomp reports *unsupported*, which `best_effort` tolerates.
 
+### Verifying the syscall filters
+
+Plenum runs under up to three syscall filters: the systemd unit's `SystemCallFilter=` allow-list, the Kubernetes seccomp profile (an allow-list generated from the unit, see [KUBERNETES.md](KUBERNETES.md#security-settings)) and the in-process deny-list above. Each new feature or Go release can need a syscall the allow-lists do not have, which would make the feature fail with `EPERM` in production only. Three checks keep them correct:
+
+* **End-to-end trace.** `scripts/seccomp-verify.py` (`make seccomp-verify`) builds the binary and runs a scripted session under `strace -f`: the CLI (`version`, `config check`/`print`, `migrate`, `user add` with the password typed on a terminal and from standard input, `user list`, `settings list`, `audit keygen`/`verify`, `healthcheck`) and the server with built-in TLS from `scripts/tls-selfsigned.sh` and a `SIGHUP` reload, sign-in with TOTP enrolment, YAML, Markdown, CSV and PowerPoint imports, every document and picture export (PDF, PPTX, DOCX, RTF, SVG, JPEG, Markdown, CSV, XLSX), image, audio, video and caption uploads, a live session with a participant over SSE, WebSocket and REST, Q&A, results and analytics exports, e-mail to a local SMTP sink, an OpenAI-compatible AI stub, LTI key rotation, the admin pages, account and audit exports, metrics and a graceful shutdown. It fails when any syscall made is not allowed by the Kubernetes profile or the unit, or when a syscall made after the in-process filter is installed is on its deny-list. Started as root, it runs Plenum as an unprivileged user and the server with `CAP_NET_BIND_SERVICE`, so the capability drop is covered.
+  * `--arch arm64` traces the arm64 binary with `qemu-aarch64 -strace` (package `qemu-user`) on an amd64 machine; arm64 has no `open`, `stat`, `access`, `unlink`, `epoll_wait` or `pipe`, so its set differs. Under qemu the in-process sandbox cannot be installed and is started with `best_effort`.
+  * `--postgres DSN`, `--mysql DSN`, `--redis URL` and `--nats URL` repeat the run against PostgreSQL or MariaDB/MySQL and in cluster mode with a Redis or NATS bus.
+  * `--enforce` (or `--enforce systemd`) also loads the Kubernetes profile (or the unit's filter) with libseccomp before Plenum starts, as a container runtime does (needs `python3-seccomp`), so a missing syscall also breaks the scenario.
+  * `--record` adds the syscalls seen to `deploy/kubernetes/seccomp/observed-syscalls.json`.
+* **Recorded syscalls.** `generate.py --check` and the Go tests in `internal/harden` (`TestSeccompPolicies…`) fail when a syscall in `observed-syscalls.json` is not allowed by the profile or the unit, or when one made after sandboxing is on the in-process deny-list. The tests also require the profile to be exactly the unit's filter minus the deny-list (plus `execve` and `capset`), and a set of syscalls the Go runtime, `golang.org/x/sys` and SQLite need on each architecture.
+* **CI** runs the Go tests in every build, and the trace with the Kubernetes profile enforced in the Kubernetes job.
+
+Repeat the trace after upgrading Go or a dependency and after adding a feature that touches files, the network, terminals or processes:
+
+```bash
+sudo apt-get install strace qemu-user python3-seccomp   # Debian/Ubuntu
+sudo python3 -I scripts/seccomp-verify.py --arch all --record
+sudo python3 -I scripts/seccomp-verify.py --enforce systemd
+git diff deploy/kubernetes/seccomp/observed-syscalls.json
+```
+
+If a syscall is reported, add it to the unit's `SystemCallFilter=` with a comment saying why, run `make seccomp-profile` and commit the result. Only remove a syscall from a filter when traces on both architectures show it is unused.
+
+The run in December 2026 (Go 1.26, amd64 and arm64, SQLite, PostgreSQL, MariaDB, Redis and NATS) found one gap: with `CAP_NET_BIND_SERVICE`, the unit refused `capset`, so the capability could not be dropped (now the opt-in `SystemCallFilter=capset` line). Plenum made 61 distinct syscalls on amd64 and 54 on arm64; the Kubernetes profile allows 263. Among those never seen, the riskier ones are `vmsplice`, `splice` and `tee`, `memfd_create`, `mknod`/`mknodat`, `kill`, `tkill` and `pidfd_send_signal`, System V and POSIX IPC (`msg*`, `sem*`, `shm*`, `mq_*`), the `io_setup`/`io_submit` AIO calls, `mlock`/`mlockall`, `remap_file_pages`, the `*xattr` calls and the `setgid` family. They come with systemd's `@system-service` group and are kept, because the Go runtime and libraries can reach some of them on paths a test run may not cover (`splice` for copying between connections, for example); `execve`, `execveat`, `ptrace`, `bpf`, namespaces and mounts are denied in-process in any case.
+
 ### macOS and other platforms
 
 `Apply` is a no-op that reports the platform. `required` mechanisms fail, so a misconfigured production host cannot silently run unsandboxed.
@@ -96,7 +121,7 @@ Supported architectures are amd64 and arm64. On others, seccomp reports *unsuppo
 
 The deployment directory provides defence outside the process (paths as created by the deploy tooling):
 
-* **`deploy/systemd/plenum.service`:** a dedicated `DynamicUser` or system user, `NoNewPrivileges=yes`, `ProtectSystem=strict`, `ProtectHome=yes`, `PrivateTmp=yes`, `PrivateDevices=yes`, `ProtectKernelTunables/Modules/Logs=yes`, `ProtectControlGroups=yes`, `ProtectClock=yes`, `ProtectHostname=yes`, `RestrictNamespaces=yes`, `RestrictRealtime=yes`, `RestrictSUIDSGID=yes`, `LockPersonality=yes`, `MemoryDenyWriteExecute=yes` (Go does not need W+X memory), `RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX`, `SystemCallArchitectures=native`, `SystemCallFilter=@system-service` minus `@privileged @resources`, plus `@sandbox` (so Plenum can install its own Landlock ruleset and seccomp filter), `CapabilityBoundingSet=` (empty), `UMask=0077`, `StateDirectory=plenum`, `LoadCredential=` for secrets, and `Type=notify` (Plenum implements `sd_notify`). Check it with `systemd-analyze security plenum`.
+* **`deploy/systemd/plenum.service`:** a dedicated `DynamicUser` or system user, `NoNewPrivileges=yes`, `ProtectSystem=strict`, `ProtectHome=yes`, `PrivateTmp=yes`, `PrivateDevices=yes`, `ProtectKernelTunables/Modules/Logs=yes`, `ProtectControlGroups=yes`, `ProtectClock=yes`, `ProtectHostname=yes`, `RestrictNamespaces=yes`, `RestrictRealtime=yes`, `RestrictSUIDSGID=yes`, `LockPersonality=yes`, `MemoryDenyWriteExecute=yes` (Go does not need W+X memory), `RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX`, `SystemCallArchitectures=native`, `SystemCallFilter=@system-service` minus `@privileged @resources`, plus `@sandbox` (so Plenum can install its own Landlock ruleset and seccomp filter) and, only with the port-443 set-up, `capset` (see [Capabilities](#capabilities)), `CapabilityBoundingSet=` (empty), `UMask=0077`, `StateDirectory=plenum`, `LoadCredential=` for secrets, and `Type=notify` (Plenum implements `sd_notify`). Check it with `systemd-analyze security plenum`.
 * **`deploy/apparmor/`:** an enforce-mode profile for `/usr/bin/plenum`. It allows read access to the configuration, TLS and DNS files; read-write access to `/var/lib/plenum`; TCP networking; and nothing else (no execute, no ptrace, no mount).
 * **`deploy/helm/plenum/` and `deploy/kubernetes/`:** the same layers for Kubernetes: non-root UID 65532, read-only root filesystem, `allowPrivilegeEscalation: false`, all capabilities dropped, no service account token, a NetworkPolicy, a `Localhost` seccomp allow-list generated from the unit's `SystemCallFilter` (minus the in-process deny-list; `execve` stays allowed only so the runtime can start the binary), and a container AppArmor profile. See [KUBERNETES.md](KUBERNETES.md#security-settings).
 * **`deploy/selinux/`:** a policy module (`plenum.te`, `.fc`, `.if`) with its own `plenum_t` domain, `plenum_exec_t`, `plenum_var_lib_t`, `plenum_etc_t` and `plenum_port_t` types. Binding is limited to the Plenum port, and outbound connections to the database and HTTPS ports.
