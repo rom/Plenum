@@ -594,7 +594,7 @@ The *Permission* column refers to [RBAC](SECURITY.md#rbac). For per-presentation
 
 | Method & path | Permission | Description |
 |---|---|---|
-| `GET /api/v1/presentations[?scope=all\|shared][&folder=][&tag=][&q=]` | `presentation.read.own` | Summaries of your presentations. `scope=all` needs `presentation.read.any`. `scope=shared` lists presentations other people shared with you; those items also carry `access` (`viewer`, `moderator`, `editor`, `co-owner`), `owner_email` and `owner_name`. Scheduled presentations carry `next: {starts_at, ends_at?, status: "upcoming"|"open"}` with the current or next start. Optional filters: `folder` (one of your folder IDs, or `none` for unfiled), `tag` (normalised like stored tags; invalid → `400`), `q` (title, join code or tag substring). |
+| `GET /api/v1/presentations[?scope=all\|shared][&folder=][&tag=][&q=]` | `presentation.read.own` | Summaries of your presentations. `scope=all` needs `presentation.read.any`. `scope=shared` lists presentations other people shared with you; those items also carry `access` (`viewer`, `moderator`, `editor`, `co-owner`), `owner_email` and `owner_name`. Every item carries `runs`: the number of sessions (runs) in the presentation's session history (as in [analytics](#analytics-over-time); rehearsals never count). Lists of your own presentations (and `scope=all`) also carry `shared_users` and `shared_groups` (how many people and groups it is shared with, omitted when 0); `scope=shared` items never do, and carry your own `folder_id`. Scheduled presentations carry `next: {starts_at, ends_at?, status: "upcoming"|"open"}` with the current or next start. Optional filters: `folder` (one of your folder IDs, or `none` for unfiled), `tag` (normalised like stored tags; invalid → `400`), `q` (title, join code or tag substring). |
 | `POST /api/v1/presentations` | `presentation.create` | `{title?, language?, template?}` → `201 Presentation`. Without a template, creates one starter multiple-choice question. |
 | `POST /api/v1/presentations/import[?format=md]` | `presentation.create` | Body: a presentation document as JSON, YAML or [Plenum Markdown](USAGE.md#markdown) (≤ 2 MiB). Markdown is selected by `Content-Type: text/markdown` (or `text/x-markdown`) or `?format=md`; it must be UTF-8 (a BOM is fine). → `201` with the presentation and, when links point to presentations the importing user cannot open, `warnings: [{code: "unresolved_link", field, presentation, slide?, title?}]` (the links are kept and show as broken) |
 | `GET /api/v1/presentations/{id}` | read | `Presentation` |
@@ -612,9 +612,9 @@ The *Permission* column refers to [RBAC](SECURITY.md#rbac). For per-presentation
 | `POST /api/v1/presentations/{id}/recap` | results | Turns this presentation's open answers and Q&A into a recap draft: `{themes, presentation}` |
 | `PUT /api/v1/presentations/{id}/folder` | read | `{folder_id}`: file the presentation in one of **your** folders (`""` unfiles it) → `{folder_id}`. A malformed, unknown or foreign folder is `400 invalid`. |
 | `PUT /api/v1/presentations/{id}/tags` | write | `{tags:[…]}` replaces the tags → `{tags}` (normalised and sorted). |
-| `GET /api/v1/folders` | `presentation.read.own` | Your folders `[{id, owner_id, name, created_at, count}]`, sorted by name |
-| `POST /api/v1/folders` | `presentation.read.own` | `{name}` → `201 Folder`. Same name (ignoring case) → `409 conflict`; more than 100 folders → `409 limit` |
-| `PUT /api/v1/folders/{fid}` | owner of the folder | `{name}` → `Folder` (rename) |
+| `GET /api/v1/folders` | `presentation.read.own` | Your folders `[{id, owner_id, name, color, created_at, count}]`, sorted by name |
+| `POST /api/v1/folders` | `presentation.read.own` | `{name, color?}` → `201 Folder`. `color` is one of `red`, `orange`, `yellow`, `green`, `teal`, `blue`, `purple`, `pink`, `gray` or `""` (none); anything else → `400 invalid`. Same name (ignoring case) → `409 conflict`; more than 100 folders → `409 limit` |
+| `PUT /api/v1/folders/{fid}` | owner of the folder | `{name, color?}` → `Folder` (rename and recolour; without `color` the colour is kept) |
 | `DELETE /api/v1/folders/{fid}` | owner of the folder | Deletes the folder; its presentations become unfiled. `204` |
 | `GET /api/v1/tags[?scope=all]` | `presentation.read.own` | Tags in use on the presentations you see: `[{tag, count}]` |
 

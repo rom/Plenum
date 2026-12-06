@@ -41,12 +41,19 @@ var foldersMigration = []string{
 	){TABLEOPTS}`,
 }
 
+// folderColorMigration (migration 27) adds the colour of a folder: a
+// name from the theme package's folder palette, or "" for none.
+var folderColorMigration = []string{
+	`ALTER TABLE folders ADD COLUMN color {KEY} NOT NULL DEFAULT ''`,
+}
+
 // Folder is a user's folder on the dashboard. Count is the number of
-// presentations the user filed in it.
+// presentations the user filed in it; Color is a palette name or "".
 type Folder struct {
 	ID        string `json:"id"`
 	OwnerID   string `json:"owner_id"`
 	Name      string `json:"name"`
+	Color     string `json:"color"`
 	CreatedAt int64  `json:"created_at"`
 	Count     int    `json:"count"`
 }
@@ -60,7 +67,7 @@ func folderKey(name string) string {
 
 // ListFolders returns a user's folders sorted by name, with counts.
 func (s *Store) ListFolders(ctx context.Context, owner string) ([]Folder, error) {
-	rows, err := s.query(ctx, `SELECT id,owner_id,name,created_at FROM folders WHERE owner_id=?`, owner)
+	rows, err := s.query(ctx, `SELECT id,owner_id,name,color,created_at FROM folders WHERE owner_id=?`, owner)
 	if err != nil {
 		return nil, err
 	}
@@ -68,7 +75,7 @@ func (s *Store) ListFolders(ctx context.Context, owner string) ([]Folder, error)
 	out := []Folder{}
 	for rows.Next() {
 		var f Folder
-		if err := rows.Scan(&f.ID, &f.OwnerID, &f.Name, &f.CreatedAt); err != nil {
+		if err := rows.Scan(&f.ID, &f.OwnerID, &f.Name, &f.Color, &f.CreatedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, f)
@@ -109,7 +116,7 @@ func (s *Store) ListFolders(ctx context.Context, owner string) ([]Folder, error)
 // GetFolder loads one folder.
 func (s *Store) GetFolder(ctx context.Context, id string) (*Folder, error) {
 	var f Folder
-	err := s.queryRow(ctx, `SELECT id,owner_id,name,created_at FROM folders WHERE id=?`, id).Scan(&f.ID, &f.OwnerID, &f.Name, &f.CreatedAt)
+	err := s.queryRow(ctx, `SELECT id,owner_id,name,color,created_at FROM folders WHERE id=?`, id).Scan(&f.ID, &f.OwnerID, &f.Name, &f.Color, &f.CreatedAt)
 	if err != nil {
 		return nil, notFound(err)
 	}
@@ -127,8 +134,8 @@ func (s *Store) CountFolders(ctx context.Context, owner string) (int, error) {
 // case) is ErrConflict.
 func (s *Store) CreateFolder(ctx context.Context, f *Folder) error {
 	f.CreatedAt = s.ms()
-	_, err := s.exec(ctx, `INSERT INTO folders (id,owner_id,name,name_key,created_at) VALUES (?,?,?,?,?)`,
-		f.ID, f.OwnerID, f.Name, folderKey(f.Name), f.CreatedAt)
+	_, err := s.exec(ctx, `INSERT INTO folders (id,owner_id,name,name_key,color,created_at) VALUES (?,?,?,?,?,?)`,
+		f.ID, f.OwnerID, f.Name, folderKey(f.Name), f.Color, f.CreatedAt)
 	return s.conflict(err)
 }
 
@@ -140,6 +147,21 @@ func (s *Store) RenameFolder(ctx context.Context, id, name string) error {
 		return s.conflict(err)
 	}
 	return affected(res, nil)
+}
+
+// UpdateFolder stores a folder's name and colour (ErrConflict if the owner
+// already has another folder of that name).
+func (s *Store) UpdateFolder(ctx context.Context, f *Folder) error {
+	res, err := s.exec(ctx, `UPDATE folders SET name=?, name_key=?, color=? WHERE id=?`, f.Name, folderKey(f.Name), f.Color, f.ID)
+	if err != nil {
+		return s.conflict(err)
+	}
+	if n, _ := res.RowsAffected(); n > 0 {
+		return nil
+	}
+	// MySQL reports changed rows only: an unchanged row still exists.
+	_, err = s.GetFolder(ctx, f.ID)
+	return err
 }
 
 // DeleteFolder removes a folder; its presentations become unfiled.

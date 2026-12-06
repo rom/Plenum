@@ -80,3 +80,25 @@ describe('filterPresentations', () => {
     ]);
   });
 });
+
+describe('folder colours and dashboard marks', () => {
+  it('maps palette names to theme variables', async () => {
+    const { folderColorVar, folderColors } = await import('../src/lib/organize');
+    expect(folderColors.length).toBe(9);
+    expect(folderColorVar('teal')).toBe('var(--folder-teal)');
+    for (const bad of ['', undefined, 'Teal', '#f00', 'red;x']) expect(folderColorVar(bad)).toBeUndefined();
+  });
+  it('formats the shared marker and usage counter', async () => {
+    const { sharedWith, sharedLabel, runsLabel } = await import('../src/lib/organize');
+    const tr = (k: string, p?: Record<string, string | number>) => k + (p ? JSON.stringify(p) : '');
+    expect(sharedWith({})).toBeNull();
+    expect(sharedWith({ shared_users: 0, shared_groups: 0 })).toBeNull();
+    expect(sharedWith({ shared_users: -2 })).toBeNull();
+    expect(sharedLabel(sharedWith({ shared_users: 3 })!, tr)).toBe('dash.sharedWith{"who":"dash.sharedPeople{\\"count\\":3}"}');
+    expect(sharedLabel(sharedWith({ shared_groups: 1 })!, tr)).toBe('dash.sharedWith{"who":"dash.sharedGroups{\\"count\\":1}"}');
+    expect(sharedLabel({ people: 2, groups: 1 }, tr)).toContain('dash.sharedBoth');
+    expect(runsLabel(undefined, tr)).toBe('dash.runsNone');
+    expect(runsLabel(0, tr)).toBe('dash.runsNone');
+    expect(runsLabel(4, tr)).toBe('dash.runs{"count":4}');
+  });
+});

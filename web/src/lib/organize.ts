@@ -70,3 +70,38 @@ export function tagCounts(list: readonly PresentationSummary[]): { tag: string; 
   for (const p of list) for (const t of p.tags ?? []) m.set(t, (m.get(t) ?? 0) + 1);
   return [...m].map(([tag, count]) => ({ tag, count })).sort((a, b) => (a.tag < b.tag ? -1 : a.tag > b.tag ? 1 : 0));
 }
+
+/**
+ * The folder colour palette (mirrors internal/theme/folders.go). Every
+ * theme defines --folder-<name> with at least 3:1 contrast on its
+ * backgrounds; '' is no colour.
+ */
+export const folderColors = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink', 'gray'] as const;
+export type FolderColor = (typeof folderColors)[number];
+
+/** The CSS colour of a folder symbol, or undefined for none/unknown. */
+export function folderColorVar(color: string | undefined): string | undefined {
+  return color && (folderColors as readonly string[]).includes(color) ? `var(--folder-${color})` : undefined;
+}
+
+/** People and groups a presentation is shared with, or null when not shared. */
+export type SharedText = { people: number; groups: number } | null;
+
+/** How many people and groups a presentation is shared with (owner lists only). */
+export function sharedWith(p: Pick<PresentationSummary, 'shared_users' | 'shared_groups'>): SharedText {
+  const people = Math.max(0, p.shared_users ?? 0);
+  const groups = Math.max(0, p.shared_groups ?? 0);
+  return people || groups ? { people, groups } : null;
+}
+
+/** Formats a sharedWith() result with a translator. */
+export function sharedLabel(s: NonNullable<SharedText>, tr: (key: string, params?: Record<string, string | number>) => string): string {
+  const people = s.people ? tr('dash.sharedPeople', { count: s.people }) : '';
+  const groups = s.groups ? tr('dash.sharedGroups', { count: s.groups }) : '';
+  return tr('dash.sharedWith', { who: people && groups ? tr('dash.sharedBoth', { people, groups }) : people || groups });
+}
+
+/** The usage counter text of a presentation (live runs, not rehearsals). */
+export function runsLabel(runs: number | undefined, tr: (key: string, params?: Record<string, string | number>) => string): string {
+  return runs && runs > 0 ? tr('dash.runs', { count: runs }) : tr('dash.runsNone');
+}
