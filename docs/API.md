@@ -1356,9 +1356,12 @@ Without `caps` a new co-host gets `["replies","qa","followup"]`. Co-hosts can re
 |---|---|---|
 | `GET /api/v1/presentations/{id}/cohost` | `cohost` | `{presentation_id, access, can:{replies,qa,followup,slides}, can_present, can_edit, slides:[{id, type, title, hidden?}], live: PresenterFrame}`. `Cache-Control: no-store`. |
 | `GET /api/v1/presentations/{id}/cohost/stream`, `…/cohost/ws` | `cohost` | The presenter stream over SSE or WebSocket (relayed by every node in cluster mode, like `…/live/stream`). |
+| `POST /api/v1/presentations/{id}/cohost/presence` | `cohost` | The console's heartbeat (every 15 s): `{}` → `204`; `{"leave": true}` when it closes. Lists the caller in the presenter frame's `cohosts` for 45 s. |
 | `POST /api/v1/presentations/{id}/cohost` | per control | A `Control` that a capability allows (table above) → the new `PresenterFrame`. Any other control, or one the caller's capabilities do not cover, is `403 forbidden` and audited as `cohost.denied`. Allowed controls are audited as `live.<action>` with `"via": "cohost"` and the actor. |
 
 Every request checks the capability again, so changing or removing a grant takes effect at once. In cluster mode these requests are proxied to the node that owns the live session, like the presenter's.
+
+**Presence and activity.** The presenter frame (never the big screen or participant frames) has `cohosts: [{id, name, since}]`, the people with the console open (longest present first), and `cohost_activity: [{user_id, name, kind, count, at}]`, the last 20 things co-hosts did, newest last. Repeated actions of one kind by one person within two minutes are merged (`count`). Kinds: `replies_approved`, `replies_hidden`, `words_hidden`, `words_shown`, `questions_approved`, `questions_answered`, `questions_hidden`, `questions_replied`, `questions_pinned`, `questions_merged` (`count` = questions merged), `questions_updated`, `followup`, `slide`. Actions count when they come through `POST …/cohost`, from someone who may not present, or with the header `X-Plenum-Console: cohost` on `POST …/qa` and `POST …/live/followup` (the console sends it, so an editor helping counts too; it only labels the caller's own, already authorised action). Label management and `unpin` are not listed.
 
 ---
 

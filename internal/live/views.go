@@ -432,6 +432,11 @@ type PresenterFrame struct {
 	// Replies is the big screen's scroll position in the current slide's
 	// reply list and the reply zoomed on it (replyview.go).
 	Replies *RepliesView `json:"replies,omitempty"`
+	// Cohosts are the co-hosts with the console open now and
+	// CohostActivity their recent actions, oldest first (cohost.go).
+	// Presenter audience only.
+	Cohosts        []CohostPresence `json:"cohosts,omitempty"`
+	CohostActivity []CohostActivity `json:"cohost_activity,omitempty"`
 }
 
 // MaxQuestionsInFeed bounds Q&A items sent to participants.
@@ -579,6 +584,10 @@ func (s *Session) presenterFrame() *PresenterFrame {
 	f.Overlay = s.overlayView()
 	f.Special = s.specialView()
 	f.Replies = s.repliesView()
+	f.Cohosts = s.cohostViews()
+	if len(s.activity) > 0 {
+		f.CohostActivity = append([]CohostActivity(nil), s.activity...)
+	}
 	if s.rehearsal != nil {
 		v := *s.rehearsal
 		f.Rehearsal = &v

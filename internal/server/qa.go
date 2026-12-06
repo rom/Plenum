@@ -23,16 +23,22 @@ const maxQABody = 32 << 10
 
 // qaSession resolves the presentation (moderate access) and its session.
 func (s *Server) qaSession(w http.ResponseWriter, r *http.Request) (*model.Presentation, *live.Session, bool) {
-	p, ok := s.loadPres(w, r, auth.ActModerate)
+	p, _, sess, ok := s.qaSessionAccess(w, r)
+	return p, sess, ok
+}
+
+// qaSessionAccess is qaSession that also returns the access subject.
+func (s *Server) qaSessionAccess(w http.ResponseWriter, r *http.Request) (*model.Presentation, auth.Subject, *live.Session, bool) {
+	p, sub, ok := s.loadPresAccess(w, r, auth.ActModerate)
 	if !ok {
-		return nil, nil, false
+		return nil, sub, nil, false
 	}
 	sess, err := s.live.Get(r.Context(), p.ID)
 	if err != nil {
 		s.fail(w, r, err)
-		return nil, nil, false
+		return nil, sub, nil, false
 	}
-	return p, sess, true
+	return p, sub, sess, true
 }
 
 // handleQASnapshot returns the moderator view: the presenter frame, which
@@ -97,7 +103,7 @@ func validQAAction(a string) bool {
 
 // handleQAAction applies one moderation command.
 func (s *Server) handleQAAction(w http.ResponseWriter, r *http.Request) {
-	p, sess, ok := s.qaSession(w, r)
+	p, sub, sess, ok := s.qaSessionAccess(w, r)
 	if !ok {
 		return
 	}
@@ -148,6 +154,10 @@ func (s *Server) handleQAAction(w http.ResponseWriter, r *http.Request) {
 		detail["label"] = id
 	}
 	s.audit(r.Context(), r, "", "qa."+a.Action, "presentation", p.ID, "success", detail)
+	if helping(r, sub) {
+		kind, n := qaActivity(a)
+		sess.NoteCohost(me.ID, displayName(me), kind, n)
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"id": id, "frame": sess.Snapshot()})
 }
 

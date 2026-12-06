@@ -270,10 +270,14 @@ func (s *Server) handleFollowUp(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	out, err := s.insertFollowUp(r.Context(), r, p, sess, followUpCaller{user: principalFrom(r.Context()).user, via: via}, in)
+	me := principalFrom(r.Context()).user
+	out, err := s.insertFollowUp(r.Context(), r, p, sess, followUpCaller{user: me, via: via}, in)
 	if err != nil {
 		s.fail(w, r, err)
 		return
+	}
+	if !out.Replayed && helping(r, sub) {
+		sess.NoteCohost(me.ID, displayName(me), "followup", 1)
 	}
 	writeJSON(w, http.StatusOK, out)
 }

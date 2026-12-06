@@ -79,6 +79,8 @@ func (s *Session) SlideList() []SlideRef {
 func (s *Session) screenFrame() *PresenterFrame {
 	f := s.presenterFrame()
 	f.Next, f.HiddenWords, f.UnmergedWords, f.HiddenSlides, f.TeamSizes, f.Labels = nil, nil, nil, nil, nil, nil
+	// Who helps the presenter is not for the room.
+	f.Cohosts, f.CohostActivity = nil, nil
 	f.Questions = s.feedQuestions()
 	// Links, the way back and the next presentation name other
 	// presentations: embeds never see them.

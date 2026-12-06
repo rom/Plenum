@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/rom/plenum/internal/auth"
 	"github.com/rom/plenum/internal/live"
@@ -412,5 +413,118 @@ func TestCohost_WordsAndEditors(t *testing.T) {
 	}
 	if r := ed.do("POST", cohostPath(f.p.ID), live.Control{Action: "prev"}); r.code != 200 {
 		t.Fatalf("editor prev: %d", r.code)
+	}
+}
+
+// TestCohost_PresenceAndActivity: the presenter sees who has the co-host
+// console open and what co-hosts did; the presenter's own actions are not
+// listed; the e-mail invitation links to the console.
+func TestCohost_PresenceAndActivity(t *testing.T) {
+	f := newCohostFixture(t)
+	e := f.e
+	e.user("co@x.se", auth.RolePresenter)
+	co := e.client()
+	co.do("POST", "/api/v1/auth/login", map[string]string{"email": "co@x.se", "password": testPassword})
+	co.refreshCSRF()
+	cohostAs(t, f.owner, f.p.ID, "co@x.se", "replies", "qa", "followup", "slides")
+	viewer := e.user("viewer@x.se", auth.RolePresenter)
+	e.grant(f.p.ID, "viewer@x.se", auth.ShareViewer)
+	presence := cohostPath(f.p.ID) + "/presence"
+	if r := co.do("POST", presence, map[string]any{}); r.code != 204 {
+		t.Fatalf("beat: %d %s", r.code, r.body)
+	}
+	if r := viewer.do("POST", presence, map[string]any{}); r.code != 404 {
+		t.Fatalf("viewer beat: %d", r.code)
+	}
+	if r := co.do("POST", presence, map[string]any{"leave": "yes"}); r.code != 400 {
+		t.Fatalf("bad beat: %d", r.code)
+	}
+	frame := func() live.PresenterFrame {
+		var fr live.PresenterFrame
+		f.owner.do("GET", "/api/v1/presentations/"+f.p.ID+"/live", nil).json(t, &fr)
+		return fr
+	}
+	if fr := frame(); len(fr.Cohosts) != 1 || fr.Cohosts[0].Name != "Test" || fr.Cohosts[0].ID != e.uid("co@x.se") {
+		t.Fatalf("presence %+v", fr.Cohosts)
+	}
+	// The presenter's own moderation is not "co-host activity".
+	f.owner.qa(f.p.ID, map[string]any{"action": "status", "target": f.q.ID, "status": "visible"})
+	if fr := frame(); len(fr.CohostActivity) != 0 {
+		t.Fatalf("presenter's action listed: %+v", fr.CohostActivity)
+	}
+	// Co-host actions are, through every route.
+	entry := f.openTextEntry(t)
+	co.do("POST", cohostPath(f.p.ID), live.Control{Action: "entry_status", Target: entry, Status: store.StatusVisible})
+	co.do("POST", cohostPath(f.p.ID), live.Control{Action: "entry_status", Target: entry, Status: store.StatusHidden})
+	co.qa(f.p.ID, map[string]any{"action": "status", "target": f.q.ID, "status": "answered"})
+	co.qa(f.p.ID, map[string]any{"action": "label_create", "name": "Later", "color": "blue"})
+	co.followUp(f.p.ID, map[string]any{"request_id": model.NewID(), "type": "open_text", "title": "More?"})
+	co.do("POST", cohostPath(f.p.ID), live.Control{Action: "next"})
+	var kinds []string
+	for _, a := range frame().CohostActivity {
+		if a.Name != "Test" || a.Count != 1 || a.UserID != e.uid("co@x.se") {
+			t.Errorf("entry %+v", a)
+		}
+		kinds = append(kinds, a.Kind)
+	}
+	if got := strings.Join(kinds, ","); got != "replies_approved,replies_hidden,questions_answered,followup,slide" {
+		t.Fatalf("activity %s", got)
+	}
+	// The presenter's console marked as co-host console counts too.
+	r := f.owner.raw("POST", "/api/v1/presentations/"+f.p.ID+"/qa", strings.NewReader(`{"action":"status","target":"`+f.q.ID+`","status":"hidden"}`),
+		map[string]string{"Content-Type": "application/json", cohostConsoleHeader: "cohost"})
+	if r.code != 200 || frame().CohostActivity[5].Kind != "questions_hidden" {
+		t.Fatalf("console header: %d", r.code)
+	}
+	co.do("POST", presence, map[string]any{"leave": true})
+	if fr := frame(); len(fr.Cohosts) != 0 {
+		t.Fatalf("after leave %+v", fr.Cohosts)
+	}
+}
+
+func TestCohost_ActivityKinds(t *testing.T) {
+	for c, want := range map[live.Control]string{
+		{Action: "entry_status", Status: "visible"}: "replies_approved", {Action: "entry_status", Status: "hidden"}: "replies_hidden",
+		{Action: "entry_status", Status: "pending"}: "", {Action: "hide_word"}: "words_hidden", {Action: "show_word"}: "words_shown",
+		{Action: "goto"}: "slide", {Action: "prev"}: "slide", {Action: "stop"}: "",
+	} {
+		if got := controlActivity(c); got != want {
+			t.Errorf("%+v: %q", c, got)
+		}
+	}
+	for _, tc := range []struct {
+		a    live.QAAction
+		kind string
+		n    int
+	}{
+		{live.QAAction{Action: "status", Status: "visible"}, "questions_approved", 1},
+		{live.QAAction{Action: "status", Status: "hidden"}, "questions_hidden", 1},
+		{live.QAAction{Action: "status", Status: "pending"}, "questions_updated", 1},
+		{live.QAAction{Action: "reply"}, "questions_replied", 1},
+		{live.QAAction{Action: "pin"}, "questions_pinned", 1},
+		{live.QAAction{Action: "merge", IDs: []string{"a", "b"}}, "questions_merged", 2},
+		{live.QAAction{Action: "assign"}, "questions_updated", 1},
+		{live.QAAction{Action: "unpin"}, "", 0},
+		{live.QAAction{Action: "label_delete"}, "", 0},
+	} {
+		if k, n := qaActivity(tc.a); k != tc.kind || n != tc.n {
+			t.Errorf("%+v: %q %d", tc.a, k, n)
+		}
+	}
+}
+
+// TestCohost_InviteMail: the invitation e-mail of a co-host links to the
+// co-host console.
+func TestCohost_InviteMail(t *testing.T) {
+	e := newEnv(t, withMail)
+	owner := e.user("owner@x.se", auth.RolePresenter)
+	e.user("co@x.se", auth.RolePresenter)
+	p := owner.createPres(qaDeck())
+	if r := owner.do("POST", "/api/v1/presentations/"+p.ID+"/access", map[string]any{"email": "co@x.se", "role": "co-host", "notify": true}); r.code != 201 {
+		t.Fatalf("grant: %d %s", r.code, r.body)
+	}
+	e.srv.FlushMail(5 * time.Second)
+	if msgs := e.mail.To("co@x.se"); len(msgs) != 1 || !strings.Contains(msgs[0].Text, "/cohost/"+p.ID) {
+		t.Fatalf("mail %+v", msgs)
 	}
 }

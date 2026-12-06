@@ -50,6 +50,7 @@
   import { provideQRZoom } from '../state/qrzoom';
   import SpreadView from '../components/SpreadView.svelte';
   import ReactionTotals from '../components/ReactionTotals.svelte';
+  import CohostBar from '../components/CohostBar.svelte';
   import { consoleSpread, setConsoleSpread } from '../lib/spread';
 
   // With rid set this is the console of a rehearsal or demo run: the same
@@ -559,6 +560,7 @@
       {/if}
     {/if}
   </header>
+  {#if f && !rehearsing}<CohostBar cohosts={f.cohosts} activity={f.cohost_activity} />{/if}
   {#if manualCopy}
     <div class="manualcopy">
       <label for="manual-copy">{t('present.copyManualLabel')}</label>

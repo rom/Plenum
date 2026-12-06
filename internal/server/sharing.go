@@ -406,8 +406,11 @@ func (s *Server) handleUserSearch(w http.ResponseWriter, r *http.Request) {
 // results for viewers.
 func (s *Server) notifyShare(from, to *store.User, p *model.Presentation, role string) bool {
 	path := "/edit/" + p.ID
-	if role == auth.ShareViewer {
+	switch role {
+	case auth.ShareViewer:
 		path = "/results/" + p.ID
+	case auth.ShareCoHost:
+		path = "/cohost/" + p.ID
 	}
 	name := from.Name
 	if name == "" {

@@ -35,6 +35,7 @@
     results: () => import('./views/Results.svelte'),
     moderate: () => import('./views/Moderate.svelte'),
     speaker: () => import('./views/Moderate.svelte'),
+    cohost: () => import('./views/Cohost.svelte'),
     analytics: () => import('./views/Analytics.svelte'),
     sessions: () => import('./views/Sessions.svelte'),
     catalogue: () => import('./views/Catalogue.svelte'),
