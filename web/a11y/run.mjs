@@ -1600,6 +1600,86 @@ async function cohostChecks(browser, op, srv, ctxOpts) {
   await api(op, srv.url, 'DELETE', `/api/v1/presentations/${p.id}`);
 }
 
+// Background pictures and picture tools: the picture library's
+// Backgrounds tab with the live preview of the slide (big screen and
+// phone), the picture tools for the presentation background (preview,
+// contrast, overlay) and for a slide picture (crop box, numeric fields),
+// a big screen showing a slide with a transformed background, and a phone
+// with a transformed slide picture.
+async function bgChecks(browser, op, srv, ctxOpts) {
+  await api(op, srv.url, 'PUT', '/api/v1/auth/tour', { done: true });
+  const art = await (await op.request.get(srv.url + '/art/bg/thumb/moose-at-a-misty-nordic-lake.webp')).status();
+  if (art !== 200) throw new Error('background thumbnail: ' + art);
+  const pres = await api(op, srv.url, 'POST', '/api/v1/presentations/import', {
+    title: 'Backgrounds check',
+    settings: { background: 'bg:moose-at-a-misty-nordic-lake', background_fx: { zoom: 1.4, x: 0.3, brightness: -10 } },
+    slides: [
+      {
+        type: 'content',
+        title: 'Welcome to the lake',
+        body: 'A transformed background and picture',
+        background: 'bg:golden-swedish-cinnamon-buns',
+        background_fx: { rotate: 8, flip_h: true, crop: { x: 0.1, y: 0.1, w: 0.7, h: 0.7, aspect: '16:9' }, saturate: -40, blur: 2, tint: '#203060', tint_opacity: 0.25 },
+        image: 'clipart:sauna',
+        image_alt: 'A sauna',
+        image_fx: { rotate: -90, flip_v: true, crop: { x: 0, y: 0.1, w: 1, h: 0.8 } },
+      },
+      { type: 'multiple_choice', title: 'Coffee or tea?', options: [{ id: 'a', label: 'Coffee' }, { id: 'b', label: 'Tea' }] },
+    ],
+  });
+  const ed = await op.newPage();
+  await quietSignIn(ed, op, srv);
+  await ed.goto(srv.url + '/edit/' + pres.id);
+  await ed.waitForSelector('.slides li');
+  await ed.getByRole('tab', { name: 'Design' }).click();
+  await ed.waitForSelector('.bgf');
+  // With the keyboard, as the design panel scrolls under the sticky editor bar.
+  await ed.getByRole('button', { name: /^Choose a background\s*:\s*Background image$/ }).first().focus();
+  await ed.keyboard.press('Enter');
+  await ed.waitForSelector('dialog[open] .grid.photos .opt img.ph');
+  await check(ed, 'picture library: Backgrounds tab', { settle: 600 });
+  await ed.locator('dialog[open] .grid.photos .opt').nth(3).click();
+  await ed.waitForSelector('dialog[open] [data-art-stage] .pv-phone .stage');
+  await check(ed, 'picture library: background preview on the big screen and a phone', { settle: 800 });
+  await ed.keyboard.press('Escape');
+  await ed.waitForSelector('dialog[open]', { state: 'detached' });
+  await ed.locator('.bgf [data-fx-open]').first().focus();
+  await ed.keyboard.press('Enter');
+  await ed.waitForSelector('dialog[open] [data-picture-editor] [data-contrast]');
+  await check(ed, 'picture tools: presentation background with preview and contrast', { settle: 800 });
+  await ed.getByRole('radio', { name: 'Choose the strength' }).check();
+  await ed.locator('dialog[open] .cropbox .box').focus();
+  await ed.keyboard.press('ArrowRight');
+  await check(ed, 'picture tools: custom overlay and the crop box', { settle: 500 });
+  await ed.locator('dialog[open] [data-fx-apply]').click();
+  await ed.waitForSelector('dialog[open]', { state: 'detached' });
+  await ed.getByRole('tab', { name: 'Content' }).click();
+  await ed.locator('.imgrow [data-fx-open]').focus();
+  await ed.keyboard.press('Enter');
+  await ed.waitForSelector('dialog[open] [data-picture-editor] .cropbox');
+  await check(ed, 'picture tools: slide picture', { settle: 800 });
+  await ed.keyboard.press('Escape');
+  await ed.close();
+
+  await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'start' });
+  const sctx = await browser.newContext(ctxOpts);
+  await sctx.addCookies(await op.cookies());
+  const scr = await sctx.newPage();
+  await quietSignIn(scr, op, srv);
+  await scr.goto(srv.url + '/screen/' + pres.id);
+  await scr.waitForSelector('.stage [data-bg-layer] .win:not([style*="hidden"])');
+  await scr.waitForSelector('.stage .fxpic.img .win:not([style*="hidden"])');
+  await check(scr, 'screen: slide with a transformed background and picture', { settle: 800 });
+  const pctx = await browser.newContext({ ...ctxOpts, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const ph = await pctx.newPage();
+  await ph.goto(srv.url + '/j/' + pres.code);
+  await ph.waitForSelector('.fxpic.qimg .win:not([style*="hidden"])');
+  await check(ph, 'participant: transformed slide picture', { settle: 600 });
+  for (const c of [sctx, pctx]) await c.close();
+  await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'stop' });
+  await api(op, srv.url, 'DELETE', `/api/v1/presentations/${pres.id}`);
+}
+
 async function main() {
   const srv = await startServer();
   const browser = await chromium.launch();
@@ -3447,6 +3527,7 @@ async function main() {
       await logoChecks(browser, op, srv, ctxOpts);
       await quizgenChecks(browser, op, srv, ctxOpts);
       await cohostChecks(browser, op, srv, ctxOpts);
+      await bgChecks(browser, op, srv, ctxOpts);
       // Compliance tabs (legal holds, trash, approvals, audit integrity).
       const tabs = page.locator('[role=tab]');
       for (let i = 3; i < (await tabs.count()); i++) {

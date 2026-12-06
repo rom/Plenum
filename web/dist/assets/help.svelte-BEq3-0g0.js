@@ -1,0 +1,1 @@
+import{sc as e}from"./index-ew2qHBaj.js";var t=e({open:!1,loaded:!1,tab:`shortcuts`,context:`app`,anchor:``});function n(e={}){t.tab=e.tab??t.tab,t.context=e.context??`app`,t.anchor=e.anchor??``,t.loaded=!0,t.open=!0}function r(e){t.open?t.open=!1:n({tab:`shortcuts`,context:e})}export{n,r,t};

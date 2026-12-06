@@ -34,3 +34,47 @@ func SlideBackground(set Settings, s *Slide) string {
 	}
 	return s.Background
 }
+
+// normalizeBackgroundFx checks the transform of a background and drops it
+// when there is no picture to transform.
+func normalizeBackgroundFx(fx **ImageFx, bg, field string) error {
+	if bg == "" || bg == BackgroundNone {
+		*fx = nil
+		return nil
+	}
+	n, err := NormalizeImageFx(*fx, field, true)
+	if err == nil {
+		*fx = n
+	}
+	return err
+}
+
+// normalizeSlideFx checks the transforms of a slide's own background and
+// of its picture. A pin board or jigsaw picture keeps no transform: its
+// areas and pieces are placed on the picture as it is.
+func normalizeSlideFx(s *Slide, f func(string) string) error {
+	if err := normalizeBackgroundFx(&s.BackgroundFx, s.Background, f("background_fx")); err != nil {
+		return err
+	}
+	if s.Image == "" || slidePicturePlace(s) == art.PlaceBoard {
+		s.ImageFx = nil
+		return nil
+	}
+	n, err := NormalizeImageFx(s.ImageFx, f("image_fx"), false)
+	if err == nil {
+		s.ImageFx = n
+	}
+	return err
+}
+
+// SlideBackgroundFx returns the transform of the background shown on a
+// slide: the slide's own with its own background, else the presentation's.
+func SlideBackgroundFx(set Settings, s *Slide) *ImageFx {
+	switch {
+	case s == nil || s.Background == "":
+		return set.BackgroundFx
+	case s.Background == BackgroundNone:
+		return nil
+	}
+	return s.BackgroundFx
+}

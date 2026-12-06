@@ -46,6 +46,8 @@
   import { DEFAULT_REACTIONS } from '../lib/reactions';
   import EffectPicker from '../components/EffectPicker.svelte';
   import BackgroundField from '../components/BackgroundField.svelte';
+  import PictureEditor from '../components/PictureEditor.svelte';
+  import type { ImageFx } from '../lib/imagefx';
   import SlideBackgroundEditor from '../components/SlideBackgroundEditor.svelte';
   import LinkEditor from '../components/LinkEditor.svelte';
   import SoundSettingsEditor from '../components/SoundSettingsEditor.svelte';
@@ -227,14 +229,29 @@
   const ownSound = $derived(overriddenCount(pres?.slides, 'sound'));
   const ownBackground = $derived(overriddenCount(pres?.slides, 'background'));
   // The current slide with a picture in place, for the picture library's live preview.
-  function slidePicturePreview(ref: string) {
+  function slidePicturePreview(ref: string, fx?: ImageFx) {
     const s = pres?.slides[sel];
-    return { slide: s ? { ...s, image: ref } : undefined, settings: pres!.settings, code: pres?.code ?? '', title: pres?.title ?? '' };
+    return { slide: s ? { ...s, image: ref, image_fx: fx } : undefined, settings: pres!.settings, code: pres?.code ?? '', title: pres?.title ?? '' };
   }
   // The current slide with a presentation background, for the background picker's live preview.
-  function deckBackgroundPreview(ref: string) {
+  function deckBackgroundPreview(ref: string, fx?: ImageFx) {
     const s = pres?.slides[sel];
-    return { slide: s ? { ...s, background: undefined } : undefined, settings: { ...pres!.settings, background: ref }, code: pres?.code ?? '', title: pres?.title ?? '' };
+    return { slide: s ? { ...s, background: undefined } : undefined, settings: { ...pres!.settings, background: ref, background_fx: fx }, code: pres?.code ?? '', title: pres?.title ?? '' };
+  }
+  // A new presentation background drops the transform of the old one.
+  function setDeckBackground(v: string) {
+    if (!pres) return;
+    if (v !== pres.settings.background) delete pres.settings.background_fx;
+    setSetting('background', v);
+  }
+  // The picture tools for the slide picture.
+  let picTools = $state(false);
+  function setSlideImageFx(fx: ImageFx | undefined) {
+    const s = pres?.slides[sel];
+    if (!s) return;
+    if (fx) s.image_fx = fx;
+    else delete s.image_fx;
+    changed();
   }
   // New slides' default texts reach the audience: in the presentation's language.
   const tr = (k: string) => tIn(pres?.settings.language ?? '', k);
@@ -757,6 +774,7 @@
     }
     const s = pres.slides[sel];
     if (!s) return;
+    if (ref !== s.image) delete s.image_fx;
     s.image = ref;
     s.image_alt = alt;
     changed();
@@ -827,7 +845,7 @@
 {#snippet deckBackground()}
   {#if pres}
     <div class="field"><span class="label">{t('editor.background')}</span>
-      <BackgroundField value={pres.settings.background ?? ''} label={t('editor.background')} onchange={(v) => setSetting('background', v)} previewOf={deckBackgroundPreview} disabled={readonly} />
+      <BackgroundField value={pres.settings.background ?? ''} fx={pres.settings.background_fx} label={t('editor.background')} onchange={setDeckBackground} onfx={(fx) => setSetting('background_fx', fx)} previewOf={deckBackgroundPreview} disabled={readonly} />
       {#if ownBackground}<p class="hint scope-count">{t('bg.slideTitle')}: {t('scope.overriddenOn', { count: ownBackground })}</p>{/if}
     </div>
   {/if}
@@ -870,6 +888,7 @@
     {#if perms?.actions.present !== false}<ScheduleDialog bind:open={scheduleOpen} id={pres.id} title={pres.title} />{/if}
     <ShareDialog bind:open={shareOpen} presentationId={pres.id} title={pres.title} />
     {#if useInOpen}<UseInDialog bind:open={useInOpen} id={pres.id} code={pres.code ?? ''} />{/if}
+    {#if picTools && pres.slides[sel]?.image}<PictureEditor bind:open={picTools} src={pres.slides[sel].image!} fx={pres.slides[sel].image_fx} previewOf={slidePicturePreview} onapply={setSlideImageFx} />{/if}
     {#if artOpen}<ArtPicker bind:open={artOpen} value={artFor === 'logo' ? (pres.settings.logo ?? '') : (pres.slides[sel]?.image ?? '')} alt={artFor === 'logo' ? '' : (pres.slides[sel]?.image_alt ?? '')} allowDecorative withAlt={artFor !== 'logo'} place={artFor === 'logo' ? 'logo' : pinBoard(pres.slides[sel]) ? 'board' : 'slide'} previewOf={artFor === 'slide' && !pinBoard(pres.slides[sel]) ? slidePicturePreview : undefined} onpick={pickArt} />{/if}
     {#if quizgenOpen}<QuizGenerator bind:open={quizgenOpen} presentationId={pres.id} language={pres.settings.language} deckTitle={pres.title} aiOptOut={!!pres.settings.ai_opt_out} oninsert={insertGenerated} />{/if}
     {#if catOpen}<CataloguePanel bind:open={catOpen} presentationId={pres.id} position={sel} language={pres.settings.language} oninsert={insertFromCatalogue} />{/if}
@@ -1188,14 +1207,15 @@
               {#if !(slide.type === 'quiz' && slide.quiz_kind === 'pin') && slide.type !== 'jigsaw'}
               <div class="field"><span class="label">{t('editor.image')}</span>
                 {#if slide.image}
-                  <div class="imgrow"><img use:art={slide.image} alt={t('editor.imageAlt')} /><button class="btn sm" type="button" onclick={() => openArt('slide')}><Icon name="palette" size={16} />{t('art.open')}<span class="sr-only">: {t('editor.image')}</span></button><button class="btn sm danger" onclick={() => { slide.image = ''; slide.image_alt = ''; changed(); }}><Icon name="trash" size={16} />{t('editor.remove')}</button></div>
+                  <div class="imgrow"><img use:art={slide.image} alt={t('editor.imageAlt')} /><button class="btn sm" type="button" onclick={() => openArt('slide')}><Icon name="palette" size={16} />{t('art.open')}<span class="sr-only">: {t('editor.image')}</span></button>{#if !pinBoard(slide)}<button class="btn sm" type="button" aria-haspopup="dialog" disabled={readonly} onclick={() => (picTools = true)} data-fx-open><Icon name="sliders" size={16} />{t('fx.edit')}<span class="sr-only">: {t('editor.image')}</span></button>{/if}<button class="btn sm danger" onclick={() => { slide.image = ''; slide.image_alt = ''; delete slide.image_fx; changed(); }}><Icon name="trash" size={16} />{t('editor.remove')}</button></div>
+                  {#if slide.image_fx}<p class="hint">{t('fx.editedHint')}</p>{/if}
                   <label class="field imgalt"><span>{t('editor.altText')} <small class="muted">({t('common.optional')})</small></span>
                     <input value={slide.image_alt ?? ''} maxlength="300" aria-describedby="slide-img-alt-hint" oninput={(e) => { slide.image_alt = (e.currentTarget as HTMLInputElement).value; changed(); }} />
                     <small class="hint" id="slide-img-alt-hint">{t('editor.imageAltHint')}</small>
                   </label>
                 {:else}
                   <div class="imgrow">
-                    <label class="btn sm upload"><Icon name="image" size={16} />{uploading === 'slide' ? t('editor.uploading') : t('editor.upload')}<input type="file" accept="image/png,image/jpeg,image/gif,image/webp" class="sr-only" onchange={(e) => upload(e, (u) => { slide.image = u; slide.image_alt = ''; }, 'slide')} /></label>
+                    <label class="btn sm upload"><Icon name="image" size={16} />{uploading === 'slide' ? t('editor.uploading') : t('editor.upload')}<input type="file" accept="image/png,image/jpeg,image/gif,image/webp" class="sr-only" onchange={(e) => upload(e, (u) => { slide.image = u; slide.image_alt = ''; delete slide.image_fx; }, 'slide')} /></label>
                     <button class="btn sm" type="button" onclick={() => openArt('slide')}><Icon name="palette" size={16} />{t('art.open')}<span class="sr-only">: {t('editor.image')}</span></button>
                   </div>
                 {/if}

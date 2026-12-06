@@ -135,6 +135,9 @@ export interface Slide {
   image?: string;
   /** The slide's own background (a library picture, upload or URL, or "none"); empty uses the presentation's (lib/background.ts). */
   background?: string;
+  /** The transform of the slide's own background and of its picture (lib/imagefx.ts). */
+  background_fx?: import('./imagefx').ImageFx;
+  image_fx?: import('./imagefx').ImageFx;
   notes?: string;
   options?: Option[];
   multi_select?: boolean;
@@ -436,6 +439,8 @@ export interface Settings {
   theme: string;
   font: string;
   background?: string;
+  /** The transform of the background (lib/imagefx.ts). */
+  background_fx?: import('./imagefx').ImageFx;
   frame: string;
   layout: string;
   logo?: string;
@@ -986,6 +991,7 @@ export interface SpecialView {
   body?: string;
   image?: string;
   image_alt?: string;
+  image_fx?: import('./imagefx').ImageFx;
   agenda?: string[];
   /** Pause: server time (ms) the break ends. */
   until?: number;

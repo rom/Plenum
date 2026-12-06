@@ -6,7 +6,7 @@
   import { brandingVars, styleString } from '../lib/color';
   import { isInteractive, pinBoard } from '../lib/slides';
   import { audienceLang, audienceT, provideAudience } from '../state/audience.svelte';
-  import { decorationOf, loadThemes } from '../state/themes.svelte';
+  import { decorationOf, loadThemes, themes } from '../state/themes.svelte';
   import ResultsView from './ResultsView.svelte';
   import SpreadView from './SpreadView.svelte';
   import JoinBar from './JoinBar.svelte';
@@ -27,7 +27,9 @@
   import SlideEffects from './SlideEffects.svelte';
   import { effectEmoji, titleVars, type FxStage, type Motion } from '../lib/effects';
   import { reactionSetFor } from '../lib/reactions';
-  import { backgroundURL, effectiveBackground } from '../lib/background';
+  import { backgroundURL, effectiveBackground, effectiveBackgroundFx } from '../lib/background';
+  import { overlayOf, type PictureStats } from '../lib/imagefx';
+  import FxPicture from './FxPicture.svelte';
 
   let {
     slide,
@@ -105,8 +107,24 @@
   const audience = audienceLang();
   const lang = $derived(audience());
   // The slide's own background or the presentation's (lib/background.ts).
-  const bgSrc = $derived(backgroundURL(effectiveBackground(settings, active ? slide : undefined)));
-  const vars = $derived(styleString({ ...brandingVars(settings.primary_color, settings.accent_color), ...(bgSrc ? { 'background-image': `url("${bgSrc}")` } : {}) }));
+  // It is drawn with its transform (FxPicture) under the theme colour
+  // (the overlay): the presenter's, or automatic from the picture's
+  // brightness and the theme's text colour (lib/imagefx.ts).
+  const bgRef = $derived(effectiveBackground(settings, active ? slide : undefined));
+  const bgSrc = $derived(backgroundURL(bgRef));
+  const bgFx = $derived(bgSrc ? effectiveBackgroundFx(settings, active ? slide : undefined) : undefined);
+  let bgInfo = $state<(PictureStats & { w: number; h: number }) | undefined>();
+  $effect(() => {
+    const ref = bgRef;
+    bgInfo = undefined;
+    if (!ref.startsWith('bg:')) return;
+    import('../lib/bglib').then((m) => {
+      if (ref === bgRef) bgInfo = m.bgInfoOf(ref);
+    });
+  });
+  const theme = $derived(themes.list.find((th) => th.name === settings.theme));
+  const veil = $derived(bgSrc ? overlayOf(bgFx, theme ? { bg: theme.bg, text: theme.text } : undefined, bgInfo) : 0);
+  const vars = $derived(styleString({ ...brandingVars(settings.primary_color, settings.accent_color), ...(bgSrc ? { '--bg-veil': String(veil) } : {}) }));
   const layout = $derived(settings.layout || 'classic');
   const showResults = $derived(!!slide && (slide.type === 'leaderboard' || (resultsVisible && isInteractive(slide.type))));
   const qrOnly = $derived(!!join?.qr_only && !!join.url);
@@ -201,6 +219,11 @@
   let motion = $state<Motion | null>(null);
 </script>
 
+{#snippet picture(s: Slide, cls: string)}
+  {#if s.image_fx}<FxPicture src={s.image!} fx={s.image_fx} alt={s.image_alt ?? ''} class="img {cls}" />
+  {:else}<img use:art={s.image} alt={s.image_alt ?? ''} class="img {cls}" />{/if}
+{/snippet}
+
 {#snippet player(s: Slide)}
   {#if s.video}<VideoPlayer video={s.video} mode={preview ? 'preview' : 'screen'} view={video} {serverTime} info={app.info?.video} />{/if}
 {/snippet}
@@ -220,6 +243,7 @@
   style={vars}
   lang={lang}
 >
+  {#if bgSrc}<div class="bg-layer" data-bg-layer><FxPicture src={bgRef} fx={bgFx} mode="cover" size={bgInfo ? { w: bgInfo.w, h: bgInfo.h } : undefined} /></div>{/if}
   {#if settings.show_join_bar !== false && code && layout !== 'minimal' && sp?.kind !== 'start'}
     <JoinBar {code} {publicURL} qr={!preview} compact={preview} {join} />
   {/if}
@@ -260,7 +284,7 @@
         </header>
         <div class="cc-main">
           <div class="cc-chart"><DataChartView chart={slide.data_chart} size="lg" {lang} /></div>
-          {#if slide.image}<img use:art={slide.image} alt={slide.image_alt ?? ''} class="img cc-img" />{/if}
+          {#if slide.image}{@render picture(slide, 'cc-img')}{/if}
         </div>
       </div>
     {:else if slide.type === 'content' && slide.video}
@@ -277,7 +301,7 @@
           <h1 class="title">{slide.title}</h1>
           {#if slide.body}<p class="text">{slide.body}</p>{/if}
         </div>
-        {#if slide.image}<img use:art={slide.image} alt={slide.image_alt ?? ''} class="img" />{/if}
+        {#if slide.image}{@render picture(slide, '')}{/if}
       </div>
     {:else}
       <header class="head">
@@ -295,7 +319,7 @@
       </header>
       <div class="main">
         {#if slide.video}<div class="vid side">{@render player(slide)}</div>
-        {:else if slide.image && layout === 'split' && !pinBoard(slide)}<img use:art={slide.image} alt={slide.image_alt ?? ''} class="img side" />{/if}
+        {:else if slide.image && layout === 'split' && !pinBoard(slide)}{@render picture(slide, 'side')}{/if}
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
         <div
           class="res"
@@ -328,7 +352,7 @@
             <p class="more">{ta('screen.more', { count: dropped })}</p>
           {/if}
         </div>
-        {#if slide.image && !slide.video && layout !== 'split' && !pinBoard(slide)}<img use:art={slide.image} alt={slide.image_alt ?? ''} class="img corner" />{/if}
+        {#if slide.image && !slide.video && layout !== 'split' && !pinBoard(slide)}{@render picture(slide, 'corner')}{/if}
       </div>
       {#if isInteractive(slide.type) && showResults}
         <div class="foot"><Icon name="users" size={18} /> {ta('screen.votes', { count: results?.respondents ?? respondents })}</div>
@@ -397,8 +421,12 @@
   /* The content area: what does not fit is dropped or scaled down (lib/fit.ts), and clipped, never drawn over the title or footer. */
   .res { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; justify-content: safe center; position: relative; overflow: hidden; }
   .img { border-radius: var(--radius); object-fit: cover; box-shadow: var(--shadow); }
-  .img.side { width: 34%; max-height: 100%; }
-  .img.corner { width: 22%; max-height: 40cqh; align-self: flex-start; }
+  /* A transformed picture is contained in its box, which can be larger than it: no frame around the box. */
+  .stage :global(.fxpic.img) { border-radius: var(--radius); }
+  .img.side, .stage :global(.fxpic.img.side) { width: 34%; max-height: 100%; }
+  .img.corner, .stage :global(.fxpic.img.corner) { width: 22%; max-height: 40cqh; align-self: flex-start; }
+  /* The background picture with its transform, under the overlay (::before) and the decoration. */
+  .bg-layer { position: absolute; inset: 0; z-index: -3; pointer-events: none; }
   .foot { display: flex; align-items: center; gap: 0.5em; justify-content: flex-end; font-size: min(clamp(10px, 1.6cqw, 30px), 5cqh); font-weight: 700; color: var(--muted); }
   .hero { display: grid; place-content: center; text-align: center; height: 100%; gap: 2cqh; grid-row: 1 / -1; }
   .hero .title { font-size: min(clamp(16px, 6cqw, 130px), 16cqh); }
@@ -406,7 +434,7 @@
   .cclock { position: absolute; top: 2.4cqh; right: 3cqw; z-index: 2; }
   .content { display: grid; align-content: safe center; gap: 3cqw; height: 100%; min-height: 0; overflow: hidden; grid-row: 1 / -1; }
   .content.with-image { grid-template-columns: 1fr 1fr; align-items: center; }
-  .content .img { width: 100%; max-height: 70cqh; }
+  .content .img, .content :global(.fxpic.img) { width: 100%; max-height: 70cqh; }
   .content.with-video { grid-template-rows: auto minmax(0, 1fr); align-content: stretch; gap: 2cqh; }
   .content.with-video .title { font-size: min(clamp(14px, 4cqw, 88px), 12cqh); }
   .vid { display: flex; align-items: center; justify-content: center; min-height: 0; min-width: 0; }
@@ -421,7 +449,7 @@
   .cc-chart { flex: 1; min-width: 0; min-height: 0; display: flex; }
   /* The chart takes the height it gets: its own minimum (8em, for small previews) grows with the zoom and would push the axis labels out of the content row, under the footer and the overlay controls. */
   .cc-chart :global(.plot) { min-height: 0; }
-  .cc-img { width: 26%; max-height: 100%; align-self: center; }
+  .cc-img, .stage :global(.fxpic.cc-img) { width: 26%; max-height: 100%; align-self: center; }
   .waiting { flex: none; text-align: center; color: var(--muted); font-size: clamp(11px, 2cqw, 40px); animation: pulse 2s infinite; margin: 0.6em 0 0; }
   .more { flex: none; text-align: center; color: var(--muted); font-size: calc(var(--stage-fs) * 0.8); font-weight: 700; margin: 0.6em 0 0; }
   .more.above { margin: 0 0 0.6em; }
