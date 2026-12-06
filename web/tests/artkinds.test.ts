@@ -140,10 +140,14 @@ describe('animations', () => {
 
 describe('avatars', () => {
   it('are many and diverse, in their categories', () => {
-    expect(AVATARS.length).toBeGreaterThanOrEqual(48);
+    expect(AVATARS.length).toBeGreaterThanOrEqual(110);
     expect([...AVATAR_CATEGORIES]).toEqual(goList('AvatarCategories'));
     expect(categoriesOf('avatar')).toEqual([...AVATAR_CATEGORIES]);
-    expect(AVATARS.filter((it) => it.cat === 'people').length).toBeGreaterThanOrEqual(24);
+    expect(AVATARS.filter((it) => it.cat === 'people').length).toBeGreaterThanOrEqual(60);
+    // Disabilities and assistive devices, religious head coverings and professions are represented.
+    for (const id of ['person-wheelchair', 'person-white-cane', 'person-cochlear-implant', 'person-hearing-aid', 'person-kippah', 'person-kufi', 'child-patka', 'person-hijab', 'person-turban', 'doctor', 'firefighter']) {
+      expect(AVATARS.some((it) => it.id === id), id).toBe(true);
+    }
     for (const c of AVATAR_CATEGORIES) expect(labels['art.avatarCat.' + c], c).toBeTruthy();
     // Several skin tones among the people.
     const skins = new Set(AVATARS.flatMap((it) => [...(it.svg ?? '').matchAll(/var\(--art-skin(?:-\d)?,(#[0-9a-f]{6})\)/g)].map((m) => m[1])));
