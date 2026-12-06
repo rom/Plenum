@@ -1,6 +1,8 @@
 package live
 
 import (
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/rom/plenum/internal/model"
@@ -12,8 +14,8 @@ import (
 // quizGraceMS tolerates network latency at the quiz deadline.
 const quizGraceMS = 1500
 
-// Reactions accepted from participants.
-var Reactions = []string{"like", "love", "laugh", "wow", "clap"}
+// MaxReactionTotal caps one emoji's running total on a slide.
+const MaxReactionTotal = 1_000_000_000
 
 func (s *Session) filterMode() moderation.Mode {
 	switch s.pres.Settings.Profanity {
@@ -436,7 +438,10 @@ func (s *Session) Upvote(pid, qid string, on bool) (int, error) {
 	return voteCount(q, kids), nil
 }
 
-// React records an emoji reaction shown on the big screen.
+// React records an emoji reaction: it floats up the big screen with the
+// next frame and adds to the current slide's running total. Only the
+// emoji of the current slide's set are accepted (see model.ReactionSetFor;
+// keys of the first version like "clap" still work).
 func (s *Session) React(pid, kind string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -446,18 +451,53 @@ func (s *Session) React(pid, kind string) error {
 	if !s.pres.Settings.Reactions || !s.state.Active {
 		return ErrClosed
 	}
-	valid := false
-	for _, r := range Reactions {
-		if r == kind {
-			valid = true
-		}
+	cur := s.reactionSlide()
+	set := s.pres.Settings.ReactionSetFor(cur)
+	if set == nil {
+		return ErrClosed
 	}
-	if !valid {
+	key := model.ReactionKey(kind)
+	if key == "" || !slices.Contains(set, key) {
 		return ErrBadAction
 	}
-	s.reactions[kind]++
+	s.reactions[key]++
+	if cur != nil {
+		if s.state.Reactions == nil {
+			s.state.Reactions = map[string]map[string]int{}
+		}
+		m := s.state.Reactions[cur.ID]
+		if m == nil {
+			m = map[string]int{}
+			s.state.Reactions[cur.ID] = m
+		}
+		if m[key] < MaxReactionTotal {
+			m[key]++
+		}
+		s.stateDirty = true
+	}
 	s.version++
 	return nil
+}
+
+// reactionSlide is the slide reactions count for: the current slide in
+// presenter pace, none in audience pace (each phone is on its own slide;
+// the presentation's set applies). Caller holds s.mu.
+func (s *Session) reactionSlide() *model.Slide {
+	if s.pres.Settings.Pace == "audience" {
+		return nil
+	}
+	return s.current()
+}
+
+// reactionTotals is a copy of a slide's running totals. Caller holds s.mu.
+func (s *Session) reactionTotals(id string) map[string]int {
+	m := s.state.Reactions[id]
+	if len(m) == 0 {
+		return nil
+	}
+	out := make(map[string]int, len(m))
+	maps.Copy(out, m)
+	return out
 }
 
 // Control is a presenter command.
@@ -625,6 +665,7 @@ func (s *Session) Control(c Control) error {
 			}
 		}
 		s.state.Rounds[id]++
+		delete(s.state.Reactions, id)
 		delete(s.state.Phases, id)
 		delete(s.state.Puzzles, id)
 		delete(s.state.HiddenWords, id)
@@ -641,6 +682,7 @@ func (s *Session) Control(c Control) error {
 		s.state.Unmerged = map[string][]string{}
 		s.state.Phases = map[string]string{}
 		s.state.Puzzles = map[string]*PuzzleState{}
+		s.state.Reactions = nil
 		s.slides = map[string]*slideData{}
 		s.enterSlide(s.state.SlideIndex)
 	case "entry_status":

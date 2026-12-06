@@ -177,6 +177,10 @@ export interface Slide {
   timer_end?: 'show';
   /** Where the countdown is shown: absent = big screen and phones. */
   timer_show?: 'screen' | 'phones';
+  /** Reactions on this slide: inherit the presentation's set (absent), its own set, or none. */
+  reaction_mode?: 'custom' | 'off';
+  /** The slide's own reactions (emoji ids of the library) when reaction_mode is custom. */
+  reaction_set?: string[];
   /** Slider: distance from the target that counts as close (default 5 % of the range). */
   tolerance?: number;
   video?: Video;
@@ -445,6 +449,8 @@ export interface Settings {
   language: string;
   nicknames: boolean;
   reactions: boolean;
+  /** The presentation's reactions (emoji ids of the library); absent: the standard set. */
+  reaction_set?: string[];
   teams?: TeamSettings;
   projector_mode?: boolean;
   projector_scale?: number;
@@ -927,6 +933,8 @@ export interface ParticipantFrame {
   reveal_at?: number;
   /** The session continues in another presentation: the phone moves on (lib/links.ts). */
   follow?: import('./links').FollowView;
+  /** The reactions phones offer now (emoji ids); absent when reactions are off. */
+  reaction_set?: string[];
 }
 
 export type SpecialKind = 'start' | 'pause' | 'end';
@@ -1027,6 +1035,9 @@ export interface PresenterFrame {
   questions: QuestionView[];
   quiz?: QuizView;
   reactions?: Record<string, number>;
+  /** The current slide's reactions (emoji ids) and this run's running totals on it. */
+  reaction_set?: string[];
+  reaction_totals?: Record<string, number>;
   hidden_words?: string[];
   merge_words?: boolean;
   unmerged_words?: string[];

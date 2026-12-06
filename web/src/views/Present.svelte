@@ -45,6 +45,7 @@
   import { eventOn, hasSound, trackFor } from '../lib/sound';
   import { provideQRZoom } from '../state/qrzoom';
   import SpreadView from '../components/SpreadView.svelte';
+  import ReactionTotals from '../components/ReactionTotals.svelte';
   import { consoleSpread, setConsoleSpread } from '../lib/spread';
 
   // With rid set this is the console of a rehearsal or demo run: the same
@@ -706,10 +707,8 @@
             {/if}
           </section>
         {/if}
-        {#if f.reactions}
-          <div class="reacts" aria-label={t('present.reactions')}>
-            {#each Object.entries(f.reactions) as [k, n] (k)}<span class="pill">{({ like: '👍', love: '❤️', laugh: '😂', wow: '😮', clap: '👏' } as Record<string, string>)[k]} {n}</span>{/each}
-          </div>
+        {#if f.slide && (f.reaction_set?.length || f.reaction_totals)}
+          <ReactionTotals slide={f.slide.id} set={f.reaction_set} totals={f.reaction_totals} />
         {/if}
       </section>
 
@@ -911,7 +910,6 @@
   .screens { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; margin-top: 0.5rem; }
   .slabel { font-weight: 650; font-size: 0.9rem; margin-inline-end: 0.2rem; }
   .resp { font-weight: 800; font-variant-numeric: tabular-nums; padding: 0 0.5rem; }
-  .reacts { display: flex; gap: 0.4rem; }
   .links { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: flex-start; padding: 0.6rem 0.8rem; border: 1px dashed var(--border); border-radius: var(--radius-sm); }
   .links h3 { flex-basis: 100%; margin: 0; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
   .lnk { display: grid; gap: 0.2rem; max-width: 22rem; }

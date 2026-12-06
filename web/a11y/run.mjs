@@ -472,6 +472,53 @@ async function linkChecks(browser, op, srv, ctxOpts) {
   for (const id of [origin.id, target.id]) await api(op, srv.url, 'DELETE', `/api/v1/presentations/${id}`);
 }
 
+// Reactions (v1.1): the editor's own reaction set and the emoji-only
+// picker, a slide with its own set, the phone's row of the slide's emoji
+// and the console's running totals of the slide.
+async function reactionChecks(browser, op, srv, ctxOpts) {
+  const pres = await api(op, srv.url, 'POST', '/api/v1/presentations/import', {
+    title: 'Reaction check',
+    settings: { reactions: true, reaction_set: ['1f389', '1f44f', '1f525'] },
+    slides: [
+      { type: 'multiple_choice', title: 'Pick one', options: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }] },
+      { type: 'content', title: 'Launch', reaction_mode: 'custom', reaction_set: ['1f680', '2764-fe0f'] },
+      { type: 'content', title: 'Quiet please', reaction_mode: 'off' },
+    ],
+  });
+  const ed = await op.newPage();
+  await ed.goto(srv.url + '/edit/' + pres.id);
+  await ed.waitForSelector('.slide-reactions');
+  await check(ed, 'editor: slide reactions (same as the presentation)', { settle: 400 });
+  await ed.locator('#slide-item-1').click();
+  await ed.waitForSelector('.slide-reactions .rset');
+  await check(ed, 'editor: slide reactions (own set)', { settle: 400 });
+  await ed.locator('#slide-item-0').click();
+  await ed.getByRole('tab', { name: 'Settings' }).click();
+  await ed.waitForSelector('.rset');
+  await check(ed, 'editor: presentation reaction set', { settle: 400 });
+  await ed.locator('.rset').first().getByRole('button', { name: 'Add emoji' }).click();
+  await ed.waitForSelector('[role=dialog] [role=option]');
+  await check(ed, 'editor: emoji picker for reactions', { settle: 600 });
+  await ed.keyboard.press('Escape');
+  await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'start' });
+  const pctx = await browser.newContext({ ...ctxOpts, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const ph = await pctx.newPage();
+  await ph.goto(srv.url + '/j/' + pres.code);
+  await ph.waitForSelector('.reacts button');
+  await check(ph, 'participant: own reaction set', { settle: 600 });
+  for (const n of [0, 0, 1, 2, 1, 0]) await ph.locator('.reacts button').nth(n).click();
+  await ed.goto(srv.url + '/present/' + pres.id);
+  await ed.waitForSelector('.totals li');
+  await check(ed, 'presenter: reaction totals on the slide', { settle: 600 });
+  await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'next' });
+  await ed.waitForSelector('.totals .hint');
+  await check(ed, 'presenter: no reactions on this slide yet', { settle: 400 });
+  await pctx.close();
+  await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'stop' });
+  await ed.close();
+  await api(op, srv.url, 'DELETE', `/api/v1/presentations/${pres.id}`);
+}
+
 async function main() {
   const srv = await startServer();
   const browser = await chromium.launch();
@@ -2290,6 +2337,7 @@ async function main() {
       await api(op, srv.url, 'DELETE', `/api/v1/presentations/${qrp.id}`);
       await soundChecks(browser, op, srv, ctxOpts);
       await linkChecks(browser, op, srv, ctxOpts);
+      await reactionChecks(browser, op, srv, ctxOpts);
       // Compliance tabs (legal holds, trash, approvals, audit integrity).
       const tabs = page.locator('[role=tab]');
       for (let i = 3; i < (await tabs.count()); i++) {

@@ -340,6 +340,10 @@ type ParticipantFrame struct {
 	// Follow is set when the session continues in another presentation:
 	// phones move on to it (see links.go).
 	Follow *FollowView `json:"follow,omitempty"`
+	// ReactionSet is the emoji phones offer now (the current slide's set
+	// in presenter pace, the presentation's in audience pace); empty when
+	// reactions are off.
+	ReactionSet []string `json:"reaction_set,omitempty"`
 }
 
 // PresenterFrame is broadcast to presenter consoles and big screens.
@@ -362,7 +366,12 @@ type PresenterFrame struct {
 	Questions    []QuestionView `json:"questions"`
 	Quiz         *QuizView      `json:"quiz,omitempty"`
 	Reactions    map[string]int `json:"reactions,omitempty"`
-	HiddenWords  []string       `json:"hidden_words,omitempty"`
+	// ReactionSet is the current slide's set of reactions (empty when
+	// off) and ReactionTotals the running totals of this run's reactions
+	// on the current slide, by emoji.
+	ReactionSet    []string       `json:"reaction_set,omitempty"`
+	ReactionTotals map[string]int `json:"reaction_totals,omitempty"`
+	HiddenWords    []string       `json:"hidden_words,omitempty"`
 	// MergeWords and UnmergedWords describe word merging on the current
 	// word cloud slide.
 	MergeWords    bool     `json:"merge_words,omitempty"`
@@ -431,6 +440,9 @@ func (s *Session) participantFrame() *ParticipantFrame {
 		Active: s.state.Active, SlideIndex: s.state.SlideIndex, SlideCount: len(s.pres.Slides),
 		Locked: s.state.Locked, ResultsVisible: s.state.ResultsVisible, SoundMuted: s.state.PhonesMuted,
 	}
+	if s.state.Active {
+		f.ReactionSet = set.ReactionSetFor(s.reactionSlide())
+	}
 	if s.rehearsal != nil {
 		f.Rehearsal = s.rehearsal.Mode
 	}
@@ -497,7 +509,7 @@ func (s *Session) presenterFrame() *PresenterFrame {
 	f.State.Rounds, f.State.HiddenWords, f.State.Teams = nil, nil, nil
 	f.State.MergeWords, f.State.Unmerged = nil, nil
 	f.State.RemoteKey, f.State.EmbedKey, f.State.QuizSeed = "", "", ""
-	f.State.Phases, f.State.Puzzles = nil, nil
+	f.State.Phases, f.State.Puzzles, f.State.Reactions = nil, nil, nil
 	f.TeamSizes = s.teamSizes()
 	for i := range s.pres.Slides {
 		sl := &s.pres.Slides[i]
@@ -514,6 +526,8 @@ func (s *Session) presenterFrame() *PresenterFrame {
 		f.Video = s.videoView()
 		f.HiddenWords = s.state.HiddenWords[cur.ID]
 		f.Phase = s.phase(cur)
+		f.ReactionSet = s.pres.Settings.ReactionSetFor(cur)
+		f.ReactionTotals = s.reactionTotals(cur.ID)
 		if cur.Type == model.WordCloud {
 			f.MergeWords = s.mergeEnabled(cur)
 			f.UnmergedWords = s.state.Unmerged[cur.ID]

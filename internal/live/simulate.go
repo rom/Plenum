@@ -240,7 +240,7 @@ type simObs struct {
 	quizStart int64
 	seed      string
 	qa        bool
-	reactions bool
+	reactions []string
 	slides    []model.Slide
 	rounds    map[string]int
 	questions []string
@@ -251,7 +251,10 @@ func (sm *Simulator) observe() simObs {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	o := simObs{active: s.state.Active, pace: s.pres.Settings.Pace, seed: s.state.QuizSeed,
-		qa: s.pres.Settings.QAEnabled, reactions: s.pres.Settings.Reactions}
+		qa: s.pres.Settings.QAEnabled}
+	if s.state.Active {
+		o.reactions = s.pres.Settings.ReactionSetFor(s.reactionSlide())
+	}
 	if cur := s.current(); cur != nil {
 		c := *cur
 		o.cur = &c
@@ -925,6 +928,10 @@ func (sm *Simulator) genForm(sl *model.Slide, r *rand.Rand, i int) (model.Answer
 	return a, len(a.Fields) > 0
 }
 
+// simReactionWeights make the first emoji of a set the most popular (the
+// standard set: thumbs up, heart, laugh, wow, applause).
+var simReactionWeights = []float64{5, 3, 2, 1.5, 4, 1.5, 1, 1}
+
 // ambient schedules reactions, Q&A questions and upvotes.
 func (sm *Simulator) ambient(o simObs) {
 	if !o.active || len(sm.ids) == 0 {
@@ -934,9 +941,10 @@ func (sm *Simulator) ambient(o simObs) {
 		at := sm.nextAmbient
 		sm.nextAmbient += simAmbientEvery
 		r := sm.rng
-		if o.reactions && r.Float64() < 0.35 {
+		if len(o.reactions) > 0 && r.Float64() < 0.35 {
+			w := simReactionWeights[:min(len(o.reactions), len(simReactionWeights))]
 			for k := 0; k < 1+r.IntN(3); k++ {
-				kind := Reactions[weightedPick([]float64{5, 3, 2, 1.5, 4}, nil, r)]
+				kind := o.reactions[weightedPick(w, nil, r)]
 				sm.push(simEvent{at: at + time.Duration(r.IntN(1000))*time.Millisecond, kind: simReact, who: r.IntN(len(sm.ids)), text: kind})
 			}
 		}

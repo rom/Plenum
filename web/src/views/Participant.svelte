@@ -47,6 +47,8 @@
   import SoundControls from '../components/SoundControls.svelte';
   import { soundDirector } from '../state/sound.svelte';
   import { hasSound } from '../lib/sound';
+  import { reactionChar, reactionName } from '../lib/reactions';
+  import { emojiName, ensureEmojiNames } from '../state/emojinames.svelte';
 
   let props: { code: string } = $props();
   // The view is keyed by code in App.svelte, so reading it once is correct.
@@ -664,13 +666,10 @@
     return fromView(frame.progress, progSet.count);
   });
   const meterKey = $derived(settings?.pace === 'audience' ? (curAudience?.id ?? '') : (slide?.id ?? ''));
-  const reactions = [
-    ['like', '👍'],
-    ['love', '❤️'],
-    ['laugh', '😂'],
-    ['wow', '😮'],
-    ['clap', '👏'],
-  ];
+  // The emoji of the current slide's reaction set (none when reactions
+  // are off here), named in the audience's language.
+  const reactions = $derived((frame?.reaction_set ?? []).map((k) => [k, reactionChar(k)] as const).filter(([, e]) => e));
+  $effect(() => ensureEmojiNames(frame?.reaction_set));
   const remainingFor = (s: Slide) =>
     Math.max(0, (s.max_entries ?? 1) - (mine.entries[s.id] ?? 0) - queuedFor(s).filter((a) => (a.meta as RespondMeta | undefined)?.multi).length);
   /** Before/after phases answered in this round (sent from this phone). */
@@ -1072,10 +1071,10 @@
     {#if exportError}<p class="mydata" role="alert">{exportError}</p>{/if}
   {/if}
 
-  {#if settings?.reactions && frame?.active && phase === 'ready'}
+  {#if settings?.reactions && frame?.active && phase === 'ready' && reactions.length}
     <footer class="reacts" inert={showNick} aria-label={ta('part.react')}>
       {#each reactions as [k, e] (k)}
-        <button type="button" aria-label={ta('reaction.' + k)} onclick={(ev) => { react(k); (ev.currentTarget as HTMLElement).animate([{ transform: 'scale(1)' }, { transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: 300 }); }}>{e}</button>
+        <button type="button" aria-label={reactionName(k, ta, (id) => emojiName(id, alang()))} onclick={(ev) => { react(k); (ev.currentTarget as HTMLElement).animate([{ transform: 'scale(1)' }, { transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: 300 }); }}>{e}</button>
       {/each}
     </footer>
   {/if}
@@ -1205,7 +1204,7 @@
   .progress span { display: block; height: 100%; background: var(--primary); transition: width 0.5s var(--ease); }
   .qof { margin: 0; font-weight: 700; color: var(--muted); font-size: 0.9rem; }
   .nav { margin-top: 0.5rem; }
-  .reacts { position: sticky; bottom: 0; display: flex; justify-content: center; gap: 0.4rem; padding: 0.5rem 1rem max(0.6rem, env(safe-area-inset-bottom)); background: color-mix(in srgb, var(--surface) 85%, transparent); backdrop-filter: blur(10px); border-top: 1px solid var(--border); }
+  .reacts { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; padding: 0.5rem 1rem max(0.6rem, env(safe-area-inset-bottom)); background: color-mix(in srgb, var(--surface) 85%, transparent); backdrop-filter: blur(10px); border-top: 1px solid var(--border); }
   .reacts button { width: 52px; height: 52px; font-size: 1.6rem; border-radius: 50%; border: 0; background: var(--surface-2); cursor: pointer; }
   .reacts button:active { transform: scale(0.9); }
   .nick-overlay { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 1rem; background: rgb(10 10 30 / 0.5); backdrop-filter: blur(4px); }
