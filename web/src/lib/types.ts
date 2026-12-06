@@ -181,6 +181,8 @@ export interface Slide {
   reaction_mode?: 'custom' | 'off';
   /** The slide's own reactions (emoji ids of the library) when reaction_mode is custom. */
   reaction_set?: string[];
+  /** The presentation logo is not shown on this slide (lib/logo.ts). */
+  hide_logo?: boolean;
   /** Slider: distance from the target that counts as close (default 5 % of the range). */
   tolerance?: number;
   video?: Video;
@@ -486,6 +488,8 @@ export interface Settings {
   effects_off?: boolean;
   /** The presentation that follows this one (lib/links.ts). */
   next?: import('./links').ChainNext;
+  /** Placement, size, opacity and plate of the logo (lib/logo.ts). */
+  logo_style?: import('./logo').LogoStyle;
 }
 
 export interface Presentation {

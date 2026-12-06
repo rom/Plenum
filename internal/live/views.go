@@ -246,6 +246,9 @@ type PublicSettings struct {
 	Progress *model.ProgressSettings `json:"progress,omitempty"`
 	// Sound is the background track and event sounds that play on phones.
 	Sound *model.SoundSettings `json:"sound,omitempty"`
+
+	// LogoStyle is the logo's look; phones use its opacity and plate.
+	LogoStyle *model.LogoStyle `json:"logo_style,omitempty"`
 }
 
 // PublicSettingsOf projects settings for participants.
@@ -258,7 +261,7 @@ func publicSettings(s model.Settings) PublicSettings {
 		Nicknames: s.Nicknames, Avatars: s.Avatars, Reactions: s.Reactions, Teams: publicTeams(s),
 		QAOpensAt: s.QAOpensAt, QAClosesAt: s.QAClosesAt, QAPublishFollowup: s.QAPublishFollowup,
 		Progress: publicProgress(s),
-		Sound:    s.Sound.ForPhones()}
+		Sound:    s.Sound.ForPhones(), LogoStyle: publicLogoStyle(s)}
 }
 
 func publicProgress(s model.Settings) *model.ProgressSettings {
@@ -267,6 +270,15 @@ func publicProgress(s model.Settings) *model.ProgressSettings {
 	}
 	p := *s.Progress
 	return &p
+}
+
+// publicLogoStyle is the logo's look, only when there is a logo.
+func publicLogoStyle(s model.Settings) *model.LogoStyle {
+	if s.Logo == "" || s.LogoStyle == nil {
+		return nil
+	}
+	l := *s.LogoStyle
+	return &l
 }
 
 func publicTeams(s model.Settings) *model.TeamSettings {

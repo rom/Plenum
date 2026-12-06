@@ -20,6 +20,7 @@
   import SlideTimer from './SlideTimer.svelte';
   import { fit } from '../lib/fit';
   import { viewOfSlide } from '../lib/special';
+  import { logoPlace, logoShown, logoStyleOf, plateColor } from '../lib/logo';
   import SpecialScreen from './SpecialScreen.svelte';
   import ReplyZoom from './ReplyZoom.svelte';
   import { clampTop, keyTop, screenReplies, scrollsReplies, wheelSteps, zoomsReplies, type RepliesView } from '../lib/replynav';
@@ -117,6 +118,11 @@
   // The start, pause or end screen to show: the live one (also over the
   // deck and before the session starts), or a preview of such a slide.
   const sp = $derived(special ?? (slide && active ? viewOfSlide(slide, serverTime || Date.now()) : undefined));
+  // The logo: its place, size, opacity and plate (lib/logo.ts). The stage
+  // keeps a band free for it on its side, so the slide never runs under it.
+  const logoStyle = $derived(logoStyleOf(settings.logo_style));
+  const logoAt = $derived(logoPlace(logoStyle.position));
+  const showLogo = $derived(logoShown(settings, slide, !!sp?.overlay));
   // Reply lists (open text, reflections, Q&A): the presenter scrolls them
   // (the first reply shown) and zooms one reply (lib/replynav.ts).
   const replyItems = $derived(
@@ -196,8 +202,13 @@
 {/snippet}
 
 <div
-  class="stage screen layout-{layout}"
+  class="stage screen layout-{layout} logo-{logoStyle.size}"
   class:has-bg={!!settings.background}
+  class:logo-top={showLogo && logoAt.v === 'top'}
+  class:logo-bottom={showLogo && logoAt.v === 'bottom'}
+  class:logo-left={showLogo && logoAt.v === 'middle' && logoAt.h === 'left'}
+  class:logo-right={showLogo && logoAt.v === 'middle' && logoAt.h === 'right'}
+  class:logo-plated={(logoStyle.plate_opacity ?? 0) > 0}
   class:preview
   data-theme={settings.theme}
   data-font={settings.font}
@@ -208,7 +219,9 @@
   {#if settings.show_join_bar !== false && code && layout !== 'minimal' && sp?.kind !== 'start'}
     <JoinBar {code} {publicURL} qr={!preview} compact={preview} {join} />
   {/if}
-  {#if settings.logo}<img class="logo" use:art={settings.logo} alt="" />{/if}
+  {#if showLogo}
+    <div class="logo-layer"><span class="logo v-{logoAt.v} h-{logoAt.h}" style:background={plateColor(logoStyle)}><img use:art={settings.logo!} alt="" style:opacity={logoStyle.opacity < 100 ? logoStyle.opacity / 100 : undefined} /></span></div>
+  {/if}
   {#if fx && slide}<SlideEffects {...fx} effect={sp?.overlay ? undefined : slide.effect} slide={slide.id} onmotion={(m) => (motion = m)} />{/if}
 
   <div class="frame body" data-frame={settings.frame} style:translate={motion ? `${motion.x.toFixed(2)}px ${motion.y.toFixed(2)}px` : undefined} style:scale={motion ? motion.scale.toFixed(4) : undefined}>
@@ -336,10 +349,30 @@
     --stage-fs: clamp(10px, 2.15cqw, 44px);
   }
   .screen.preview { border-radius: var(--radius-sm); }
-  .logo { position: absolute; right: 2cqw; bottom: 2cqh; max-height: 7cqh; max-width: 16cqw; object-fit: contain; z-index: 3; }
+  /* The logo (lib/logo.ts) in the stage's slide row, so top places sit below the join bar and bottom places above the overlay controls. */
+  /* Sizes (medium is the logo's old size); --logo-k is the big screen's chrome zoom (projector.css). */
+  .screen { --logo-h: calc(7cqh * var(--logo-k, 1)); --logo-w: calc(16cqw * var(--logo-k, 1)); --logo-mw: calc(10cqw * var(--logo-k, 1)); --logo-pv: 0px; --logo-ph: 0px; }
+  .logo-small { --logo-h: calc(4.5cqh * var(--logo-k, 1)); --logo-w: calc(11cqw * var(--logo-k, 1)); --logo-mw: calc(7cqw * var(--logo-k, 1)); }
+  .logo-large { --logo-h: calc(11cqh * var(--logo-k, 1)); --logo-w: calc(24cqw * var(--logo-k, 1)); --logo-mw: calc(14cqw * var(--logo-k, 1)); }
+  .logo-plated { --logo-pv: 1cqh; --logo-ph: 1cqw; }
+  .logo-layer { grid-row: 2; grid-column: 1; position: relative; min-height: 0; pointer-events: none; z-index: 3; }
+  .logo { position: absolute; display: block; padding: var(--logo-pv) var(--logo-ph); border-radius: var(--radius-sm, 8px); }
+  .logo img { display: block; height: var(--logo-h); width: auto; max-width: var(--logo-w); object-fit: contain; }
+  .logo.v-top { top: 2cqh; }
+  .logo.v-bottom { bottom: max(2cqh, var(--ctl-reserve, 0px)); }
+  .logo.v-middle { top: 50%; translate: 0 -50%; }
+  .logo.v-middle img { height: auto; width: var(--logo-mw); max-height: calc(var(--logo-h) * 2.5); }
+  .logo.h-left { left: 2cqw; }
+  .logo.h-right { right: 2cqw; }
+  .logo.h-center { left: 50%; translate: -50% 0; }
+  /* The slide moves aside by the logo's band (its largest size, its plate and a gap). */
+  .screen.logo-top .body { margin-top: calc(2cqh + var(--logo-h) + 2 * var(--logo-pv) + 1.2cqh); }
+  .screen.logo-bottom .body { margin-bottom: calc(max(2cqh, var(--ctl-reserve, 0px)) + var(--logo-h) + 2 * var(--logo-pv) + 1.2cqh); }
+  .screen.logo-left .body { margin-left: calc(2cqw + var(--logo-mw) + 2 * var(--logo-ph) + 1.5cqw); }
+  .screen.logo-right .body { margin-right: calc(2cqw + var(--logo-mw) + 2 * var(--logo-ph) + 1.5cqw); }
   /* The bottom margin leaves room for the big screen's overlay controls (--ctl-reserve, lib/overlays.ts). */
   /* Always the stage's 1fr row, also when there is no join bar above it. */
-  .body { grid-row: 2; margin: 2.2cqh 3cqw max(3cqh, var(--ctl-reserve, 0px)); padding: 2.4cqh 3cqw; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; gap: 2cqh; }
+  .body { grid-row: 2; grid-column: 1; margin: 2.2cqh 3cqw max(3cqh, var(--ctl-reserve, 0px)); padding: 2.4cqh 3cqw; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; gap: 2cqh; }
   .frame[data-frame='none'] { padding: 1cqh 1cqw; }
   /* Titles never take more than their share of the height, at any zoom. */
   .title { font-size: min(clamp(14px, 4.4cqw, 96px), 12cqh); font-weight: 820; letter-spacing: -0.025em; line-height: 1.08; margin: 0; overflow-wrap: anywhere; }

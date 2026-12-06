@@ -20,7 +20,8 @@
 [data-ps] .stage.screen .foot { font-size: min(clamp(10px, calc(1.6cqw * var(--pc, 1)), calc(30px * var(--pc, 1))), 5cqh); }
 [data-ps] .stage.screen .joinbar { font-size: clamp(calc(0.9rem * var(--pc, 1)), calc(1.6vw * var(--pc, 1)), calc(2rem * var(--pc, 1))); }
 [data-ps] .stage.screen .joinbar .qr { width: clamp(calc(64px * var(--pc, 1)), calc(8vw * var(--pc, 1)), calc(150px * var(--pc, 1))); }
-[data-ps] .stage.screen .logo { max-height: calc(7cqh * var(--pc, 1)); max-width: calc(16cqw * var(--pc, 1)); }
+/* The logo's sizes and the band kept free for it (SlideStage.svelte) grow with the chrome. */
+[data-ps] .stage.screen { --logo-k: var(--pc, 1); }
 [data-ps] .stage.screen .hero .title { font-size: min(clamp(16px, calc(6cqw * var(--ps, 1)), calc(130px * var(--ps, 1))), 16cqh); }
 [data-ps] .stage.screen .sub { font-size: clamp(12px, calc(2.6cqw * var(--ps, 1)), calc(52px * var(--ps, 1))); }
 [data-ps] .stage.screen .content .title { font-size: min(clamp(16px, calc(5.4cqw * var(--ps, 1)), calc(116px * var(--ps, 1))), 14cqh); }

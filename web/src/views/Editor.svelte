@@ -38,6 +38,8 @@
   import VideoEditor from '../components/VideoEditor.svelte';
   import SlideSoundEditor from '../components/SlideSoundEditor.svelte';
   import SlideReactionsEditor from '../components/SlideReactionsEditor.svelte';
+  import SlideLogoEditor from '../components/SlideLogoEditor.svelte';
+  import LogoSettingsEditor from '../components/LogoSettingsEditor.svelte';
   import ScopeSection from '../components/ScopeSection.svelte';
   import { overriddenCount, scopeSlideTitle } from '../lib/scope';
   import ReactionSetEditor from '../components/ReactionSetEditor.svelte';
@@ -1242,6 +1244,7 @@
                   </div>
                 {/if}
               </div>
+              {#if key === 'logo' && val}<p class="hint">{t('logo.designHint')}</p>{/if}
             {/each}
           {:else}
             <!-- Settings tab: the selected slide's settings first (short), then
@@ -1258,6 +1261,7 @@
                   <p class="hint">{t('reactions.slide')}: {t('scope.reactions.off')}</p>
                 {/if}
                 {#key slide.id + ':' + restored}<EffectPicker {slide} settings={pres.settings} changed={() => changed()} />{/key}
+                {#if pres.settings.logo}{#key slide.id + ':' + restored}<SlideLogoEditor {slide} settings={pres.settings} changed={() => changed()} slides={pres.slides} disabled={readonly} />{/key}{/if}
               </ScopeSection>
             {:else}
               <p class="hint">{t('scope.noSlide')}</p>
@@ -1274,6 +1278,7 @@
               <p class="hint">{t(canShuffleQuestions(pres.slides) ? 'editor.shuffleQuestionsHint' : 'editor.shuffleQuestionsBranching')}</p>
             {/if}
             <ProgressSettingsEditor settings={pres.settings} changed={() => changed('settings')} />
+            <LogoSettingsEditor settings={pres.settings} {slide} slides={pres.slides} code={pres.code} {publicURL} title={pres.title} changed={() => changed('settings')} disabled={readonly} ondesign={() => (panel = 'design')} />
             <DrawSettingsEditor settings={pres.settings} presentationId={pres.id} changed={() => changed('settings')} />
             <label class="check"><input type="checkbox" checked={pres.settings.results_on_phones} onchange={(e) => setSetting('results_on_phones', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.resultsOnPhones')}</label>
             <label class="check"><input type="checkbox" checked={!!pres.settings.hide_results} onchange={(e) => setSetting('hide_results', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.hideResults')}</label>

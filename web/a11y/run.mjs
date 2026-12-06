@@ -1201,6 +1201,68 @@ async function logoChecks(browser, op, srv, ctxOpts) {
   await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'stop' });
   await ed.close();
   await api(op, srv.url, 'DELETE', `/api/v1/presentations/${pres.id}`);
+
+  // Logo placement: the Logo section of the presentation settings (place
+  // grid, size, opacity, plate, remove white background and its "nothing
+  // found" message), the slide's "hide the logo" override, the big screen
+  // with the logo top left on a white plate (clear of the join bar and the
+  // title) and on a slide that hides it, and the phone's top bar.
+  const media = await api(op, srv.url, 'POST', '/api/v1/media', null, PNG, 'image/png');
+  const lp = await api(op, srv.url, 'POST', '/api/v1/presentations/import', {
+    title: 'Logo placement',
+    settings: { logo: media.url, show_join_bar: true, logo_style: { position: 'top_left', size: 'large', plate: 'white', plate_opacity: 80, opacity: 90 } },
+    slides: [
+      { type: 'multiple_choice', title: 'Which day suits you best?', options: [{ id: 'a', label: 'Monday' }, { id: 'b', label: 'Friday' }], timer: 60 },
+      { type: 'content', title: 'A full-screen picture', hide_logo: true },
+    ],
+  });
+  const le = await op.newPage();
+  le.on('pageerror', (e) => console.log('   page error:', e.message));
+  await le.goto(srv.url + '/edit/' + lp.id);
+  await le.getByRole('tab', { name: 'Settings' }).click();
+  await le.waitForSelector('.logo-set .places');
+  await le.getByRole('radio', { name: 'Bottom centre' }).check();
+  await le.getByRole('button', { name: 'Remove white background' }).focus();
+  await le.keyboard.press('Enter');
+  await le.waitForSelector('.logo-set [role=status]:has-text("nothing was changed")');
+  await check(le, 'editor: logo place, size and plate', { settle: 600 });
+  await le.locator('.slides li', { hasText: 'A full-screen picture' }).click();
+  await le.getByRole('button', { name: /^Use presentation setting\s*: Logo$/ }).waitFor();
+  await check(le, 'editor: logo hidden on this slide', { settle: 400 });
+  await le.getByRole('button', { name: /^Use presentation setting\s*: Logo$/ }).click();
+  await le.getByRole('button', { name: /^Override for this slide\s*: Logo$/ }).waitFor();
+  await le.close();
+  // Back to the top left for the big screen.
+  const lcur = await api(op, srv.url, 'GET', `/api/v1/presentations/${lp.id}`);
+  lcur.settings.logo_style.position = 'top_left';
+  lcur.slides[1].hide_logo = true;
+  await api(op, srv.url, 'PUT', `/api/v1/presentations/${lp.id}`, lcur);
+  await api(op, srv.url, 'POST', `/api/v1/presentations/${lp.id}/live`, { action: 'start' });
+  const ls = await op.newPage();
+  await ls.setViewportSize({ width: 1280, height: 720 });
+  await ls.goto(srv.url + '/screen/' + lp.id);
+  await ls.waitForSelector('.stage .logo img');
+  await ls.waitForTimeout(800);
+  const clear = await ls.evaluate(() => {
+    const r = (sel) => document.querySelector(sel)?.getBoundingClientRect();
+    const a = r('.stage .logo');
+    const apart = (b) => !b || a.bottom <= b.top || a.top >= b.bottom || a.right <= b.left || a.left >= b.right;
+    return apart(r('.joinbar')) && apart(r('.head')) && a.top >= r('.joinbar').bottom;
+  });
+  if (!clear) throw new Error('the logo overlaps the join bar or the title');
+  await check(ls, 'screen: logo top left on a plate', { settle: 300 });
+  await api(op, srv.url, 'POST', `/api/v1/presentations/${lp.id}/live`, { action: 'goto', index: 1 });
+  await ls.waitForSelector('.stage .logo', { state: 'detached' });
+  await ls.close();
+  const lctx = await browser.newContext({ ...ctxOpts, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const lph = await lctx.newPage();
+  await lph.goto(srv.url + '/j/' + lp.code);
+  if (await lph.locator('dialog[open]').count()) await lph.keyboard.press('Escape');
+  await lph.waitForSelector('.phead .plate.plated img');
+  await check(lph, 'participant: logo on a plate in the top bar', { settle: 600 });
+  await lctx.close();
+  await api(op, srv.url, 'POST', `/api/v1/presentations/${lp.id}/live`, { action: 'stop' });
+  await api(op, srv.url, 'DELETE', `/api/v1/presentations/${lp.id}`);
 }
 
 async function main() {

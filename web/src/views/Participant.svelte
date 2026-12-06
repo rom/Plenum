@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { logoStyleOf, plateColor } from '../lib/logo';
   import { art } from '../lib/artimg';
   import { onDestroy, untrack } from 'svelte';
   import { fade, fly } from 'svelte/transition';
@@ -862,7 +863,10 @@
 >
   <header class="phead" inert={showNick}>
     <div class="pinfo">
-      {#if settings?.logo}<img class="plogo" use:art={settings.logo} alt="" />{:else}<img class="plogo" src="/logo-mark.svg" alt="" />{/if}
+      {#if settings?.logo}
+        {@const ls = logoStyleOf(settings.logo_style)}
+        <span class="plate" class:plated={(ls.plate_opacity ?? 0) > 0} style:background={plateColor(ls)}><img class="plogo" use:art={settings.logo} alt="" style:opacity={ls.opacity < 100 ? ls.opacity / 100 : undefined} /></span>
+      {:else}<img class="plogo" src="/logo-mark.svg" alt="" />{/if}
       <div class="ptitle">
         <strong>{frame?.title ?? ''}</strong>
         <span class="muted">{formatCode(code)}</span>
@@ -1165,6 +1169,9 @@
   .phead { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; padding: max(0.7rem, env(safe-area-inset-top)) 1rem 0.6rem; }
   .pinfo { display: flex; align-items: center; gap: 0.6rem; min-width: 0; }
   .plogo { width: 32px; height: 32px; object-fit: contain; }
+  /* The logo's plate (lib/logo.ts): its colour and opacity from the presentation. */
+  .plate { display: inline-grid; place-items: center; flex: none; border-radius: 6px; }
+  .plate.plated { padding: 3px; }
   .ptitle { display: grid; line-height: 1.2; min-width: 0; }
   .ptitle strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ptitle span { font-size: 0.8rem; letter-spacing: 0.06em; }
