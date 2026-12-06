@@ -55,8 +55,11 @@ type PuzzlePart struct {
 // their first answer (ms).
 type Finisher struct {
 	Name string `json:"name"`
-	At   int64  `json:"at"`
-	Ms   int64  `json:"ms"`
+	// Avatar is the player's library avatar id when the presentation asks
+	// for avatars.
+	Avatar string `json:"avatar,omitempty"`
+	At     int64  `json:"at"`
+	Ms     int64  `json:"ms"`
 }
 
 // PuzzleResult is the shared board of a puzzle slide. Need is how many
@@ -534,7 +537,11 @@ func (s *Session) finishers(sl *model.Slide, resp []*store.Response) ([]Finisher
 		if opened > 0 && opened < start && s.pres.Settings.Pace != "audience" {
 			start = opened
 		}
-		out = append(out, Finisher{Name: s.nickname(r.ParticipantID), At: a.DoneAt, Ms: max(0, a.DoneAt-start)})
+		f := Finisher{Name: s.nickname(r.ParticipantID), At: a.DoneAt, Ms: max(0, a.DoneAt-start)}
+		if av := s.avatarFor(); av != nil {
+			f.Avatar = av(r.ParticipantID)
+		}
+		out = append(out, f)
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].At != out[j].At {

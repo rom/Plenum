@@ -458,6 +458,61 @@ type SlideSummary struct {
 	Seconds      float64         `json:"seconds"`
 	Responses    int             `json:"responses"`
 	Interactions int             `json:"interactions"`
+	// Planned is the slide's countdown or quiz time limit in seconds (0:
+	// none); Hidden marks a hidden slide.
+	Planned int  `json:"planned,omitempty"`
+	Hidden  bool `json:"hidden,omitempty"`
+	// Mini is a small result of the slide's answers: the most chosen
+	// options or words (at most MaxMiniResult).
+	Mini []MiniItem `json:"mini,omitempty"`
+}
+
+// MiniItem is one line of a slide's small result in a run summary.
+type MiniItem struct {
+	Label   string `json:"label"`
+	Count   int    `json:"count"`
+	Correct bool   `json:"correct,omitempty"`
+}
+
+// MaxMiniResult bounds the lines of a slide's small result.
+const MaxMiniResult = 4
+
+// MaxSummaryLeaders is the size of the leaderboard sample in a summary.
+const MaxSummaryLeaders = 5
+
+// miniResult condenses a slide's results for the summary. Caller holds
+// s.mu.
+func (s *Session) miniResult(sl *model.Slide) []MiniItem {
+	if !sl.Type.Interactive() {
+		return nil
+	}
+	r := s.results(sl, false)
+	if r == nil {
+		return nil
+	}
+	var out []MiniItem
+	if len(r.Options) > 0 {
+		opts := append([]OptionResult(nil), r.Options...)
+		sort.SliceStable(opts, func(i, j int) bool { return opts[i].Count > opts[j].Count })
+		for _, o := range opts {
+			if len(out) == MaxMiniResult || o.Count == 0 {
+				break
+			}
+			label := o.Label
+			if label == "" {
+				label = o.Alt
+			}
+			out = append(out, MiniItem{Label: label, Count: o.Count, Correct: o.Correct})
+		}
+		return out
+	}
+	for _, w := range r.Words {
+		if len(out) == MaxMiniResult {
+			break
+		}
+		out = append(out, MiniItem{Label: w.Text, Count: w.Count})
+	}
+	return out
 }
 
 // Summary is what a run leaves behind for the presenter: timing and
@@ -471,6 +526,10 @@ type Summary struct {
 	Slides           []SlideSummary `json:"slides"`
 	// Busiest lists up to three slide ids with the most interaction.
 	Busiest []string `json:"busiest"`
+	// Leaders is a sample of the quiz leaderboard (top MaxSummaryLeaders,
+	// with avatars when the presentation asks for them); empty without a
+	// quiz.
+	Leaders []LeaderEntry `json:"leaders,omitempty"`
 }
 
 // Summary computes the run summary at now.
@@ -499,9 +558,18 @@ func (r *Run) Summary(now time.Time) *Summary {
 	}
 	for i := range s.pres.Slides {
 		sl := &s.pres.Slides[i]
-		ps := SlideSummary{Index: i, ID: sl.ID, Title: sl.Title, Type: sl.Type, Seconds: per[sl.ID].seconds}
+		ps := SlideSummary{Index: i, ID: sl.ID, Title: sl.Title, Type: sl.Type, Seconds: per[sl.ID].seconds, Planned: sl.Timer, Hidden: sl.Hidden}
+		if sl.Type == model.Quiz {
+			ps.Planned = sl.TimeLimit
+		}
 		if d, ok := s.slides[sl.ID]; ok {
 			ps.Responses = d.respondents()
+			if ps.Responses > 0 {
+				ps.Mini = s.miniResult(sl)
+			}
+		}
+		if sl.Type == model.Quiz && out.Leaders == nil {
+			out.Leaders = leaderboard(s.scores(), s.nickname, s.avatarFor(), MaxSummaryLeaders)
 		}
 		ps.Interactions = max(ps.Responses, per[sl.ID].interactions)
 		out.Slides = append(out.Slides, ps)

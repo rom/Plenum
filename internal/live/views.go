@@ -230,6 +230,7 @@ type PublicSettings struct {
 	QAEnabled       bool   `json:"qa_enabled"`
 	Language        string `json:"language"`
 	Nicknames       bool   `json:"nicknames"`
+	Avatars         bool   `json:"avatars,omitempty"`
 	Reactions       bool   `json:"reactions"`
 	// Teams is set when team play is on.
 	Teams *model.TeamSettings `json:"teams,omitempty"`
@@ -251,7 +252,7 @@ func publicSettings(s model.Settings) PublicSettings {
 	return PublicSettings{Theme: s.Theme, Font: s.Font, Background: s.Background, Frame: s.Frame, Layout: s.Layout,
 		Logo: s.Logo, PrimaryColor: s.PrimaryColor, AccentColor: s.AccentColor, Pace: s.Pace,
 		ResultsOnPhones: s.ResultsOnPhones, QAEnabled: s.QAEnabled, Language: s.Language,
-		Nicknames: s.Nicknames, Reactions: s.Reactions, Teams: publicTeams(s),
+		Nicknames: s.Nicknames, Avatars: s.Avatars, Reactions: s.Reactions, Teams: publicTeams(s),
 		QAOpensAt: s.QAOpensAt, QAClosesAt: s.QAClosesAt, QAPublishFollowup: s.QAPublishFollowup,
 		Progress: publicProgress(s),
 		Sound:    s.Sound.ForPhones()}

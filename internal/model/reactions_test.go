@@ -144,3 +144,18 @@ func TestReactionSet_RoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestAvatarID(t *testing.T) {
+	for in, want := range map[string]string{
+		"person-hijab": "person-hijab", "avatar:person-hijab": "person-hijab", " avatar:person-hijab ": "person-hijab",
+		"": "", "nope": "", "icon:rocket": "", "avatar:": "", "avatar:person-hijab?size=l": "", strings.Repeat("a", 80): "",
+	} {
+		if got := AvatarID(in); got != want {
+			t.Errorf("AvatarID(%q) = %q, want %q", in, got, want)
+		}
+	}
+	y, _ := yaml.Marshal(Settings{Avatars: true})
+	if !strings.Contains(string(y), "avatars: true") {
+		t.Fatal(string(y))
+	}
+}

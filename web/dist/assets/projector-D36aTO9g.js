@@ -1,1 +1,0 @@
-import{_t as e,ft as t,ht as n,mt as r}from"./index-zfTMj2sA.js";var i=t[0],a=t[t.length-1],o=100;function s(e){return n(t,e)}function c(n,r){return e(t,n,r)}function l(e){let t=s(e);return`--ps: ${t/100}; --pc: ${r(t)}`}function u(e){return e.projector_mode?{...e,primary_color:``,accent_color:``,background:``}:e}export{l as a,s as i,a as n,u as o,i as r,c as s,o as t};

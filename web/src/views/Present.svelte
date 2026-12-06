@@ -545,7 +545,7 @@
     </div>
   {/if}
   {#if f?.rehearsal}
-    <RehearsalBar view={f.rehearsal} participants={f.participants} bind:summary />
+    <RehearsalBar view={f.rehearsal} participants={f.participants} slides={pres?.slides ?? []} bind:summary />
   {/if}
   {#if f && st && !rehearsing && (trail.length || (st.forward && !st.active))}
     <div class="linkbar">

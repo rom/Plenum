@@ -64,7 +64,7 @@ func (s *Session) SetNickname(pid, name string) (string, error) {
 	if s.m.mod.Load().filter.Contains(name) {
 		return "", ErrRejected
 	}
-	if !s.m.w.enqueue(store.PutParticipant{P: store.Participant{PresentationID: s.pres.ID, ID: pid, Nickname: name, CreatedAt: p.joined}}) {
+	if !s.m.w.enqueue(store.PutParticipant{P: store.Participant{PresentationID: s.pres.ID, ID: pid, Nickname: name, CreatedAt: p.joined, Avatar: p.avatar}}) {
 		return "", ErrBusy
 	}
 	p.nickname = name
@@ -255,11 +255,16 @@ func (s *Session) respond(pid, slideID string, raw model.Answer, key string) (*R
 // MyAnswers returns pid's answers in the current rounds, keyed by slide id,
 // so a reconnecting phone can restore "your vote is registered".
 type MyAnswers struct {
-	Nickname string                  `json:"nickname"`
-	Answers  map[string]model.Answer `json:"answers"`
-	Entries  map[string]int          `json:"entries"`
-	Votes    []string                `json:"votes"`
-	Score    int                     `json:"score"`
+	Nickname string `json:"nickname"`
+	// Avatar is the participant's avatar (the one picked, or the default
+	// one) when the presentation asks for avatars; AvatarPicked says
+	// whether they picked it.
+	Avatar       string                  `json:"avatar,omitempty"`
+	AvatarPicked bool                    `json:"avatar_picked,omitempty"`
+	Answers      map[string]model.Answer `json:"answers"`
+	Entries      map[string]int          `json:"entries"`
+	Votes        []string                `json:"votes"`
+	Score        int                     `json:"score"`
 	// Path is the participant's way through a self-paced survey, decided
 	// by the server from their answers.
 	Path []string `json:"path,omitempty"`
@@ -293,6 +298,10 @@ func (s *Session) Mine(pid string) (*MyAnswers, error) {
 	}
 	out := &MyAnswers{Answers: map[string]model.Answer{}, Entries: map[string]int{}, Votes: []string{}}
 	out.Nickname = s.nickname(pid)
+	if av := s.avatarFor(); av != nil {
+		out.Avatar = av(pid)
+		out.AvatarPicked = s.participants[pid].avatar != ""
+	}
 	for id, d := range s.slides {
 		if d.round != s.state.Rounds[id] {
 			continue

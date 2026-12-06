@@ -42,6 +42,12 @@ var entryTagMigration = []string{
 	`ALTER TABLE text_entries ADD COLUMN tag {KEY} NOT NULL DEFAULT ''`,
 }
 
+// participantAvatarMigration (migration 28) stores the avatar a quiz
+// participant picked ("Ask for an avatar", a library avatar id).
+var participantAvatarMigration = []string{
+	`ALTER TABLE participants ADD COLUMN avatar {KEY} NOT NULL DEFAULT ''`,
+}
+
 // Entry and question statuses.
 const (
 	StatusVisible  = "visible"
@@ -56,6 +62,8 @@ type Participant struct {
 	ID             string
 	Nickname       string
 	CreatedAt      int64
+	// Avatar is the library avatar the participant picked ("" none).
+	Avatar string
 }
 
 // Question is a Q&A question.
@@ -116,15 +124,15 @@ func (o PutEntry) apply(ctx context.Context, tx *sql.Tx, d dialect) error {
 	return err
 }
 
-// PutParticipant upserts a participant (nickname changes).
+// PutParticipant upserts a participant (nickname and avatar changes).
 type PutParticipant struct{ P Participant }
 
 func (o PutParticipant) apply(ctx context.Context, tx *sql.Tx, d dialect) error {
 	p := o.P
 	_, err := tx.ExecContext(ctx, d.rebind(d.upsert("participants",
-		[]string{"presentation_id", "id", "nickname", "created_at"},
-		[]string{"presentation_id", "id"}, []string{"nickname"})),
-		p.PresentationID, p.ID, p.Nickname, p.CreatedAt)
+		[]string{"presentation_id", "id", "nickname", "created_at", "avatar"},
+		[]string{"presentation_id", "id"}, []string{"nickname", "avatar"})),
+		p.PresentationID, p.ID, p.Nickname, p.CreatedAt, p.Avatar)
 	return err
 }
 
@@ -272,13 +280,13 @@ func (s *Store) LoadResults(ctx context.Context, pid string) (*Results, error) {
 		return nil, err
 	}
 
-	rows, err = s.query(ctx, `SELECT id,nickname,created_at FROM participants WHERE presentation_id=? ORDER BY created_at, id`, pid)
+	rows, err = s.query(ctx, `SELECT id,nickname,created_at,avatar FROM participants WHERE presentation_id=? ORDER BY created_at, id`, pid)
 	if err != nil {
 		return nil, err
 	}
 	for rows.Next() {
 		p := Participant{PresentationID: pid}
-		if err := rows.Scan(&p.ID, &p.Nickname, &p.CreatedAt); err != nil {
+		if err := rows.Scan(&p.ID, &p.Nickname, &p.CreatedAt, &p.Avatar); err != nil {
 			rows.Close()
 			return nil, err
 		}
