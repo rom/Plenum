@@ -379,7 +379,7 @@
   }
 
   // What the caller may do with a list item (the server decides for real).
-  const mayDo = (p: PresentationSummary, action: 'write' | 'present' | 'delete' | 'share' | 'moderate') =>
+  const mayDo = (p: PresentationSummary, action: 'write' | 'present' | 'delete' | 'share' | 'moderate' | 'cohost') =>
     p.access ? shareAllows(p.access, action) : p.owner_id === app.me?.user.id || can(action === 'present' ? 'presentation.present.any' : 'presentation.write.any');
 
   function openShare(p: PresentationSummary) {
@@ -560,6 +560,7 @@
             {#if mayDo(p, 'present')}<button class="btn sm" onclick={() => { rehearseId = p.id; rehearseOpen = true; }}><Icon name="users" size={16} />{t('rehearsal.short')}<span class="sr-only">: {p.title}</span></button>{/if}
             {#if mayDo(p, 'present')}<button class="btn sm" onclick={() => { scheduleFor = p; scheduleOpen = true; }}><Icon name="timer" size={16} />{t('schedule.button')}<span class="sr-only">: {p.title}</span></button>{/if}
             {#if p.access && mayDo(p, 'moderate') && !mayDo(p, 'present')}<a class="btn sm primary" href="/moderate/{p.id}"><Icon name="question" size={16} />{t('dash.moderate')}</a>{/if}
+            {#if p.access && mayDo(p, 'cohost') && !mayDo(p, 'present')}<a class="btn sm {mayDo(p, 'moderate') ? '' : 'primary'}" href="/cohost/{p.id}"><Icon name="users" size={16} />{t('dash.cohost')}<span class="sr-only">: {p.title}</span></a>{/if}
             {#if mayDo(p, 'write')}<a class="btn sm" href="/edit/{p.id}" data-tour="edit"><Icon name="edit" size={16} />{t('dash.edit')}</a>{/if}
             <a class="btn sm" href="/results/{p.id}" data-tour="results"><Icon name="bars" size={16} />{t('dash.results')}</a>
           </div>

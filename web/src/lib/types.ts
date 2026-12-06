@@ -1101,6 +1101,35 @@ export interface PresenterFrame {
   special?: SpecialView;
   /** The big screen's scroll position in the reply list and the zoomed reply (lib/replynav.ts). */
   replies?: import('./replynav').RepliesView;
+  /** Co-hosts with the co-host console open now (longest present first). */
+  cohosts?: CohostPresence[];
+  /** What co-hosts did recently, newest last. */
+  cohost_activity?: CohostActivity[];
+}
+
+export interface CohostPresence {
+  id: string;
+  name: string;
+  since: number;
+}
+
+export interface CohostActivity {
+  user_id: string;
+  name: string;
+  kind: string;
+  count: number;
+  at: number;
+}
+
+/** GET /api/v1/presentations/{id}/cohost: the co-host console. */
+export interface CohostConsole {
+  presentation_id: string;
+  access: string;
+  can: CohostCan;
+  can_present: boolean;
+  can_edit: boolean;
+  slides: { id: string; type: SlideType; title: string; hidden?: boolean }[];
+  live: PresenterFrame;
 }
 
 export type RehearsalMode = 'rehearsal' | 'demo';

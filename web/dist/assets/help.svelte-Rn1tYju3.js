@@ -1,1 +1,0 @@
-import{Ks as e}from"./index-DNm8f4Fj.js";var t=e({open:!1,loaded:!1,tab:`shortcuts`,context:`app`,anchor:``});function n(e={}){t.tab=e.tab??t.tab,t.context=e.context??`app`,t.anchor=e.anchor??``,t.loaded=!0,t.open=!0}function r(e){t.open?t.open=!1:n({tab:`shortcuts`,context:e})}export{n,r,t};

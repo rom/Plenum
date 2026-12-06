@@ -13,7 +13,12 @@ package server
 //   - POST .../qa                  Q&A moderation (capability "qa", the
 //     same routes as the moderator view);
 //   - POST .../live/followup       "Ask follow-up" (capability
-//     "followup").
+//     "followup");
+//   - POST .../cohost/presence     the console's heartbeat, so the
+//     presenter sees who is co-hosting.
+//
+// What co-hosts do is added to the presenter's activity line (see
+// live/cohost.go).
 //
 // Every request re-checks the capability through auth.Allowed, so taking
 // one away (or the grant) works at once. Requests are about one
@@ -25,6 +30,7 @@ import (
 	"github.com/rom/plenum/internal/auth"
 	"github.com/rom/plenum/internal/live"
 	"github.com/rom/plenum/internal/model"
+	"github.com/rom/plenum/internal/store"
 	"github.com/rom/plenum/internal/textutil"
 )
 
@@ -148,5 +154,86 @@ func (s *Server) handleCohostControl(w http.ResponseWriter, r *http.Request) {
 		details["index"] = c.Index
 	}
 	s.audit(r.Context(), r, "", "live."+c.Action, "presentation", p.ID, "success", details)
+	if kind := controlActivity(c); kind != "" {
+		me := principalFrom(r.Context()).user
+		sess.NoteCohost(me.ID, displayName(me), kind, 1)
+	}
 	writeJSON(w, http.StatusOK, sess.Snapshot())
+}
+
+// handleCohostPresence is the co-host console's heartbeat: {"leave": true}
+// when it closes. 204.
+func (s *Server) handleCohostPresence(w http.ResponseWriter, r *http.Request) {
+	_, _, sess, ok := s.cohostSession(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		Leave bool `json:"leave"`
+	}
+	if err := decode(w, r, 256, &in); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	me := principalFrom(r.Context()).user
+	sess.CohostBeat(me.ID, displayName(me), in.Leave)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// cohostConsoleHeader marks requests the co-host console sends to the
+// shared Q&A and follow-up routes, so the presenter sees them in the
+// activity line. It only labels the caller's own, authorised actions.
+const cohostConsoleHeader = "X-Plenum-Console"
+
+// helping reports whether an action counts as a helper's for the
+// activity line: sent from the co-host console, or by someone who cannot
+// present (co-hosts, moderators).
+func helping(r *http.Request, sub auth.Subject) bool {
+	return r.Header.Get(cohostConsoleHeader) == "cohost" || !auth.Allowed(sub, auth.ActPresent)
+}
+
+// controlActivity names a co-host live control for the activity line.
+func controlActivity(c live.Control) string {
+	switch c.Action {
+	case "entry_status":
+		switch c.Status {
+		case store.StatusVisible:
+			return "replies_approved"
+		case store.StatusHidden:
+			return "replies_hidden"
+		}
+	case "hide_word":
+		return "words_hidden"
+	case "show_word":
+		return "words_shown"
+	case "goto", "next", "prev":
+		return "slide"
+	}
+	return ""
+}
+
+// qaActivity names a Q&A command for the activity line ("" for label
+// management) and how many questions it touched.
+func qaActivity(a live.QAAction) (string, int) {
+	switch a.Action {
+	case "status":
+		switch a.Status {
+		case store.StatusVisible:
+			return "questions_approved", 1
+		case store.StatusAnswered:
+			return "questions_answered", 1
+		case store.StatusHidden:
+			return "questions_hidden", 1
+		}
+		return "questions_updated", 1
+	case "reply":
+		return "questions_replied", 1
+	case "pin":
+		return "questions_pinned", 1
+	case "merge":
+		return "questions_merged", len(a.IDs)
+	case "label_create", "label_update", "label_delete", "unpin":
+		return "", 0
+	}
+	return "questions_updated", 1
 }

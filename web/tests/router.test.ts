@@ -23,6 +23,8 @@ describe('router', () => {
     expect(needsAuth('speaker')).toBe(true);
     expect(match('/moderate/p1')).toEqual({ name: 'moderate', params: { id: 'p1' } });
     expect(match('/speaker/p1')).toEqual({ name: 'speaker', params: { id: 'p1' } });
+    expect(needsAuth('cohost')).toBe(true);
+    expect(match('/cohost/p1')).toEqual({ name: 'cohost', params: { id: 'p1' } });
   });
   it('decodes params and rejects malformed encodings', () => {
     expect(match('/edit/a%20b').params.id).toBe('a b');

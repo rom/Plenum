@@ -1511,6 +1511,95 @@ async function quizgenChecks(browser, op, srv, ctxOpts) {
   await small.close();
 }
 
+// Co-hosts: the share dialog's co-host capabilities (for a new co-host
+// and for one already added), the co-host's dashboard entry, the co-host
+// console (replies to moderate, the Q&A, slide control, "Ask follow-up")
+// on a laptop and a tablet, and the presenter console's co-host line (who
+// is co-hosting, what they did).
+async function cohostChecks(browser, op, srv, ctxOpts) {
+  const email = `co.host.${Date.now()}@example.org`;
+  const password = 'a co-host passphrase';
+  await api(op, srv.url, 'POST', '/api/v1/admin/users', { email, name: 'Cora Host', role: 'presenter', password });
+  const p = await api(op, srv.url, 'POST', '/api/v1/presentations/import', {
+    title: 'Co-hosted town hall',
+    settings: { qa_enabled: true, qa_moderation: true, text_moderation: true },
+    slides: [
+      { type: 'open_text', title: 'What should we change next term?' },
+      { type: 'qa', title: 'Questions for the panel' },
+      { type: 'word_cloud', title: 'One word for the week' },
+    ],
+  });
+  // Share from the dashboard: choosing "co-host" shows the capabilities.
+  const dash = await op.newPage();
+  dash.on('pageerror', (e) => console.log('   page error:', e.message));
+  await dash.goto(srv.url + '/dashboard');
+  await dash.locator('.pcard', { hasText: 'Co-hosted town hall' }).locator('button[aria-label^="Share:"]').click();
+  const shareInput = dash.locator('dialog[open] input[role=combobox]');
+  await shareInput.waitFor();
+  await dash.locator('dialog[open] form.add select').selectOption('co-host');
+  await dash.waitForSelector('dialog[open] fieldset.caps');
+  await check(dash, 'share dialog: co-host capabilities', { settle: 300 });
+  await shareInput.fill(email);
+  await dash.locator('dialog[open] form.add button[type=submit]').click();
+  await dash.waitForSelector('dialog[open] fieldset.grantcaps');
+  await check(dash, 'share dialog: a co-host with capabilities', { settle: 300 });
+  await dash.locator('dialog[open] fieldset.grantcaps input[type=checkbox]').last().check();
+  await dash.waitForFunction(() => /changed/i.test(document.querySelector('dialog[open]')?.textContent ?? ''), null, { timeout: 5000 }).catch(() => {});
+  await dash.keyboard.press('Escape');
+  await dash.close();
+
+  const live = (body) => api(op, srv.url, 'POST', `/api/v1/presentations/${p.id}/live`, body);
+  await live({ action: 'start' });
+  Object.assign(p, await api(op, srv.url, 'GET', `/api/v1/presentations/${p.id}`));
+  const say = async (path, body) => {
+    const j = await fetch(srv.url + '/api/v1/join', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: p.code }) }).then((r) => r.json());
+    await fetch(`${srv.url}/api/v1/live/${p.code}/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Participant': j.token }, body: JSON.stringify(body) });
+  };
+  for (const text of ['More breaks', 'Shorter meetings', 'A quiet room for focused work', 'Fewer slides, more discussion']) await say('respond', { slide_id: p.slides[0].id, answer: { text } });
+  for (const text of ['Will the new timetable apply to part-time staff?', 'When do we hear about the budget?']) await say('questions', { text, anonymous: true });
+
+  // The co-host signs in and opens the console from the dashboard.
+  const ctx = await browser.newContext(ctxOpts);
+  await ctx.request.post(srv.url + '/api/v1/auth/login', { headers: { Origin: srv.url }, data: { email, password } });
+  await api(ctx, srv.url, 'PUT', '/api/v1/auth/tour', { done: true });
+  const co = await ctx.newPage();
+  co.on('pageerror', (e) => console.log('   page error:', e.message));
+  await quietSignIn(co, ctx, srv);
+  await co.goto(srv.url + '/dashboard');
+  await co.getByRole('button', { name: 'Shared with me' }).click();
+  await co.waitForSelector(`a[href="/cohost/${p.id}"]`);
+  await check(co, 'dashboard: shared with you as co-host', { settle: 400 });
+  await co.click(`a[href="/cohost/${p.id}"]`);
+  await co.waitForSelector('.pane .wall, .pane li');
+  await check(co, 'co-host console: replies to moderate', { settle: 600 });
+  await co.locator('.pane button[aria-label="Show"]').first().click();
+  await co.locator('.pane button[aria-label="Show"]').first().click();
+  await co.getByRole('button', { name: 'Ask follow-up' }).click();
+  await co.waitForSelector('dialog[open]');
+  await check(co, 'co-host console: ask follow-up', { settle: 400 });
+  await co.keyboard.press('Escape');
+  await co.waitForSelector('dialog[open]', { state: 'detached' }).catch(() => {});
+  await co.locator('.controls').getByRole('button', { name: 'Next' }).click();
+  await co.waitForSelector('[aria-current=step] >> text=Questions for the panel');
+  await check(co, 'co-host console: Q&A and slides', { settle: 600 });
+  await co.setViewportSize({ width: 820, height: 1180 });
+  await check(co, 'co-host console (tablet)', { settle: 500 });
+
+  // The presenter sees who is co-hosting and what they did.
+  const con = await op.newPage();
+  con.on('pageerror', (e) => console.log('   page error:', e.message));
+  await con.goto(srv.url + '/present/' + p.id);
+  await con.waitForSelector('.cohostbar .latest');
+  await check(con, 'presenter: co-hosts and their activity', { settle: 500 });
+  await con.locator('.cohostbar summary').click();
+  await con.waitForSelector('.cohostbar details[open] li');
+  await check(con, 'presenter: earlier co-host activity', { settle: 300 });
+  await con.close();
+  await ctx.close();
+  await live({ action: 'stop' });
+  await api(op, srv.url, 'DELETE', `/api/v1/presentations/${p.id}`);
+}
+
 async function main() {
   const srv = await startServer();
   const browser = await chromium.launch();
@@ -3357,6 +3446,7 @@ async function main() {
       await fx2Checks(browser, op, srv, ctxOpts);
       await logoChecks(browser, op, srv, ctxOpts);
       await quizgenChecks(browser, op, srv, ctxOpts);
+      await cohostChecks(browser, op, srv, ctxOpts);
       // Compliance tabs (legal holds, trash, approvals, audit integrity).
       const tabs = page.locator('[role=tab]');
       for (let i = 3; i < (await tabs.count()); i++) {

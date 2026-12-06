@@ -2086,6 +2086,17 @@ A co-host is a colleague who helps you run a live session: one person approves t
 
 You can invite several co-hosts, each with their own tasks, and change the ticks under **People with access** at any time; the change applies at once, even during a session. Co-hosts are chosen per person, not per group, and need an account that may present (an analyst cannot be a co-host).
 
+**The co-host console.** A co-host opens **Presentations → Shared with me** and chooses **Co-host** on the presentation, or follows the link in the invitation e-mail (`/cohost/…`). The console shows the current slide as the audience sees it, what they may do, and only the panels for their tasks:
+
+* **Replies**: the open answers, quadrant notes or reflections of the current slide with **Show** and **Hide** (with *Approve open answers before they are shown* on, new answers wait here), or the word cloud's words to hide and show again;
+* **Audience questions**: the same Q&A moderation as the console's Q&A tab, including **Pin to top**;
+* **Ask follow-up**: the follow-up dialog, inserting after the current slide;
+* **Slides**: **Previous**, **Next** and the slide list, when you allowed slide control.
+
+The console follows the session live and works on a laptop or a tablet (the panels move below the slide on narrow screens). Editors and co-owners can open it too, to help in someone else's session.
+
+**Who is helping, and what they did.** While a co-host has the console open, the presenter console shows a line under the top bar: **Co-hosting now:** with their names, then the latest thing a co-host did, for example *Anna approved 3 replies* or *Bo marked 2 questions answered*. Repeated actions within two minutes are counted together; **Earlier** lists the previous few. Screen readers announce each new entry politely. A co-host who closes the console disappears from the line within a minute. Only you and your co-hosts see this; it is never on the big screen or on phones.
+
 **What co-hosts cannot do.** Whatever you tick, a co-host cannot edit the presentation, start, stop or reset the session, show results, run timers, change the big screen, share the presentation or delete it, unless they are also an editor (for example through a group). A follow-up question is the only change to the deck they can make. The server checks the task on every request, and every action is in the audit log with the co-host's name.
 
 ## Administration
