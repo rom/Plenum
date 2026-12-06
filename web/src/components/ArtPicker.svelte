@@ -254,13 +254,14 @@
           {/each}
         </div>
         <div class="side">
-          {#if selected && pv}
+          {#if selected}
+            {#if pv}
             <figure class="stages" data-art-stage>
               <div class="pv-screen" aria-hidden="true" inert><SlideStage slide={pv.slide} settings={pv.settings} code={pv.code ?? ''} title={pv.title ?? ''} preview active={!!pv.slide} /></div>
               <div class="pv-phone" aria-hidden="true" inert><SlideStage slide={pv.slide} settings={pv.settings} code={pv.code ?? ''} title={pv.title ?? ''} preview active={!!pv.slide} /></div>
               <figcaption class="hint">{t('art.stagePreview', { name: artName(selected, lang()) })}</figcaption>
             </figure>
-          {:else if selected}
+            {:else}
             <div class="preview" class:photo={selected.kind === 'bg'} data-art-preview>
               {#if selected.kind === 'bg'}
                 <img src={bgURL(selected.id)} alt="" />
@@ -270,6 +271,7 @@
                 {/key}
               {/if}
             </div>
+            {/if}
             <p class="name">{artName(selected, lang())}</p>
             {#if selected.kind === 'anim'}
               {#if reduce}

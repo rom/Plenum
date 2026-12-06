@@ -69,6 +69,19 @@ describe('picture library picker', () => {
     expect(body).not.toMatch(/<button class="btn primary"[^>]*disabled/);
   });
 
+  it('keeps size, colour and alt text next to the live preview of the slide', () => {
+    setArtContext({ theme: 'light', language: 'en' });
+    const settings = { theme: 'light', font: 'inter', frame: 'none', layout: 'classic', pace: 'presenter' };
+    const previewOf = (ref: string) => ({ slide: { id: 'a', type: 'content', title: 'Hello', image: ref }, settings });
+    const { body } = render(Picker, { props: { open: true, value: 'icon:moose?color=muted', alt: 'A moose', allowDecorative: true, previewOf, onpick() {} } });
+    expect(body).toContain('data-art-stage');
+    expect(body).not.toContain('data-art-preview');
+    expect(body).toMatch(/name="art\w+-size"/);
+    expect(body).toMatch(/value="muted"[^>]*checked/);
+    expect(body).toContain('value="A moose"');
+    expect(body).toContain('Decorative picture (no alt text)');
+  });
+
   it('shows clipart without colour choice, and warns about low contrast', () => {
     const clip = render(Picker, { props: { open: true, value: 'clipart:sun', onpick() {} } }).body;
     expect(count(clip, /role="option"/g)).toBe(CLIPART.length);
