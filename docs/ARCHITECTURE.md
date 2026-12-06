@@ -453,7 +453,7 @@ Every timestamp is a `BIGINT` of Unix milliseconds. Documents are stored as JSON
 | Table | Key | Contents |
 |---|---|---|
 | `schema_migrations` | – | Applied version |
-| `users` | `id`; unique `email` | Role, Argon2id hash, TOTP secret, last step and the algorithm the authenticator app uses (`totp_algo`, migration 25; empty means SHA-1), MFA flag, OIDC subject, lockout counters, appearance of the app (`ui_theme`, migration 22; empty for the organisation default) |
+| `users` | `id`; unique `email` | Role, Argon2id hash, TOTP secret, last step and the algorithm the authenticator app uses (`totp_algo`, migration 25; empty means SHA-1), MFA flag, OIDC subject, lockout counters, appearance of the app (`ui_theme`, migration 22; empty for the organisation default), when the welcome tour was finished or skipped (`tour_done`, Unix ms, migration 27; 0 shows it, accounts that had signed in before the migration count as done) |
 | `auth_sessions` | `id` = SHA-256 of the cookie token | User, expiry, MFA passed, CSRF token, user agent |
 | `presentations` | `id`; unique `code` | Owner, title, `doc` (settings + slides JSON, including `hidden` and `timer` per slide, and the `collab` change stamps), archived, `revision` |
 | `folders` | `id`; unique (`owner_id`, `name_key`) | A user's dashboard folders (flat). `name_key` is a SHA-256 of the case-folded name, so the unique index has a fixed width on every database. `color` (migration 26) is a name from the folder palette in `internal/theme/folders.go` or `''`; `/theme.css` defines `--folder-<name>` per theme. |
@@ -465,7 +465,7 @@ Every timestamp is a `BIGINT` of Unix milliseconds. Documents are stored as JSON
 | `participants` | (`presentation_id`, `id`) | Optional nickname. No IP address, user agent or other identifier. |
 | `qa_questions`, `qa_votes` | `id`; (`question_id`, `participant_id`) | Q&A |
 | `media` | `id` | Uploaded image, video (MP4/WebM) and WebVTT caption bytes and MIME type |
-| `audit_log` | `id`, indexed by `ts` and `seq` | Append-only security events, hash-chained: `seq`, `prev_hash`, `hash` |
+| `audit_log` | `id`, indexed by `ts`, `seq` and (`actor`, `ts`) (migration 27, for each account's sign-in history) | Append-only security events, hash-chained: `seq`, `prev_hash`, `hash`. Successful sign-ins (`auth.login`) keep the method, the user agent (one line, at most 200 characters) and a fingerprint of the session in `detail` |
 | `audit_head` | single row `id = 1` | Sequence number and hash of the newest audit entry; survives audit purges |
 | `legal_holds` | `id`, indexed by `target_id` | Holds on presentations or users: reason, case reference, who and when, release |
 | `presentation_retention` | `presentation_id` | Retention override in days (`-1` = until deleted); no row = organisation default |

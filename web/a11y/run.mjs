@@ -400,6 +400,116 @@ async function soundChecks(browser, op, srv, ctxOpts) {
   await api(op, srv.url, 'DELETE', `/api/v1/presentations/${pres.id}`);
 }
 
+// Marks the notice after signing in as seen on this device, so it does not
+// cover the views the other checks click in.
+async function quietSignIn(page, ctx, srv) {
+  const me = await api(ctx, srv.url, 'GET', '/api/v1/auth/me');
+  if (page.url() === 'about:blank') await page.goto(srv.url + '/login');
+  await page.evaluate((v) => localStorage.setItem('plenum:signin-seen', String(v)), me.signed_in_at);
+}
+
+// The notice after signing in: "last signed in … from …" with a failed
+// attempt since then (desktop and a phone-sized viewport), the first
+// sign-in of a new account, dismissing it with Escape (it stays away after
+// a reload), and Account → Recent sign-ins.
+async function signInChecks(browser, op, srv, ctxOpts) {
+  // A new account in each theme's pass, so each one signs in for the first time.
+  const email = `first.signin.${Date.now()}@example.org`;
+  const password = 'a first sign-in passphrase';
+  await api(op, srv.url, 'POST', '/api/v1/admin/users', { email, name: 'First Sign-in', role: 'presenter', password });
+  for (const [label, viewport, who, pw] of [
+    ['desktop', ctxOpts.viewport, srv.email, srv.password],
+    ['phone', { width: 320, height: 640 }, srv.email, srv.password],
+    ['first sign-in', ctxOpts.viewport, email, password],
+  ]) {
+    const ctx = await browser.newContext({ ...ctxOpts, viewport });
+    if (who === srv.email) await ctx.request.post(srv.url + '/api/v1/auth/login', { headers: { Origin: srv.url }, data: { email: who, password: 'not the password' } });
+    const page = await ctx.newPage();
+    page.on('pageerror', (e) => console.log('   page error:', e.message));
+    await page.goto(srv.url + '/login');
+    await page.fill('input[type=email]', who);
+    await page.fill('input[type=password]', pw);
+    await page.press('input[type=password]', 'Enter');
+    await page.waitForURL(/\/dashboard/);
+    if (who !== srv.email) {
+      // The new account's welcome tour comes first; skip it.
+      await page.waitForSelector('dialog.tour[open]');
+      await page.getByRole('button', { name: 'Skip tour' }).click();
+      await page.waitForSelector('dialog.tour', { state: 'detached' });
+    }
+    await page.waitForSelector('[data-signin-notice]');
+    const text = await page.locator('[data-signin-notice]').innerText();
+    if (who === srv.email && !(/Last signed in: .+ from 127\.0\.0\.1/.test(text) && /1 failed sign-in attempt since then/.test(text))) throw new Error('sign-in notice: ' + text);
+    if (who !== srv.email && !/This is your first sign-in/.test(text)) throw new Error('first sign-in notice: ' + text);
+    await check(page, `sign-in notice (${label})`, { settle: 300 });
+    if (label === 'desktop') {
+      await page.focus('[data-signin-notice] button.primary');
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('[data-signin-notice]', { state: 'detached' });
+      await page.reload();
+      await page.waitForSelector('.pcard');
+      await page.waitForTimeout(600);
+      if (await page.locator('[data-signin-notice]').count()) throw new Error('sign-in notice: back after dismissing');
+      await page.goto(srv.url + '/account#signins');
+      await page.waitForSelector('#signins table');
+      await check(page, 'account: recent sign-ins', { settle: 300 });
+    }
+    if (label === 'phone') {
+      await page.click('[data-signin-notice] a');
+      await page.waitForSelector('#signins table');
+      await check(page, 'account: recent sign-ins (phone)', { settle: 300 });
+    }
+    await ctx.close();
+  }
+}
+
+// The welcome tour: every step of the administrator's tour on the
+// dashboard (the dialog and the outlined element), the arrow keys, the
+// docked card on a phone-sized viewport (also what 400 % zoom gives),
+// closing it for now with Escape, and Account's "Show the welcome tour
+// again", which starts it once more; skipping marks it done on the server.
+async function tourChecks(browser, srv, ctxOpts) {
+  for (const [label, viewport] of [['desktop', ctxOpts.viewport], ['phone', { width: 320, height: 640 }]]) {
+    const ctx = await browser.newContext({ ...ctxOpts, viewport });
+    const login = await ctx.request.post(srv.url + '/api/v1/auth/login', { headers: { Origin: srv.url }, data: { email: srv.email, password: srv.password } });
+    if (!login.ok()) throw new Error('tour: sign-in failed ' + login.status());
+    await api(ctx, srv.url, 'PUT', '/api/v1/auth/tour', { done: false });
+    const page = await ctx.newPage();
+    page.on('pageerror', (e) => console.log('   page error:', e.message));
+    await quietSignIn(page, ctx, srv);
+    await page.goto(srv.url + '/dashboard');
+    await page.waitForSelector('dialog.tour[open]');
+    const total = Number((await page.locator('#tour-progress').innerText()).match(/of (\d+)/)[1]);
+    for (let n = 1; n <= total; n++) {
+      const step = await page.locator('dialog.tour').getAttribute('data-step');
+      if (label === 'desktop' || ['welcome', 'new', 'admin', 'done'].includes(step)) await check(page, `tour (${label}): step ${n} ${step}`, { settle: 300 });
+      if (n === 2 && !(await page.locator('dialog.tour .ring').count())) throw new Error('tour: step 2 does not outline its element');
+      if (n === 2 && label === 'phone' && !(await page.locator('dialog.tour .tcard.at-dock').count())) throw new Error('tour: the card is not docked on a phone');
+      if (n < total) {
+        // Next by keyboard on even steps, by the button on odd ones.
+        if (n % 2) await page.click('dialog.tour footer button.primary');
+        else await page.keyboard.press('ArrowRight');
+        await page.waitForFunction((k) => document.querySelector('#tour-progress')?.textContent?.startsWith(`Step ${k} `), n + 1);
+      }
+    }
+    // Back, then close for now with Escape: the tour waits for the next visit.
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('dialog.tour', { state: 'detached' });
+    if ((await api(ctx, srv.url, 'GET', '/api/v1/auth/me')).user.tour_done) throw new Error('tour: closing for now marked it done');
+    await page.goto(srv.url + '/account');
+    await page.waitForSelector('[data-tour-again]');
+    await check(page, `account: welcome tour button (${label})`, { settle: 300 });
+    await page.click('[data-tour-again]');
+    await page.waitForURL(/\/dashboard/);
+    await page.waitForSelector('dialog.tour[open]');
+    await page.getByRole('button', { name: 'Skip tour' }).click();
+    await page.waitForSelector('dialog.tour', { state: 'detached' });
+    if (!(await api(ctx, srv.url, 'GET', '/api/v1/auth/me')).user.tour_done) throw new Error('tour: skipping did not mark it done');
+    await ctx.close();
+  }
+}
+
 // Links between presentations: the editor's link list with a broken link,
 // the link picker with the target's slides, the console's link buttons, the
 // breadcrumb after following a link, the "audience moved" notice of the
@@ -717,6 +827,11 @@ async function main() {
       await page.fill('input[type=password]', srv.password);
       await page.press('input[type=password]', 'Enter');
       await page.waitForURL(/\/import\/google/);
+      // The welcome tour is checked on its own (tourChecks); it would
+      // cover the dashboard in every other check.
+      await api(op, srv.url, 'PUT', '/api/v1/auth/tour', { done: true });
+      // So is the notice after signing in (signInChecks).
+      await quietSignIn(page, op, srv);
       await page.waitForSelector('main .card button.primary');
       await check(page, 'google import: open with after sign-in', { settle: 600 });
       await page.goto(srv.url + '/dashboard');
@@ -2505,6 +2620,8 @@ async function main() {
       await linkChecks(browser, op, srv, ctxOpts);
       await sessionChecks(browser, op, srv, ctxOpts);
       await replyChecks(browser, op, srv, ctxOpts);
+      await tourChecks(browser, srv, ctxOpts);
+      await signInChecks(browser, op, srv, ctxOpts);
       // Compliance tabs (legal holds, trash, approvals, audit integrity).
       const tabs = page.locator('[role=tab]');
       for (let i = 3; i < (await tabs.count()); i++) {

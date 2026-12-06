@@ -525,7 +525,7 @@ Audit events are written to `audit_log` (append-only for the application) and mi
 
 | Area | Actions |
 |---|---|
-| Authentication | `auth.login` (success/failure, method password/oidc/saml; SAML failures carry the validation reason), `auth.logout`, `auth.lockout`, `auth.mfa`, `auth.mfa_setup`, `auth.mfa_enable`, `auth.mfa_disable`, `auth.password_change`, `auth.password_forgot` (outcome `success`, `unknown_account`, `ignored` for disabled/SSO-only accounts, `rate_limited`), `auth.password_reset` (success/failure), `auth.invite_accept` |
+| Authentication | `auth.login` (success/failure, method password/oidc/saml; SAML failures carry the validation reason; successes also keep the user agent, one line of at most 200 characters, and a fingerprint of the new session for the user's own sign-in history), `auth.logout`, `auth.lockout`, `auth.mfa`, `auth.mfa_setup`, `auth.mfa_enable`, `auth.mfa_disable`, `auth.password_change`, `auth.password_forgot` (outcome `success`, `unknown_account`, `ignored` for disabled/SSO-only accounts, `rate_limited`), `auth.password_reset` (success/failure), `auth.invite_accept` |
 | Access control | `access.denied` |
 | Users | `user.create` (with `invite` flag), `user.update` (before/after role and disabled state, password reset flag), `user.delete`, `user.mfa_reset`, `user.invite` |
 | Provisioning (actor `scim:<token name>`) | `scim.auth` (failed token), `scim.user.create`, `scim.user.update` (before/after e-mail and active state), `scim.user.deactivate`, `scim.user.delete`, `scim.user.role` (role recomputed from groups), `scim.group.create`, `scim.group.update`, `scim.group.delete` |

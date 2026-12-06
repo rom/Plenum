@@ -22,8 +22,19 @@
   import TemplatePicker from '../components/TemplatePicker.svelte';
   import { personLabel, shareAllows } from '../lib/sharing';
   import { aiQuestions, aiStatus, metaKey, type AIMeta } from '../lib/ai';
+  import Tour from '../components/Tour.svelte';
+  import { tourDue, tourSession, TOUR_LATER_KEY } from '../lib/tour';
 
   let list = $state<PresentationSummary[] | null>(null);
+  // The welcome tour starts once the list is there (its steps point at
+  // the presentations' buttons), for people who have not finished it.
+  let touring = $state(false);
+  let tourChecked = false;
+  $effect(() => {
+    if (tourChecked || list === null) return;
+    tourChecked = true;
+    touring = tourDue({ signedIn: !!app.me, mfaPending: !!app.me?.mfa_pending, tourDone: app.me?.user.tour_done ?? 0, later: tourSession.get(TOUR_LATER_KEY) === '1' });
+  });
   let query = $state('');
   let scope = $state<'mine' | 'all' | 'shared'>('mine');
   let shareTarget = $state<PresentationSummary | null>(null);
@@ -428,7 +439,7 @@
   <div class="head">
     <h1>{t('dash.title')}</h1>
     <div class="spacer"></div>
-    <div class="seg" role="group" aria-label={t('dash.title')}>
+    <div class="seg" role="group" aria-label={t('dash.title')} data-tour="scope">
       <button class="btn sm" class:on={scope === 'mine'} aria-pressed={scope === 'mine'} onclick={() => (scope = 'mine')}>{t('dash.scopeMine')}</button>
       <button class="btn sm" class:on={scope === 'shared'} aria-pressed={scope === 'shared'} onclick={() => (scope = 'shared')}>{t('dash.scopeShared')}</button>
       {#if can('presentation.read.any')}
@@ -439,10 +450,10 @@
 
   {#if can('presentation.create')}
     <section class="create" aria-label={t('dash.new')}>
-      <button class="tile primary-tile" disabled={busy} onclick={() => create({})}>
+      <button class="tile primary-tile" disabled={busy} onclick={() => create({})} data-tour="new">
         <span class="ti"><Icon name="plus" size={28} /></span><strong>{t('dash.blank')}</strong><small>{t('dash.blankHint')}</small>
       </button>
-      <button class="tile" onclick={openTemplates}><span class="ti"><Icon name="sparkles" size={24} /></span><strong>{t('dash.fromTemplate')}</strong></button>
+      <button class="tile" onclick={openTemplates} data-tour="templates"><span class="ti"><Icon name="sparkles" size={24} /></span><strong>{t('dash.fromTemplate')}</strong></button>
       <button class="tile" onclick={() => { resetModals(); showConvert = true; }}><span class="ti"><Icon name="wand" size={24} /></span><strong>{t('dash.convert')}</strong></button>
       <button class="tile" onclick={() => { resetModals(); showTranscript = true; }}><span class="ti"><Icon name="chat" size={24} /></span><strong>{t('dash.transcript')}</strong></button>
       <button class="tile" onclick={() => { resetModals(); showImport = true; }}><span class="ti"><Icon name="upload" size={24} /></span><strong>{t('dash.import')}</strong></button>
@@ -470,7 +481,7 @@
     <label class="search"><Icon name="search" size={18} /><span class="sr-only">{t('dash.search')}</span><input type="search" bind:value={query} placeholder={t('dash.search')} /></label>
   </div>
 
-  <nav class="folders" aria-label={t('folders.title')}>
+  <nav class="folders" aria-label={t('folders.title')} data-tour="folders">
     <ul class="frow">
       <li><button class="btn sm" class:on={folderFilter === ''} aria-pressed={folderFilter === ''} onclick={() => (folderFilter = '')}><Icon name="grid" size={16} />{t('folders.all')} <span class="cnt">{list?.length ?? 0}</span></button></li>
       <li><button class="btn sm" class:on={folderFilter === 'none'} aria-pressed={folderFilter === 'none'} onclick={() => (folderFilter = 'none')}>{t('folders.unfiled')} <span class="cnt">{unfiled}</span></button></li>
@@ -540,13 +551,13 @@
             {#if p.next}<p class="small nextline"><Icon name="timer" size={14} />{p.next.status === 'open' ? t('schedule.openNow') : t('schedule.nextStart', { when: formatDateTime(p.next.starts_at, lang()) })}</p>{/if}
           </div>
           <div class="actions">
-            {#if mayDo(p, 'present')}<a class="btn sm primary" href="/present/{p.id}"><Icon name="play" size={16} />{t('dash.present')}</a>{/if}
+            {#if mayDo(p, 'present')}<a class="btn sm primary" href="/present/{p.id}" data-tour="present"><Icon name="play" size={16} />{t('dash.present')}</a>{/if}
             {#if mayDo(p, 'present') && (p.runs ?? 0) > 0}<button class="btn sm" onclick={() => rerun(p)}><Icon name="reset" size={16} />{t('runs.rerun')}<span class="sr-only">: {p.title}</span></button>{/if}
             {#if mayDo(p, 'present')}<button class="btn sm" onclick={() => { rehearseId = p.id; rehearseOpen = true; }}><Icon name="users" size={16} />{t('rehearsal.short')}<span class="sr-only">: {p.title}</span></button>{/if}
             {#if mayDo(p, 'present')}<button class="btn sm" onclick={() => { scheduleFor = p; scheduleOpen = true; }}><Icon name="timer" size={16} />{t('schedule.button')}<span class="sr-only">: {p.title}</span></button>{/if}
             {#if p.access && mayDo(p, 'moderate') && !mayDo(p, 'present')}<a class="btn sm primary" href="/moderate/{p.id}"><Icon name="question" size={16} />{t('dash.moderate')}</a>{/if}
-            {#if mayDo(p, 'write')}<a class="btn sm" href="/edit/{p.id}"><Icon name="edit" size={16} />{t('dash.edit')}</a>{/if}
-            <a class="btn sm" href="/results/{p.id}"><Icon name="bars" size={16} />{t('dash.results')}</a>
+            {#if mayDo(p, 'write')}<a class="btn sm" href="/edit/{p.id}" data-tour="edit"><Icon name="edit" size={16} />{t('dash.edit')}</a>{/if}
+            <a class="btn sm" href="/results/{p.id}" data-tour="results"><Icon name="bars" size={16} />{t('dash.results')}</a>
           </div>
         </li>
       {/each}
@@ -554,6 +565,7 @@
   {/if}
 </Shell>
 
+{#if touring}<Tour onclose={() => (touring = false)} />{/if}
 {#if rehearseId}<RehearseDialog bind:open={rehearseOpen} id={rehearseId} />{/if}
 {#if scheduleFor}<ScheduleDialog bind:open={scheduleOpen} id={scheduleFor.id} title={scheduleFor.title} />{/if}
 

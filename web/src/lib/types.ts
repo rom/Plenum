@@ -1204,6 +1204,8 @@ export interface User {
   last_login: number;
   /** Appearance of the application chosen by the user ("" or absent: the organisation default). */
   ui_theme?: string;
+  /** When the user finished or skipped the welcome tour (Unix ms); 0 shows it. */
+  tour_done?: number;
   /** Home unit (administration lists only). */
   unit_id?: string;
   admin_units?: string[];
@@ -1216,6 +1218,10 @@ export interface Me {
   mfa_required: boolean;
   mfa_pending: boolean;
   mfa_enrollment: boolean;
+  /** When this session signed in (Unix ms). */
+  signed_in_at?: number;
+  /** Whether that was recent enough for the "last signed in" notice. */
+  fresh_sign_in?: boolean;
 }
 
 export interface Info {

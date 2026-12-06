@@ -294,4 +294,8 @@ var migrations = [][]string{
 	totpAlgoMigration,
 	// The colour of a dashboard folder (migration 26, see folders.go).
 	folderColorMigration,
+	// When each user finished or skipped the welcome tour, and the audit
+	// log by actor for the sign-in history (migration 27, see users.go and
+	// signins.go).
+	tourMigration,
 }

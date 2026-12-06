@@ -42,7 +42,7 @@
           <a href="/catalogue" aria-current={app.route.name === 'catalogue' ? 'page' : undefined}>{t('nav.catalogue')}</a>
         {/if}
         {#if can('users.manage') || can('users.manage.unit') || can('audit.read')}
-          <a href="/admin" aria-current={app.route.name === 'admin' ? 'page' : undefined}>{t('nav.admin')}</a>
+          <a href="/admin" data-tour="admin" aria-current={app.route.name === 'admin' ? 'page' : undefined}>{t('nav.admin')}</a>
         {/if}
       </nav>
       <div class="spacer"></div>
@@ -56,7 +56,7 @@
       </button>
       {#if app.me}
         <div class="user">
-          <button class="avatar" type="button" aria-haspopup="menu" aria-expanded={menu} aria-label={app.me.user.email} onclick={() => (menu = !menu)}>{initials(app.me.user.name || app.me.user.email)}</button>
+          <button class="avatar" type="button" data-tour="account" aria-haspopup="menu" aria-expanded={menu} aria-label="{initials(app.me.user.name || app.me.user.email)}: {app.me.user.email}" onclick={() => (menu = !menu)}>{initials(app.me.user.name || app.me.user.email)}</button>
           {#if menu}
             <div class="menu card" role="menu">
               <div class="who"><strong>{app.me.user.name || app.me.user.email}</strong><small>{app.me.user.email}</small></div>
