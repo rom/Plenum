@@ -292,4 +292,6 @@ var migrations = [][]string{
 	// The algorithm of each user's authenticator app (migration 25, see
 	// users.go).
 	totpAlgoMigration,
+	// The colour of a dashboard folder (migration 26, see folders.go).
+	folderColorMigration,
 }

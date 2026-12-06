@@ -19,6 +19,7 @@ import (
 	"github.com/rom/plenum/internal/model"
 	"github.com/rom/plenum/internal/store"
 	"github.com/rom/plenum/internal/textutil"
+	"github.com/rom/plenum/internal/theme"
 )
 
 // loadFolder loads one of the caller's folders; other users' folders are
@@ -51,7 +52,20 @@ func (s *Server) handleListFolders(w http.ResponseWriter, r *http.Request) {
 }
 
 type folderInput struct {
-	Name string `json:"name"`
+	Name  string  `json:"name"`
+	Color *string `json:"color"`
+}
+
+// folderColor checks the colour of a folder input: a name from the
+// palette or "" for none (absent keeps cur).
+func folderColor(in *string, cur string) (string, error) {
+	if in == nil {
+		return cur, nil
+	}
+	if !theme.ValidFolderColor(*in) {
+		return "", &model.ValidationError{Field: "color", Message: "unknown folder colour"}
+	}
+	return *in, nil
 }
 
 func (s *Server) handleCreateFolder(w http.ResponseWriter, r *http.Request) {
@@ -61,6 +75,11 @@ func (s *Server) handleCreateFolder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name, err := model.NormalizeFolderName(in.Name)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	color, err := folderColor(in.Color, "")
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -75,7 +94,7 @@ func (s *Server) handleCreateFolder(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusConflict, "limit", "you have reached the maximum number of folders")
 		return
 	}
-	f := &store.Folder{ID: model.NewID(), OwnerID: u.ID, Name: name}
+	f := &store.Folder{ID: model.NewID(), OwnerID: u.ID, Name: name, Color: color}
 	if err := s.store.CreateFolder(r.Context(), f); err != nil {
 		s.fail(w, r, err)
 		return
@@ -99,12 +118,16 @@ func (s *Server) handleRenameFolder(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	if err := s.store.RenameFolder(r.Context(), f.ID, name); err != nil {
+	if f.Color, err = folderColor(in.Color, f.Color); err != nil {
 		s.fail(w, r, err)
 		return
 	}
 	f.Name = name
-	s.audit(r.Context(), r, "", "folder.rename", "folder", f.ID, "success", nil)
+	if err := s.store.UpdateFolder(r.Context(), f); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	s.audit(r.Context(), r, "", "folder.rename", "folder", f.ID, "success", map[string]any{"color": f.Color})
 	writeJSON(w, http.StatusOK, f)
 }
 

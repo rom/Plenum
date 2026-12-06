@@ -10,7 +10,7 @@
   import { formatCode } from '../lib/code';
   import { languageNames, supported } from '../lib/i18n';
   import { loadThemes, themes } from '../state/themes.svelte';
-  import { cleanFolderName, filterPresentations, organizeLimits, parseTags, tagCounts } from '../lib/organize';
+  import { cleanFolderName, filterPresentations, folderColorVar, folderColors, organizeLimits, parseTags, runsLabel, sharedLabel, sharedWith, tagCounts } from '../lib/organize';
   import { acceptFor, documentType, importFormats, isTextFile, issueWhere, titleFromFileName, type ImportFormat, type ImportIssue } from '../lib/importfmt';
   import { GOOGLE_TARGET_KEY, isGoogleSlidesLink } from '../lib/integrations';
   import Shell from '../components/Shell.svelte';
@@ -95,6 +95,7 @@
   let showFolder = $state(false);
   let folderEdit = $state<Folder | null>(null);
   let folderName = $state('');
+  let folderColor = $state('');
   let folderError = $state('');
   let organizing = $state<PresentationSummary | null>(null);
   let showOrganize = $state(false);
@@ -125,10 +126,12 @@
   const tagList = $derived(tagCounts(list ?? []));
   const unfiled = $derived((list ?? []).filter((p) => !p.folder_id).length);
   const folderName_ = (id?: string) => folders.find((f) => f.id === id)?.name ?? '';
+  const folderColor_ = (id?: string) => folderColorVar(folders.find((f) => f.id === id)?.color);
 
   function openFolderDialog(f: Folder | null) {
     folderEdit = f;
     folderName = f?.name ?? '';
+    folderColor = f?.color ?? '';
     folderError = '';
     showFolder = true;
   }
@@ -139,9 +142,9 @@
       return;
     }
     try {
-      if (folderEdit) await api.put('/api/v1/folders/' + folderEdit.id, { name });
+      if (folderEdit) await api.put('/api/v1/folders/' + folderEdit.id, { name, color: folderColor });
       else {
-        const f = await api.post<Folder>('/api/v1/folders', { name });
+        const f = await api.post<Folder>('/api/v1/folders', { name, color: folderColor });
         folderFilter = f.id;
       }
       showFolder = false;
@@ -460,9 +463,9 @@
       <li><button class="btn sm" class:on={folderFilter === 'none'} aria-pressed={folderFilter === 'none'} onclick={() => (folderFilter = 'none')}>{t('folders.unfiled')} <span class="cnt">{unfiled}</span></button></li>
       {#each folders as f (f.id)}
         <li class="fitem">
-          <button class="btn sm" class:on={folderFilter === f.id} aria-pressed={folderFilter === f.id} onclick={() => (folderFilter = f.id)}><Icon name="folder" size={16} />{f.name} <span class="cnt">{f.count}</span></button>
+          <button class="btn sm" class:on={folderFilter === f.id} aria-pressed={folderFilter === f.id} onclick={() => (folderFilter = f.id)}><span class="fico" style:color={folderColorVar(f.color)}><Icon name="folder" size={16} /></span>{f.name} <span class="cnt">{f.count}</span></button>
           {#if folderFilter === f.id}
-            <button class="btn sm ghost icon" aria-label={t('folders.rename', { name: f.name })} title={t('folders.renameShort')} onclick={() => openFolderDialog(f)}><Icon name="edit" size={16} /></button>
+            <button class="btn sm ghost icon" aria-label={t('folders.edit', { name: f.name })} title={t('folders.editShort')} onclick={() => openFolderDialog(f)}><Icon name="edit" size={16} /></button>
             <button class="btn sm ghost icon" aria-label={t('folders.delete', { name: f.name })} title={t('folders.deleteShort')} onclick={() => deleteFolder(f)}><Icon name="trash" size={16} /></button>
           {/if}
         </li>
@@ -494,6 +497,7 @@
     <ul class="grid">
       {#each filtered as p (p.id)}
         {@const sw = swatch(p.theme)}
+        {@const shared = sharedWith(p)}
         <li class="pcard card">
           <a class="thumb" href="/edit/{p.id}" data-theme={p.theme} aria-label="{t('dash.edit')}: {p.title}{p.live ? ' ' + t('dash.live') : ''}" style:background={sw ? `linear-gradient(135deg, ${sw.gradient.join(',')})` : undefined}>
             <span class="tt" style:color={sw?.text}>{p.title}</span>
@@ -509,11 +513,13 @@
               {#if mayDo(p, 'delete')}<button class="btn sm ghost icon" aria-label="{t('dash.delete')}: {p.title}" title={t('dash.delete')} onclick={() => remove(p)}><Icon name="trash" size={16} /></button>{/if}
               {#if p.access}<button class="btn sm ghost icon" aria-label="{t('dash.leave')}: {p.title}" title={t('dash.leave')} onclick={() => leave(p)}><Icon name="logout" size={16} /></button>{/if}
             </div>
-            {#if p.access}<p class="muted small">{t('dash.sharedBy', { name: personLabel({ name: p.owner_name, email: p.owner_email }) || '—' })} · <span class="pill">{t('share.badge.' + p.access)}</span></p>{/if}
+            {#if p.access}<p class="muted small sharedline"><Icon name="share" size={14} />{t('dash.sharedBy', { name: personLabel({ name: p.owner_name, email: p.owner_email }) || '—' })} · <span class="pill">{t('share.badge.' + p.access)}</span></p>{/if}
+            {#if shared}<p class="small sharedline"><span class="pill sharedpill"><Icon name="share" size={14} />{sharedLabel(shared, t)}</span></p>{/if}
             <p class="muted small">{t('dash.slides', { count: p.slides })} · {t('dash.code', { code: formatCode(p.code) })} · {t('dash.updated', { when: relativeTime(p.updated_at, Date.now(), lang()) })}</p>
+            <p class="muted small runsline" title={t('dash.runsTitle')}><Icon name="play" size={14} />{runsLabel(p.runs, t)}</p>
             {#if p.folder_id || p.tags?.length}
               <p class="small orgline">
-                {#if p.folder_id}<span class="pill"><Icon name="folder" size={14} /><span class="sr-only">{t('folders.folder')}:</span> {folderName_(p.folder_id)}</span>{/if}
+                {#if p.folder_id}<span class="pill"><span class="fico" style:color={folderColor_(p.folder_id)}><Icon name="folder" size={14} /></span><span class="sr-only">{t('folders.folder')}:</span> {folderName_(p.folder_id)}</span>{/if}
                 {#each p.tags ?? [] as tg (tg)}<span class="pill tagpill"><span class="sr-only">{t('tags.tag')}:</span>#{tg}</span>{/each}
               </p>
             {/if}
@@ -537,11 +543,21 @@
 {#if rehearseId}<RehearseDialog bind:open={rehearseOpen} id={rehearseId} />{/if}
 {#if scheduleFor}<ScheduleDialog bind:open={scheduleOpen} id={scheduleFor.id} title={scheduleFor.title} />{/if}
 
-<Modal bind:open={showFolder} title={folderEdit ? t('folders.renameShort') : t('folders.new')}>
+<Modal bind:open={showFolder} title={folderEdit ? t('folders.editShort') : t('folders.new')}>
   <form onsubmit={(e) => { e.preventDefault(); saveFolder(); }}>
     <label class="field"><span>{t('folders.name')}</span>
       <input bind:value={folderName} maxlength={organizeLimits.folderName} required aria-invalid={folderError ? 'true' : undefined} aria-describedby={folderError ? 'folder-err' : undefined} />
     </label>
+    <fieldset class="colors" aria-describedby="folder-color-hint">
+      <legend>{t('folders.color')}</legend>
+      <p id="folder-color-hint" class="hint">{t('folders.colorHint')}</p>
+      <div class="swatches">
+        <label class="swatch"><input type="radio" name="folder-color" value="" bind:group={folderColor} /><span class="fico"><Icon name="folder" size={18} /></span>{t('folders.colorNone')}</label>
+        {#each folderColors as c (c)}
+          <label class="swatch"><input type="radio" name="folder-color" value={c} bind:group={folderColor} /><span class="fico" style:color={folderColorVar(c)}><Icon name="folder" size={18} /></span>{t('folders.colors.' + c)}</label>
+        {/each}
+      </div>
+    </fieldset>
     {#if folderError}<p id="folder-err" class="error-text" role="alert">{folderError}</p>{/if}
   </form>
   {#snippet footer()}
@@ -723,6 +739,19 @@
   .cnt { color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; }
   .orgline { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.35rem; }
   .orgline .pill { display: inline-flex; align-items: center; gap: 0.25rem; }
+  .fico { display: inline-flex; }
+  .fico :global(svg path) { fill: currentColor; fill-opacity: 0.22; }
+  .sharedline, .runsline { display: flex; align-items: center; gap: 0.3rem; flex-wrap: wrap; }
+  .sharedline { margin-bottom: 0.2rem; }
+  .sharedpill { display: inline-flex; align-items: center; gap: 0.3rem; }
+  .colors { border: 0; padding: 0; margin: 0 0 0.6rem; }
+  .colors legend { font-weight: 650; font-size: 0.92rem; padding: 0; }
+  .colors .hint { margin: 0.1rem 0 0.4rem; }
+  .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0.3rem; }
+  .swatch { display: flex; align-items: center; gap: 0.45rem; min-height: 44px; padding: 0.3rem 0.6rem; border: 1.5px solid var(--border); border-radius: var(--radius-sm); cursor: pointer; }
+  .swatch:has(input:checked) { border-color: var(--primary); background: var(--primary-soft); }
+  .swatch:has(input:focus-visible) { box-shadow: var(--focus); }
+  .swatch input { width: 1.1rem; height: 1.1rem; margin: 0; accent-color: var(--primary); }
   .search { display: flex; align-items: center; gap: 0.5rem; padding: 0 0.8rem; border: 1.5px solid var(--border); border-radius: 999px; background: var(--surface); width: min(360px, 100%); color: var(--muted); }
   .search:focus-within { border-color: var(--primary); }
   .search input { border: 0; background: none; min-height: 42px; padding: 0; box-shadow: none; }

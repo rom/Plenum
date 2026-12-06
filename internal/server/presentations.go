@@ -79,6 +79,37 @@ type presSummary struct {
 	OwnerName  string `json:"owner_name,omitempty"`
 	// Next is the presentation's open or next scheduled occurrence.
 	Next *nextStart `json:"next,omitempty"`
+	// Runs is how many times the presentation was run: the number of
+	// sessions in its session history (live runs; rehearsals and demos
+	// never count). See store.PresentationCounts.
+	Runs int `json:"runs"`
+	// SharedUsers and SharedGroups are set on lists of presentations the
+	// caller owns (or, for scope=all, may manage): how many people and
+	// groups each is shared with.
+	SharedUsers  int `json:"shared_users,omitempty"`
+	SharedGroups int `json:"shared_groups,omitempty"`
+}
+
+// addCounts fills in the run counts of a list and, with shares, how many
+// people and groups each presentation is shared with (best effort: the
+// list is still useful without them).
+func (s *Server) addCounts(ctx context.Context, out []presSummary, shares bool) {
+	ids := make([]string, len(out))
+	for i := range out {
+		ids[i] = out[i].ID
+	}
+	counts, err := s.store.PresentationCounts(ctx, ids)
+	if err != nil {
+		s.log.Warn("listing presentation counts failed", "err", err)
+		return
+	}
+	for i := range out {
+		c := counts[out[i].ID]
+		out[i].Runs = c.Runs
+		if shares {
+			out[i].SharedUsers, out[i].SharedGroups = c.SharedUsers, c.SharedGroups
+		}
+	}
 }
 
 // nextStart is a scheduled start shown on the dashboard.
@@ -143,6 +174,7 @@ func (s *Server) handleListPresentations(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	s.addNextStarts(r.Context(), out)
+	s.addCounts(r.Context(), out, true)
 	writeJSON(w, http.StatusOK, out)
 }
 
