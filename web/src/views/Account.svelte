@@ -1,13 +1,14 @@
 <script lang="ts">
   import { api } from '../lib/api';
   import type { Me } from '../lib/types';
-  import { app, errorText, toast } from '../state/app.svelte';
+  import { app, errorText, navigate, toast } from '../state/app.svelte';
   import { t } from '../state/i18n.svelte';
   import Shell from '../components/Shell.svelte';
   import Icon from '../components/Icon.svelte';
   import TrashPanel from '../components/admin/TrashPanel.svelte';
   import AppearancePicker from '../components/AppearancePicker.svelte';
   import { download } from '../lib/compliance';
+  import { tourSession, TOUR_LATER_KEY } from '../lib/tour';
 
   let current = $state('');
   let next = $state('');
@@ -58,6 +59,22 @@
       toast(errorText(err, t('common.error')), 'error');
     } finally {
       exporting = false;
+    }
+  }
+  // "Show the welcome tour again": the server forgets that it was done,
+  // and the dashboard starts it.
+  let touring = $state(false);
+  async function tourAgain() {
+    touring = true;
+    try {
+      await api.put('/api/v1/auth/tour', { done: false });
+      if (app.me) app.me.user.tour_done = 0;
+      tourSession.remove(TOUR_LATER_KEY);
+      navigate('/dashboard');
+    } catch (err) {
+      toast(errorText(err, t('common.error')), 'error');
+    } finally {
+      touring = false;
     }
   }
   async function disable(e: SubmitEvent) {
@@ -114,6 +131,11 @@
         <h2><Icon name="download" /> {t('dsar.title')}</h2>
         <p class="muted">{t('dsar.intro')}</p>
         <button class="btn primary" onclick={exportMine} disabled={exporting} aria-busy={exporting}><Icon name="download" size={18} />{t('dsar.download')}</button>
+      </section>
+      <section class="card" aria-labelledby="tour-h">
+        <h2 id="tour-h"><Icon name="sparkles" /> {t('tour.accountTitle')}</h2>
+        <p class="muted">{t('tour.accountHint')}</p>
+        <button class="btn primary" type="button" onclick={tourAgain} disabled={touring} aria-busy={touring} data-tour-again><Icon name="play" size={18} />{t('tour.again')}</button>
       </section>
     </div>
     <AppearancePicker />

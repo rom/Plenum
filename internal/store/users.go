@@ -30,6 +30,9 @@ type User struct {
 	// enrolment ("SHA1", "SHA256" or "SHA512"). Empty means SHA1: accounts
 	// enrolled before migration 25.
 	TOTPAlgo string `json:"-"`
+	// TourDone is when the user finished or skipped the welcome tour
+	// (Unix ms); 0 shows the tour on their next visit to the dashboard.
+	TourDone int64 `json:"tour_done"`
 }
 
 // uiThemeMigration (migration 22) stores each user's appearance choice.
@@ -43,12 +46,20 @@ var totpAlgoMigration = []string{
 	`ALTER TABLE users ADD COLUMN totp_algo {KEY} NOT NULL DEFAULT ''`,
 }
 
-const userCols = `id,email,name,role,password_hash,totp_secret,totp_last,mfa_enabled,oidc_subject,disabled,failed_logins,locked_until,created_at,last_login,ui_theme,totp_algo`
+// tourMigration (migration 28) records when each user finished or skipped
+// the welcome tour. Accounts that have signed in before the upgrade are
+// not new to Plenum, so they count as done.
+var tourMigration = []string{
+	`ALTER TABLE users ADD COLUMN tour_done {BIGINT} NOT NULL DEFAULT 0`,
+	`UPDATE users SET tour_done=last_login WHERE last_login>0`,
+}
+
+const userCols = `id,email,name,role,password_hash,totp_secret,totp_last,mfa_enabled,oidc_subject,disabled,failed_logins,locked_until,created_at,last_login,ui_theme,totp_algo,tour_done`
 
 func scanUser(sc interface{ Scan(...any) error }) (*User, error) {
 	var u User
 	var mfa, dis int
-	err := sc.Scan(&u.ID, &u.Email, &u.Name, &u.Role, &u.PasswordHash, &u.TOTPSecret, &u.TOTPLast, &mfa, &u.OIDCSubject, &dis, &u.FailedLogins, &u.LockedUntil, &u.CreatedAt, &u.LastLogin, &u.UITheme, &u.TOTPAlgo)
+	err := sc.Scan(&u.ID, &u.Email, &u.Name, &u.Role, &u.PasswordHash, &u.TOTPSecret, &u.TOTPLast, &mfa, &u.OIDCSubject, &dis, &u.FailedLogins, &u.LockedUntil, &u.CreatedAt, &u.LastLogin, &u.UITheme, &u.TOTPAlgo, &u.TourDone)
 	if err != nil {
 		return nil, notFound(err)
 	}
@@ -66,13 +77,13 @@ func (s *Store) CreateUser(ctx context.Context, u *User) error {
 		u.CreatedAt = s.ms()
 	}
 	u.Email = NormalizeEmail(u.Email)
-	_, err := s.exec(ctx, `INSERT INTO users (`+userCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-		u.ID, u.Email, u.Name, u.Role, u.PasswordHash, u.TOTPSecret, u.TOTPLast, b2i(u.MFAEnabled), u.OIDCSubject, b2i(u.Disabled), u.FailedLogins, u.LockedUntil, u.CreatedAt, u.LastLogin, u.UITheme, u.TOTPAlgo)
+	_, err := s.exec(ctx, `INSERT INTO users (`+userCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		u.ID, u.Email, u.Name, u.Role, u.PasswordHash, u.TOTPSecret, u.TOTPLast, b2i(u.MFAEnabled), u.OIDCSubject, b2i(u.Disabled), u.FailedLogins, u.LockedUntil, u.CreatedAt, u.LastLogin, u.UITheme, u.TOTPAlgo, u.TourDone)
 	return s.conflict(err)
 }
 
 // UpdateUser writes all mutable fields of u except the appearance choice
-// (SetUITheme).
+// (SetUITheme) and the welcome tour (SetTourDone).
 func (s *Store) UpdateUser(ctx context.Context, u *User) error {
 	u.Email = NormalizeEmail(u.Email)
 	res, err := s.exec(ctx, `UPDATE users SET email=?,name=?,role=?,password_hash=?,totp_secret=?,totp_last=?,totp_algo=?,mfa_enabled=?,oidc_subject=?,disabled=?,failed_logins=?,locked_until=?,last_login=? WHERE id=?`,
@@ -89,6 +100,13 @@ func (s *Store) UpdateUser(ctx context.Context, u *User) error {
 // rows then).
 func (s *Store) SetUITheme(ctx context.Context, id, theme string) error {
 	_, err := s.exec(ctx, `UPDATE users SET ui_theme=? WHERE id=?`, theme, id)
+	return err
+}
+
+// SetTourDone records when the user finished or skipped the welcome tour;
+// 0 shows it again. Only this column changes, like SetUITheme.
+func (s *Store) SetTourDone(ctx context.Context, id string, at int64) error {
+	_, err := s.exec(ctx, `UPDATE users SET tour_done=? WHERE id=?`, at, id)
 	return err
 }
 

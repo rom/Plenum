@@ -292,4 +292,7 @@ var migrations = [][]string{
 	// The algorithm of each user's authenticator app (migration 25, see
 	// users.go).
 	totpAlgoMigration,
+	// When each user finished or skipped the welcome tour (migration 28,
+	// see users.go).
+	tourMigration,
 }

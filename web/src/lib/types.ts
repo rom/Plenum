@@ -1193,6 +1193,8 @@ export interface User {
   last_login: number;
   /** Appearance of the application chosen by the user ("" or absent: the organisation default). */
   ui_theme?: string;
+  /** When the user finished or skipped the welcome tour (Unix ms); 0 shows it. */
+  tour_done?: number;
   /** Home unit (administration lists only). */
   unit_id?: string;
   admin_units?: string[];

@@ -451,7 +451,7 @@ Every timestamp is a `BIGINT` of Unix milliseconds. Documents are stored as JSON
 | Table | Key | Contents |
 |---|---|---|
 | `schema_migrations` | – | Applied version |
-| `users` | `id`; unique `email` | Role, Argon2id hash, TOTP secret, last step and the algorithm the authenticator app uses (`totp_algo`, migration 25; empty means SHA-1), MFA flag, OIDC subject, lockout counters, appearance of the app (`ui_theme`, migration 22; empty for the organisation default) |
+| `users` | `id`; unique `email` | Role, Argon2id hash, TOTP secret, last step and the algorithm the authenticator app uses (`totp_algo`, migration 25; empty means SHA-1), MFA flag, OIDC subject, lockout counters, appearance of the app (`ui_theme`, migration 22; empty for the organisation default), when the welcome tour was finished or skipped (`tour_done`, Unix ms, migration 28; 0 shows it, accounts that had signed in before the migration count as done) |
 | `auth_sessions` | `id` = SHA-256 of the cookie token | User, expiry, MFA passed, CSRF token, user agent |
 | `presentations` | `id`; unique `code` | Owner, title, `doc` (settings + slides JSON, including `hidden` and `timer` per slide, and the `collab` change stamps), archived, `revision` |
 | `folders` | `id`; unique (`owner_id`, `name_key`) | A user's dashboard folders (flat). `name_key` is a SHA-256 of the case-folded name, so the unique index has a fixed width on every database. |

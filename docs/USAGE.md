@@ -121,6 +121,17 @@ flowchart LR
 
 The defaults are designed so you rarely need to touch the settings.
 
+### Welcome tour
+
+The first time you sign in, the dashboard opens with a short **welcome tour**. Each step outlines one part of the page and explains it: starting a presentation and the other ways to create one, templates, folders and tags, the editor (**Add slide**, the slide types and **Settings**), presenting (the presenter view, the audience screen with the join code and QR code), **Results** and **Analytics over time**, **Administration** (only if you can open it) and your **Account**. Analysts get a shorter tour about the presentations they can see and analytics.
+
+* **Next** and **Back**, or the right and left arrow keys, move between the steps; a screen reader reads each step.
+* **Skip tour**, or **Finish** on the last step, ends it for good, on every device you use.
+* **Escape** or the close button puts it off: it comes back the next time you open Plenum, unless you tick **Don't show again**.
+* On a phone, or zoomed in a lot, the step card sits at the bottom of the screen and the outlined part is scrolled into view above it.
+
+To take the tour again, open **Account** (the button with your initials) and choose **Welcome tour → Show the welcome tour again**. People who had already signed in before the tour was added do not see it on their own, but can start it the same way.
+
 ---
 
 ## The three views

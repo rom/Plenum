@@ -420,6 +420,34 @@ func (s *Server) handleAppearance(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"ui_theme": in.Theme, "app_theme": s.cfg().Branding.AppTheme})
 }
 
+// handleTour records that the signed-in user finished or skipped the
+// welcome tour ({"done": true}), or asks for it again ({"done": false},
+// Account → "Show the welcome tour again"). Only their own account.
+func (s *Server) handleTour(w http.ResponseWriter, r *http.Request) {
+	p := principalFrom(r.Context())
+	var in struct {
+		Done *bool `json:"done"`
+	}
+	if err := decode(w, r, 256, &in); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if in.Done == nil {
+		writeErr(w, http.StatusBadRequest, "invalid", "done is required")
+		return
+	}
+	var at int64
+	if *in.Done {
+		at = s.now().UnixMilli()
+	}
+	if err := s.store.SetTourDone(r.Context(), p.user.ID, at); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	p.user.TourDone = at
+	writeJSON(w, http.StatusOK, map[string]int64{"tour_done": at})
+}
+
 // OIDC flow: start sets a signed, short-lived cookie with state, nonce and
 // PKCE verifier; callback validates it.
 func (s *Server) handleOIDCStart(w http.ResponseWriter, r *http.Request) {
