@@ -18,4 +18,4 @@ Security fixes are made on the latest minor release.
 
 ## Hardening and design
 
-[docs/SECURITY.md](docs/SECURITY.md) describes the security controls: sandboxing, authentication, RBAC, privacy and GDPR. [docs/THREATMODEL.md](docs/THREATMODEL.md) describes the threat model.
+[docs/SECURITY.md](docs/SECURITY.md) describes the security controls: sandboxing, authentication, RBAC, privacy and GDPR. If you run a Plenum server, work through its [operator hardening checklist](docs/SECURITY.md#operator-hardening-checklist); [docs/INSTALLATION.md](docs/INSTALLATION.md) covers the installation. [docs/THREATMODEL.md](docs/THREATMODEL.md) describes the threat model.

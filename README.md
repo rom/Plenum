@@ -189,12 +189,13 @@ openssl rand -base64 24 > examples/secrets/admin_password
 docker compose -f examples/docker-compose.sqlite.yml up -d --build
 ```
 
-Then sign in at <http://localhost:8080/login> as `admin@example.org` with that password. Compose files for PostgreSQL and MariaDB are in [`examples/`](examples) (see [`examples/secrets/README.md`](examples/secrets/README.md)), sample configurations are in [`config/`](config), and the Helm chart and other deployment files are in [`deploy/`](deploy). For production, read [USAGE.md](docs/USAGE.md#production) and [CONFIG.md](docs/CONFIG.md).
+Then sign in at <http://localhost:8080/login> as `admin@example.org` with that password. Compose files for PostgreSQL and MariaDB are in [`examples/`](examples) (see [`examples/secrets/README.md`](examples/secrets/README.md)), sample configurations are in [`config/`](config), and the Helm chart and other deployment files are in [`deploy/`](deploy). To install a server for others to use (systemd, TLS, the first administrator), follow [INSTALLATION.md](docs/INSTALLATION.md).
 
 ## Documentation
 
 | Document | Contents |
 |---|---|
+| [INSTALLATION.md](docs/INSTALLATION.md) | Step-by-step installation: release binary or source build, systemd, Docker, Kubernetes, database, TLS, first administrator, checks and troubleshooting |
 | [USAGE.md](docs/USAGE.md) | User guide: presenting, scheduling, rehearsals, question types, results, sharing, administration and the command line |
 | [CONFIG.md](docs/CONFIG.md) | Every configuration key; sample files in [`config/`](config) |
 | [INTEGRATIONS.md](docs/INTEGRATIONS.md) | PowerPoint, Google Slides, Teams, Zoom and learning platforms (LTI 1.3): set-up, checks and troubleshooting |
