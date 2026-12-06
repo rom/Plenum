@@ -261,6 +261,12 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/v1/presentations/{id}/catalogue", pc(s.handleSaveToCatalogue))
 	mux.HandleFunc("POST /api/v1/presentations/{id}/catalogue/insert", pc(s.handleInsertCatalogue))
 	mux.HandleFunc("GET /api/v1/presentations/{id}/catalogue/updates", full(s.handleCatalogueUpdates))
+	// Quiz generator (see quizgen.go).
+	mux.HandleFunc("GET /api/v1/quizgen/topics", pc(s.handleQuizgenTopics))
+	mux.HandleFunc("POST /api/v1/quizgen/questions", pc(s.handleQuizgenQuestions))
+	mux.HandleFunc("POST /api/v1/quizgen", pc(s.handleQuizgenCreate))
+	mux.HandleFunc("POST /api/v1/presentations/{id}/quizgen/questions", pc(s.handlePresQuizgenQuestions))
+	mux.HandleFunc("POST /api/v1/presentations/{id}/quizgen", pc(s.handlePresQuizgen))
 	mux.HandleFunc("POST /api/v1/presentations/{id}/draw", full(s.handleDraw))
 	mux.HandleFunc("GET /api/v1/presentations/{id}/draws", full(s.handleListDraws))
 	// Admin settings (settings.go): the server's configuration.

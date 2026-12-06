@@ -1151,6 +1151,43 @@ Turn on **Play quizzes in teams** under *Settings* (shown when the deck has a qu
 
 *The leaderboard with team play: team standings next to the individual podium.*
 
+### Quiz generator
+
+**Quiz generator** on the dashboard (the last tile under *New*) builds a whole quiz in four steps; **Generate quiz** in the editor's toolbar uses the same steps and adds the questions after the selected slide, as one undo step. The steps are listed at the top of the dialog, the current one is announced, and the heading of each step gets the focus.
+
+1. **Source.** Where the questions come from:
+   * **Question bank and catalogue:** questions from the built-in question bank, your organisation's [catalogue](#content-catalogue) (question items and the questions inside quiz sets that you may use) and starter content. The bank is always available, even when the starter content is not installed; a question that is both in the bank and in the catalogue is offered once.
+   * **Your own text:** paste questions as text or CSV.
+
+   On the dashboard you also choose the **language** of the questions; in the editor the presentation's language is used.
+2. **Questions.**
+   * *Question bank:* tick up to 10 **topics** (none means all), set the **number of questions** (1–50), a **difficulty** range (1–5; questions without a difficulty are only used with the full range), optional **tags** (all must match), the **quiz types** to use and **Mix the topics**. Without mixing, the questions come grouped by topic. Either way the topics take turns, so each chosen topic gets about the same number of questions, and no question appears twice.
+   * *Your own text:* the format is shown next to the text box with an example (**Use the example** copies it into the box). While you type, the dialog counts the questions it understands and lists each problem with its line number, for example *Line 5: mark at least one answer as correct.*
+
+     ```text
+     Q: What is the capital of Norway?
+     * Oslo
+     - Bergen
+     > Oslo has been the capital since 1814.
+
+     Q: Name the largest planet.
+     = Jupiter
+
+     Q: Put these in order, smallest first.
+     1. Mouse
+     2. Cat
+     3. Horse
+
+     Which ocean is the largest? | Pacific | Atlantic | Indian
+     Capital of Finland | Helsinki
+     ```
+
+     A question starts with `Q:` (also `F:`, `S:` or `K:`). `*` (or `+`) marks a correct option and `-` a wrong one; two options *True* and *False* make a true-or-false question. `=` lines are accepted answers for a *Type the answer* question, numbered lines (`1.` or `1)`) are items in the correct order, `>` adds an explanation and `#` starts a comment. A blank line ends a question. One line `question | right answer | wrong | wrong` is a multiple-choice question with the first answer correct; `question | answer` is a type-the-answer question; write `\|` for a pipe inside the text. **CSV** uses the same columns as the [CSV question import](#csv-columns), with the same per-row errors.
+3. **Preview.** The questions with their type and origin (*Question bank*, *Catalogue: …*, *Line 12*). Change the wording, the options and which are correct, the accepted answers, or move and remove questions; problems such as a missing correct answer are shown at the question. With the question bank, **Swap** replaces one question by another that matches your choices and is not in the quiz, and **Generate again** draws a new set.
+4. **Finish.** The common options for every question: **time limit** (5–300 seconds; graded questions keep 60), **points** per question (10–10,000; a fast answer earns more, see [Quiz](#quiz)), a **leaderboard** after every *N* questions (0 for none), **teams** (2–12, see [Team play](#team-play)), a **title slide** (the [start screen](#start-pause-and-end-screens)) and a **final podium** (a leaderboard slide at the end). **Create quiz** opens the new presentation in the editor; **Add after this slide** inserts the questions (and leaderboards) into the open one and turns on team play only if it is not on yet.
+
+The server checks everything again: at most 50 questions, valid quiz slides only, catalogue items only when you may use them (their use is counted, as with **From catalogue**), and the editor's rights on the presentation. Questions from the catalogue keep their link to the catalogue item. See [API](API.md#quiz-generator).
+
 ---
 
 ## Q&A and moderation
