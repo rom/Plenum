@@ -617,6 +617,16 @@ Participant details:
 
 * **Install and offline:** Plenum can be installed as an app ("Add to home screen"). After the first visit the phone keeps the participant page itself, so a participant who loses the connection and reloads still sees the last question and the answers waiting on the phone, and can keep answering into the queue. Presenter and admin pages are never served from this offline copy. Without any saved copy the phone shows a short "You are offline" page.
 
+### Emoji reactions
+
+With **Settings → Emoji reactions** on, phones show a row of emoji under the question; a tap floats it up the big screen.
+
+* **The set:** the standard set is 👍 ❤️ 😂 😮 👏. Under the setting you can make the presentation's own set of 1 to 8 emoji from the [picture library](#picture-library)'s emoji: **Add emoji** opens the library on its Emoji tab, the arrow buttons change the order phones show them in, and the cross removes one. **Use the standard set** goes back.
+* **Per slide:** each slide's **Reactions on this slide** chooses *Same as the presentation*, *Own emoji for this slide* (its own set of 1 to 8) or *No reactions on this slide*. Phones show the current slide's set and the server accepts only those emoji. In audience pace (self-paced) phones use the presentation's set.
+* **Names:** every emoji button has a name in the audience language for screen readers (the library's names, own names for the standard set).
+* **In the console:** *Reactions on this slide* keeps every emoji sent on the current slide with a running count (👏 12, ❤️ 3), not only the latest ones. Going back to a slide shows its totals again; they survive a reload or a server restart and are cleared when you reset the slide, reset all results or erase the results. A screen reader hears at most one short summary every 30 seconds ("5 new reactions, 17 on this slide"). The big screen keeps its floating emoji.
+* Decks made before keep the standard set; the sets are part of the YAML and JSON export. Rate limits are unchanged.
+
 ### Progress on participant screens
 
 Phones can show how far the audience is through the presentation. Turn it on in the editor under **Settings → Progress on participant screens → Show a progress meter on phones** (it is off by default; a new presentation opens straight in the editor, so this is where you set it when you create one). Choose a design; each choice has a small preview, and a larger preview below uses the presentation's theme and audience language:

@@ -9,7 +9,8 @@
 
 export type ArtKind = 'icon' | 'clipart' | 'anim' | 'avatar' | 'emoji';
 /** Where a picture is used (internal/art Place…). */
-export type ArtPlace = 'slide' | 'board' | 'option' | 'logo';
+/** Where a picture goes; 'reaction' is a reaction set (emoji only, chosen in the editor). */
+export type ArtPlace = 'slide' | 'board' | 'option' | 'logo' | 'reaction';
 export type ArtColorToken = 'primary' | 'accent' | 'text' | 'muted';
 export type ArtSize = 's' | 'm' | 'l';
 
@@ -47,6 +48,7 @@ export function isArtRef(s: string | undefined | null): s is string {
 export function kindsFor(place: ArtPlace): ArtKind[] {
   if (place === 'slide') return [...ART_KINDS];
   if (place === 'logo') return ['icon', 'clipart', 'avatar'];
+  if (place === 'reaction') return ['emoji'];
   return ART_KINDS.filter((k) => k !== 'anim');
 }
 

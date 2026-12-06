@@ -37,6 +37,9 @@
   import PuzzleEditor from '../components/PuzzleEditor.svelte';
   import VideoEditor from '../components/VideoEditor.svelte';
   import SlideSoundEditor from '../components/SlideSoundEditor.svelte';
+  import SlideReactionsEditor from '../components/SlideReactionsEditor.svelte';
+  import ReactionSetEditor from '../components/ReactionSetEditor.svelte';
+  import { DEFAULT_REACTIONS } from '../lib/reactions';
   import LinkEditor from '../components/LinkEditor.svelte';
   import SoundSettingsEditor from '../components/SoundSettingsEditor.svelte';
   import ParticipantAccessEditor from '../components/ParticipantAccessEditor.svelte';
@@ -1053,6 +1056,9 @@
                 {#key slide.id + ':' + restored}<VideoEditor {slide} {changed} info={app.info?.video} />{/key}
               {/if}
               {#key slide.id + ':' + restored}<SlideSoundEditor {slide} settings={pres.settings} {changed} info={app.info?.audio} />{/key}
+              {#if pres.settings.reactions}
+                {#key slide.id + ':' + restored}<SlideReactionsEditor {slide} settings={pres.settings} {changed} />{/key}
+              {/if}
               {#key slide.id + ':' + restored}<LinkEditor {slide} changed={() => changed()} presId={pres.id} {readonly} />{/key}
               {#if !(slide.type === 'quiz' && slide.quiz_kind === 'pin') && slide.type !== 'jigsaw'}
               <div class="field"><span class="label">{t('editor.image')}</span>
@@ -1181,6 +1187,12 @@
             {/if}
             <label class="check"><input type="checkbox" checked={!!pres.settings.text_moderation} onchange={(e) => setSetting('text_moderation', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.textModeration')}</label>
             <label class="check"><input type="checkbox" checked={pres.settings.reactions} onchange={(e) => setSetting('reactions', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.reactions')}</label>
+            {#if pres.settings.reactions}
+              <div class="indent">
+                <ReactionSetEditor set={pres.settings.reaction_set?.length ? pres.settings.reaction_set : DEFAULT_REACTIONS} legend={t(pres.settings.reaction_set?.length ? 'reactions.own' : 'reactions.standardSet')} onchange={(s) => setSetting('reaction_set', s)} reset={pres.settings.reaction_set?.length ? () => setSetting('reaction_set', undefined) : undefined} />
+                <p class="hint">{t('reactions.settingsHint')}</p>
+              </div>
+            {/if}
             <SoundSettingsEditor settings={pres.settings} changed={() => changed('settings')} info={app.info?.audio} />
             {#if aiEnabled || pres.settings.ai_opt_out}<label class="check"><input type="checkbox" checked={!!pres.settings.ai_opt_out} onchange={(e) => setSetting('ai_opt_out', (e.currentTarget as HTMLInputElement).checked)} />{t('ai.optOut')}</label>{/if}
             <label class="field small"><span>{t('editor.breakdownMin')}</span>
