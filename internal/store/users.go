@@ -48,10 +48,12 @@ var totpAlgoMigration = []string{
 
 // tourMigration (migration 28) records when each user finished or skipped
 // the welcome tour. Accounts that have signed in before the upgrade are
-// not new to Plenum, so they count as done.
+// not new to Plenum, so they count as done. It also indexes the audit log
+// by actor for the sign-in history (signins.go).
 var tourMigration = []string{
 	`ALTER TABLE users ADD COLUMN tour_done {BIGINT} NOT NULL DEFAULT 0`,
 	`UPDATE users SET tour_done=last_login WHERE last_login>0`,
+	signInIndex,
 }
 
 const userCols = `id,email,name,role,password_hash,totp_secret,totp_last,mfa_enabled,oidc_subject,disabled,failed_logins,locked_until,created_at,last_login,ui_theme,totp_algo,tour_done`

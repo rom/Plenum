@@ -7,6 +7,8 @@
   import Home from './views/Home.svelte';
   import Participant from './views/Participant.svelte';
   import ConfirmHost from './components/ConfirmHost.svelte';
+  import { signInNoticeDue, SIGNIN_SEEN_KEY } from './lib/signin';
+  import { store } from './lib/storage';
 
   loadInfo();
 
@@ -72,6 +74,22 @@
       authChecked = true;
     })();
   });
+
+  // "Last signed in …" once after each sign-in (components/SignInNotice,
+  // loaded only for signed-in pages).
+  let noticeClosedFor = $state(0);
+  const noticeDue = $derived(
+    authChecked &&
+      noticeClosedFor !== (app.me?.signed_in_at ?? 0) &&
+      signInNoticeDue({
+        route: app.route.name,
+        signedIn: !!app.me,
+        mfaPending: !!app.me?.mfa_pending,
+        fresh: !!app.me?.fresh_sign_in,
+        signedInAt: app.me?.signed_in_at ?? 0,
+        seen: store.get(SIGNIN_SEEN_KEY),
+      }),
+  );
 </script>
 
 <svelte:document onclick={linkHandler} />
@@ -112,6 +130,12 @@
 {/if}
 
 <ConfirmHost />
+
+{#if noticeDue}
+  {#await import('./components/SignInNotice.svelte') then m}
+    <m.default onclose={() => (noticeClosedFor = app.me?.signed_in_at ?? 0)} />
+  {/await}
+{/if}
 
 <div class="sr-only" aria-live="polite" aria-atomic="true">{app.announce}</div>
 {#if app.toast}

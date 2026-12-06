@@ -2,13 +2,16 @@
   import { api } from '../lib/api';
   import type { Me } from '../lib/types';
   import { app, errorText, navigate, toast } from '../state/app.svelte';
-  import { t } from '../state/i18n.svelte';
+  import { lang, t } from '../state/i18n.svelte';
   import Shell from '../components/Shell.svelte';
   import Icon from '../components/Icon.svelte';
   import TrashPanel from '../components/admin/TrashPanel.svelte';
   import AppearancePicker from '../components/AppearancePicker.svelte';
   import { download } from '../lib/compliance';
   import { tourSession, TOUR_LATER_KEY } from '../lib/tour';
+  import { deviceText, type SignIns } from '../lib/signin';
+  import { formatDateTime } from '../lib/format';
+  import { onMount, tick } from 'svelte';
 
   let current = $state('');
   let next = $state('');
@@ -61,6 +64,24 @@
       exporting = false;
     }
   }
+  // Recent sign-ins (from the audit log); /account#signins scrolls here
+  // from the notice after signing in.
+  let signins = $state<SignIns | null>(null);
+  let signinsError = $state(false);
+  onMount(async () => {
+    try {
+      signins = await api.get<SignIns>('/api/v1/auth/signins');
+    } catch {
+      signinsError = true;
+    }
+    if (location.hash === '#signins') {
+      await tick();
+      const h = document.getElementById('signins-h');
+      h?.scrollIntoView({ block: 'start' });
+      h?.focus();
+    }
+  });
+
   // "Show the welcome tour again": the server forgets that it was done,
   // and the dashboard starts it.
   let touring = $state(false);
@@ -138,6 +159,35 @@
         <button class="btn primary" type="button" onclick={tourAgain} disabled={touring} aria-busy={touring} data-tour-again><Icon name="play" size={18} />{t('tour.again')}</button>
       </section>
     </div>
+    <section class="card signins" id="signins" aria-labelledby="signins-h">
+      <h2 id="signins-h" tabindex="-1"><Icon name="shield" /> {t('signin.recentTitle')}</h2>
+      <p class="muted">{t('signin.recentHint')}</p>
+      {#if signinsError}
+        <p class="error-text" role="alert">{t('common.error')}</p>
+      {:else if !signins}
+        <span class="spinner" aria-hidden="true"></span><span class="sr-only">{t('common.loading')}</span>
+      {:else if signins.recent.length === 0}
+        <p>{t('signin.none')}</p>
+      {:else}
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex (a scrollable table must be reachable by keyboard) -->
+        <div class="scroll" tabindex="0" role="region" aria-label={t('common.scrollTable')}>
+          <table>
+            <thead><tr><th scope="col">{t('signin.when')}</th><th scope="col">{t('signin.from')}</th><th scope="col">{t('signin.device')}</th><th scope="col">{t('signin.how')}</th></tr></thead>
+            <tbody>
+              {#each signins.recent as s, i (i)}
+                <tr>
+                  <td>{formatDateTime(s.at, lang())}{#if s.current} <span class="pill ok">{t('signin.thisSession')}</span>{/if}</td>
+                  <td><code>{s.ip || '–'}</code></td>
+                  <td>{deviceText(s.ua, t)}</td>
+                  <td>{t('signin.method.' + (['password', 'oidc', 'saml', 'lti'].includes(s.method) ? s.method : 'other'))}</td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        </div>
+        {#if signins.failed_since > 0}<p class="small">{t(signins.previous ? 'signin.failed' : 'signin.failedBefore', { count: signins.failed_since })}</p>{/if}
+      {/if}
+    </section>
     <AppearancePicker />
     <section class="trash">
       <h2><Icon name="trash" /> {t('trash.mine')}</h2>
@@ -150,5 +200,9 @@
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1rem; }
   h2 { display: flex; align-items: center; gap: 0.5rem; font-size: 1.15rem; }
   .trash { margin-top: 1.5rem; }
+  .signins { margin-top: 1rem; }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: start; padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--border); vertical-align: top; }
   .qr { background: #fff; padding: 8px; border-radius: var(--radius-sm); }
 </style>

@@ -1207,6 +1207,10 @@ export interface Me {
   mfa_required: boolean;
   mfa_pending: boolean;
   mfa_enrollment: boolean;
+  /** When this session signed in (Unix ms). */
+  signed_in_at?: number;
+  /** Whether that was recent enough for the "last signed in" notice. */
+  fresh_sign_in?: boolean;
 }
 
 export interface Info {

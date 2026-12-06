@@ -132,6 +132,15 @@ The first time you sign in, the dashboard opens with a short **welcome tour**. E
 
 To take the tour again, open **Account** (the button with your initials) and choose **Welcome tour → Show the welcome tour again**. People who had already signed in before the tour was added do not see it on their own, but can start it the same way.
 
+### Last sign-in and recent sign-ins
+
+After you sign in, Plenum shows a small notice in the corner of the dashboard (and of your other own pages: editor, results, analytics, catalogue, account, admin) with your previous sign-in: *Last signed in: 6 Dec 2026, 09:12 from 192.0.2.10 (Firefox on Windows)*, in your language and your device's time zone. The first time it says *This is your first sign-in*. If someone tried to sign in to your account with a wrong password or two-step code since then, the notice says how many times, so you can change your password if that was not you.
+
+* The notice stays until you choose **Dismiss** or press Escape in it, and it comes once per sign-in on each device. It never appears on the presenter console, the big screen, the phone remote or embedded views, which others may see.
+* **Recent sign-ins** in the notice opens **Account → Recent sign-ins**: your last ten sign-ins with time, IP address, browser and system, and how you signed in (password, single sign-on or your learning platform). Your current session is marked.
+* The place is the IP address the server saw (behind a reverse proxy, the client's address when the proxy is listed in `server.trusted_proxies`). Plenum does not look addresses up in a location database or online service.
+* Only you see your own sign-ins. They come from the audit log and are kept as long as it is (`privacy.audit_retention_days`, one year by default).
+
 ---
 
 ## The three views

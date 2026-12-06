@@ -463,7 +463,7 @@ Every timestamp is a `BIGINT` of Unix milliseconds. Documents are stored as JSON
 | `participants` | (`presentation_id`, `id`) | Optional nickname. No IP address, user agent or other identifier. |
 | `qa_questions`, `qa_votes` | `id`; (`question_id`, `participant_id`) | Q&A |
 | `media` | `id` | Uploaded image, video (MP4/WebM) and WebVTT caption bytes and MIME type |
-| `audit_log` | `id`, indexed by `ts` and `seq` | Append-only security events, hash-chained: `seq`, `prev_hash`, `hash` |
+| `audit_log` | `id`, indexed by `ts`, `seq` and (`actor`, `ts`) (migration 28, for each account's sign-in history) | Append-only security events, hash-chained: `seq`, `prev_hash`, `hash`. Successful sign-ins (`auth.login`) keep the method, the user agent (one line, at most 200 characters) and a fingerprint of the session in `detail` |
 | `audit_head` | single row `id = 1` | Sequence number and hash of the newest audit entry; survives audit purges |
 | `legal_holds` | `id`, indexed by `target_id` | Holds on presentations or users: reason, case reference, who and when, release |
 | `presentation_retention` | `presentation_id` | Retention override in days (`-1` = until deleted); no row = organisation default |
