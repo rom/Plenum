@@ -300,6 +300,9 @@ type Slide struct {
 	// presentation's set (see reactions.go).
 	ReactionMode string   `json:"reaction_mode,omitempty" yaml:"reaction_mode,omitempty"`
 	ReactionSet  []string `json:"reaction_set,omitempty" yaml:"reaction_set,omitempty"`
+
+	// HideLogo hides the presentation logo on this slide (see logo.go).
+	HideLogo bool `json:"hide_logo,omitempty" yaml:"hide_logo,omitempty"`
 }
 
 // Settings controls presentation behaviour and look.
@@ -382,6 +385,10 @@ type Settings struct {
 	// Next is the presentation that follows this one (see links.go); nil
 	// ends the session as before.
 	Next *ChainNext `json:"next,omitempty" yaml:"next,omitempty"`
+
+	// LogoStyle places the logo and sets its size, opacity and plate
+	// (see logo.go); nil is the default look.
+	LogoStyle *LogoStyle `json:"logo_style,omitempty" yaml:"logo_style,omitempty"`
 }
 
 // MaxBreakdownMinGroup bounds Settings.BreakdownMinGroup.
@@ -598,6 +605,11 @@ func NormalizeSettings(s *Settings) error {
 	}
 	if !ValidImageRefIn(s.Logo, art.PlaceLogo) {
 		return verr("settings.logo", imageRefRule)
+	}
+	if s.LogoStyle != nil {
+		if err := normalizeLogoStyle(s.LogoStyle); err != nil {
+			return err
+		}
 	}
 	if s.Teams != nil {
 		if err := normalizeTeams(s.Teams); err != nil {

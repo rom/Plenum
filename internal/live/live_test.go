@@ -1474,6 +1474,22 @@ func TestPublicSettingsOf(t *testing.T) {
 	}
 }
 
+// Phones get the logo's look (for its opacity and plate) only with a logo,
+// and a copy, not the presentation's own value.
+func TestPublicSettingsOf_LogoStyle(t *testing.T) {
+	st := &model.LogoStyle{Position: model.LogoTopLeft, Size: "small", Opacity: 80, Plate: "white", PlateOpacity: 60}
+	if p := PublicSettingsOf(model.Settings{LogoStyle: st}); p.LogoStyle != nil {
+		t.Fatal("logo style without a logo")
+	}
+	p := PublicSettingsOf(model.Settings{Logo: "/media/x", LogoStyle: st})
+	if p.LogoStyle == nil || *p.LogoStyle != *st || p.LogoStyle == st {
+		t.Fatalf("%+v", p.LogoStyle)
+	}
+	if p := PublicSettingsOf(model.Settings{Logo: "/media/x"}); p.LogoStyle != nil {
+		t.Fatal("default look sent as a style")
+	}
+}
+
 // An administrator changes the word list and the default mode at runtime:
 // the next answer is filtered by the new settings.
 func TestSetModeration_Live(t *testing.T) {

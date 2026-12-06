@@ -1895,7 +1895,7 @@ Also `revision` (bumped by every save) and `collab` (per-part change stamps); se
 | `shuffle_questions` | bool | self-paced: each participant sees the questions in their own order, decided by the server (`order` in [`/ahead`](#post-apiv1livecodeahead)). Ignored when any slide has skip logic |
 | `progress` | `ProgressSettings` | optional progress meter on participant screens (below) |
 
-`PublicSettings` (sent to participants) is the subset `theme, font, background, frame, layout, logo, primary_color, accent_color, pace, results_on_phones, qa_enabled, qa_opens_at, qa_closes_at, qa_publish_followup, language, nicknames, reactions`, plus `teams` when team play is enabled `progress` when the progress meter is on, and `sound` with only what plays on phones.
+`PublicSettings` (sent to participants) is the subset `theme, font, background, frame, layout, logo, primary_color, accent_color, pace, results_on_phones, qa_enabled, qa_opens_at, qa_closes_at, qa_publish_followup, language, nicknames, reactions`, plus `teams` when team play is enabled `progress` when the progress meter is on, `sound` with only what plays on phones, and `logo_style` when there is a logo.
 
 `ProgressSettings`: `{enabled, design, count, position, on_screen?, hide_countdown?}`. Unknown values are refused with `400 validation` (field `settings.progress.*`), also while the meter is off.
 
@@ -1910,6 +1910,21 @@ Also `revision` (bumped by every save) and `collab` (per-part change stamps); se
 | `next` | `ChainNext` | The [next presentation](#next-presentation-chains): `{presentation, title?, start?: ""\|"auto", delay?: 3–600 (auto only, default 10), allow_loop?}` |
 | `sound` | `SoundSettings` | `{background?, events?, effects?}`: a background `Sound` that continues across slides, event sounds and their chosen effects; see [Sound](#sound) |
 | `effects_off` | bool | Live sessions start with the slides' [visual effects](#slide-effects) turned off (`effects_on` turns them on) |
+| `logo_style` | `LogoStyle` | optional [place and look of the logo](#logo-placement-settingslogo_style) (below) |
+
+### Logo placement (`settings.logo_style`)
+
+`LogoStyle`: `{position, size, opacity, plate, plate_opacity?}`; a missing object is the default look. Missing fields take their defaults; anything else is refused with `400 validation` and the field `settings.logo_style.*`. `slide.hide_logo` (bool) hides the logo on one slide.
+
+| Field | Rules |
+|---|---|
+| `position` | `top_left`, `top_center`, `top_right`, `middle_left`, `middle_right`, `bottom_left`, `bottom_center` or `bottom_right` (default) on the big screen |
+| `size` | `small`, `medium` (default) or `large` |
+| `opacity` | the logo's opacity, 10–100 % (0 or missing is 100) |
+| `plate` | colour of the box behind the logo: `surface` (the theme's, default), `white` or `black` |
+| `plate_opacity` | the box's opacity, 0 (no box, left out of the JSON) to 100 % |
+
+The big screen, previews and embeds use all of it and keep a band free for the logo so it never overlaps the join bar, the countdown, the progress meter or the screen controls ([USAGE](USAGE.md#logo-placement)). `PublicSettings` carries `logo_style` only when there is a logo; phones use its `opacity`, `plate` and `plate_opacity` for the logo in their top bar. "Remove white background" in the editor is done in the browser and uploads the result through `POST /api/v1/media` like any picture (the server checks it is a PNG, JPEG, GIF or WebP within `media.max_bytes`).
 
 
 ### Slide effects
