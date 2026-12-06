@@ -80,3 +80,40 @@ func TestFolders_Color(t *testing.T) {
 		}
 	})
 }
+
+func TestRunSessionsOfAndActivity(t *testing.T) {
+	each(t, func(t *testing.T, s *Store) {
+		p1, p2 := mkPres(t, s, "u1", "One"), mkPres(t, s, "u1", "Two")
+		for _, pid := range []string{p1.ID, p2.ID, p1.ID} {
+			if err := s.CreateRunSession(ctx, &RunSession{PresentationID: pid, StartedAt: 5}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		list, err := s.ListRunSessionsOf(ctx, []string{p1.ID, p2.ID, model.NewID()})
+		if err != nil || len(list) != 3 {
+			t.Fatalf("list = %+v %v", list, err)
+		}
+		for i := 1; i < len(list); i++ {
+			a, b := list[i-1], list[i]
+			if a.PresentationID > b.PresentationID || (a.PresentationID == b.PresentationID && a.Seq >= b.Seq) {
+				t.Fatalf("order %+v", list)
+			}
+		}
+		ops := []Op{
+			PutResponse{Response{PresentationID: p1.ID, SlideID: "s", ParticipantID: "a", Answer: model.Answer{Choices: []string{"x"}}, CreatedAt: 10}},
+			PutResponse{Response{PresentationID: p1.ID, SlideID: "s2", ParticipantID: "b", Answer: model.Answer{Choices: []string{"x"}}, CreatedAt: 30}},
+			PutResponse{Response{PresentationID: p2.ID, SlideID: "s", ParticipantID: "c", Answer: model.Answer{Choices: []string{"x"}}, CreatedAt: 40}},
+			PutEntry{Entry{ID: model.NewID(), PresentationID: p2.ID, SlideID: "t", ParticipantID: "d", Body: "hi", Status: StatusVisible, CreatedAt: 50}},
+		}
+		if err := s.Apply(ctx, ops); err != nil {
+			t.Fatal(err)
+		}
+		acts, err := s.ListActivity(ctx, []string{p1.ID}, 20)
+		if err != nil || len(acts) != 1 || acts[0].ParticipantID != "b" || acts[0].CreatedAt != 30 {
+			t.Fatalf("activity = %+v %v", acts, err)
+		}
+		if acts, _ := s.ListActivity(ctx, []string{p1.ID, p2.ID}, 0); len(acts) != 4 {
+			t.Fatalf("all activity = %+v", acts)
+		}
+	})
+}

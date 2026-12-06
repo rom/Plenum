@@ -565,6 +565,12 @@ func (s *Server) collectResults(r *http.Request, p *model.Presentation) (*live.S
 	if err != nil {
 		return nil, nil, nil, err
 	}
+	byID, list := slideResultsOf(sess, p)
+	return sess, byID, list, nil
+}
+
+// slideResultsOf returns the presenter-view results of every slide of p.
+func slideResultsOf(sess *live.Session, p *model.Presentation) (map[string]*live.Results, []slideResults) {
 	byID := map[string]*live.Results{}
 	var list []slideResults
 	for _, sl := range p.Slides {
@@ -575,7 +581,7 @@ func (s *Server) collectResults(r *http.Request, p *model.Presentation) (*live.S
 		byID[sl.ID] = res
 		list = append(list, slideResults{Slide: sl, Results: res})
 	}
-	return sess, byID, list, nil
+	return byID, list
 }
 
 func (s *Server) handleResults(w http.ResponseWriter, r *http.Request) {
@@ -583,13 +589,17 @@ func (s *Server) handleResults(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	sess, _, list, err := s.collectResults(r, p)
-	if err != nil {
-		s.fail(w, r, err)
+	src, ok := s.resultsSource(w, r, p)
+	if !ok {
 		return
 	}
-	snap := sess.Snapshot()
-	writeJSON(w, http.StatusOK, map[string]any{"presentation": p, "slides": list, "questions": snap.Questions, "participants": snap.Participants})
+	_, list := slideResultsOf(src.sess, p)
+	snap := src.sess.Snapshot()
+	out := map[string]any{"presentation": p, "slides": list, "questions": snap.Questions, "participants": snap.Participants}
+	if ref := src.ref(); ref != nil {
+		out["run"] = ref
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (s *Server) handleExportResults(w http.ResponseWriter, r *http.Request) {
@@ -602,21 +612,25 @@ func (s *Server) handleExportResults(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusNotFound, "not_found", "unknown format")
 		return
 	}
-	sess, byID, _, err := s.collectResults(r, p)
-	if err != nil {
-		s.fail(w, r, err)
+	src, ok := s.resultsSource(w, r, p)
+	if !ok {
 		return
 	}
+	sess := src.sess
+	byID, _ := slideResultsOf(sess, p)
 	withSpread := r.URL.Query().Get("spread") == "1"
 	if export.IsDocumentFormat(format) {
-		s.writeReport(w, r, p, sess, byID, format, withSpread)
+		s.writeReport(w, r, p, src, byID, format, withSpread)
 		return
 	}
-	s.live.Flush()
-	stored, err := s.store.LoadResults(r.Context(), p.ID)
-	if err != nil {
-		s.fail(w, r, err)
-		return
+	stored := src.stored
+	if stored == nil {
+		s.live.Flush()
+		var err error
+		if stored, err = s.store.LoadResults(r.Context(), p.ID); err != nil {
+			s.fail(w, r, err)
+			return
+		}
 	}
 	rounds := sess.State().Rounds
 	sheets := export.Build(p, stored, rounds, byID)
@@ -631,8 +645,9 @@ func (s *Server) handleExportResults(w http.ResponseWriter, r *http.Request) {
 	if withSpread {
 		sheets = append(sheets, export.SpreadSheet(p, byID))
 	}
-	name := safeFilename(p.Title) + "-results-" + s.now().UTC().Format("20060102")
+	name := safeFilename(p.Title) + "-results" + src.fileSuffix() + "-" + s.now().UTC().Format("20060102")
 	var buf bytes.Buffer
+	var err error
 	if format == "csv" {
 		err = export.WriteCSV(&buf, sheets)
 		w.Header().Set("Content-Type", "text/csv; charset=utf-8")
@@ -646,7 +661,7 @@ func (s *Server) handleExportResults(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Disposition", `attachment; filename="`+name+"."+format+`"`)
 	w.Header().Set("Cache-Control", "no-store")
-	s.audit(r.Context(), r, "", "results.export", "presentation", p.ID, "success", map[string]any{"format": format, "spread": withSpread})
+	s.audit(r.Context(), r, "", "results.export", "presentation", p.ID, "success", src.auditDetail(map[string]any{"format": format, "spread": withSpread}))
 	_, _ = w.Write(buf.Bytes())
 }
 

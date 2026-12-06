@@ -59,7 +59,11 @@
       edits = Object.fromEntries(d.sessions.map((s) => [s.id, { label: s.label, cohort: s.cohort }]));
       const refs = new Set(refOptions(d.sessions, d.cohorts, () => '').map((o) => o.value));
       // ?session=<id> (a scheduled occurrence): compare it with the one before.
-      const focus = !data ? occurrencePair(d.sessions, new URLSearchParams(location.search).get('session') ?? '') : null;
+      const qs = new URLSearchParams(location.search);
+      const asked = [qs.get('a') ?? '', qs.get('b') ?? ''];
+      // ?a=&b= (two sessions picked in the Sessions list).
+      const pair: [string, string] | null = !data && refs.has(asked[0]) && refs.has(asked[1]) ? [asked[0], asked[1]] : null;
+      const focus = pair ?? (!data ? occurrencePair(d.sessions, qs.get('session') ?? '') : null);
       if (focus) [a, b] = focus;
       else if (!refs.has(a) || !refs.has(b)) {
         const pair = defaultPair(d.sessions);

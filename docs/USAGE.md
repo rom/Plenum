@@ -1159,7 +1159,7 @@ In YAML, give slides an `id` and refer to it:
 
 ## Results and export
 
-* The **results page** shows every slide's results, the charts of content slides, and the full Q&A list.
+* The **results page** shows every slide's results, the charts of content slides, and the full Q&A list. Choose an earlier [session](#sessions) to see, download or report its results instead.
 * **Export CSV** has a UTF-8 byte order mark, so Excel shows å, ä, ö, æ and ø correctly.
 * **Export Excel (XLSX)** contains four sheets: Summary, Responses, Text answers and Q&A. Participants appear only as pseudonyms such as `P-1a2b3c4d`.
 * **PDF report**, **PowerPoint** and **Markdown** give a ready-to-share summary: a title page with the date, participant count, theme colours and logo, then a page per slide with a chart of its results (bars, histograms, the word cloud, open-text themes and answers, matrix and pin plots, form summaries, data charts), and the top Q&A questions. Reports contain no participant identities, e-mail answers or Q&A names, and leave out hidden and pending answers. The PDF prints Nordic characters correctly but shows emoji as `?`; PowerPoint and Markdown keep them. See [API](API.md#results--export) for limits.
@@ -1280,6 +1280,21 @@ The link is shown **once** after you create it (Plenum stores only a fingerprint
 **The recipients' page** is read-only and accessible, follows the presentation's theme and language, can be printed, and has **Download PDF** (the same report builder, restricted to the parts you chose). It is not indexed by search engines and sends no referrer. Creating, revoking and the first view of a link are recorded in the audit log.
 
 ---
+
+## Sessions
+
+Every time you present a presentation from the start of a new session, Plenum keeps that run's answers as a **session** (the same sessions as in [Analytics over time](#analytics-over-time)). Earlier sessions are never overwritten.
+
+* **Run it again:** **New session** on a presentation card (shown once the presentation has been used) or in the presenter console asks for confirmation and then starts a session without any answers. Phones that are still connected stay connected. The answers of the earlier sessions stay stored; the dashboard's usage counter goes up by one. **Start new session** on the analytics page does the same.
+* **The Sessions tab** at the top lists every session of the presentations whose results you may see: your own and those shared with you (viewers, moderators, editors and co-owners). Administrators and analysts can tick **All presentations in the organisation**. Each row shows the presentation, the session (its label or number, and its cohort), when it started, how long it lasted (from the first start to the last stop, pauses included), how many participants answered, how many answers they gave, and whether it is *live now*, *ended* or *not ended* (a new session that has not been started yet). Search matches titles, labels and cohorts; you can filter by status and start date and sort by newest, oldest, presentation or longest. Rehearsals and demo runs are never listed.
+* **Select sessions** with the check boxes (also across pages), then:
+  * **Open results** (one session): the results page of that session;
+  * **Download results** (up to 20): pick a format (PDF, PowerPoint, Word, RTF, Markdown, CSV, Excel, SVG or JPG) and download each session's results as its own file;
+  * **Create report** (up to 10 sessions of one presentation): the report builder on the results page, with these sessions chosen;
+  * **Statistics** (one session, or two of one presentation): [Analytics over time](#analytics-over-time) comparing the session with the one before it, or the two sessions with each other.
+* **On the results page,** the **Session** list shows the current (live) results or any earlier session. Everything below it, the charts, Q&A questions and every download, uses the chosen session, and the report builder starts with it. The AI summary, the recap and learning platform grades work on the current session only and are hidden while an earlier session is shown.
+
+What belongs to a session: the answers given between its start and the start of the next session (in the latest round of each question within it), the participants who joined or answered then, and the Q&A questions asked then. Results of an earlier session are shown to the same people, with the same rules, as the current results: the retention period, legal holds and erasure apply to every session, and statistics, reports and shared result links keep hiding groups smaller than `privacy.min_group_size`. **Erase results** deletes all sessions.
 
 ## Analytics over time
 

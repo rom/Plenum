@@ -122,6 +122,18 @@
     return live.control(action, extra);
   }
 
+  // "New session": the same deck again from empty results; earlier
+  // sessions keep theirs (Sessions, Results).
+  async function newRun() {
+    if (!(await ask(t('runs.rerunConfirmLive'), { confirm: t('runs.rerun') }))) return;
+    try {
+      await api.post('/api/v1/presentations/' + id + '/sessions', {});
+      toast(t('runs.rerunDone'));
+    } catch (e) {
+      toast(errorText(e, t('common.error')), 'error');
+    }
+  }
+
   function openScreen() {
     if (rehearsing) window.open(screenURL(rid), 'plenum-rehearsal-screen', 'popup,width=1280,height=720');
     else window.open('/screen/' + id, 'plenum-screen-' + id, 'popup,width=1280,height=720');
@@ -496,6 +508,7 @@
       <button class="btn sm ghost" aria-haspopup="dialog" onclick={() => (useInOpen = true)}><Icon name="share" size={16} />{t('usein.open')}</button>
     {/if}
     <button class="btn sm ghost icon" aria-label={t('present.shortcuts')} title={t('present.shortcuts')} onclick={() => (help = true)}><Icon name="keyboard" size={18} /></button>
+    {#if st && !rehearsing}<button class="btn sm ghost" onclick={newRun}><Icon name="reset" size={16} />{t('runs.rerun')}</button>{/if}
     {#if st}
       {#if st.active}
         <button class="btn sm danger" onclick={() => act('stop')}><Icon name="stop" size={16} />{t('present.stop')}</button>

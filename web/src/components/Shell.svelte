@@ -35,6 +35,9 @@
       </a>
       <nav aria-label={t('nav.main')}>
         <a href="/dashboard" aria-current={app.route.name === 'dashboard' ? 'page' : undefined}>{t('nav.dashboard')}</a>
+        {#if can('results.read.own') || can('results.read.any')}
+          <a href="/sessions" aria-current={app.route.name === 'sessions' ? 'page' : undefined}>{t('nav.sessions')}</a>
+        {/if}
         {#if can('presentation.create')}
           <a href="/catalogue" aria-current={app.route.name === 'catalogue' ? 'page' : undefined}>{t('nav.catalogue')}</a>
         {/if}

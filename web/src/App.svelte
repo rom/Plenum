@@ -34,6 +34,7 @@
     moderate: () => import('./views/Moderate.svelte'),
     speaker: () => import('./views/Moderate.svelte'),
     analytics: () => import('./views/Analytics.svelte'),
+    sessions: () => import('./views/Sessions.svelte'),
     catalogue: () => import('./views/Catalogue.svelte'),
     admin: () => import('./views/Admin.svelte'),
     account: () => import('./views/Account.svelte'),
