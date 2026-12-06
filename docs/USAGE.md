@@ -87,7 +87,7 @@ make dev    # Go server on :8080 + Vite dev server with hot reload
 
 ### Production
 
-Run behind a TLS-terminating reverse proxy (nginx, Caddy, HAProxy) with the hardened systemd unit in `deploy/systemd/`. Set at least:
+[INSTALLATION.md](INSTALLATION.md) describes the whole installation step by step, and the [operator hardening checklist](SECURITY.md#operator-hardening-checklist) what to check before going live. Run behind a TLS-terminating reverse proxy (nginx, Caddy, HAProxy) with the hardened systemd unit in `deploy/systemd/`. Set at least:
 
 * `server.public_url` to your HTTPS address
 * `auth.cookie_secure: true`
@@ -95,7 +95,7 @@ Run behind a TLS-terminating reverse proxy (nginx, Caddy, HAProxy) with the hard
 
 On Kubernetes, use the Helm chart or the kustomize manifests instead; see [KUBERNETES.md](KUBERNETES.md).
 
-If your reverse proxy buffers responses, disable buffering for `/api/v1/live/` and `/api/v1/presentations/*/live/stream` (`proxy_buffering off;` in nginx). Plenum already sends `X-Accel-Buffering: no`.
+If your reverse proxy buffers responses, disable buffering for every `/api/v1/…/stream` route (`proxy_buffering off;` in nginx), and pass WebSocket upgrades on the `/api/v1/…/ws` routes; [`examples/nginx/plenum.conf`](../examples/nginx/plenum.conf) does both. Plenum already sends `X-Accel-Buffering: no`.
 
 For more participants than one server handles, several Plenum nodes can share one database and a message bus behind a load balancer: any node accepts any request, and the node that owns a presentation's live session answers for it. [ARCHITECTURE.md](ARCHITECTURE.md#scale-out) has the details.
 
