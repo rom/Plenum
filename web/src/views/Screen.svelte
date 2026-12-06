@@ -25,6 +25,7 @@
   import { fit } from '../lib/fit';
   import { reserveControls, reserveStyle } from '../lib/overlays';
   import { provideQRZoom } from '../state/qrzoom';
+  import { fxState } from '../lib/effects';
 
   // The audience screen: what the projector shows. It follows the presenter
   // stream but only reveals results when the presenter has made them visible.
@@ -217,6 +218,7 @@
       showQR={!!f.state.join_qr}
       special={f.special}
       spread={!!f.state.spread_screen}
+      fx={fxState(f.state, f.timer, f.quiz, f.server_time)}
     />
   {/if}
   {#if f && meter && progSet}

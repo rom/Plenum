@@ -37,6 +37,7 @@
   import PuzzleEditor from '../components/PuzzleEditor.svelte';
   import VideoEditor from '../components/VideoEditor.svelte';
   import SlideSoundEditor from '../components/SlideSoundEditor.svelte';
+  import EffectPicker from '../components/EffectPicker.svelte';
   import LinkEditor from '../components/LinkEditor.svelte';
   import SoundSettingsEditor from '../components/SoundSettingsEditor.svelte';
   import ParticipantAccessEditor from '../components/ParticipantAccessEditor.svelte';
@@ -1053,6 +1054,7 @@
                 {#key slide.id + ':' + restored}<VideoEditor {slide} {changed} info={app.info?.video} />{/key}
               {/if}
               {#key slide.id + ':' + restored}<SlideSoundEditor {slide} settings={pres.settings} {changed} info={app.info?.audio} />{/key}
+              {#key slide.id + ':' + restored}<EffectPicker {slide} settings={pres.settings} changed={() => changed()} />{/key}
               {#key slide.id + ':' + restored}<LinkEditor {slide} changed={() => changed()} presId={pres.id} {readonly} />{/key}
               {#if !(slide.type === 'quiz' && slide.quiz_kind === 'pin') && slide.type !== 'jigsaw'}
               <div class="field"><span class="label">{t('editor.image')}</span>
@@ -1182,6 +1184,8 @@
             <label class="check"><input type="checkbox" checked={!!pres.settings.text_moderation} onchange={(e) => setSetting('text_moderation', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.textModeration')}</label>
             <label class="check"><input type="checkbox" checked={pres.settings.reactions} onchange={(e) => setSetting('reactions', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.reactions')}</label>
             <SoundSettingsEditor settings={pres.settings} changed={() => changed('settings')} info={app.info?.audio} />
+            <label class="check"><input type="checkbox" checked={!!pres.settings.effects_off} aria-describedby="effects-off-hint" onchange={(e) => setSetting('effects_off', (e.currentTarget as HTMLInputElement).checked || undefined)} />{t('effects.settingOff')}</label>
+            <p class="hint" id="effects-off-hint">{t('effects.settingOffHint')}</p>
             {#if aiEnabled || pres.settings.ai_opt_out}<label class="check"><input type="checkbox" checked={!!pres.settings.ai_opt_out} onchange={(e) => setSetting('ai_opt_out', (e.currentTarget as HTMLInputElement).checked)} />{t('ai.optOut')}</label>{/if}
             <label class="field small"><span>{t('editor.breakdownMin')}</span>
               <input type="number" min="0" max="1000" value={pres.settings.breakdown_min_group || ''} aria-describedby="bd-min-hint" oninput={(e) => setSetting('breakdown_min_group', Math.max(0, Math.min(1000, Math.round(Number((e.currentTarget as HTMLInputElement).value) || 0))))} />

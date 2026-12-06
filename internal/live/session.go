@@ -70,6 +70,10 @@ type State struct {
 	// stop playing sound (see sound.go in model).
 	SoundMuted  bool `json:"sound_muted,omitempty"`
 	PhonesMuted bool `json:"phones_muted,omitempty"`
+	// EffectsOff turns the slides' visual effects off on every screen and
+	// phone (see model.SlideEffect); a session starts with the
+	// presentation's effects_off setting.
+	EffectsOff bool `json:"effects_off,omitempty"`
 	// QuizSeed keys the opaque ids and shuffled order of quiz items
 	// (order and matching quizzes). Never sent to clients.
 	QuizSeed string `json:"quiz_seed,omitempty"`

@@ -911,6 +911,22 @@ Nothing plays in the editor unless you press **Preview**.
 * Muting stops soundtracks (WCAG 1.4.2): every sound longer than three seconds can be stopped and its volume set on the device that plays it.
 * Rehearsal runs play the same sounds. Embed links are silent unless **Play sound in the embed** is ticked in the embed dialog, which adds `?sound=1` to the link and `allow="autoplay"` to the HTML snippet.
 
+### Visual effects
+
+A slide can have one visual effect: **confetti**, **fireworks**, **rain**, **snow**, **bubbles**, an **earthquake** (the slide shakes briefly), a **lava glow** along the bottom, **searching spotlights**, **sunshine** rays, **falling leaves**, **zoom in** or **zoom out**. Plenum draws them itself behind the slide content, so the text stays readable and nothing can be clicked by mistake.
+
+**Slide editor → Visual effect:**
+
+* **Effect:** the kind, or *None*.
+* **When it plays:** *once when the slide opens*, *continuously while the slide is shown*, *when the results are shown or the answer is revealed*, or *when voting closes* (you lock the slide, the [countdown](#countdown) reaches zero or the quiz time is over). The last two are offered on questions only. Results that are visible from the start are not "shown" again, so for them choose *when voting closes*. An earthquake cannot repeat.
+* **Intensity:** *low*, *medium* or *high* (how much falls, how far the slide shakes or zooms), and a **length in seconds** for a one-off effect (empty: the effect's own length; at most 20 seconds, an earthquake at most 3).
+* **Also show on participants' phones** (off by default; presenter pace). Shakes and zooms only move the big screen, never a phone.
+* **Play preview** shows the effect on a small slide in the presentation's theme; nothing moves until you press it.
+
+**Settings → Start live sessions with visual effects turned off** makes effects opt-in for each session. While presenting, **Presenter console → Big screen → Effects off** stops and starts the effects on every big screen and phone. Embedded big screens and the console's slide preview show no effects.
+
+Effects respect the people watching: with *reduce motion* turned on in the device settings a particle effect is a still picture and shakes and zooms are not shown at all (on the big screen this follows the computer that shows it); nothing flashes more than three times a second; the shake moves the slide a few pixels for at most three seconds; and effects pause while the browser tab is hidden and stop when the slide changes. The particles are capped, so effects run on modest laptops and phones.
+
 ---
 
 ## Charts on content slides

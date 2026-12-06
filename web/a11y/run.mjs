@@ -472,6 +472,63 @@ async function linkChecks(browser, op, srv, ctxOpts) {
   for (const id of [origin.id, target.id]) await api(op, srv.url, 'DELETE', `/api/v1/presentations/${id}`);
 }
 
+// Visual slide effects: the editor's effect picker (its preview is a still
+// picture under reduced motion), the console's switch, and a big screen
+// and a phone showing an effect, with reduced motion (a still picture) and
+// without (caught while it moves, also an earthquake when voting closes).
+async function effectChecks(browser, op, srv, ctxOpts) {
+  const pres = await api(op, srv.url, 'POST', '/api/v1/presentations/import', {
+    title: 'Effects check',
+    slides: [
+      { type: 'content', title: 'Welcome with confetti', effect: { kind: 'confetti', when: 'loop', phones: true } },
+      { type: 'multiple_choice', title: 'Shake when voting closes', options: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }], effect: { kind: 'earthquake', when: 'close', intensity: 'low' } },
+    ],
+  });
+  const ed = await op.newPage();
+  await ed.goto(srv.url + '/edit/' + pres.id);
+  await ed.waitForSelector('.fx-ed[open] .prev button');
+  await ed.locator('.fx-ed .prev button').click();
+  await ed.waitForSelector('.fx-stage canvas.fx');
+  await check(ed, 'editor: visual effect picker with preview (reduced motion)', { settle: 600 });
+  await ed.locator('#slide-item-1').click();
+  await ed.waitForSelector('.fx-ed input[type=radio][value=close]:checked');
+  await check(ed, 'editor: visual effect when voting closes (motion note)', { settle: 400 });
+
+  await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'start' });
+  await ed.goto(srv.url + '/present/' + pres.id);
+  await ed.waitForSelector('.bigscreen button[aria-describedby=fx-off-hint]');
+  await check(ed, 'presenter: visual effects switch', { settle: 400 });
+
+  const still = await browser.newContext(ctxOpts);
+  await still.addCookies(await op.cookies());
+  const scr = await still.newPage();
+  await scr.goto(srv.url + '/screen/' + pres.id);
+  await scr.waitForSelector('.stage canvas.fx');
+  await check(scr, 'screen: visual effect as a still picture (reduced motion)', { settle: 800 });
+  const moving = await browser.newContext({ ...ctxOpts, reducedMotion: 'no-preference' });
+  await moving.addCookies(await op.cookies());
+  const mv = await moving.newPage();
+  await mv.goto(srv.url + '/screen/' + pres.id);
+  await mv.waitForSelector('.stage canvas.fx');
+  await check(mv, 'screen: visual effect in motion', { settle: 1200 });
+  const pctx = await browser.newContext({ ...ctxOpts, reducedMotion: 'no-preference', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const ph = await pctx.newPage();
+  await ph.goto(srv.url + '/j/' + pres.code);
+  await ph.waitForSelector('canvas.fx.phone');
+  await check(ph, 'participant: visual effect on the phone', { settle: 1000 });
+  await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'next' });
+  await mv.waitForSelector('.stage canvas.fx', { state: 'detached' });
+  await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'lock' });
+  await check(mv, 'screen: earthquake when voting closes', { settle: 300 });
+  await ed.locator('.bigscreen button[aria-describedby=fx-off-hint]').click();
+  await ed.waitForSelector('.bigscreen button[aria-describedby=fx-off-hint][aria-pressed=true]');
+  await check(ed, 'presenter: visual effects turned off', { settle: 400 });
+  for (const c of [still, moving, pctx]) await c.close();
+  await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'stop' });
+  await ed.close();
+  await api(op, srv.url, 'DELETE', `/api/v1/presentations/${pres.id}`);
+}
+
 async function main() {
   const srv = await startServer();
   const browser = await chromium.launch();
@@ -2290,6 +2347,7 @@ async function main() {
       await api(op, srv.url, 'DELETE', `/api/v1/presentations/${qrp.id}`);
       await soundChecks(browser, op, srv, ctxOpts);
       await linkChecks(browser, op, srv, ctxOpts);
+      await effectChecks(browser, op, srv, ctxOpts);
       // Compliance tabs (legal holds, trash, approvals, audit integrity).
       const tabs = page.locator('[role=tab]');
       for (let i = 3; i < (await tabs.count()); i++) {

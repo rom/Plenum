@@ -103,6 +103,8 @@
   const phoneSound = $derived(hasSound(sndSet, allSlides, 'phone'));
   const qaSound = $derived(eventOn(sndSet, 'qa_question', 'console'));
   const screenTrack = $derived(trackFor(slide, sndSet, 'screen'));
+  // Visual effects: the switch shows when a slide of the deck has one.
+  const hasEffects = $derived(!!f?.slide?.effect || !!pres?.slides.some((x) => !!x.effect));
   $effect(() => {
     if (!f || !qaSound) return;
     consoleSound.update({ settings: sndSet, active: f.state.active, questions: f.questions.length, slide: undefined });
@@ -720,6 +722,12 @@
             <Icon name="sun" size={16} />{t('projector.mode')}
           </button>
           <p class="hint">{t('projector.hint')}</p>
+          {#if hasEffects}
+            <button class="btn sm toggle" class:on={!!st.effects_off} aria-pressed={!!st.effects_off} aria-describedby="fx-off-hint" onclick={() => act(st.effects_off ? 'effects_on' : 'effects_off')}>
+              <Icon name="sparkles" size={16} />{t('effects.liveOff')}
+            </button>
+            <p class="hint" id="fx-off-hint">{t('effects.liveOffHint')}</p>
+          {/if}
           <ZoomControls
             id="scale"
             zoom={scale}

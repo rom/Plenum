@@ -21,6 +21,8 @@
   import { fit } from '../lib/fit';
   import { viewOfSlide } from '../lib/special';
   import SpecialScreen from './SpecialScreen.svelte';
+  import SlideEffects from './SlideEffects.svelte';
+  import type { FxStage, Motion } from '../lib/effects';
 
   let {
     slide,
@@ -45,6 +47,7 @@
     showQR = false,
     special,
     spread = false,
+    fx,
   }: {
     slide: Slide | undefined;
     settings: Settings;
@@ -70,6 +73,8 @@
     special?: SpecialView;
     /** Also show the spread of the answers (the presenter chose "Spread on the big screen"). */
     spread?: boolean;
+    /** The slide's visual effect and the live state it follows (big screens only). */
+    fx?: FxStage;
   } = $props();
 
   loadThemes();
@@ -96,6 +101,8 @@
   // The start, pause or end screen to show: the live one (also over the
   // deck and before the session starts), or a preview of such a slide.
   const sp = $derived(special ?? (slide && active ? viewOfSlide(slide, serverTime || Date.now()) : undefined));
+  // A shake or zoom of the slide content (an effect), as translate/scale so a frame's own transform stays.
+  let motion = $state<Motion | null>(null);
 </script>
 
 {#snippet player(s: Slide)}
@@ -116,8 +123,9 @@
     <JoinBar {code} {publicURL} qr={!preview} compact={preview} {join} />
   {/if}
   {#if settings.logo}<img class="logo" use:art={settings.logo} alt="" />{/if}
+  {#if fx && slide}<SlideEffects {...fx} effect={sp?.overlay ? undefined : slide.effect} slide={slide.id} onmotion={(m) => (motion = m)} />{/if}
 
-  <div class="frame body" data-frame={settings.frame}>
+  <div class="frame body" data-frame={settings.frame} style:translate={motion ? `${motion.x.toFixed(2)}px ${motion.y.toFixed(2)}px` : undefined} style:scale={motion ? motion.scale.toFixed(4) : undefined}>
     {#if active && showTimer && slide?.type === 'content' && !sp}
       <div class="cclock"><SlideTimer timer={timer!} {serverTime} big={!preview} announce={!preview} /></div>
     {/if}

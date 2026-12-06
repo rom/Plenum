@@ -488,6 +488,7 @@ For networks whose proxies buffer or cut SSE, every stream also exists as a WebS
 * `progress` (`{current, total, counted}`) is sent in presenter pace while the session runs and the [progress meter](#settings) (`settings.progress.enabled`) is on. `total` counts the visible (not hidden) slides that the meter counts: questions only (every interactive type, quizzes included) or all slides (`settings.progress.count`). `current` is the 1-based number of the current slide among them; when the current slide is not counted (a content slide between questions, or a hidden slide reached with `goto`), it is the number of counted slides before it and `counted` is false. Only these numbers are sent, nothing about hidden slides. Self-paced phones compute their progress from their [read-ahead window](#post-apiv1livecodeahead) and their own answers, so `progress` is not sent in audience pace. Rehearsal runs, team quizzes, drawn catalogue questions and follow-ups inserted during the session are counted like any other slide.
 * `follow` (`{code?, title, qr_only?}`) is sent while the session is not running because the presenter [followed a link](#links-between-presentations) to another presentation: phones move on to `code` (left out for a QR-only target, whose phones ask people to scan the big screen).
 * `sound_muted` is true while the presenter has muted phones (`phones_mute`). `settings.sound` and `slide.sound` carry only the [sounds](#sound) that play on phones.
+* `effects_off` is true while the presenter has turned [visual effects](#slide-effects) off; `slide.effect` is sent only when the slide's effect is marked for phones (`phones`) and is not a shake or zoom.
 
 ### `PresenterFrame` (`type: "presenter"`)
 
@@ -1016,6 +1017,7 @@ Editors with the presentation open receive the change as a normal saved revision
 | `show_spread` / `hide_spread` | – | Also show the [spread of the answers](#spread-of-the-answers) on the big screens under the results (`state.spread_screen`); the console shows it on its own |
 | `sound_mute` / `sound_unmute` | – | Silence every big screen ([sound](#sound)); `state.sound_muted`. Also from the phone remote |
 | `phones_mute` / `phones_unmute` | – | Tell phones to stop playing sound; `state.phones_muted`, and `sound_muted` in the `ParticipantFrame`. Also from the phone remote |
+| `effects_off` / `effects_on` | – | Turn the slides' [visual effects](#slide-effects) off or on on every big screen and phone; `state.effects_off` and `effects_off` in the `ParticipantFrame`. A session starts with `settings.effects_off` |
 | `reset` | `target?` (slide ID) | Start a new round for the slide (current slide by default). Old answers are kept in the database but excluded from results and export. |
 | `reset_all` | – | New round for every slide |
 | `link_clear` | – | Forget the [way back](#links-between-presentations) (`state.link_stack`) and where the audience was handed over to (`state.forward`) |
@@ -1843,7 +1845,22 @@ Also `revision` (bumped by every save) and `collab` (per-part change stamps); se
 | `hide_countdown` | hide the meter while a quiz countdown runs |
 | `next` | `ChainNext` | The [next presentation](#next-presentation-chains): `{presentation, title?, start?: ""\|"auto", delay?: 3–600 (auto only, default 10), allow_loop?}` |
 | `sound` | `SoundSettings` | `{background?, events?, effects?}`: a background `Sound` that continues across slides, event sounds and their chosen effects; see [Sound](#sound) |
+| `effects_off` | bool | Live sessions start with the slides' [visual effects](#slide-effects) turned off (`effects_on` turns them on) |
 
+
+### Slide effects
+
+A slide's `effect` is drawn by the web app itself on the big screen (behind the slide content), and on phones when `phones` is set:
+
+| Field | Rules |
+|---|---|
+| `kind` | `confetti`, `fireworks`, `rain`, `snow`, `bubbles`, `earthquake` (the slide shakes), `lava`, `spotlights`, `sunshine`, `leaves`, `zoom_in`, `zoom_out`; an empty kind removes the effect |
+| `when` | `start` (default: once when the slide opens), `loop` (while the slide is shown), `results` (once when the results are shown or the answer is revealed) or `close` (once when voting closes: locked, the countdown or the quiz time is over). `results` and `close` need a slide that takes answers; an `earthquake` cannot loop |
+| `intensity` | `low`, `medium` (default) or `high` |
+| `duration` | seconds of a one-off effect, 0 (the effect's own length) to 20, an `earthquake` at most 3; dropped for a loop |
+| `phones` | also on participants' phones (presenter pace); shakes and zooms never play on phones |
+
+Unknown values are refused with `400 invalid` and the field (`slides[i].effect.kind`, …). The presenter turns effects off and on live with the `effects_off` and `effects_on` controls; `settings.effects_off` is the default of a new session. With reduced motion a particle effect is a still picture and a shake or zoom is not shown; fireworks never burst more than three times a second.
 
 ### Sound
 
@@ -1946,6 +1963,7 @@ Teams lock when the quiz starts: a quiz slide is open in a running session, or a
 | `min_value`, `max_value`, `step`, `unit`, `min_label`, `max_label`, `correct_value`, `tolerance` | slider | as for number; `correct_value` is the hidden target; `tolerance` 0..range (default 5 % of the range, only kept with a slider) |
 | `video` | any | `{kind, src, host?, title?, captions?, captions_lang?, on_phones?}`, see below |
 | `sound` | any | `{open?, track?, silence?}`: a `Sound` played once when the slide opens, a soundtrack that replaces the background track on this slide, or no background track on this slide; see [Sound](#sound) |
+| `effect` | any | `{kind, when?, intensity?, duration?, phones?}`: a visual effect, see [Slide effects](#slide-effects) |
 | `x_label`, `y_label`, `quadrants` | matrix | axis labels; `quadrants` is empty or exactly 4 labels: top left, top right, bottom left, bottom right |
 | `preset`, `x_min_label`, `x_max_label`, `y_min_label`, `y_max_label`, `steps` | matrix (two-axis positioning) | `preset`: empty (custom) or one of `effort_impact`, `likelihood_consequence`, `urgency_importance`, `interest_influence`, `confidence_impact`, `readiness_criticality`, `feasibility_desirability`, `knowledge_confidence`, `value_risk`, `detection_impact`; empty axis names and end labels are filled from the preset in the presentation's language. End labels ≤ 300 characters. `steps` 0 (continuous) or 2–11. Items with an `image` need `alt` |
 | `preset`, `categories`, `max_entries`, `max_length` | quadrant_notes | `preset` empty, `swot`, `start_stop` or `four_ls`; exactly 4 `categories` (`{id, label}`; filled from the preset when empty, ids `a1`–`a4`); notes per person 1–20 (default 5), note length 1–280 (default 140) |
