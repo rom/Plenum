@@ -1,6 +1,7 @@
 <script lang="ts">
   import { logoStyleOf, plateColor } from '../lib/logo';
   import { art } from '../lib/artimg';
+  import FxPicture from '../components/FxPicture.svelte';
   import { onDestroy, untrack } from 'svelte';
   import { fade, fly } from 'svelte/transition';
   import { api, ApiError } from '../lib/api';
@@ -1055,7 +1056,7 @@
               {#if curTimer && curCountdown}<SlideTimer timer={curTimer} serverTime={curCountdown.server_time} skew={cdSkew(curCountdown)} />{/if}
             </div>
             {#if curAudience.body}<p class="qbody">{curAudience.body}</p>{/if}
-            {#if curAudience.image && !pinBoard(curAudience)}<img class="qimg" use:art={curAudience.image} alt={curAudience.image_alt ?? ''} />{/if}
+            {#if curAudience.image && !pinBoard(curAudience)}{#if curAudience.image_fx}<FxPicture class="qimg" src={curAudience.image} fx={curAudience.image_fx} alt={curAudience.image_alt ?? ''} />{:else}<img class="qimg" use:art={curAudience.image} alt={curAudience.image_alt ?? ''} />{/if}{/if}
             {@render answering(curAudience)}
           {/key}
           <div class="row nav">
@@ -1079,7 +1080,7 @@
             {/if}
           </div>
           {#if slide.body && slide.type !== 'content'}<p class="qbody">{slide.body}</p>{/if}
-          {#if slide.image && !pinBoard(slide)}<img class="qimg" use:art={slide.image} alt={slide.image_alt ?? ''} />{/if}
+          {#if slide.image && !pinBoard(slide)}{#if slide.image_fx}<FxPicture class="qimg" src={slide.image} fx={slide.image_fx} alt={slide.image_alt ?? ''} />{:else}<img class="qimg" use:art={slide.image} alt={slide.image_alt ?? ''} />{/if}{/if}
           {#if slide.video}<div class="qvideo"><VideoPlayer video={slide.video} mode="phone" info={app.info?.video} /></div>{/if}
 
           {#if isInteractive(slide.type)}
@@ -1212,11 +1213,11 @@
   .qaline { display: flex; align-items: center; gap: 0.4rem; margin: 0; font-weight: 650; color: var(--muted); }
   .qhead { display: flex; justify-content: space-between; gap: 0.8rem; align-items: flex-start; }
   .qtitle { font-size: clamp(1.45rem, 6vw, 2rem); margin: 0; overflow-wrap: anywhere; }
-  @container pbody (min-width: 50rem) { .qtitle { font-size: clamp(2rem, 3.2cqi, 2.6rem); } .qimg { max-height: 46vh; } }
+  @container pbody (min-width: 50rem) { .qtitle { font-size: clamp(2rem, 3.2cqi, 2.6rem); } .qimg, :global(.fxpic.qimg) { max-height: 46vh; } }
   .qbody { margin: 0; color: var(--muted); font-size: 1.05rem; }
   .phone-chart { height: min(62dvh, 420px); display: flex; margin: 0.4rem 0 0.6rem; }
   .pre { white-space: pre-line; }
-  .qimg { border-radius: var(--radius); max-height: 34vh; object-fit: cover; width: 100%; }
+  .qimg, :global(.fxpic.qimg) { border-radius: var(--radius); max-height: 34vh; object-fit: cover; width: 100%; }
   .qvideo { margin: 0.2rem 0 0.6rem; }
   .state { min-height: 55dvh; display: grid; place-content: center; justify-items: center; text-align: center; gap: 0.8rem; }
   .state h1 { font-size: clamp(1.4rem, 6vw, 2rem); }

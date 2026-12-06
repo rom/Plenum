@@ -3,6 +3,7 @@ package server
 import (
 	"bytes"
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -117,5 +118,77 @@ func TestBackgroundPictures_Presentation(t *testing.T) {
 	}
 	if err := json.Unmarshal(r.body, &st); err != nil || r.code != 200 || st.Settings.Background != bg || st.Slide.Background != other {
 		t.Fatalf("state: %d %s", r.code, r.body)
+	}
+}
+
+// Picture transforms are stored with the presentation and its slides,
+// checked by the server, kept by document export and import, sent to the
+// big screen and phones, and do not disturb the results exports (which
+// draw no backgrounds or slide pictures).
+func TestBackgroundPictures_Transforms(t *testing.T) {
+	e := newEnv(t)
+	bg := "bg:" + art.Backgrounds()[0].ID
+	overlay := 0.4
+	deckFx := &model.ImageFx{Zoom: 1.5, X: -0.25, Brightness: -10, Overlay: &overlay}
+	slideFx := &model.ImageFx{Rotate: 90, FlipH: true, Crop: &model.CropRect{X: 0.1, Y: 0.1, W: 0.5, H: 0.5, Aspect: "1:1"}, Blur: 4}
+	picFx := &model.ImageFx{Rotate: -12.5, FlipV: true, Saturate: -100, Tint: "#336699", TintOpacity: 0.3}
+	p := e.admin.createPres(&model.Presentation{Title: "Tools", Settings: model.Settings{Background: bg, BackgroundFx: deckFx}, Slides: []model.Slide{
+		{ID: "a", Type: model.Content, Title: "Own", Background: bg, BackgroundFx: slideFx, Image: bg, ImageFx: picFx},
+		{ID: "b", Type: model.MultipleChoice, Title: "Poll", Options: []model.Option{{Label: "x"}, {Label: "y"}}},
+	}})
+	same := func(q *model.Presentation) bool {
+		return reflect.DeepEqual(q.Settings.BackgroundFx, deckFx) && reflect.DeepEqual(q.Slides[0].BackgroundFx, slideFx) && reflect.DeepEqual(q.Slides[0].ImageFx, picFx)
+	}
+	if !same(p) {
+		t.Fatalf("not kept: %+v %+v", p.Settings.BackgroundFx, p.Slides[0])
+	}
+	for _, f := range []string{"yaml", "json", "md"} {
+		r := e.admin.do("GET", "/api/v1/presentations/"+p.ID+"/document?format="+f, nil)
+		ct := map[string]string{"yaml": "application/yaml", "json": "application/json", "md": "text/markdown"}[f]
+		r = e.admin.raw("POST", "/api/v1/presentations/import", bytes.NewReader(r.body), map[string]string{"Content-Type": ct})
+		var q model.Presentation
+		if r.json(t, &q); r.code != 201 || !same(&q) {
+			t.Fatalf("%s round trip: %d %s", f, r.code, r.body)
+		}
+	}
+	// Every value is checked, also the ones only YAML can carry.
+	for _, c := range []struct{ field, ct, doc string }{
+		{"slides[0].background_fx.zoom", "application/json", `{"title":"x","slides":[{"type":"content","title":"x","background":"` + bg + `","background_fx":{"zoom":50}}]}`},
+		{"slides[0].image_fx.overlay", "application/json", `{"title":"x","slides":[{"type":"content","title":"x","image":"` + bg + `","image_fx":{"overlay":0.5}}]}`},
+		{"slides[0].image_fx.crop", "application/json", `{"title":"x","slides":[{"type":"content","title":"x","image":"` + bg + `","image_fx":{"crop":{"x":0.9,"y":0,"w":0.5,"h":1}}}]}`},
+		{"settings.background_fx.tint", "application/json", `{"title":"x","settings":{"background":"` + bg + `","background_fx":{"tint":"red","tint_opacity":0.5}},"slides":[{"type":"content","title":"x"}]}`},
+		{"settings.background_fx", "application/yaml", "title: x\nsettings:\n  background: " + bg + "\n  background_fx:\n    rotate: .nan\nslides:\n  - type: content\n    title: x\n"},
+		{"slides[0].background_fx", "application/yaml", "title: x\nslides:\n  - type: content\n    title: x\n    background: " + bg + "\n    background_fx:\n      zoom: .inf\n"},
+	} {
+		r := e.admin.raw("POST", "/api/v1/presentations/import", strings.NewReader(c.doc), map[string]string{"Content-Type": c.ct})
+		if r.code != 400 || !strings.Contains(string(r.body), c.field) {
+			t.Errorf("%s accepted: %d %s", c.doc, r.code, r.body)
+		}
+	}
+	p.Slides[0].ImageFx = &model.ImageFx{Brightness: 500}
+	if r := e.admin.do("PUT", "/api/v1/presentations/"+p.ID, p); r.code != 400 || !strings.Contains(string(r.body), "slides[0].image_fx.brightness") {
+		t.Errorf("bad brightness saved: %d %s", r.code, r.body)
+	}
+	// Phones and the big screen get the transforms.
+	e.admin.control(p.ID, live.Control{Action: "start"})
+	pt := e.join(p.Code)
+	r := pt.do("GET", "/api/v1/live/"+p.Code+"/state", nil)
+	var st struct {
+		Settings struct {
+			BackgroundFx *model.ImageFx `json:"background_fx"`
+		} `json:"settings"`
+		Slide struct {
+			BackgroundFx *model.ImageFx `json:"background_fx"`
+			ImageFx      *model.ImageFx `json:"image_fx"`
+		} `json:"slide"`
+	}
+	if err := json.Unmarshal(r.body, &st); err != nil || r.code != 200 || !reflect.DeepEqual(st.Settings.BackgroundFx, deckFx) ||
+		!reflect.DeepEqual(st.Slide.BackgroundFx, slideFx) || !reflect.DeepEqual(st.Slide.ImageFx, picFx) {
+		t.Fatalf("state: %d %s", r.code, r.body)
+	}
+	for _, f := range []string{"pdf", "pptx", "docx", "csv"} {
+		if r := e.admin.do("GET", "/api/v1/presentations/"+p.ID+"/results/export/"+f, nil); r.code != 200 || len(r.body) == 0 {
+			t.Errorf("results export %s: %d", f, r.code)
+		}
 	}
 }

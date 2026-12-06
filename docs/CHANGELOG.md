@@ -10,6 +10,12 @@ All notable changes to Plenum are listed here. The format follows
 Everything since 0.1.0: the v0.2 to v0.7 items of the [roadmap](ROADMAP.md) and the first v0.8 items, not yet released under a version number. Most items name the roadmap version they belong to or their pull request. Under *Added*, the v0.8 items come first, then the v0.7 items in the order of the roadmap's v0.7 section; the earlier items follow.
 
 ### Added
+- **Picture tools:** **Edit picture** next to a background (presentation or slide) and a slide picture opens tools that never change the picture itself ([USAGE](USAGE.md#picture-tools), [API](API.md#picture-transforms)):
+  - turn by 90° and finely (±45°), mirror horizontally and vertically, zoom (up to 500 %) and move the zoomed picture, crop with a draggable box (shapes *Free*, 16:9, 4:3, 1:1) and numeric fields, brightness, contrast, saturation, blur and a colour tint; **Undo all edits**
+  - for backgrounds, a **Readability** overlay: automatic (the lightest theme-coloured overlay that keeps the text at 4.5:1 on the picture, from its measured brightness) or a chosen strength
+  - a live preview of the slide on the big screen and on a phone, with the resulting text contrast (WCAG AA)
+  - stored as `background_fx` (presentation and slide) and `image_fx` (slide picture), checked by the server (ranges, finite numbers), kept by document export and import, and drawn the same way on the big screen, previews, phones, start/pause/end screens and embeds; every tool works with the keyboard and a screen reader
+  - projector mode now leaves out a slide's own background too
 - **Background pictures:** 200 pictures (50 abstract, 150 photographs in 15 categories) as backgrounds and as clipart ([USAGE](USAGE.md#background-pictures), [API](API.md#background-pictures)):
   - a **Backgrounds** tab in the picture library with search in all five languages, categories (plus *All abstract* and *All photographs*) and thumbnails that load as they scroll into view; a background picture can also be a slide picture, a pin board or an option
   - **Choose a background** for the whole presentation (Design, Settings → This presentation) and, with **Override for this slide**, for one slide (Settings → This slide → Background), including **No picture on this slide**; the presentation's setting says **Overridden on N slides**
