@@ -141,6 +141,24 @@ After you sign in, Plenum shows a small notice in the corner of the dashboard (a
 * The place is the IP address the server saw (behind a reverse proxy, the client's address when the proxy is listed in `server.trusted_proxies`). Plenum does not look addresses up in a location database or online service.
 * Only you see your own sign-ins. They come from the audit log and are kept as long as it is (`privacy.audit_retention_days`, one year by default).
 
+### Help inside Plenum
+
+Press `?` on any page you see when signed in, or choose **Help** (the question-mark button in the header, or the menu behind your initials). In the presenter console `?` and the question-mark button open it too. The help is one dialog with five tabs:
+
+| Tab | What it holds | Languages |
+|---|---|---|
+| **Keyboard shortcuts** | The keys of the page you are on first (the presenter console's, or the ones that work everywhere: `?`, `Esc`, undo and redo, the arrow keys in tabs), then the rest | All five |
+| **Tutorial** | A step-by-step first presentation, from **New presentation** to the exported results | All five |
+| **Usage guide** | This guide | English |
+| **FAQ** | Over 200 short questions and answers in 18 categories, with a search box and a category filter | All five |
+| **What's new** | The list of changes of each version | English |
+
+* The tabs follow the interface language; the usage guide and the list of changes say *available in English* and are marked as English for screen readers. Each document has a table of contents, and links between them (for example from an FAQ answer to a section of this guide) open the right tab at the right heading.
+* The FAQ search filters as you type, ignoring case and accents (*losenord* finds *lösenord*); every word must match, and questions that match come before answers that do. The number of matches is shown and read out politely by screen readers.
+* `?` does nothing while you type in a field, so you can still type a question mark. `Esc` closes the help and the focus returns to where you were.
+* **Account → Help** has buttons that open the tutorial and the FAQ directly.
+* The documents come with your Plenum version and load only when you open their tab. The help shows them as plain text, lists, tables and links: pictures, diagrams and any HTML in them are left out, and links to other sites open in a new tab.
+
 ---
 
 ## The three views
@@ -187,7 +205,7 @@ sequenceDiagram
 
 The editor's **Settings** tab has two clearly titled sections, each with a heading, an icon and a short explanation:
 
-* **This slide (slide N: title)** (a page icon, dashed border) holds what applies to the selected slide only: its **Sound**, its **Reactions on this slide** and its **Effect** (see [Slide effects](#slide-effects)). A setting that also exists for the whole presentation says **Uses the presentation setting: …** (for example the presentation's emoji or its background track) with an **Override for this slide** button. Once overridden it says *Overridden for this slide*, shows the slide's own value and has **Use presentation setting** to go back. Each also says on how many slides it is overridden. The slide's **Countdown** and **Hide this slide** stay on the **Content** tab with the slide's text; **Slide settings (sound, reactions, effects)** on the Content tab jumps to this section.
+* **This slide (slide N: title)** (a page icon, dashed border) holds what applies to the selected slide only: its **Sound**, its **Reactions on this slide** and its **Effect** (see [Visual effects](#visual-effects)). A setting that also exists for the whole presentation says **Uses the presentation setting: …** (for example the presentation's emoji or its background track) with an **Override for this slide** button. Once overridden it says *Overridden for this slide*, shows the slide's own value and has **Use presentation setting** to go back. Each also says on how many slides it is overridden. The slide's **Countdown** and **Hide this slide** stay on the **Content** tab with the slide's text; **Slide settings (sound, reactions, effects)** on the Content tab jumps to this section.
 * **This presentation (all slides)** (a globe icon) holds everything that applies to every slide: pace, progress, results on phones, joining, Q&A, the presentation's emoji set, sound and event sounds, nicknames and avatars, language and export. Under the emoji set and the sound settings it says **Overridden on N slides** when some slides have their own.
 
 Theme, fonts, background and logo are on the **Design** tab and are always presentation-wide; the countdown is always per slide.
@@ -362,9 +380,9 @@ Open text answers, prediction reflections and Q&A questions fill the big screen 
 | `E` | Show / hide the end screen over the deck |
 | `+` / `-` / `0` | Zoom the big screen in / out in steps (50–300 %), `0` resets |
 | `Esc` | Close the answer shown large (see [Long answer lists](#long-answer-lists-and-showing-one-answer-large)) |
-| `?` | Show all shortcuts |
+| `?` | Open the [help](#help-inside-plenum), with these shortcuts first |
 
-Press `?` in the presenter console to see the bindings for your version.
+Press `?` in the presenter console to see the bindings for your version: the help opens on its **Keyboard shortcuts** tab with the console's keys first, followed by the keys that work on every page.
 
 Presentation clickers that send PageUp and PageDown work out of the box.
 
@@ -838,7 +856,7 @@ Tick **Ask how sure participants are** on a quiz with options, multiple choice, 
 
 Puzzle slides are played together: everyone works on their phone at the same time, and the big screen shows the shared progress. The slide [countdown](#countdown) can limit the time, and the results list the fastest players with their times.
 
-**Points.** A puzzle gives no points unless **Points** is set (0–10 000). Then each player who finishes it (or wins an accepted bingo) scores on the [leaderboard](#leaderboard), and faster is more: with a countdown, the points shrink with the time taken, to half at the end of the countdown; without one, each player who finished earlier takes 5 % off, again down to half. The score is fixed when the player finishes. Puzzle points are not sent to an LMS gradebook, which only receives quiz questions. Rehearsals fill them with synthetic players, and they work in self-paced surveys too (participants move on with *Next* when they like).
+**Points.** A puzzle gives no points unless **Points** is set (0–10 000). Then each player who finishes it (or wins an accepted bingo) scores on the [leaderboard](#quiz), and faster is more: with a countdown, the points shrink with the time taken, to half at the end of the countdown; without one, each player who finished earlier takes 5 % off, again down to half. The score is fixed when the player finishes. Puzzle points are not sent to an LMS gradebook, which only receives quiz questions. Rehearsals fill them with synthetic players, and they work in self-paced surveys too (participants move on with *Next* when they like).
 
 #### Crossword
 

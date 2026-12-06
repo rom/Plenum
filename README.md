@@ -197,6 +197,8 @@ Then sign in at <http://localhost:8080/login> as `admin@example.org` with that p
 |---|---|
 | [INSTALLATION.md](docs/INSTALLATION.md) | Step-by-step installation: release binary or source build, systemd, Docker, Kubernetes, database, TLS, first administrator, checks and troubleshooting |
 | [USAGE.md](docs/USAGE.md) | User guide: presenting, scheduling, rehearsals, question types, results, sharing, administration and the command line |
+| [TUTORIAL.md](docs/TUTORIAL.md) | A first presentation step by step; also in the app under Help, in five languages ([`docs/tutorial/`](docs/tutorial)) |
+| [FAQ.md](docs/FAQ.md) | Over 200 short questions and answers; also in the app under Help, searchable, in five languages ([`docs/faq/`](docs/faq)) |
 | [CONFIG.md](docs/CONFIG.md) | Every configuration key; sample files in [`config/`](config) |
 | [INTEGRATIONS.md](docs/INTEGRATIONS.md) | PowerPoint, Google Slides, Teams, Zoom and learning platforms (LTI 1.3): set-up, checks and troubleshooting |
 | [KUBERNETES.md](docs/KUBERNETES.md) | Helm chart, kustomize manifests, seccomp and AppArmor profiles |
