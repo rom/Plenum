@@ -1127,6 +1127,7 @@ Both frames carry `special` while such a screen is shown, either because the cur
 * `kind` is `start`, `pause` or `end`; `overlay` is true for a screen shown over the deck. `slide_id` names the slide the content comes from (empty for defaults).
 * `start`: `agenda`. `pause`: `until` (server ms; compare with `server_time`), `minutes`, `break_sound`. `end`: `feedback_url`, `contact`, and with `show_summary` a `summary` of `{participants, top?}` (`top`: up to three `{rank, nickname, score}` when the deck has a quiz).
 * An empty `title` means the client's default in the audience language.
+* With `settings.hide_start_on_phones` or `settings.hide_end_on_phones`, the participant frame leaves `special` out for that kind (and sends no slide, quiz, timer, results or progress with it) and carries `"calm": "start"` or `"calm": "end"` instead: the phone shows its plain waiting or thank-you screen. The presenter and screen frames are unchanged. Breaks are always sent.
 * The shown screen is part of the persisted live state (`state.interstitial` `{kind, slide?, since, until?}`; a pause slide's break is `state.break_slide` and `state.break_until`), so it survives reconnects, restarts and an owner change in a cluster. Answers are refused with `409 locked` while an overlay screen is shown.
 
 ### Hidden slides
@@ -1910,6 +1911,8 @@ Also `revision` (bumped by every save) and `collab` (per-part change stamps); se
 | `sound` | `SoundSettings` | `{background?, events?, effects?}`: a background `Sound` that continues across slides, event sounds and their chosen effects; see [Sound](#sound) |
 | `effects_off` | bool | Live sessions start with the slides' [visual effects](#slide-effects) turned off (`effects_on` turns them on) |
 | `logo_style` | `LogoStyle` | optional [place and look of the logo](#logo-placement-settingslogo_style) (below) |
+| `hide_start_on_phones` | bool | Phones show a plain waiting screen instead of the start screen ([participant frame `calm`](#start-pause-and-end-screens)) |
+| `hide_end_on_phones` | bool | Phones show a plain thank-you instead of the end screen |
 
 ### Logo placement (`settings.logo_style`)
 

@@ -389,6 +389,12 @@ type Settings struct {
 	// LogoStyle places the logo and sets its size, opacity and plate
 	// (see logo.go); nil is the default look.
 	LogoStyle *LogoStyle `json:"logo_style,omitempty" yaml:"logo_style,omitempty"`
+
+	// HideStartOnPhones and HideEndOnPhones show the start and the end
+	// screen only on the big screen: phones get the waiting or thank-you
+	// screen instead, never the screen's content (see special.go).
+	HideStartOnPhones bool `json:"hide_start_on_phones,omitempty" yaml:"hide_start_on_phones,omitempty"`
+	HideEndOnPhones   bool `json:"hide_end_on_phones,omitempty" yaml:"hide_end_on_phones,omitempty"`
 }
 
 // MaxBreakdownMinGroup bounds Settings.BreakdownMinGroup.

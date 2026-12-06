@@ -4919,5 +4919,9 @@
  "logo.onSlide": "Logo",
  "logo.shownAt": "vises ({place})",
  "logo.hiddenHere": "Logoet er skjult på dette dias.",
- "logo.designHint": "Logoets placering, størrelse og baggrund: fanen Indstillinger, Denne præsentation."
+ "logo.designHint": "Logoets placering, størrelse og baggrund: fanen Indstillinger, Denne præsentation.",
+ "special.phones": "Start- og slutskærme på mobiler",
+ "special.phones.start": "Vis også startskærmen på mobilerne",
+ "special.phones.end": "Vis også slutskærmen på mobilerne",
+ "special.phones.hint": "Når det er slået fra, viser mobilerne den enkle »du er med«-skærm før start eller et enkelt tak til sidst i stedet for skærmens titel, dagsorden, tekst og kontaktoplysninger."
 }

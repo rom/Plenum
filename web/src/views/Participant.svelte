@@ -989,6 +989,21 @@
     {:else if frame.special}
       <!-- A start, pause or end screen: calm, nothing to answer. -->
       <div class="slide special-phone"><SpecialScreen view={frame.special} serverTime={frame.server_time} phone /></div>
+    {:else if frame.calm === 'start'}
+      <!-- The start screen is kept off phones (Settings.hide_start_on_phones): the plain "you are in" screen. -->
+      <div class="state" data-calm="start">
+        <div class="pulse-ring" aria-hidden="true"></div>
+        <h1>{frame.title}</h1>
+        <p class="waiting">{ta('special.phoneStart')}</p>
+        {#if mine.nickname && (settings?.nicknames || settings?.avatars)}<p class="muted youare">{#if settings?.avatars && mine.avatar}<AvatarImg id={mine.avatar} size="2em" /> {/if}{ta('part.youAre', { name: mine.nickname })}</p>{/if}
+      </div>
+    {:else if frame.calm === 'end'}
+      <!-- The end screen is kept off phones (Settings.hide_end_on_phones): a plain thank-you. -->
+      <div class="state" data-calm="end">
+        <div class="tick" aria-hidden="true"><Icon name="check" size={46} /></div>
+        <h1>{ta('part.thanks')}</h1>
+        <p class="waiting">{ta('part.ended')}</p>
+      </div>
     {:else if !frame.active && frame.follow}
       <div class="state follow" role="status">
         <h1>{ta('links.phoneContinues', { title: frame.follow.title })}</h1>

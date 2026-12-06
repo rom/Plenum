@@ -490,6 +490,10 @@ export interface Settings {
   next?: import('./links').ChainNext;
   /** Placement, size, opacity and plate of the logo (lib/logo.ts). */
   logo_style?: import('./logo').LogoStyle;
+  /** Phones show the plain waiting screen instead of the start screen. */
+  hide_start_on_phones?: boolean;
+  /** Phones show a plain thank-you instead of the end screen. */
+  hide_end_on_phones?: boolean;
 }
 
 export interface Presentation {
@@ -953,6 +957,8 @@ export interface ParticipantFrame {
   effects_off?: boolean;
   /** A start, pause or end screen shown now. */
   special?: SpecialView;
+  /** The start or end screen is on, but kept off phones: show the plain waiting or thank-you screen. */
+  calm?: 'start' | 'end';
   /** When the current slide opened and its answer was revealed (server ms): sound start times are scheduled on them. */
   slide_at?: number;
   reveal_at?: number;

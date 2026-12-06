@@ -101,3 +101,20 @@ func TestSpecial_Facets(t *testing.T) {
 		t.Fatalf("minutes %d", f.Minutes)
 	}
 }
+
+func TestSettings_SpecialOnPhones(t *testing.T) {
+	var s Settings
+	for _, k := range []SlideType{Start, Pause, End, Content} {
+		if !s.SpecialOnPhones(k) {
+			t.Fatalf("%s hidden by default", k)
+		}
+	}
+	s.HideStartOnPhones = true
+	if s.SpecialOnPhones(Start) || !s.SpecialOnPhones(End) || !s.SpecialOnPhones(Pause) {
+		t.Fatal("start only")
+	}
+	s.HideStartOnPhones, s.HideEndOnPhones = false, true
+	if !s.SpecialOnPhones(Start) || s.SpecialOnPhones(End) {
+		t.Fatal("end only")
+	}
+}

@@ -4919,5 +4919,9 @@
  "logo.onSlide": "Logo",
  "logo.shownAt": "näkyy ({place})",
  "logo.hiddenHere": "Logo on piilotettu tällä dialla.",
- "logo.designHint": "Logon paikka, koko ja tausta: Asetukset-välilehti, Tämä esitys."
+ "logo.designHint": "Logon paikka, koko ja tausta: Asetukset-välilehti, Tämä esitys.",
+ "special.phones": "Aloitus- ja lopetusnäytöt puhelimissa",
+ "special.phones.start": "Näytä aloitusnäyttö myös puhelimissa",
+ "special.phones.end": "Näytä lopetusnäyttö myös puhelimissa",
+ "special.phones.hint": "Kun asetus on pois, puhelimet näyttävät ennen alkua pelkän ”olet mukana” -näytön tai lopussa pelkän kiitoksen näytön otsikon, asialistan, tekstin ja yhteystietojen sijaan."
 }
