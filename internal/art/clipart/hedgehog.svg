@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="60" cy="60" r="54" fill="var(--art-soft,#e7ecff)"/>
+  <ellipse cx="60" cy="100" rx="44" ry="6" fill="var(--art-leaf,#40a060)"/>
+  <polygon points="18,98 12,86 22,82 16,70 28,68 24,56 36,58 36,46 48,50 52,38 60,46 70,38 74,50 84,46 84,58 94,60 96,98" fill="var(--art-wood-2,#7a4e2d)"/>
+  <path d="M72 60c14 0 26 12 30 24-6 8-18 14-32 14Z" fill="var(--art-sand,#f1d6a0)"/>
+  <circle cx="102" cy="84" r="4" fill="var(--art-dark,#343a40)"/>
+  <circle cx="84" cy="73" r="3" fill="var(--art-dark,#343a40)"/>
+  <circle cx="88" cy="84" r="3.5" fill="var(--art-pink,#f783ac)" opacity="0.6"/>
+  <ellipse cx="44" cy="99" rx="7" ry="3" fill="var(--art-sand,#f1d6a0)"/>
+  <ellipse cx="74" cy="99" rx="7" ry="3" fill="var(--art-sand,#f1d6a0)"/>
+  <circle cx="44" cy="44" r="7" fill="var(--art-red,#e03131)"/>
+  <path d="M44 37c1-4 4-5 7-4-1 3-4 4-7 4Z" fill="var(--art-leaf,#40a060)"/>
+</svg>

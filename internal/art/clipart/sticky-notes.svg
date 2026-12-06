@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="60" cy="60" r="54" fill="var(--art-soft,#e7ecff)"/>
+  <rect x="16" y="22" width="88" height="72" rx="6" fill="var(--art-wood,#b07a4a)"/>
+  <rect x="22" y="28" width="76" height="60" rx="3" fill="var(--art-sand,#f1d6a0)"/>
+  <rect x="28" y="34" width="24" height="22" fill="var(--art-sun,#ffd43b)"/>
+  <rect x="58" y="32" width="24" height="22" fill="var(--art-pink,#f783ac)"/>
+  <rect x="38" y="60" width="24" height="22" fill="var(--art-sky,#a5d8ff)"/>
+  <rect x="68" y="58" width="24" height="22" fill="var(--art-3,#2f9e44)" opacity="0.6"/>
+  <path d="M32 44h16M32 50h10M62 42h16M62 48h12M42 70h16M42 76h10M72 68h16M72 74h10" fill="none" stroke="var(--art-dark,#343a40)" stroke-width="2"/>
+  <circle cx="40" cy="36" r="3" fill="var(--art-red,#e03131)"/>
+  <circle cx="70" cy="34" r="3" fill="var(--art-1,#3b5bdb)"/>
+  <circle cx="50" cy="62" r="3" fill="var(--art-3,#2f9e44)"/>
+  <circle cx="80" cy="60" r="3" fill="var(--art-2,#e8590c)"/>
+  <path d="M30 94l-4 12M90 94l4 12" fill="none" stroke="var(--art-wood-2,#7a4e2d)" stroke-width="4"/>
+</svg>

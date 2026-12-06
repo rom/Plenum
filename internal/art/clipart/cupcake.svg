@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="60" cy="60" r="54" fill="var(--art-soft,#e7ecff)"/>
+  <polygon points="38,72 82,72 76,104 44,104" fill="var(--art-1,#3b5bdb)"/>
+  <path d="M47 74l2 30M54 74l1 30M61 74v30M68 74l-1 30M75 74l-2 30" fill="none" stroke="var(--art-white,#ffffff)" stroke-width="2" opacity="0.5"/>
+  <path d="M34 74a8 8 0 0 1 4-14 12 12 0 0 1 8-14 14 14 0 0 1 28 0 12 12 0 0 1 8 14 8 8 0 0 1 4 14Z" fill="var(--art-pink,#f783ac)"/>
+  <path d="M48 56l3 2M62 50l2 3M70 62l3-1M56 66l-1 3M42 67l3 1M76 52l2 2" fill="none" stroke="var(--art-1,#3b5bdb)" stroke-width="2.5"/>
+  <path d="M60 24c0-6 4-10 8-12" fill="none" stroke="var(--art-leaf-2,#2b7a4b)" stroke-width="2.5"/>
+  <circle cx="60" cy="29" r="7" fill="var(--art-red,#e03131)"/>
+</svg>

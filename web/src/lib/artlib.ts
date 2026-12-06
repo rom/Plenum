@@ -29,6 +29,7 @@ export interface ArtItem {
 export const ART_CATEGORIES = [
   'people', 'communication', 'business', 'education', 'science', 'nature', 'weather', 'food',
   'travel', 'sports', 'celebration', 'technology', 'health', 'shapes', 'emotions', 'nordic',
+  'break', 'animals', 'office', 'arts', 'games', 'home',
 ] as const;
 
 function build(kind: ArtKind, raw: Raw[]): ArtItem[] {

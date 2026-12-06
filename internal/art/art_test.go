@@ -17,11 +17,11 @@ func TestLibraryContents(t *testing.T) {
 	if err := Err(); err != nil {
 		t.Fatal(err)
 	}
-	if n := len(Icons()); n < 200 {
-		t.Errorf("%d icons, want at least 200", n)
+	if n := len(Icons()); n < 350 {
+		t.Errorf("%d icons, want at least 350", n)
 	}
-	if n := len(Clipart()); n < 60 {
-		t.Errorf("%d illustrations, want at least 60", n)
+	if n := len(Clipart()); n < 100 {
+		t.Errorf("%d illustrations, want at least 100", n)
 	}
 	cats := map[string]bool{}
 	for _, c := range Categories {
@@ -51,6 +51,16 @@ func TestLibraryContents(t *testing.T) {
 		if !used[c] {
 			t.Errorf("no icons in category %s", c)
 		}
+	}
+	// Breaks have their own icons and illustrations.
+	breaks := map[string]int{}
+	for _, it := range append(append([]*Item{}, Icons()...), Clipart()...) {
+		if it.Category == "break" {
+			breaks[it.Kind]++
+		}
+	}
+	if breaks[KindIcon] < 10 || breaks[KindClipart] < 6 {
+		t.Errorf("break pictures: %v", breaks)
 	}
 	if Lookup(KindIcon, "no-such-icon") != nil {
 		t.Error("unknown id found")

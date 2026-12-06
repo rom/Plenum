@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="60" cy="60" r="54" fill="var(--art-soft,#e7ecff)"/>
+  <circle cx="92" cy="34" r="10" fill="var(--art-white,#ffffff)" stroke="var(--art-1,#3b5bdb)" stroke-width="3"/>
+  <path d="M92 34v-6M92 34l4 3" fill="none" stroke="var(--art-dark,#343a40)" stroke-width="2.5"/>
+  <rect x="20" y="83" width="6" height="22" fill="var(--art-wood-2,#7a4e2d)"/>
+  <rect x="94" y="83" width="6" height="22" fill="var(--art-wood-2,#7a4e2d)"/>
+  <rect x="14" y="76" width="92" height="8" rx="3" fill="var(--art-wood-2,#7a4e2d)"/>
+  <ellipse cx="26" cy="75" rx="8" ry="2.5" fill="var(--art-dark,#343a40)"/>
+  <path d="M26 74 32 54 24 42" fill="none" stroke="var(--art-dark,#343a40)" stroke-width="3.5"/>
+  <polygon points="14,48 22,34 34,42" fill="var(--art-2,#e8590c)"/>
+  <rect x="46" y="44" width="36" height="26" rx="3" fill="var(--art-dark,#343a40)"/>
+  <rect x="49" y="47" width="30" height="20" rx="1" fill="var(--art-sky,#a5d8ff)"/>
+  <path d="M53 62l6-6 5 4 8-8" fill="none" stroke="var(--art-1,#3b5bdb)" stroke-width="3"/>
+  <rect x="40" y="70" width="48" height="6" rx="2" fill="var(--art-stone,#dee2e6)"/>
+  <rect x="90" y="60" width="10" height="16" rx="2" fill="var(--art-1,#3b5bdb)"/>
+  <path d="M100 64h2a3 3 0 0 1 0 6h-2" fill="none" stroke="var(--art-1,#3b5bdb)" stroke-width="2.5"/>
+</svg>
