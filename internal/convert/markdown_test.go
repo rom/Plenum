@@ -260,3 +260,31 @@ func TestMarkdown_LibraryPictures(t *testing.T) {
 		t.Fatalf("round trip differs\n%s\n%s\n%s", md, a, b)
 	}
 }
+
+func TestMarkdown_RoundTripNewChartTypes(t *testing.T) {
+	p := &model.Presentation{Title: "Charts"}
+	for _, typ := range []string{"grouped_bar", "percent_bar", "lollipop", "dumbbell", "bubble", "heatmap", "treemap", "histogram", "box_plot"} {
+		p.Slides = append(p.Slides, model.Slide{Type: model.Content, Title: typ, DataChart: &model.DataChart{
+			Type: typ, Title: "T " + typ, Unit: "kr", Labels: []string{"A", "B", "C"},
+			Series: []model.ChartSeries{{Name: "X", Values: []float64{1, 2.5, 3}}, {Name: "Y", Values: []float64{4, 0, 6}}, {Name: "Size", Values: []float64{1, 2, 3}}},
+		}})
+	}
+	if err := model.Normalize(p); err != nil {
+		t.Fatal(err)
+	}
+	md := MarshalMarkdown(p)
+	got, err := ParseMarkdown(string(md))
+	if err != nil {
+		t.Fatalf("%v\n%s", err, md)
+	}
+	if err := model.Normalize(got); err != nil {
+		t.Fatal(err)
+	}
+	for i := range p.Slides {
+		a, _ := json.Marshal(p.Slides[i].DataChart)
+		b, _ := json.Marshal(got.Slides[i].DataChart)
+		if string(a) != string(b) {
+			t.Fatalf("%s differs:\n%s\n%s", p.Slides[i].Title, a, b)
+		}
+	}
+}

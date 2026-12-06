@@ -265,3 +265,60 @@ func (lo *layout) boxes(b *Block, x, y, w, h float64) {
 	}
 	lo.more(b, x, ay+16, w, b.More+n-shown)
 }
+
+// histogramBlocks counts the observations of a histogram chart's first
+// series in bins (the same bins as the spread of numeric answers).
+func histogramBlocks(c *model.DataChart, title, lang string) []Block {
+	vals := c.Series[0].Values
+	if len(vals) > len(c.Labels) {
+		vals = vals[:len(c.Labels)]
+	}
+	lo, hi := spread.Range(vals)
+	b := Block{Kind: KindColumns, Title: title, Head: []string{clip(c.Series[0].Name, model.MaxChartLabelRunes), spreadLabelsFor(lang).Count}}
+	for _, bin := range spread.Distribution(vals, lo, hi) {
+		label := numText(bin.From)
+		if bin.To != bin.From {
+			label += "–" + numText(bin.To)
+		}
+		b.Bars = append(b.Bars, Bar{Label: label, Value: float64(bin.Count), Display: strconv.Itoa(bin.Count)})
+		b.Max = math.Max(b.Max, float64(bin.Count))
+	}
+	return []Block{b}
+}
+
+// boxPlotBlocks draws one box plot per series of a box plot chart, with a
+// table of the figures.
+func boxPlotBlocks(c *model.DataChart, title, unit, lang string) []Block {
+	sp := spreadLabelsFor(lang)
+	chart := Block{Kind: KindBoxes, Title: title}
+	table := Block{Kind: KindTable, Head: []string{"", sp.N, sp.Min, sp.Q1, sp.Median, sp.Q3, sp.Max, sp.Mean, sp.SD}}
+	var all []float64
+	for _, s := range c.Series {
+		vals := s.Values
+		if len(vals) > len(c.Labels) {
+			vals = vals[:len(c.Labels)]
+		}
+		all = append(all, vals...)
+		name := clip(s.Name, model.MaxChartLabelRunes)
+		st := spread.Summarize(vals)
+		if st == nil {
+			continue
+		}
+		u := func(v float64) string {
+			if unit == "" {
+				return numText(v)
+			}
+			return numText(v) + " " + unit
+		}
+		chart.Boxes = append(chart.Boxes, Box{Label: name, Min: st.Min, Q1: st.Q1, Median: st.Median, Q3: st.Q3, Max: st.Max, Mean: &st.Mean, Display: u(st.Median)})
+		table.Rows = append(table.Rows, []string{name, strconv.Itoa(st.N), numText(st.Min), numText(st.Q1), numText(st.Median), numText(st.Q3), numText(st.Max), numText(st.Mean), optNum(st.SD)})
+	}
+	chart.Lo, chart.Hi = spread.Range(all)
+	if c.YMin != nil {
+		chart.Lo = *c.YMin
+	}
+	if c.YMax != nil {
+		chart.Hi = *c.YMax
+	}
+	return []Block{chart, table}
+}

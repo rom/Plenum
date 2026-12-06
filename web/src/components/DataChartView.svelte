@@ -5,24 +5,34 @@
 <script lang="ts">
   // Renders a presenter-authored data chart (content slides) as responsive,
   // animated SVG in the theme's chart palette. The SVG is decorative for
-  // assistive technology: a visually hidden table carries the data.
+  // assistive technology: a visually hidden table carries the data (and, for
+  // histograms and box plots, the bins and figures drawn).
   import type { DataChart } from '../lib/types';
   import { arcPath, roundPercents, sliceLabelPoint, slices } from '../lib/chart';
   import {
     areaPath,
+    binLabel,
+    boxGroups,
+    bubbleRadii,
+    chartBins,
     columnPath,
     drawnSeries,
     formatValue,
     funnel,
     gaugeFraction,
+    heatLevel,
+    heatRange,
     labelEvery,
     linePath,
     markerPath,
+    niceTicks,
+    percentStack,
     radarPoint,
     rowPath,
     scaleLinear,
     scatterXAxis,
     stack,
+    treemap,
     truncate,
     valueAxis,
     waterfall,
@@ -33,6 +43,7 @@
   let { chart, size = 'md', lang = 'en' }: { chart: DataChart; size?: 'sm' | 'md' | 'lg'; lang?: string } = $props();
 
   const uid = `dc${++seq}`;
+  const nbsp = String.fromCharCode(160);
   let w = $state(0);
   let h = $state(0);
   const W = $derived(Math.max(160, w || 800));
@@ -51,17 +62,31 @@
   const showValues = $derived(!chart.hide_values);
 
   // ---------- vertical category charts (column, grouped, stacked, line, area, waterfall, scatter)
-  const vertical = $derived(['column', 'grouped_column', 'stacked_column', 'line', 'area', 'stacked_area', 'waterfall', 'scatter'].includes(type));
-  const horizontal = $derived(type === 'bar' || type === 'stacked_bar');
+  const vertical = $derived(
+    ['column', 'grouped_column', 'stacked_column', 'line', 'area', 'stacked_area', 'waterfall', 'scatter', 'bubble', 'lollipop', 'histogram', 'box_plot'].includes(type),
+  );
+  const horizontal = $derived(['bar', 'stacked_bar', 'grouped_bar', 'percent_bar', 'dumbbell'].includes(type));
   const axis = $derived(valueAxis(chart, size === 'sm' ? 4 : 5));
   const steps = $derived(type === 'waterfall' ? waterfall(series[0]?.values ?? []) : []);
-  const cats = $derived(type === 'waterfall' ? [...labels, ta('chart.total')] : labels);
-  const xAxis = $derived(type === 'scatter' ? scatterXAxis(chart, size === 'sm' ? 4 : 5) : null);
+  const bins = $derived(type === 'histogram' ? chartBins(chart) : []);
+  const boxes = $derived(type === 'box_plot' ? boxGroups(chart) : []);
+  const cats = $derived(
+    type === 'waterfall'
+      ? [...labels, ta('chart.total')]
+      : type === 'histogram'
+        ? bins.map((b) => binLabel(b, lang) + (unit && unit !== '%' && !['$', '€', '£', '¥', 'US$'].includes(unit) ? nbsp + unit : ''))
+        : type === 'box_plot'
+          ? series.map((s) => s.name)
+          : labels,
+  );
+  const xAxis = $derived(type === 'scatter' || type === 'bubble' ? scatterXAxis(chart, size === 'sm' ? 4 : 5) : null);
+  // Histogram heights are counts, not values in the chart's unit.
+  const vfmt = (v: number) => (type === 'histogram' ? formatValue(v, lang) : fmt(v));
 
   const V = $derived.by(() => {
-    const tickLabels = axis.ticks.map(fmt);
+    const tickLabels = axis.ticks.map(vfmt);
     const padL = Math.max(...tickLabels.map(textW), fs) + fs * 0.7;
-    const padB = fs * (type === 'scatter' ? 3.2 : 2);
+    const padB = fs * (type === 'scatter' || type === 'bubble' || type === 'histogram' ? 3.2 : 2);
     const x0 = padL;
     const x1 = W - fs * 1.2;
     const y0 = fs * 1.6;
@@ -74,24 +99,75 @@
     return { x0, x1, y0, y1, band, every, chars, tickLabels, y: scaleLinear(axis.min, axis.max, y1, y0), cx: (i: number) => x0 + band * (i + 0.5) };
   });
 
-  const stacked = $derived(type === 'stacked_column' || type === 'stacked_area' || type === 'stacked_bar' ? stack(series.map((s) => s.values)) : []);
+  const stacked = $derived(
+    type === 'percent_bar'
+      ? percentStack(series.map((s) => s.values))
+      : type === 'stacked_column' || type === 'stacked_area' || type === 'stacked_bar'
+        ? stack(series.map((s) => s.values))
+        : [],
+  );
   const totals = $derived(labels.map((_, i) => series.reduce((a, s) => a + (Number.isFinite(s.values[i]) ? s.values[i] : 0), 0)));
   const pointCount = $derived(labels.length * series.length);
 
-  // ---------- horizontal bars
+  // ---------- horizontal bars (also grouped, 100 % and dumbbell)
+  const pct = (v: number) => formatValue(v, lang, '%');
+  const hAxis = $derived(type === 'percent_bar' ? niceTicks(0, 100, size === 'sm' ? 4 : 5) : axis);
+  const dumbText = (i: number) => `${fmt(series[0]?.values[i] ?? 0)} → ${fmt(series[1]?.values[i] ?? 0)}`;
   const Hz = $derived.by(() => {
     const maxLabel = Math.max(...labels.map(textW), fs);
     const padL = Math.min(maxLabel * 0.9, W * 0.32) + fs * 0.8;
-    const ticks = axis.ticks.map(fmt);
-    const valW = showValues ? Math.max(...(type === 'stacked_bar' ? totals : series[0]?.values ?? [0]).map((v) => textW(fmt(v)))) + fs * 0.6 : fs;
+    const ticks = hAxis.ticks.map(type === 'percent_bar' ? pct : fmt);
+    const texts =
+      type === 'stacked_bar'
+        ? totals.map(fmt)
+        : type === 'grouped_bar'
+          ? series.flatMap((s) => s.values.map(fmt))
+          : type === 'dumbbell'
+            ? labels.map((_, i) => dumbText(i))
+            : type === 'percent_bar'
+              ? []
+              : (series[0]?.values ?? [0]).map(fmt);
+    const valW = showValues && texts.length ? Math.max(...texts.map(textW)) + fs * 0.6 : fs;
     const x0 = padL;
     const x1 = W - Math.max(valW, textW(ticks[ticks.length - 1] ?? '') / 2 + fs * 0.4);
     const y0 = fs * 0.4;
     const y1 = H - fs * 2;
     const band = (y1 - y0) / Math.max(1, labels.length);
     const chars = Math.max(3, Math.floor((padL - fs * 0.8) / (fs * 0.56 * 0.9)));
-    return { x0, x1, y0, y1, band, ticks, chars, x: scaleLinear(axis.min, axis.max, x0, x1), cy: (i: number) => y0 + band * (i + 0.5) };
+    return { x0, x1, y0, y1, band, ticks, chars, x: scaleLinear(hAxis.min, hAxis.max, x0, x1), cy: (i: number) => y0 + band * (i + 0.5) };
   });
+
+  // ---------- bubble: x from the first series, y from the second, area from the third
+  const Bub = $derived.by(() => {
+    const maxR = Math.max(6, Math.min(W, H) * (size === 'sm' ? 0.07 : 0.085));
+    return { maxR, radii: bubbleRadii(chart.series[2]?.values ?? [], maxR) };
+  });
+
+  // ---------- heatmap: labels are rows, series are columns, shade is the value
+  const Heat = $derived.by(() => {
+    const [lo, hi] = heatRange(chart);
+    const padL = Math.min(Math.max(...labels.map(textW), fs), W * 0.3) + fs;
+    const top = fs * 1.8;
+    const legendH = fs * 2.6;
+    const cw = (W - padL) / Math.max(1, series.length);
+    const ch = Math.max(4, (H - top - legendH) / Math.max(1, labels.length));
+    return {
+      lo,
+      hi,
+      padL,
+      top,
+      cw,
+      ch,
+      legendY: top + ch * labels.length + fs * 0.8,
+      rowChars: Math.max(3, Math.floor((padL - fs) / (fs * 0.56))),
+      colChars: Math.max(3, Math.floor(cw / (fs * 0.56 * 0.9)) - 1),
+    };
+  });
+  // Light to dark in the first chart colour; values are labelled on a halo.
+  const heatFill = (v: number) => `color-mix(in srgb, var(--chart-1) ${Math.round(12 + heatLevel(v, Heat.lo, Heat.hi) * 88)}%, var(--surface))`;
+
+  // ---------- treemap
+  const tiles = $derived(type === 'treemap' ? treemap(series[0]?.values ?? [], W, H) : []);
 
   // ---------- pie / donut
   const R = $derived.by(() => {
@@ -139,23 +215,24 @@
     return { v, hasRing, frac, min, max, r, cx: W / 2, cy: hasRing ? r + fs * 0.2 : H / 2, start, span: Math.PI * 1.5, thick: Math.max(8, r * 0.16) };
   });
 
-  const nbsp = String.fromCharCode(160);
   // One colour per category only while categories fit the palette; longer
   // single-series charts use one colour instead of cycling hues.
   const perCategory = $derived(series.length === 1 && labels.length <= 6);
   const catColor = (i: number) => (perCategory ? color(i) : color(0));
 
   const legendItems = $derived(
-    type === 'pie' || type === 'donut'
+    type === 'pie' || type === 'donut' || type === 'treemap'
       ? labels.map((l, i) => ({ name: l, i, extra: unit === '%' ? fmt(series[0]?.values[i] ?? 0) : `${fmt(series[0]?.values[i] ?? 0)} · ${R.pcts[i]}%` }))
       : type === 'scatter'
         ? series.slice(1).map((s, i) => ({ name: s.name, i, extra: '' }))
         : series.map((s, i) => ({ name: s.name, i, extra: '' })),
   );
   const showLegend = $derived(
-    !chart.hide_legend && type !== 'table' && type !== 'gauge' && type !== 'funnel' && type !== 'waterfall' && (type === 'pie' || type === 'donut' || legendItems.length > 1),
+    !chart.hide_legend &&
+      !['table', 'gauge', 'funnel', 'waterfall', 'heatmap', 'histogram', 'box_plot', 'bubble'].includes(type) &&
+      (type === 'pie' || type === 'donut' || type === 'treemap' || legendItems.length > 1),
   );
-  const markers = $derived(type === 'line' || type === 'scatter' || type === 'radar');
+  const markers = $derived(type === 'line' || type === 'scatter' || type === 'radar' || type === 'dumbbell');
   const lineish = $derived(type === 'line' || type === 'area' || type === 'stacked_area');
   const hatched = (i: number) => i >= 6;
 </script>
@@ -217,6 +294,28 @@
                 {/each}
               {/each}
             </g>
+          {:else if type === 'bubble' && xAxis}
+            {@const sx = scaleLinear(xAxis.min, xAxis.max, V.x0 + Bub.maxR, V.x1 - Bub.maxR)}
+            <g class="grid">
+              {#each xAxis.ticks as v, k (k)}
+                <text x={sx(v)} y={V.y1 + fs * 1.2} text-anchor="middle" class="tick">{formatValue(v, lang)}</text>
+              {/each}
+            </g>
+            <text x={(V.x0 + V.x1) / 2} y={H - fs * 0.3} text-anchor="middle" class="axis-title">{chart.series[0]?.name} → · {chart.series[1]?.name} ↑ · ○ {chart.series[2]?.name}</text>
+            <!-- largest bubbles first so small ones stay on top -->
+            {#each labels.map((_, i) => i).sort((a, b) => Bub.radii[b] - Bub.radii[a] || a - b) as i (i)}
+              {@const px = sx(chart.series[0]?.values[i] ?? 0)}
+              {@const py = V.y(chart.series[1]?.values[i] ?? 0)}
+              {@const r = Math.max(3, Bub.radii[i] ?? 0)}
+              <g class="pop" style:animation-delay="{Math.min(i, 20) * 40}ms" style:transform-origin="{px}px {py}px">
+                <circle cx={px} cy={py} {r} fill={catColor(i)} fill-opacity="0.55" stroke={catColor(i)} stroke-width="2"><title>{labels[i]}: {formatValue(chart.series[0]?.values[i] ?? 0, lang)}, {fmt(chart.series[1]?.values[i] ?? 0)}, {formatValue(chart.series[2]?.values[i] ?? 0, lang)}</title></circle>
+              </g>
+            {/each}
+            {#if showValues && labels.length <= 16}
+              {#each labels as l, i (i)}
+                <text x={sx(chart.series[0]?.values[i] ?? 0)} y={V.y(chart.series[1]?.values[i] ?? 0)} dy="0.35em" text-anchor="middle" class="val small halo fade" style:animation-delay="500ms">{truncate(l, 12)}</text>
+              {/each}
+            {/if}
           {:else}
             <!-- category labels -->
             <g>
@@ -226,6 +325,10 @@
                 {/if}
               {/each}
             </g>
+            {#if type === 'histogram'}
+              <text x={V.x0} y={fs * 0.8} class="axis-title">{ta('spread.count')}</text>
+              <text x={(V.x0 + V.x1) / 2} y={H - fs * 0.3} text-anchor="middle" class="axis-title">{chart.series[0]?.name}</text>
+            {/if}
             <g clip-path="url(#{uid}-clip)">
               {#if type === 'column'}
                 {@const bw = Math.max(2, V.band * 0.68)}
@@ -272,6 +375,50 @@
                     <text x={V.cx(i)} y={V.y(Math.max(...stacked.map((b) => b[i].y1), 0)) - fs * 0.4} text-anchor="middle" class="val">{fmt(v)}</text>
                   {/each}
                 {/if}
+              {:else if type === 'lollipop'}
+                {@const base = V.y(Math.max(axis.min, Math.min(0, axis.max)))}
+                {@const dot = Math.max(5, Math.min(V.band * 0.3, fs * 0.55))}
+                {#each series[0]?.values ?? [] as v, i (i)}
+                  <g class="grow-y" style:animation-delay="{Math.min(i, 20) * 50}ms" style:transform-origin="0 {base}px">
+                    <line x1={V.cx(i)} x2={V.cx(i)} y1={base} y2={V.y(v)} stroke={catColor(i)} stroke-width={Math.max(2, fs * 0.16)} />
+                    <path d={markerPath(perCategory ? i : 0, V.cx(i), V.y(v), dot)} fill={catColor(i)} stroke="var(--surface)" stroke-width="2"><title>{labels[i]}: {fmt(v)}</title></path>
+                  </g>
+                  {#if showValues && V.band / 2 > dot + textW(fmt(v)) + fs * 0.4}
+                    <!-- beside the dot, so the top value never leaves the plot -->
+                    <text x={V.cx(i) + dot + fs * 0.3} y={V.y(v)} dy="0.35em" class="val halo">{fmt(v)}</text>
+                  {/if}
+                {/each}
+              {:else if type === 'histogram'}
+                {@const base = V.y(Math.max(axis.min, 0))}
+                {#each bins as b, i (i)}
+                  {@const d = columnPath(V.x0 + V.band * i + 1, Math.max(1, V.band - 2), base, V.y(b.count), 2)}
+                  <g class="grow-y" style:animation-delay="{Math.min(i, 20) * 40}ms" style:transform-origin="0 {base}px">
+                    <path {d} fill={color(0)}><title>{cats[i]}: {b.count}</title></path>
+                  </g>
+                  {#if showValues && b.count > 0 && V.band > textW(String(b.count)) + 2}
+                    <text x={V.cx(i)} y={V.y(b.count) - fs * 0.4} text-anchor="middle" class="val small">{formatValue(b.count, lang)}</text>
+                  {/if}
+                {/each}
+              {:else if type === 'box_plot'}
+                {@const bw = Math.max(6, Math.min(V.band * 0.5, fs * 5))}
+                {#each boxes as g, k (k)}
+                  {#if g.stats}
+                    {@const st = g.stats}
+                    {@const x = V.cx(k)}
+                    <g class="fade" style:animation-delay="{k * 90}ms">
+                      <line x1={x} x2={x} y1={V.y(st.min)} y2={V.y(st.max)} class="ink" stroke-width="2" />
+                      <line x1={x - bw / 4} x2={x + bw / 4} y1={V.y(st.min)} y2={V.y(st.min)} class="ink" stroke-width="2" />
+                      <line x1={x - bw / 4} x2={x + bw / 4} y1={V.y(st.max)} y2={V.y(st.max)} class="ink" stroke-width="2" />
+                      <rect x={x - bw / 2} y={V.y(st.q3)} width={bw} height={Math.max(2, V.y(st.q1) - V.y(st.q3))} fill={color(k)} class="box"><title>{g.name}: {st.min} – {st.q1} – {st.median} – {st.q3} – {st.max}</title></rect>
+                      {@render hatch(k, `M${x - bw / 2} ${V.y(st.q3)}h${bw}v${Math.max(2, V.y(st.q1) - V.y(st.q3))}h${-bw}Z`)}
+                      <line x1={x - bw / 2} x2={x + bw / 2} y1={V.y(st.median)} y2={V.y(st.median)} class="ink" stroke-width={Math.max(3, fs * 0.22)} />
+                      <circle cx={x} cy={V.y(st.mean)} r={Math.max(3.5, fs * 0.25)} class="mean" />
+                    </g>
+                    {#if showValues && V.band > bw + textW(fmt(st.median)) * 2}
+                      <text x={x + bw / 2 + fs * 0.35} y={V.y(st.median)} dy="0.35em" class="val small halo">{fmt(st.median)}</text>
+                    {/if}
+                  {/if}
+                {/each}
               {:else if type === 'waterfall'}
                 {@const bw = Math.max(2, V.band * 0.62)}
                 {#each steps as s, i (i)}
@@ -320,7 +467,7 @@
           {/if}
         {:else if horizontal}
           <g class="grid">
-            {#each axis.ticks as v, k (k)}
+            {#each hAxis.ticks as v, k (k)}
               <line x1={Hz.x(v)} x2={Hz.x(v)} y1={Hz.y0} y2={Hz.y1} class:zero={v === 0} />
               <text x={Hz.x(v)} y={Hz.y1 + fs * 1.2} text-anchor="middle" class="tick">{Hz.ticks[k]}</text>
             {/each}
@@ -328,7 +475,7 @@
           {#each labels as l, i (i)}
             <text x={Hz.x0 - fs * 0.5} y={Hz.cy(i)} dy="0.35em" text-anchor="end" class="cat">{truncate(l, Hz.chars)}</text>
           {/each}
-          {@const base = Hz.x(Math.max(axis.min, Math.min(0, axis.max)))}
+          {@const base = Hz.x(Math.max(hAxis.min, Math.min(0, hAxis.max)))}
           {@const bh = Math.max(2, Hz.band * 0.66)}
           {#if type === 'bar'}
             {#each series[0]?.values ?? [] as v, i (i)}
@@ -341,17 +488,57 @@
                 <text x={Hz.x(v) + (v < 0 ? -fs * 0.4 : fs * 0.4)} y={Hz.cy(i)} dy="0.35em" text-anchor={v < 0 ? 'end' : 'start'} class="val">{fmt(v)}</text>
               {/if}
             {/each}
+          {:else if type === 'grouped_bar'}
+            {@const inner = (Hz.band * 0.8) / Math.max(1, series.length)}
+            {#each series as s, k (k)}
+              {#each s.values as v, i (i)}
+                {@const y = Hz.cy(i) - Hz.band * 0.4 + k * inner + 1}
+                {@const d = rowPath(y, Math.max(1, inner - 2), base, Hz.x(v))}
+                <g class="grow-x" style:animation-delay="{Math.min(i, 20) * 50 + k * 30}ms" style:transform-origin="{base}px 0">
+                  <path {d} fill={color(k)}><title>{s.name}, {labels[i]}: {fmt(v)}</title></path>
+                  {@render hatch(k, d)}
+                </g>
+                {#if showValues && inner > fs * 0.8}
+                  <text x={Hz.x(v) + (v < 0 ? -fs * 0.4 : fs * 0.4)} y={y + inner / 2 - 1} dy="0.35em" text-anchor={v < 0 ? 'end' : 'start'} class="val small">{fmt(v)}</text>
+                {/if}
+              {/each}
+            {/each}
+          {:else if type === 'dumbbell'}
+            {@const dot = Math.max(5, Math.min(Hz.band * 0.28, fs * 0.5))}
+            {#each labels as l, i (i)}
+              {@const a = Hz.x(series[0]?.values[i] ?? 0)}
+              {@const b = Hz.x(series[1]?.values[i] ?? 0)}
+              <g class="fade" style:animation-delay="{Math.min(i, 20) * 50}ms">
+                <line x1={a} x2={b} y1={Hz.cy(i)} y2={Hz.cy(i)} stroke="var(--muted)" stroke-width={Math.max(2.5, fs * 0.2)} stroke-linecap="round" />
+                <path d={markerPath(0, a, Hz.cy(i), dot)} fill={color(0)} stroke="var(--surface)" stroke-width="1.5"><title>{series[0]?.name}, {l}: {fmt(series[0]?.values[i] ?? 0)}</title></path>
+                <path d={markerPath(1, b, Hz.cy(i), dot)} fill={color(1)} stroke="var(--surface)" stroke-width="1.5"><title>{series[1]?.name}, {l}: {fmt(series[1]?.values[i] ?? 0)}</title></path>
+              </g>
+              {#if showValues && Hz.band > fs * 0.9}
+                <text x={Hz.x1 + fs * 0.6} y={Hz.cy(i)} dy="0.35em" class="val small">{dumbText(i)}</text>
+              {/if}
+            {/each}
           {:else}
             {#each stacked as bands, k (k)}
               {#each bands as b, i (i)}
-                {@const d = rowPath(Hz.cy(i) - bh / 2, bh, Hz.x(b.y0), Hz.x(b.y1), k === series.length - 1 ? 4 : 0)}
+                {@const d = rowPath(Hz.cy(i) - bh / 2, bh, Hz.x(b.y0), Hz.x(b.y1), k === series.length - 1 && type !== 'percent_bar' ? 4 : 0)}
                 <g class="grow-x" style:animation-delay="{Math.min(i, 20) * 50 + k * 120}ms" style:transform-origin="{Hz.x(b.y0)}px 0">
                   <path {d} fill={color(k)} stroke="var(--surface)" stroke-width="2" paint-order="stroke"><title>{series[k].name}, {labels[i]}: {fmt(series[k].values[i])}</title></path>
                   {@render hatch(k, d)}
                 </g>
               {/each}
             {/each}
-            {#if showValues && Hz.band > fs * 0.9}
+            {#if type === 'percent_bar'}
+              {#if showValues && bh > fs * 1.05}
+                {#each stacked as bands, k (k)}
+                  {#each bands as b, i (i)}
+                    {@const t = pct(Math.round(b.y1 - b.y0))}
+                    {#if Hz.x(b.y1) - Hz.x(b.y0) > textW(t) + fs * 0.5}
+                      <text x={(Hz.x(b.y0) + Hz.x(b.y1)) / 2} y={Hz.cy(i)} dy="0.35em" text-anchor="middle" class="val small halo fade" style:animation-delay="700ms">{t}</text>
+                    {/if}
+                  {/each}
+                {/each}
+              {/if}
+            {:else if showValues && Hz.band > fs * 0.9}
               {#each totals as v, i (i)}
                 <text x={Hz.x(Math.max(...stacked.map((b) => b[i].y1), 0)) + fs * 0.4} y={Hz.cy(i)} dy="0.35em" class="val">{fmt(v)}</text>
               {/each}
@@ -376,6 +563,46 @@
           {#if type === 'donut' && R.center}
             <text x={R.cx} y={R.cy} dy="0.35em" text-anchor="middle" class="center-num fade" style:font-size="{R.centerFs}px">{R.center}</text>
           {/if}
+        {:else if type === 'treemap'}
+          {#each tiles as tl, n (tl.i)}
+            {@const d = `M${tl.x} ${tl.y}h${tl.w}v${tl.h}h${-tl.w}Z`}
+            <g class="pop" style:animation-delay="{Math.min(n, 20) * 60}ms" style:transform-origin="{tl.x + tl.w / 2}px {tl.y + tl.h / 2}px">
+              <path {d} fill={color(tl.i)} stroke="var(--surface)" stroke-width="2"><title>{labels[tl.i]}: {fmt(series[0]?.values[tl.i] ?? 0)} ({R.pcts[tl.i]}%)</title></path>
+              {@render hatch(tl.i, d)}
+            </g>
+            {#if tl.w > fs * 2.5 && tl.h > fs * 1.6}
+              {@const chars = Math.max(2, Math.floor((tl.w - fs * 0.6) / (fs * 0.56)))}
+              <text x={tl.x + fs * 0.35} y={tl.y + fs * 1.1} class="cat halo fade" style:animation-delay="500ms">{truncate(labels[tl.i], chars)}</text>
+              {#if showValues && tl.h > fs * 2.9 && tl.w > textW(fmt(series[0]?.values[tl.i] ?? 0)) + fs * 0.7}
+                <text x={tl.x + fs * 0.35} y={tl.y + fs * 2.35} class="val small halo fade" style:animation-delay="600ms">{fmt(series[0]?.values[tl.i] ?? 0)}</text>
+              {/if}
+            {/if}
+          {/each}
+        {:else if type === 'heatmap'}
+          {#each series as s, k (k)}
+            <text x={Heat.padL + Heat.cw * (k + 0.5)} y={Heat.top - fs * 0.5} text-anchor="middle" class="cat">{truncate(s.name, Heat.colChars)}</text>
+          {/each}
+          {#each labels as l, i (i)}
+            <text x={Heat.padL - fs * 0.5} y={Heat.top + Heat.ch * (i + 0.5)} dy="0.35em" text-anchor="end" class="cat">{truncate(l, Heat.rowChars)}</text>
+            {#each series as s, k (k)}
+              {@const v = s.values[i] ?? 0}
+              <rect class="fade" style:animation-delay="{Math.min(i + k, 20) * 30}ms" x={Heat.padL + Heat.cw * k + 1} y={Heat.top + Heat.ch * i + 1} width={Math.max(1, Heat.cw - 2)} height={Math.max(1, Heat.ch - 2)} rx="3" fill={heatFill(v)}><title>{l}, {s.name}: {fmt(v)}</title></rect>
+              {#if showValues && Heat.ch > fs * 1.1 && Heat.cw > textW(fmt(v)) + fs * 0.4}
+                <text x={Heat.padL + Heat.cw * (k + 0.5)} y={Heat.top + Heat.ch * (i + 0.5)} dy="0.35em" text-anchor="middle" class="val small halo">{fmt(v)}</text>
+              {/if}
+            {/each}
+          {/each}
+          <!-- shade key: lowest to highest value -->
+          <defs>
+            <linearGradient id="{uid}-heat">
+              <stop offset="0" stop-color={heatFill(Heat.lo)} />
+              <stop offset="1" stop-color={heatFill(Heat.hi)} />
+            </linearGradient>
+          </defs>
+          {@const kw = Math.min(W - Heat.padL, fs * 14)}
+          <text x={Heat.padL - fs * 0.4} y={Heat.legendY + fs * 0.5} dy="0.35em" text-anchor="end" class="tick">{fmt(Heat.lo)}</text>
+          <rect x={Heat.padL} y={Heat.legendY} width={kw} height={fs} rx="3" fill="url(#{uid}-heat)" stroke="var(--border)" />
+          <text x={Heat.padL + kw + fs * 0.4} y={Heat.legendY + fs * 0.5} dy="0.35em" class="tick">{fmt(Heat.hi)}</text>
         {:else if type === 'radar'}
           <g class="grid">
             {#each Rad.rings as v, k (k)}
@@ -456,6 +683,34 @@
         {#each labels as l, i (i)}<tr><th scope="row">{l}</th>{#each chart.series as s, k (k)}<td>{fmt(s.values[i] ?? 0)}</td>{/each}</tr>{/each}
       </tbody>
     </table>
+    {#if type === 'histogram'}
+      <table class="sr-only">
+        <caption>{ta('chart.type.histogram')}: {chart.series[0]?.name}</caption>
+        <thead><tr><th scope="col">{chart.series[0]?.name}</th><th scope="col">{ta('spread.count')}</th></tr></thead>
+        <tbody>{#each bins as b, i (i)}<tr><th scope="row">{cats[i]}</th><td>{b.count}</td></tr>{/each}</tbody>
+      </table>
+    {:else if type === 'box_plot'}
+      <table class="sr-only">
+        <caption>{ta('chart.type.box_plot')}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{ta('chart.series')}</th>
+            <th scope="col">{ta('spread.nLong')}</th>
+            <th scope="col">{ta('spread.min')}</th>
+            <th scope="col">{ta('spread.q1Long')}</th>
+            <th scope="col">{ta('spread.median')}</th>
+            <th scope="col">{ta('spread.q3Long')}</th>
+            <th scope="col">{ta('spread.max')}</th>
+            <th scope="col">{ta('spread.mean')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each boxes as g, k (k)}
+            <tr><th scope="row">{g.name}</th>{#if g.stats}<td>{g.stats.n}</td>{#each [g.stats.min, g.stats.q1, g.stats.median, g.stats.q3, g.stats.max, g.stats.mean] as v, j (j)}<td>{fmt(v)}</td>{/each}{:else}<td colspan="7">–</td>{/if}</tr>
+          {/each}
+        </tbody>
+      </table>
+    {/if}
   {/if}
 </figure>
 
@@ -483,6 +738,9 @@
   .val .muted { fill: var(--muted); font-weight: 650; }
   .slice-label { fill: #fff; font-weight: 850; font-size: 0.95em; paint-order: stroke; stroke: rgb(0 0 0 / 0.45); stroke-width: 3px; stroke-linejoin: round; }
   .center-num, .kpi { fill: var(--text); font-weight: 850; letter-spacing: -0.02em; }
+  .ink { stroke: var(--text); }
+  .box { stroke: var(--text); stroke-width: 1.5; }
+  .mean { fill: var(--surface); stroke: var(--text); stroke-width: 1.5; }
   .connector { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 4 3; }
   .legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.3em 1.2em; font-size: 0.85em; font-weight: 650; color: var(--text); }
   .legend li { display: flex; align-items: center; gap: 0.4em; min-width: 0; }

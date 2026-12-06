@@ -1841,6 +1841,52 @@ async function main() {
       await api(op, srv.url, 'POST', `/api/v1/presentations/${tall.id}/live`, { action: 'stop' });
       await fitScreen.close();
 
+      // The newer content-slide chart types on the big screen, and one on a
+      // phone (the drawings are decorative; the hidden tables carry the
+      // figures).
+      const kindsDeck = await api(op, srv.url, 'POST', '/api/v1/presentations/import', {
+        title: 'Chart kinds',
+        settings: { show_join_bar: true },
+        slides: [
+          { type: 'content', title: 'Visits by day and time', data_chart: { type: 'heatmap', labels: ['Mon', 'Tue', 'Wed'], series: [{ name: 'Morning', values: [12, 18, 15] }, { name: 'Midday', values: [30, 26, 34] }, { name: 'Afternoon', values: [18, 21, 17] }] } },
+          { type: 'content', title: 'Budget by area', data_chart: { type: 'treemap', labels: ['Staff', 'Rent', 'Travel', 'Training', 'Other'], series: [{ name: 'Budget', values: [40, 25, 15, 12, 8] }] } },
+          { type: 'content', title: 'Waiting time', data_chart: { type: 'box_plot', unit: 'min', labels: ['1', '2', '3', '4', '5', '6'], series: [{ name: 'Clinic A', values: [12, 15, 14, 18, 20, 16] }, { name: 'Clinic B', values: [9, 22, 14, 25, 19, 11] }] } },
+          { type: 'content', title: 'How we travel', data_chart: { type: 'percent_bar', labels: ['2024', '2025'], series: [{ name: 'Car', values: [50, 35] }, { name: 'Bus', values: [30, 40] }, { name: 'Bike', values: [20, 25] }] } },
+          { type: 'content', title: 'Satisfaction before and after', data_chart: { type: 'dumbbell', labels: ['Support', 'Billing', 'Delivery'], series: [{ name: 'Before', values: [42, 55, 61] }, { name: 'After', values: [58, 63, 59] }] } },
+          { type: 'content', title: 'Projects', data_chart: { type: 'bubble', labels: ['A', 'B', 'C', 'D'], series: [{ name: 'Months', values: [2, 4, 5, 7] }, { name: 'Score', values: [30, 55, 42, 70] }, { name: 'Team size', values: [10, 40, 25, 15] }] } },
+          { type: 'content', title: 'Answers per score', data_chart: { type: 'histogram', labels: ['1', '2', '3', '4', '5', '6', '7', '8'], series: [{ name: 'Score', values: [3, 5, 4, 5, 6, 5, 7, 4] }] } },
+          { type: 'content', title: 'Sales per region', data_chart: { type: 'lollipop', labels: ['North', 'South', 'East', 'West'], series: [{ name: 'Sales', values: [12, 19, 15, 24] }] } },
+          { type: 'content', title: 'Hours per team', data_chart: { type: 'grouped_bar', labels: ['Design', 'Development'], series: [{ name: 'Planned', values: [120, 300] }, { name: 'Used', values: [140, 280] }] } },
+        ],
+      });
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${kindsDeck.id}/live`, { action: 'start' });
+      Object.assign(kindsDeck, await api(op, srv.url, 'GET', `/api/v1/presentations/${kindsDeck.id}`));
+      const kindsScreen = await op.newPage();
+      await kindsScreen.setViewportSize({ width: 1280, height: 720 });
+      kindsScreen.on('pageerror', (e) => console.log('   page error:', e.message));
+      for (const [idx, kind] of [[0, 'heat map'], [1, 'treemap'], [2, 'box plot'], [3, '100 % bars'], [4, 'dumbbell'], [5, 'bubble'], [6, 'histogram'], [7, 'lollipop'], [8, 'grouped bars']]) {
+        await api(op, srv.url, 'POST', `/api/v1/presentations/${kindsDeck.id}/live`, { action: 'goto', index: idx });
+        await kindsScreen.goto(srv.url + '/screen/' + kindsDeck.id);
+        await kindsScreen.waitForSelector('.dchart svg', { state: 'attached' });
+        await check(kindsScreen, `screen: ${kind} chart`, { settle: 900 });
+      }
+      await kindsScreen.close();
+      await api(op, srv.url, 'POST', `/api/v1/presentations/${kindsDeck.id}/live`, { action: 'goto', index: 3 });
+      const kindsCtx = await browser.newContext({ ...ctxOpts, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+      const kindsPhone = await kindsCtx.newPage();
+      kindsPhone.on('pageerror', (e) => console.log('   page error:', e.message));
+      await kindsPhone.goto(srv.url + '/j/' + kindsDeck.code);
+      await kindsPhone.waitForSelector('main');
+      const kindsNick = kindsPhone.locator('[role=dialog][aria-modal=true]');
+      if (await kindsNick.count()) {
+        await kindsNick.locator('input').first().fill('Ada');
+        await kindsNick.locator('button.primary').first().click();
+        await kindsPhone.waitForSelector('[role=dialog][aria-modal=true]', { state: 'detached' }).catch(() => {});
+      }
+      await kindsPhone.waitForSelector('.dchart svg', { state: 'attached', timeout: 15000 });
+      await check(kindsPhone, 'participant: 100 % bars chart', { settle: 900 });
+      await kindsCtx.close();
+
       // Projector mode: the big screen's high-contrast variant. With the
       // light theme the stage must be white with black text (it once let
       // the black screen behind show through, so the title was black on

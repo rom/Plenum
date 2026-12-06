@@ -29,7 +29,11 @@ func TestDataChart_AllTypesValid(t *testing.T) {
 		t.Fatalf("only %d chart types", len(DataChartTypes))
 	}
 	for _, typ := range DataChartTypes {
-		p := chartSlide(sampleChart(typ))
+		c := sampleChart(typ)
+		if typ == "bubble" { // needs a size series
+			c.Series = append(c.Series, ChartSeries{Name: "Size", Values: []float64{1, 2, 3}})
+		}
+		p := chartSlide(c)
 		if err := Normalize(p); err != nil {
 			t.Errorf("%s: %v", typ, err)
 		}
@@ -248,4 +252,73 @@ func FuzzNormalizeDataChart(f *testing.F) {
 			}
 		}
 	})
+}
+
+func TestDataChart_NewTypesValidation(t *testing.T) {
+	for _, typ := range []string{"grouped_bar", "percent_bar", "lollipop", "dumbbell", "bubble", "heatmap", "treemap", "histogram", "box_plot"} {
+		found := false
+		for _, k := range DataChartTypes {
+			found = found || k == typ
+		}
+		if !found {
+			t.Errorf("%s missing", typ)
+		}
+	}
+	bad := []struct {
+		name  string
+		chart *DataChart
+		want  string
+	}{
+		{"dumbbell one series", &DataChart{Type: "dumbbell", Labels: []string{"a"}, Series: []ChartSeries{{Name: "x", Values: []float64{1}}}}, "two series"},
+		{"bubble two series", &DataChart{Type: "bubble", Labels: []string{"a"}, Series: []ChartSeries{{Name: "x", Values: []float64{1}}, {Name: "y", Values: []float64{1}}}}, "size series"},
+		{"bubble negative size", &DataChart{Type: "bubble", Labels: []string{"a"}, Series: []ChartSeries{{Name: "x", Values: []float64{1}}, {Name: "y", Values: []float64{1}}, {Name: "s", Values: []float64{-1}}}}, "series[2].values[0]"},
+		{"percent negative", &DataChart{Type: "percent_bar", Labels: []string{"a", "b"}, Series: []ChartSeries{{Name: "x", Values: []float64{1, 2}}, {Name: "y", Values: []float64{1, -2}}}}, "series[1].values[1]"},
+		{"treemap negative", &DataChart{Type: "treemap", Labels: []string{"a", "b"}, Series: []ChartSeries{{Name: "x", Values: []float64{3, -1}}}}, "negative"},
+		{"treemap all zero", &DataChart{Type: "treemap", Labels: []string{"a"}, Series: []ChartSeries{{Name: "x", Values: []float64{0}}}}, "above zero"},
+	}
+	for _, b := range bad {
+		err := Normalize(chartSlide(b.chart))
+		if err == nil || !strings.Contains(err.Error(), b.want) {
+			t.Errorf("%s: %v", b.name, err)
+		}
+	}
+	ok := []*DataChart{
+		{Type: "histogram", Labels: []string{"1", "2", "3"}, Series: []ChartSeries{{Name: "Age", Values: []float64{-3, 2.5, 40}}}},
+		{Type: "box_plot", Labels: []string{"1"}, Series: []ChartSeries{{Name: "A", Values: []float64{1}}, {Name: "B", Values: []float64{-2}}}},
+		{Type: "percent_bar", Labels: []string{"Q1"}, Series: []ChartSeries{{Name: "Agree", Values: []float64{0}}, {Name: "Disagree", Values: []float64{0}}}},
+		{Type: "heatmap", Labels: []string{"Mon"}, Series: []ChartSeries{{Name: "9", Values: []float64{-4}}}},
+		{Type: "bubble", Labels: []string{"a"}, Series: []ChartSeries{{Name: "x", Values: []float64{-1}}, {Name: "y", Values: []float64{-1}}, {Name: "s", Values: []float64{0}}}},
+	}
+	for _, c := range ok {
+		if err := Normalize(chartSlide(c)); err != nil {
+			t.Errorf("%s: %v", c.Type, err)
+		}
+	}
+}
+
+func TestDataChart_NewTypesYAMLAndJSONRoundTrip(t *testing.T) {
+	for _, typ := range []string{"grouped_bar", "percent_bar", "lollipop", "dumbbell", "bubble", "heatmap", "treemap", "histogram", "box_plot"} {
+		c := sampleChart(typ)
+		c.Series = append(c.Series, ChartSeries{Name: "Size", Values: []float64{1, 2.5, 3}})
+		p := chartSlide(c)
+		if err := Normalize(p); err != nil {
+			t.Fatalf("%s: %v", typ, err)
+		}
+		y, err := yaml.Marshal(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var back Presentation
+		if err := yaml.Unmarshal(y, &back); err != nil {
+			t.Fatal(err)
+		}
+		if err := Normalize(&back); err != nil {
+			t.Fatalf("%s yaml: %v", typ, err)
+		}
+		j1, _ := json.Marshal(p.Slides[0].DataChart)
+		j2, _ := json.Marshal(back.Slides[0].DataChart)
+		if string(j1) != string(j2) {
+			t.Fatalf("%s: %s != %s", typ, j1, j2)
+		}
+	}
 }
