@@ -376,7 +376,9 @@
   .main { display: flex; gap: 3cqw; min-height: 0; align-items: stretch; }
   /* The content area: what does not fit is dropped or scaled down (lib/fit.ts), and clipped, never drawn over the title or footer. */
   .res { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; justify-content: safe center; position: relative; overflow: hidden; }
-  .img, .stage :global(.fxpic.img) { border-radius: var(--radius); object-fit: cover; box-shadow: var(--shadow); }
+  .img { border-radius: var(--radius); object-fit: cover; box-shadow: var(--shadow); }
+  /* A transformed picture is contained in its box, which can be larger than it: no frame around the box. */
+  .stage :global(.fxpic.img) { border-radius: var(--radius); }
   .img.side, .stage :global(.fxpic.img.side) { width: 34%; max-height: 100%; }
   .img.corner, .stage :global(.fxpic.img.corner) { width: 22%; max-height: 40cqh; align-self: flex-start; }
   /* The background picture with its transform, under the overlay (::before) and the decoration. */

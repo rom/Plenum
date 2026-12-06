@@ -1183,7 +1183,9 @@ async function bgChecks(browser, op, srv, ctxOpts) {
   await ed.waitForSelector('.slides li');
   await ed.getByRole('tab', { name: 'Design' }).click();
   await ed.waitForSelector('.bgf');
-  await ed.getByRole('button', { name: 'Choose a background: Background image' }).first().click();
+  // With the keyboard, as the design panel scrolls under the sticky editor bar.
+  await ed.getByRole('button', { name: /^Choose a background\s*:\s*Background image$/ }).first().focus();
+  await ed.keyboard.press('Enter');
   await ed.waitForSelector('dialog[open] .grid.photos .opt img.ph');
   await check(ed, 'picture library: Backgrounds tab', { settle: 600 });
   await ed.locator('dialog[open] .grid.photos .opt').nth(3).click();
@@ -1191,7 +1193,8 @@ async function bgChecks(browser, op, srv, ctxOpts) {
   await check(ed, 'picture library: background preview on the big screen and a phone', { settle: 800 });
   await ed.keyboard.press('Escape');
   await ed.waitForSelector('dialog[open]', { state: 'detached' });
-  await ed.locator('.bgf [data-fx-open]').first().click();
+  await ed.locator('.bgf [data-fx-open]').first().focus();
+  await ed.keyboard.press('Enter');
   await ed.waitForSelector('dialog[open] [data-picture-editor] [data-contrast]');
   await check(ed, 'picture tools: presentation background with preview and contrast', { settle: 800 });
   await ed.getByRole('radio', { name: 'Choose the strength' }).check();
@@ -1201,7 +1204,8 @@ async function bgChecks(browser, op, srv, ctxOpts) {
   await ed.locator('dialog[open] [data-fx-apply]').click();
   await ed.waitForSelector('dialog[open]', { state: 'detached' });
   await ed.getByRole('tab', { name: 'Content' }).click();
-  await ed.locator('.imgrow [data-fx-open]').click();
+  await ed.locator('.imgrow [data-fx-open]').focus();
+  await ed.keyboard.press('Enter');
   await ed.waitForSelector('dialog[open] [data-picture-editor] .cropbox');
   await check(ed, 'picture tools: slide picture', { settle: 800 });
   await ed.keyboard.press('Escape');
