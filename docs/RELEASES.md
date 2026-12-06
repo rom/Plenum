@@ -155,6 +155,12 @@ jq -r '.packages[] | "\(.name): \(.licenseConcluded // .licenseDeclared)"' plenu
 
 For a Go binary, `go version -m plenum_v0.7.0_linux_amd64` prints the same module list straight from the file, and `govulncheck -mode binary plenum_v0.7.0_linux_amd64` checks it for reachable vulnerabilities.
 
+The SBOMs list software packages only. The binary also embeds Plenum's own data files, which are not packages and so are not in the SBOMs: the web app, the picture library and its 200 background pictures (WebP versions, about 37.5 MB; their origin is described in [`internal/art/NOTICE.md`](../internal/art/NOTICE.md)).
+
+### Binary and image size
+
+The background pictures make up about half of the binary: a stripped `linux/amd64` binary is about 74 MB, of which about 35 MB are the pictures and 2.6 MB their thumbnails (it was about 36 MB before they were added). The container image grows by the same amount, since it holds only the binary on a distroless base. The 450 MB of original PNG files in `internal/art/backgrounds` are not embedded, and `.dockerignore` keeps them out of the Docker build context; `make backgrounds-check` (run in CI) checks that the embedded WebP files match them.
+
 ## Versioning
 
 Plenum uses [Semantic Versioning 2.0](https://semver.org/) with tags `vMAJOR.MINOR.PATCH` and pre-releases such as `v0.8.0-rc.1` (published as GitHub pre-releases).

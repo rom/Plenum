@@ -19,6 +19,8 @@ export const SLIDE_OVERRIDES = {
   sound: (s: Slide) => !!(s.sound && (s.sound.track || s.sound.open || s.sound.silence)),
   /** The presentation logo hidden on this slide. */
   logo: (s: Slide) => !!s.hide_logo,
+  /** Own background picture, or none, instead of the presentation's. */
+  background: (s: Slide) => !!s.background,
 } satisfies Record<string, (s: Slide) => boolean>;
 
 export type OverrideKey = keyof typeof SLIDE_OVERRIDES;

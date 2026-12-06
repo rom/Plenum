@@ -5,9 +5,10 @@
 // time a reference is shown, and the picture is redrawn when the theme of
 // its container changes (theme or branding switched in the editor).
 // Animations play a few seconds and rest; when the viewer asks for reduced
-// motion they are drawn as their still picture.
+// motion they are drawn as their still picture. Background pictures
+// ("bg:…") are WebP files the server serves under /art/bg/.
 
-import { isArtRef, parseArtRef } from './artref';
+import { bgURL, isArtRef, parseArtRef } from './artref';
 import type { ArtPalette } from './artlib';
 
 type Lib = typeof import('./artlib');
@@ -97,6 +98,14 @@ export function art(node: HTMLImageElement, src: string | undefined | null) {
       return;
     }
     node.setAttribute('data-art', current.slice(0, current.indexOf(':')));
+    const ref = parseArtRef(current);
+    if (ref?.kind === 'bg') {
+      // A background picture is a file of its own, the same in every theme.
+      unobserve();
+      lastURL = bgURL(ref.id);
+      node.setAttribute('src', lastURL);
+      return;
+    }
     if (!observer && typeof MutationObserver !== 'undefined') {
       observer = new MutationObserver(() => void draw());
       const themed = node.closest('[data-theme]');

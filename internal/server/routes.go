@@ -26,6 +26,8 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/v1/themes", s.handleThemes)
 	mux.HandleFunc("GET /api/v1/qr/{code}", s.handleQR)
 	mux.HandleFunc("GET /media/{id}", s.handleMedia)
+	mux.HandleFunc("GET /art/bg/{file}", s.handleBackgroundPicture)
+	mux.HandleFunc("GET /art/bg/thumb/{file}", s.handleBackgroundPicture)
 
 	// Participants: no login, ever.
 	mux.HandleFunc("POST /api/v1/join", s.handleJoin)

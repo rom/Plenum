@@ -114,7 +114,7 @@ func (s *Server) handleListGallery(w http.ResponseWriter, r *http.Request) {
 func (s *Server) checkMedia(ctx context.Context, p *model.Presentation) error {
 	refs := []string{p.Settings.Background, p.Settings.Logo}
 	for _, sl := range p.Slides {
-		refs = append(refs, sl.Image)
+		refs = append(refs, sl.Image, sl.Background)
 		for _, o := range sl.Options {
 			refs = append(refs, o.Image)
 		}

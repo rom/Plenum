@@ -1592,15 +1592,16 @@ Videos and audio files are served from a shared in-memory cache bounded by `medi
 
 ### Picture library references
 
-`slide.image`, `option.image`, `option.match_image` and `settings.logo` also accept a picture from the built-in library instead of an upload (not `settings.background`). The grammar is strict and every reference has one canonical form:
+`slide.image`, `option.image`, `option.match_image` and `settings.logo` also accept a picture from the built-in library instead of an upload; `settings.background` and `slide.background` accept a background picture (`bg:`) only. The grammar is strict and every reference has one canonical form:
 
 ```
 icon:<id>[?color=<color>][&size=<size>]     clipart:<id>[?size=<size>]
 anim:<id>[?size=<size>]                     avatar:<id>[?size=<size>]
-emoji:<code points>[?size=<size>]
+emoji:<code points>[?size=<size>]          bg:<id>
 ```
 
 * `id`: an existing library item (1–40 of `a–z`, `0–9` and single hyphens), such as `rocket`, `moose` or `team-highfive`; the ids are listed in `internal/art/icons.json`, `clipart.json`, `animations.json` and `avatars.json` and never change
+* `id` of a background picture (`bg`): 1–60 of the same characters, listed in `internal/art/backgrounds.json`; a background has no parameters
 * `code points` (emoji): the emoji's Unicode code points in lowercase hexadecimal joined by hyphens, such as `1f389` or `2764-fe0f`; only the emoji listed in `internal/art/emoji.json` are accepted
 * `color` (icons only): `accent`, `text`, `muted` or six lowercase hex digits such as `0a7c86`; leave it out for the default, the theme's `primary` colour
 * `size`: `s` or `l`; leave it out for the default, `m`
@@ -1608,13 +1609,23 @@ emoji:<code points>[?size=<size>]
 
 Where a kind may be used:
 
-| Kind | `slide.image` | `slide.image` of a pin slide, pin quiz or jigsaw | `option.image`, `option.match_image` | `settings.logo` |
-|---|---|---|---|---|
-| `icon`, `clipart`, `avatar` | yes | yes | yes | yes |
-| `anim` | yes | no | no | no |
-| `emoji` | yes | yes | yes | no |
+| Kind | `slide.image` | `slide.image` of a pin slide, pin quiz or jigsaw | `option.image`, `option.match_image` | `settings.logo` | `settings.background`, `slide.background` |
+|---|---|---|---|---|---|
+| `icon`, `clipart`, `avatar` | yes | yes | yes | yes | no |
+| `anim` | yes | no | no | no | no |
+| `emoji` | yes | yes | yes | no | no |
+| `bg` | yes | yes | yes | no | yes |
 
 Anything else with a library prefix (an unknown id or emoji, `color=primary`, upper-case hex, a `#`, parameters in another order or a colour on anything but an icon, a kind where it may not be used) is `400 invalid` with the field's path. Phones and the big screen receive the reference unchanged and draw the picture in the presentation's theme: an animation plays a few seconds and then rests (as its still picture with reduced motion), an emoji is drawn by the device's emoji font. Result exports draw a library logo as a PNG.
+
+#### Background pictures
+
+The 200 background pictures (abstract and photographic, 15 categories) are WebP files built into the server, at most 1920 pixels wide, with 400-pixel thumbnails:
+
+* `GET /art/bg/<id>.webp`: the picture
+* `GET /art/bg/thumb/<id>.webp`: its thumbnail
+
+Both are public (like `/static`), answer `GET` and `HEAD` with `Content-Type: image/webp`, `Cache-Control: public, max-age=604800`, an `ETag` (`If-None-Match` gives `304`), `Content-Security-Policy: default-src 'none'; sandbox` and `Cross-Origin-Resource-Policy: same-site`. Only ids of the manifest are served; anything else (other names, other folders, `..`) is not a picture. The manifest `internal/art/backgrounds.json` lists each picture's id, group (`abstract`, `photo`), category, size, average colour, tone (`light`, `dark`), the 5th and 95th percentile of its relative luminance (`lo`, `hi`) and a name and keywords in the five languages; the web app bundles it for the picture library.
 
 ---
 
@@ -1906,7 +1917,7 @@ Also `revision` (bumped by every save) and `collab` (per-part change stamps); se
 |---|---|---|
 | `theme` | string | one of 39 themes, default `light` |
 | `font` | string | `inter` (default), `atkinson`, `fraunces`, `space`, `system`, `mono`, `montserrat`, `nunito`, `raleway`, `plex`, `outfit`, `worksans`, `lora`, `playfair`, `sourceserif`, `garamond`, `oswald`, `orbitron`, `caveat`, `plexmono`, `lexend` |
-| `background`, `logo` | media ref | `""`, `/media/<id>`, `/static/<path>` or an `https://` URL |
+| `background`, `logo` | media ref | `""`, `/media/<id>`, `/static/<path>` or an `https://` URL; `background` also takes a background picture `bg:<id>` and `logo` a [library reference](#picture-library-references) |
 | `frame` | string | `none` (default), `rounded`, `card`, `polaroid`, `neon`, `glass` |
 | `layout` | string | `classic` (default), `split`, `focus`, `minimal` |
 | `primary_color`, `accent_color` | `#RRGGBB` | optional brand override |
@@ -2061,6 +2072,7 @@ Teams lock when the quiz starts: a quiz slide is open in a running session, or a
 | `show_summary` | end | show the number of participants and, when the deck has a quiz, the top three |
 | `body` | all | ≤ 4000 characters, multi-line |
 | `image` | all | media ref or a [picture library reference](#picture-library-references) |
+| `background` | all | the slide's own background: a `bg:` reference, a media ref (`/media/<id>`, `/static/<path>`, `https://` URL) or `none` (the theme without a picture even when the presentation has a background); empty uses `settings.background`. Phones and the big screen receive it in `slide.background` |
 | `image_alt` | all | text alternative of `image`, one line ≤ 300 characters; empty marks the picture as decorative; dropped when there is no `image` |
 | `notes` | all | speaker notes (presenter only), ≤ 8000 characters |
 | `options` | multiple choice (1–30), image choice (2–12), quiz (2–8), ranking (2–20), scale statements (1–20), points (2–20), matrix items (1–20) | `[{id, label, image?, alt?}]` (`image`: media ref or library reference); image choice needs `image` and `alt` (≤ 300 characters) on every option, `label` is optional |

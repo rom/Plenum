@@ -45,6 +45,8 @@
   import ReactionSetEditor from '../components/ReactionSetEditor.svelte';
   import { DEFAULT_REACTIONS } from '../lib/reactions';
   import EffectPicker from '../components/EffectPicker.svelte';
+  import BackgroundField from '../components/BackgroundField.svelte';
+  import SlideBackgroundEditor from '../components/SlideBackgroundEditor.svelte';
   import LinkEditor from '../components/LinkEditor.svelte';
   import SoundSettingsEditor from '../components/SoundSettingsEditor.svelte';
   import ParticipantAccessEditor from '../components/ParticipantAccessEditor.svelte';
@@ -223,6 +225,17 @@
   const slideNo = $derived(Math.min(sel, (pres?.slides.length ?? 1) - 1) + 1);
   const ownReactions = $derived(overriddenCount(pres?.slides, 'reactions'));
   const ownSound = $derived(overriddenCount(pres?.slides, 'sound'));
+  const ownBackground = $derived(overriddenCount(pres?.slides, 'background'));
+  // The current slide with a picture in place, for the picture library's live preview.
+  function slidePicturePreview(ref: string) {
+    const s = pres?.slides[sel];
+    return { slide: s ? { ...s, image: ref } : undefined, settings: pres!.settings, code: pres?.code ?? '', title: pres?.title ?? '' };
+  }
+  // The current slide with a presentation background, for the background picker's live preview.
+  function deckBackgroundPreview(ref: string) {
+    const s = pres?.slides[sel];
+    return { slide: s ? { ...s, background: undefined } : undefined, settings: { ...pres!.settings, background: ref }, code: pres?.code ?? '', title: pres?.title ?? '' };
+  }
   // New slides' default texts reach the audience: in the presentation's language.
   const tr = (k: string) => tIn(pres?.settings.language ?? '', k);
 
@@ -811,6 +824,15 @@
   }}
 />
 
+{#snippet deckBackground()}
+  {#if pres}
+    <div class="field"><span class="label">{t('editor.background')}</span>
+      <BackgroundField value={pres.settings.background ?? ''} label={t('editor.background')} onchange={(v) => setSetting('background', v)} previewOf={deckBackgroundPreview} disabled={readonly} />
+      {#if ownBackground}<p class="hint scope-count">{t('bg.slideTitle')}: {t('scope.overriddenOn', { count: ownBackground })}</p>{/if}
+    </div>
+  {/if}
+{/snippet}
+
 <Shell wide>
   {#if loadError}
     <div class="card center pad"><p class="error-text">{loadError}</p><a class="btn" href="/dashboard">{t('common.back')}</a></div>
@@ -848,7 +870,7 @@
     {#if perms?.actions.present !== false}<ScheduleDialog bind:open={scheduleOpen} id={pres.id} title={pres.title} />{/if}
     <ShareDialog bind:open={shareOpen} presentationId={pres.id} title={pres.title} />
     {#if useInOpen}<UseInDialog bind:open={useInOpen} id={pres.id} code={pres.code ?? ''} />{/if}
-    {#if artOpen}<ArtPicker bind:open={artOpen} value={artFor === 'logo' ? (pres.settings.logo ?? '') : (pres.slides[sel]?.image ?? '')} alt={artFor === 'logo' ? '' : (pres.slides[sel]?.image_alt ?? '')} allowDecorative withAlt={artFor !== 'logo'} place={artFor === 'logo' ? 'logo' : pinBoard(pres.slides[sel]) ? 'board' : 'slide'} onpick={pickArt} />{/if}
+    {#if artOpen}<ArtPicker bind:open={artOpen} value={artFor === 'logo' ? (pres.settings.logo ?? '') : (pres.slides[sel]?.image ?? '')} alt={artFor === 'logo' ? '' : (pres.slides[sel]?.image_alt ?? '')} allowDecorative withAlt={artFor !== 'logo'} place={artFor === 'logo' ? 'logo' : pinBoard(pres.slides[sel]) ? 'board' : 'slide'} previewOf={artFor === 'slide' && !pinBoard(pres.slides[sel]) ? slidePicturePreview : undefined} onpick={pickArt} />{/if}
     {#if quizgenOpen}<QuizGenerator bind:open={quizgenOpen} presentationId={pres.id} language={pres.settings.language} deckTitle={pres.title} aiOptOut={!!pres.settings.ai_opt_out} oninsert={insertGenerated} />{/if}
     {#if catOpen}<CataloguePanel bind:open={catOpen} presentationId={pres.id} position={sel} language={pres.settings.language} oninsert={insertFromCatalogue} />{/if}
     {#if catSaveOpen}<SaveToCatalogueDialog bind:open={catSaveOpen} {pres} {sel} mode={catSaveMode} />{/if}
@@ -1249,7 +1271,8 @@
                 </div>
               </div>
             </div>
-            {#each [['background', 'editor.background'], ['logo', 'editor.logo']] as [key, label] (key)}
+            {@render deckBackground()}
+            {#each [['logo', 'editor.logo']] as [key, label] (key)}
               {@const val = pres.settings[key as 'background' | 'logo']}
               <div class="field"><span class="label">{t(label)}</span>
                 {#if val}
@@ -1279,6 +1302,7 @@
                 {/if}
                 {#key slide.id + ':' + restored}<EffectPicker {slide} settings={pres.settings} changed={() => changed()} />{/key}
                 {#if pres.settings.logo}{#key slide.id + ':' + restored}<SlideLogoEditor {slide} settings={pres.settings} changed={() => changed()} slides={pres.slides} disabled={readonly} />{/key}{/if}
+                {#key slide.id + ':' + restored}<SlideBackgroundEditor {slide} settings={pres.settings} {changed} slides={pres.slides} code={pres.code} title={pres.title} disabled={readonly} />{/key}
               </ScopeSection>
             {:else}
               <p class="hint">{t('scope.noSlide')}</p>
@@ -1326,6 +1350,7 @@
                 {#if ownReactions}<p class="hint scope-count">{t('scope.overriddenOn', { count: ownReactions })}</p>{/if}
               </div>
             {/if}
+            {@render deckBackground()}
             <SoundSettingsEditor settings={pres.settings} changed={() => changed('settings')} info={app.info?.audio} />
             {#if ownSound}<p class="hint scope-count">{t('sound.slideTitle')}: {t('scope.overriddenOn', { count: ownSound })}</p>{/if}
             <label class="check"><input type="checkbox" checked={!!pres.settings.effects_off} aria-describedby="effects-off-hint" onchange={(e) => setSetting('effects_off', (e.currentTarget as HTMLInputElement).checked || undefined)} />{t('effects.settingOff')}</label>

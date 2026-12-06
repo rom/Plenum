@@ -24,6 +24,13 @@
 //     reduced motion show
 //   - emoji.json: a curated list of Unicode emoji (id = code points in
 //     lowercase hex joined by "-") with names and keywords
+//   - backgrounds.json and backgrounds-web/: the background pictures
+//     ("bg:alpine-lake-at-rose-dawn"), abstract artwork and photographs
+//     added by the owner. The originals (internal/art/backgrounds, about
+//     450 MB of PNG) are not embedded: scripts/backgrounds.py writes WebP
+//     versions (full/ at most 1920 px wide, thumb/ 400 px) and the
+//     manifest with each picture's size, average colour and brightness,
+//     which the server serves under /art/bg/ (see Background)
 package art
 
 import (
@@ -38,8 +45,11 @@ import (
 	"unicode/utf8"
 )
 
-//go:embed icons.json clipart.json clipart/*.svg avatars.json avatars/*.svg animations.json anim/*.svg emoji.json
+//go:embed icons.json clipart.json clipart/*.svg avatars.json avatars/*.svg animations.json anim/*.svg emoji.json backgrounds.json
 var files embed.FS
+
+//go:embed backgrounds-web/full/*.webp backgrounds-web/thumb/*.webp
+var bgFiles embed.FS
 
 // Kinds of library items (the scheme of a reference).
 const (
@@ -48,10 +58,11 @@ const (
 	KindAnim    = "anim"
 	KindAvatar  = "avatar"
 	KindEmoji   = "emoji"
+	KindBg      = "bg"
 )
 
 // Kinds lists every kind in display order.
-var Kinds = []string{KindIcon, KindClipart, KindAnim, KindAvatar, KindEmoji}
+var Kinds = []string{KindIcon, KindClipart, KindAnim, KindAvatar, KindEmoji, KindBg}
 
 // Langs are the languages every item is named in.
 var Langs = []string{"en", "sv", "nb", "da", "fi"}
@@ -69,6 +80,23 @@ var (
 	AnimCategories   = []string{"waiting", "celebrate", "attention", "thinking", "weather", "arrows", "nature"}
 	AvatarCategories = []string{"people", "animals", "characters", "patterns"}
 	EmojiCategories  = []string{"smileys", "people", "animals", "food", "activities", "travel", "objects", "symbols"}
+	BgCategories     = []string{
+		"abstract-calm", "abstract-vivid", "landscapes", "water", "plants", "animals", "food", "home", "city",
+		"technology", "industry", "transport", "space", "minerals", "sports",
+	}
+)
+
+// Groups of background pictures: abstract artwork and photographs.
+const (
+	BgAbstract = "abstract"
+	BgPhoto    = "photo"
+)
+
+// Tones of a background picture: whether dark or light text reads better
+// on it.
+const (
+	ToneLight = "light"
+	ToneDark  = "dark"
 )
 
 // Motions are the movements an animation can have (web/src/lib/artanim.ts
@@ -88,6 +116,8 @@ func CategoriesOf(kind string) []string {
 		return AvatarCategories
 	case KindEmoji:
 		return EmojiCategories
+	case KindBg:
+		return BgCategories
 	}
 	return Categories
 }
@@ -111,6 +141,15 @@ type Item struct {
 	Base, Motion string
 	// Char is the text of an emoji.
 	Char string
+	// Background pictures: the group (BgAbstract or BgPhoto), the size of
+	// the full picture in pixels, its average colour (#rrggbb), its tone
+	// (ToneLight or ToneDark) and the 5th and 95th percentile of its
+	// relative luminance (0–1), from which readable text is worked out.
+	Group  string
+	W, H   int
+	Color  string
+	Tone   string
+	Lo, Hi float64
 }
 
 // rawItem is an entry of icons.json or clipart.json: per language a
@@ -120,19 +159,27 @@ type rawItem struct {
 	Cat string `json:"cat"`
 	D   string `json:"d,omitempty"`
 	// Base and Motion of an animation.
-	Base   string    `json:"base,omitempty"`
-	Motion string    `json:"motion,omitempty"`
-	En     [2]string `json:"en"`
-	Sv     [2]string `json:"sv"`
-	Nb     [2]string `json:"nb"`
-	Da     [2]string `json:"da"`
-	Fi     [2]string `json:"fi"`
+	Base   string `json:"base,omitempty"`
+	Motion string `json:"motion,omitempty"`
+	// Background pictures (backgrounds.json).
+	Group string    `json:"group,omitempty"`
+	W     int       `json:"w,omitempty"`
+	H     int       `json:"h,omitempty"`
+	Color string    `json:"color,omitempty"`
+	Tone  string    `json:"tone,omitempty"`
+	Lo    float64   `json:"lo,omitempty"`
+	Hi    float64   `json:"hi,omitempty"`
+	En    [2]string `json:"en"`
+	Sv    [2]string `json:"sv"`
+	Nb    [2]string `json:"nb"`
+	Da    [2]string `json:"da"`
+	Fi    [2]string `json:"fi"`
 }
 
 type library struct {
-	icons, clipart, anims, avatars, emoji []*Item
-	byKey                                 map[string]*Item
-	err                                   error
+	icons, clipart, anims, avatars, emoji, bgs []*Item
+	byKey                                      map[string]*Item
+	err                                        error
 }
 
 var (
@@ -160,7 +207,8 @@ func build() library {
 		}
 		out := make([]*Item, 0, len(raw))
 		for _, r := range raw {
-			it := &Item{Kind: kind, ID: r.ID, Category: r.Cat, Path: r.D, Base: r.Base, Motion: r.Motion, Names: map[string]string{}, Keywords: map[string]string{}}
+			it := &Item{Kind: kind, ID: r.ID, Category: r.Cat, Path: r.D, Base: r.Base, Motion: r.Motion, Names: map[string]string{}, Keywords: map[string]string{},
+				Group: r.Group, W: r.W, H: r.H, Color: r.Color, Tone: r.Tone, Lo: r.Lo, Hi: r.Hi}
 			for lang, nk := range map[string][2]string{"en": r.En, "sv": r.Sv, "nb": r.Nb, "da": r.Da, "fi": r.Fi} {
 				it.Names[lang], it.Keywords[lang] = nk[0], nk[1]
 			}
@@ -186,6 +234,7 @@ func build() library {
 	l.avatars = read(KindAvatar, "avatars.json")
 	l.anims = read(KindAnim, "animations.json")
 	l.emoji = read(KindEmoji, "emoji.json")
+	l.bgs = read(KindBg, "backgrounds.json")
 	return l
 }
 
@@ -218,6 +267,23 @@ func Avatars() []*Item { return load().avatars }
 // Emoji returns every emoji in library order.
 func Emoji() []*Item { return load().emoji }
 
+// Backgrounds returns every background picture in library order.
+func Backgrounds() []*Item { return load().bgs }
+
+// Background returns the WebP file of a background picture: the full
+// picture, or its 400 px wide thumbnail. ok is false for an unknown id.
+func Background(id string, thumb bool) (data []byte, ok bool) {
+	if Lookup(KindBg, id) == nil {
+		return nil, false
+	}
+	dir := "backgrounds-web/full/"
+	if thumb {
+		dir = "backgrounds-web/thumb/"
+	}
+	data, err := bgFiles.ReadFile(dir + id + ".webp")
+	return data, err == nil
+}
+
 // ItemsOf returns the items of a kind in library order.
 func ItemsOf(kind string) []*Item {
 	switch kind {
@@ -231,6 +297,8 @@ func ItemsOf(kind string) []*Item {
 		return Avatars()
 	case KindEmoji:
 		return Emoji()
+	case KindBg:
+		return Backgrounds()
 	}
 	return nil
 }

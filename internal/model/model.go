@@ -128,6 +128,10 @@ type Slide struct {
 	Layout      string    `json:"layout,omitempty" yaml:"layout,omitempty"`
 	// DataChart is an optional presenter-authored chart (content slides only).
 	DataChart *DataChart `json:"data_chart,omitempty" yaml:"data_chart,omitempty"`
+	// Background replaces the presentation background on this slide: a
+	// background picture, an upload or URL, or "none" for the plain theme
+	// (see background.go). Empty uses the presentation's.
+	Background string `json:"background,omitempty" yaml:"background,omitempty"`
 
 	// Form: the fields participants fill in.
 	Fields []FormField `json:"fields,omitempty" yaml:"fields,omitempty"`
@@ -606,8 +610,8 @@ func NormalizeSettings(s *Settings) error {
 			return verr(name, "must be #RRGGBB")
 		}
 	}
-	if !ValidMediaRef(s.Background) {
-		return verr("settings.background", "must be an uploaded image or https URL")
+	if !ValidBackgroundRef(s.Background) {
+		return verr("settings.background", backgroundRule)
 	}
 	if !ValidImageRefIn(s.Logo, art.PlaceLogo) {
 		return verr("settings.logo", imageRefRule)
@@ -724,6 +728,9 @@ func normalizeSlide(s *Slide, index int, lang string) error {
 	s.ImageAlt = textutil.Line(s.ImageAlt, MaxImageAltRunes)
 	if s.Image == "" {
 		s.ImageAlt = ""
+	}
+	if s.Background != BackgroundNone && !ValidBackgroundRef(s.Background) {
+		return verr(f("background"), backgroundRule)
 	}
 	if s.Chart != "" && !oneOf(s.Chart, Charts) {
 		return verr(f("chart"), "unknown chart %q", s.Chart)

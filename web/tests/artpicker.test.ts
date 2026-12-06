@@ -34,9 +34,9 @@ describe('picture library picker', () => {
     setArtContext({ theme: 'midnight', primary_color: '#AA3377', language: 'sv' });
     const { body } = render(Picker, { props: { open: true, onpick() {} } });
     expect(body).toContain('role="tablist"');
-    expect(count(body, /role="tab"/g)).toBe(5);
+    expect(count(body, /role="tab"/g)).toBe(6);
     expect(body).toMatch(/role="tab"[^>]*aria-selected="true"[^>]*>Icons</);
-    for (const tab of ['Clipart', 'Animations', 'Avatars', 'Emoji']) expect(body).toMatch(new RegExp(`role="tab"[^>]*aria-selected="false"[^>]*>${tab}<`));
+    for (const tab of ['Clipart', 'Animations', 'Avatars', 'Emoji', 'Backgrounds']) expect(body).toMatch(new RegExp(`role="tab"[^>]*aria-selected="false"[^>]*>${tab}<`));
     expect(count(body, /role="tab"[^>]*tabindex="0"/g)).toBe(1);
     expect(body).toContain('role="listbox"');
     expect(count(body, /role="option"/g)).toBe(ICONS.length);
@@ -69,6 +69,19 @@ describe('picture library picker', () => {
     expect(body).not.toMatch(/<button class="btn primary"[^>]*disabled/);
   });
 
+  it('keeps size, colour and alt text next to the live preview of the slide', () => {
+    setArtContext({ theme: 'light', language: 'en' });
+    const settings = { theme: 'light', font: 'inter', frame: 'none', layout: 'classic', pace: 'presenter' };
+    const previewOf = (ref: string) => ({ slide: { id: 'a', type: 'content', title: 'Hello', image: ref }, settings });
+    const { body } = render(Picker, { props: { open: true, value: 'icon:moose?color=muted', alt: 'A moose', allowDecorative: true, previewOf, onpick() {} } });
+    expect(body).toContain('data-art-stage');
+    expect(body).not.toContain('data-art-preview');
+    expect(body).toMatch(/name="art\w+-size"/);
+    expect(body).toMatch(/value="muted"[^>]*checked/);
+    expect(body).toContain('value="A moose"');
+    expect(body).toContain('Decorative picture (no alt text)');
+  });
+
   it('shows clipart without colour choice, and warns about low contrast', () => {
     const clip = render(Picker, { props: { open: true, value: 'clipart:sun', onpick() {} } }).body;
     expect(count(clip, /role="option"/g)).toBe(CLIPART.length);
@@ -87,10 +100,11 @@ describe('picture library picker', () => {
 
   it('offers only the kinds a place takes', () => {
     const tabs = (place: string) => [...render(Picker, { props: { open: true, place, onpick() {} } }).body.matchAll(/role="tab"[^>]*>([^<]+)</g)].map((m) => m[1]);
-    expect(tabs('slide')).toEqual(['Icons', 'Clipart', 'Animations', 'Avatars', 'Emoji']);
-    expect(tabs('board')).toEqual(['Icons', 'Clipart', 'Avatars', 'Emoji']);
-    expect(tabs('option')).toEqual(['Icons', 'Clipart', 'Avatars', 'Emoji']);
+    expect(tabs('slide')).toEqual(['Icons', 'Clipart', 'Animations', 'Avatars', 'Emoji', 'Backgrounds']);
+    expect(tabs('board')).toEqual(['Icons', 'Clipart', 'Avatars', 'Emoji', 'Backgrounds']);
+    expect(tabs('option')).toEqual(['Icons', 'Clipart', 'Avatars', 'Emoji', 'Backgrounds']);
     expect(tabs('logo')).toEqual(['Icons', 'Clipart', 'Avatars']);
+    expect(tabs('background')).toEqual(['Backgrounds']);
     // A current picture the place does not take starts on the icons, unselected.
     const logo = render(Picker, { props: { open: true, place: 'logo', value: 'anim:hourglass-flip', onpick() {} } }).body;
     expect(logo).toMatch(/role="tab"[^>]*aria-selected="true"[^>]*>Icons</);
