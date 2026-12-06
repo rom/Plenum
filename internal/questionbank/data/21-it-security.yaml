@@ -1,0 +1,262 @@
+# IT security awareness: habits, a self-check and a quiz on phishing,
+# passwords and safe everyday computing.
+category: it-security
+topic: {en: IT security awareness, sv: Informationssäkerhet, nb: Informasjonssikkerhet, da: IT-sikkerhed, fi: Tietoturva}
+set: {en: IT security quiz, sv: Quiz om informationssäkerhet, nb: Quiz om informasjonssikkerhet, da: Quiz om IT-sikkerhed, fi: Tietoturvavisa}
+tags: [security, it]
+questions:
+  - id: sec-self-check
+    slide: {type: scale, scale_min: 1, scale_max: 5}
+    en:
+      title: "How confident are you about IT security?"
+      options: [I can spot a phishing e-mail, I know who to tell if something looks wrong, I use different passwords for different services]
+      min_label: "Not at all"
+      max_label: "Completely"
+    sv:
+      title: "Hur säker känner du dig på informationssäkerhet?"
+      options: [Jag känner igen ett nätfiskemejl, Jag vet vem jag ska kontakta om något verkar fel, Jag använder olika lösenord till olika tjänster]
+      min_label: "Inte alls"
+      max_label: "Helt och hållet"
+    nb:
+      title: "Hvor trygg er du på informasjonssikkerhet?"
+      options: [Jeg kjenner igjen en phishing-e-post, Jeg vet hvem jeg skal si fra til hvis noe virker feil, Jeg bruker ulike passord til ulike tjenester]
+      min_label: "Ikke i det hele tatt"
+      max_label: "Helt og fullt"
+    da:
+      title: "Hvor sikker føler du dig på IT-sikkerhed?"
+      options: [Jeg kan genkende en phishingmail, "Jeg ved, hvem jeg skal kontakte, hvis noget virker forkert", Jeg bruger forskellige adgangskoder til forskellige tjenester]
+      min_label: "Slet ikke"
+      max_label: "Helt og fuldt"
+    fi:
+      title: "Kuinka varma olet tietoturva-asioista?"
+      options: [Tunnistan kalasteluviestin, "Tiedän, kenelle kertoa, jos jokin näyttää oudolta", Käytän eri palveluissa eri salasanoja]
+      min_label: "En lainkaan"
+      max_label: "Täysin"
+
+  - id: sec-habits
+    slide: {type: multiple_choice, multi_select: true}
+    en:
+      title: "Which of these security habits do you already have?"
+      options: [I use a password manager, I have two-factor authentication on my e-mail, I lock my screen when I leave my desk, I install updates within a few days, I back up important files]
+    sv:
+      title: "Vilka av de här säkerhetsvanorna har du redan?"
+      options: [Jag använder en lösenordshanterare, Jag har tvåfaktorsautentisering på min e-post, Jag låser skärmen när jag går från datorn, Jag installerar uppdateringar inom några dagar, Jag säkerhetskopierar viktiga filer]
+    nb:
+      title: "Hvilke av disse sikkerhetsvanene har du allerede?"
+      options: [Jeg bruker en passordbehandler, Jeg har tofaktorautentisering på e-posten min, Jeg låser skjermen når jeg går fra pulten, Jeg installerer oppdateringer i løpet av noen dager, Jeg tar sikkerhetskopi av viktige filer]
+    da:
+      title: "Hvilke af disse sikkerhedsvaner har du allerede?"
+      options: [Jeg bruger en adgangskodeadministrator, Jeg har totrinsbekræftelse på min e-mail, "Jeg låser skærmen, når jeg går fra min plads", Jeg installerer opdateringer inden for få dage, Jeg tager backup af vigtige filer]
+    fi:
+      title: "Mitkä näistä tietoturvatavoista sinulla jo on?"
+      options: [Käytän salasanojen hallintaohjelmaa, Sähköpostissani on kaksivaiheinen tunnistautuminen, "Lukitsen näytön, kun lähden koneelta", Asennan päivitykset muutaman päivän sisällä, Varmuuskopioin tärkeät tiedostot]
+
+  - id: sec-worry
+    slide: {type: word_cloud, max_entries: 2}
+    en:
+      title: "What worries you most when it comes to IT security?"
+    sv:
+      title: "Vad oroar dig mest när det gäller informationssäkerhet?"
+    nb:
+      title: "Hva bekymrer deg mest når det gjelder informasjonssikkerhet?"
+    da:
+      title: "Hvad bekymrer dig mest, når det gælder IT-sikkerhed?"
+    fi:
+      title: "Mikä huolestuttaa sinua eniten tietoturvassa?"
+
+  - id: sec-phishing-word
+    difficulty: 1
+    slide: {type: quiz, quiz_kind: type_answer, accepted: [phishing], fuzzy: true}
+    en:
+      title: "What do we call fake messages that try to trick you into giving away passwords or card details?"
+      explanation: "Phishing: the sender poses as someone you trust, such as your bank, a delivery company or IT support."
+    sv:
+      title: "Vad kallas falska meddelanden som försöker lura dig att lämna ut lösenord eller kortuppgifter?"
+      accepted: [nätfiske, nätfiskning]
+      explanation: "Nätfiske (phishing): avsändaren låtsas vara någon du litar på, till exempel banken, ett fraktbolag eller it-supporten."
+    nb:
+      title: "Hva kaller vi falske meldinger som prøver å lure deg til å gi fra deg passord eller kortopplysninger?"
+      accepted: [nettfiske]
+      explanation: "Phishing: avsenderen utgir seg for å være noen du stoler på, for eksempel banken, et budfirma eller IT-brukerstøtten."
+    da:
+      title: "Hvad kalder man falske beskeder, der prøver at narre dig til at udlevere adgangskoder eller kortoplysninger?"
+      explanation: "Phishing: afsenderen udgiver sig for at være en, du stoler på, for eksempel banken, et fragtfirma eller IT-supporten."
+    fi:
+      title: "Miksi kutsutaan valeviestejä, jotka yrittävät huijata sinut luovuttamaan salasanoja tai korttitietoja?"
+      accepted: [tietojenkalastelu, kalastelu, kalasteluviesti]
+      explanation: "Tietojenkalastelu (phishing): lähettäjä esiintyy jonakin, johon luotat, kuten pankkina, kuljetusyhtiönä tai IT-tukena."
+
+  - id: sec-bank-password
+    difficulty: 1
+    slide: {type: quiz, quiz_kind: true_false, correct: ["false"]}
+    en:
+      title: "Your bank may ask you to confirm your password by e-mail or text message."
+      explanation: "False. Banks and IT support never ask for your password. A message that does is a scam."
+    sv:
+      title: "Din bank kan be dig bekräfta ditt lösenord via mejl eller sms."
+      explanation: "Falskt. Banker och it-support frågar aldrig efter ditt lösenord. Ett meddelande som gör det är ett bedrägeriförsök."
+    nb:
+      title: "Banken din kan be deg bekrefte passordet ditt på e-post eller SMS."
+      explanation: "Usant. Banker og IT-brukerstøtte spør aldri etter passordet ditt. En melding som gjør det, er svindel."
+    da:
+      title: "Din bank kan bede dig bekræfte din adgangskode via e-mail eller sms."
+      explanation: "Falsk. Banker og IT-support beder aldrig om din adgangskode. En besked, der gør det, er svindel."
+    fi:
+      title: "Pankkisi voi pyytää sinua vahvistamaan salasanasi sähköpostilla tai tekstiviestillä."
+      explanation: "Epätosi. Pankit ja IT-tuki eivät koskaan kysy salasanaasi. Viesti, joka kysyy, on huijaus."
+
+  - id: sec-mfa
+    difficulty: 1
+    slide: {type: quiz, quiz_kind: true_false, correct: ["true"]}
+    en:
+      title: "Two-factor authentication makes it much harder to break into your account, even if your password has leaked."
+      explanation: "True. The attacker also needs the second factor, such as a code or approval on your phone."
+    sv:
+      title: "Tvåfaktorsautentisering gör det mycket svårare att ta sig in på ditt konto, även om ditt lösenord har läckt."
+      explanation: "Sant. Angriparen behöver också den andra faktorn, till exempel en kod eller ett godkännande i din telefon."
+    nb:
+      title: "Tofaktorautentisering gjør det mye vanskeligere å bryte seg inn på kontoen din, selv om passordet ditt har lekket."
+      explanation: "Sant. Angriperen trenger også den andre faktoren, for eksempel en kode eller en godkjenning på telefonen din."
+    da:
+      title: "Totrinsbekræftelse gør det meget sværere at bryde ind på din konto, også selvom din adgangskode er lækket."
+      explanation: "Sandt. Angriberen skal også bruge det andet trin, for eksempel en kode eller en godkendelse på din telefon."
+    fi:
+      title: "Kaksivaiheinen tunnistautuminen vaikeuttaa tilillesi murtautumista selvästi, vaikka salasanasi olisi vuotanut."
+      explanation: "Tosi. Hyökkääjä tarvitsee myös toisen tekijän, kuten koodin tai hyväksynnän puhelimestasi."
+
+  - id: sec-strong-password
+    difficulty: 2
+    slide: {type: quiz, correct: [c], shuffle: true}
+    en:
+      title: "Which of these passwords is the strongest?"
+      options: [Summer2024!, P@ssw0rd, lamp-river-cloud-pepper-violin, "12345678"]
+      explanation: "A long passphrase of random words is both strong and easy to remember. Common words with swapped letters are guessed quickly."
+    sv:
+      title: "Vilket av de här lösenorden är starkast?"
+      options: [Sommar2024!, L@ösen0rd, lampa-flod-moln-peppar-fiol, "12345678"]
+      explanation: "En lång lösenfras av slumpvisa ord är både stark och lätt att komma ihåg. Vanliga ord med utbytta tecken gissas snabbt."
+    nb:
+      title: "Hvilket av disse passordene er sterkest?"
+      options: [Sommer2024!, P@ssord1, lampe-elv-sky-pepper-fiolin, "12345678"]
+      explanation: "En lang passordfrase av tilfeldige ord er både sterk og lett å huske. Vanlige ord med byttede tegn blir raskt gjettet."
+    da:
+      title: "Hvilken af disse adgangskoder er stærkest?"
+      options: [Sommer2024!, Adg@ngsk0de, lampe-flod-sky-peber-violin, "12345678"]
+      explanation: "En lang adgangssætning af tilfældige ord er både stærk og let at huske. Almindelige ord med udskiftede tegn bliver hurtigt gættet."
+    fi:
+      title: "Mikä näistä salasanoista on vahvin?"
+      options: [Kesä2024!, S@lasana1, lamppu-joki-pilvi-pippuri-viulu, "12345678"]
+      explanation: "Pitkä satunnaisista sanoista koostuva salalause on sekä vahva että helppo muistaa. Tavalliset sanat, joissa kirjaimia on vaihdettu merkeiksi, arvataan nopeasti."
+
+  - id: sec-padlock
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: true_false, correct: ["false"]}
+    en:
+      title: "A padlock next to the web address means that the website can be trusted."
+      explanation: "False. It only means the connection is encrypted. Scam sites can have a padlock too, so check the address carefully."
+    sv:
+      title: "Ett hänglås bredvid webbadressen betyder att webbplatsen går att lita på."
+      explanation: "Falskt. Det betyder bara att anslutningen är krypterad. Bedrägerisajter kan också ha hänglås, så kontrollera adressen noga."
+    nb:
+      title: "En hengelås ved siden av nettadressen betyr at nettstedet er til å stole på."
+      explanation: "Usant. Den betyr bare at forbindelsen er kryptert. Svindelnettsteder kan også ha hengelås, så sjekk adressen nøye."
+    da:
+      title: "En hængelås ved siden af webadressen betyder, at hjemmesiden er til at stole på."
+      explanation: "Falsk. Den betyder kun, at forbindelsen er krypteret. Svindelsider kan også have en hængelås, så tjek adressen grundigt."
+    fi:
+      title: "Verkko-osoitteen vieressä oleva lukon kuva tarkoittaa, että sivustoon voi luottaa."
+      explanation: "Epätosi. Se tarkoittaa vain, että yhteys on salattu. Myös huijaussivustoilla voi olla lukko, joten tarkista osoite huolellisesti."
+
+  - id: sec-usb-stick
+    difficulty: 1
+    slide: {type: quiz, correct: [d], shuffle: true}
+    en:
+      title: "You find a USB stick in the car park. What should you do?"
+      options: [Plug it in to find out who owns it, Plug it into a computer that is not on the network, Throw it in the bin, Hand it in to IT support without plugging it in]
+      explanation: "Unknown USB sticks can carry malware that runs as soon as they are plugged in. Let IT support deal with it."
+    sv:
+      title: "Du hittar ett usb-minne på parkeringen. Vad ska du göra?"
+      options: [Sätta i det för att ta reda på vems det är, Sätta i det i en dator som inte är ansluten till nätverket, Slänga det i soporna, Lämna det till it-supporten utan att sätta i det]
+      explanation: "Okända usb-minnen kan innehålla skadlig kod som körs så fort de sätts i. Låt it-supporten ta hand om det."
+    nb:
+      title: "Du finner en minnepinne på parkeringsplassen. Hva bør du gjøre?"
+      options: [Sette den inn for å finne ut hvem som eier den, Sette den inn i en PC som ikke er koblet til nettverket, Kaste den i søpla, Levere den til IT-brukerstøtten uten å sette den inn]
+      explanation: "Ukjente minnepinner kan inneholde skadevare som kjører så snart de settes inn. La IT-brukerstøtten ta seg av den."
+    da:
+      title: "Du finder et USB-stik på parkeringspladsen. Hvad skal du gøre?"
+      options: [Sætte det i for at finde ud af hvem der ejer det, Sætte det i en computer der ikke er på netværket, Smide det ud, Aflevere det til IT-supporten uden at sætte det i]
+      explanation: "Ukendte USB-stik kan indeholde malware, der kører, så snart de bliver sat i. Lad IT-supporten tage sig af det."
+    fi:
+      title: "Löydät USB-tikun parkkipaikalta. Mitä sinun pitäisi tehdä?"
+      options: [Kytkeä se koneeseen selvittääksesi omistajan, "Kytkeä se koneeseen, joka ei ole verkossa", Heittää se roskiin, Viedä se IT-tukeen kytkemättä sitä mihinkään]
+      explanation: "Tuntemattomalla USB-tikulla voi olla haittaohjelma, joka käynnistyy heti, kun tikku kytketään. Anna IT-tuen hoitaa asia."
+
+  - id: sec-ceo-fraud
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: true_false, correct: ["true"]}
+    en:
+      title: "An urgent e-mail from the CEO asking you to pay an invoice at once should first be checked another way, for example by phone."
+      explanation: "True. This is a common scam called CEO fraud. Urgency and secrecy are warning signs: check through a channel you already know."
+    sv:
+      title: "Ett brådskande mejl från vd:n som ber dig betala en faktura direkt bör först kontrolleras på annat sätt, till exempel per telefon."
+      explanation: "Sant. Det är ett vanligt bedrägeri som kallas vd-bedrägeri. Brådska och hemlighetsmakeri är varningstecken: kontrollera via en kanal du redan känner till."
+    nb:
+      title: "En hastende e-post fra administrerende direktør som ber deg betale en faktura med en gang, bør først sjekkes på en annen måte, for eksempel på telefon."
+      explanation: "Sant. Dette er en vanlig svindel som kalles direktørsvindel. Hastverk og hemmelighold er varselsignaler: sjekk via en kanal du allerede kjenner."
+    da:
+      title: "En hastende e-mail fra direktøren, der beder dig betale en faktura med det samme, skal først tjekkes på en anden måde, for eksempel telefonisk."
+      explanation: "Sandt. Det er en udbredt svindel, der kaldes direktørsvindel. Hast og hemmelighedskræmmeri er advarselstegn: tjek via en kanal, du allerede kender."
+    fi:
+      title: "Toimitusjohtajan kiireellinen sähköposti, jossa pyydetään maksamaan lasku heti, kannattaa ensin tarkistaa muuta kautta, esimerkiksi puhelimitse."
+      explanation: "Tosi. Kyse on yleisestä huijauksesta, jota kutsutaan toimitusjohtajahuijaukseksi. Kiire ja salailu ovat varoitusmerkkejä: tarkista asia kanavaa pitkin, jonka jo tunnet."
+
+  - id: sec-terms
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: match, partial_credit: true}
+    en:
+      title: "Match the security terms with their meaning"
+      options: [Ransomware, Phishing, Two-factor authentication, Backup]
+      matches: [Malware that locks your files and demands payment, Fake messages that try to steal your details, A second proof of identity besides the password, A copy of your data that you can restore]
+    sv:
+      title: "Para ihop säkerhetsbegreppen med vad de betyder"
+      options: [Ransomware, Nätfiske, Tvåfaktorsautentisering, Säkerhetskopia]
+      matches: [Skadlig kod som låser dina filer och kräver betalning, Falska meddelanden som försöker stjäla dina uppgifter, Ett andra bevis på vem du är utöver lösenordet, En kopia av dina data som du kan återställa]
+    nb:
+      title: "Koble sikkerhetsbegrepene med hva de betyr"
+      options: [Løsepengevirus, Phishing, Tofaktorautentisering, Sikkerhetskopi]
+      matches: [Skadevare som låser filene dine og krever betaling, Falske meldinger som prøver å stjele opplysningene dine, Et ekstra bevis på hvem du er i tillegg til passordet, En kopi av dataene dine som du kan gjenopprette]
+    da:
+      title: "Forbind sikkerhedsbegreberne med deres betydning"
+      options: [Ransomware, Phishing, Totrinsbekræftelse, Backup]
+      matches: [Malware der låser dine filer og kræver betaling, Falske beskeder der prøver at stjæle dine oplysninger, Et ekstra bevis på hvem du er ud over adgangskoden, En kopi af dine data som du kan gendanne]
+    fi:
+      title: "Yhdistä tietoturvan käsitteet ja niiden merkitykset"
+      options: [Kiristyshaittaohjelma, Tietojenkalastelu, Kaksivaiheinen tunnistautuminen, Varmuuskopio]
+      matches: ["Haittaohjelma, joka lukitsee tiedostosi ja vaatii maksua", "Valeviestit, jotka yrittävät varastaa tietojasi", Toinen todiste henkilöllisyydestä salasanan lisäksi, "Kopio tiedoistasi, jonka voit palauttaa"]
+
+  - id: sec-safe-risky
+    difficulty: 1
+    slide:
+      type: quiz
+      quiz_kind: categorize
+      options: [{match: a}, {match: b}, {match: a}, {match: b}, {match: a}, {match: b}]
+    en:
+      title: "Sort the habits: safe or risky?"
+      categories: [Safe, Risky]
+      options: [Locking your screen, Reusing one password everywhere, Installing updates, Clicking links in unexpected messages, Using a password manager, Sharing your login with a colleague]
+    sv:
+      title: "Sortera vanorna: säkra eller riskabla?"
+      categories: [Säkert, Riskabelt]
+      options: [Att låsa skärmen, Att använda samma lösenord överallt, Att installera uppdateringar, Att klicka på länkar i oväntade meddelanden, Att använda en lösenordshanterare, Att dela sin inloggning med en kollega]
+    nb:
+      title: "Sorter vanene: trygge eller risikable?"
+      categories: [Trygt, Risikabelt]
+      options: [Å låse skjermen, Å bruke samme passord overalt, Å installere oppdateringer, Å klikke på lenker i uventede meldinger, Å bruke en passordbehandler, Å dele påloggingen sin med en kollega]
+    da:
+      title: "Sortér vanerne: sikre eller risikable?"
+      categories: [Sikkert, Risikabelt]
+      options: [At låse skærmen, At bruge samme adgangskode overalt, At installere opdateringer, At klikke på links i uventede beskeder, At bruge en adgangskodeadministrator, At dele sit login med en kollega]
+    fi:
+      title: "Lajittele tavat: turvallinen vai riskialtis?"
+      categories: [Turvallinen, Riskialtis]
+      options: [Näytön lukitseminen, Saman salasanan käyttö kaikkialla, Päivitysten asentaminen, Odottamattomien viestien linkkien klikkaaminen, Salasanojen hallintaohjelman käyttö, Tunnusten jakaminen kollegalle]

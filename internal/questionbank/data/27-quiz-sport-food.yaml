@@ -1,0 +1,211 @@
+# Quiz: sport, food and everyday knowledge.
+category: quiz-sport-food
+topic: {en: Sport and food, sv: Sport och mat, nb: Sport og mat, da: Sport og mad, fi: Urheilu ja ruoka}
+set: {en: Sport and food quiz, sv: Quiz om sport och mat, nb: Quiz om sport og mat, da: Quiz om sport og mad, fi: Urheilu- ja ruokavisa}
+tags: [quiz, sport, food]
+questions:
+  - id: sport-telemark
+    difficulty: 2
+    slide: {type: quiz, correct: [a], shuffle: true}
+    en:
+      title: "In which sport are you judged on your telemark landing?"
+      options: [Ski jumping, Alpine skiing, Figure skating, Biathlon]
+      explanation: "Ski jumping: landing with one foot in front of the other, knees bent, gives the best style marks. The technique is named after Telemark in Norway."
+    sv:
+      title: "I vilken sport bedöms du på ditt telemarksnedslag?"
+      options: [Backhoppning, Alpin skidåkning, Konståkning, Skidskytte]
+      explanation: "Backhoppning: att landa med ena foten före den andra och böjda knän ger bäst stilpoäng. Tekniken har fått sitt namn efter Telemark i Norge."
+    nb:
+      title: "I hvilken idrett blir du bedømt på telemarksnedslaget ditt?"
+      options: [Skihopp, Alpint, Kunstløp, Skiskyting]
+      explanation: "Skihopp: å lande med den ene foten foran den andre og bøyde knær gir best stilkarakter. Teknikken har navn etter Telemark."
+    da:
+      title: "I hvilken sportsgren bliver du bedømt på dit telemarksnedslag?"
+      options: [Skihop, Alpint skiløb, Kunstskøjteløb, Skiskydning]
+      explanation: "Skihop: at lande med den ene fod foran den anden og bøjede knæ giver de bedste stilpoint. Teknikken er opkaldt efter Telemark i Norge."
+    fi:
+      title: "Missä urheilulajissa telemark-alastulo vaikuttaa pisteisiin?"
+      options: [Mäkihypyssä, Alppihiihdossa, Taitoluistelussa, Ampumahiihdossa]
+      explanation: "Mäkihypyssä: alastulo toinen jalka toisen edessä ja polvet koukussa tuo parhaat tyylipisteet. Tekniikka on nimetty Norjan Telemarkin mukaan."
+
+  - id: sport-world-cup
+    difficulty: 1
+    slide: {type: quiz, correct: [c], shuffle: false}
+    en:
+      title: "How often is the men's football World Cup held?"
+      options: [Every year, Every two years, Every four years, Every five years]
+      explanation: "Every four years. The women's World Cup is also held every four years."
+    sv:
+      title: "Hur ofta spelas fotbolls-VM för herrar?"
+      options: [Varje år, Vartannat år, Vart fjärde år, Vart femte år]
+      explanation: "Vart fjärde år. Även VM för damer spelas vart fjärde år."
+    nb:
+      title: "Hvor ofte arrangeres fotball-VM for menn?"
+      options: [Hvert år, Annethvert år, Hvert fjerde år, Hvert femte år]
+      explanation: "Hvert fjerde år. Også VM for kvinner arrangeres hvert fjerde år."
+    da:
+      title: "Hvor tit afholdes VM i fodbold for herrer?"
+      options: [Hvert år, Hvert andet år, Hvert fjerde år, Hvert femte år]
+      explanation: "Hvert fjerde år. VM for kvinder afholdes også hvert fjerde år."
+    fi:
+      title: "Kuinka usein miesten jalkapallon MM-kisat pelataan?"
+      options: [Joka vuosi, Joka toinen vuosi, Joka neljäs vuosi, Joka viides vuosi]
+      explanation: "Joka neljäs vuosi. Myös naisten MM-kisat pelataan neljän vuoden välein."
+
+  - id: sport-winter-medals
+    difficulty: 2
+    slide: {type: quiz, correct: [a], shuffle: true}
+    en:
+      title: "Which country has won the most medals in the history of the Winter Olympics?"
+      options: [Norway, Sweden, Finland, Denmark]
+      explanation: "Norway tops the all-time medal table of the Winter Olympics, with cross-country skiing and biathlon among its strongest sports."
+    sv:
+      title: "Vilket land har tagit flest medaljer i vinter-OS historia?"
+      options: [Norge, Sverige, Finland, Danmark]
+      explanation: "Norge toppar den samlade medaljtabellen i vinter-OS, med längdskidor och skidskytte bland de starkaste grenarna."
+    nb:
+      title: "Hvilket land har tatt flest medaljer i vinter-OLs historie?"
+      options: [Norge, Sverige, Finland, Danmark]
+      explanation: "Norge topper den samlede medaljeoversikten i vinter-OL, med langrenn og skiskyting blant de sterkeste grenene."
+    da:
+      title: "Hvilket land har vundet flest medaljer i vinter-OL's historie?"
+      options: [Norge, Sverige, Finland, Danmark]
+      explanation: "Norge topper den samlede medaljeoversigt ved vinter-OL, med langrend og skiskydning blandt de stærkeste discipliner."
+    fi:
+      title: "Mikä maa on voittanut eniten mitaleja talviolympialaisten historiassa?"
+      options: [Norja, Ruotsi, Suomi, Tanska]
+      explanation: "Norja on talviolympialaisten kaikkien aikojen mitalitaulukon kärjessä. Sen vahvimpia lajeja ovat hiihto ja ampumahiihto."
+
+  - id: sport-bandy-ball
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: true_false, correct: ["true"]}
+    en:
+      title: "Bandy is played on ice with a ball, not a puck."
+      explanation: "True. Bandy is played on a rink about the size of a football pitch, with eleven players a side and a small orange ball. It is popular in Sweden, Finland and Russia."
+    sv:
+      title: "Bandy spelas på is med en boll, inte med en puck."
+      explanation: "Sant. Bandy spelas på en plan ungefär lika stor som en fotbollsplan, med elva spelare i varje lag och en liten orange boll. Sporten är populär i Sverige, Finland och Ryssland."
+    nb:
+      title: "Bandy spilles på is med ball, ikke med puck."
+      explanation: "Sant. Bandy spilles på en bane omtrent like stor som en fotballbane, med elleve spillere på hvert lag og en liten oransje ball. Sporten er populær i Sverige, Finland og Russland."
+    da:
+      title: "Bandy spilles på is med en bold, ikke med en puck."
+      explanation: "Sandt. Bandy spilles på en bane omtrent lige så stor som en fodboldbane, med elleve spillere på hvert hold og en lille orange bold. Sporten er populær i Sverige, Finland og Rusland."
+    fi:
+      title: "Jääpalloa pelataan jäällä pallolla eikä kiekolla."
+      explanation: "Tosi. Jääpalloa pelataan jalkapallokentän kokoisella kentällä, ja kummassakin joukkueessa on yksitoista pelaajaa. Pallo on pieni ja oranssi. Laji on suosittu Suomessa, Ruotsissa ja Venäjällä."
+
+  - id: food-dishes-countries
+    difficulty: 1
+    slide: {type: quiz, quiz_kind: match, partial_credit: true}
+    en:
+      title: "Match the dish with the country it comes from"
+      options: [Paella, Sushi, Tacos, Goulash, Pierogi]
+      matches: [Spain, Japan, Mexico, Hungary, Poland]
+    sv:
+      title: "Para ihop maträtten med landet den kommer från"
+      options: [Paella, Sushi, Tacos, Gulasch, Pierogi]
+      matches: [Spanien, Japan, Mexiko, Ungern, Polen]
+    nb:
+      title: "Koble retten med landet den kommer fra"
+      options: [Paella, Sushi, Taco, Gulasj, Pierogi]
+      matches: [Spania, Japan, Mexico, Ungarn, Polen]
+    da:
+      title: "Forbind retten med det land, den kommer fra"
+      options: [Paella, Sushi, Tacos, Gullasch, Pierogi]
+      matches: [Spanien, Japan, Mexico, Ungarn, Polen]
+    fi:
+      title: "Yhdistä ruokalaji ja maa, josta se on kotoisin"
+      options: [Paella, Sushi, Tacot, Gulassi, Pierogit]
+      matches: [Espanja, Japani, Meksiko, Unkari, Puola]
+
+  - id: food-vitamin-c
+    difficulty: 3
+    slide: {type: quiz, correct: [a], shuffle: true}
+    en:
+      title: "Which of these contains the most vitamin C per 100 grams?"
+      options: [Blackcurrants, Oranges, Bananas, Apples]
+      explanation: "Blackcurrants have more than three times as much vitamin C as oranges."
+    sv:
+      title: "Vilket av de här innehåller mest C-vitamin per 100 gram?"
+      options: [Svarta vinbär, Apelsiner, Bananer, Äpplen]
+      explanation: "Svarta vinbär innehåller mer än tre gånger så mycket C-vitamin som apelsiner."
+    nb:
+      title: "Hvilken av disse inneholder mest C-vitamin per 100 gram?"
+      options: [Solbær, Appelsiner, Bananer, Epler]
+      explanation: "Solbær inneholder mer enn tre ganger så mye C-vitamin som appelsiner."
+    da:
+      title: "Hvilken af disse indeholder mest C-vitamin per 100 gram?"
+      options: [Solbær, Appelsiner, Bananer, Æbler]
+      explanation: "Solbær indeholder mere end tre gange så meget C-vitamin som appelsiner."
+    fi:
+      title: "Missä näistä on eniten C-vitamiinia 100 grammaa kohden?"
+      options: [Mustaherukoissa, Appelsiineissa, Banaaneissa, Omenoissa]
+      explanation: "Mustaherukoissa on yli kolme kertaa niin paljon C-vitamiinia kuin appelsiineissa."
+
+  - id: sport-darts-bull
+    difficulty: 2
+    slide: {type: quiz, correct: [b], shuffle: false}
+    en:
+      title: "How many points is the bullseye, the very centre of a dartboard, worth?"
+      options: ["25", "50", "60", "100"]
+      explanation: "50 points. The green ring around it is worth 25."
+    sv:
+      title: "Hur många poäng är bullseye, mitten av en darttavla, värd?"
+      options: ["25", "50", "60", "100"]
+      explanation: "50 poäng. Den gröna ringen runt omkring är värd 25."
+    nb:
+      title: "Hvor mange poeng er bullseye, midten av en dartskive, verdt?"
+      options: ["25", "50", "60", "100"]
+      explanation: "50 poeng. Den grønne ringen rundt er verdt 25."
+    da:
+      title: "Hvor mange point er bullseye, midten af en dartskive, værd?"
+      options: ["25", "50", "60", "100"]
+      explanation: "50 point. Den grønne ring omkring er 25 point værd."
+    fi:
+      title: "Montako pistettä tikkataulun keskipiste eli bullseye on arvoinen?"
+      options: ["25", "50", "60", "100"]
+      explanation: "50 pistettä. Sitä ympäröivä vihreä rengas on 25 pisteen arvoinen."
+
+  - id: sport-grand-slam
+    difficulty: 2
+    slide: {type: quiz, correct: [d], shuffle: true}
+    en:
+      title: "Which of these is not a Grand Slam tennis tournament?"
+      options: [Wimbledon, The US Open, The French Open, The Italian Open]
+      explanation: "The four Grand Slams are the Australian Open, the French Open, Wimbledon and the US Open."
+    sv:
+      title: "Vilken av de här är inte en Grand Slam-turnering i tennis?"
+      options: [Wimbledon, US Open, Franska öppna, Italienska öppna]
+      explanation: "De fyra Grand Slam-turneringarna är Australiska öppna, Franska öppna, Wimbledon och US Open."
+    nb:
+      title: "Hvilken av disse er ikke en Grand Slam-turnering i tennis?"
+      options: [Wimbledon, US Open, French Open, Italian Open]
+      explanation: "De fire Grand Slam-turneringene er Australian Open, French Open, Wimbledon og US Open."
+    da:
+      title: "Hvilken af disse er ikke en Grand Slam-turnering i tennis?"
+      options: [Wimbledon, US Open, French Open, Italian Open]
+      explanation: "De fire Grand Slam-turneringer er Australian Open, French Open, Wimbledon og US Open."
+    fi:
+      title: "Mikä näistä ei ole tenniksen Grand Slam -turnaus?"
+      options: [Wimbledon, US Open, Ranskan avoimet, Italian avoimet]
+      explanation: "Neljä Grand Slam -turnausta ovat Australian avoimet, Ranskan avoimet, Wimbledon ja US Open."
+
+  - id: food-boiling-mountain
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: true_false, correct: ["true"]}
+    en:
+      title: "Water boils at a lower temperature on a high mountain than at sea level."
+      explanation: "True. The air pressure is lower up there, so water boils below 100 °C and pasta takes longer to cook."
+    sv:
+      title: "Vatten kokar vid en lägre temperatur på ett högt berg än vid havsnivån."
+      explanation: "Sant. Lufttrycket är lägre där uppe, så vattnet kokar under 100 °C och pastan tar längre tid."
+    nb:
+      title: "Vann koker ved en lavere temperatur på et høyt fjell enn ved havnivå."
+      explanation: "Sant. Lufttrykket er lavere der oppe, så vannet koker under 100 °C og pastaen bruker lengre tid."
+    da:
+      title: "Vand koger ved en lavere temperatur på et højt bjerg end ved havniveau."
+      explanation: "Sandt. Lufttrykket er lavere deroppe, så vandet koger under 100 °C, og pastaen tager længere tid."
+    fi:
+      title: "Vesi kiehuu korkealla vuorella alemmassa lämpötilassa kuin merenpinnan tasolla."
+      explanation: "Tosi. Ilmanpaine on ylhäällä matalampi, joten vesi kiehuu alle 100 °C:ssa ja pasta kypsyy hitaammin."

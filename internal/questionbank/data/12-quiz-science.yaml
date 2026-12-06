@@ -188,3 +188,145 @@ questions:
       title: "Yhdistä kukin aine ja sen kemiallinen kaava"
       options: [Vesi, Ruokasuola, Hiilidioksidi, Happikaasu]
       matches: [H2O, NaCl, CO2, O2]
+
+  - id: sci-light-sound
+    difficulty: 1
+    slide: {type: quiz, quiz_kind: true_false, correct: ["true"]}
+    en:
+      title: "Light travels faster than sound."
+      explanation: "True. Light covers about 300,000 km a second, sound about 340 metres a second in air. That is why you see lightning before you hear the thunder."
+    sv:
+      title: "Ljuset färdas snabbare än ljudet."
+      explanation: "Sant. Ljuset färdas ungefär 300 000 km per sekund, ljudet ungefär 340 meter per sekund i luft. Därför ser du blixten innan du hör åskan."
+    nb:
+      title: "Lys beveger seg raskere enn lyd."
+      explanation: "Sant. Lyset farer rundt 300 000 km i sekundet, lyden rundt 340 meter i sekundet i luft. Derfor ser du lynet før du hører tordenen."
+    da:
+      title: "Lys bevæger sig hurtigere end lyd."
+      explanation: "Sandt. Lyset tilbagelægger omkring 300.000 km i sekundet, lyden omkring 340 meter i sekundet i luft. Derfor ser du lynet, før du hører tordenen."
+    fi:
+      title: "Valo kulkee nopeammin kuin ääni."
+      explanation: "Tosi. Valo kulkee noin 300 000 km sekunnissa, ääni ilmassa noin 340 metriä sekunnissa. Siksi salama näkyy ennen kuin ukkonen kuuluu."
+
+  - id: sci-oxygen-symbol
+    difficulty: 1
+    slide: {type: quiz, quiz_kind: type_answer, fuzzy: true}
+    en:
+      title: "Which element has the chemical symbol O?"
+      accepted: [oxygen]
+      explanation: "Oxygen, which makes up about a fifth of the air we breathe."
+    sv:
+      title: "Vilket grundämne har den kemiska beteckningen O?"
+      accepted: [syre]
+      explanation: "Syre, som utgör ungefär en femtedel av luften vi andas."
+    nb:
+      title: "Hvilket grunnstoff har det kjemiske symbolet O?"
+      accepted: [oksygen, surstoff]
+      explanation: "Oksygen, som utgjør omtrent en femtedel av lufta vi puster inn."
+    da:
+      title: "Hvilket grundstof har det kemiske symbol O?"
+      accepted: [ilt, oxygen]
+      explanation: "Ilt (oxygen), som udgør omkring en femtedel af den luft, vi indånder."
+    fi:
+      title: "Minkä alkuaineen kemiallinen merkki on O?"
+      accepted: [happi]
+      explanation: "Hapen, jota on noin viidesosa hengittämästämme ilmasta."
+
+  - id: sci-ph-acid
+    difficulty: 2
+    slide: {type: quiz, correct: [a], shuffle: false}
+    en:
+      title: "A solution with a pH below 7 is …"
+      options: [acidic, neutral, basic]
+      explanation: "Below 7 is acidic, 7 is neutral and above 7 is basic. Lemon juice has a pH of about 2."
+    sv:
+      title: "En lösning med ett pH-värde under 7 är …"
+      options: [sur, neutral, basisk]
+      explanation: "Under 7 är surt, 7 är neutralt och över 7 är basiskt. Citronsaft har ett pH-värde på ungefär 2."
+    nb:
+      title: "En løsning med en pH-verdi under 7 er …"
+      options: [sur, nøytral, basisk]
+      explanation: "Under 7 er surt, 7 er nøytralt og over 7 er basisk. Sitronsaft har en pH-verdi på rundt 2."
+    da:
+      title: "En opløsning med en pH-værdi under 7 er …"
+      options: [sur, neutral, basisk]
+      explanation: "Under 7 er surt, 7 er neutralt, og over 7 er basisk. Citronsaft har en pH-værdi på omkring 2."
+    fi:
+      title: "Liuos, jonka pH on alle 7, on …"
+      options: [hapan, neutraali, emäksinen]
+      explanation: "Alle 7 on hapan, 7 neutraali ja yli 7 emäksinen. Sitruunamehun pH on noin 2."
+
+  - id: sci-moon-orbit
+    difficulty: 1
+    slide: {type: quiz, correct: [c], shuffle: false}
+    en:
+      title: "About how long does the Moon take to go once around the Earth?"
+      options: [A day, A week, A month, A year]
+      explanation: "About 27 days. The word month comes from the Moon."
+    sv:
+      title: "Ungefär hur lång tid tar det för månen att gå ett varv runt jorden?"
+      options: [Ett dygn, En vecka, En månad, Ett år]
+      explanation: "Ungefär 27 dygn. Ordet månad kommer från månen."
+    nb:
+      title: "Omtrent hvor lang tid bruker månen på én runde rundt jorda?"
+      options: [Et døgn, En uke, En måned, Et år]
+      explanation: "Rundt 27 døgn. Ordet måned kommer av månen."
+    da:
+      title: "Omtrent hvor lang tid tager det Månen at nå én gang rundt om Jorden?"
+      options: [Et døgn, En uge, En måned, Et år]
+      explanation: "Omkring 27 døgn. Ordet måned kommer af månen."
+    fi:
+      title: "Noin kuinka kauan Kuulta kestää kiertää Maa kerran?"
+      options: [Vuorokausi, Viikko, Kuukausi, Vuosi]
+      explanation: "Noin 27 vuorokautta. Sana kuukausi tulee kuusta."
+
+  - id: sci-states-of-matter
+    difficulty: 2
+    slide:
+      type: quiz
+      quiz_kind: categorize
+      options: [{match: a}, {match: b}, {match: c}, {match: a}, {match: b}, {match: c}]
+    en:
+      title: "Solid, liquid or gas at room temperature?"
+      categories: [Solid, Liquid, Gas]
+      options: [Iron, Mercury, Oxygen, Salt, Olive oil, Helium]
+    sv:
+      title: "Fast, flytande eller gas vid rumstemperatur?"
+      categories: [Fast, Flytande, Gas]
+      options: [Järn, Kvicksilver, Syre, Salt, Olivolja, Helium]
+    nb:
+      title: "Fast stoff, væske eller gass ved romtemperatur?"
+      categories: [Fast stoff, Væske, Gass]
+      options: [Jern, Kvikksølv, Oksygen, Salt, Olivenolje, Helium]
+    da:
+      title: "Fast stof, væske eller gas ved stuetemperatur?"
+      categories: [Fast stof, Væske, Gas]
+      options: [Jern, Kviksølv, Ilt, Salt, Olivenolie, Helium]
+    fi:
+      title: "Kiinteä, neste vai kaasu huoneenlämmössä?"
+      categories: [Kiinteä, Neste, Kaasu]
+      options: [Rauta, Elohopea, Happi, Suola, Oliiviöljy, Helium]
+
+  - id: sci-newton
+    difficulty: 2
+    slide: {type: quiz, correct: [a], shuffle: true}
+    en:
+      title: "Who described the laws of motion and universal gravitation in 1687?"
+      options: [Isaac Newton, Galileo Galilei, Albert Einstein, Niels Bohr]
+      explanation: "Isaac Newton, in his book Principia."
+    sv:
+      title: "Vem beskrev rörelselagarna och gravitationslagen 1687?"
+      options: [Isaac Newton, Galileo Galilei, Albert Einstein, Niels Bohr]
+      explanation: "Isaac Newton, i sin bok Principia."
+    nb:
+      title: "Hvem beskrev bevegelseslovene og gravitasjonsloven i 1687?"
+      options: [Isaac Newton, Galileo Galilei, Albert Einstein, Niels Bohr]
+      explanation: "Isaac Newton, i boka Principia."
+    da:
+      title: "Hvem beskrev bevægelseslovene og tyngdeloven i 1687?"
+      options: [Isaac Newton, Galileo Galilei, Albert Einstein, Niels Bohr]
+      explanation: "Isaac Newton, i sin bog Principia."
+    fi:
+      title: "Kuka kuvasi liikelait ja painovoimalain vuonna 1687?"
+      options: [Isaac Newton, Galileo Galilei, Albert Einstein, Niels Bohr]
+      explanation: "Isaac Newton teoksessaan Principia."

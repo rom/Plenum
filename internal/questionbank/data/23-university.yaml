@@ -1,0 +1,192 @@
+# Higher education: lectures, seminars, peer instruction and study habits.
+category: university
+topic: {en: Lectures and seminars, sv: Föreläsningar och seminarier, nb: Forelesninger og seminarer, da: Forelæsninger og seminarer, fi: Luennot ja seminaarit}
+tags: [education, university]
+questions:
+  - id: uni-muddiest-point
+    slide: {type: open_text, max_entries: 1}
+    en:
+      title: "What was the muddiest point of today's lecture?"
+    sv:
+      title: "Vad var mest oklart i dagens föreläsning?"
+    nb:
+      title: "Hva var mest uklart i dagens forelesning?"
+    da:
+      title: "Hvad var mest uklart i dagens forelæsning?"
+    fi:
+      title: "Mikä jäi tämän päivän luennosta epäselvimmäksi?"
+
+  - id: uni-pace
+    slide: {type: multiple_choice}
+    en:
+      title: "How is the pace of the lecture?"
+      options: [Too slow, Just right, A bit too fast, Far too fast]
+    sv:
+      title: "Hur är tempot på föreläsningen?"
+      options: [För långsamt, Lagom, Lite för snabbt, Alldeles för snabbt]
+    nb:
+      title: "Hvordan er tempoet i forelesningen?"
+      options: [For sakte, Passe, Litt for raskt, Altfor raskt]
+    da:
+      title: "Hvordan er tempoet i forelæsningen?"
+      options: [For langsomt, Tilpas, Lidt for hurtigt, Alt for hurtigt]
+    fi:
+      title: "Millainen luennon tahti on?"
+      options: [Liian hidas, Sopiva, Vähän liian nopea, Aivan liian nopea]
+
+  - id: uni-prior-knowledge
+    slide: {type: before_after, format: confidence}
+    en:
+      title: "How well do you know today's topic?"
+    sv:
+      title: "Hur väl kan du dagens ämne?"
+    nb:
+      title: "Hvor godt kjenner du dagens tema?"
+    da:
+      title: "Hvor godt kender du dagens emne?"
+    fi:
+      title: "Kuinka hyvin tunnet tämän päivän aiheen?"
+
+  - id: uni-study-hours
+    slide: {type: number, min_value: 0, max_value: 60, step: 1}
+    en:
+      title: "How many hours did you spend on this course last week, outside scheduled teaching?"
+      unit: "h"
+    sv:
+      title: "Hur många timmar lade du på kursen förra veckan, utöver schemalagd undervisning?"
+      unit: "h"
+    nb:
+      title: "Hvor mange timer brukte du på emnet forrige uke, utenom timeplanfestet undervisning?"
+      unit: "t"
+    da:
+      title: "Hvor mange timer brugte du på kurset i sidste uge, ud over den skemalagte undervisning?"
+      unit: "t"
+    fi:
+      title: "Montako tuntia käytit kurssiin viime viikolla lukujärjestykseen merkityn opetuksen lisäksi?"
+      unit: "h"
+
+  - id: uni-course-rate
+    slide: {type: scale, scale_min: 1, scale_max: 5}
+    en:
+      title: "Rate the course so far"
+      options: [The learning outcomes are clear, The teaching helps me reach them, The workload is reasonable, The assessment matches what we practise]
+      min_label: "Strongly disagree"
+      max_label: "Strongly agree"
+    sv:
+      title: "Betygsätt kursen hittills"
+      options: [Lärandemålen är tydliga, Undervisningen hjälper mig att nå dem, Arbetsbelastningen är rimlig, Examinationen stämmer med det vi övar på]
+      min_label: "Instämmer inte alls"
+      max_label: "Instämmer helt"
+    nb:
+      title: "Vurder emnet så langt"
+      options: [Læringsutbyttet er tydelig beskrevet, Undervisningen hjelper meg å nå det, Arbeidsmengden er rimelig, Vurderingen passer med det vi øver på]
+      min_label: "Helt uenig"
+      max_label: "Helt enig"
+    da:
+      title: "Vurdér kurset indtil nu"
+      options: [Læringsmålene er tydelige, Undervisningen hjælper mig med at nå dem, Arbejdsbyrden er rimelig, Eksamen passer til det vi øver]
+      min_label: "Helt uenig"
+      max_label: "Helt enig"
+    fi:
+      title: "Arvioi kurssia tähän asti"
+      options: [Osaamistavoitteet ovat selkeät, Opetus auttaa saavuttamaan ne, Työmäärä on kohtuullinen, "Arviointi vastaa sitä, mitä harjoittelemme"]
+      min_label: "Täysin eri mieltä"
+      max_label: "Täysin samaa mieltä"
+
+  - id: uni-learning-activities
+    slide: {type: ranking}
+    en:
+      title: "Which activities help you learn the most in this course?"
+      options: [Lectures, Seminars and discussions, Lab work or exercises, Reading the literature, Group projects, Recorded videos]
+    sv:
+      title: "Vilka moment hjälper dig att lära dig mest på kursen?"
+      options: [Föreläsningar, Seminarier och diskussioner, Laborationer eller övningar, Att läsa kurslitteraturen, Grupprojekt, Inspelade videor]
+    nb:
+      title: "Hvilke aktiviteter hjelper deg mest med å lære i emnet?"
+      options: [Forelesninger, Seminarer og diskusjoner, Laboratoriearbeid eller øvinger, Å lese pensum, Gruppeprosjekter, Innspilte videoer]
+    da:
+      title: "Hvilke aktiviteter hjælper dig mest med at lære i kurset?"
+      options: [Forelæsninger, Seminarer og diskussioner, Laboratoriearbejde eller øvelser, At læse litteraturen, Gruppeprojekter, Optagede videoer]
+    fi:
+      title: "Mitkä opiskelutavat auttavat sinua oppimaan kurssilla eniten?"
+      options: [Luennot, Seminaarit ja keskustelut, Laboratoriotyöt tai harjoitukset, Kurssikirjallisuuden lukeminen, Ryhmätyöt, Videotallenteet]
+
+  - id: uni-exam-ready
+    slide: {type: slider, min_value: 0, max_value: 100, step: 10}
+    en:
+      title: "How ready do you feel for the exam?"
+      unit: "%"
+    sv:
+      title: "Hur förberedd känner du dig inför tentan?"
+      unit: "%"
+    nb:
+      title: "Hvor forberedt føler du deg til eksamen?"
+      unit: "%"
+    da:
+      title: "Hvor forberedt føler du dig til eksamen?"
+      unit: "%"
+    fi:
+      title: "Kuinka valmiiksi tunnet itsesi tenttiin?"
+      unit: "%"
+
+  - id: uni-source-quality
+    difficulty: 2
+    slide: {type: quiz, correct: [b], shuffle: true}
+    en:
+      title: "Which source is usually the most reliable for an academic essay?"
+      options: [A popular blog post, A peer-reviewed journal article, A post on social media, An anonymous forum answer]
+      explanation: "Peer-reviewed articles have been checked by other researchers in the field before publication."
+    sv:
+      title: "Vilken källa är oftast mest tillförlitlig för en akademisk uppsats?"
+      options: [Ett populärt blogginlägg, En vetenskapligt granskad tidskriftsartikel, Ett inlägg i sociala medier, Ett anonymt svar i ett forum]
+      explanation: "Vetenskapligt granskade (peer review) artiklar har kontrollerats av andra forskare inom området före publicering."
+    nb:
+      title: "Hvilken kilde er vanligvis mest pålitelig for en akademisk oppgave?"
+      options: [Et populært blogginnlegg, En fagfellevurdert tidsskriftartikkel, Et innlegg i sosiale medier, Et anonymt svar i et forum]
+      explanation: "Fagfellevurderte artikler er kontrollert av andre forskere på feltet før de publiseres."
+    da:
+      title: "Hvilken kilde er som regel mest pålidelig til en akademisk opgave?"
+      options: [Et populært blogindlæg, En fagfællebedømt tidsskriftsartikel, Et opslag på sociale medier, Et anonymt svar i et forum]
+      explanation: "Fagfællebedømte artikler er blevet vurderet af andre forskere på området, før de udkommer."
+    fi:
+      title: "Mikä lähde on yleensä luotettavin akateemiseen esseeseen?"
+      options: [Suosittu blogikirjoitus, Vertaisarvioitu tieteellinen artikkeli, Somejulkaisu, Nimetön foorumivastaus]
+      explanation: "Vertaisarvioidut artikkelit ovat alan muiden tutkijoiden tarkistamia ennen julkaisua."
+
+  - id: uni-plagiarism
+    difficulty: 1
+    slide: {type: quiz, quiz_kind: true_false, correct: ["false"]}
+    en:
+      title: "If you rewrite a text in your own words, you never need to cite the source."
+      explanation: "False. Ideas, results and arguments taken from others must always be referenced, even when you paraphrase them."
+    sv:
+      title: "Om du skriver om en text med egna ord behöver du aldrig ange källan."
+      explanation: "Falskt. Idéer, resultat och argument som du hämtar från andra ska alltid ha en källhänvisning, även när du formulerar om dem."
+    nb:
+      title: "Hvis du skriver om en tekst med egne ord, trenger du aldri å oppgi kilden."
+      explanation: "Usant. Ideer, resultater og argumenter du henter fra andre, skal alltid ha kildehenvisning, også når du omformulerer dem."
+    da:
+      title: "Hvis du omskriver en tekst med dine egne ord, behøver du aldrig at angive kilden."
+      explanation: "Falsk. Idéer, resultater og argumenter, du henter fra andre, skal altid have en kildehenvisning, også når du omformulerer dem."
+    fi:
+      title: "Jos kirjoitat tekstin uudelleen omin sanoin, lähdettä ei tarvitse koskaan mainita."
+      explanation: "Epätosi. Muilta lainatut ajatukset, tulokset ja argumentit on aina merkittävä lähteineen, vaikka ne olisi muotoiltu uudelleen."
+
+  - id: uni-explain-concept
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: graded, accepted: []}
+    en:
+      title: "Explain today's key concept in your own words, in two or three sentences"
+      explanation: "The teacher reads the answers and gives points by hand."
+    sv:
+      title: "Förklara dagens viktigaste begrepp med egna ord, i två eller tre meningar"
+      explanation: "Läraren läser svaren och sätter poäng för hand."
+    nb:
+      title: "Forklar dagens viktigste begrep med egne ord, i to eller tre setninger"
+      explanation: "Læreren leser svarene og gir poeng manuelt."
+    da:
+      title: "Forklar dagens vigtigste begreb med dine egne ord, i to eller tre sætninger"
+      explanation: "Underviseren læser svarene og giver point manuelt."
+    fi:
+      title: "Selitä tämän päivän tärkein käsite omin sanoin kahdella tai kolmella lauseella"
+      explanation: "Opettaja lukee vastaukset ja antaa pisteet käsin."

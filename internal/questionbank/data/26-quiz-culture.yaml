@@ -1,0 +1,220 @@
+# Quiz: art, music, literature and film, with Nordic classics.
+category: quiz-culture
+topic: {en: Art and culture, sv: Kultur, nb: Kunst og kultur, da: Kunst og kultur, fi: Taide ja kulttuuri}
+set: {en: Culture quiz, sv: Kulturquiz, nb: Kulturquiz, da: Kulturquiz, fi: Kulttuurivisa}
+tags: [quiz, culture]
+questions:
+  - id: cult-starry-night
+    difficulty: 1
+    slide: {type: quiz, correct: [c], shuffle: true}
+    en:
+      title: "Who painted The Starry Night?"
+      options: [Claude Monet, Pablo Picasso, Vincent van Gogh, Rembrandt]
+      explanation: "Vincent van Gogh painted it in 1889, from the window of his room at the asylum in Saint-Rémy-de-Provence."
+    sv:
+      title: "Vem målade Stjärnenatten?"
+      options: [Claude Monet, Pablo Picasso, Vincent van Gogh, Rembrandt]
+      explanation: "Vincent van Gogh målade den 1889, med utsikt från sitt rum på sjukhuset i Saint-Rémy-de-Provence."
+    nb:
+      title: "Hvem malte Stjernenatt?"
+      options: [Claude Monet, Pablo Picasso, Vincent van Gogh, Rembrandt]
+      explanation: "Vincent van Gogh malte det i 1889, med utsikt fra rommet sitt på sykehuset i Saint-Rémy-de-Provence."
+    da:
+      title: "Hvem malede Stjernenat?"
+      options: [Claude Monet, Pablo Picasso, Vincent van Gogh, Rembrandt]
+      explanation: "Vincent van Gogh malede det i 1889 med udsigt fra sit værelse på hospitalet i Saint-Rémy-de-Provence."
+    fi:
+      title: "Kuka maalasi Tähtikirkkaan yön?"
+      options: [Claude Monet, Pablo Picasso, Vincent van Gogh, Rembrandt]
+      explanation: "Vincent van Gogh maalasi sen vuonna 1889 huoneensa ikkunasta Saint-Rémy-de-Provencen parantolassa."
+
+  - id: cult-the-scream
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: type_answer, accepted: [Edvard Munch, Munch], fuzzy: true}
+    en:
+      title: "Which Norwegian artist painted The Scream?"
+      explanation: "Edvard Munch. He made several versions of the motif, the first in 1893."
+    sv:
+      title: "Vilken norsk konstnär målade Skriet?"
+      explanation: "Edvard Munch. Han gjorde flera versioner av motivet, den första 1893."
+    nb:
+      title: "Hvilken norsk kunstner malte Skrik?"
+      explanation: "Edvard Munch. Han laget flere versjoner av motivet, den første i 1893."
+    da:
+      title: "Hvilken norsk kunstner malede Skriget?"
+      explanation: "Edvard Munch. Han lavede flere udgaver af motivet, den første i 1893."
+    fi:
+      title: "Kuka norjalainen taiteilija maalasi Huudon?"
+      explanation: "Edvard Munch. Hän teki aiheesta useita versioita, ensimmäisen vuonna 1893."
+
+  - id: cult-finlandia
+    difficulty: 2
+    slide: {type: quiz, correct: [a], shuffle: true}
+    en:
+      title: "Who composed Finlandia?"
+      options: [Jean Sibelius, Edvard Grieg, Carl Nielsen, Franz Berwald]
+      explanation: "Jean Sibelius wrote the tone poem in 1899. Its hymn section is sung across Finland."
+    sv:
+      title: "Vem komponerade Finlandia?"
+      options: [Jean Sibelius, Edvard Grieg, Carl Nielsen, Franz Berwald]
+      explanation: "Jean Sibelius skrev den symfoniska dikten 1899. Hymnen i verket sjungs i hela Finland."
+    nb:
+      title: "Hvem komponerte Finlandia?"
+      options: [Jean Sibelius, Edvard Grieg, Carl Nielsen, Franz Berwald]
+      explanation: "Jean Sibelius skrev tonediktet i 1899. Hymnedelen synges over hele Finland."
+    da:
+      title: "Hvem komponerede Finlandia?"
+      options: [Jean Sibelius, Edvard Grieg, Carl Nielsen, Franz Berwald]
+      explanation: "Jean Sibelius skrev tonedigtet i 1899. Hymnedelen synges over hele Finland."
+    fi:
+      title: "Kuka sävelsi Finlandian?"
+      options: [Jean Sibelius, Edvard Grieg, Carl Nielsen, Franz Berwald]
+      explanation: "Jean Sibelius sävelsi sävelrunon vuonna 1899. Sen hymniosaa lauletaan kaikkialla Suomessa."
+
+  - id: cult-nordic-writers
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: match, partial_credit: true}
+    en:
+      title: "Match each writer with their country"
+      options: [Astrid Lindgren, Hans Christian Andersen, Henrik Ibsen, Aleksis Kivi, Halldór Laxness]
+      matches: [Sweden, Denmark, Norway, Finland, Iceland]
+    sv:
+      title: "Para ihop varje författare med sitt land"
+      options: [Astrid Lindgren, H.C. Andersen, Henrik Ibsen, Aleksis Kivi, Halldór Laxness]
+      matches: [Sverige, Danmark, Norge, Finland, Island]
+    nb:
+      title: "Koble hver forfatter med landet sitt"
+      options: [Astrid Lindgren, H.C. Andersen, Henrik Ibsen, Aleksis Kivi, Halldór Laxness]
+      matches: [Sverige, Danmark, Norge, Finland, Island]
+    da:
+      title: "Forbind hver forfatter med sit land"
+      options: [Astrid Lindgren, H.C. Andersen, Henrik Ibsen, Aleksis Kivi, Halldór Laxness]
+      matches: [Sverige, Danmark, Norge, Finland, Island]
+    fi:
+      title: "Yhdistä kukin kirjailija ja hänen kotimaansa"
+      options: [Astrid Lindgren, H.C. Andersen, Henrik Ibsen, Aleksis Kivi, Halldór Laxness]
+      matches: [Ruotsi, Tanska, Norja, Suomi, Islanti]
+
+  - id: cult-hamlet
+    difficulty: 2
+    slide: {type: quiz, correct: [b], shuffle: true}
+    en:
+      title: "In which country is Shakespeare's Hamlet set?"
+      options: [England, Denmark, Norway, Scotland]
+      explanation: "Denmark: the play takes place at Elsinore, Kronborg Castle in Helsingør."
+    sv:
+      title: "I vilket land utspelar sig Shakespeares Hamlet?"
+      options: [England, Danmark, Norge, Skottland]
+      explanation: "Danmark: pjäsen utspelar sig på Helsingör, Kronborgs slott."
+    nb:
+      title: "I hvilket land foregår Shakespeares Hamlet?"
+      options: [England, Danmark, Norge, Skottland]
+      explanation: "Danmark: stykket foregår på Helsingør, på Kronborg slott."
+    da:
+      title: "I hvilket land foregår Shakespeares Hamlet?"
+      options: [England, Danmark, Norge, Skotland]
+      explanation: "Danmark: stykket foregår på Kronborg Slot i Helsingør."
+    fi:
+      title: "Missä maassa Shakespearen Hamlet tapahtuu?"
+      options: [Englannissa, Tanskassa, Norjassa, Skotlannissa]
+      explanation: "Tanskassa: näytelmä sijoittuu Helsingøriin, Kronborgin linnaan."
+
+  - id: cult-abba-waterloo
+    difficulty: 1
+    slide: {type: quiz, quiz_kind: true_false, correct: ["true"]}
+    en:
+      title: "ABBA won the Eurovision Song Contest with \"Waterloo\"."
+      explanation: "True. They won in Brighton in 1974, Sweden's first Eurovision win."
+    sv:
+      title: "ABBA vann Eurovision Song Contest med \"Waterloo\"."
+      explanation: "Sant. De vann i Brighton 1974, Sveriges första seger i Eurovision."
+    nb:
+      title: "ABBA vant Eurovision Song Contest med \"Waterloo\"."
+      explanation: "Sant. De vant i Brighton i 1974, Sveriges første seier i Eurovision."
+    da:
+      title: "ABBA vandt Eurovision Song Contest med \"Waterloo\"."
+      explanation: "Sandt. De vandt i Brighton i 1974, Sveriges første sejr i Eurovision."
+    fi:
+      title: "ABBA voitti Euroviisut kappaleella \"Waterloo\"."
+      explanation: "Tosi. Yhtye voitti Brightonissa vuonna 1974, ja se oli Ruotsin ensimmäinen euroviisuvoitto."
+
+  - id: cult-art-periods
+    difficulty: 3
+    slide: {type: quiz, quiz_kind: order, partial_credit: true}
+    en:
+      title: "Put the periods of Western art in order, earliest first"
+      options: [Renaissance, Baroque, Romanticism, Impressionism, Cubism]
+    sv:
+      title: "Ordna konstepokerna i västerländsk konst, den tidigaste först"
+      options: [Renässans, Barock, Romantik, Impressionism, Kubism]
+    nb:
+      title: "Sett epokene i vestlig kunst i rekkefølge, den tidligste først"
+      options: [Renessanse, Barokk, Romantikk, Impresjonisme, Kubisme]
+    da:
+      title: "Sæt perioderne i vestlig kunst i rækkefølge, den tidligste først"
+      options: [Renæssance, Barok, Romantik, Impressionisme, Kubisme]
+    fi:
+      title: "Järjestä länsimaisen taiteen tyylikaudet, varhaisin ensin"
+      options: [Renessanssi, Barokki, Romantiikka, Impressionismi, Kubismi]
+
+  - id: cult-guitar-strings
+    difficulty: 1
+    slide: {type: quiz, quiz_kind: number, min_value: 1, max_value: 12, step: 1, correct_value: 6, tolerance: 0}
+    en:
+      title: "How many strings does a standard guitar have?"
+      explanation: "Six, usually tuned E, A, D, G, B, E."
+    sv:
+      title: "Hur många strängar har en vanlig gitarr?"
+      explanation: "Sex, som oftast stäms E, A, D, G, B (H), E."
+    nb:
+      title: "Hvor mange strenger har en vanlig gitar?"
+      explanation: "Seks, som vanligvis stemmes E, A, D, G, H, E."
+    da:
+      title: "Hvor mange strenge har en almindelig guitar?"
+      explanation: "Seks, som som regel stemmes E, A, D, G, H, E."
+    fi:
+      title: "Montako kieltä tavallisessa kitarassa on?"
+      explanation: "Kuusi, jotka viritetään yleensä E, A, D, G, H, E."
+
+  - id: cult-staff-lines
+    difficulty: 1
+    slide: {type: quiz, correct: [b], shuffle: false}
+    en:
+      title: "How many lines does a musical staff have?"
+      options: ["4", "5", "6", "7"]
+      explanation: "Five. Notes sit on the lines and in the spaces between them."
+    sv:
+      title: "Hur många linjer har ett notsystem?"
+      options: ["4", "5", "6", "7"]
+      explanation: "Fem. Noterna står på linjerna och i mellanrummen mellan dem."
+    nb:
+      title: "Hvor mange linjer har et notesystem?"
+      options: ["4", "5", "6", "7"]
+      explanation: "Fem. Notene står på linjene og i mellomrommene mellom dem."
+    da:
+      title: "Hvor mange linjer har et nodesystem?"
+      options: ["4", "5", "6", "7"]
+      explanation: "Fem. Noderne står på linjerne og i mellemrummene mellem dem."
+    fi:
+      title: "Montako viivaa nuottiviivastossa on?"
+      options: ["4", "5", "6", "7"]
+      explanation: "Viisi. Nuotit sijoittuvat viivoille ja niiden välisiin väleihin."
+
+  - id: cult-seventh-seal
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: true_false, correct: ["true"]}
+    en:
+      title: "The Seventh Seal, with its famous game of chess against Death, is a film by Ingmar Bergman."
+      explanation: "True. The Swedish director made it in 1957."
+    sv:
+      title: "Det sjunde inseglet, med det berömda schackpartiet mot Döden, är en film av Ingmar Bergman."
+      explanation: "Sant. Den svenske regissören gjorde filmen 1957."
+    nb:
+      title: "Det sjuende segl, med det berømte sjakkpartiet mot Døden, er en film av Ingmar Bergman."
+      explanation: "Sant. Den svenske regissøren laget filmen i 1957."
+    da:
+      title: "Det syvende segl, med det berømte skakparti mod Døden, er en film af Ingmar Bergman."
+      explanation: "Sandt. Den svenske instruktør lavede filmen i 1957."
+    fi:
+      title: "Seitsemäs sinetti, jossa pelataan kuuluisa shakkipeli Kuolemaa vastaan, on Ingmar Bergmanin elokuva."
+      explanation: "Tosi. Ruotsalainen ohjaaja teki elokuvan vuonna 1957."

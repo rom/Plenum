@@ -1,0 +1,213 @@
+# Safety at work: risks, routines and a short safety quiz. The quiz
+# follows widely used guidance (European Resuscitation Council, ISO 7010
+# safety colours).
+category: safety
+topic: {en: Safety at work, sv: Säkerhet på arbetsplatsen, nb: Sikkerhet på arbeidsplassen, da: Sikkerhed på arbejdspladsen, fi: Työturvallisuus}
+set: {en: Safety quiz, sv: Säkerhetsquiz, nb: Sikkerhetsquiz, da: Sikkerhedsquiz, fi: Turvallisuusvisa}
+tags: [safety]
+questions:
+  - id: safe-risk-matrix
+    slide: {type: matrix, preset: likelihood_consequence}
+    en:
+      title: "Place the risks by likelihood and consequence"
+      options: [Slippery floors, Heavy lifting, Working alone, Stress and time pressure, Vehicles in the yard]
+    sv:
+      title: "Placera riskerna efter sannolikhet och konsekvens"
+      options: [Hala golv, Tunga lyft, Ensamarbete, Stress och tidspress, Fordon på gården]
+    nb:
+      title: "Plasser risikoene etter sannsynlighet og konsekvens"
+      options: [Glatte gulv, Tunge løft, Alenearbeid, Stress og tidspress, Kjøretøy på området]
+    da:
+      title: "Placér risiciene efter sandsynlighed og konsekvens"
+      options: [Glatte gulve, Tunge løft, Alenearbejde, Stress og tidspres, Køretøjer på området]
+    fi:
+      title: "Sijoita riskit todennäköisyyden ja seurausten mukaan"
+      options: [Liukkaat lattiat, Raskaat nostot, Yksintyöskentely, Stressi ja kiire, Ajoneuvot piha-alueella]
+
+  - id: safe-near-miss
+    slide: {type: yes_no, dont_know: true}
+    en:
+      title: "Have you seen a near miss at work in the past month?"
+    sv:
+      title: "Har du sett ett tillbud på jobbet den senaste månaden?"
+    nb:
+      title: "Har du sett en nestenulykke på jobben den siste måneden?"
+    da:
+      title: "Har du set et nærved-uheld på arbejdet inden for den seneste måned?"
+    fi:
+      title: "Oletko nähnyt työssä läheltä piti -tilanteen viimeisen kuukauden aikana?"
+
+  - id: safe-first-fix
+    slide: {type: open_text, max_entries: 2}
+    en:
+      title: "Which risk in our workplace should we deal with first?"
+    sv:
+      title: "Vilken risk på vår arbetsplats borde vi ta itu med först?"
+    nb:
+      title: "Hvilken risiko på arbeidsplassen vår bør vi ta tak i først?"
+    da:
+      title: "Hvilken risiko på vores arbejdsplads bør vi tage fat på først?"
+    fi:
+      title: "Mihin työpaikkamme riskiin pitäisi tarttua ensimmäisenä?"
+
+  - id: safe-culture
+    slide: {type: scale, scale_min: 1, scale_max: 5}
+    en:
+      title: "How do we look after safety?"
+      options: [I know how to report an incident, Reported risks are followed up, I can stop work that feels unsafe]
+      min_label: "Strongly disagree"
+      max_label: "Strongly agree"
+    sv:
+      title: "Hur tar vi hand om säkerheten?"
+      options: [Jag vet hur jag rapporterar ett tillbud, Rapporterade risker följs upp, Jag kan avbryta arbete som känns osäkert]
+      min_label: "Instämmer inte alls"
+      max_label: "Instämmer helt"
+    nb:
+      title: "Hvordan ivaretar vi sikkerheten?"
+      options: [Jeg vet hvordan jeg melder en hendelse, Meldte risikoer blir fulgt opp, Jeg kan stanse arbeid som føles utrygt]
+      min_label: "Helt uenig"
+      max_label: "Helt enig"
+    da:
+      title: "Hvordan passer vi på sikkerheden?"
+      options: [Jeg ved hvordan jeg indberetter en hændelse, Indberettede risici bliver fulgt op, Jeg kan stoppe arbejde der føles usikkert]
+      min_label: "Helt uenig"
+      max_label: "Helt enig"
+    fi:
+      title: "Miten huolehdimme turvallisuudesta?"
+      options: ["Tiedän, miten vaaratilanteesta ilmoitetaan", Ilmoitetut riskit käsitellään, "Voin keskeyttää työn, joka tuntuu vaaralliselta"]
+      min_label: "Täysin eri mieltä"
+      max_label: "Täysin samaa mieltä"
+
+  - id: safe-eye-splash
+    difficulty: 2
+    slide: {type: quiz, correct: [a], shuffle: true}
+    en:
+      title: "A colleague gets a chemical splash in the eye. What do you do first?"
+      options: [Rinse the eye with lukewarm water for at least 15 minutes, Rub the eye gently with a tissue, Wait and see whether it starts to hurt, Cover the eye and send them home]
+      explanation: "Rinse at once and for a long time, holding the eye open, then seek medical care and bring the product's safety data sheet."
+    sv:
+      title: "En kollega får ett kemikaliestänk i ögat. Vad gör du först?"
+      options: [Sköljer ögat med ljummet vatten i minst 15 minuter, Gnuggar försiktigt ögat med en näsduk, Väntar och ser om det börjar göra ont, Täcker ögat och skickar hem kollegan]
+      explanation: "Skölj direkt och länge med ögat uppspärrat, sök sedan vård och ta med produktens säkerhetsdatablad."
+    nb:
+      title: "En kollega får en kjemikaliesprut i øyet. Hva gjør du først?"
+      options: [Skyller øyet med lunkent vann i minst 15 minutter, Gnir forsiktig på øyet med et tørkepapir, Venter og ser om det begynner å gjøre vondt, Dekker til øyet og sender kollegaen hjem]
+      explanation: "Skyll med en gang og lenge mens du holder øyet åpent, søk deretter legehjelp og ta med produktets sikkerhetsdatablad."
+    da:
+      title: "En kollega får et kemikaliestænk i øjet. Hvad gør du først?"
+      options: [Skyller øjet med lunkent vand i mindst 15 minutter, Gnider forsigtigt øjet med et papirlommetørklæde, Venter og ser om det begynder at gøre ondt, Dækker øjet til og sender kollegaen hjem]
+      explanation: "Skyl med det samme og længe, mens øjet holdes åbent, søg derefter lægehjælp, og tag produktets sikkerhedsdatablad med."
+    fi:
+      title: "Työkaverin silmään roiskuu kemikaalia. Mitä teet ensimmäiseksi?"
+      options: [Huuhtelen silmää haalealla vedellä vähintään 15 minuuttia, Hieron silmää varovasti nenäliinalla, "Odotan, alkaako silmään sattua", Peitän silmän ja lähetän työkaverin kotiin]
+      explanation: "Huuhtele heti ja pitkään silmä auki pitäen, hakeudu sitten hoitoon ja ota tuotteen käyttöturvallisuustiedote mukaan."
+
+  - id: safe-fire-door
+    difficulty: 1
+    slide: {type: quiz, quiz_kind: true_false, correct: ["false"]}
+    en:
+      title: "A fire door may be wedged open when it is hot in the building."
+      explanation: "False. A fire door stops fire and smoke from spreading only when it is closed. Doors that need to stay open must have an approved door holder that releases when the alarm sounds."
+    sv:
+      title: "En branddörr får ställas upp med en kil när det är varmt i huset."
+      explanation: "Falskt. En branddörr hindrar brand och rök från att spridas bara när den är stängd. Dörrar som behöver stå öppna ska ha en godkänd uppställningsanordning som släpper när larmet går."
+    nb:
+      title: "En branndør kan settes opp med en kile når det er varmt i bygningen."
+      explanation: "Usant. En branndør hindrer brann og røyk i å spre seg bare når den er lukket. Dører som må stå åpne, skal ha en godkjent dørholder som slipper når alarmen går."
+    da:
+      title: "En branddør må gerne holdes åben med en kile, når det er varmt i bygningen."
+      explanation: "Falsk. En branddør forhindrer kun brand og røg i at sprede sig, når den er lukket. Døre, der skal stå åbne, skal have en godkendt dørholder, der udløses, når alarmen går."
+    fi:
+      title: "Palo-oven saa kiilata auki, kun rakennuksessa on kuuma."
+      explanation: "Epätosi. Palo-ovi estää tulen ja savun leviämisen vain suljettuna. Jos oven on oltava auki, siinä on oltava hyväksytty ovenpidin, joka vapautuu hälytyksen tullessa."
+
+  - id: safe-cpr
+    difficulty: 2
+    slide: {type: quiz, correct: [c], shuffle: true}
+    en:
+      title: "In adult CPR, how many chest compressions do you give before two rescue breaths?"
+      options: ["5", "15", "30", "50"]
+      explanation: "30 compressions, then 2 breaths, at a pace of 100 to 120 compressions a minute (European Resuscitation Council)."
+    sv:
+      title: "Hur många bröstkompressioner ger du före två inblåsningar vid HLR på en vuxen?"
+      options: ["5", "15", "30", "50"]
+      explanation: "30 kompressioner och sedan 2 inblåsningar, i en takt av 100–120 kompressioner per minut (European Resuscitation Council)."
+    nb:
+      title: "Hvor mange brystkompresjoner gir du før to innblåsninger ved HLR på en voksen?"
+      options: ["5", "15", "30", "50"]
+      explanation: "30 kompresjoner og så 2 innblåsninger, i et tempo på 100–120 kompresjoner i minuttet (European Resuscitation Council)."
+    da:
+      title: "Hvor mange brystkompressioner giver du før to indblæsninger ved hjertelungeredning af en voksen?"
+      options: ["5", "15", "30", "50"]
+      explanation: "30 kompressioner og derefter 2 indblæsninger, i et tempo på 100–120 kompressioner i minuttet (European Resuscitation Council)."
+    fi:
+      title: "Montako painelua annat aikuisen elvytyksessä ennen kahta puhallusta?"
+      options: ["5", "15", "30", "50"]
+      explanation: "30 painelua ja sitten 2 puhallusta, tahdilla 100–120 painelua minuutissa (European Resuscitation Council)."
+
+  - id: safe-recovery-position
+    difficulty: 1
+    slide: {type: quiz, quiz_kind: true_false, correct: ["true"]}
+    en:
+      title: "An unconscious person who is breathing normally should be turned into the recovery position."
+      explanation: "True. Lying on the side keeps the airway open. Call 112 and keep checking the breathing."
+    sv:
+      title: "En medvetslös person som andas normalt ska läggas i stabilt sidoläge."
+      explanation: "Sant. Sidoläget håller luftvägarna fria. Ring 112 och fortsätt kontrollera andningen."
+    nb:
+      title: "En bevisstløs person som puster normalt, skal legges i stabilt sideleie."
+      explanation: "Sant. Sideleiet holder luftveiene åpne. Ring 113 eller 112 og fortsett å kontrollere pusten."
+    da:
+      title: "En bevidstløs person, der trækker vejret normalt, skal lægges i aflåst sideleje."
+      explanation: "Sandt. Sidelejet holder luftvejene frie. Ring 112, og bliv ved med at kontrollere vejrtrækningen."
+    fi:
+      title: "Tajuton henkilö, joka hengittää normaalisti, käännetään kylkiasentoon."
+      explanation: "Tosi. Kylkiasento pitää hengitystiet auki. Soita 112 ja tarkkaile hengitystä jatkuvasti."
+
+  - id: safe-oil-fire
+    difficulty: 1
+    slide: {type: quiz, quiz_kind: true_false, correct: ["false"]}
+    en:
+      title: "You can put out a burning frying pan with water."
+      explanation: "False. Water makes burning oil flare up violently. Turn off the heat and smother the flames with a lid or a fire blanket."
+    sv:
+      title: "Du kan släcka en brinnande stekpanna med vatten."
+      explanation: "Falskt. Vatten får brinnande olja att flamma upp våldsamt. Stäng av värmen och kväv elden med ett lock eller en brandfilt."
+    nb:
+      title: "Du kan slokke en brennende stekepanne med vann."
+      explanation: "Usant. Vann får brennende olje til å blusse voldsomt opp. Slå av varmen og kvel flammene med et lokk eller et brannteppe."
+    da:
+      title: "Du kan slukke en brændende stegepande med vand."
+      explanation: "Falsk. Vand får brændende olie til at blusse voldsomt op. Sluk for varmen, og kvæl flammerne med et låg eller et brandtæppe."
+    fi:
+      title: "Palavan paistinpannun voi sammuttaa vedellä."
+      explanation: "Epätosi. Vesi saa palavan öljyn leimahtamaan rajusti. Sammuta liesi ja tukahduta liekit kannella tai sammutuspeitteellä."
+
+  - id: safe-sign-colours
+    difficulty: 3
+    slide: {type: quiz, quiz_kind: match, partial_credit: true}
+    en:
+      title: "Match the colour of a safety sign with what it means"
+      options: [Red, Blue, Yellow, Green]
+      matches: [Prohibition or fire equipment, Mandatory action, Warning, Safe condition or emergency exit]
+      explanation: "These are the safety colours of the international standard ISO 7010."
+    sv:
+      title: "Para ihop säkerhetsskyltens färg med vad den betyder"
+      options: [Röd, Blå, Gul, Grön]
+      matches: [Förbud eller brandutrustning, Påbud, Varning, Säkert förhållande eller nödutgång]
+      explanation: "Det här är säkerhetsfärgerna i den internationella standarden ISO 7010."
+    nb:
+      title: "Koble fargen på sikkerhetsskiltet med hva den betyr"
+      options: [Rød, Blå, Gul, Grønn]
+      matches: [Forbud eller brannutstyr, Påbud, Advarsel, Trygg tilstand eller nødutgang]
+      explanation: "Dette er sikkerhetsfargene i den internasjonale standarden ISO 7010."
+    da:
+      title: "Forbind sikkerhedsskiltets farve med det, den betyder"
+      options: [Rød, Blå, Gul, Grøn]
+      matches: [Forbud eller brandudstyr, Påbud, Advarsel, Sikker tilstand eller nødudgang]
+      explanation: "Det er sikkerhedsfarverne i den internationale standard ISO 7010."
+    fi:
+      title: "Yhdistä turvamerkin väri ja sen merkitys"
+      options: [Punainen, Sininen, Keltainen, Vihreä]
+      matches: [Kielto tai palontorjuntavälineet, Määräys, Varoitus, Turvallinen tila tai hätäuloskäytävä]
+      explanation: "Nämä ovat kansainvälisen ISO 7010 -standardin turvavärit."

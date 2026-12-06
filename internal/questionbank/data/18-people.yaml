@@ -1,0 +1,184 @@
+# People and culture: development, inclusion, workload and ways of working.
+category: people
+topic: {en: People and culture, sv: Medarbetare och kultur, nb: Medarbeidere og kultur, da: Medarbejdere og kultur, fi: Henkilöstö ja kulttuuri}
+tags: [hr, wellbeing]
+questions:
+  - id: hr-belonging
+    slide: {type: scale, scale_min: 1, scale_max: 5}
+    en:
+      title: "How included do you feel at work?"
+      options: [I can be myself at work, My ideas are listened to, People here treat each other with respect]
+      min_label: "Strongly disagree"
+      max_label: "Strongly agree"
+    sv:
+      title: "Hur inkluderad känner du dig på jobbet?"
+      options: [Jag kan vara mig själv på jobbet, Mina idéer blir lyssnade på, Vi behandlar varandra med respekt]
+      min_label: "Instämmer inte alls"
+      max_label: "Instämmer helt"
+    nb:
+      title: "Hvor inkludert føler du deg på jobben?"
+      options: [Jeg kan være meg selv på jobben, Ideene mine blir lyttet til, Vi behandler hverandre med respekt]
+      min_label: "Helt uenig"
+      max_label: "Helt enig"
+    da:
+      title: "Hvor inkluderet føler du dig på arbejdet?"
+      options: [Jeg kan være mig selv på arbejdet, Der bliver lyttet til mine idéer, Vi behandler hinanden med respekt]
+      min_label: "Helt uenig"
+      max_label: "Helt enig"
+    fi:
+      title: "Kuinka osalliseksi tunnet itsesi työssä?"
+      options: [Voin olla töissä oma itseni, Ideoitani kuunnellaan, Kohtelemme toisiamme kunnioittavasti]
+      min_label: "Täysin eri mieltä"
+      max_label: "Täysin samaa mieltä"
+
+  - id: hr-growth
+    slide: {type: multiple_choice, multi_select: true, max_choices: 2}
+    en:
+      title: "How would you most like to develop over the next year?"
+      options: [A course or certification, More responsibility, A new area of work, Mentoring, Learning from colleagues, Conferences and networks]
+    sv:
+      title: "Hur vill du helst utvecklas under det kommande året?"
+      options: [En kurs eller certifiering, Mer ansvar, Ett nytt arbetsområde, Mentorskap, Lära av kollegor, Konferenser och nätverk]
+    nb:
+      title: "Hvordan vil du helst utvikle deg det neste året?"
+      options: [Et kurs eller en sertifisering, Mer ansvar, Et nytt arbeidsområde, Mentorordning, Lære av kolleger, Konferanser og nettverk]
+    da:
+      title: "Hvordan vil du helst udvikle dig i det kommende år?"
+      options: [Et kursus eller en certificering, Mere ansvar, Et nyt arbejdsområde, Mentorordning, At lære af kolleger, Konferencer og netværk]
+    fi:
+      title: "Miten haluaisit mieluiten kehittyä seuraavan vuoden aikana?"
+      options: [Kurssi tai sertifikaatti, Enemmän vastuuta, Uusi työtehtäväalue, Mentorointi, Oppiminen kollegoilta, Konferenssit ja verkostot]
+
+  - id: hr-remote-days
+    slide: {type: number, min_value: 0, max_value: 5, step: 1}
+    en:
+      title: "How many days a week would you like to work remotely?"
+      unit: "days"
+    sv:
+      title: "Hur många dagar i veckan skulle du vilja arbeta på distans?"
+      unit: "dagar"
+    nb:
+      title: "Hvor mange dager i uka vil du helst jobbe hjemmefra?"
+      unit: "dager"
+    da:
+      title: "Hvor mange dage om ugen vil du helst arbejde hjemmefra?"
+      unit: "dage"
+    fi:
+      title: "Montako päivää viikossa haluaisit tehdä etätöitä?"
+      unit: "päivää"
+
+  - id: hr-feedback-frequency
+    slide: {type: multiple_choice}
+    en:
+      title: "How often would you like feedback on your work?"
+      options: [Every week, Every month, Every quarter, Once or twice a year]
+    sv:
+      title: "Hur ofta vill du få återkoppling på ditt arbete?"
+      options: [Varje vecka, Varje månad, Varje kvartal, En eller två gånger om året]
+    nb:
+      title: "Hvor ofte vil du ha tilbakemelding på arbeidet ditt?"
+      options: [Hver uke, Hver måned, Hvert kvartal, En eller to ganger i året]
+    da:
+      title: "Hvor tit vil du gerne have feedback på dit arbejde?"
+      options: [Hver uge, Hver måned, Hvert kvartal, En eller to gange om året]
+    fi:
+      title: "Kuinka usein haluaisit palautetta työstäsi?"
+      options: [Viikoittain, Kuukausittain, Neljännesvuosittain, Kerran tai kahdesti vuodessa]
+
+  - id: hr-focus-time
+    slide: {type: slider, min_value: 0, max_value: 8, step: 0.5}
+    en:
+      title: "On a normal day, how many hours of undisturbed focus time do you get?"
+      unit: "h"
+    sv:
+      title: "Hur många timmar ostörd fokustid får du en vanlig dag?"
+      unit: "h"
+    nb:
+      title: "Hvor mange timer uforstyrret fokustid får du på en vanlig dag?"
+      unit: "t"
+    da:
+      title: "Hvor mange timers uforstyrret fokustid får du på en almindelig dag?"
+      unit: "t"
+    fi:
+      title: "Montako tuntia keskeytyksetöntä keskittymisaikaa saat tavallisena päivänä?"
+      unit: "h"
+
+  - id: hr-what-matters
+    slide: {type: best_worst}
+    en:
+      title: "What matters most, and least, to you in a job?"
+      options: [Salary, Meaningful work, Flexible hours, Nice colleagues, Learning new things, Job security, A good manager]
+    sv:
+      title: "Vad är viktigast och minst viktigt för dig i ett jobb?"
+      options: [Lön, Meningsfullt arbete, Flexibla arbetstider, Trevliga kollegor, Att lära sig nytt, Trygg anställning, En bra chef]
+    nb:
+      title: "Hva er viktigst og minst viktig for deg i en jobb?"
+      options: [Lønn, Meningsfylt arbeid, Fleksibel arbeidstid, Hyggelige kolleger, Å lære noe nytt, Trygg jobb, En god leder]
+    da:
+      title: "Hvad betyder mest og mindst for dig i et job?"
+      options: [Løn, Meningsfuldt arbejde, Fleksible arbejdstider, Søde kolleger, At lære nyt, Jobsikkerhed, En god leder]
+    fi:
+      title: "Mikä on sinulle työssä tärkeintä ja mikä vähiten tärkeää?"
+      options: [Palkka, Merkityksellinen työ, Joustavat työajat, Mukavat kollegat, Uuden oppiminen, Työsuhteen pysyvyys, Hyvä esihenkilö]
+
+  - id: hr-recovery
+    slide: {type: yes_no, dont_know: true}
+    en:
+      title: "Do you usually feel rested when you start a new working week?"
+    sv:
+      title: "Brukar du känna dig utvilad när en ny arbetsvecka börjar?"
+    nb:
+      title: "Føler du deg vanligvis uthvilt når en ny arbeidsuke begynner?"
+    da:
+      title: "Føler du dig som regel udhvilet, når en ny arbejdsuge begynder?"
+    fi:
+      title: "Tunnetko itsesi yleensä levänneeksi, kun uusi työviikko alkaa?"
+
+  - id: hr-appreciation
+    slide: {type: open_text, max_entries: 2}
+    en:
+      title: "How do you like to be shown appreciation at work?"
+    sv:
+      title: "Hur vill du helst bli uppskattad på jobbet?"
+    nb:
+      title: "Hvordan liker du å bli vist verdsettelse på jobben?"
+    da:
+      title: "Hvordan kan du bedst lide at blive vist anerkendelse på arbejdet?"
+    fi:
+      title: "Miten haluaisit, että sinua arvostetaan työssä?"
+
+  - id: hr-benefits
+    slide: {type: points, budget: 100}
+    en:
+      title: "Spread 100 points over the benefits you value most"
+      options: [Exercise allowance, Extra days off, Training budget, Flexible hours, Better equipment for working from home]
+    sv:
+      title: "Fördela 100 poäng på de förmåner du värdesätter mest"
+      options: [Friskvårdsbidrag, Extra lediga dagar, Utbildningsbudget, Flexibla arbetstider, Bättre utrustning för hemarbete]
+    nb:
+      title: "Fordel 100 poeng på godene du setter mest pris på"
+      options: [Treningstilskudd, Ekstra fridager, Kursbudsjett, Fleksibel arbeidstid, Bedre utstyr til hjemmekontoret]
+    da:
+      title: "Fordel 100 point på de goder, du sætter mest pris på"
+      options: [Motionstilskud, Ekstra fridage, Uddannelsesbudget, Fleksible arbejdstider, Bedre udstyr til hjemmearbejde]
+    fi:
+      title: "Jaa 100 pistettä niille eduille, joita arvostat eniten"
+      options: [Liikuntaetu, Ylimääräiset vapaapäivät, Koulutusbudjetti, Joustavat työajat, Paremmat välineet etätyöhön]
+
+  - id: hr-workload-trend
+    slide: {type: multiple_choice}
+    en:
+      title: "Compared with three months ago, my workload is …"
+      options: [Much lighter, A little lighter, About the same, A little heavier, Much heavier]
+    sv:
+      title: "Jämfört med för tre månader sedan är min arbetsbelastning …"
+      options: [Mycket lägre, Något lägre, Ungefär densamma, Något högre, Mycket högre]
+    nb:
+      title: "Sammenlignet med for tre måneder siden er arbeidsmengden min …"
+      options: [Mye mindre, Litt mindre, Omtrent den samme, Litt større, Mye større]
+    da:
+      title: "Sammenlignet med for tre måneder siden er min arbejdsmængde …"
+      options: [Meget mindre, Lidt mindre, Nogenlunde den samme, Lidt større, Meget større]
+    fi:
+      title: "Kolmen kuukauden takaiseen verrattuna työkuormani on …"
+      options: [Paljon kevyempi, Hieman kevyempi, Suunnilleen sama, Hieman raskaampi, Paljon raskaampi]

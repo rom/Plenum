@@ -1,0 +1,169 @@
+# Workshops: ideas, priorities and energy during a working session.
+category: workshops
+topic: {en: Workshops and brainstorming, sv: Workshoppar och idéarbete, nb: Workshoper og idémyldring, da: Workshops og idéudvikling, fi: Työpajat ja ideointi}
+tags: [workshop]
+questions:
+  - id: ws-expectations
+    slide: {type: word_cloud, max_entries: 3}
+    en:
+      title: "What do you hope to take home from this workshop?"
+    sv:
+      title: "Vad hoppas du få med dig från den här workshoppen?"
+    nb:
+      title: "Hva håper du å ta med deg fra denne workshopen?"
+    da:
+      title: "Hvad håber du at få med hjem fra denne workshop?"
+    fi:
+      title: "Mitä toivot saavasi mukaasi tästä työpajasta?"
+
+  - id: ws-ideas
+    slide: {type: open_text, max_entries: 5}
+    en:
+      title: "Brainstorm: share as many ideas as you can, no idea is too wild"
+    sv:
+      title: "Brainstorm: dela så många idéer du kan, ingen idé är för galen"
+    nb:
+      title: "Idémyldring: del så mange ideer du kan, ingen idé er for sprø"
+    da:
+      title: "Brainstorm: del så mange idéer, du kan, ingen idé er for skør"
+    fi:
+      title: "Aivoriihi: kerro niin monta ideaa kuin keksit, mikään idea ei ole liian villi"
+
+  - id: ws-how-might-we
+    slide: {type: fill_blanks}
+    en:
+      title: "Phrase the challenge as a question"
+      cloze: "How might we ___ so that ___?"
+    sv:
+      title: "Formulera utmaningen som en fråga"
+      cloze: "Hur kan vi ___ så att ___?"
+    nb:
+      title: "Formuler utfordringen som et spørsmål"
+      cloze: "Hvordan kan vi ___ slik at ___?"
+    da:
+      title: "Formulér udfordringen som et spørgsmål"
+      cloze: "Hvordan kan vi ___, så ___?"
+    fi:
+      title: "Muotoile haaste kysymykseksi"
+      cloze: "Miten voisimme ___, jotta ___?"
+
+  - id: ws-dot-vote
+    slide: {type: points, budget: 5}
+    en:
+      title: "Dot voting: place your five dots on the ideas you like best"
+      options: [Idea 1, Idea 2, Idea 3, Idea 4, Idea 5]
+    sv:
+      title: "Prickröstning: sätt dina fem prickar på de idéer du gillar mest"
+      options: [Idé 1, Idé 2, Idé 3, Idé 4, Idé 5]
+    nb:
+      title: "Prikkstemming: sett de fem prikkene dine på ideene du liker best"
+      options: [Idé 1, Idé 2, Idé 3, Idé 4, Idé 5]
+    da:
+      title: "Prikafstemning: sæt dine fem prikker på de idéer, du bedst kan lide"
+      options: [Idé 1, Idé 2, Idé 3, Idé 4, Idé 5]
+    fi:
+      title: "Pisteäänestys: sijoita viisi pistettäsi parhaina pitämillesi ideoille"
+      options: [Idea 1, Idea 2, Idea 3, Idea 4, Idea 5]
+
+  - id: ws-stakeholders
+    slide: {type: matrix, preset: interest_influence}
+    en:
+      title: "Map the stakeholders by interest and influence"
+      options: [Customers, Management, The project team, Suppliers, Other departments]
+    sv:
+      title: "Placera intressenterna efter intresse och inflytande"
+      options: [Kunder, Ledningen, Projektgruppen, Leverantörer, Andra avdelningar]
+    nb:
+      title: "Plasser interessentene etter interesse og innflytelse"
+      options: [Kunder, Ledelsen, Prosjektgruppen, Leverandører, Andre avdelinger]
+    da:
+      title: "Placér interessenterne efter interesse og indflydelse"
+      options: [Kunder, Ledelsen, Projektgruppen, Leverandører, Andre afdelinger]
+    fi:
+      title: "Sijoita sidosryhmät kiinnostuksen ja vaikutusvallan mukaan"
+      options: [Asiakkaat, Johto, Projektiryhmä, Toimittajat, Muut osastot]
+
+  - id: ws-energy
+    slide: {type: slider, min_value: 1, max_value: 10, step: 1}
+    en:
+      title: "Energy check: how much energy do you have left for the next session?"
+      min_label: "Running on empty"
+      max_label: "Full of energy"
+    sv:
+      title: "Energikoll: hur mycket energi har du kvar till nästa pass?"
+      min_label: "Helt slut"
+      max_label: "Full av energi"
+    nb:
+      title: "Energisjekk: Hvor mye energi har du igjen til neste økt?"
+      min_label: "Helt tom"
+      max_label: "Full av energi"
+    da:
+      title: "Energitjek: Hvor meget energi har du tilbage til næste session?"
+      min_label: "Helt flad"
+      max_label: "Fuld af energi"
+    fi:
+      title: "Energiatsekkaus: paljonko energiaa sinulla on jäljellä seuraavaan osioon?"
+      min_label: "Aivan tyhjä"
+      max_label: "Täynnä energiaa"
+
+  - id: ws-break-now
+    slide: {type: multiple_choice}
+    en:
+      title: "Shall we take a break now?"
+      options: ["Yes, right away", In ten minutes, "No, let's keep going"]
+    sv:
+      title: "Ska vi ta en paus nu?"
+      options: ["Ja, direkt", Om tio minuter, "Nej, vi kör vidare"]
+    nb:
+      title: "Skal vi ta en pause nå?"
+      options: ["Ja, med en gang", Om ti minutter, "Nei, vi kjører på"]
+    da:
+      title: "Skal vi holde pause nu?"
+      options: ["Ja, med det samme", Om ti minutter, "Nej, vi fortsætter"]
+    fi:
+      title: "Pidetäänkö tauko nyt?"
+      options: ["Kyllä, heti", Kymmenen minuutin päästä, "Ei, jatketaan vielä"]
+
+  - id: ws-assumptions
+    slide: {type: quadrant_notes, preset: start_stop}
+    en:
+      title: "What should our team start, stop and continue doing after this workshop?"
+    sv:
+      title: "Vad ska teamet börja med, sluta med och fortsätta med efter den här workshoppen?"
+    nb:
+      title: "Hva bør teamet begynne med, slutte med og fortsette med etter denne workshopen?"
+    da:
+      title: "Hvad skal teamet begynde på, stoppe med og fortsætte med efter denne workshop?"
+    fi:
+      title: "Mitä tiimin pitäisi aloittaa, lopettaa ja jatkaa tämän työpajan jälkeen?"
+
+  - id: ws-confidence-impact
+    slide: {type: matrix, preset: confidence_impact}
+    en:
+      title: "How sure are we about each idea, and how much would it matter?"
+      options: [Idea 1, Idea 2, Idea 3, Idea 4]
+    sv:
+      title: "Hur säkra är vi på varje idé, och hur stor skillnad skulle den göra?"
+      options: [Idé 1, Idé 2, Idé 3, Idé 4]
+    nb:
+      title: "Hvor sikre er vi på hver idé, og hvor mye ville den bety?"
+      options: [Idé 1, Idé 2, Idé 3, Idé 4]
+    da:
+      title: "Hvor sikre er vi på hver idé, og hvor stor betydning ville den have?"
+      options: [Idé 1, Idé 2, Idé 3, Idé 4]
+    fi:
+      title: "Kuinka varmoja olemme kustakin ideasta, ja kuinka paljon sillä olisi merkitystä?"
+      options: [Idea 1, Idea 2, Idea 3, Idea 4]
+
+  - id: ws-owner
+    slide: {type: open_text, max_entries: 2}
+    en:
+      title: "Which action will you take on, and by when?"
+    sv:
+      title: "Vilken åtgärd tar du på dig, och till när?"
+    nb:
+      title: "Hvilket tiltak tar du ansvar for, og innen når?"
+    da:
+      title: "Hvilken opgave tager du på dig, og hvornår er den klar?"
+    fi:
+      title: "Minkä toimenpiteen otat vastuullesi, ja mihin mennessä?"

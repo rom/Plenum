@@ -1,0 +1,296 @@
+# Quiz: the Nordic countries, their culture, food and history.
+category: quiz-nordic
+topic: {en: The Nordic countries, sv: Norden, nb: Norden, da: Norden, fi: Pohjoismaat}
+set: {en: Quiz about the Nordic countries, sv: Quiz om Norden, nb: Quiz om Norden, da: Quiz om Norden, fi: Pohjoismaavisa}
+tags: [quiz, nordic]
+questions:
+  - id: nord-flag-norway
+    difficulty: 2
+    slide: {type: quiz, correct: [a], shuffle: true}
+    en:
+      title: "Which Nordic flag has a blue cross with a white border on a red background?"
+      options: [Norway, Iceland, Denmark, Finland]
+      explanation: "Norway. Iceland's flag has the colours the other way round: a red cross with a white border on blue."
+    sv:
+      title: "Vilken nordisk flagga har ett blått kors med vit kant på röd botten?"
+      options: [Norges, Islands, Danmarks, Finlands]
+      explanation: "Norges. Islands flagga har färgerna tvärtom: ett rött kors med vit kant på blå botten."
+    nb:
+      title: "Hvilket nordisk flagg har et blått kors med hvit kant på rød bunn?"
+      options: [Norges, Islands, Danmarks, Finlands]
+      explanation: "Norges. Islands flagg har fargene omvendt: et rødt kors med hvit kant på blå bunn."
+    da:
+      title: "Hvilket nordisk flag har et blåt kors med hvid kant på rød bund?"
+      options: [Norges, Islands, Danmarks, Finlands]
+      explanation: "Norges. Islands flag har farverne omvendt: et rødt kors med hvid kant på blå bund."
+    fi:
+      title: "Missä pohjoismaisessa lipussa on valkoreunainen sininen risti punaisella pohjalla?"
+      options: [Norjan, Islannin, Tanskan, Suomen]
+      explanation: "Norjan. Islannin lipussa värit ovat toisin päin: valkoreunainen punainen risti sinisellä pohjalla."
+
+  - id: nord-currencies
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: match, partial_credit: true}
+    en:
+      title: "Match each Nordic country with its currency"
+      options: [Finland, Sweden, Norway, Denmark, Iceland]
+      matches: [The euro, The Swedish krona, The Norwegian krone, The Danish krone, The Icelandic króna]
+    sv:
+      title: "Para ihop varje nordiskt land med dess valuta"
+      options: [Finland, Sverige, Norge, Danmark, Island]
+      matches: [Euro, Svensk krona, Norsk krona, Dansk krona, Isländsk krona]
+    nb:
+      title: "Koble hvert nordiske land med valutaen"
+      options: [Finland, Sverige, Norge, Danmark, Island]
+      matches: [Euro, Svensk krone, Norsk krone, Dansk krone, Islandsk krone]
+    da:
+      title: "Forbind hvert nordisk land med dets valuta"
+      options: [Finland, Sverige, Norge, Danmark, Island]
+      matches: [Euro, Svensk krone, Norsk krone, Dansk krone, Islandsk krone]
+    fi:
+      title: "Yhdistä kukin Pohjoismaa ja sen valuutta"
+      options: [Suomi, Ruotsi, Norja, Tanska, Islanti]
+      matches: [Euro, Ruotsin kruunu, Norjan kruunu, Tanskan kruunu, Islannin kruunu]
+
+  - id: nord-states
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: number, min_value: 1, max_value: 10, step: 1, correct_value: 5, tolerance: 0}
+    en:
+      title: "How many independent states are there in the Nordic countries?"
+      explanation: "Five: Denmark, Finland, Iceland, Norway and Sweden. The Faroe Islands, Greenland and Åland are self-governing regions."
+    sv:
+      title: "Hur många självständiga stater finns det i Norden?"
+      explanation: "Fem: Danmark, Finland, Island, Norge och Sverige. Färöarna, Grönland och Åland är självstyrande områden."
+    nb:
+      title: "Hvor mange selvstendige stater er det i Norden?"
+      explanation: "Fem: Danmark, Finland, Island, Norge og Sverige. Færøyene, Grønland og Åland er selvstyrte områder."
+    da:
+      title: "Hvor mange selvstændige stater er der i Norden?"
+      explanation: "Fem: Danmark, Finland, Island, Norge og Sverige. Færøerne, Grønland og Åland er selvstyrende områder."
+    fi:
+      title: "Kuinka monta itsenäistä valtiota Pohjoismaissa on?"
+      explanation: "Viisi: Tanska, Suomi, Islanti, Norja ja Ruotsi. Färsaaret, Grönlanti ja Ahvenanmaa ovat itsehallintoalueita."
+
+  - id: nord-lego
+    difficulty: 1
+    slide: {type: quiz, correct: [c], shuffle: true}
+    en:
+      title: "In which country was LEGO founded?"
+      options: [Sweden, Norway, Denmark, Finland]
+      explanation: "In Billund, Denmark. The name comes from the Danish \"leg godt\", play well."
+    sv:
+      title: "I vilket land grundades LEGO?"
+      options: [Sverige, Norge, Danmark, Finland]
+      explanation: "I Billund i Danmark. Namnet kommer från danskans \"leg godt\", lek bra."
+    nb:
+      title: "I hvilket land ble LEGO grunnlagt?"
+      options: [Sverige, Norge, Danmark, Finland]
+      explanation: "I Billund i Danmark. Navnet kommer fra det danske \"leg godt\", lek godt."
+    da:
+      title: "I hvilket land blev LEGO grundlagt?"
+      options: [Sverige, Norge, Danmark, Finland]
+      explanation: "I Billund i Danmark. Navnet kommer af \"leg godt\"."
+    fi:
+      title: "Missä maassa LEGO perustettiin?"
+      options: [Ruotsissa, Norjassa, Tanskassa, Suomessa]
+      explanation: "Billundissa Tanskassa. Nimi tulee tanskan sanoista \"leg godt\", leiki hyvin."
+
+  - id: nord-nokia
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: true_false, correct: ["true"]}
+    en:
+      title: "Nokia started out in 1865 as a mill making wood pulp for paper."
+      explanation: "True. Fredrik Idestam founded the mill by the Nokianvirta river in Finland. Mobile phones came more than a hundred years later."
+    sv:
+      title: "Nokia började 1865 som en fabrik som tillverkade trämassa till papper."
+      explanation: "Sant. Fredrik Idestam grundade fabriken vid forsen Nokianvirta i Finland. Mobiltelefonerna kom mer än hundra år senare."
+    nb:
+      title: "Nokia begynte i 1865 som en fabrikk som lagde tremasse til papir."
+      explanation: "Sant. Fredrik Idestam grunnla fabrikken ved elva Nokianvirta i Finland. Mobiltelefonene kom mer enn hundre år senere."
+    da:
+      title: "Nokia begyndte i 1865 som en fabrik, der lavede træmasse til papir."
+      explanation: "Sandt. Fredrik Idestam grundlagde fabrikken ved floden Nokianvirta i Finland. Mobiltelefonerne kom mere end hundrede år senere."
+    fi:
+      title: "Nokia aloitti vuonna 1865 puuhiomona, joka valmisti puumassaa paperia varten."
+      explanation: "Tosi. Fredrik Idestam perusti hiomon Nokianvirran rannalle. Matkapuhelimet tulivat yli sata vuotta myöhemmin."
+
+  - id: nord-moomins
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: type_answer, accepted: [Tove Jansson, Jansson], fuzzy: true}
+    en:
+      title: "Who created the Moomins?"
+      explanation: "Tove Jansson, a Finnish artist and writer who wrote in Swedish. The first Moomin book came out in 1945."
+    sv:
+      title: "Vem skapade mumintrollen?"
+      explanation: "Tove Jansson, finländsk konstnär och författare som skrev på svenska. Den första muminboken kom ut 1945."
+    nb:
+      title: "Hvem skapte mummitrollene?"
+      explanation: "Tove Jansson, en finsk kunstner og forfatter som skrev på svensk. Den første mummiboka kom ut i 1945."
+    da:
+      title: "Hvem skabte mumitroldene?"
+      explanation: "Tove Jansson, en finsk kunstner og forfatter, der skrev på svensk. Den første mumibog udkom i 1945."
+    fi:
+      title: "Kuka loi muumit?"
+      explanation: "Tove Jansson, suomalainen taiteilija ja kirjailija, joka kirjoitti ruotsiksi. Ensimmäinen muumikirja ilmestyi vuonna 1945."
+
+  - id: nord-sauna-word
+    difficulty: 1
+    slide: {type: quiz, correct: [d], shuffle: true}
+    en:
+      title: "From which language does the word \"sauna\" come?"
+      options: [Swedish, Icelandic, Russian, Finnish]
+      explanation: "Finnish. It is one of the best-known Finnish words in other languages."
+    sv:
+      title: "Från vilket språk kommer ordet \"sauna\"?"
+      options: [Svenska, Isländska, Ryska, Finska]
+      explanation: "Finska. Sauna är ett av de mest kända finska orden i andra språk."
+    nb:
+      title: "Fra hvilket språk kommer ordet \"sauna\"?"
+      options: [Svensk, Islandsk, Russisk, Finsk]
+      explanation: "Finsk. Det er et av de mest kjente finske ordene i andre språk."
+    da:
+      title: "Fra hvilket sprog kommer ordet \"sauna\"?"
+      options: [Svensk, Islandsk, Russisk, Finsk]
+      explanation: "Finsk. Det er et af de mest kendte finske ord på andre sprog."
+    fi:
+      title: "Mistä kielestä sana \"sauna\" on peräisin?"
+      options: [Ruotsista, Islannista, Venäjästä, Suomesta]
+      explanation: "Suomesta. Se on yksi tunnetuimmista suomen kielen sanoista muissa kielissä."
+
+  - id: nord-chronology
+    difficulty: 3
+    slide: {type: quiz, quiz_kind: order, partial_credit: true}
+    en:
+      title: "Put these events in Nordic history in order, earliest first"
+      options: [The Kalmar Union is formed, Norway adopts its constitution, Finland becomes independent, Iceland becomes a republic, Denmark joins the European Community]
+      explanation: "1397, 1814, 1917, 1944 and 1973."
+    sv:
+      title: "Ordna händelserna i nordisk historia, den tidigaste först"
+      options: [Kalmarunionen bildas, Norge antar sin grundlag, Finland blir självständigt, Island blir republik, Danmark går med i EG]
+      explanation: "1397, 1814, 1917, 1944 och 1973."
+    nb:
+      title: "Sett hendelsene i nordisk historie i rekkefølge, den tidligste først"
+      options: [Kalmarunionen blir dannet, Norge vedtar grunnloven, Finland blir selvstendig, Island blir republikk, Danmark blir medlem av EF]
+      explanation: "1397, 1814, 1917, 1944 og 1973."
+    da:
+      title: "Sæt begivenhederne i nordisk historie i rækkefølge, den tidligste først"
+      options: [Kalmarunionen bliver dannet, Norge vedtager sin grundlov, Finland bliver selvstændigt, Island bliver republik, Danmark træder ind i EF]
+      explanation: "1397, 1814, 1917, 1944 og 1973."
+    fi:
+      title: "Järjestä Pohjolan historian tapahtumat aikajärjestykseen, varhaisin ensin"
+      options: [Kalmarin unioni muodostetaan, Norja hyväksyy perustuslakinsa, Suomi itsenäistyy, Islannista tulee tasavalta, Tanska liittyy Euroopan yhteisöön]
+      explanation: "1397, 1814, 1917, 1944 ja 1973."
+
+  - id: nord-aurora
+    difficulty: 2
+    slide: {type: quiz, correct: [b], shuffle: true}
+    en:
+      title: "What causes the northern lights?"
+      options: [Sunlight reflected by sea ice, Charged particles from the Sun hitting the upper atmosphere, Lightning high above the clouds, Moonlight scattered by ice crystals]
+      explanation: "Particles from the solar wind are guided by Earth's magnetic field and make the gases of the upper atmosphere glow."
+    sv:
+      title: "Vad orsakar norrsken?"
+      options: [Solljus som reflekteras av havsis, Laddade partiklar från solen som träffar den övre atmosfären, Blixtar högt ovanför molnen, Månljus som sprids av iskristaller]
+      explanation: "Partiklar från solvinden leds av jordens magnetfält och får gaserna i den övre atmosfären att lysa."
+    nb:
+      title: "Hva er årsaken til nordlyset?"
+      options: [Sollys som reflekteres av havis, Ladde partikler fra sola som treffer den øvre atmosfæren, Lyn høyt over skyene, Månelys som spres av iskrystaller]
+      explanation: "Partikler fra solvinden ledes av jordas magnetfelt og får gassene i den øvre atmosfæren til å lyse."
+    da:
+      title: "Hvad skyldes nordlys?"
+      options: [Sollys der reflekteres af havis, Ladede partikler fra Solen der rammer den øvre atmosfære, Lyn højt over skyerne, Måneskin der spredes af iskrystaller]
+      explanation: "Partikler fra solvinden ledes af Jordens magnetfelt og får gasserne i den øvre atmosfære til at lyse."
+    fi:
+      title: "Mikä saa aikaan revontulet?"
+      options: [Merijäästä heijastuva auringonvalo, "Auringosta tulevat sähköisesti varatut hiukkaset, jotka osuvat yläilmakehään", Salamat korkealla pilvien yläpuolella, Jääkiteiden sirottama kuunvalo]
+      explanation: "Aurinkotuulen hiukkaset ohjautuvat Maan magneettikentän mukana ja saavat yläilmakehän kaasut hehkumaan."
+
+  - id: nord-faroe
+    difficulty: 1
+    slide: {type: quiz, correct: [a], shuffle: true}
+    en:
+      title: "The Faroe Islands are a self-governing part of which kingdom?"
+      options: [Denmark, Norway, Sweden, The United Kingdom]
+      explanation: "The Faroe Islands, like Greenland, belong to the Kingdom of Denmark but govern most of their own affairs."
+    sv:
+      title: "Färöarna är en självstyrande del av vilket kungarike?"
+      options: [Danmark, Norge, Sverige, Storbritannien]
+      explanation: "Färöarna hör liksom Grönland till kungariket Danmark men styr själva över de flesta av sina angelägenheter."
+    nb:
+      title: "Færøyene er en selvstyrt del av hvilket kongerike?"
+      options: [Danmark, Norge, Sverige, Storbritannia]
+      explanation: "Færøyene hører i likhet med Grønland til kongeriket Danmark, men styrer selv de fleste av sine saker."
+    da:
+      title: "Færøerne er en selvstyrende del af hvilket kongerige?"
+      options: [Danmark, Norge, Sverige, Storbritannien]
+      explanation: "Færøerne hører ligesom Grønland til Kongeriget Danmark, men bestemmer selv over de fleste af deres anliggender."
+    fi:
+      title: "Färsaaret ovat minkä kuningaskunnan itsehallinnollinen osa?"
+      options: [Tanskan, Norjan, Ruotsin, Yhdistyneen kuningaskunnan]
+      explanation: "Färsaaret kuuluvat Grönlannin tavoin Tanskan kuningaskuntaan, mutta päättävät itse useimmista asioistaan."
+
+  - id: nord-dishes
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: match, partial_credit: true}
+    en:
+      title: "Match the food with its country"
+      options: [Smørrebrød, Karelian pasties, Surströmming, Brown cheese (brunost), Skyr]
+      matches: [Denmark, Finland, Sweden, Norway, Iceland]
+    sv:
+      title: "Para ihop maträtten med dess land"
+      options: [Smørrebrød, Karelska piroger, Surströmming, Brunost, Skyr]
+      matches: [Danmark, Finland, Sverige, Norge, Island]
+    nb:
+      title: "Koble maten med landet den kommer fra"
+      options: [Smørrebrød, Karelske piroger, Surströmming, Brunost, Skyr]
+      matches: [Danmark, Finland, Sverige, Norge, Island]
+    da:
+      title: "Forbind retten med dens land"
+      options: [Smørrebrød, Karelske piroger, Surströmming, Brunost, Skyr]
+      matches: [Danmark, Finland, Sverige, Norge, Island]
+    fi:
+      title: "Yhdistä ruoka ja sen kotimaa"
+      options: [Smørrebrød, Karjalanpiirakka, Hapansilakka (surströmming), Ruskea juusto (brunost), Skyr]
+      matches: [Tanska, Suomi, Ruotsi, Norja, Islanti]
+
+  - id: nord-nobel-peace
+    difficulty: 2
+    slide: {type: quiz, correct: [b], shuffle: true}
+    en:
+      title: "In which city is the Nobel Peace Prize awarded?"
+      options: [Stockholm, Oslo, Copenhagen, Helsinki]
+      explanation: "In Oslo, as Alfred Nobel wished. The other Nobel Prizes are awarded in Stockholm."
+    sv:
+      title: "I vilken stad delas Nobels fredspris ut?"
+      options: [Stockholm, Oslo, Köpenhamn, Helsingfors]
+      explanation: "I Oslo, enligt Alfred Nobels önskan. De andra Nobelprisen delas ut i Stockholm."
+    nb:
+      title: "I hvilken by deles Nobels fredspris ut?"
+      options: [Stockholm, Oslo, København, Helsingfors]
+      explanation: "I Oslo, slik Alfred Nobel ønsket. De andre nobelprisene deles ut i Stockholm."
+    da:
+      title: "I hvilken by uddeles Nobels fredspris?"
+      options: [Stockholm, Oslo, København, Helsinki]
+      explanation: "I Oslo, som Alfred Nobel ønskede. De andre nobelpriser uddeles i Stockholm."
+    fi:
+      title: "Missä kaupungissa Nobelin rauhanpalkinto jaetaan?"
+      options: [Tukholmassa, Oslossa, Kööpenhaminassa, Helsingissä]
+      explanation: "Oslossa, kuten Alfred Nobel toivoi. Muut Nobel-palkinnot jaetaan Tukholmassa."
+
+  - id: nord-berries-search
+    slide: {type: word_search}
+    en:
+      title: "Find the berries of the Nordic forest"
+      options: [Lingonberry, Bilberry, Cloudberry, Raspberry, Strawberry, Crowberry, Cranberry]
+    sv:
+      title: "Hitta bären i den nordiska skogen"
+      options: [Lingon, Blåbär, Hjortron, Hallon, Smultron, Kråkbär, Tranbär]
+    nb:
+      title: "Finn bærene i den nordiske skogen"
+      options: [Tyttebær, Blåbær, Molte, Bringebær, Markjordbær, Krekling, Tranebær]
+    da:
+      title: "Find bærrene i den nordiske skov"
+      options: [Tyttebær, Blåbær, Multebær, Hindbær, Skovjordbær, Revling, Tranebær]
+    fi:
+      title: "Etsi Pohjolan metsän marjat"
+      options: [Puolukka, Mustikka, Lakka, Vadelma, Metsämansikka, Variksenmarja, Karpalo]
