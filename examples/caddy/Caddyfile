@@ -8,7 +8,8 @@ plenum.example.org {
 		}
 	}
 	request_body {
-		max_size 8MB
+		# Plenum limits each upload itself (video and PowerPoint files up to 50 MiB).
+		max_size 70MB
 	}
 	reverse_proxy 127.0.0.1:8080 {
 		# Flush immediately: required for Server-Sent Events.

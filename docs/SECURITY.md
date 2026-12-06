@@ -3,6 +3,7 @@
 Plenum is built to be self-hosted by schools, public sector bodies and companies that need control over where their data lives. This document describes the security controls. [THREATMODEL.md](THREATMODEL.md) explains which threats they address.
 
 - [Defence in depth overview](#defence-in-depth-overview)
+- [Operator hardening checklist](#operator-hardening-checklist)
 - [In-process sandbox](#in-process-sandbox)
 - [systemd, AppArmor and SELinux](#systemd-apparmor-and-selinux)
 - [Operator authentication](#operator-authentication)
@@ -34,6 +35,50 @@ Plenum is built to be self-hosted by schools, public sector bodies and companies
 | Service | systemd sandboxing (`ProtectSystem=strict`, `PrivateTmp`, `NoNewPrivileges`, `SystemCallFilter`, …) |
 | MAC | AppArmor profile, SELinux policy module |
 | Data | Hashed session tokens, Argon2id passwords, pseudonymous exports, retention purge, no participant IP addresses stored |
+
+## Operator hardening checklist
+
+What to do, as the person running a Plenum server, before people start using it and afterwards. [INSTALLATION.md](INSTALLATION.md) walks through the installation itself; each item links to the details.
+
+**Network and TLS**
+
+* [ ] Serve Plenum over HTTPS only, from a reverse proxy or with built-in TLS ([INSTALLATION.md](INSTALLATION.md#7-tls-built-in-or-a-reverse-proxy)). Use a certificate the participants' phones trust: Let's Encrypt (`scripts/tls-letsencrypt.sh`, or Caddy), or your organisation's CA. Self-signed certificates are for tests.
+* [ ] Set `server.public_url` to the `https://` address, `auth.cookie_secure: true` and `server.hsts: true`.
+* [ ] Behind a proxy, keep `server.listen` on `127.0.0.1` and list the proxy in `server.trusted_proxies`, and nothing broader: an address listed there can claim to be any client.
+* [ ] Let the firewall pass only 80 and 443 (or the built-in TLS port). The database, Redis or NATS and `/metrics` should not be reachable from the internet; set `metrics.token` (or `metrics.enabled: false`) when the port is reachable by anything but your monitoring.
+
+**Accounts and sign-in**
+
+* [ ] Require MFA for administrators at least: `auth.require_mfa_roles: [admin]`, or `[admin, presenter, analyst]` for everyone who signs in ([MFA](#mfa-totp)). With single sign-on, enforce MFA at the identity provider and set `trust_mfa_claim` only if it sends an `amr` claim.
+* [ ] Prefer single sign-on (OIDC or SAML) with SCIM or group mapping, so leavers lose access when their directory account is disabled ([OIDC](#oidc), [SAML 2.0](#saml-20), [SCIM](#scim-provisioning)). Then consider `auth.local_enabled: false`, keeping one local break-glass administrator only if you need it.
+* [ ] Keep at least two administrators, so one can reset the other's MFA, and give everyone else the smallest role that works (`presenter`, `analyst`; [RBAC](#rbac)). Review **Admin → Users** regularly.
+* [ ] Create the first administrator with `plenum user add -password` (or a `bootstrap_admin.password_file` you delete afterwards), never a password in the configuration file or on the command line.
+
+**Secrets and files**
+
+* [ ] Keep `/etc/plenum` `root:plenum` with mode 0750 and the configuration and every `*_file` secret `root:plenum` 0640; keep `/var/lib/plenum` (database, `secret.key`) owned by `plenum` with mode 0700. Put the database DSN, SMTP, OIDC and bus passwords in `*_file` secrets or systemd credentials, not in the YAML ([Secrets](#secrets)).
+* [ ] Back up `secret.key` (or set `auth.secret_key_file`) together with the configuration, but apart from the database backups; in a cluster every node needs the same key.
+* [ ] For signed audit exports, create a signing key (`plenum audit keygen`), keep it apart from database backups, and forward the JSON logs to a SIEM so that a rewritten database is detectable ([Audit integrity](#audit-integrity)).
+
+**Sandboxing**
+
+* [ ] Use the shipped systemd unit unchanged, or the Helm chart or Compose files, which apply the same restrictions. Check with `systemd-analyze security plenum` (about 1–2, "OK").
+* [ ] Set `hardening.landlock: required` and `hardening.seccomp: required` on kernels that support them, so Plenum refuses to start rather than run unsandboxed, and check that the startup `sandbox` log line shows `true` for every layer and `"warnings":null`.
+* [ ] Bind port 443 directly only with the unit's `CAP_NET_BIND_SERVICE` lines and `SystemCallFilter=capset` together, so the capability is dropped after binding ([Capabilities](#capabilities)); otherwise use a reverse proxy.
+* [ ] Add the AppArmor profile or the SELinux module where the distribution uses one ([systemd, AppArmor and SELinux](#systemd-apparmor-and-selinux)). In Kubernetes, install the `Localhost` seccomp and AppArmor profiles on the nodes ([KUBERNETES.md](KUBERNETES.md#security-settings)).
+* [ ] After changing the unit, the profiles or Plenum's version, run `make seccomp-verify` if you maintain your own filters ([Verifying the syscall filters](#verifying-the-syscall-filters)).
+
+**Data protection**
+
+* [ ] Set retention (`privacy.*`, `compliance.retention.*`) to what your organisation has decided, and review the AI settings before you turn any on ([Privacy and GDPR](#privacy-and-gdpr), [AI features and DPIA notes](#ai-features-and-dpia-notes)).
+* [ ] Back up the database daily and test a restore ([UPGRADING.md](UPGRADING.md#backups)). Encrypt backups that leave the server.
+
+**Updates and monitoring**
+
+* [ ] Watch the repository's releases and security advisories, read [CHANGELOG.md](CHANGELOG.md), and apply security fixes promptly: they are made on the latest minor release only. Verify every download before installing it ([RELEASES.md](RELEASES.md#verify-a-download)), and follow [UPGRADING.md](UPGRADING.md).
+* [ ] Keep the operating system, the kernel, the database and the reverse proxy updated (for example `unattended-upgrades` or `dnf-automatic`).
+* [ ] Monitor `/readyz`, certificate expiry and the logs; work through the checks in **Admin → Integrations** after every configuration change.
+* [ ] Report vulnerabilities in Plenum privately, as [Reporting vulnerabilities](#reporting-vulnerabilities) describes.
 
 ## In-process sandbox
 
