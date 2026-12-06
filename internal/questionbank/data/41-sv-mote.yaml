@@ -1,0 +1,127 @@
+# Swedish standard questions: meeting evaluation and retrospectives in
+# Swedish working life and associations (föreningar), including the
+# formal roles of a Swedish meeting (ordförande, sekreterare, justerare)
+# and the fika break.
+category: sv-mote
+topic: {en: Meetings the Swedish way, sv: Möten och mötesutvärdering, nb: Møter på svensk vis, da: Møder på svensk, fi: Kokoukset ruotsalaiseen tapaan}
+tags: [svensk-standard, meeting, retro]
+questions:
+  - id: sv-mote-evaluation
+    slide: {type: scale, scale_min: 1, scale_max: 5}
+    en:
+      title: "Meeting evaluation: how did it go?"
+      options: [The meeting started and ended on time, We kept to the agenda, The decisions were clear and minuted, There was a good balance between talking and listening]
+      min_label: "Not true at all"
+      max_label: "Completely true"
+    sv:
+      title: "Mötesutvärdering: hur gick det?"
+      options: [Mötet började och slutade i tid, Vi höll oss till dagordningen, Besluten blev tydliga och protokollförda, Det var en bra balans mellan att prata och att lyssna]
+      min_label: "Stämmer inte alls"
+      max_label: "Stämmer helt"
+    nb:
+      title: "Møteevaluering: Hvordan gikk det?"
+      options: [Møtet begynte og sluttet til avtalt tid, Vi holdt oss til dagsordenen, Vedtakene ble tydelige og protokollført, Det var god balanse mellom å snakke og å lytte]
+      min_label: "Stemmer ikke i det hele tatt"
+      max_label: "Stemmer helt"
+    da:
+      title: "Mødeevaluering: Hvordan gik det?"
+      options: [Mødet begyndte og sluttede til tiden, Vi holdt os til dagsordenen, Beslutningerne blev tydelige og ført til referat, Der var en god balance mellem at tale og at lytte]
+      min_label: "Passer slet ikke"
+      max_label: "Passer helt"
+    fi:
+      title: "Kokouksen arviointi: miten meni?"
+      options: [Kokous alkoi ja päättyi ajallaan, Pysyimme esityslistassa, Päätökset olivat selkeitä ja kirjattiin pöytäkirjaan, Puhumisen ja kuuntelemisen välillä oli hyvä tasapaino]
+      min_label: "Ei pidä lainkaan paikkaansa"
+      max_label: "Pitää täysin paikkansa"
+
+  - id: sv-mote-roles
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: match, partial_credit: true}
+    en:
+      title: "Match the roles and terms of a Swedish formal meeting with what they mean"
+      options: [Ordförande, Sekreterare, Justerare, Bordläggning]
+      matches: [Chairs the meeting, Takes the minutes, Checks and approves the minutes, Postponing an item to a later meeting]
+    sv:
+      title: "Para ihop rollerna och begreppen på ett formellt möte med vad de betyder"
+      options: [Ordförande, Sekreterare, Justerare, Bordläggning]
+      matches: [Leder mötet, För protokollet, Granskar och godkänner protokollet, Att skjuta upp ett ärende till ett senare möte]
+    nb:
+      title: "Koble rollene og begrepene på et formelt svensk møte med hva de betyr"
+      options: [Ordförande, Sekreterare, Justerare, Bordläggning]
+      matches: [Leder møtet (møteleder), Fører protokollen (referent), Kontrollerer og godkjenner protokollen, Å utsette en sak til et senere møte]
+    da:
+      title: "Forbind rollerne og begreberne på et formelt svensk møde med det, de betyder"
+      options: [Ordförande, Sekreterare, Justerare, Bordläggning]
+      matches: [Leder mødet (dirigent), Fører referatet (referent), Gennemgår og godkender referatet, At udsætte et punkt til et senere møde]
+    fi:
+      title: "Yhdistä ruotsalaisen virallisen kokouksen roolit ja käsitteet niiden merkityksiin"
+      options: [Ordförande, Sekreterare, Justerare, Bordläggning]
+      matches: [Johtaa kokousta (puheenjohtaja), Kirjoittaa pöytäkirjan (sihteeri), Tarkastaa ja hyväksyy pöytäkirjan, Asian siirtäminen myöhempään kokoukseen (pöydällepano)]
+
+  - id: sv-mote-minutes-checked
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: true_false, correct: ["true"]}
+    en:
+      title: "Minutes are checked and signed (justeras) to confirm that they match what the meeting decided."
+      explanation: "True. In Swedish associations and boards, one or two people chosen at the meeting check the minutes before they are final."
+    sv:
+      title: "Ett protokoll justeras för att bekräfta att det stämmer med vad mötet beslutade."
+      explanation: "Sant. I föreningar och styrelser granskar en eller två personer som mötet har valt protokollet innan det blir slutgiltigt."
+    nb:
+      title: "En protokoll blir kontrollert og signert (justeras) for å bekrefte at den stemmer med det møtet vedtok."
+      explanation: "Sant. I svenske foreninger og styrer kontrollerer en eller to personer som møtet har valgt, protokollen før den blir endelig."
+    da:
+      title: "Et referat bliver gennemgået og underskrevet (justeras) for at bekræfte, at det stemmer med det, mødet besluttede."
+      explanation: "Sandt. I svenske foreninger og bestyrelser gennemgår en eller to personer, som mødet har valgt, referatet, før det bliver endeligt."
+    fi:
+      title: "Pöytäkirja tarkastetaan ja allekirjoitetaan (justeras), jotta varmistetaan, että se vastaa kokouksen päätöksiä."
+      explanation: "Tosi. Ruotsalaisissa yhdistyksissä ja hallituksissa yksi tai kaksi kokouksen valitsemaa henkilöä tarkastaa pöytäkirjan ennen kuin se on lopullinen."
+
+  - id: sv-mote-fist-to-five
+    slide: {type: multiple_choice}
+    en:
+      title: "Five fingers: how much do you support the proposal?"
+      options: ["1 – I cannot support it", "2 – I have strong objections", "3 – I can live with it", "4 – It is a good proposal", "5 – I fully support it"]
+    sv:
+      title: "Fem fingrar: hur mycket stöder du förslaget?"
+      options: ["1 – Jag kan inte ställa mig bakom det", "2 – Jag har starka invändningar", "3 – Jag kan leva med det", "4 – Det är ett bra förslag", "5 – Jag stöder det helt"]
+    nb:
+      title: "Fem fingre: Hvor mye støtter du forslaget?"
+      options: ["1 – Jeg kan ikke stille meg bak det", "2 – Jeg har sterke innvendinger", "3 – Jeg kan leve med det", "4 – Det er et godt forslag", "5 – Jeg støtter det helt"]
+    da:
+      title: "Fem fingre: Hvor meget støtter du forslaget?"
+      options: ["1 – Jeg kan ikke bakke op om det", "2 – Jeg har store indvendinger", "3 – Jeg kan leve med det", "4 – Det er et godt forslag", "5 – Jeg støtter det fuldt ud"]
+    fi:
+      title: "Viisi sormea: kuinka paljon kannatat ehdotusta?"
+      options: ["1 – En voi kannattaa sitä", "2 – Minulla on vahvoja vastaväitteitä", "3 – Voin elää sen kanssa", "4 – Se on hyvä ehdotus", "5 – Kannatan sitä täysin"]
+
+  - id: sv-mote-glad-sad-angry
+    slide: {type: open_text, max_entries: 3}
+    en:
+      title: "Glad, sad or mad: what has this period made you feel, and why?"
+    sv:
+      title: "Glad, ledsen eller arg: vad har den här perioden väckt hos dig, och varför?"
+    nb:
+      title: "Glad, lei seg eller sint: Hva har denne perioden vekket i deg, og hvorfor?"
+    da:
+      title: "Glad, ked af det eller vred: Hvad har denne periode vakt i dig, og hvorfor?"
+    fi:
+      title: "Iloinen, surullinen vai vihainen: mitä tämä jakso on herättänyt sinussa ja miksi?"
+
+  - id: sv-mote-fika
+    slide: {type: multiple_choice}
+    en:
+      title: "What should we have with the coffee at our next fika?"
+      options: [Cinnamon buns, Cardamom buns, Chocolate balls, Princess cake, Fruit, Sandwiches]
+    sv:
+      title: "Vad ska vi ha till kaffet på nästa fika?"
+      options: [Kanelbullar, Kardemummabullar, Chokladbollar, Prinsesstårta, Frukt, Smörgåsar]
+    nb:
+      title: "Hva skal vi ha til kaffen på neste fika?"
+      options: [Kanelboller, Kardemommeboller, Sjokoladekuler, Prinsessekake, Frukt, Smørbrød]
+    da:
+      title: "Hvad skal vi have til kaffen ved næste fika?"
+      options: [Kanelsnegle, Kardemommeboller, Havregrynskugler, Prinsessetærte, Frugt, Smørrebrød]
+    fi:
+      title: "Mitä otetaan kahvin kanssa seuraavalla fikalla?"
+      options: [Korvapuusteja, Kardemummapullia, Suklaapalloja, Prinsessakakkua, Hedelmiä, Voileipiä]

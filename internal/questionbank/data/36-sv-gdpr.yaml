@@ -1,0 +1,173 @@
+# Swedish standard questions: data protection awareness (GDPR). Facts
+# from the General Data Protection Regulation (EU) 2016/679 (articles 4,
+# 9, 15 and 33) and the Swedish supervisory authority IMY (imy.se). The
+# wording is written for Plenum.
+category: sv-gdpr
+topic: {en: Data protection (GDPR), sv: Dataskydd (GDPR), nb: Personvern (GDPR), da: Databeskyttelse (GDPR), fi: Tietosuoja (GDPR)}
+set: {en: GDPR quiz, sv: GDPR-quiz, nb: GDPR-quiz, da: GDPR-quiz, fi: GDPR-visa}
+tags: [svensk-standard, security, gdpr]
+questions:
+  - id: sv-gdpr-self-check
+    slide: {type: scale, scale_min: 1, scale_max: 5}
+    en:
+      title: "How sure are you about handling personal data?"
+      options: [I know what counts as personal data, I know how to report a personal data breach, I do not keep personal data longer than needed]
+      min_label: "Not true at all"
+      max_label: "Completely true"
+    sv:
+      title: "Hur säker är du på att hantera personuppgifter?"
+      options: [Jag vet vad som räknas som personuppgifter, Jag vet hur jag rapporterar en personuppgiftsincident, Jag sparar inte personuppgifter längre än nödvändigt]
+      min_label: "Stämmer inte alls"
+      max_label: "Stämmer helt"
+    nb:
+      title: "Hvor trygg er du på å håndtere personopplysninger?"
+      options: [Jeg vet hva som regnes som personopplysninger, Jeg vet hvordan jeg melder et avvik med personopplysninger, Jeg lagrer ikke personopplysninger lenger enn nødvendig]
+      min_label: "Stemmer ikke i det hele tatt"
+      max_label: "Stemmer helt"
+    da:
+      title: "Hvor sikker er du på at håndtere personoplysninger?"
+      options: [Jeg ved hvad der regnes som personoplysninger, Jeg ved hvordan jeg anmelder et brud på persondatasikkerheden, Jeg gemmer ikke personoplysninger længere end nødvendigt]
+      min_label: "Passer slet ikke"
+      max_label: "Passer helt"
+    fi:
+      title: "Kuinka varma olet henkilötietojen käsittelystä?"
+      options: ["Tiedän, mitkä tiedot ovat henkilötietoja", "Tiedän, miten tietoturvaloukkauksesta ilmoitetaan", En säilytä henkilötietoja pidempään kuin on tarpeen]
+      min_label: "Ei pidä lainkaan paikkaansa"
+      max_label: "Pitää täysin paikkansa"
+
+  - id: sv-gdpr-email-address
+    difficulty: 1
+    slide: {type: quiz, quiz_kind: true_false, correct: ["true"]}
+    en:
+      title: "A work e-mail address such as firstname.lastname@company.com is personal data."
+      explanation: "True. Personal data is any information that can be linked to a living person, and this address points straight to one."
+    sv:
+      title: "En jobbmejladress som fornamn.efternamn@foretaget.se är en personuppgift."
+      explanation: "Sant. Personuppgifter är all information som kan kopplas till en levande person, och den här adressen pekar direkt ut en."
+    nb:
+      title: "En jobb-e-postadresse som fornavn.etternavn@firma.no er en personopplysning."
+      explanation: "Sant. Personopplysninger er all informasjon som kan knyttes til en levende person, og denne adressen peker rett ut én."
+    da:
+      title: "En arbejdsmailadresse som fornavn.efternavn@firma.dk er en personoplysning."
+      explanation: "Sandt. Personoplysninger er alle oplysninger, der kan knyttes til en levende person, og denne adresse peger direkte på én."
+    fi:
+      title: "Työsähköpostiosoite muotoa etunimi.sukunimi@yritys.fi on henkilötieto."
+      explanation: "Tosi. Henkilötietoa on kaikki tieto, joka voidaan yhdistää elävään ihmiseen, ja tämä osoite osoittaa suoraan yhteen."
+
+  - id: sv-gdpr-72-hours
+    difficulty: 3
+    slide: {type: quiz, quiz_kind: number, min_value: 0, max_value: 240, step: 1, correct_value: 72, tolerance: 0}
+    en:
+      title: "Within how many hours must a personal data breach normally be reported to the supervisory authority?"
+      unit: "h"
+      explanation: "Within 72 hours of becoming aware of it, unless it is unlikely to put people's rights at risk (GDPR article 33)."
+    sv:
+      title: "Inom hur många timmar ska en personuppgiftsincident som regel anmälas till tillsynsmyndigheten?"
+      unit: "h"
+      explanation: "Inom 72 timmar från att man fick kännedom om den, om det inte är osannolikt att den medför en risk för människors rättigheter (artikel 33 i GDPR)."
+    nb:
+      title: "Innen hvor mange timer skal et brudd på personopplysningssikkerheten som regel meldes til tilsynsmyndigheten?"
+      unit: "t"
+      explanation: "Innen 72 timer etter at man ble kjent med det, med mindre det er usannsynlig at det medfører en risiko for folks rettigheter (artikkel 33 i GDPR)."
+    da:
+      title: "Inden for hvor mange timer skal et brud på persondatasikkerheden som regel anmeldes til tilsynsmyndigheden?"
+      unit: "t"
+      explanation: "Inden for 72 timer efter, at man er blevet opmærksom på det, medmindre det er usandsynligt, at det indebærer en risiko for folks rettigheder (artikel 33 i GDPR)."
+    fi:
+      title: "Kuinka monen tunnin kuluessa henkilötietojen tietoturvaloukkaus on yleensä ilmoitettava valvontaviranomaiselle?"
+      unit: "h"
+      explanation: "72 tunnin kuluessa siitä, kun loukkaus on tullut tietoon, ellei ole epätodennäköistä, että siitä aiheutuu riskiä ihmisten oikeuksille (GDPR:n 33 artikla)."
+
+  - id: sv-gdpr-imy
+    difficulty: 2
+    slide: {type: quiz, correct: [a], shuffle: true}
+    en:
+      title: "Which authority supervises data protection in Sweden?"
+      options: [The Authority for Privacy Protection (IMY), The Equality Ombudsman (DO), The Swedish Tax Agency, The Consumer Agency]
+      explanation: "IMY, Integritetsskyddsmyndigheten. It was called Datainspektionen until 2021."
+    sv:
+      title: "Vilken myndighet har tillsyn över dataskyddet i Sverige?"
+      options: [Integritetsskyddsmyndigheten (IMY), Diskrimineringsombudsmannen (DO), Skatteverket, Konsumentverket]
+      explanation: "IMY, Integritetsskyddsmyndigheten. Den hette Datainspektionen fram till 2021."
+    nb:
+      title: "Hvilken myndighet fører tilsyn med personvernet i Sverige?"
+      options: [Integritetsskyddsmyndigheten (IMY), Diskrimineringsombudsmannen (DO), Skatteverket, Konsumentverket]
+      explanation: "IMY, Integritetsskyddsmyndigheten. Den het Datainspektionen fram til 2021. I Norge er det Datatilsynet."
+    da:
+      title: "Hvilken myndighed fører tilsyn med databeskyttelsen i Sverige?"
+      options: [Integritetsskyddsmyndigheten (IMY), Diskrimineringsombudsmannen (DO), Skatteverket, Konsumentverket]
+      explanation: "IMY, Integritetsskyddsmyndigheten. Den hed Datainspektionen indtil 2021. I Danmark er det Datatilsynet."
+    fi:
+      title: "Mikä viranomainen valvoo tietosuojaa Ruotsissa?"
+      options: [Integritetsskyddsmyndigheten (IMY), Diskrimineringsombudsmannen (DO), Skatteverket, Konsumentverket]
+      explanation: "IMY eli Integritetsskyddsmyndigheten. Sen nimi oli Datainspektionen vuoteen 2021 asti. Suomessa tietosuojaa valvoo tietosuojavaltuutettu."
+
+  - id: sv-gdpr-sensitive
+    difficulty: 3
+    slide:
+      type: quiz
+      quiz_kind: categorize
+      options: [{match: a}, {match: b}, {match: a}, {match: b}, {match: a}, {match: b}]
+    en:
+      title: "Sensitive personal data or ordinary personal data?"
+      categories: [Sensitive (special category), Ordinary]
+      options: [Health information, Phone number, Religious belief, Home address, Trade union membership, Employee number]
+    sv:
+      title: "Känsliga personuppgifter eller vanliga personuppgifter?"
+      categories: [Känslig (särskild kategori), Vanlig]
+      options: [Uppgifter om hälsa, Telefonnummer, Religiös övertygelse, Hemadress, Medlemskap i fackförening, Anställningsnummer]
+    nb:
+      title: "Sensitive personopplysninger eller vanlige personopplysninger?"
+      categories: [Sensitiv (særlig kategori), Vanlig]
+      options: [Helseopplysninger, Telefonnummer, Religiøs overbevisning, Hjemmeadresse, Fagforeningsmedlemskap, Ansattnummer]
+    da:
+      title: "Følsomme personoplysninger eller almindelige personoplysninger?"
+      categories: [Følsom (særlig kategori), Almindelig]
+      options: [Helbredsoplysninger, Telefonnummer, Religiøs overbevisning, Hjemmeadresse, Fagforeningsmedlemskab, Medarbejdernummer]
+    fi:
+      title: "Arkaluonteinen vai tavallinen henkilötieto?"
+      categories: [Arkaluonteinen (erityinen ryhmä), Tavallinen]
+      options: [Terveystiedot, Puhelinnumero, Uskonnollinen vakaumus, Kotiosoite, Ammattiliiton jäsenyys, Henkilöstönumero]
+
+  - id: sv-gdpr-access
+    difficulty: 1
+    slide: {type: quiz, quiz_kind: true_false, correct: ["true"]}
+    en:
+      title: "You have the right to find out what personal data an organisation holds about you."
+      explanation: "True. This is the right of access (GDPR article 15): you can ask for a copy of your data, free of charge."
+    sv:
+      title: "Du har rätt att få veta vilka personuppgifter en organisation behandlar om dig."
+      explanation: "Sant. Det är rätten till tillgång, ett så kallat registerutdrag (artikel 15 i GDPR): du kan begära en kopia av dina uppgifter utan kostnad."
+    nb:
+      title: "Du har rett til å få vite hvilke personopplysninger en virksomhet behandler om deg."
+      explanation: "Sant. Dette er retten til innsyn (artikkel 15 i GDPR): du kan be om en kopi av opplysningene dine uten kostnad."
+    da:
+      title: "Du har ret til at få at vide, hvilke personoplysninger en organisation behandler om dig."
+      explanation: "Sandt. Det er retten til indsigt (artikel 15 i GDPR): du kan bede om en kopi af dine oplysninger uden beregning."
+    fi:
+      title: "Sinulla on oikeus saada tietää, mitä henkilötietoja organisaatio käsittelee sinusta."
+      explanation: "Tosi. Kyse on tarkastusoikeudesta (GDPR:n 15 artikla): voit pyytää maksutta kopion tiedoistasi."
+
+  - id: sv-gdpr-bcc
+    difficulty: 1
+    slide: {type: quiz, correct: [a], shuffle: true}
+    en:
+      title: "You are e-mailing 200 external participants who do not know each other. How do you send it?"
+      options: [With the addresses in Bcc, With everyone in the To field, With everyone in the Cc field, With the address list as an attachment]
+      explanation: "Bcc keeps the recipients' addresses hidden from each other, so you do not share their personal data."
+    sv:
+      title: "Du ska mejla 200 externa deltagare som inte känner varandra. Hur skickar du?"
+      options: [Med adresserna som hemlig kopia (Bcc), Med alla i Till-fältet, Med alla i Kopia-fältet, Med adresslistan som bilaga]
+      explanation: "Med hemlig kopia ser mottagarna inte varandras adresser, så du lämnar inte ut deras personuppgifter."
+    nb:
+      title: "Du skal sende e-post til 200 eksterne deltakere som ikke kjenner hverandre. Hvordan sender du den?"
+      options: [Med adressene som blindkopi (Bcc), Med alle i Til-feltet, Med alle i Kopi-feltet, Med adresselisten som vedlegg]
+      explanation: "Med blindkopi ser ikke mottakerne hverandres adresser, så du deler ikke personopplysningene deres."
+    da:
+      title: "Du skal sende en mail til 200 eksterne deltagere, der ikke kender hinanden. Hvordan sender du den?"
+      options: [Med adresserne som Bcc, Med alle i Til-feltet, Med alle i Cc-feltet, Med adresselisten som vedhæftet fil]
+      explanation: "Med Bcc kan modtagerne ikke se hinandens adresser, så du videregiver ikke deres personoplysninger."
+    fi:
+      title: "Lähetät sähköpostia 200 ulkopuoliselle osallistujalle, jotka eivät tunne toisiaan. Miten lähetät sen?"
+      options: [Osoitteet piilokopiona (Bcc), Kaikki Vastaanottaja-kentässä, Kaikki Kopio-kentässä, Osoitelista liitteenä]
+      explanation: "Piilokopiona vastaanottajat eivät näe toistensa osoitteita, joten et luovuta heidän henkilötietojaan."

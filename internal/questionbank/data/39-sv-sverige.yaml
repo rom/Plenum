@@ -1,0 +1,266 @@
+# Swedish standard questions: a general knowledge quiz about Sweden:
+# provinces, rivers, kings, Nobel Prizes, fika and the year's festivities.
+category: sv-sverige
+topic: {en: Sweden, sv: Sverige, nb: Sverige, da: Sverige, fi: Ruotsi}
+set: {en: Sweden quiz, sv: Sverigequiz, nb: Sverigequiz, da: Sverigesquiz, fi: Ruotsi-visa}
+tags: [svensk-standard, quiz, general-knowledge]
+questions:
+  - id: sv-se-provinces
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: number, min_value: 1, max_value: 50, step: 1, correct_value: 25, tolerance: 0}
+    en:
+      title: "How many historical provinces (landskap) does Sweden have?"
+      explanation: "25, from Skåne in the south to Lappland in the north. Each has its own flower and animal."
+    sv:
+      title: "Hur många landskap har Sverige?"
+      explanation: "25, från Skåne i söder till Lappland i norr. Varje landskap har en egen landskapsblomma och ett eget landskapsdjur."
+    nb:
+      title: "Hvor mange landskap (historiske provinser) har Sverige?"
+      explanation: "25, fra Skåne i sør til Lappland i nord. Hvert landskap har sin egen blomst og sitt eget dyr."
+    da:
+      title: "Hvor mange landskaber (historiske provinser) har Sverige?"
+      explanation: "25, fra Skåne i syd til Lappland i nord. Hvert landskab har sin egen blomst og sit eget dyr."
+    fi:
+      title: "Montako historiallista maakuntaa (landskap) Ruotsissa on?"
+      explanation: "25, Skånesta etelässä Lappiin pohjoisessa. Jokaisella on oma kukkansa ja eläimensä."
+
+  - id: sv-se-rivers
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: match, partial_credit: true}
+    en:
+      title: "Match each Swedish river with the city it flows through"
+      options: [Göta älv, Ume älv, Lule älv, Klarälven]
+      matches: [Gothenburg, Umeå, Luleå, Karlstad]
+    sv:
+      title: "Para ihop varje älv med staden den rinner genom"
+      options: [Göta älv, Ume älv, Lule älv, Klarälven]
+      matches: [Göteborg, Umeå, Luleå, Karlstad]
+    nb:
+      title: "Koble hver svensk elv med byen den renner gjennom"
+      options: [Göta älv, Ume älv, Lule älv, Klarälven]
+      matches: [Göteborg, Umeå, Luleå, Karlstad]
+    da:
+      title: "Forbind hver svensk elv med den by, den løber igennem"
+      options: [Göta älv, Ume älv, Lule älv, Klarälven]
+      matches: [Göteborg, Umeå, Luleå, Karlstad]
+    fi:
+      title: "Yhdistä kukin Ruotsin joki ja kaupunki, jonka läpi se virtaa"
+      options: [Göta älv, Uumajanjoki, Luulajanjoki, Klarälven]
+      matches: [Göteborg, Uumaja, Luulaja, Karlstad]
+
+  - id: sv-se-gustav-vasa
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: type_answer, accepted: [Gustav Vasa, Gustav I, Gustav Eriksson, Gustav Eriksson Vasa], fuzzy: true}
+    en:
+      title: "Which king was elected on 6 June 1523, the date that became Sweden's national day?"
+      explanation: "Gustav Vasa (Gustav I). He broke Sweden away from the Kalmar Union and laid the foundations of the Swedish state."
+    sv:
+      title: "Vilken kung valdes den 6 juni 1523, det datum som blev Sveriges nationaldag?"
+      explanation: "Gustav Vasa (Gustav I). Han bröt Sverige ur Kalmarunionen och lade grunden till den svenska staten."
+    nb:
+      title: "Hvilken konge ble valgt 6. juni 1523, datoen som ble Sveriges nasjonaldag?"
+      explanation: "Gustav Vasa (Gustav I). Han rev Sverige løs fra Kalmarunionen og la grunnlaget for den svenske staten."
+    da:
+      title: "Hvilken konge blev valgt den 6. juni 1523, den dato, der blev Sveriges nationaldag?"
+      explanation: "Gustav Vasa (Gustav I). Han rev Sverige ud af Kalmarunionen og lagde grunden til den svenske stat."
+    fi:
+      title: "Kuka kuningas valittiin 6. kesäkuuta 1523, päivänä josta tuli Ruotsin kansallispäivä?"
+      explanation: "Kustaa Vaasa (Kustaa I). Hän irrotti Ruotsin Kalmarin unionista ja loi perustan Ruotsin valtiolle."
+      accepted: [Kustaa Vaasa, Kustaa I]
+
+  - id: sv-se-bernadotte
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: true_false, correct: ["true"]}
+    en:
+      title: "The Swedish royal house of Bernadotte was founded by a French marshal."
+      explanation: "True. Jean-Baptiste Bernadotte, one of Napoleon's marshals, was chosen as crown prince in 1810 and became King Karl XIV Johan in 1818."
+    sv:
+      title: "Det svenska kungahuset Bernadotte grundades av en fransk marskalk."
+      explanation: "Sant. Jean-Baptiste Bernadotte, en av Napoleons marskalkar, valdes till kronprins 1810 och blev kung Karl XIV Johan 1818."
+    nb:
+      title: "Det svenske kongehuset Bernadotte ble grunnlagt av en fransk marskalk."
+      explanation: "Sant. Jean-Baptiste Bernadotte, en av Napoleons marskalker, ble valgt til kronprins i 1810 og ble kong Karl Johan i 1818, også over Norge."
+    da:
+      title: "Det svenske kongehus Bernadotte blev grundlagt af en fransk marskal."
+      explanation: "Sandt. Jean-Baptiste Bernadotte, en af Napoleons marskaller, blev valgt til kronprins i 1810 og blev kong Karl 14. Johan i 1818."
+    fi:
+      title: "Ruotsin Bernadotte-kuningassuvun perusti ranskalainen marsalkka."
+      explanation: "Tosi. Jean-Baptiste Bernadotte, yksi Napoleonin marsalkoista, valittiin kruununprinssiksi vuonna 1810, ja hänestä tuli kuningas Kaarle XIV Juhana vuonna 1818."
+
+  - id: sv-se-lagerlof
+    difficulty: 2
+    slide: {type: quiz, correct: [a], shuffle: true}
+    en:
+      title: "Which Swedish writer became the first woman to win the Nobel Prize in Literature, in 1909?"
+      options: [Selma Lagerlöf, Astrid Lindgren, Karin Boye, Kerstin Ekman]
+      explanation: "Selma Lagerlöf, who also wrote The Wonderful Adventures of Nils."
+    sv:
+      title: "Vilken svensk författare blev 1909 den första kvinnan att få Nobelpriset i litteratur?"
+      options: [Selma Lagerlöf, Astrid Lindgren, Karin Boye, Kerstin Ekman]
+      explanation: "Selma Lagerlöf, som också skrev Nils Holgerssons underbara resa genom Sverige."
+    nb:
+      title: "Hvilken svensk forfatter ble i 1909 den første kvinnen som fikk Nobelprisen i litteratur?"
+      options: [Selma Lagerlöf, Astrid Lindgren, Karin Boye, Kerstin Ekman]
+      explanation: "Selma Lagerlöf, som også skrev Nils Holgerssons forunderlige reise."
+    da:
+      title: "Hvilken svensk forfatter blev i 1909 den første kvinde, der fik Nobelprisen i litteratur?"
+      options: [Selma Lagerlöf, Astrid Lindgren, Karin Boye, Kerstin Ekman]
+      explanation: "Selma Lagerlöf, som også skrev Nils Holgerssons forunderlige rejse."
+    fi:
+      title: "Kuka ruotsalainen kirjailija oli vuonna 1909 ensimmäinen nainen, joka sai kirjallisuuden Nobel-palkinnon?"
+      options: [Selma Lagerlöf, Astrid Lindgren, Karin Boye, Kerstin Ekman]
+      explanation: "Selma Lagerlöf, joka kirjoitti myös Peukaloisen retket villihanhien seurassa."
+
+  - id: sv-se-nobel-day
+    difficulty: 2
+    slide: {type: quiz, correct: [b], shuffle: false}
+    en:
+      title: "On which day are the Nobel Prizes awarded each year?"
+      options: [6 June, 10 December, 13 December, 31 December]
+      explanation: "10 December, the anniversary of Alfred Nobel's death in 1896."
+    sv:
+      title: "Vilken dag delas Nobelprisen ut varje år?"
+      options: [6 juni, 10 december, 13 december, 31 december]
+      explanation: "Den 10 december, årsdagen av Alfred Nobels död 1896."
+    nb:
+      title: "Hvilken dag deles nobelprisene ut hvert år?"
+      options: [6. juni, 10. desember, 13. desember, 31. desember]
+      explanation: "10. desember, årsdagen for Alfred Nobels død i 1896."
+    da:
+      title: "Hvilken dag uddeles nobelpriserne hvert år?"
+      options: [6. juni, 10. december, 13. december, 31. december]
+      explanation: "Den 10. december, årsdagen for Alfred Nobels død i 1896."
+    fi:
+      title: "Minä päivänä Nobel-palkinnot jaetaan joka vuosi?"
+      options: [6. kesäkuuta, 10. joulukuuta, 13. joulukuuta, 31. joulukuuta]
+      explanation: "10. joulukuuta, Alfred Nobelin kuoleman vuosipäivänä (1896)."
+
+  - id: sv-se-cinnamon-bun-day
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: true_false, correct: ["true"]}
+    en:
+      title: "Sweden celebrates Cinnamon Bun Day (Kanelbullens dag) on 4 October."
+      explanation: "True. The day was started in 1999 and is now a fixed date for fika with cinnamon buns."
+    sv:
+      title: "Kanelbullens dag firas den 4 oktober."
+      explanation: "Sant. Dagen startades 1999 och är i dag ett självklart datum för fika med kanelbullar."
+    nb:
+      title: "I Sverige feires kanelbollens dag (Kanelbullens dag) 4. oktober."
+      explanation: "Sant. Dagen ble innført i 1999 og er i dag en fast dato for fika med kanelboller."
+    da:
+      title: "I Sverige fejres kanelbollens dag (Kanelbullens dag) den 4. oktober."
+      explanation: "Sandt. Dagen blev indført i 1999 og er i dag en fast dato for fika med kanelboller."
+    fi:
+      title: "Ruotsissa korvapuustin päivää (Kanelbullens dag) vietetään 4. lokakuuta."
+      explanation: "Tosi. Päivää on vietetty vuodesta 1999, ja nykyään se on vakiintunut fikapäivä korvapuusteineen."
+
+  - id: sv-se-midsummer
+    difficulty: 2
+    slide: {type: quiz, correct: [a], shuffle: true}
+    en:
+      title: "When is Midsummer Eve celebrated in Sweden?"
+      options: [On the Friday between 19 and 25 June, Always on 24 June, On the first Saturday in June, On the longest day of the year whatever the weekday]
+      explanation: "Since 1953 Midsummer Eve has been the Friday between 19 and 25 June, with dancing round the maypole, herring and strawberries."
+    sv:
+      title: "När firas midsommarafton?"
+      options: [Fredagen mellan den 19 och 25 juni, Alltid den 24 juni, Den första lördagen i juni, På årets längsta dag oavsett veckodag]
+      explanation: "Sedan 1953 är midsommarafton fredagen mellan den 19 och 25 juni, med dans kring midsommarstången, sill och jordgubbar."
+    nb:
+      title: "Når feires midtsommeraften (midsommarafton) i Sverige?"
+      options: [Fredagen mellom 19. og 25. juni, Alltid 24. juni, Den første lørdagen i juni, På årets lengste dag uansett ukedag]
+      explanation: "Siden 1953 har midtsommeraften vært fredagen mellom 19. og 25. juni, med dans rundt midtsommerstangen, sild og jordbær."
+    da:
+      title: "Hvornår fejres midsommeraften (midsommarafton) i Sverige?"
+      options: [Fredagen mellem den 19. og 25. juni, Altid den 24. juni, Den første lørdag i juni, På årets længste dag uanset ugedag]
+      explanation: "Siden 1953 har midsommeraften været fredagen mellem den 19. og 25. juni, med dans om midsommerstangen, sild og jordbær."
+    fi:
+      title: "Milloin juhannusaattoa vietetään Ruotsissa?"
+      options: [Perjantaina 19.–25. kesäkuuta, Aina 24. kesäkuuta, Kesäkuun ensimmäisenä lauantaina, Vuoden pisimpänä päivänä viikonpäivästä riippumatta]
+      explanation: "Vuodesta 1953 juhannusaatto on ollut 19.–25. kesäkuuta osuva perjantai. Silloin tanssitaan juhannussalon ympärillä ja syödään silliä ja mansikoita."
+
+  - id: sv-se-year-order
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: order, partial_credit: true}
+    en:
+      title: "Put these Swedish days in calendar order, from January"
+      options: [Walpurgis Night, National Day, Midsummer Eve, Cinnamon Bun Day, Lucia]
+      explanation: "30 April, 6 June, a Friday in late June, 4 October and 13 December."
+    sv:
+      title: "Ordna de svenska högtidsdagarna i kalenderordning, från januari"
+      options: [Valborgsmässoafton, Nationaldagen, Midsommarafton, Kanelbullens dag, Lucia]
+      explanation: "30 april, 6 juni, en fredag i slutet av juni, 4 oktober och 13 december."
+    nb:
+      title: "Sett disse svenske dagene i kalenderrekkefølge, fra januar"
+      options: [Valborgsmesseaften, Nasjonaldagen, Midtsommeraften, Kanelbollens dag, Lucia]
+      explanation: "30. april, 6. juni, en fredag sent i juni, 4. oktober og 13. desember."
+    da:
+      title: "Sæt disse svenske dage i kalenderrækkefølge, fra januar"
+      options: [Valborgsaften, Nationaldagen, Midsommeraften, Kanelbollens dag, Lucia]
+      explanation: "30. april, 6. juni, en fredag sidst i juni, 4. oktober og 13. december."
+    fi:
+      title: "Järjestä ruotsalaiset juhlapäivät kalenterijärjestykseen tammikuusta alkaen"
+      options: [Vapunaatto, Kansallispäivä, Juhannusaatto, Korvapuustin päivä, Lucia]
+      explanation: "30. huhtikuuta, 6. kesäkuuta, perjantai kesäkuun lopulla, 4. lokakuuta ja 13. joulukuuta."
+
+  - id: sv-se-gotland
+    difficulty: 1
+    slide: {type: quiz, correct: [a], shuffle: true}
+    en:
+      title: "Which is Sweden's largest island?"
+      options: [Gotland, Öland, Orust, Hisingen]
+      explanation: "Gotland, in the Baltic Sea, covers almost 3,000 km². Öland comes second."
+    sv:
+      title: "Vilken är Sveriges största ö?"
+      options: [Gotland, Öland, Orust, Hisingen]
+      explanation: "Gotland i Östersjön är nästan 3 000 km² stort. Öland kommer på andra plats."
+    nb:
+      title: "Hva er Sveriges største øy?"
+      options: [Gotland, Öland, Orust, Hisingen]
+      explanation: "Gotland i Østersjøen er nesten 3000 km² stort. Öland kommer på andreplass."
+    da:
+      title: "Hvad er Sveriges største ø?"
+      options: [Gotland, Öland, Orust, Hisingen]
+      explanation: "Gotland i Østersøen er næsten 3.000 km² stort. Öland er nummer to."
+    fi:
+      title: "Mikä on Ruotsin suurin saari?"
+      options: [Gotlanti, Öölanti, Orust, Hisingen]
+      explanation: "Itämeressä sijaitseva Gotlanti on lähes 3 000 km². Öölanti on toisena."
+
+  - id: sv-se-riksdag
+    difficulty: 3
+    slide: {type: quiz, quiz_kind: number, min_value: 100, max_value: 500, step: 1, correct_value: 349, tolerance: 0}
+    en:
+      title: "How many members does the Swedish parliament, the Riksdag, have?"
+      explanation: "349. An odd number makes a tied vote less likely."
+    sv:
+      title: "Hur många ledamöter har riksdagen?"
+      explanation: "349. Ett udda antal gör det mindre troligt att en omröstning slutar lika."
+    nb:
+      title: "Hvor mange medlemmer har den svenske nasjonalforsamlingen, Riksdagen?"
+      explanation: "349. Et oddetall gjør det mindre sannsynlig at en avstemning ender likt."
+    da:
+      title: "Hvor mange medlemmer har det svenske parlament, Riksdagen?"
+      explanation: "349. Et ulige antal gør det mindre sandsynligt, at en afstemning ender uafgjort."
+    fi:
+      title: "Montako jäsentä Ruotsin valtiopäivillä eli Riksdagenissa on?"
+      explanation: "349. Pariton luku tekee tasatuloksen äänestyksessä epätodennäköisemmäksi."
+
+  - id: sv-se-dala-horse
+    difficulty: 1
+    slide: {type: quiz, quiz_kind: type_answer, accepted: [Dalarna], fuzzy: true}
+    en:
+      title: "Which Swedish province does the painted wooden Dala horse come from?"
+      explanation: "Dalarna. The best-known horses are carved and painted in Nusnäs near Mora."
+    sv:
+      title: "Från vilket landskap kommer dalahästen?"
+      explanation: "Dalarna. De mest kända hästarna snidas och målas i Nusnäs nära Mora."
+    nb:
+      title: "Hvilket svensk landskap kommer den malte trehesten dalahest fra?"
+      explanation: "Dalarna. De mest kjente hestene blir skåret og malt i Nusnäs ved Mora."
+    da:
+      title: "Hvilket svensk landskab kommer den malede træhest dalahest fra?"
+      explanation: "Dalarna. De mest kendte heste bliver skåret og malet i Nusnäs ved Mora."
+    fi:
+      title: "Mistä Ruotsin maakunnasta maalattu puinen taalainmaanhevonen on kotoisin?"
+      accepted: [Taalainmaa]
+      explanation: "Taalainmaasta (Dalarna). Tunnetuimmat hevoset veistetään ja maalataan Nusnäsissä Moran lähellä."

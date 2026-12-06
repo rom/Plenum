@@ -1,0 +1,130 @@
+# Swedish standard questions: course evaluation (kursvärdering) in the
+# style of Swedish higher education. Every course at a Swedish university
+# or university college must give its students a chance to evaluate it
+# (Higher Education Ordinance 1993:100, chapter 1, section 14). The
+# questions are written for Plenum.
+category: sv-kursvardering
+topic: {en: Course evaluation (higher education), sv: Kursvärdering, nb: Emneevaluering, da: Kursusevaluering (videregående uddannelse), fi: Opintojakson palaute}
+tags: [svensk-standard, education, evaluation]
+questions:
+  - id: sv-kv-overall
+    slide: {type: multiple_choice}
+    en:
+      title: "What is your overall impression of the course?"
+      options: [Very poor, Poor, Acceptable, Good, Very good]
+    sv:
+      title: "Vad är ditt sammanfattande omdöme om kursen?"
+      options: [Mycket dåligt, Dåligt, Godtagbart, Bra, Mycket bra]
+    nb:
+      title: "Hva er ditt samlede inntrykk av emnet?"
+      options: [Svært dårlig, Dårlig, Akseptabelt, Bra, Svært bra]
+    da:
+      title: "Hvad er dit samlede indtryk af kurset?"
+      options: [Meget dårligt, Dårligt, Acceptabelt, Godt, Meget godt]
+    fi:
+      title: "Mikä on kokonaisarviosi opintojaksosta?"
+      options: [Erittäin huono, Huono, Kohtalainen, Hyvä, Erittäin hyvä]
+
+  - id: sv-kv-statements
+    slide: {type: scale, scale_min: 1, scale_max: 5}
+    en:
+      title: "Course evaluation: how far do you agree?"
+      options: [I understood what I was expected to be able to do after the course, The course literature was relevant, I got feedback that helped me move forward, The course was well organised]
+      min_label: "Do not agree at all"
+      max_label: "Agree completely"
+    sv:
+      title: "Kursvärdering: i vilken grad instämmer du?"
+      options: [Jag förstod vad jag förväntades kunna efter kursen, Kurslitteraturen var relevant, Jag fick återkoppling som hjälpte mig framåt, Kursen var väl organiserad]
+      min_label: "Instämmer inte alls"
+      max_label: "Instämmer helt"
+    nb:
+      title: "Emneevaluering: Hvor enig er du?"
+      options: [Jeg forsto hva jeg var forventet å kunne etter emnet, Pensum var relevant, Jeg fikk tilbakemeldinger som hjalp meg videre, Emnet var godt organisert]
+      min_label: "Helt uenig"
+      max_label: "Helt enig"
+    da:
+      title: "Kursusevaluering: Hvor enig er du?"
+      options: [Jeg forstod hvad jeg forventedes at kunne efter kurset, Litteraturen var relevant, Jeg fik feedback der hjalp mig videre, Kurset var godt organiseret]
+      min_label: "Helt uenig"
+      max_label: "Helt enig"
+    fi:
+      title: "Opintojakson palaute: kuinka samaa mieltä olet?"
+      options: ["Ymmärsin, mitä minun odotettiin osaavan opintojakson jälkeen", Kurssikirjallisuus oli olennaista, "Sain palautetta, joka auttoi minua eteenpäin", Opintojakso oli hyvin järjestetty]
+      min_label: "Täysin eri mieltä"
+      max_label: "Täysin samaa mieltä"
+
+  - id: sv-kv-workload
+    slide: {type: multiple_choice}
+    en:
+      title: "How was the workload compared with the credits the course gives?"
+      options: [Too low, About right, A little too high, Far too high]
+    sv:
+      title: "Hur var arbetsbelastningen i förhållande till kursens högskolepoäng?"
+      options: [För låg, Lagom, Något för hög, Alldeles för hög]
+    nb:
+      title: "Hvordan var arbeidsmengden sammenlignet med studiepoengene emnet gir?"
+      options: [For lav, Passe, Litt for høy, Altfor høy]
+    da:
+      title: "Hvordan var arbejdsbyrden sammenlignet med de ECTS-point, kurset giver?"
+      options: [For lav, Passende, Lidt for høj, Alt for høj]
+    fi:
+      title: "Millainen työmäärä oli suhteessa opintojakson opintopisteisiin?"
+      options: [Liian pieni, Sopiva, Hieman liian suuri, Aivan liian suuri]
+
+  - id: sv-kv-keep
+    slide: {type: open_text, max_entries: 3}
+    en:
+      title: "What should be kept in the course next time?"
+    sv:
+      title: "Vad i kursen bör behållas till nästa gång?"
+    nb:
+      title: "Hva i emnet bør beholdes til neste gang?"
+    da:
+      title: "Hvad i kurset bør bevares til næste gang?"
+    fi:
+      title: "Mitä opintojaksossa kannattaa säilyttää ensi kerralla?"
+
+  - id: sv-kv-change
+    slide: {type: open_text, max_entries: 3}
+    en:
+      title: "What should be changed in the course next time?"
+    sv:
+      title: "Vad i kursen bör förändras till nästa gång?"
+    nb:
+      title: "Hva i emnet bør endres til neste gang?"
+    da:
+      title: "Hvad i kurset bør ændres til næste gang?"
+    fi:
+      title: "Mitä opintojaksossa pitäisi muuttaa ensi kerralla?"
+
+  - id: sv-kv-equal-treatment
+    slide: {type: yes_no, dont_know: true}
+    en:
+      title: "Did all students on the course get equal treatment, in your experience?"
+    sv:
+      title: "Har du upplevt att alla studenter på kursen har behandlats likvärdigt?"
+    nb:
+      title: "Har du opplevd at alle studentene på emnet har blitt behandlet likeverdig?"
+    da:
+      title: "Har du oplevet, at alle studerende på kurset er blevet behandlet ligeværdigt?"
+    fi:
+      title: "Onko kokemuksesi mukaan kaikkia opintojakson opiskelijoita kohdeltu yhdenvertaisesti?"
+
+  - id: sv-kv-credit-hours
+    difficulty: 3
+    slide: {type: quiz, quiz_kind: number, min_value: 0, max_value: 80, step: 1, correct_value: 40, tolerance: 2}
+    en:
+      title: "In Swedish higher education, a week of full-time study gives 1.5 credits. Roughly how many hours of work is that meant to be?"
+      explanation: "About 40 hours: 60 credits are a year of full-time study, which is about 40 weeks of 40 hours each."
+    sv:
+      title: "En veckas heltidsstudier ger 1,5 högskolepoäng. Ungefär hur många timmars arbete ska det motsvara?"
+      explanation: "Ungefär 40 timmar: 60 högskolepoäng motsvarar ett års heltidsstudier, alltså ungefär 40 veckor med 40 timmar i veckan."
+    nb:
+      title: "I svensk høyere utdanning gir en uke med fulltidsstudier 1,5 studiepoeng. Omtrent hvor mange timers arbeid skal det tilsvare?"
+      explanation: "Omtrent 40 timer: 60 studiepoeng tilsvarer ett års fulltidsstudier, altså rundt 40 uker med 40 timer i uka."
+    da:
+      title: "På svenske videregående uddannelser giver en uges fuldtidsstudier 1,5 point. Cirka hvor mange timers arbejde skal det svare til?"
+      explanation: "Cirka 40 timer: 60 point svarer til et års fuldtidsstudier, altså omkring 40 uger med 40 timer om ugen."
+    fi:
+      title: "Ruotsin korkeakouluissa viikon päätoimiset opinnot antavat 1,5 opintopistettä. Noin kuinka monen tunnin työtä sen on tarkoitus vastata?"
+      explanation: "Noin 40 tuntia: 60 opintopistettä vastaa vuoden päätoimisia opintoja eli noin 40 viikkoa, 40 tuntia viikossa."

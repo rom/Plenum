@@ -1,0 +1,122 @@
+# Swedish standard questions: customer satisfaction index (NKI, Nöjd
+# Kund-Index). The three index questions follow the structure of the NKI
+# used by Statistics Sweden (SCB) and of SKR's Insikt survey for
+# municipal services: overall satisfaction, expectations met and distance
+# to an ideal, each on a 1-10 scale; Insikt's service factors
+# (information, accessibility, treatment, competence, efficiency) give the
+# follow-up statements. The wording is written for Plenum; an organisation
+# that reports an official NKI or Insikt result must use the
+# questionnaire of SCB or SKR.
+category: sv-nki
+topic: {en: Customer satisfaction index, sv: Nöjd Kund-Index (NKI), nb: Kundetilfredshet, da: Kundetilfredshed, fi: Asiakastyytyväisyys}
+tags: [svensk-standard, customer, feedback]
+questions:
+  - id: sv-nki-overall
+    slide: {type: slider, min_value: 1, max_value: 10, step: 1}
+    en:
+      title: "All things considered, how satisfied are you with our service?"
+      min_label: "Not at all satisfied"
+      max_label: "Very satisfied"
+    sv:
+      title: "Hur nöjd är du sammantaget med vår service?"
+      min_label: "Inte alls nöjd"
+      max_label: "Mycket nöjd"
+    nb:
+      title: "Alt i alt, hvor fornøyd er du med tjenesten vår?"
+      min_label: "Ikke fornøyd i det hele tatt"
+      max_label: "Svært fornøyd"
+    da:
+      title: "Alt i alt, hvor tilfreds er du med vores service?"
+      min_label: "Slet ikke tilfreds"
+      max_label: "Meget tilfreds"
+    fi:
+      title: "Kaiken kaikkiaan, kuinka tyytyväinen olet palveluumme?"
+      min_label: "En lainkaan tyytyväinen"
+      max_label: "Erittäin tyytyväinen"
+
+  - id: sv-nki-expectations
+    slide: {type: slider, min_value: 1, max_value: 10, step: 1}
+    en:
+      title: "How well did our service live up to your expectations?"
+      min_label: "Not at all"
+      max_label: "Completely"
+    sv:
+      title: "Hur väl motsvarade vår service dina förväntningar?"
+      min_label: "Inte alls"
+      max_label: "Helt och hållet"
+    nb:
+      title: "Hvor godt svarte tjenesten vår til forventningene dine?"
+      min_label: "Ikke i det hele tatt"
+      max_label: "Fullt ut"
+    da:
+      title: "Hvor godt levede vores service op til dine forventninger?"
+      min_label: "Slet ikke"
+      max_label: "Fuldt ud"
+    fi:
+      title: "Kuinka hyvin palvelumme vastasi odotuksiasi?"
+      min_label: "Ei lainkaan"
+      max_label: "Täysin"
+
+  - id: sv-nki-ideal
+    slide: {type: slider, min_value: 1, max_value: 10, step: 1}
+    en:
+      title: "Imagine perfect service. How close to it do we come?"
+      min_label: "Very far from it"
+      max_label: "Very close"
+    sv:
+      title: "Tänk dig en perfekt service. Hur nära den kommer vi?"
+      min_label: "Mycket långt ifrån"
+      max_label: "Mycket nära"
+    nb:
+      title: "Tenk deg en perfekt tjeneste. Hvor nær den kommer vi?"
+      min_label: "Svært langt unna"
+      max_label: "Svært nær"
+    da:
+      title: "Forestil dig en perfekt service. Hvor tæt på den kommer vi?"
+      min_label: "Meget langt fra"
+      max_label: "Meget tæt på"
+    fi:
+      title: "Kuvittele täydellinen palvelu. Kuinka lähelle sitä pääsemme?"
+      min_label: "Hyvin kauas"
+      max_label: "Hyvin lähelle"
+
+  - id: sv-nki-factors
+    slide: {type: scale, scale_min: 1, scale_max: 5}
+    en:
+      title: "Rate our service"
+      options: [The information was clear, It was easy to get in touch with us, You were treated well, The staff knew their job, Your matter was handled quickly]
+      min_label: "Very poor"
+      max_label: "Very good"
+    sv:
+      title: "Betygsätt vår service"
+      options: [Informationen var tydlig, Det var lätt att komma i kontakt med oss, Du blev väl bemött, Personalen kunde sitt jobb, Ditt ärende hanterades snabbt]
+      min_label: "Mycket dåligt"
+      max_label: "Mycket bra"
+    nb:
+      title: "Gi tjenesten vår en vurdering"
+      options: [Informasjonen var tydelig, Det var lett å komme i kontakt med oss, Du ble godt mottatt, De ansatte kunne jobben sin, Saken din ble behandlet raskt]
+      min_label: "Svært dårlig"
+      max_label: "Svært bra"
+    da:
+      title: "Bedøm vores service"
+      options: [Informationen var tydelig, Det var let at komme i kontakt med os, Du blev godt modtaget, Medarbejderne kunne deres arbejde, Din sag blev behandlet hurtigt]
+      min_label: "Meget dårligt"
+      max_label: "Meget godt"
+    fi:
+      title: "Arvioi palveluamme"
+      options: [Tiedot olivat selkeitä, Meihin oli helppo saada yhteys, Sinua kohdeltiin hyvin, Henkilökunta osasi työnsä, Asiasi hoidettiin nopeasti]
+      min_label: "Erittäin huono"
+      max_label: "Erittäin hyvä"
+
+  - id: sv-nki-improve
+    slide: {type: open_text, max_entries: 2}
+    en:
+      title: "What is the one thing that would make our service better for you?"
+    sv:
+      title: "Vilken enskild sak skulle göra vår service bättre för dig?"
+    nb:
+      title: "Hva er den ene tingen som ville gjort tjenesten vår bedre for deg?"
+    da:
+      title: "Hvad er den ene ting, der ville gøre vores service bedre for dig?"
+    fi:
+      title: "Mikä yksittäinen asia tekisi palvelustamme sinulle paremman?"

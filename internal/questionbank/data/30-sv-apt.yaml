@@ -1,0 +1,109 @@
+# Swedish standard questions: the workplace meeting (APT, arbetsplatsträff),
+# the regular meeting where a Swedish manager and employees discuss the
+# work environment, goals and information together.
+category: sv-apt
+topic: {en: Workplace meeting (APT), sv: Arbetsplatsträff (APT), nb: Personalmøte, da: Personalemøde, fi: Työpaikkakokous}
+tags: [svensk-standard, meeting]
+questions:
+  - id: sv-apt-check-in
+    slide: {type: word_cloud, max_entries: 1}
+    en:
+      title: "Check-in: one word for how you arrive at today's workplace meeting"
+    sv:
+      title: "Incheckning: ett ord om hur du kommer till dagens APT"
+    nb:
+      title: "Innsjekk: ett ord om hvordan du kommer til dagens personalmøte"
+    da:
+      title: "Check-in: ét ord om, hvordan du kommer til dagens personalemøde"
+    fi:
+      title: "Aloituskierros: yksi sana siitä, millä mielellä tulet tämän päivän työpaikkakokoukseen"
+
+  - id: sv-apt-went-well
+    slide: {type: open_text, max_entries: 2}
+    en:
+      title: "What has gone well at our workplace since the last meeting?"
+    sv:
+      title: "Vad har gått bra på arbetsplatsen sedan förra APT?"
+    nb:
+      title: "Hva har gått bra på arbeidsplassen siden forrige personalmøte?"
+    da:
+      title: "Hvad er gået godt på arbejdspladsen siden sidste personalemøde?"
+    fi:
+      title: "Mikä on mennyt työpaikalla hyvin edellisen kokouksen jälkeen?"
+
+  - id: sv-apt-work-environment
+    slide: {type: yes_no, dont_know: true}
+    en:
+      title: "Is there a work environment issue we should raise today?"
+    sv:
+      title: "Finns det någon arbetsmiljöfråga vi behöver ta upp i dag?"
+    nb:
+      title: "Er det en arbeidsmiljøsak vi bør ta opp i dag?"
+    da:
+      title: "Er der et arbejdsmiljøspørgsmål, vi bør tage op i dag?"
+    fi:
+      title: "Onko jokin työympäristöasia, joka meidän pitäisi ottaa tänään esille?"
+
+  - id: sv-apt-information
+    slide: {type: multiple_choice, multi_select: true, max_choices: 2}
+    en:
+      title: "How would you rather get information between our workplace meetings?"
+      options: [E-mail, The intranet, A chat channel, Short morning meetings, A notice board, A weekly newsletter]
+    sv:
+      title: "Hur vill du helst få information mellan arbetsplatsträffarna?"
+      options: [Mejl, Intranätet, En chattkanal, Korta morgonmöten, Anslagstavla, Veckobrev]
+    nb:
+      title: "Hvordan vil du helst få informasjon mellom personalmøtene?"
+      options: [E-post, Intranettet, En chattekanal, Korte morgenmøter, Oppslagstavle, Ukebrev]
+    da:
+      title: "Hvordan vil du helst have information mellem personalemøderne?"
+      options: [E-mail, Intranettet, En chatkanal, Korte morgenmøder, Opslagstavle, Ugebrev]
+    fi:
+      title: "Miten haluaisit mieluiten saada tietoa työpaikkakokousten välillä?"
+      options: [Sähköpostilla, Intranetistä, Chat-kanavalla, Lyhyissä aamupalavereissa, Ilmoitustaululta, Viikkotiedotteella]
+
+  - id: sv-apt-rate
+    slide: {type: scale, scale_min: 1, scale_max: 5}
+    en:
+      title: "What did you think of our workplace meeting?"
+      options: [I can influence things at these meetings, I get the information I need, We use the time well, Work environment issues get enough room]
+      min_label: "Not true at all"
+      max_label: "Completely true"
+    sv:
+      title: "Vad tyckte du om vår arbetsplatsträff?"
+      options: [Jag kan påverka på APT, Jag får den information jag behöver, Vi använder tiden väl, Arbetsmiljöfrågorna får tillräckligt med utrymme]
+      min_label: "Stämmer inte alls"
+      max_label: "Stämmer helt"
+    nb:
+      title: "Hva syntes du om personalmøtet vårt?"
+      options: [Jeg kan påvirke på disse møtene, Jeg får den informasjonen jeg trenger, Vi bruker tiden godt, Arbeidsmiljøsakene får nok plass]
+      min_label: "Stemmer ikke i det hele tatt"
+      max_label: "Stemmer helt"
+    da:
+      title: "Hvad syntes du om vores personalemøde?"
+      options: [Jeg kan få indflydelse på disse møder, Jeg får den information jeg har brug for, Vi bruger tiden godt, Arbejdsmiljøspørgsmålene får plads nok]
+      min_label: "Passer slet ikke"
+      max_label: "Passer helt"
+    fi:
+      title: "Mitä mieltä olit työpaikkakokouksestamme?"
+      options: [Voin vaikuttaa asioihin näissä kokouksissa, Saan tarvitsemani tiedon, Käytämme ajan hyvin, Työympäristöasiat saavat riittävästi tilaa]
+      min_label: "Ei pidä lainkaan paikkaansa"
+      max_label: "Pitää täysin paikkansa"
+
+  - id: sv-apt-next-topics
+    slide: {type: ranking}
+    en:
+      title: "Which topics should we give the most time at the next workplace meeting?"
+      options: [Work environment, Our goals and results, Budget and finances, Skills development, Changes in our work, Social activities]
+    sv:
+      title: "Vilka punkter ska få mest tid på nästa APT?"
+      options: [Arbetsmiljö, Våra mål och resultat, Budget och ekonomi, Kompetensutveckling, Förändringar i verksamheten, Sociala aktiviteter]
+    nb:
+      title: "Hvilke saker bør få mest tid på neste personalmøte?"
+      options: [Arbeidsmiljø, Målene og resultatene våre, Budsjett og økonomi, Kompetanseutvikling, Endringer i virksomheten, Sosiale aktiviteter]
+    da:
+      title: "Hvilke punkter skal have mest tid på næste personalemøde?"
+      options: [Arbejdsmiljø, Vores mål og resultater, Budget og økonomi, Kompetenceudvikling, Forandringer i arbejdet, Sociale aktiviteter]
+    fi:
+      title: "Mille aiheille pitäisi antaa eniten aikaa seuraavassa työpaikkakokouksessa?"
+      options: [Työympäristö, Tavoitteemme ja tuloksemme, Budjetti ja talous, Osaamisen kehittäminen, Muutokset työssämme, Yhteinen toiminta]
