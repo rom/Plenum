@@ -40,6 +40,7 @@ const (
 	sourceBank = "bank"
 	sourceText = "text"
 	sourceCSV  = "csv"
+	sourceAI   = "ai"
 )
 
 var (
@@ -70,8 +71,12 @@ type quizgenQuestion struct {
 type quizgenRequest struct {
 	Source string `json:"source"`
 	quizgen.Spec
-	// Text is the pasted text of the text and csv sources.
+	// Text is the pasted text of the text and csv sources, or the text
+	// the ai source bases its questions on.
 	Text string `json:"text"`
+	// Topic and Difficulty (0 mixed, 1-5) are for the ai source.
+	Topic      string `json:"topic"`
+	Difficulty int    `json:"difficulty"`
 }
 
 // quizCandidates lists the questions the caller may use in language
@@ -192,8 +197,10 @@ func (s *Server) quizgenQuestions(w http.ResponseWriter, r *http.Request, p *mod
 		s.quizgenBank(w, r, &in.Spec)
 	case sourceText, sourceCSV:
 		s.quizgenText(w, r, &in)
+	case sourceAI:
+		s.quizgenAI(w, r, p, &in)
 	default:
-		s.fail(w, r, &model.ValidationError{Field: "source", Message: "must be bank, text or csv"})
+		s.fail(w, r, &model.ValidationError{Field: "source", Message: "must be bank, text, csv or ai"})
 	}
 }
 
