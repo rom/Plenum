@@ -25,7 +25,9 @@
   import { lang, t } from '../state/i18n.svelte';
   import Icon from './Icon.svelte';
 
-  let { id }: { id: string } = $props();
+  // sessions presets the report's sessions (runs), e.g. from the Sessions
+  // list or the run chosen on the results page.
+  let { id, sessions: preset = [] }: { id: string; sessions?: string[] } = $props();
   const uid = 'rb-' + Math.random().toString(36).slice(2, 9);
   const base = () => `/api/v1/presentations/${encodeURIComponent(id)}`;
 
@@ -33,6 +35,9 @@
   let list = $state<List | null>(null);
   let opts = $state<BreakdownOptions | null>(null);
   let spec = $state<ReportSpec>(defaultReportSpec());
+  $effect(() => {
+    if (preset.length) spec.sessions = [...preset];
+  });
   let name = $state('');
   let editing = $state('');
   let busy = $state(false);
@@ -146,7 +151,7 @@
   }
 </script>
 
-<section class="rb card" aria-labelledby={uid}>
+<section class="rb card" id="report" aria-labelledby={uid}>
   <h2 id={uid} tabindex="-1"><Icon name="file" size={22} /> {t('report.title')}</h2>
   <p class="hint">{t('report.intro')}</p>
   {#if !list || !opts}

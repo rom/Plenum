@@ -472,6 +472,59 @@ async function linkChecks(browser, op, srv, ctxOpts) {
   for (const id of [origin.id, target.id]) await api(op, srv.url, 'DELETE', `/api/v1/presentations/${id}`);
 }
 
+// Dashboard marks and sessions (runs): a card in a coloured folder that is
+// shared and was used twice, the folder dialog with the colour choice, the
+// "new session" confirmation, the Sessions list with two runs selected and
+// its download dialog, and the results page showing an earlier session.
+async function sessionChecks(browser, op, srv, ctxOpts) {
+  const folder = await api(op, srv.url, 'POST', '/api/v1/folders', { name: 'Course runs', color: 'teal' });
+  const pres = await api(op, srv.url, 'POST', '/api/v1/presentations/import', {
+    title: 'Course feedback',
+    slides: [{ type: 'multiple_choice', title: 'How was it?', options: [{ label: 'Good' }, { label: 'Fine' }] }],
+  });
+  await api(op, srv.url, 'PUT', `/api/v1/presentations/${pres.id}/folder`, { folder_id: folder.id });
+  await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/access`, { email: 'ada.lovelace@example.org', role: 'viewer' }).catch(() => {});
+  for (let i = 0; i < 2; i++) {
+    if (i) await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/sessions`, { label: 'Spring' });
+    await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'start' });
+    await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'stop' });
+  }
+  const page = await op.newPage();
+  await page.goto(srv.url + '/dashboard');
+  await page.waitForSelector('.pcard .runsline');
+  await check(page, 'dashboard: shared marker, usage counter and folder colour', { settle: 600 });
+  await page.locator('.folders button', { hasText: 'Course runs' }).click();
+  await page.getByRole('button', { name: 'Edit folder Course runs' }).click();
+  await page.waitForSelector('dialog[open] .swatches');
+  await check(page, 'dashboard: folder dialog with colours', { settle: 400 });
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('dialog[open]', { state: 'detached' });
+  await page.locator('.pcard button', { hasText: 'New session' }).first().click();
+  await page.waitForSelector('dialog[open] #ask-title');
+  await check(page, 'dashboard: new session confirmation', { settle: 400 });
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('dialog[open]', { state: 'detached' });
+
+  await page.goto(srv.url + '/sessions');
+  await page.waitForSelector('table.data tbody tr');
+  await check(page, 'sessions list', { settle: 600 });
+  await page.getByRole('checkbox', { name: 'Select Course feedback Spring' }).check();
+  await page.getByRole('checkbox', { name: 'Select Course feedback #1' }).check();
+  await check(page, 'sessions: two runs selected', { settle: 400 });
+  await page.getByRole('button', { name: 'Download results' }).click();
+  await page.waitForSelector('dialog[open] .dl a');
+  await check(page, 'sessions: download dialog', { settle: 400 });
+  await page.keyboard.press('Escape');
+
+  const runs = await api(op, srv.url, 'GET', `/api/v1/sessions?presentation=${pres.id}&sort=oldest`);
+  await page.goto(srv.url + `/results/${pres.id}?run=${runs.items[0].id}`);
+  await page.waitForSelector('.runnote');
+  await check(page, 'results: an earlier session', { settle: 800 });
+  await page.close();
+  await api(op, srv.url, 'DELETE', `/api/v1/presentations/${pres.id}`);
+  await api(op, srv.url, 'DELETE', `/api/v1/folders/${folder.id}`);
+}
+
 async function main() {
   const srv = await startServer();
   const browser = await chromium.launch();
@@ -728,9 +781,18 @@ async function main() {
       // CI runs this setup once per theme on the same server, so the dark
       // pass sees each catalogue item twice; either copy will do.
       await check(page, 'catalogue', { settle: 600 });
+      // The starter content is added in the background when the server
+      // starts and can finish after the items above were submitted, so
+      // the list order is not fixed: search for each item instead.
+      const findItem = async (title) => {
+        await page.locator('.filters input[type=search]').first().fill(title);
+        await page.locator('.results .item .open', { hasText: title }).first().waitFor();
+      };
+      await findItem('The sun is a star.');
       await page.locator('.results .item .open', { hasText: 'The sun is a star.' }).first().click();
       await page.waitForSelector('.review textarea');
       await check(page, 'catalogue: item in review');
+      await findItem('What is 2 + 2?');
       await page.locator('.results .item .open', { hasText: 'What is 2 + 2?' }).first().click();
       await page.getByRole('button', { name: 'Show statistics' }).click();
       await page.waitForSelector('.stats dl');
@@ -2290,6 +2352,7 @@ async function main() {
       await api(op, srv.url, 'DELETE', `/api/v1/presentations/${qrp.id}`);
       await soundChecks(browser, op, srv, ctxOpts);
       await linkChecks(browser, op, srv, ctxOpts);
+      await sessionChecks(browser, op, srv, ctxOpts);
       // Compliance tabs (legal holds, trash, approvals, audit integrity).
       const tabs = page.locator('[role=tab]');
       for (let i = 3; i < (await tabs.count()); i++) {
