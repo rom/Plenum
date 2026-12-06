@@ -1,9 +1,41 @@
 package model
 
 import (
+	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 )
+
+// The editor saves an agenda already cleaned (web/src/lib/special.ts,
+// agendaOf) so the copy the server sends back is the same; a difference
+// made the editor rebuild its rows and lose a new, empty agenda item. Both
+// sides check the same cases.
+func TestSpecial_AgendaCleaningMatchesEditor(t *testing.T) {
+	raw, err := os.ReadFile("testdata/agenda_clean.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var f struct {
+		Cases []struct{ In, Out string }
+	}
+	if err := json.Unmarshal(raw, &f); err != nil || len(f.Cases) < 10 {
+		t.Fatal(err, len(f.Cases))
+	}
+	for _, c := range f.Cases {
+		s := Slide{Type: Start, Agenda: []string{c.In, "Next"}}
+		if err := NormalizeSlide(&s, 0); err != nil {
+			t.Fatal(err)
+		}
+		want := []string{c.Out, "Next"}
+		if c.Out == "" {
+			want = want[1:]
+		}
+		if strings.Join(s.Agenda, "|") != strings.Join(want, "|") {
+			t.Errorf("%q: got %q, want %q", c.In, s.Agenda, want)
+		}
+	}
+}
 
 func TestSpecial_NormalizeAndValidate(t *testing.T) {
 	start := Slide{Type: Start, Agenda: []string{" Intro ", "", "Lunch"}, Timer: 300, TimerStart: TimerStartAuto, Options: []Option{{Label: "x"}},
