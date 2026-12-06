@@ -395,3 +395,68 @@ func (s *Server) handleRestoreVersion(w http.ResponseWriter, r *http.Request) {
 		map[string]any{"version": v.ID, "seq": v.Seq, "revision": next.Revision, "live": s.sessionActive(cur.ID)})
 	writeJSON(w, http.StatusOK, map[string]any{"presentation": next, "version": viewPresVersion(*v)})
 }
+
+// slideChange is one version in the history of a slide.
+type slideChange struct {
+	Version presVersionView `json:"version"`
+	// Kind is added (first seen, or back after a removal), changed or
+	// removed.
+	Kind string `json:"kind"`
+	// Slide is the slide in that version; for "removed" its last content
+	// before the removal.
+	Slide *model.Slide `json:"slide"`
+	// Position is 1-based (for "removed": where it was), After the id of
+	// the slide before it ("" when first).
+	Position int    `json:"position"`
+	After    string `json:"after"`
+}
+
+// slideHistory turns the versions of one slide (oldest first) into the
+// versions where it appeared, changed or disappeared, newest first.
+func slideHistory(list []store.VersionSlide) []slideChange {
+	out := []slideChange{}
+	var prev *store.VersionSlide
+	for i := range list {
+		vs := &list[i]
+		var ch *slideChange
+		switch {
+		case vs.Slide != nil && (prev == nil || prev.Slide == nil):
+			ch = &slideChange{Kind: collab.DiffAdded, Slide: vs.Slide, Position: vs.Index + 1, After: vs.After}
+		case vs.Slide != nil && string(collab.SlideJSON(vs.Slide)) != string(collab.SlideJSON(prev.Slide)):
+			ch = &slideChange{Kind: collab.DiffChanged, Slide: vs.Slide, Position: vs.Index + 1, After: vs.After}
+		case vs.Slide == nil && prev != nil && prev.Slide != nil:
+			ch = &slideChange{Kind: collab.DiffRemoved, Slide: prev.Slide, Position: prev.Index + 1, After: prev.After}
+		}
+		if ch != nil {
+			ch.Version = viewPresVersion(vs.Version)
+			out = append(out, *ch)
+		}
+		prev = vs
+	}
+	for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
+		out[i], out[j] = out[j], out[i]
+	}
+	return out
+}
+
+// handleSlideHistory lists the versions in which one slide was added,
+// changed or removed, with its content in each, so the editor can show
+// and restore a single slide (also one deleted since).
+func (s *Server) handleSlideHistory(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.loadPres(w, r, auth.ActRead)
+	if !ok {
+		return
+	}
+	sid := r.PathValue("sid")
+	if !model.ValidID(sid) {
+		writeErr(w, http.StatusNotFound, "not_found", "not found")
+		return
+	}
+	list, err := s.store.VersionSlides(r.Context(), p.ID, sid)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	_, idx := p.SlideByID(sid)
+	writeJSON(w, http.StatusOK, map[string]any{"slide_id": sid, "current": idx >= 0, "changes": slideHistory(list)})
+}

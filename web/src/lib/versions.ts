@@ -2,7 +2,7 @@
 // keeps the versions; see /api/v1/presentations/{id}/versions.
 
 import { formatNumber } from './format';
-import type { Presentation, SlideType } from './types';
+import type { Presentation, Slide, SlideType } from './types';
 
 /** Counts of differences against the version before (or another version). */
 export interface DiffSummary {
@@ -132,4 +132,68 @@ export function groupDiff(d: Diff): Record<DiffKind, SlideDiff[]> {
   const out: Record<DiffKind, SlideDiff[]> = { added: [], removed: [], changed: [], moved: [] };
   for (const s of d.slides) out[s.kind]?.push(s);
   return out;
+}
+
+// ---------- slide history ----------
+
+/** One version in the history of a slide (GET …/slides/{sid}/history). */
+export interface SlideChange {
+  version: VersionMeta;
+  /** added (first seen or back again), changed or removed. */
+  kind: 'added' | 'changed' | 'removed';
+  /** The slide in that version; for "removed" its content before. */
+  slide: Slide;
+  /** 1-based position in that version (for "removed": where it was). */
+  position: number;
+  /** Id of the slide before it in that version ("" when first). */
+  after: string;
+}
+
+export interface SlideHistory {
+  slide_id: string;
+  /** Whether the slide is in the presentation now. */
+  current: boolean;
+  changes: SlideChange[];
+}
+
+/** The i18n key of a slide history entry (`versions.slide.<kind>`). */
+export function slideChangeKey(c: Pick<SlideChange, 'kind'>): string {
+  return 'versions.slide.' + c.kind;
+}
+
+/** The id of the slide before `id` in `slides` ("" when first or missing). */
+export function afterOf(slides: Pick<Slide, 'id'>[], id: string): string {
+  const i = slides.findIndex((s) => s.id === id);
+  return i > 0 ? slides[i - 1].id : '';
+}
+
+export interface RestoredSlide {
+  slides: Slide[];
+  /** Index of the restored slide. */
+  index: number;
+  /** True when the slide was not in the deck and was put back. */
+  inserted: boolean;
+}
+
+/**
+ * Puts a slide from a version back into `slides`: it replaces the slide
+ * with the same id, or, when that slide was deleted since, goes back to its
+ * former place: after the slide that preceded it (`after`), else at its
+ * former 1-based `position` (clamped), at the start when it was first.
+ */
+export function restoreSlideInto(slides: Slide[], slide: Slide, after: string, position: number): RestoredSlide {
+  const copy = structuredClone(slide);
+  const out = slides.slice();
+  const at = out.findIndex((s) => s.id === slide.id);
+  if (at >= 0) {
+    out[at] = copy;
+    return { slides: out, index: at, inserted: false };
+  }
+  let index: number;
+  const prev = after ? out.findIndex((s) => s.id === after) : -1;
+  if (prev >= 0) index = prev + 1;
+  else if (!after) index = 0;
+  else index = Math.max(0, Math.min(out.length, Math.floor(position) - 1));
+  out.splice(index, 0, copy);
+  return { slides: out, index, inserted: true };
 }

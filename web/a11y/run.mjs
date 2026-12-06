@@ -441,6 +441,38 @@ async function versionChecks(browser, op, srv, ctxOpts) {
   await api(op, srv.url, 'DELETE', `/api/v1/presentations/${pres.id}`);
 }
 
+// Slide history: the History dialog of the selected slide (versions where
+// it was added, changed or removed, with a preview) and the editor after
+// "Restore this slide".
+async function slideHistoryChecks(browser, op, srv, ctxOpts) {
+  const pres = await api(op, srv.url, 'POST', '/api/v1/presentations/import', {
+    title: 'Slide history deck',
+    slides: [
+      { type: 'content', title: 'Welcome' },
+      { type: 'multiple_choice', title: 'Pick a day', options: [{ label: 'Monday' }, { label: 'Friday' }] },
+    ],
+  });
+  const cur = await api(op, srv.url, 'GET', `/api/v1/presentations/${pres.id}`);
+  cur.slides[1].title = 'Pick the best day';
+  await api(op, srv.url, 'PUT', `/api/v1/presentations/${pres.id}`, cur);
+  await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/versions`, { name: 'Clearer question' });
+  const ed = await op.newPage();
+  await ed.goto(srv.url + '/edit/' + pres.id);
+  await ed.waitForSelector('.slides li');
+  await ed.locator('#slide-item-1').click();
+  await ed.getByRole('button', { name: 'History', exact: true }).click();
+  await ed.waitForSelector('dialog[open] .changes li');
+  await check(ed, 'editor: slide history', { settle: 600 });
+  await ed.locator('dialog[open] .changes li').last().getByRole('button', { name: /^View/ }).click();
+  await check(ed, 'editor: slide history with an older version shown', { settle: 400 });
+  await ed.locator('dialog[open] .changes li').last().getByRole('button', { name: /^Restore this slide/ }).click();
+  await ed.waitForSelector('dialog[open] .changes', { state: 'detached' });
+  await ed.waitForSelector('.status.saved');
+  await check(ed, 'editor: after restoring a slide', { settle: 400 });
+  await ed.close();
+  await api(op, srv.url, 'DELETE', `/api/v1/presentations/${pres.id}`);
+}
+
 // Links between presentations: the editor's link list with a broken link,
 // the link picker with the target's slides, the console's link buttons, the
 // breadcrumb after following a link, the "audience moved" notice of the
@@ -2332,6 +2364,7 @@ async function main() {
       await soundChecks(browser, op, srv, ctxOpts);
       await linkChecks(browser, op, srv, ctxOpts);
       await versionChecks(browser, op, srv, ctxOpts);
+      await slideHistoryChecks(browser, op, srv, ctxOpts);
       // Compliance tabs (legal holds, trash, approvals, audit integrity).
       const tabs = page.locator('[role=tab]');
       for (let i = 3; i < (await tabs.count()); i++) {

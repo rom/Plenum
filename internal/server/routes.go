@@ -132,6 +132,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("DELETE /api/v1/presentations/{id}/versions/{vid}", full(s.handleDeleteVersion))
 	mux.HandleFunc("GET /api/v1/presentations/{id}/versions/{vid}/compare", full(s.handleCompareVersion))
 	mux.HandleFunc("POST /api/v1/presentations/{id}/versions/{vid}/restore", full(s.handleRestoreVersion))
+	mux.HandleFunc("GET /api/v1/presentations/{id}/slides/{sid}/history", full(s.handleSlideHistory))
 	mux.HandleFunc("DELETE /api/v1/presentations/{id}", full(s.handleDeletePresentation))
 	mux.HandleFunc("POST /api/v1/presentations/{id}/duplicate", p(auth.PermPresentationCreate, s.handleDuplicate))
 	mux.HandleFunc("GET /api/v1/presentations/{id}/document", full(s.handleExportDocument))
