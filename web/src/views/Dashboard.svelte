@@ -20,6 +20,7 @@
   import RehearseDialog from '../components/RehearseDialog.svelte';
   import ScheduleDialog from '../components/ScheduleDialog.svelte';
   import TemplatePicker from '../components/TemplatePicker.svelte';
+  import QuizGenerator from '../components/QuizGenerator.svelte';
   import { personLabel, shareAllows } from '../lib/sharing';
   import { aiQuestions, aiStatus, metaKey, type AIMeta } from '../lib/ai';
   import Tour from '../components/Tour.svelte';
@@ -44,6 +45,7 @@
   let showImport = $state(false);
   let showConvert = $state(false);
   let showTranscript = $state(false);
+  let showQuizgen = $state(false);
   let busy = $state(false);
   let error = $state('');
   let importText = $state('');
@@ -458,6 +460,8 @@
       <button class="tile" onclick={() => { resetModals(); showTranscript = true; }}><span class="ti"><Icon name="chat" size={24} /></span><strong>{t('dash.transcript')}</strong></button>
       <button class="tile" onclick={() => { resetModals(); showImport = true; }}><span class="ti"><Icon name="upload" size={24} /></span><strong>{t('dash.import')}</strong></button>
       <a class="tile" href="/catalogue"><span class="ti"><Icon name="folder" size={24} /></span><strong>{t('catalogue.title')}</strong><small>{t('catalogue.tileHint')}</small></a>
+      <!-- Last, so the earlier tiles keep their places (the a11y and screenshot runs pick them by position). -->
+      <button class="tile" onclick={() => { resetModals(); showQuizgen = true; }} data-quizgen-open><span class="ti"><Icon name="trophy" size={24} /></span><strong>{t('quizgen.tile')}</strong><small>{t('quizgen.tileHint')}</small></button>
     </section>
   {/if}
 
@@ -616,6 +620,8 @@
 </Modal>
 {#if shareTarget}<ShareDialog bind:open={shareOpen} presentationId={shareTarget.id} title={shareTarget.title} />{/if}
 
+{#if showQuizgen}<QuizGenerator bind:open={showQuizgen} oncreated={(p) => navigate('/edit/' + p.id)} />{/if}
+
 <Modal bind:open={showTemplates} title={t('dash.fromTemplate')} wide>
   <TemplatePicker builtins={templates} {busy} oncreate={(id) => create({ template: id })} />
 </Modal>
@@ -747,7 +753,7 @@
   .ai-live { min-height: 1.5em; display: flex; gap: 0.4rem; align-items: center; font-size: 0.9rem; }
   .head h1 { margin: 0; }
   .seg { display: flex; gap: 0.3rem; }
-  .create { display: grid; grid-template-columns: 1.6fr repeat(5, 1fr); gap: 0.8rem; margin-bottom: 1.6rem; }
+  .create { display: grid; grid-template-columns: 1.6fr repeat(6, 1fr); gap: 0.8rem; margin-bottom: 1.6rem; }
   a.tile { text-decoration: none; }
   .tile { display: grid; justify-items: start; align-content: start; gap: 0.3rem; text-align: start; padding: 1rem 1.1rem; min-height: 112px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; cursor: pointer; box-shadow: var(--shadow); transition: transform 0.15s var(--ease), border-color 0.2s; }
   .tile:hover { transform: translateY(-2px); border-color: var(--primary); }

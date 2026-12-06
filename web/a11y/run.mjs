@@ -1379,6 +1379,111 @@ async function logoChecks(browser, op, srv, ctxOpts) {
   await api(op, srv.url, 'DELETE', `/api/v1/presentations/${cp.id}`);
 }
 
+// The quiz generator: the dashboard's tile opens the wizard; each step (the
+// source, the question bank's choices, the preview with a swapped
+// question, the common options), the text source with its live errors and
+// the CSV example, creating the quiz, and the editor's "Generate quiz",
+// which adds the questions after the current slide. Also the wizard at
+// 320 px, where nothing may scroll sideways.
+async function quizgenChecks(browser, op, srv, ctxOpts) {
+  const step = (page, s) => page.waitForSelector(`dialog[open] [data-quizgen-step="${s}"]`);
+  const dlg = (page) => page.locator('dialog[open]');
+  const button = (page, name) => dlg(page).getByRole('button', { name, exact: true });
+  const wide = (page) => page.evaluate(() => [...document.querySelectorAll('dialog[open], dialog[open] .qg, dialog[open] .qg *')].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX === 'visible' && e.tagName !== 'PRE').map((e) => e.tagName + '.' + e.className));
+  const ctx = await browser.newContext(ctxOpts);
+  const login = await ctx.request.post(srv.url + '/api/v1/auth/login', { headers: { Origin: srv.url }, data: { email: srv.email, password: srv.password } });
+  if (!login.ok()) throw new Error('quizgen: sign-in failed ' + login.status());
+  await api(ctx, srv.url, 'PUT', '/api/v1/auth/tour', { done: true });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => console.log('   page error:', e.message));
+  await quietSignIn(page, ctx, srv);
+  await page.goto(srv.url + '/dashboard');
+  await page.click('.create [data-quizgen-open]');
+  await step(page, 'source');
+  await check(page, 'quiz generator: source step', { settle: 400 });
+  // The question bank: topics come from the bank even without starter content.
+  await button(page, 'Continue').click();
+  await step(page, 'questions');
+  await page.waitForSelector('dialog[open] .topics input[type=checkbox]');
+  await check(page, 'quiz generator: question bank choices', { settle: 300 });
+  await button(page, 'Generate questions').click();
+  await step(page, 'preview');
+  if ((await page.evaluate(() => document.activeElement?.tagName)) !== 'H3') throw new Error('quizgen: focus did not move to the preview heading');
+  await check(page, 'quiz generator: preview', { settle: 400 });
+  const firstTitle = () => dlg(page).locator('.preview > li').first().locator('input').first().inputValue();
+  const before = await firstTitle();
+  await dlg(page).locator('.preview > li').first().getByRole('button', { name: /^Swap/ }).click();
+  await page.waitForFunction((b) => document.querySelector('dialog[open] .preview > li input')?.value !== b, before);
+  await check(page, 'quiz generator: preview after a swap', { settle: 300 });
+  await button(page, 'Continue').click();
+  await step(page, 'finish');
+  await check(page, 'quiz generator: common options', { settle: 300 });
+  // Back to the start, for the text source.
+  for (const s of ['preview', 'questions', 'source']) {
+    await button(page, 'Back').click();
+    await step(page, s);
+  }
+  await dlg(page).locator('input[name=quizgen-source][value=text]').check();
+  await button(page, 'Continue').click();
+  await step(page, 'questions');
+  await dlg(page).locator('textarea').fill('Q: What is 2 + 2?\n* 4\n- 5\n\nQ: No right answer\n- a\n- b\n\nstray line');
+  await page.waitForSelector('dialog[open] #qg-live .issues li');
+  await check(page, 'quiz generator: text with errors', { settle: 300 });
+  await dlg(page).locator('input[name=quizgen-format][value=csv]').check();
+  await button(page, 'Use the example').click();
+  await check(page, 'quiz generator: CSV example', { settle: 300 });
+  await button(page, 'Generate questions').click();
+  await step(page, 'preview');
+  await button(page, 'Continue').click();
+  await step(page, 'finish');
+  await button(page, 'Create quiz').click();
+  await page.waitForURL(/\/edit\//);
+  const id = page.url().split('/edit/')[1].split(/[?#]/)[0];
+  const created = await api(ctx, srv.url, 'GET', `/api/v1/presentations/${id}`);
+  if (!created.slides.some((s) => s.type === 'quiz')) throw new Error('quizgen: the created quiz has no questions');
+  // The editor: add more questions after the current slide.
+  await page.waitForSelector('.editor [data-quizgen-open], [data-quizgen-open]');
+  await page.click('[data-quizgen-open]');
+  await step(page, 'source');
+  await check(page, 'quiz generator: from the editor', { settle: 300 });
+  await dlg(page).locator('input[name=quizgen-source][value=text]').check();
+  await button(page, 'Continue').click();
+  await step(page, 'questions');
+  await dlg(page).locator('textarea').fill('Capital of Finland? | Helsinki | Turku | Tampere\nThe sun is a star. | True | False');
+  await button(page, 'Generate questions').click();
+  await step(page, 'preview');
+  await button(page, 'Continue').click();
+  await step(page, 'finish');
+  await button(page, 'Add after this slide').click();
+  await page.waitForSelector('dialog[open] [data-quizgen-step]', { state: 'detached' });
+  await page.waitForFunction(async ([u, i, n]) => (await (await fetch(`${u}/api/v1/presentations/${i}`)).json()).slides.length > n, [srv.url, id, created.slides.length], { timeout: 15000 });
+  await check(page, 'quiz generator: questions added in the editor', { settle: 400 });
+  await api(ctx, srv.url, 'DELETE', `/api/v1/presentations/${id}`);
+  await ctx.close();
+  // 320 px: the source step and the preview reflow.
+  const small = await browser.newContext({ ...ctxOpts, viewport: { width: 320, height: 640 } });
+  await small.request.post(srv.url + '/api/v1/auth/login', { headers: { Origin: srv.url }, data: { email: srv.email, password: srv.password } });
+  const sp = await small.newPage();
+  await quietSignIn(sp, small, srv);
+  await sp.goto(srv.url + '/dashboard');
+  await sp.click('.create [data-quizgen-open]');
+  await step(sp, 'source');
+  await dlg(sp).locator('input[name=quizgen-source][value=text]').check();
+  await button(sp, 'Continue').click();
+  await step(sp, 'questions');
+  await dlg(sp).locator('textarea').fill('A rather long question about the sea? | Pacific | Atlantic | Indian\nQ: Bad\n- a');
+  await sp.waitForSelector('dialog[open] #qg-live .issues li');
+  await check(sp, 'quiz generator (320 px): text step', { settle: 300 });
+  let w = await wide(sp);
+  if (w.length) throw new Error('quizgen (320 px): the text step scrolls sideways: ' + w.join(', '));
+  await button(sp, 'Generate questions').click();
+  await step(sp, 'preview');
+  await check(sp, 'quiz generator (320 px): preview', { settle: 300 });
+  w = await wide(sp);
+  if (w.length) throw new Error('quizgen (320 px): the preview scrolls sideways: ' + w.join(', '));
+  await small.close();
+}
+
 async function main() {
   const srv = await startServer();
   const browser = await chromium.launch();
@@ -3224,6 +3329,7 @@ async function main() {
       await helpChecks(browser, op, srv, ctxOpts);
       await fx2Checks(browser, op, srv, ctxOpts);
       await logoChecks(browser, op, srv, ctxOpts);
+      await quizgenChecks(browser, op, srv, ctxOpts);
       // Compliance tabs (legal holds, trash, approvals, audit integrity).
       const tabs = page.locator('[role=tab]');
       for (let i = 3; i < (await tabs.count()); i++) {
