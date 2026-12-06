@@ -53,13 +53,16 @@ Remaining findings are expected and deliberate:
 | `PrivateNetwork=` off | It is a network server |
 | `DeviceAllow=` | `PrivateDevices=yes` already gives a minimal /dev |
 
-If you enable the `CAP_NET_BIND_SERVICE` alternative, the score rises slightly.
+If you enable the `CAP_NET_BIND_SERVICE` alternative (with `SystemCallFilter=capset`), the score rises slightly.
 
 ## Port below 1024
 
 Prefer a reverse proxy (examples/nginx, examples/caddy) on 443. If Plenum must
-bind 443 itself, use the commented `CAP_NET_BIND_SERVICE` lines and set
-`server.listen: ":443"` plus `server.tls`. `scripts/tls-letsencrypt.sh` gets a
+bind 443 itself, use the commented `CAP_NET_BIND_SERVICE` lines, uncomment
+`SystemCallFilter=capset` (Plenum drops the capability once it listens, and
+`capset` is otherwise filtered as part of `@privileged`), and set
+`server.listen: ":443"` plus `server.tls`. The `sandbox` line in the journal
+then shows `"capabilities_dropped":true` and no warnings. `scripts/tls-letsencrypt.sh` gets a
 Let's Encrypt certificate that the `plenum` group can read and keeps it
 renewed, and `scripts/tls-selfsigned.sh` makes a self-signed one for testing
 (see [TLS certificates](../../docs/CONFIG.md#tls-certificates)).

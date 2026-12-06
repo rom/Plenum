@@ -2,7 +2,9 @@
 """Generate (or check) the Kubernetes seccomp profile for Plenum.
 
 The profile is an allow-list derived from the systemd unit
-(deploy/systemd/plenum.service):
+(deploy/systemd/plenum.service), whose SystemCallFilter= lines are read in
+order (the first sets up an allow-list, later ones add to it, and "~" lines
+remove from it); at present:
 
     SystemCallFilter=@system-service
     SystemCallFilter=~@privileged @resources @mount @debug @module @raw-io
@@ -17,14 +19,19 @@ or aarch64. Two deliberate differences from the unit:
     it execs /usr/local/bin/plenum. Plenum's own filter denies execve and
     execveat as soon as it has started, so the process still cannot run
     other programs.
-  * capset is allowed (systemd puts it in @privileged): the sandbox drops
-    any capabilities it still holds with capset, and some runtimes set
+  * capset is allowed (systemd puts it in @privileged; the unit allows it
+    only together with its opt-in CAP_NET_BIND_SERVICE lines): the sandbox
+    drops any capabilities it still holds with capset, and some runtimes set
     capabilities after loading the profile. Under no_new_privs and with
     every capability dropped, capset can only lower privileges.
 
 clone3 and io_uring_setup return ENOSYS (like Plenum's own filter) so that
 libraries fall back to clone/epoll; everything else not listed fails with
 EPERM, like SystemCallErrorNumber=EPERM.
+
+--check also fails when a syscall recorded in observed-syscalls.json (what
+scripts/seccomp-verify.py saw Plenum make on amd64 and arm64) is not
+allowed by the profile.
 
 The expansion of the systemd groups comes from the committed snapshot
 systemd-syscall-groups.json, so the result does not depend on the systemd
@@ -48,6 +55,8 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 GROUPS = os.path.join(HERE, "systemd-syscall-groups.json")
+OBSERVED = os.path.join(HERE, "observed-syscalls.json")
+UNIT = os.path.join(ROOT, "deploy", "systemd", "plenum.service")
 OUT = os.path.join(HERE, "plenum.json")
 CHART_COPY = os.path.join(ROOT, "deploy", "helm", "plenum", "files", "seccomp", "plenum.json")
 # The AppArmor profile is written by hand; it is only copied into the chart
@@ -56,9 +65,20 @@ APPARMOR = os.path.join(ROOT, "deploy", "kubernetes", "apparmor", "plenum")
 CHART_APPARMOR = os.path.join(ROOT, "deploy", "helm", "plenum", "files", "apparmor", "plenum")
 SPO = os.path.join(ROOT, "deploy", "kubernetes", "node-profiles", "security-profiles-operator.yaml")
 
-ALLOW_GROUPS = ["@system-service", "@sandbox"]
-DENY_GROUPS = ["@privileged", "@resources", "@mount", "@debug", "@module", "@raw-io",
-               "@reboot", "@swap", "@obsolete", "@clock", "@cpu-emulation"]
+
+def unit_filter():
+    """The unit's active SystemCallFilter= lines as (deny, [names]) pairs."""
+    out = []
+    with open(UNIT, encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if line.startswith("SystemCallFilter="):
+                v = line.split("=", 1)[1].strip()
+                out.append((v.startswith("~"), v.lstrip("~").split()))
+    if not out or out[0][0]:
+        raise SystemExit("%s: the first SystemCallFilter= must be an allow-list" % UNIT)
+    return out
+
 
 # internal/harden/syscalls_amd64.go and syscalls_arm64.go (union). The Go
 # test internal/harden/seccomp_profile_test.go checks this profile against
@@ -138,10 +158,11 @@ def arch_names():
 def build():
     groups = systemd_groups()
     allow = set()
-    for g in ALLOW_GROUPS:
-        allow |= expand(groups, g)
-    for g in DENY_GROUPS:
-        allow -= expand(groups, g)
+    for deny, names in unit_filter():
+        items = set()
+        for n in names:
+            items |= expand(groups, n) if n.startswith("@") else {n}
+        allow = allow - items if deny else allow | items
     allow -= set(PLENUM_DENIED)
     allow |= set(EXTRA_ALLOW)
     allow &= arch_names()
@@ -233,6 +254,19 @@ def main():
     profile, files = outputs()
     if "--check" in sys.argv[1:]:
         bad = False
+        allowed = set(profile["syscalls"][0]["names"]) | set(ENOSYS)
+        try:
+            with open(OBSERVED, encoding="utf-8") as f:
+                observed = json.load(f)
+        except FileNotFoundError:
+            observed = {}
+        for arch, v in sorted(observed.items()):
+            if arch.startswith("_"):
+                continue
+            for n in sorted(set(v["all"]) - allowed):
+                print("%s: %s was seen in use (observed-syscalls.json) but is not allowed" % (arch, n),
+                      file=sys.stderr)
+                bad = True
         for path, text in files.items():
             try:
                 with open(path, encoding="utf-8") as f:

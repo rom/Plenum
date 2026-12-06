@@ -7,7 +7,8 @@ Plain manifests for Plenum, for people who do not use Helm (the chart is in [`..
 | `base/` | kustomize base: one pod, SQLite on a PersistentVolumeClaim, NetworkPolicy, hardened security context |
 | `overlays/cluster-postgres-redis/` | three pods with PostgreSQL and Redis (cluster mode), PodDisruptionBudget, ingress-nginx Ingress |
 | `seccomp/plenum.json` | seccomp allow-list matching the systemd unit and the in-process sandbox |
-| `seccomp/generate.py` | regenerates `plenum.json` (and its copies) from the committed systemd group snapshot `systemd-syscall-groups.json` and the sandbox deny-list (`--refresh-groups` re-reads `systemd-analyze`) |
+| `seccomp/generate.py` | regenerates `plenum.json` (and its copies) from the systemd unit's `SystemCallFilter=` lines, the committed systemd group snapshot `systemd-syscall-groups.json` and the sandbox deny-list (`--refresh-groups` re-reads `systemd-analyze`; `--check` also fails when a syscall in `observed-syscalls.json` is not allowed) |
+| `seccomp/observed-syscalls.json` | the syscalls Plenum was seen to make on amd64 and arm64, recorded by `scripts/seccomp-verify.py --record` ([SECURITY.md](../../docs/SECURITY.md#verifying-the-syscall-filters)) |
 | `apparmor/plenum` | AppArmor profile for the container |
 | `node-profiles/daemonset.yaml` | example DaemonSet that installs both profiles on every node |
 | `node-profiles/security-profiles-operator.yaml` | the same profiles as security-profiles-operator objects (generated) |
