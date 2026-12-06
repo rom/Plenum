@@ -1,0 +1,184 @@
+# Events and conferences: getting to know the audience, sessions and follow-up.
+category: events
+topic: {en: Events and conferences, sv: Evenemang och konferenser, nb: Arrangementer og konferanser, da: Arrangementer og konferencer, fi: Tapahtumat ja konferenssit}
+tags: [event, conference]
+questions:
+  - id: conf-where-from
+    slide: {type: word_cloud, max_entries: 1}
+    en:
+      title: "Which town or city have you travelled from today?"
+    sv:
+      title: "Från vilken ort har du rest hit i dag?"
+    nb:
+      title: "Hvilket sted har du reist hit fra i dag?"
+    da:
+      title: "Hvilken by er du rejst hertil fra i dag?"
+    fi:
+      title: "Miltä paikkakunnalta tulit tänne tänään?"
+
+  - id: conf-first-time
+    slide: {type: multiple_choice}
+    en:
+      title: "How many times have you been to this event?"
+      options: [This is my first time, Two or three times, More than three times, I have lost count]
+    sv:
+      title: "Hur många gånger har du varit på det här evenemanget?"
+      options: [Det här är första gången, Två eller tre gånger, Fler än tre gånger, Jag har tappat räkningen]
+    nb:
+      title: "Hvor mange ganger har du vært på dette arrangementet?"
+      options: [Dette er første gang, To eller tre ganger, Mer enn tre ganger, Jeg har mistet tellingen]
+    da:
+      title: "Hvor mange gange har du været til dette arrangement?"
+      options: [Det er første gang, To eller tre gange, Mere end tre gange, Jeg har mistet tællingen]
+    fi:
+      title: "Monettako kertaa olet tässä tapahtumassa?"
+      options: [Ensimmäistä kertaa, Toista tai kolmatta kertaa, Useammin kuin kolme kertaa, Olen menettänyt laskuista]
+
+  - id: conf-role
+    slide: {type: multiple_choice}
+    en:
+      title: "Which best describes your role?"
+      options: [Management, Specialist or expert, Sales and customer contact, Education or research, Student, Something else]
+    sv:
+      title: "Vad beskriver din roll bäst?"
+      options: [Ledning, Specialist eller expert, Försäljning och kundkontakt, Utbildning eller forskning, Student, Något annat]
+    nb:
+      title: "Hva beskriver rollen din best?"
+      options: [Ledelse, Spesialist eller ekspert, Salg og kundekontakt, Utdanning eller forskning, Student, Noe annet]
+    da:
+      title: "Hvad beskriver bedst din rolle?"
+      options: [Ledelse, Specialist eller ekspert, Salg og kundekontakt, Uddannelse eller forskning, Studerende, Noget andet]
+    fi:
+      title: "Mikä kuvaa rooliasi parhaiten?"
+      options: [Johto, Asiantuntija, Myynti ja asiakastyö, Koulutus tai tutkimus, Opiskelija, Jokin muu]
+
+  - id: conf-session-rate
+    slide: {type: scale, scale_min: 1, scale_max: 5}
+    en:
+      title: "Rate the session you just attended"
+      options: [The content was relevant to me, The speaker was easy to follow, I learned something I can use]
+      min_label: "Strongly disagree"
+      max_label: "Strongly agree"
+    sv:
+      title: "Betygsätt passet du just var på"
+      options: [Innehållet var relevant för mig, Talaren var lätt att följa, Jag lärde mig något jag kan använda]
+      min_label: "Instämmer inte alls"
+      max_label: "Instämmer helt"
+    nb:
+      title: "Gi en vurdering av økten du nettopp var på"
+      options: [Innholdet var relevant for meg, Foredragsholderen var lett å følge, Jeg lærte noe jeg kan bruke]
+      min_label: "Helt uenig"
+      max_label: "Helt enig"
+    da:
+      title: "Bedøm det oplæg, du lige har hørt"
+      options: [Indholdet var relevant for mig, Oplægsholderen var let at følge, "Jeg lærte noget, jeg kan bruge"]
+      min_label: "Helt uenig"
+      max_label: "Helt enig"
+    fi:
+      title: "Arvioi osio, jota juuri kuuntelit"
+      options: [Sisältö oli minulle olennaista, Puhujaa oli helppo seurata, "Opin jotain, mitä voin käyttää"]
+      min_label: "Täysin eri mieltä"
+      max_label: "Täysin samaa mieltä"
+
+  - id: conf-next-topics
+    slide: {type: ranking}
+    en:
+      title: "Which topics should we cover at the next event?"
+      options: [Artificial intelligence, Sustainability, Leadership, Customer experience, Security, Working life of the future]
+    sv:
+      title: "Vilka ämnen ska vi ta upp på nästa evenemang?"
+      options: [Artificiell intelligens, Hållbarhet, Ledarskap, Kundupplevelse, Säkerhet, Framtidens arbetsliv]
+    nb:
+      title: "Hvilke temaer bør vi ta opp på neste arrangement?"
+      options: [Kunstig intelligens, Bærekraft, Ledelse, Kundeopplevelse, Sikkerhet, Fremtidens arbeidsliv]
+    da:
+      title: "Hvilke emner skal vi tage op ved næste arrangement?"
+      options: [Kunstig intelligens, Bæredygtighed, Ledelse, Kundeoplevelse, Sikkerhed, Fremtidens arbejdsliv]
+    fi:
+      title: "Mitä aiheita seuraavassa tapahtumassa pitäisi käsitellä?"
+      options: [Tekoäly, Kestävä kehitys, Johtaminen, Asiakaskokemus, Tietoturva, Tulevaisuuden työelämä]
+
+  - id: conf-networking
+    slide: {type: slider, min_value: 0, max_value: 30, step: 1}
+    en:
+      title: "How many new people have you talked to today?"
+    sv:
+      title: "Hur många nya personer har du pratat med i dag?"
+    nb:
+      title: "Hvor mange nye folk har du snakket med i dag?"
+    da:
+      title: "Hvor mange nye mennesker har du talt med i dag?"
+    fi:
+      title: "Kuinka monen uuden ihmisen kanssa olet jutellut tänään?"
+
+  - id: conf-ask-speaker
+    slide: {type: open_text, max_entries: 2}
+    en:
+      title: "What would you like to ask the speaker?"
+    sv:
+      title: "Vad vill du fråga talaren?"
+    nb:
+      title: "Hva vil du spørre foredragsholderen om?"
+    da:
+      title: "Hvad vil du gerne spørge oplægsholderen om?"
+    fi:
+      title: "Mitä haluaisit kysyä puhujalta?"
+
+  - id: conf-venue
+    slide: {type: scale, scale_min: 1, scale_max: 5}
+    en:
+      title: "What did you think of the arrangements?"
+      options: [Venue, Food and drink, Information before the event, Accessibility]
+      min_label: "Very poor"
+      max_label: "Very good"
+    sv:
+      title: "Vad tyckte du om arrangemanget?"
+      options: [Lokalen, Mat och dryck, Information före evenemanget, Tillgänglighet]
+      min_label: "Mycket dåligt"
+      max_label: "Mycket bra"
+    nb:
+      title: "Hva syntes du om det praktiske?"
+      options: [Lokalet, Mat og drikke, Informasjon før arrangementet, Tilgjengelighet]
+      min_label: "Svært dårlig"
+      max_label: "Svært bra"
+    da:
+      title: "Hvad syntes du om de praktiske rammer?"
+      options: [Lokalet, Mad og drikke, Information før arrangementet, Tilgængelighed]
+      min_label: "Meget dårlig"
+      max_label: "Meget god"
+    fi:
+      title: "Mitä mieltä olit järjestelyistä?"
+      options: [Tapahtumapaikka, Ruoka ja juoma, Ennakkotiedot, Esteettömyys]
+      min_label: "Erittäin huono"
+      max_label: "Erittäin hyvä"
+
+  - id: conf-format
+    slide: {type: multiple_choice}
+    en:
+      title: "How would you like to join next time?"
+      options: [On site, Online, "Either, it depends on the programme"]
+    sv:
+      title: "Hur vill du delta nästa gång?"
+      options: [På plats, Digitalt, "Båda går bra, det beror på programmet"]
+    nb:
+      title: "Hvordan vil du delta neste gang?"
+      options: [Fysisk, Digitalt, "Begge deler, det kommer an på programmet"]
+    da:
+      title: "Hvordan vil du deltage næste gang?"
+      options: [Fysisk, Online, "Begge dele, det afhænger af programmet"]
+    fi:
+      title: "Miten haluaisit osallistua ensi kerralla?"
+      options: [Paikan päällä, Verkossa, "Kumpi vain, ohjelmasta riippuen"]
+
+  - id: conf-one-word
+    slide: {type: word_cloud, max_entries: 1}
+    en:
+      title: "Sum up the day in one word"
+    sv:
+      title: "Sammanfatta dagen med ett ord"
+    nb:
+      title: "Oppsummer dagen med ett ord"
+    da:
+      title: "Opsummér dagen med ét ord"
+    fi:
+      title: "Tiivistä päivä yhteen sanaan"

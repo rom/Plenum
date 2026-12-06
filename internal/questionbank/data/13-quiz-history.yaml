@@ -180,3 +180,137 @@ questions:
     fi:
       title: "Pohjoismaiset merenkulkijat saapuivat Pohjois-Amerikkaan noin 500 vuotta ennen Kolumbusta."
       explanation: "Tosi. Newfoundlandin L'Anse aux Meadowsista on löydetty jäänteitä noin vuodelta 1000 peräisin olevasta viikinkien asuinpaikasta."
+
+  - id: hist-ww2-end
+    difficulty: 1
+    slide: {type: quiz, quiz_kind: number, min_value: 1900, max_value: 2000, step: 1, correct_value: 1945, tolerance: 0}
+    en:
+      title: "In which year did the Second World War end?"
+      explanation: "1945: the war ended in Europe in May and in Asia in September."
+    sv:
+      title: "Vilket år tog andra världskriget slut?"
+      explanation: "1945: kriget tog slut i Europa i maj och i Asien i september."
+    nb:
+      title: "Hvilket år tok andre verdenskrig slutt?"
+      explanation: "1945: krigen tok slutt i Europa i mai og i Asia i september."
+    da:
+      title: "Hvilket år sluttede Anden Verdenskrig?"
+      explanation: "1945: krigen sluttede i Europa i maj og i Asien i september."
+    fi:
+      title: "Minä vuonna toinen maailmansota päättyi?"
+      explanation: "1945: sota päättyi Euroopassa toukokuussa ja Aasiassa syyskuussa."
+
+  - id: hist-cleopatra
+    difficulty: 3
+    slide: {type: quiz, quiz_kind: true_false, correct: ["true"]}
+    en:
+      title: "Cleopatra lived closer in time to the Moon landing than to the building of the Great Pyramid of Giza."
+      explanation: "True. The Great Pyramid was built around 2560 BC, about 2,500 years before Cleopatra. The Moon landing came about 2,000 years after her."
+    sv:
+      title: "Kleopatra levde närmare månlandningen i tid än byggandet av Cheopspyramiden i Giza."
+      explanation: "Sant. Cheopspyramiden byggdes omkring 2560 f.Kr., ungefär 2 500 år före Kleopatra. Månlandningen kom ungefär 2 000 år efter henne."
+    nb:
+      title: "Kleopatra levde nærmere månelandingen i tid enn byggingen av Kheopspyramiden i Giza."
+      explanation: "Sant. Kheopspyramiden ble bygd rundt 2560 f.Kr., omtrent 2500 år før Kleopatra. Månelandingen kom omtrent 2000 år etter henne."
+    da:
+      title: "Kleopatra levede tættere på månelandingen i tid end på opførelsen af Keopspyramiden i Giza."
+      explanation: "Sandt. Keopspyramiden blev bygget omkring 2560 f.Kr., cirka 2.500 år før Kleopatra. Månelandingen kom cirka 2.000 år efter hende."
+    fi:
+      title: "Kleopatra eli ajallisesti lähempänä kuuhunlaskeutumista kuin Gizan suuren pyramidin rakentamista."
+      explanation: "Tosi. Suuri pyramidi rakennettiin noin 2560 eaa., noin 2 500 vuotta ennen Kleopatraa. Kuuhunlaskeutuminen tapahtui noin 2 000 vuotta hänen jälkeensä."
+
+  - id: hist-un-founded
+    difficulty: 2
+    slide: {type: quiz, correct: [b], shuffle: false}
+    en:
+      title: "In which year was the United Nations founded?"
+      options: ["1919", "1945", "1957", "1989"]
+      explanation: "1945, after the Second World War. Its forerunner, the League of Nations, was set up in 1920."
+    sv:
+      title: "Vilket år bildades Förenta nationerna?"
+      options: ["1919", "1945", "1957", "1989"]
+      explanation: "1945, efter andra världskriget. Föregångaren Nationernas förbund bildades 1920."
+    nb:
+      title: "Hvilket år ble De forente nasjoner grunnlagt?"
+      options: ["1919", "1945", "1957", "1989"]
+      explanation: "I 1945, etter andre verdenskrig. Forløperen Folkeforbundet ble opprettet i 1920."
+    da:
+      title: "Hvilket år blev De Forenede Nationer grundlagt?"
+      options: ["1919", "1945", "1957", "1989"]
+      explanation: "I 1945, efter Anden Verdenskrig. Forløberen Folkeforbundet blev oprettet i 1920."
+    fi:
+      title: "Minä vuonna Yhdistyneet kansakunnat perustettiin?"
+      options: ["1919", "1945", "1957", "1989"]
+      explanation: "Vuonna 1945 toisen maailmansodan jälkeen. Edeltäjä Kansainliitto perustettiin vuonna 1920."
+
+  - id: hist-viking-age
+    difficulty: 2
+    slide: {type: quiz, correct: [b], shuffle: false}
+    en:
+      title: "Roughly when was the Viking Age?"
+      options: [500–700, 800–1050, 1100–1300, 1400–1500]
+      explanation: "It is usually dated from the raid on Lindisfarne in 793 to the middle of the 11th century."
+    sv:
+      title: "Ungefär när var vikingatiden?"
+      options: [500–700, 800–1050, 1100–1300, 1400–1500]
+      explanation: "Den brukar räknas från plundringen av Lindisfarne 793 till mitten av 1000-talet."
+    nb:
+      title: "Omtrent når var vikingtiden?"
+      options: [500–700, 800–1050, 1100–1300, 1400–1500]
+      explanation: "Den regnes vanligvis fra angrepet på Lindisfarne i 793 til midten av 1000-tallet."
+    da:
+      title: "Cirka hvornår var vikingetiden?"
+      options: [500–700, 800–1050, 1100–1300, 1400–1500]
+      explanation: "Den regnes som regel fra plyndringen af Lindisfarne i 793 til midten af 1000-tallet."
+    fi:
+      title: "Suunnilleen milloin oli viikinkiaika?"
+      options: [500–700, 800–1050, 1100–1300, 1400–1500]
+      explanation: "Se ajoitetaan yleensä Lindisfarnen ryöstöstä vuonna 793 1000-luvun puoliväliin."
+
+  - id: hist-discoveries
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: match, partial_credit: true}
+    en:
+      title: "Match each discovery or invention with the person behind it"
+      options: [Dynamite, Penicillin, The theory of relativity, The Celsius temperature scale]
+      matches: [Alfred Nobel, Alexander Fleming, Albert Einstein, Anders Celsius]
+    sv:
+      title: "Para ihop varje upptäckt eller uppfinning med personen bakom den"
+      options: [Dynamit, Penicillin, Relativitetsteorin, Celsiusskalan]
+      matches: [Alfred Nobel, Alexander Fleming, Albert Einstein, Anders Celsius]
+    nb:
+      title: "Koble hver oppdagelse eller oppfinnelse med personen bak den"
+      options: [Dynamitt, Penicillin, Relativitetsteorien, Celsiusskalaen]
+      matches: [Alfred Nobel, Alexander Fleming, Albert Einstein, Anders Celsius]
+    da:
+      title: "Forbind hver opdagelse eller opfindelse med personen bag den"
+      options: [Dynamit, Penicillin, Relativitetsteorien, Celsiusskalaen]
+      matches: [Alfred Nobel, Alexander Fleming, Albert Einstein, Anders Celsius]
+    fi:
+      title: "Yhdistä kukin löytö tai keksintö ja sen takana oleva henkilö"
+      options: [Dynamiitti, Penisilliini, Suhteellisuusteoria, Celsius-asteikko]
+      matches: [Alfred Nobel, Alexander Fleming, Albert Einstein, Anders Celsius]
+
+  - id: hist-french-revolution
+    difficulty: 2
+    slide: {type: quiz, correct: [b], shuffle: false}
+    en:
+      title: "In which year did the French Revolution begin?"
+      options: ["1689", "1789", "1848", "1889"]
+      explanation: "1789: the storming of the Bastille on 14 July is still France's national day."
+    sv:
+      title: "Vilket år började franska revolutionen?"
+      options: ["1689", "1789", "1848", "1889"]
+      explanation: "1789: stormningen av Bastiljen den 14 juli är fortfarande Frankrikes nationaldag."
+    nb:
+      title: "Hvilket år begynte den franske revolusjon?"
+      options: ["1689", "1789", "1848", "1889"]
+      explanation: "1789: stormingen av Bastillen 14. juli er fortsatt Frankrikes nasjonaldag."
+    da:
+      title: "Hvilket år begyndte den franske revolution?"
+      options: ["1689", "1789", "1848", "1889"]
+      explanation: "1789: stormen på Bastillen den 14. juli er stadig Frankrigs nationaldag."
+    fi:
+      title: "Minä vuonna Ranskan vallankumous alkoi?"
+      options: ["1689", "1789", "1848", "1889"]
+      explanation: "1789: Bastiljin valtausta 14. heinäkuuta juhlitaan yhä Ranskan kansallispäivänä."

@@ -147,3 +147,91 @@ questions:
       title: "Nåede vi vores sprintmål?"
     fi:
       title: "Saavutimmeko sprintin tavoitteen?"
+
+  - id: retro-surprise
+    slide: {type: open_text, max_entries: 2}
+    en:
+      title: "What surprised you during this period?"
+    sv:
+      title: "Vad överraskade dig under den här perioden?"
+    nb:
+      title: "Hva overrasket deg i denne perioden?"
+    da:
+      title: "Hvad overraskede dig i denne periode?"
+    fi:
+      title: "Mikä yllätti sinut tällä jaksolla?"
+
+  - id: retro-period-word
+    slide: {type: word_cloud, max_entries: 1}
+    en:
+      title: "In one word: how did this period feel?"
+    sv:
+      title: "Med ett ord: hur kändes den här perioden?"
+    nb:
+      title: "Med ett ord: Hvordan føltes denne perioden?"
+    da:
+      title: "Med ét ord: Hvordan føltes denne periode?"
+    fi:
+      title: "Yhdellä sanalla: miltä tämä jakso tuntui?"
+
+  - id: retro-improvement-points
+    slide: {type: points, budget: 10}
+    en:
+      title: "Spread 10 points over the improvements you want most"
+      options: [Fewer interruptions, Clearer priorities, More time for testing, Better handovers, Shorter meetings]
+    sv:
+      title: "Fördela 10 poäng på de förbättringar du helst vill se"
+      options: [Färre avbrott, Tydligare prioriteringar, Mer tid för testning, Bättre överlämningar, Kortare möten]
+    nb:
+      title: "Fordel 10 poeng på forbedringene du helst vil ha"
+      options: [Færre avbrytelser, Tydeligere prioriteringer, Mer tid til testing, Bedre overleveringer, Kortere møter]
+    da:
+      title: "Fordel 10 point på de forbedringer, du helst vil have"
+      options: [Færre afbrydelser, Klarere prioriteringer, Mere tid til test, Bedre overleveringer, Kortere møder]
+    fi:
+      title: "Jaa 10 pistettä parannuksille, joita toivot eniten"
+      options: [Vähemmän keskeytyksiä, Selkeämmät prioriteetit, Enemmän aikaa testaukselle, Paremmat työn luovutukset, Lyhyemmät palaverit]
+
+  - id: retro-keep-experiment
+    slide: {type: yes_no, dont_know: true}
+    en:
+      title: "Should we keep the experiment we tried this time?"
+    sv:
+      title: "Ska vi behålla experimentet vi testade den här gången?"
+    nb:
+      title: "Skal vi beholde eksperimentet vi prøvde denne gangen?"
+    da:
+      title: "Skal vi beholde det eksperiment, vi prøvede denne gang?"
+    fi:
+      title: "Jatketaanko kokeilua, jota testasimme tällä kertaa?"
+
+  - id: retro-next-goal
+    slide: {type: slider, min_value: 0, max_value: 100, step: 10}
+    en:
+      title: "How confident are you that we will reach our next goal?"
+      unit: "%"
+    sv:
+      title: "Hur säker är du på att vi når vårt nästa mål?"
+      unit: "%"
+    nb:
+      title: "Hvor sikker er du på at vi når det neste målet vårt?"
+      unit: "%"
+    da:
+      title: "Hvor sikker er du på, at vi når vores næste mål?"
+      unit: "%"
+    fi:
+      title: "Kuinka varma olet, että saavutamme seuraavan tavoitteemme?"
+      unit: "%"
+
+  - id: retro-slowed-down
+    slide: {type: open_text, max_entries: 2}
+    en:
+      title: "What slowed us down the most?"
+    sv:
+      title: "Vad bromsade oss mest?"
+    nb:
+      title: "Hva bremset oss mest?"
+    da:
+      title: "Hvad bremsede os mest?"
+    fi:
+      title: "Mikä hidasti meitä eniten?"

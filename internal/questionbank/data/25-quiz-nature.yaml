@@ -1,0 +1,275 @@
+# Quiz: biology, the human body and Nordic nature.
+category: quiz-nature
+topic: {en: Biology and nature, sv: Biologi och natur, nb: Biologi og natur, da: Biologi og natur, fi: Biologia ja luonto}
+set: {en: Nature quiz, sv: Naturquiz, nb: Naturquiz, da: Naturquiz, fi: Luontovisa}
+tags: [quiz, biology]
+questions:
+  - id: bio-photosynthesis
+    difficulty: 1
+    slide: {type: quiz, correct: [b], shuffle: true}
+    en:
+      title: "Which gas do plants take from the air to carry out photosynthesis?"
+      options: [Oxygen, Carbon dioxide, Nitrogen, Helium]
+      explanation: "Plants use carbon dioxide, water and sunlight to make sugar, and release oxygen."
+    sv:
+      title: "Vilken gas tar växterna upp ur luften för fotosyntesen?"
+      options: [Syre, Koldioxid, Kväve, Helium]
+      explanation: "Växterna använder koldioxid, vatten och solljus för att bilda socker, och släpper ut syre."
+    nb:
+      title: "Hvilken gass tar plantene opp fra lufta for å drive fotosyntese?"
+      options: [Oksygen, Karbondioksid, Nitrogen, Helium]
+      explanation: "Plantene bruker karbondioksid, vann og sollys til å lage sukker, og slipper ut oksygen."
+    da:
+      title: "Hvilken gas optager planterne fra luften til fotosyntesen?"
+      options: [Ilt, Kuldioxid, Kvælstof, Helium]
+      explanation: "Planterne bruger kuldioxid, vand og sollys til at danne sukker og udleder ilt."
+    fi:
+      title: "Mitä kaasua kasvit ottavat ilmasta yhteyttämiseen?"
+      options: [Happea, Hiilidioksidia, Typpeä, Heliumia]
+      explanation: "Kasvit valmistavat hiilidioksidista, vedestä ja auringonvalosta sokeria ja vapauttavat happea."
+
+  - id: bio-heart-chambers
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: number, min_value: 1, max_value: 10, step: 1, correct_value: 4, tolerance: 0}
+    en:
+      title: "How many chambers does the human heart have?"
+      explanation: "Four: two atria and two ventricles."
+    sv:
+      title: "Hur många hålrum har människans hjärta?"
+      explanation: "Fyra: två förmak och två kammare."
+    nb:
+      title: "Hvor mange hulrom har menneskets hjerte?"
+      explanation: "Fire: to forkamre og to hjertekamre."
+    da:
+      title: "Hvor mange hulrum har menneskets hjerte?"
+      explanation: "Fire: to forkamre og to hjertekamre."
+    fi:
+      title: "Montako lokeroa ihmisen sydämessä on?"
+      explanation: "Neljä: kaksi eteistä ja kaksi kammiota."
+
+  - id: bio-whale-fish
+    difficulty: 1
+    slide: {type: quiz, quiz_kind: true_false, correct: ["false"]}
+    en:
+      title: "Whales are fish."
+      explanation: "False. Whales are mammals: they breathe air through lungs and feed their young on milk."
+    sv:
+      title: "Valar är fiskar."
+      explanation: "Falskt. Valar är däggdjur: de andas luft med lungor och ger sina ungar di."
+    nb:
+      title: "Hvaler er fisker."
+      explanation: "Usant. Hvaler er pattedyr: de puster med lunger og gir ungene sine melk."
+    da:
+      title: "Hvaler er fisk."
+      explanation: "Falsk. Hvaler er pattedyr: de ånder med lunger og giver deres unger mælk."
+    fi:
+      title: "Valaat ovat kaloja."
+      explanation: "Epätosi. Valaat ovat nisäkkäitä: ne hengittävät keuhkoilla ja imettävät poikasiaan."
+
+  - id: bio-insect-arachnid
+    difficulty: 2
+    slide:
+      type: quiz
+      quiz_kind: categorize
+      options: [{match: a}, {match: b}, {match: a}, {match: b}, {match: a}, {match: b}]
+    en:
+      title: "Sort the animals: insect or arachnid?"
+      categories: [Insects (six legs), Arachnids (eight legs)]
+      options: [Ant, Spider, Bee, Tick, Butterfly, Scorpion]
+    sv:
+      title: "Sortera djuren: insekt eller spindeldjur?"
+      categories: [Insekter (sex ben), Spindeldjur (åtta ben)]
+      options: [Myra, Spindel, Bi, Fästing, Fjäril, Skorpion]
+    nb:
+      title: "Sorter dyrene: insekt eller edderkoppdyr?"
+      categories: [Insekter (seks bein), Edderkoppdyr (åtte bein)]
+      options: [Maur, Edderkopp, Bie, Flått, Sommerfugl, Skorpion]
+    da:
+      title: "Sortér dyrene: insekt eller spindlerdyr?"
+      categories: [Insekter (seks ben), Spindlerdyr (otte ben)]
+      options: [Myre, Edderkop, Bi, Flåt, Sommerfugl, Skorpion]
+    fi:
+      title: "Lajittele eläimet: hyönteinen vai hämähäkkieläin?"
+      categories: [Hyönteiset (kuusi jalkaa), Hämähäkkieläimet (kahdeksan jalkaa)]
+      options: [Muurahainen, Hämähäkki, Mehiläinen, Punkki, Perhonen, Skorpioni]
+
+  - id: bio-largest-organ
+    difficulty: 2
+    slide: {type: quiz, correct: [a], shuffle: true}
+    en:
+      title: "What is the largest organ of the human body?"
+      options: [The skin, The liver, The brain, The lungs]
+      explanation: "The skin covers about two square metres in an adult. The liver is the largest internal organ."
+    sv:
+      title: "Vilket är människokroppens största organ?"
+      options: [Huden, Levern, Hjärnan, Lungorna]
+      explanation: "Huden täcker ungefär två kvadratmeter hos en vuxen. Levern är det största inre organet."
+    nb:
+      title: "Hva er det største organet i menneskekroppen?"
+      options: [Huden, Leveren, Hjernen, Lungene]
+      explanation: "Huden dekker omtrent to kvadratmeter hos en voksen. Leveren er det største indre organet."
+    da:
+      title: "Hvad er menneskekroppens største organ?"
+      options: [Huden, Leveren, Hjernen, Lungerne]
+      explanation: "Huden dækker omkring to kvadratmeter hos en voksen. Leveren er det største indre organ."
+    fi:
+      title: "Mikä on ihmiskehon suurin elin?"
+      options: [Iho, Maksa, Aivot, Keuhkot]
+      explanation: "Iho kattaa aikuisella noin kaksi neliömetriä. Maksa on suurin sisäelin."
+
+  - id: bio-dna
+    difficulty: 4
+    slide: {type: quiz, quiz_kind: type_answer, fuzzy: true}
+    en:
+      title: "What does the abbreviation DNA stand for?"
+      accepted: [deoxyribonucleic acid]
+      explanation: "Deoxyribonucleic acid, the molecule that carries the genetic instructions of living things."
+    sv:
+      title: "Vad står förkortningen DNA för?"
+      accepted: [deoxiribonukleinsyra, deoxyribonukleinsyra]
+      explanation: "Deoxiribonukleinsyra, den molekyl som bär levande varelsers arvsanlag."
+    nb:
+      title: "Hva står forkortelsen DNA for?"
+      accepted: [deoksyribonukleinsyre, deoxyribonukleinsyre]
+      explanation: "Deoksyribonukleinsyre, molekylet som bærer arvestoffet til levende organismer."
+    da:
+      title: "Hvad står forkortelsen DNA for?"
+      accepted: [deoxyribonukleinsyre]
+      explanation: "Deoxyribonukleinsyre, det molekyle, der bærer levende organismers arveanlæg."
+    fi:
+      title: "Mistä sanoista lyhenne DNA tulee?"
+      accepted: [deoksiribonukleiinihappo, deoxyribonucleic acid]
+      explanation: "Deoksiribonukleiinihaposta (englanniksi deoxyribonucleic acid), molekyylistä, joka kantaa eliöiden perimää."
+
+  - id: bio-tree-seeds
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: match, partial_credit: true}
+    en:
+      title: "Match each tree with what it bears"
+      options: [Oak, Spruce, Rowan, Hazel]
+      matches: [Acorns, Hanging cones, Clusters of red berries, Nuts]
+    sv:
+      title: "Para ihop varje träd med det som växer på det"
+      options: [Ek, Gran, Rönn, Hassel]
+      matches: [Ekollon, Hängande kottar, Klasar av röda bär, Nötter]
+    nb:
+      title: "Koble hvert tre med det som vokser på det"
+      options: [Eik, Gran, Rogn, Hassel]
+      matches: [Eikenøtter, Hengende kongler, Klaser av røde bær, Nøtter]
+    da:
+      title: "Forbind hvert træ med det, der vokser på det"
+      options: [Eg, Rødgran, Røn, Hassel]
+      matches: [Agern, Hængende kogler, Klaser af røde bær, Nødder]
+    fi:
+      title: "Yhdistä kukin puu ja se, mitä siinä kasvaa"
+      options: [Tammi, Kuusi, Pihlaja, Pähkinäpensas]
+      matches: [Tammenterhot, Riippuvat kävyt, Punaiset marjatertut, Pähkinät]
+
+  - id: bio-food-chain
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: order, partial_credit: true}
+    en:
+      title: "Put this Baltic Sea food chain in order, starting with the producer"
+      options: [Plant plankton, Animal plankton, Herring, Grey seal]
+      explanation: "Plant plankton use sunlight, animal plankton eat them, herring eat the plankton and grey seals eat herring."
+    sv:
+      title: "Ordna näringskedjan i Östersjön, med producenten först"
+      options: [Växtplankton, Djurplankton, Strömming, Gråsäl]
+      explanation: "Växtplankton använder solljus, djurplankton äter dem, strömmingen äter djurplankton och gråsälen äter strömming."
+    nb:
+      title: "Sett næringskjeden i Østersjøen i rekkefølge, med produsenten først"
+      options: [Planteplankton, Dyreplankton, Sild, Havert]
+      explanation: "Planteplankton bruker sollys, dyreplankton spiser dem, silda spiser dyreplankton og havert spiser sild."
+    da:
+      title: "Sæt fødekæden i Østersøen i rækkefølge, med producenten først"
+      options: [Planteplankton, Dyreplankton, Sild, Gråsæl]
+      explanation: "Planteplankton bruger sollys, dyreplankton spiser dem, sild spiser dyreplankton, og gråsæler spiser sild."
+    fi:
+      title: "Järjestä Itämeren ravintoketju tuottajasta alkaen"
+      options: [Kasviplankton, Eläinplankton, Silakka, Halli]
+      explanation: "Kasviplankton käyttää auringonvaloa, eläinplankton syö sitä, silakka syö eläinplanktonia ja halli syö silakkaa."
+
+  - id: bio-bear-winter
+    difficulty: 1
+    slide: {type: quiz, quiz_kind: true_false, correct: ["true"]}
+    en:
+      title: "Brown bears in the Nordic countries spend the winter resting in a den."
+      explanation: "True. They go into their dens in autumn and come out in spring, living off the fat they built up during the summer."
+    sv:
+      title: "Brunbjörnar i Norden tillbringar vintern i ett ide."
+      explanation: "Sant. De går i ide på hösten och kommer ut på våren, och lever på fettet de har samlat på sig under sommaren."
+    nb:
+      title: "Brunbjørner i Norden tilbringer vinteren i et hi."
+      explanation: "Sant. De går i hi om høsten og kommer ut om våren, og lever av fettet de har lagt på seg i løpet av sommeren."
+    da:
+      title: "Brune bjørne i Norden tilbringer vinteren i et hi."
+      explanation: "Sandt. De går i hi om efteråret og kommer frem om foråret, og lever af det fedt, de har samlet i løbet af sommeren."
+    fi:
+      title: "Pohjoismaiden karhut viettävät talven pesässä talviunilla."
+      explanation: "Tosi. Ne menevät pesään syksyllä ja tulevat esiin keväällä, ja elävät kesän aikana kerätyn rasvan varassa."
+
+  - id: bio-blood-donor
+    difficulty: 3
+    slide: {type: quiz, correct: [b], shuffle: true}
+    en:
+      title: "Red blood cells of which blood group can be given to almost anyone?"
+      options: [AB positive, O negative, A positive, B negative]
+      explanation: "O negative red cells have none of the A, B or RhD antigens, so they are used in emergencies."
+    sv:
+      title: "Röda blodkroppar från vilken blodgrupp kan ges till nästan vem som helst?"
+      options: [AB positiv, O negativ, A positiv, B negativ]
+      explanation: "Röda blodkroppar av typ O negativ saknar antigenerna A, B och RhD och används därför i akuta lägen."
+    nb:
+      title: "Røde blodceller fra hvilken blodtype kan gis til nesten hvem som helst?"
+      options: [AB positiv, O negativ, A positiv, B negativ]
+      explanation: "Røde blodceller av type O negativ mangler antigenene A, B og RhD og brukes derfor i akutte situasjoner."
+    da:
+      title: "Røde blodlegemer fra hvilken blodtype kan gives til næsten alle?"
+      options: [AB positiv, O negativ, A positiv, B negativ]
+      explanation: "Røde blodlegemer af typen O negativ har ingen af antigenerne A, B eller RhD og bruges derfor i akutte situationer."
+    fi:
+      title: "Minkä veriryhmän punasoluja voidaan antaa lähes kenelle tahansa?"
+      options: [AB Rh+, O Rh-, A Rh+, B Rh-]
+      explanation: "O Rh- -punasoluista puuttuvat A-, B- ja RhD-antigeenit, joten niitä käytetään hätätilanteissa."
+
+  - id: bio-white-mushrooms
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: true_false, correct: ["false"]}
+    en:
+      title: "Mushrooms with white gills are always safe to eat."
+      explanation: "False. The destroying angel, one of the most poisonous mushrooms in the Nordic forests, is white all over. Only pick mushrooms you know for certain."
+    sv:
+      title: "Svampar med vita skivor är alltid säkra att äta."
+      explanation: "Falskt. Vit flugsvamp, en av de giftigaste svamparna i de nordiska skogarna, är helt vit. Plocka bara svampar du känner igen säkert."
+    nb:
+      title: "Sopp med hvite skiver er alltid trygge å spise."
+      explanation: "Usant. Hvit fluesopp, en av de giftigste soppene i de nordiske skogene, er helt hvit. Plukk bare sopp du kjenner sikkert."
+    da:
+      title: "Svampe med hvide lameller er altid sikre at spise."
+      explanation: "Falsk. Snehvid fluesvamp, en af de giftigste svampe i de nordiske skove, er helt hvid. Pluk kun svampe, du kender med sikkerhed."
+    fi:
+      title: "Valkoheltaiset sienet ovat aina turvallisia syödä."
+      explanation: "Epätosi. Valkokärpässieni, yksi Pohjolan metsien myrkyllisimmistä sienistä, on kokonaan valkoinen. Poimi vain sieniä, jotka tunnet varmasti."
+
+  - id: bio-animals-crossword
+    slide: {type: crossword, fuzzy: true}
+    en:
+      title: "Crossword: animals of the Nordic countryside"
+      options: [Large deer with broad antlers, Bird that hoots at night, Insect that makes honey, Fish that swims upriver to spawn, Animal with spines that rolls into a ball]
+      matches: [Moose, Owl, Bee, Salmon, Hedgehog]
+    sv:
+      title: "Korsord: djur i den nordiska naturen"
+      options: [Stort hjortdjur med breda horn, Fågel som hoar på natten, Insekt som gör honung, Fisk som simmar uppför älven för att leka, Djur med taggar som rullar ihop sig till en boll]
+      matches: [Älg, Uggla, Bi, Lax, Igelkott]
+    nb:
+      title: "Kryssord: dyr i den nordiske naturen"
+      options: [Stort hjortedyr med brede horn, Fugl som tuter om natta, Insekt som lager honning, Fisk som svømmer opp elva for å gyte, Dyr med pigger som ruller seg sammen til en ball]
+      matches: [Elg, Ugle, Bie, Laks, Pinnsvin]
+    da:
+      title: "Krydsord: dyr i den nordiske natur"
+      options: [Stort hjortedyr med brede skovle, Fugl der tuder om natten, Insekt der laver honning, Fisk der svømmer op ad floden for at gyde, Dyr med pigge der ruller sig sammen til en kugle]
+      matches: [Elg, Ugle, Bi, Laks, Pindsvin]
+    fi:
+      title: "Ristikko: Pohjolan luonnon eläimiä"
+      options: ["Suuri hirvieläin, jolla on leveät sarvet", "Lintu, joka huhuilee öisin", "Hyönteinen, joka tekee hunajaa", "Kala, joka nousee jokeen kutemaan", "Piikikäs eläin, joka kääriytyy palloksi"]
+      matches: [Hirvi, Pöllö, Mehiläinen, Lohi, Siili]

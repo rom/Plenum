@@ -1,0 +1,175 @@
+# Onboarding: welcoming new colleagues and checking how the first weeks go.
+category: onboarding
+topic: {en: Onboarding, sv: Introduktion av nyanställda, nb: Onboarding av nyansatte, da: Onboarding af nye medarbejdere, fi: Perehdytys}
+tags: [onboarding]
+questions:
+  - id: onb-first-week
+    slide: {type: scale, scale_min: 1, scale_max: 5}
+    en:
+      title: "How did your first week go?"
+      options: [I knew what to do on my first day, My workplace and tools were ready, I have met the people I will work with most]
+      min_label: "Strongly disagree"
+      max_label: "Strongly agree"
+    sv:
+      title: "Hur gick din första vecka?"
+      options: [Jag visste vad jag skulle göra första dagen, Min arbetsplats och mina verktyg var på plats, Jag har träffat de personer jag kommer att jobba mest med]
+      min_label: "Instämmer inte alls"
+      max_label: "Instämmer helt"
+    nb:
+      title: "Hvordan gikk den første uka di?"
+      options: [Jeg visste hva jeg skulle gjøre den første dagen, Arbeidsplassen og verktøyene mine var klare, Jeg har møtt de jeg kommer til å jobbe mest med]
+      min_label: "Helt uenig"
+      max_label: "Helt enig"
+    da:
+      title: "Hvordan gik din første uge?"
+      options: ["Jeg vidste, hvad jeg skulle lave på min første dag", Min arbejdsplads og mine værktøjer var klar, "Jeg har mødt dem, jeg kommer til at arbejde mest sammen med"]
+      min_label: "Helt uenig"
+      max_label: "Helt enig"
+    fi:
+      title: "Miten ensimmäinen viikkosi sujui?"
+      options: ["Tiesin ensimmäisenä päivänä, mitä tehdä", Työpisteeni ja työvälineeni olivat valmiina, "Olen tavannut ihmiset, joiden kanssa teen eniten töitä"]
+      min_label: "Täysin eri mieltä"
+      max_label: "Täysin samaa mieltä"
+
+  - id: onb-welcome-word
+    slide: {type: word_cloud, max_entries: 3}
+    en:
+      title: "Which words describe your first impression of us?"
+    sv:
+      title: "Vilka ord beskriver ditt första intryck av oss?"
+    nb:
+      title: "Hvilke ord beskriver førsteinntrykket ditt av oss?"
+    da:
+      title: "Hvilke ord beskriver dit første indtryk af os?"
+    fi:
+      title: "Millä sanoilla kuvailisit ensivaikutelmaasi meistä?"
+
+  - id: onb-buddy
+    slide: {type: yes_no, dont_know: true}
+    en:
+      title: "Do you know who to ask when you are stuck?"
+    sv:
+      title: "Vet du vem du ska fråga när du kör fast?"
+    nb:
+      title: "Vet du hvem du skal spørre når du står fast?"
+    da:
+      title: "Ved du, hvem du skal spørge, når du sidder fast?"
+    fi:
+      title: "Tiedätkö, keneltä kysyä, kun jäät jumiin?"
+
+  - id: onb-want-to-know
+    slide: {type: open_text, max_entries: 3}
+    en:
+      title: "What do you still want to know about how we work?"
+    sv:
+      title: "Vad vill du fortfarande veta om hur vi arbetar?"
+    nb:
+      title: "Hva vil du fortsatt vite om hvordan vi jobber?"
+    da:
+      title: "Hvad vil du stadig gerne vide om, hvordan vi arbejder?"
+    fi:
+      title: "Mitä haluaisit vielä tietää työskentelytavoistamme?"
+
+  - id: onb-learn-way
+    slide: {type: ranking}
+    en:
+      title: "Rank how you prefer to learn a new job"
+      options: [Shadowing a colleague, Reading documentation, Short videos, Trying things out myself, Asking questions in a group]
+    sv:
+      title: "Rangordna hur du helst lär dig ett nytt jobb"
+      options: [Gå bredvid en kollega, Läsa dokumentation, Korta videor, Prova själv, Ställa frågor i grupp]
+    nb:
+      title: "Ranger hvordan du helst lærer en ny jobb"
+      options: [Følge en kollega, Lese dokumentasjon, Korte videoer, Prøve selv, Stille spørsmål i gruppe]
+    da:
+      title: "Rangér, hvordan du helst lærer et nyt job"
+      options: [Følge en kollega, Læse dokumentation, Korte videoer, Prøve selv, Stille spørgsmål i en gruppe]
+    fi:
+      title: "Järjestä, miten mieluiten opit uuden työn"
+      options: [Seuraamalla kollegan työtä, Lukemalla dokumentaatiota, Lyhyistä videoista, Kokeilemalla itse, Kysymällä ryhmässä]
+
+  - id: onb-ready
+    slide: {type: slider, min_value: 0, max_value: 100, step: 10}
+    en:
+      title: "How ready do you feel to work on your own?"
+      unit: "%"
+    sv:
+      title: "Hur redo känner du dig att arbeta på egen hand?"
+      unit: "%"
+    nb:
+      title: "Hvor klar føler du deg for å jobbe på egen hånd?"
+      unit: "%"
+    da:
+      title: "Hvor klar føler du dig til at arbejde på egen hånd?"
+      unit: "%"
+    fi:
+      title: "Kuinka valmiiksi tunnet itsesi työskentelemään itsenäisesti?"
+      unit: "%"
+
+  - id: onb-fun-fact
+    slide: {type: open_text, max_entries: 1}
+    en:
+      title: "Tell us something about yourself that is not on your CV"
+    sv:
+      title: "Berätta något om dig själv som inte står i ditt cv"
+    nb:
+      title: "Fortell oss noe om deg selv som ikke står på CV-en din"
+    da:
+      title: "Fortæl os noget om dig selv, som ikke står på dit cv"
+    fi:
+      title: "Kerro itsestäsi jotain, mikä ei lue ansioluettelossasi"
+
+  - id: onb-terms
+    difficulty: 1
+    slide: {type: quiz, quiz_kind: match, partial_credit: true}
+    en:
+      title: "Match the workplace terms with what they mean"
+      options: [Onboarding, Buddy, Probation period, Offboarding]
+      matches: [Welcoming and introducing a new colleague, A colleague who helps you settle in, The first months to see that the job is a good fit, Rounding things off when someone leaves]
+    sv:
+      title: "Para ihop begreppen med vad de betyder"
+      options: [Introduktion, Fadder, Provanställning, Avslut]
+      matches: [Att välkomna och introducera en ny kollega, En kollega som hjälper dig att komma in i jobbet, De första månaderna då båda parter ser om jobbet passar, Att runda av när någon slutar]
+    nb:
+      title: "Koble begrepene med hva de betyr"
+      options: [Onboarding, Fadder, Prøvetid, Offboarding]
+      matches: [Å ta imot og introdusere en ny kollega, En kollega som hjelper deg med å komme inn i jobben, De første månedene der begge parter ser om jobben passer, Å avslutte på en god måte når noen slutter]
+    da:
+      title: "Forbind begreberne med det, de betyder"
+      options: [Onboarding, Makker, Prøvetid, Offboarding]
+      matches: [At tage imod og introducere en ny kollega, "En kollega, der hjælper dig godt i gang", "De første måneder, hvor begge parter ser, om jobbet passer", "At runde godt af, når nogen stopper"]
+    fi:
+      title: "Yhdistä työelämän käsitteet ja niiden merkitykset"
+      options: [Perehdytys, Kummi, Koeaika, Offboarding]
+      matches: [Uuden kollegan vastaanottaminen ja opastaminen, "Kollega, joka auttaa pääsemään alkuun", "Ensimmäiset kuukaudet, joiden aikana katsotaan, sopiiko työ", "Asioiden päättäminen hyvin, kun joku lähtee"]
+
+  - id: onb-checklist
+    slide: {type: multiple_choice, multi_select: true}
+    en:
+      title: "Which of these have you already done?"
+      options: [Set up my accounts and password manager, Read the safety instructions, Met my manager one-to-one, Found the shared files, Had lunch with the team]
+    sv:
+      title: "Vilka av de här har du redan gjort?"
+      options: [Fått mina konton och min lösenordshanterare, Läst säkerhetsinstruktionerna, Haft ett enskilt samtal med min chef, Hittat de gemensamma filerna, Ätit lunch med teamet]
+    nb:
+      title: "Hvilke av disse har du allerede gjort?"
+      options: [Satt opp kontoene mine og passordbehandleren, Lest sikkerhetsinstruksen, Hatt en samtale på tomannshånd med lederen min, Funnet de felles filene, Spist lunsj med teamet]
+    da:
+      title: "Hvilke af disse har du allerede gjort?"
+      options: [Sat mine konti og min adgangskodeadministrator op, Læst sikkerhedsinstruksen, Haft en samtale på tomandshånd med min leder, Fundet de fælles filer, Spist frokost med teamet]
+    fi:
+      title: "Mitkä näistä olet jo tehnyt?"
+      options: [Ottanut tunnukset ja salasanojen hallinnan käyttöön, Lukenut turvallisuusohjeet, Käynyt kahdenkeskisen keskustelun esihenkilöni kanssa, Löytänyt yhteiset tiedostot, Syönyt lounasta tiimin kanssa]
+
+  - id: onb-recommend
+    slide: {type: nps}
+    en:
+      title: "How likely are you to recommend our onboarding to a friend who starts here?"
+    sv:
+      title: "Hur troligt är det att du skulle rekommendera vår introduktion till en vän som börjar här?"
+    nb:
+      title: "Hvor sannsynlig er det at du vil anbefale onboardingen vår til en venn som begynner her?"
+    da:
+      title: "Hvor sandsynligt er det, at du vil anbefale vores onboarding til en ven, der starter her?"
+    fi:
+      title: "Kuinka todennäköisesti suosittelisit perehdytystämme ystävälle, joka aloittaa täällä?"

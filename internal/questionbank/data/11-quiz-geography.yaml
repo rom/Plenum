@@ -276,3 +276,156 @@ questions:
       title: "Saamelaisten kotiseutu Saamenmaa ulottuu Norjaan, Ruotsiin ja Suomeen sekä mihin muuhun maahan?"
       options: [Venäjälle, Viroon, Islantiin, Tanskaan]
       explanation: "Saamenmaa ulottuu Venäjällä Kuolan niemimaalle asti."
+
+  - id: geo-everest
+    difficulty: 1
+    slide: {type: quiz, quiz_kind: type_answer, accepted: [Mount Everest, Everest, Chomolungma, Sagarmatha], fuzzy: true}
+    en:
+      title: "What is the highest mountain on Earth above sea level?"
+      explanation: "Mount Everest on the border between Nepal and China, about 8,849 metres high."
+    sv:
+      title: "Vilket är jordens högsta berg räknat från havsytan?"
+      explanation: "Mount Everest på gränsen mellan Nepal och Kina, ungefär 8 849 meter högt."
+    nb:
+      title: "Hva er jordas høyeste fjell regnet fra havoverflaten?"
+      explanation: "Mount Everest på grensen mellom Nepal og Kina, omtrent 8849 meter høyt."
+    da:
+      title: "Hvad er Jordens højeste bjerg målt fra havets overflade?"
+      explanation: "Mount Everest på grænsen mellem Nepal og Kina, omkring 8.849 meter højt."
+    fi:
+      title: "Mikä on maapallon korkein vuori merenpinnasta mitattuna?"
+      explanation: "Mount Everest Nepalin ja Kiinan rajalla, noin 8 849 metriä korkea."
+
+  - id: geo-iceland-ridge
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: true_false, correct: ["true"]}
+    en:
+      title: "Iceland lies on the Mid-Atlantic Ridge, where two tectonic plates are moving apart."
+      explanation: "True. The North American and Eurasian plates drift apart by about two centimetres a year, which is why Iceland has so many volcanoes."
+    sv:
+      title: "Island ligger på Mittatlantiska ryggen, där två kontinentalplattor glider isär."
+      explanation: "Sant. Den nordamerikanska och den eurasiska plattan glider isär ungefär två centimeter om året. Därför har Island så många vulkaner."
+    nb:
+      title: "Island ligger på Den midtatlantiske ryggen, der to kontinentalplater glir fra hverandre."
+      explanation: "Sant. Den nordamerikanske og den eurasiske platen glir fra hverandre med rundt to centimeter i året. Derfor har Island så mange vulkaner."
+    da:
+      title: "Island ligger på Den Midtatlantiske Ryg, hvor to kontinentalplader glider fra hinanden."
+      explanation: "Sandt. Den nordamerikanske og den eurasiske plade glider omkring to centimeter fra hinanden om året. Derfor har Island så mange vulkaner."
+    fi:
+      title: "Islanti sijaitsee Keski-Atlantin selänteellä, jossa kaksi mannerlaattaa erkanee toisistaan."
+      explanation: "Tosi. Pohjois-Amerikan ja Euraasian laatat erkanevat noin kaksi senttiä vuodessa. Siksi Islannissa on niin paljon tulivuoria."
+
+  - id: geo-baltic-capitals
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: match, partial_credit: true}
+    en:
+      title: "Match each Baltic state with its capital"
+      options: [Estonia, Latvia, Lithuania]
+      matches: [Tallinn, Riga, Vilnius]
+    sv:
+      title: "Para ihop varje baltiskt land med dess huvudstad"
+      options: [Estland, Lettland, Litauen]
+      matches: [Tallinn, Riga, Vilnius]
+    nb:
+      title: "Koble hvert baltisk land med hovedstaden"
+      options: [Estland, Latvia, Litauen]
+      matches: [Tallinn, Riga, Vilnius]
+    da:
+      title: "Forbind hvert baltisk land med dets hovedstad"
+      options: [Estland, Letland, Litauen]
+      matches: [Tallinn, Riga, Vilnius]
+    fi:
+      title: "Yhdistä kukin Baltian maa ja sen pääkaupunki"
+      options: [Viro, Latvia, Liettua]
+      matches: [Tallinna, Riika, Vilna]
+
+  - id: geo-svalbard
+    difficulty: 1
+    slide: {type: quiz, correct: [b], shuffle: true}
+    en:
+      title: "Which country does Svalbard belong to?"
+      options: [Denmark, Norway, Iceland, Russia]
+      explanation: "Norway. Under the Svalbard Treaty of 1920, citizens of the countries that signed it may live and work there."
+    sv:
+      title: "Vilket land tillhör Svalbard?"
+      options: [Danmark, Norge, Island, Ryssland]
+      explanation: "Norge. Enligt Svalbardtraktaten från 1920 får medborgare i de länder som har skrivit under bo och arbeta där."
+    nb:
+      title: "Hvilket land hører Svalbard til?"
+      options: [Danmark, Norge, Island, Russland]
+      explanation: "Norge. Etter Svalbardtraktaten fra 1920 kan borgere fra landene som har undertegnet den, bo og arbeide der."
+    da:
+      title: "Hvilket land hører Svalbard under?"
+      options: [Danmark, Norge, Island, Rusland]
+      explanation: "Norge. Ifølge Svalbardtraktaten fra 1920 må borgere fra de lande, der har underskrevet den, bo og arbejde der."
+    fi:
+      title: "Mihin maahan Huippuvuoret kuuluu?"
+      options: [Tanskaan, Norjaan, Islantiin, Venäjään]
+      explanation: "Norjaan. Vuoden 1920 Huippuvuorten sopimuksen mukaan sen allekirjoittaneiden maiden kansalaiset saavat asua ja tehdä töitä siellä."
+
+  - id: geo-gulf-stream
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: true_false, correct: ["true"]}
+    en:
+      title: "Thanks to the Gulf Stream, the Norwegian coast is much milder than other places as far north."
+      explanation: "True. Warm water from the Atlantic keeps many harbours along the coast free of ice all winter."
+    sv:
+      title: "Tack vare Golfströmmen är den norska kusten mycket mildare än andra platser lika långt norrut."
+      explanation: "Sant. Varmt vatten från Atlanten håller många hamnar längs kusten isfria hela vintern."
+    nb:
+      title: "Takket være Golfstrømmen er norskekysten mye mildere enn andre steder like langt nord."
+      explanation: "Sant. Varmt vann fra Atlanterhavet holder mange havner langs kysten isfrie hele vinteren."
+    da:
+      title: "Takket være Golfstrømmen er den norske kyst meget mildere end andre steder lige så langt mod nord."
+      explanation: "Sandt. Varmt vand fra Atlanterhavet holder mange havne langs kysten isfri hele vinteren."
+    fi:
+      title: "Golfvirran ansiosta Norjan rannikko on paljon leudompi kuin muut yhtä pohjoiset paikat."
+      explanation: "Tosi. Atlantilta tuleva lämmin vesi pitää monet rannikon satamat sulina koko talven."
+
+  - id: geo-largest-country
+    difficulty: 1
+    slide: {type: quiz, correct: [a], shuffle: true}
+    en:
+      title: "Which is the largest country in the world by area?"
+      options: [Russia, Canada, China, The United States]
+      explanation: "Russia, with about 17 million km². Canada is second."
+    sv:
+      title: "Vilket är världens till ytan största land?"
+      options: [Ryssland, Kanada, Kina, USA]
+      explanation: "Ryssland, med ungefär 17 miljoner km². Kanada kommer tvåa."
+    nb:
+      title: "Hva er verdens største land i areal?"
+      options: [Russland, Canada, Kina, USA]
+      explanation: "Russland, med omtrent 17 millioner km². Canada kommer på andreplass."
+    da:
+      title: "Hvad er verdens største land målt i areal?"
+      options: [Rusland, Canada, Kina, USA]
+      explanation: "Rusland, med omkring 17 millioner km². Canada er nummer to."
+    fi:
+      title: "Mikä on pinta-alaltaan maailman suurin valtio?"
+      options: [Venäjä, Kanada, Kiina, Yhdysvallat]
+      explanation: "Venäjä, noin 17 miljoonaa km². Kanada on toisena."
+
+  - id: geo-sognefjord
+    difficulty: 3
+    slide: {type: quiz, correct: [a], shuffle: true}
+    en:
+      title: "Which is the longest fjord in Norway?"
+      options: [Sognefjord, Hardangerfjord, Geirangerfjord, Oslofjord]
+      explanation: "The Sognefjord stretches about 200 km inland and is more than 1,300 metres deep in places."
+    sv:
+      title: "Vilken är Norges längsta fjord?"
+      options: [Sognefjorden, Hardangerfjorden, Geirangerfjorden, Oslofjorden]
+      explanation: "Sognefjorden sträcker sig ungefär 200 km in i landet och är på sina ställen över 1 300 meter djup."
+    nb:
+      title: "Hva er Norges lengste fjord?"
+      options: [Sognefjorden, Hardangerfjorden, Geirangerfjorden, Oslofjorden]
+      explanation: "Sognefjorden strekker seg rundt 200 km inn i landet og er over 1300 meter dyp på det dypeste."
+    da:
+      title: "Hvad er Norges længste fjord?"
+      options: [Sognefjorden, Hardangerfjorden, Geirangerfjorden, Oslofjorden]
+      explanation: "Sognefjorden strækker sig omkring 200 km ind i landet og er flere steder over 1.300 meter dyb."
+    fi:
+      title: "Mikä on Norjan pisin vuono?"
+      options: [Sognevuono, Hardangervuono, Geirangervuono, Oslonvuono]
+      explanation: "Sognevuono ulottuu noin 200 km sisämaahan ja on paikoin yli 1 300 metriä syvä."
