@@ -21,6 +21,8 @@
   import { fit } from '../lib/fit';
   import { viewOfSlide } from '../lib/special';
   import SpecialScreen from './SpecialScreen.svelte';
+  import ReplyZoom from './ReplyZoom.svelte';
+  import { clampTop, keyTop, screenReplies, scrollsReplies, wheelSteps, zoomsReplies, type RepliesView } from '../lib/replynav';
 
   let {
     slide,
@@ -45,6 +47,11 @@
     showQR = false,
     special,
     spread = false,
+    replies,
+    onscroll,
+    onpick,
+    onunzoom,
+    pageKeys = false,
   }: {
     slide: Slide | undefined;
     settings: Settings;
@@ -70,6 +77,16 @@
     special?: SpecialView;
     /** Also show the spread of the answers (the presenter chose "Spread on the big screen"). */
     spread?: boolean;
+    /** The presenter's scroll position in the reply list and the zoomed reply (the frame's `replies`). */
+    replies?: RepliesView;
+    /** Set where the presenter operates the stage: scrolls the reply list for every big screen. */
+    onscroll?: (top: number) => void;
+    /** Set where the presenter operates the stage: zooms a reply on every big screen. */
+    onpick?: (id: string) => void;
+    /** Set where the presenter operates the stage: closes the zoomed reply. */
+    onunzoom?: () => void;
+    /** PageUp and PageDown also scroll the focused reply list (not on the big screen, where clickers send them). */
+    pageKeys?: boolean;
   } = $props();
 
   loadThemes();
@@ -92,10 +109,79 @@
   // scaled down until it fits between the title and the footer.
   let dropped = $state(0);
   const isWall = $derived(slide?.type === 'qa' || (slide?.type === 'open_text' && showResults));
-  const fitKey = $derived(`${slide?.id ?? ''}:${showResults}:${layout}`);
   // The start, pause or end screen to show: the live one (also over the
   // deck and before the session starts), or a preview of such a slide.
   const sp = $derived(special ?? (slide && active ? viewOfSlide(slide, serverTime || Date.now()) : undefined));
+  // Reply lists (open text, reflections, Q&A): the presenter scrolls them
+  // (the first reply shown) and zooms one reply (lib/replynav.ts).
+  const replyItems = $derived(
+    slide && zoomsReplies(slide.type)
+      ? screenReplies({ type: slide.type, entries: results?.entries, questions, resultsVisible: showResults, revealed: results?.prediction?.phase === 'reflect' })
+      : [],
+  );
+  const scrolls = $derived(!!slide && scrollsReplies(slide.type) && replyItems.length > 0);
+  let localTop = $state<number | null>(null);
+  $effect(() => {
+    void replies?.top;
+    void slide?.id;
+    localTop = null;
+  });
+  const top = $derived(scrolls ? clampTop(localTop ?? replies?.top ?? 0, replyItems.length) : 0);
+  const zoom = $derived(active && !sp && replies?.zoom && slide && zoomsReplies(slide.type) ? replies.zoom : undefined);
+  const zoomArea = $derived(zoom?.area ? (results?.areas ?? []).find((a) => a.id === zoom.area)?.label ?? '' : '');
+  let wheelCarry = 0;
+  function scrollTo(next: number) {
+    if (next === top) return;
+    localTop = next;
+    onscroll?.(next);
+  }
+  function onListKey(e: KeyboardEvent) {
+    if (!scrolls || !onscroll) return;
+    const next = keyTop(e.key, top, replyItems.length, 5, pageKeys);
+    if (next === null) return;
+    e.preventDefault();
+    e.stopPropagation();
+    toEnd = e.key === 'End';
+    scrollTo(next);
+  }
+  // End shows the last page: when replies still do not fit there, move on
+  // by as many as were left out, until the last one is on screen.
+  let toEnd = false;
+  function onHidden(n: number) {
+    dropped = n;
+    if (!toEnd) return;
+    const next = clampTop(top + n, replyItems.length);
+    if (n <= 0 || next === top) toEnd = false;
+    else queueMicrotask(() => scrollTo(next));
+  }
+  function onListWheel(e: WheelEvent) {
+    if (!scrolls || !onscroll) return;
+    const w = wheelSteps(wheelCarry, e.deltaMode === 1 ? e.deltaY * 40 : e.deltaY);
+    wheelCarry = w.carry;
+    toEnd = false;
+    if (w.steps) scrollTo(clampTop(top + w.steps, replyItems.length));
+  }
+  // Focus goes to the zoomed reply's close button when it was opened here,
+  // and back to the reply when it closes.
+  let opener: HTMLElement | null = null;
+  let zoomedHere = $state(false);
+  function pick(id: string, el: HTMLElement) {
+    if (zoom?.id === id) {
+      onunzoom?.();
+      return;
+    }
+    opener = el;
+    zoomedHere = true;
+    onpick?.(id);
+  }
+  $effect(() => {
+    if (zoom) return;
+    zoomedHere = false;
+    if (opener?.isConnected) opener.focus();
+    opener = null;
+  });
+  const pickFn = $derived(onpick ? pick : undefined);
+  const fitKey = $derived(`${slide?.id ?? ''}:${showResults}:${layout}:${top}`);
 </script>
 
 {#snippet player(s: Slide)}
@@ -177,11 +263,22 @@
       <div class="main">
         {#if slide.video}<div class="vid side">{@render player(slide)}</div>
         {:else if slide.image && layout === 'split' && !pinBoard(slide)}<img use:art={slide.image} alt={slide.image_alt ?? ''} class="img side" />{/if}
-        <div class="res" use:fit={{ key: fitKey, items: isWall ? ':is(.wall, .qa) > li' : undefined, onhidden: (n) => (dropped = n) }}>
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+        <div
+          class="res"
+          class:scrolls={scrolls && !!onscroll}
+          tabindex={scrolls && onscroll ? 0 : undefined}
+          role={scrolls && onscroll ? 'region' : undefined}
+          aria-label={scrolls && onscroll ? ta('replies.listLabel') : undefined}
+          onkeydown={onListKey}
+          onwheel={onListWheel}
+          use:fit={{ key: fitKey, items: isWall ? ':is(.wall, .qa) > li' : undefined, onhidden: onHidden }}
+        >
+          {#if scrolls && top > 0}<p class="more above">{ta('replies.above', { count: top })}</p>{/if}
           {#if slide.type === 'qa'}
-            <QAList questions={visibleQs} size="lg" max={preview ? 3 : 8} />
+            <QAList questions={visibleQs} size="lg" max={preview ? 3 : 8} offset={top} onpick={pickFn} picked={zoom?.id ?? ''} />
           {:else if showResults}
-            <ResultsView {slide} {results} size="lg" {lang} {revealed} {onword} controls={preview} />
+            <ResultsView {slide} {results} size="lg" {lang} {revealed} {onword} controls={preview} offset={top} onpick={pickFn} picked={zoom?.id ?? ''} />
             {#if spread && results?.spread && results.spread.n > 0}
               <SpreadView spread={results.spread} {slide} {lang} size={preview ? 'sm' : 'lg'} table={false} />
             {/if}
@@ -205,6 +302,7 @@
       {/if}
     {/if}
   </div>
+  {#if zoom}<ReplyZoom reply={zoom} areaLabel={zoomArea} {preview} onclose={onunzoom} focusClose={zoomedHere} />{/if}
   {#if !preview}<Reactions counts={reactions} />{/if}
   {#if showQR && (qrOnly || code)}
     <section class="qr-overlay" aria-labelledby="qr-overlay-title">
@@ -271,6 +369,8 @@
   .cc-img { width: 26%; max-height: 100%; align-self: center; }
   .waiting { flex: none; text-align: center; color: var(--muted); font-size: clamp(11px, 2cqw, 40px); animation: pulse 2s infinite; margin: 0.6em 0 0; }
   .more { flex: none; text-align: center; color: var(--muted); font-size: calc(var(--stage-fs) * 0.8); font-weight: 700; margin: 0.6em 0 0; }
+  .more.above { margin: 0 0 0.6em; }
+  .res.scrolls:focus-visible { outline: 3px solid var(--primary); outline-offset: 4px; border-radius: var(--radius-sm); }
   .hidden-res { display: grid; place-items: center; gap: 2cqh; text-align: center; }
   .hidden-res p { font-size: clamp(11px, 2.2cqw, 44px); color: var(--muted); margin: 0; font-weight: 650; }
   .bubble { display: flex; align-items: center; gap: 1cqw; padding: 2cqh 3cqw; border-radius: 999px; background: var(--primary); color: var(--on-primary); box-shadow: var(--shadow-lg); animation: pop 0.5s var(--ease); }

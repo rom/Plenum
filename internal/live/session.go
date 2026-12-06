@@ -66,6 +66,14 @@ type State struct {
 	// SpreadScreen also shows the spread of the answers on the big
 	// screens (the presenter console shows it on its own toggle).
 	SpreadScreen bool `json:"spread_screen,omitempty"`
+	// RepliesSlide, RepliesTop and RepliesZoom are the big screen's view
+	// of the current slide's reply list (open text, reflections, notes,
+	// Q&A): the index of the first reply shown and the zoomed reply
+	// (replyview.go). Navigation clears them. Sent as the frame's
+	// "replies", never as they are.
+	RepliesSlide string `json:"replies_slide,omitempty"`
+	RepliesTop   int    `json:"replies_top,omitempty"`
+	RepliesZoom  string `json:"replies_zoom,omitempty"`
 	// SoundMuted silences the big screen; PhonesMuted tells phones to
 	// stop playing sound (see sound.go in model).
 	SoundMuted  bool `json:"sound_muted,omitempty"`

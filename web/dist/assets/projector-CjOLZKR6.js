@@ -1,1 +1,0 @@
-import{$ as e,Z as t,et as n,nt as r}from"./index-CvIjeoyV.js";var i=t[0],a=t[t.length-1],o=100;function s(e){return n(t,e)}function c(e,n){return r(t,e,n)}function l(t){let n=s(t);return`--ps: ${n/100}; --pc: ${e(n)}`}function u(e){return e.projector_mode?{...e,primary_color:``,accent_color:``,background:``}:e}export{l as a,s as i,a as n,u as o,i as r,c as s,o as t};

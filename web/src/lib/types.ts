@@ -1058,6 +1058,8 @@ export interface PresenterFrame {
   progress?: import('./progress').ProgressView;
   /** A start, pause or end screen shown now. */
   special?: SpecialView;
+  /** The big screen's scroll position in the reply list and the zoomed reply (lib/replynav.ts). */
+  replies?: import('./replynav').RepliesView;
 }
 
 export type RehearsalMode = 'rehearsal' | 'demo';

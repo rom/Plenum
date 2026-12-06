@@ -392,6 +392,9 @@ type PresenterFrame struct {
 	Progress *ProgressView `json:"progress,omitempty"`
 	// Special is the start, pause or end screen shown now (special.go).
 	Special *SpecialView `json:"special,omitempty"`
+	// Replies is the big screen's scroll position in the current slide's
+	// reply list and the reply zoomed on it (replyview.go).
+	Replies *RepliesView `json:"replies,omitempty"`
 }
 
 // MaxQuestionsInFeed bounds Q&A items sent to participants.
@@ -498,6 +501,7 @@ func (s *Session) presenterFrame() *PresenterFrame {
 	f.State.MergeWords, f.State.Unmerged = nil, nil
 	f.State.RemoteKey, f.State.EmbedKey, f.State.QuizSeed = "", "", ""
 	f.State.Phases, f.State.Puzzles = nil, nil
+	f.State.RepliesSlide, f.State.RepliesTop, f.State.RepliesZoom = "", 0, ""
 	f.TeamSizes = s.teamSizes()
 	for i := range s.pres.Slides {
 		sl := &s.pres.Slides[i]
@@ -527,6 +531,7 @@ func (s *Session) presenterFrame() *PresenterFrame {
 	f.Progress = s.progressView()
 	f.Overlay = s.overlayView()
 	f.Special = s.specialView()
+	f.Replies = s.repliesView()
 	if s.rehearsal != nil {
 		v := *s.rehearsal
 		f.Rehearsal = &v

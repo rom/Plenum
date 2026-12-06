@@ -177,6 +177,7 @@
       join={frame.join}
       showQR={!!frame.state.join_qr}
       special={frame.special}
+      replies={frame.replies}
     />
     <div class="tools">
       <ZoomControls

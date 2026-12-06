@@ -525,6 +525,157 @@ async function sessionChecks(browser, op, srv, ctxOpts) {
   await api(op, srv.url, 'DELETE', `/api/v1/folders/${folder.id}`);
 }
 
+// Identical replies shown once with a count, the presenter scrolling a long
+// reply list (console remote, console preview and the big screen window)
+// and a reply zoomed on the big screen: axe on each state, then the text
+// contrast of the zoomed reply and the count badges in every theme, at a
+// small and a large screen size.
+async function replyChecks(browser, op, srv, ctxOpts) {
+  const p = await api(op, srv.url, 'POST', '/api/v1/presentations/import', {
+    title: 'Reply lists',
+    settings: { qa_enabled: true },
+    slides: [
+      { type: 'open_text', title: 'What should we change next term?' },
+      { type: 'qa', title: 'Questions for the panel' },
+      { type: 'quadrant_notes', title: 'Our SWOT', preset: 'swot' },
+    ],
+  });
+  const live = (body) => api(op, srv.url, 'POST', `/api/v1/presentations/${p.id}/live`, body);
+  await live({ action: 'start' });
+  Object.assign(p, await api(op, srv.url, 'GET', `/api/v1/presentations/${p.id}`));
+  const crowd = [];
+  for (let i = 0; i < 16; i++) {
+    const j = await fetch(srv.url + '/api/v1/join', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: p.code }) }).then((r) => r.json());
+    crowd.push(j.token);
+  }
+  const say = (path, tok, body) => fetch(`${srv.url}/api/v1/live/${p.code}/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Participant': tok }, body: JSON.stringify(body) });
+  // Four people say the same thing (spelled differently), three another;
+  // the rest give long answers of their own, more than the screen holds.
+  const same = ['More breaks', 'more breaks!', 'MORE BREAKS', 'More  breaks.', 'Shorter meetings', 'shorter meetings', 'Shorter meetings!'];
+  for (let i = 0; i < crowd.length; i++) {
+    const text = same[i] ?? `Answer ${i + 1}: more time for group work, shorter meetings and a quiet room for focused work.`;
+    await say('respond', crowd[i], { slide_id: p.slides[0].id, answer: { text } });
+  }
+  await live({ action: 'show_results' });
+  const scr = await op.newPage();
+  scr.on('pageerror', (e) => console.log('   page error:', e.message));
+  await scr.setViewportSize({ width: 1280, height: 720 });
+  await scr.goto(srv.url + '/screen/' + p.id);
+  await scr.waitForSelector('.stage .res .wall .pick');
+  await check(scr, 'screen: identical replies grouped with a count', { settle: 600 });
+  const con = await op.newPage();
+  con.on('pageerror', (e) => console.log('   page error:', e.message));
+  await con.goto(srv.url + '/present/' + p.id);
+  await con.waitForSelector('.replynav .box li');
+  await check(con, 'presenter: reply navigator', { settle: 600 });
+  // Scroll from the console: the big screen follows and says what is above.
+  await con.locator('.replynav').getByRole('button', { name: 'Down', exact: false }).first().click();
+  await scr.waitForSelector('.stage .res .more.above', { timeout: 10000 });
+  await check(scr, 'screen: reply list scrolled by the presenter', { settle: 600 });
+  await check(con, 'presenter: reply navigator scrolled', { settle: 400 });
+  // Scroll in the big screen window with the keyboard.
+  await scr.locator('.stage .res.scrolls').focus();
+  await scr.keyboard.press('End');
+  await scr.waitForFunction(() => /\d/.test(document.querySelector('.stage .res .more.above')?.textContent ?? ''));
+  await check(scr, 'screen: reply list scrolled in the big screen window', { settle: 600 });
+  // Zoom from the big screen window, close with Escape; then from the console.
+  await scr.keyboard.press('Home');
+  await scr.locator('.stage .wall .pick').first().click();
+  await scr.waitForSelector('.stage .zoom blockquote');
+  await check(scr, 'screen: zoomed reply', { settle: 600 });
+  await con.waitForSelector('.preview .zoom blockquote, .zoom blockquote');
+  await check(con, 'presenter: zoomed reply in the preview and the navigator', { settle: 600 });
+  await scr.keyboard.press('Escape');
+  await scr.waitForSelector('.stage .zoom', { state: 'detached' });
+  await con.locator('.replynav .item').nth(1).click();
+  await scr.waitForSelector('.stage .zoom blockquote');
+  // Contrast of the zoomed reply and the count badges in every theme, on a
+  // small and a large screen (the stage's theme is switched in place).
+  const themeNames = (await api(op, srv.url, 'GET', '/api/v1/themes')).map((t) => t.name);
+  const contrast = (theme) => {
+    const stage = document.querySelector('.stage');
+    stage.setAttribute('data-theme', theme);
+    const cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    const rgba = (c) => {
+      cv.clearRect(0, 0, 1, 1);
+      cv.fillStyle = '#000';
+      cv.fillStyle = c;
+      cv.fillRect(0, 0, 1, 1);
+      const d = cv.getImageData(0, 0, 1, 1).data;
+      return [d[0], d[1], d[2], d[3] / 255];
+    };
+    const over = (top, under) => top.slice(0, 3).map((v, i) => v * top[3] + under[i] * (1 - top[3])).concat(1);
+    const ch = (v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    const lum = (c) => 0.2126 * ch(c[0]) + 0.7152 * ch(c[1]) + 0.0722 * ch(c[2]);
+    const ratio = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+    const out = [];
+    for (const el of stage.parentElement.querySelectorAll('.zoom *, .replycount, .replycount *')) {
+      if (el.closest('.sr-only')) continue;
+      if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
+      const r = el.getBoundingClientRect();
+      const cs = getComputedStyle(el);
+      if (!r.width || !r.height || cs.visibility === 'hidden') continue;
+      const fg = rgba(cs.color);
+      const layers = [];
+      for (let q = el; q; q = q.parentElement) {
+        const b = rgba(getComputedStyle(q).backgroundColor);
+        if (b[3] > 0) layers.push(b);
+        if (b[3] === 1) break;
+      }
+      const bg = layers.reverse().reduce((u, t) => over(t, u), [255, 255, 255, 1]);
+      const size = parseFloat(cs.fontSize);
+      const large = size >= 24 || (size >= 18.66 && parseInt(cs.fontWeight, 10) >= 700);
+      const v = ratio(over(fg, bg), bg);
+      if (v < (large ? 3 : 4.5)) out.push(`"${el.textContent.trim().slice(0, 30)}" (${el.tagName.toLowerCase()}.${[...el.classList].join('.')}) ${v.toFixed(2)}:1`);
+    }
+    return out;
+  };
+  const bad = [];
+  for (const zoomed of [true, false]) {
+    if (!zoomed) {
+      await live({ action: 'replies_unzoom' });
+      await scr.waitForSelector('.stage .zoom', { state: 'detached' });
+    }
+    for (const [vw, vh] of [[800, 600], [1920, 1080]]) {
+      await scr.setViewportSize({ width: vw, height: vh });
+      await scr.waitForTimeout(300);
+      for (const theme of themeNames) {
+        const out = await scr.evaluate(contrast, theme);
+        if (out.length) bad.push(`${theme}, ${vw}×${vh}${zoomed ? ', zoomed' : ''}: ${out.join(', ')}`);
+      }
+    }
+  }
+  if (bad.length) {
+    failed = true;
+    results.push({ page: 'screen: reply zoom and count contrast', url: scr.url(), violations: [{ id: 'reply-contrast', impact: 'serious', help: bad.join('; '), nodes: [] }] });
+    console.log('FAIL screen: reply zoom and count contrast\n     ' + bad.join('\n     '));
+  } else console.log(`ok   screen: reply zoom and count contrast (${themeNames.length} themes, 2 sizes)`);
+  await scr.setViewportSize({ width: 1280, height: 720 });
+  await scr.reload();
+  // Questions scroll and zoom too; quadrant notes only zoom.
+  await live({ action: 'goto', index: 1 });
+  for (let i = 0; i < 10; i++) await say('questions', crowd[i], { text: `Question ${i + 1}: will the new timetable apply to part-time staff as well?`, anonymous: true });
+  await con.locator('.replynav .item', { hasText: 'Question 1:' }).click();
+  await scr.waitForSelector('.stage .zoom .votes');
+  await check(scr, 'screen: zoomed question', { settle: 600 });
+  await live({ action: 'goto', index: 2 });
+  await say('respond', crowd[0], { slide_id: p.slides[2].id, answer: { area: p.slides[2].categories[0].id, text: 'Strong team' } });
+  await say('respond', crowd[1], { slide_id: p.slides[2].id, answer: { area: p.slides[2].categories[0].id, text: 'strong team' } });
+  await live({ action: 'show_results' });
+  await con.locator('.replynav .item', { hasText: 'Strong team' }).click();
+  await scr.waitForSelector('.stage .zoom .area');
+  await check(scr, 'screen: zoomed quadrant note', { settle: 600 });
+  await check(con, 'presenter: quadrant notes navigator (zoom only)', { settle: 400 });
+  // A phone-sized console.
+  await con.setViewportSize({ width: 390, height: 844 });
+  await con.waitForTimeout(300);
+  await check(con, 'presenter: reply navigator on a small screen', { settle: 400 });
+  await scr.close();
+  await con.close();
+  await live({ action: 'stop' });
+  await api(op, srv.url, 'DELETE', `/api/v1/presentations/${p.id}`);
+}
+
 async function main() {
   const srv = await startServer();
   const browser = await chromium.launch();
@@ -2353,6 +2504,7 @@ async function main() {
       await soundChecks(browser, op, srv, ctxOpts);
       await linkChecks(browser, op, srv, ctxOpts);
       await sessionChecks(browser, op, srv, ctxOpts);
+      await replyChecks(browser, op, srv, ctxOpts);
       // Compliance tabs (legal holds, trash, approvals, audit integrity).
       const tabs = page.locator('[role=tab]');
       for (let i = 3; i < (await tabs.count()); i++) {

@@ -4,6 +4,7 @@
   import Icon from './Icon.svelte';
   import { audienceT, tPresenter } from '../state/audience.svelte';
   import { publicReplies } from '../lib/qa';
+  import { reducedMotion } from '../lib/artimg';
   const ta = audienceT();
 
   let {
@@ -14,6 +15,9 @@
     size = 'md',
     max = 100,
     followup = false,
+    offset = 0,
+    onpick,
+    picked = '',
   }: {
     questions: QuestionView[];
     myVotes?: Set<string>;
@@ -23,15 +27,26 @@
     max?: number;
     /** Show the follow-up status (participants, once the list is published). */
     followup?: boolean;
+    /** The first question shown (the presenter scrolled the big screen). */
+    offset?: number;
+    /** Makes each question a button that zooms it on the big screen. */
+    onpick?: (id: string, el: HTMLElement) => void;
+    /** The question zoomed now. */
+    picked?: string;
   } = $props();
+  const flipMs = reducedMotion() ? 0 : 500;
+  const hint = 'qa-hint-' + Math.random().toString(36).slice(2, 9);
+  // Space and Enter belong to the question button, not to the slide shortcuts.
+  const own = (e: KeyboardEvent) => (e.key === ' ' || e.key === 'Enter') && e.stopPropagation();
 </script>
 
 {#if questions.length === 0}
   <p class="empty muted">{ta('part.noQuestions')}</p>
 {:else}
+  {#if onpick}<span id={hint} class="sr-only">{ta('replies.zoomHint')}</span>{/if}
   <ul class="qa {size}">
-    {#each questions.slice(0, max) as q (q.id)}
-      <li animate:flip={{ duration: 500 }} class:answered={q.status === 'answered'} class:pending={q.status === 'pending'} class:hidden={q.status === 'hidden'}>
+    {#each questions.slice(offset, offset + max) as q (q.id)}
+      <li animate:flip={{ duration: flipMs }} class:answered={q.status === 'answered'} class:pending={q.status === 'pending'} class:hidden={q.status === 'hidden'}>
         {#if onvote}
           {@const on = myVotes?.has(q.id) ?? false}
           <!-- The visible count is part of the accessible name (WCAG 2.5.3). -->
@@ -42,7 +57,11 @@
           <div class="vote static" aria-label="{q.votes} {ta('a11y.votes')}"><Icon name="thumbs-up" size={18} /><span>{q.votes}</span></div>
         {/if}
         <div class="body">
-          <p>{q.body}</p>
+          {#if onpick && (q.status === 'visible' || q.status === 'answered')}
+            <button type="button" class="pick" aria-describedby={hint} aria-pressed={picked === q.id} onkeydown={own} onclick={(ev) => onpick?.(q.id, ev.currentTarget)}>{q.body}</button>
+          {:else}
+            <p>{q.body}</p>
+          {/if}
           <div class="meta">
             {#if q.nickname}<span>{q.nickname}</span>{/if}
             {#if q.status === 'answered'}<span class="pill ok">{ta('part.answeredQ')}</span>{/if}
@@ -81,6 +100,10 @@
   .vote:not(.static):active { transform: scale(0.94); }
   .vote.static { cursor: default; }
   .body p { margin: 0; font-weight: 600; overflow-wrap: anywhere; white-space: pre-line; }
+  .pick { all: unset; display: block; font-weight: 600; overflow-wrap: anywhere; white-space: pre-line; cursor: zoom-in; border-radius: var(--radius-sm); }
+  .pick:focus-visible { outline: 3px solid var(--primary); outline-offset: 4px; }
+  .pick[aria-pressed='true'] { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.2em; }
+  li.answered .pick { color: var(--muted); font-weight: 500; }
   .meta { display: flex; gap: 0.6em; color: var(--muted); font-size: 0.85em; margin-top: 0.25em; }
   .mod { margin-top: 0.5em; }
   .answer { margin: 0.45em 0 0; padding: 0.35em 0.7em; border-left: 3px solid var(--primary); background: var(--surface-2); border-radius: var(--radius-sm); font-weight: 500; white-space: pre-line; overflow-wrap: anywhere; }

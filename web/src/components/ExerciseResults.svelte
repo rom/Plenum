@@ -21,7 +21,24 @@
     size = 'md',
     lang = 'en',
     moderate,
-  }: { slide: Slide; results: Results; entries: EntryView[]; size?: 'sm' | 'md' | 'lg'; lang?: string; moderate?: (id: string, status: string) => void } = $props();
+    offset = 0,
+    onpick,
+    picked = '',
+  }: {
+    slide: Slide;
+    results: Results;
+    entries: EntryView[];
+    size?: 'sm' | 'md' | 'lg';
+    lang?: string;
+    moderate?: (id: string, status: string) => void;
+    /** The first reflection shown (the presenter scrolled the big screen). */
+    offset?: number;
+    /** Makes notes and reflections buttons that zoom them on the big screen. */
+    onpick?: (id: string, el: HTMLElement) => void;
+    picked?: string;
+  } = $props();
+  const zhint = 'notes-hint-' + Math.random().toString(36).slice(2, 9);
+  const own = (e: KeyboardEvent) => (e.key === ' ' || e.key === 'Enter') && e.stopPropagation();
 
   const n1 = (v: number | undefined) => (v === undefined ? '–' : formatNumber(v, lang, 1));
   const pct = (v: number) => formatNumber(v, lang, 0) + (lang === 'en' ? '%' : ' %');
@@ -37,6 +54,7 @@
 </script>
 
 {#if slide.type === 'quadrant_notes'}
+  {#if onpick}<span id={zhint} class="sr-only">{ta('replies.zoomHint')}</span>{/if}
   <div class="board {size}" role="list" aria-label={slide.title}>
     {#each results.areas ?? [] as a (a.id)}
       {@const notes = entries.filter((e) => e.area === a.id)}
@@ -45,7 +63,11 @@
         <ul>
           {#each notes.slice(0, max) as e (e.id)}
             <li class:pending={e.status === 'pending'} class:hidden={e.status === 'hidden'}>
-              <span class="body">{e.body}<ReplyCount count={e.count} /></span>
+              {#if onpick && (!e.status || e.status === 'visible')}
+                <button type="button" class="body pick" aria-pressed={picked === e.id} aria-describedby={zhint} onkeydown={own} onclick={(ev) => onpick?.(e.id, ev.currentTarget)}>{e.body}<ReplyCount count={e.count} /></button>
+              {:else}
+                <span class="body">{e.body}<ReplyCount count={e.count} /></span>
+              {/if}
               {#if moderate}
                 <span class="mod">
                   {#if e.status !== 'visible'}<button class="btn sm" onclick={() => moderate(e.id, 'visible')}>{ta('results.approve')}</button>{/if}
@@ -73,7 +95,7 @@
     {#if revealed && slide.explanation}<aside class="explanation">{slide.explanation}</aside>{/if}
     {#if revealed && size !== 'sm'}
       <h3 class="sub">{ta('results.reflections', { count: pred.reflections })}</h3>
-      <OpenTextWall {entries} layout="list" {size} {moderate} max={size === 'lg' ? 12 : 60} />
+      <OpenTextWall {entries} layout="list" {size} {moderate} max={size === 'lg' ? 12 : 60} {offset} {onpick} {picked} />
     {/if}
   </div>
 {:else if slide.type === 'before_after' && shift}
@@ -159,6 +181,9 @@
   .area li.pending { outline: 2px dashed var(--border); background: transparent; }
   .area li.hidden { opacity: 0.5; text-decoration: line-through; }
   .area li.more { background: none; color: var(--muted); }
+  .area .pick { all: unset; flex: 1; overflow-wrap: anywhere; cursor: zoom-in; border-radius: var(--radius-sm); min-height: 24px; }
+  .area .pick:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+  .area .pick[aria-pressed='true'] { text-decoration: underline; text-decoration-thickness: 2px; }
   .mod { display: flex; gap: 0.2em; flex: none; }
   .stack { display: grid; gap: 0.6em; width: 100%; }
   .stack.lg { font-size: var(--stage-fs, clamp(1rem, 1.4vw, 1.6rem)); }

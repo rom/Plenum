@@ -485,6 +485,7 @@ func (s *Session) enterSlide(idx int) {
 	}
 	s.state.SlideIndex = idx
 	s.state.Locked = false
+	s.clearReplies()
 	s.state.Revealed = false
 	s.state.SlideAt, s.state.RevealAt = s.m.now().UnixMilli(), 0
 	sl := &s.pres.Slides[idx]
@@ -625,6 +626,9 @@ func (s *Session) Control(c Control) error {
 			}
 		}
 		s.state.Rounds[id]++
+		if s.state.RepliesSlide == id {
+			s.clearReplies()
+		}
 		delete(s.state.Phases, id)
 		delete(s.state.Puzzles, id)
 		delete(s.state.HiddenWords, id)
@@ -639,12 +643,17 @@ func (s *Session) Control(c Control) error {
 		}
 		s.state.HiddenWords = map[string][]string{}
 		s.state.Unmerged = map[string][]string{}
+		s.clearReplies()
 		s.state.Phases = map[string]string{}
 		s.state.Puzzles = map[string]*PuzzleState{}
 		s.slides = map[string]*slideData{}
 		s.enterSlide(s.state.SlideIndex)
 	case "entry_status":
 		return s.setEntryStatus(c.Target, c.Status)
+	case "replies_scroll", "replies_zoom", "replies_unzoom":
+		if err := s.repliesControl(c); err != nil {
+			return err
+		}
 	case "hide_word", "show_word":
 		cur := s.current()
 		w := textutil.NormalizeWord(c.Word, 50)
