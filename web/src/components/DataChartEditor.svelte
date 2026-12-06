@@ -117,7 +117,20 @@
     return v === null ? undefined : v;
   }
 
-  const axisTypes = ['column', 'bar', 'grouped_column', 'stacked_column', 'stacked_bar', 'line', 'area', 'stacked_area', 'scatter', 'radar', 'waterfall'];
+  const axisTypes = ['column', 'bar', 'grouped_column', 'grouped_bar', 'stacked_column', 'stacked_bar', 'lollipop', 'dumbbell', 'line', 'area', 'stacked_area', 'scatter', 'bubble', 'radar', 'waterfall', 'box_plot'];
+  /** Types with their own explanation of what the series mean. */
+  const hints: Record<string, string> = {
+    scatter: 'chart.scatterHint',
+    gauge: 'chart.gaugeHint',
+    waterfall: 'chart.waterfallHint',
+    percent_bar: 'chart.percentHint',
+    dumbbell: 'chart.dumbbellHint',
+    bubble: 'chart.bubbleHint',
+    heatmap: 'chart.heatmapHint',
+    treemap: 'chart.treemapHint',
+    histogram: 'chart.histogramHint',
+    box_plot: 'chart.boxPlotHint',
+  };
   const problems = $derived(c ? chartProblems(c) : []);
 </script>
 
@@ -153,6 +166,24 @@
       <path d="M6 18A10 10 0 1 1 26 18" class="ring grid" /><path d="M6 18A10 10 0 0 1 21 5" class="ring a" />
     {:else if ty === 'waterfall'}
       <rect x="3" y="8" width="5" height="14" class="a" /><rect x="10" y="3" width="5" height="5" class="up" /><rect x="17" y="3" width="5" height="8" class="down" /><rect x="24" y="11" width="5" height="11" class="a" />
+    {:else if ty === 'grouped_bar'}
+      <rect x="3" y="2" width="16" height="4" class="a" /><rect x="3" y="6" width="22" height="4" class="b" /><rect x="3" y="13" width="24" height="4" class="a" /><rect x="3" y="17" width="12" height="4" class="b" />
+    {:else if ty === 'percent_bar'}
+      <rect x="3" y="3" width="17" height="6" class="a" /><rect x="20" y="3" width="9" height="6" class="b" /><rect x="3" y="14" width="10" height="6" class="a" /><rect x="13" y="14" width="16" height="6" class="b" />
+    {:else if ty === 'lollipop'}
+      <line x1="7" y1="22" x2="7" y2="11" class="ln" /><circle cx="7" cy="10" r="3" class="a" /><line x1="16" y1="22" x2="16" y2="5" class="ln" /><circle cx="16" cy="5" r="3" class="a" /><line x1="25" y1="22" x2="25" y2="14" class="ln" /><circle cx="25" cy="13" r="3" class="a" />
+    {:else if ty === 'dumbbell'}
+      <line x1="7" y1="5" x2="22" y2="5" class="ln" /><circle cx="7" cy="5" r="2.5" class="a" /><circle cx="22" cy="5" r="2.5" class="b" /><line x1="12" y1="12" x2="27" y2="12" class="ln" /><circle cx="12" cy="12" r="2.5" class="a" /><circle cx="27" cy="12" r="2.5" class="b" /><line x1="5" y1="19" x2="15" y2="19" class="ln" /><circle cx="5" cy="19" r="2.5" class="a" /><circle cx="15" cy="19" r="2.5" class="b" />
+    {:else if ty === 'bubble'}
+      <circle cx="8" cy="16" r="3" class="a soft" /><circle cx="17" cy="10" r="6" class="b soft" /><circle cx="26" cy="6" r="4" class="a soft" />
+    {:else if ty === 'heatmap'}
+      <rect x="3" y="3" width="8" height="6" class="a soft" /><rect x="12" y="3" width="8" height="6" class="a" /><rect x="21" y="3" width="8" height="6" class="a soft" /><rect x="3" y="10" width="8" height="6" class="a" /><rect x="12" y="10" width="8" height="6" class="a soft" /><rect x="21" y="10" width="8" height="6" class="a" /><rect x="3" y="17" width="8" height="5" class="a soft" /><rect x="12" y="17" width="8" height="5" class="a" /><rect x="21" y="17" width="8" height="5" class="a soft" />
+    {:else if ty === 'treemap'}
+      <rect x="3" y="2" width="15" height="20" class="a" /><rect x="19" y="2" width="10" height="11" class="b" /><rect x="19" y="14" width="5" height="8" class="c" /><rect x="25" y="14" width="4" height="8" class="a soft" />
+    {:else if ty === 'histogram'}
+      <rect x="3" y="16" width="5" height="6" class="a" /><rect x="8" y="9" width="5" height="13" class="a" /><rect x="13" y="4" width="5" height="18" class="a" /><rect x="18" y="8" width="5" height="14" class="a" /><rect x="23" y="15" width="5" height="7" class="a" />
+    {:else if ty === 'box_plot'}
+      <line x1="10" y1="2" x2="10" y2="22" class="ln" /><rect x="6" y="7" width="8" height="10" class="a" /><line x1="6" y1="12" x2="14" y2="12" class="ln" /><line x1="23" y1="4" x2="23" y2="20" class="ln" /><rect x="19" y="8" width="8" height="7" class="b" /><line x1="19" y1="11" x2="27" y2="11" class="ln" />
     {:else}
       <rect x="3" y="3" width="26" height="18" rx="2" class="grid" /><line x1="3" y1="9" x2="29" y2="9" class="ln thin" /><line x1="3" y1="15" x2="29" y2="15" class="ln thin" /><line x1="12" y1="3" x2="12" y2="21" class="ln thin" />
     {/if}
@@ -186,10 +217,8 @@
       <label class="field"><span>{t('chart.unit')}</span><input bind:value={c.unit} oninput={onchange} maxlength="16" placeholder={t('chart.unitHint')} /></label>
     </div>
 
-    {#if c.type === 'scatter'}<p class="hint">{t('chart.scatterHint')}</p>{/if}
-    {#if c.type === 'gauge'}<p class="hint">{t('chart.gaugeHint')}</p>{/if}
-    {#if c.type === 'waterfall'}<p class="hint">{t('chart.waterfallHint')}</p>{/if}
-    {#if !usesAllSeries(c.type) && c.series.length > 1}<p class="hint">{t('chart.firstSeriesOnly')}</p>{/if}
+    {#if hints[c.type]}<p class="hint">{t(hints[c.type])}</p>{/if}
+    {#if !usesAllSeries(c.type) && !(c.type in hints) && c.series.length > 1}<p class="hint">{t('chart.firstSeriesOnly')}</p>{/if}
 
     <div class="gridwrap">
       <table class="dgrid" onpaste={onGridPaste}>

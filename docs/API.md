@@ -835,6 +835,17 @@ A slide of type `content` may carry a presenter-authored chart. It is ignored (d
 | `gauge` | first value of the first series | – |
 | `waterfall` | first series: start value, then changes; a total is appended | – |
 | `table` | all series | – |
+| `grouped_bar` | all series, horizontal | – |
+| `percent_bar` | all series, each label stacked to 100 % of its total | no negative values |
+| `lollipop` | first series | – |
+| `dumbbell` | series 1 = from (before), series 2 = to (after) | ≥ 2 series |
+| `bubble` | each label is a bubble: series 1 = x, series 2 = y, series 3 = size (area) | ≥ 3 series; sizes ≥ 0 |
+| `heatmap` | all series: labels are rows, series are columns, the value shades each cell | – |
+| `treemap` | first series, tiles sized by value | first series values ≥ 0 with a total > 0 |
+| `histogram` | first series: raw observations (one per label), counted in bins — one per whole number when every value is whole and there are at most 21, otherwise ten equal bins over the observed range | – |
+| `box_plot` | all series: each series is a group of raw observations (one per label); minimum, quartiles (linear interpolation), median, maximum and mean | – |
+
+In the document exports (PDF, PPTX, DOCX, RTF) `lollipop` and `treemap` are drawn as bars, `histogram` as columns of its bins, `box_plot` as box plots plus a table of n, minimum, quartiles, median, maximum, mean and standard deviation; the other new types fall back to a table of the numbers.
 
 Validation (`400 invalid` with `field` such as `slides[3].data_chart.series[0].values[2]`): unknown types (case-sensitive), empty labels or names, a values array whose length differs from `labels`, and values (or `y_min`/`y_max`) that are not finite or exceed ±1e15 are rejected. YAML `.nan`/`.inf` are rejected; JSON cannot express them. Text is cleaned like other slide text (control and invisible characters removed, whitespace collapsed, truncated to the limits) and `-0` becomes `0`.
 

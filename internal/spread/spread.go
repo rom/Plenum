@@ -439,3 +439,19 @@ func Consensus(values []float64, lo, hi float64) *float64 {
 	}
 	return fp(round2(math.Min(1, math.Max(0, c))))
 }
+
+// Range returns the smallest and largest finite value (0, 0 for none).
+func Range(values []float64) (lo, hi float64) {
+	first := true
+	for _, v := range values {
+		if !finite(v) {
+			continue
+		}
+		if first {
+			lo, hi, first = v, v, false
+			continue
+		}
+		lo, hi = math.Min(lo, v), math.Max(hi, v)
+	}
+	return lo, hi
+}
