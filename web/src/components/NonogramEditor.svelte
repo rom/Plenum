@@ -196,7 +196,7 @@
   </label>
 {:else if source === 'image'}
   <div class="field"><span class="label">{t('nonogram.image')}</span>
-    <ImageField id="nni-{slide.id}" name={t('nonogram.image')} image={slide.nono_image || undefined} noAlt
+    <ImageField id="nni-{slide.id}" name={t('nonogram.image')} image={slide.nono_image || undefined} noAlt uploadOnly
       onchange={(image) => { slide.nono_image = image; if (image) convert(); else changed(); }} />
     <small class="hint">{t('nonogram.imageHint')}</small>
   </div>

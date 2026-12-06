@@ -232,7 +232,8 @@
   .screen.preview { border-radius: var(--radius-sm); }
   .logo { position: absolute; right: 2cqw; bottom: 2cqh; max-height: 7cqh; max-width: 16cqw; object-fit: contain; z-index: 3; }
   /* The bottom margin leaves room for the big screen's overlay controls (--ctl-reserve, lib/overlays.ts). */
-  .body { margin: 2.2cqh 3cqw max(3cqh, var(--ctl-reserve, 0px)); padding: 2.4cqh 3cqw; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; gap: 2cqh; }
+  /* Always the stage's 1fr row, also when there is no join bar above it. */
+  .body { grid-row: 2; margin: 2.2cqh 3cqw max(3cqh, var(--ctl-reserve, 0px)); padding: 2.4cqh 3cqw; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; gap: 2cqh; }
   .frame[data-frame='none'] { padding: 1cqh 1cqw; }
   /* Titles never take more than their share of the height, at any zoom. */
   .title { font-size: min(clamp(14px, 4.4cqw, 96px), 12cqh); font-weight: 820; letter-spacing: -0.025em; line-height: 1.08; margin: 0; overflow-wrap: anywhere; }
