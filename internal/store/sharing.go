@@ -9,13 +9,23 @@ import (
 	"github.com/rom/plenum/internal/model"
 )
 
+// cohostCapsMigration (migration 30) adds the co-host capabilities of a
+// grant: capability names joined by commas (see auth.Caps), "" for every
+// other role.
+var cohostCapsMigration = []string{
+	`ALTER TABLE presentation_access ADD COLUMN caps {KEY} NOT NULL DEFAULT ''`,
+}
+
 // Grant gives one operator a share role on one presentation.
 type Grant struct {
 	PresentationID string `json:"presentation_id"`
 	UserID         string `json:"user_id"`
 	Role           string `json:"role"`
-	CreatedAt      int64  `json:"created_at"`
-	GrantedBy      string `json:"granted_by"`
+	// Caps are the co-host capabilities in their stored form (role
+	// co-host only); the API lists them (see the server).
+	Caps      string `json:"-"`
+	CreatedAt int64  `json:"created_at"`
+	GrantedBy string `json:"granted_by"`
 	// Joined from users for display.
 	Email    string `json:"email"`
 	Name     string `json:"name"`
@@ -25,37 +35,44 @@ type Grant struct {
 // MaxGrantsPerPresentation bounds the access list of one presentation.
 const MaxGrantsPerPresentation = 200
 
-// PutGrant inserts a grant or changes the role of an existing one. It
-// reports the previous role ("" when the grant is new).
+// PutGrant inserts a grant or changes the role (and co-host
+// capabilities) of an existing one. It reports the previous role (""
+// when the grant is new).
 func (s *Store) PutGrant(ctx context.Context, g *Grant) (previous string, err error) {
 	previous, err = s.GetGrantRole(ctx, g.PresentationID, g.UserID)
 	if err != nil && !errors.Is(err, ErrNotFound) {
 		return "", err
 	}
 	if previous != "" {
-		_, err = s.exec(ctx, `UPDATE presentation_access SET role=?, granted_by=? WHERE presentation_id=? AND user_id=?`,
-			g.Role, g.GrantedBy, g.PresentationID, g.UserID)
+		_, err = s.exec(ctx, `UPDATE presentation_access SET role=?, caps=?, granted_by=? WHERE presentation_id=? AND user_id=?`,
+			g.Role, g.Caps, g.GrantedBy, g.PresentationID, g.UserID)
 		return previous, err
 	}
 	if g.CreatedAt == 0 {
 		g.CreatedAt = s.ms()
 	}
-	_, err = s.exec(ctx, `INSERT INTO presentation_access (presentation_id,user_id,role,created_at,granted_by) VALUES (?,?,?,?,?)`,
-		g.PresentationID, g.UserID, g.Role, g.CreatedAt, g.GrantedBy)
+	_, err = s.exec(ctx, `INSERT INTO presentation_access (presentation_id,user_id,role,caps,created_at,granted_by) VALUES (?,?,?,?,?,?)`,
+		g.PresentationID, g.UserID, g.Role, g.Caps, g.CreatedAt, g.GrantedBy)
 	return "", s.conflict(err)
 }
 
 // GetGrantRole returns the share role of userID on a presentation, or
 // ErrNotFound.
 func (s *Store) GetGrantRole(ctx context.Context, presentationID, userID string) (string, error) {
-	var role string
-	err := s.queryRow(ctx, `SELECT role FROM presentation_access WHERE presentation_id=? AND user_id=?`, presentationID, userID).Scan(&role)
-	return role, notFound(err)
+	role, _, err := s.GetGrant(ctx, presentationID, userID)
+	return role, err
+}
+
+// GetGrant returns the share role of userID on a presentation and its
+// co-host capabilities (stored form), or ErrNotFound.
+func (s *Store) GetGrant(ctx context.Context, presentationID, userID string) (role, caps string, err error) {
+	err = s.queryRow(ctx, `SELECT role,caps FROM presentation_access WHERE presentation_id=? AND user_id=?`, presentationID, userID).Scan(&role, &caps)
+	return role, caps, notFound(err)
 }
 
 // ListGrants returns the access list of a presentation, ordered by e-mail.
 func (s *Store) ListGrants(ctx context.Context, presentationID string) ([]Grant, error) {
-	rows, err := s.query(ctx, `SELECT a.presentation_id,a.user_id,a.role,a.created_at,a.granted_by,u.email,u.name,u.disabled
+	rows, err := s.query(ctx, `SELECT a.presentation_id,a.user_id,a.role,a.caps,a.created_at,a.granted_by,u.email,u.name,u.disabled
 		FROM presentation_access a JOIN users u ON u.id=a.user_id WHERE a.presentation_id=? ORDER BY u.email`, presentationID)
 	if err != nil {
 		return nil, err
@@ -65,7 +82,7 @@ func (s *Store) ListGrants(ctx context.Context, presentationID string) ([]Grant,
 	for rows.Next() {
 		var g Grant
 		var dis int
-		if err := rows.Scan(&g.PresentationID, &g.UserID, &g.Role, &g.CreatedAt, &g.GrantedBy, &g.Email, &g.Name, &dis); err != nil {
+		if err := rows.Scan(&g.PresentationID, &g.UserID, &g.Role, &g.Caps, &g.CreatedAt, &g.GrantedBy, &g.Email, &g.Name, &dis); err != nil {
 			return nil, err
 		}
 		g.Disabled = dis == 1

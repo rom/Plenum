@@ -85,7 +85,7 @@ var catalog = map[string]language{
 				"Open the presentation", "",
 				"You are receiving this because a colleague shared a presentation with you."},
 		},
-		roles: map[string]string{"viewer": "view results", "editor": "edit and present", "co-owner": "co-owner (edit, present, share and delete)"},
+		roles: map[string]string{"viewer": "view results", "co-host": "co-host (help the presenter during live sessions)", "editor": "edit and present", "co-owner": "co-owner (edit, present, share and delete)"},
 	},
 	"sv": {
 		greeting: "Hej!",
@@ -117,7 +117,7 @@ var catalog = map[string]language{
 				"Öppna presentationen", "",
 				"Du får det här mejlet eftersom en kollega har delat en presentation med dig."},
 		},
-		roles: map[string]string{"viewer": "se resultat", "editor": "redigera och presentera", "co-owner": "delägare (redigera, presentera, dela och radera)"},
+		roles: map[string]string{"viewer": "se resultat", "co-host": "medvärd (hjälpa presentatören under livesessioner)", "editor": "redigera och presentera", "co-owner": "delägare (redigera, presentera, dela och radera)"},
 	},
 	"nb": {
 		greeting: "Hei!",
@@ -149,7 +149,7 @@ var catalog = map[string]language{
 				"Åpne presentasjonen", "",
 				"Du får denne e-posten fordi en kollega har delt en presentasjon med deg."},
 		},
-		roles: map[string]string{"viewer": "se resultater", "editor": "redigere og presentere", "co-owner": "medeier (redigere, presentere, dele og slette)"},
+		roles: map[string]string{"viewer": "se resultater", "co-host": "medvert (hjelpe presentatøren under direktesesjoner)", "editor": "redigere og presentere", "co-owner": "medeier (redigere, presentere, dele og slette)"},
 	},
 	"da": {
 		greeting: "Hej,",
@@ -181,7 +181,7 @@ var catalog = map[string]language{
 				"Åbn præsentationen", "",
 				"Du modtager denne e-mail, fordi en kollega har delt en præsentation med dig."},
 		},
-		roles: map[string]string{"viewer": "se resultater", "editor": "redigere og præsentere", "co-owner": "medejer (redigere, præsentere, dele og slette)"},
+		roles: map[string]string{"viewer": "se resultater", "co-host": "medvært (hjælpe præsentationsholderen under livesessioner)", "editor": "redigere og præsentere", "co-owner": "medejer (redigere, præsentere, dele og slette)"},
 	},
 	"fi": {
 		greeting: "Hei,",
@@ -213,7 +213,7 @@ var catalog = map[string]language{
 				"Avaa esitys", "",
 				"Saat tämän viestin, koska kollega jakoi kanssasi esityksen."},
 		},
-		roles: map[string]string{"viewer": "tulosten katselu", "editor": "muokkaus ja esittäminen", "co-owner": "yhteisomistaja (muokkaus, esittäminen, jakaminen ja poistaminen)"},
+		roles: map[string]string{"viewer": "tulosten katselu", "co-host": "apujuontaja (esittäjän auttaminen live-istunnoissa)", "editor": "muokkaus ja esittäminen", "co-owner": "yhteisomistaja (muokkaus, esittäminen, jakaminen ja poistaminen)"},
 	},
 }
 

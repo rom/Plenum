@@ -238,15 +238,27 @@ func (s *Server) replayFollowUp(ctx context.Context, sess *live.Session, slideID
 }
 
 // handleFollowUp is POST /presentations/{id}/live/followup. The caller
-// must be allowed to edit the presentation and to present it.
+// must be allowed to edit the presentation and to present it, or be a
+// co-host with the follow-up capability (auth.MayFollowUp).
 func (s *Server) handleFollowUp(w http.ResponseWriter, r *http.Request) {
-	p, sub, ok := s.loadPresAccess(w, r, auth.ActWrite)
+	p, sub, ok := s.loadPresAccess(w, r, auth.ActRead)
 	if !ok {
 		return
 	}
-	if !auth.Allowed(sub, auth.ActPresent) {
-		writeErr(w, http.StatusForbidden, "forbidden", "you may not control this session")
+	if !auth.MayFollowUp(sub) {
+		if auth.Allowed(sub, auth.ActWrite) {
+			writeErr(w, http.StatusForbidden, "forbidden", "you may not control this session")
+			return
+		}
+		if auth.Allowed(sub, auth.ActCohost) {
+			s.audit(r.Context(), r, "", "cohost.denied", "presentation", p.ID, "denied", map[string]any{"action": "followup"})
+		}
+		writeErr(w, http.StatusNotFound, "not_found", "not found")
 		return
+	}
+	via := "console"
+	if !auth.Allowed(sub, auth.ActWrite) {
+		via = "cohost"
 	}
 	var in followUpRequest
 	if err := decode(w, r, maxFollowUpBody, &in); err != nil {
@@ -258,7 +270,7 @@ func (s *Server) handleFollowUp(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	out, err := s.insertFollowUp(r.Context(), r, p, sess, followUpCaller{user: principalFrom(r.Context()).user, via: "console"}, in)
+	out, err := s.insertFollowUp(r.Context(), r, p, sess, followUpCaller{user: principalFrom(r.Context()).user, via: via}, in)
 	if err != nil {
 		s.fail(w, r, err)
 		return

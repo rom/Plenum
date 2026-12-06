@@ -24,6 +24,7 @@ Plenum lets you run live polls, word clouds, quizzes, scales, rankings, surveys 
 - [Branding, themes and layouts](#branding-themes-and-layouts)
 - [Languages](#languages)
 - [Sharing with colleagues](#sharing-with-colleagues)
+- [Co-hosts](#co-hosts)
 - [Administration](#administration)
 - [Command line reference](#command-line-reference)
 
@@ -1129,7 +1130,7 @@ Turn on **Play quizzes in teams** under *Settings* (shown when the deck has a qu
 ## Q&A and moderation
 
 * Turn on **Q&A** in the settings. Participants can ask questions on any slide. A *Q&A* slide shows the questions on the big screen.
-* Participants upvote questions. The list is sorted with unanswered questions first, then by votes.
+* Participants upvote questions. The list is sorted with unanswered questions first, then by votes. **Pin to top** on a visible question (in the console's Q&A tab, the moderator view and the co-host console) keeps it first for everyone with a *Now answering* label, until you answer, hide or unpin it.
 * **Q&A moderation:** new questions wait in the presenter's queue until approved. You can mark questions *answered*, *hide* them, or delete them.
 * **Text moderation:** word-cloud and open-text entries are held in the same way.
 
@@ -1973,6 +1974,8 @@ Open **Share** on a presentation (dashboard or editor) to give colleagues with a
 | Role | Can |
 |---|---|
 | **Viewer** | See the presentation and its results, export them, and duplicate the presentation if their role can create presentations |
+| **Co-host** | Viewer, plus the tasks you choose to help during live sessions (see [Co-hosts](#co-hosts)) |
+| **Moderator** | Viewer, plus moderate the Q&A |
 | **Editor** | Viewer, plus edit and present |
 | **Co-owner** | Editor, plus share with others, erase results and delete the presentation |
 
@@ -2000,6 +2003,23 @@ flowchart LR
 ![The Share dialog for Spring planning day: a field for a colleague's e-mail or name, an Access select set to Can edit and present and a Share button; under People with access, Robin Admin as owner, Alex Teacher with Can edit and present, and Sam Coordinator with Co-owner: edit, present, share and delete, each with a remove button.](screenshots/usage/share-dialog.png)
 
 *Sharing a presentation with colleagues and choosing their role.*
+
+## Co-hosts
+
+A co-host is a colleague who helps you run a live session: one person approves the open answers while another handles the Q&A and a third asks follow-up questions, and you keep your eyes on the room.
+
+**Inviting.** Open **Share**, find the person and choose **Co-host: helps during live sessions**. Tick what they may do:
+
+| Task | What the co-host can do |
+|---|---|
+| **Approve or hide open replies and notes** | Approve or hide open text answers, quadrant notes and reflections, and hide or show word cloud words |
+| **Manage Q&A** | Approve, answer, mark answered, pin, merge, label, assign and hide questions |
+| **Ask follow-up questions during the session** | Insert a follow-up question after the current slide, with AI suggestions when they are on ([Ask a follow-up](#ask-a-follow-up)) |
+| **Move between slides** | Next, previous and go to a slide. Off unless you tick it |
+
+You can invite several co-hosts, each with their own tasks, and change the ticks under **People with access** at any time; the change applies at once, even during a session. Co-hosts are chosen per person, not per group, and need an account that may present (an analyst cannot be a co-host).
+
+**What co-hosts cannot do.** Whatever you tick, a co-host cannot edit the presentation, start, stop or reset the session, show results, run timers, change the big screen, share the presentation or delete it, unless they are also an editor (for example through a group). A follow-up question is the only change to the deck they can make. The server checks the task on every request, and every action is in the audit log with the co-host's name.
 
 ## Administration
 

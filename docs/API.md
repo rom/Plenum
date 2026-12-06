@@ -496,7 +496,7 @@ For networks whose proxies buffer or cut SSE, every stream also exists as a WebS
 * `teams_locked` is true with team play on once the quiz has started; phones then stop offering a team choice.
 * `timer` is the [countdown](#countdowns) of the current slide (presenter pace only), unless it is shown on the big screen only (`timer_show: screen`). In audience pace each phone runs its own countdown (see [`/countdown`](#post-apiv1livecodecountdown)); slides carry `timer`, `timer_start`, `timer_end` and `timer_show`.
 * `results` is included when `results_visible && (settings.results_on_phones || quiz or number revealed)`, and always for leaderboard slides.
-* `questions` is included when Q&A is enabled: only `visible` and `answered` questions, at most 100, sorted unanswered first, then by votes, then by age. Questions merged into another are left out. Each question carries its public `replies` (`{id, body, created_at}`), and its `followup` status only when `qa_publish_followup` is on and the session is not live. Labels, assignees, private notes and merged originals are never sent to participants or the big screen.
+* `questions` is included when Q&A is enabled: only `visible` and `answered` questions, at most 100, sorted with the pinned question first (`pinned: true`, see the Q&A `pin` command), then unanswered first, then by votes, then by age. Questions merged into another are left out. Each question carries its public `replies` (`{id, body, created_at}`), and its `followup` status only when `qa_publish_followup` is on and the session is not live. Labels, assignees, private notes and merged originals are never sent to participants or the big screen.
 * When `active` is false but Q&A is offered outside the session (within the opening hours, or a published follow-up list), `questions` is sent too.
 * Use `server_time` together with `quiz.deadline` (or `timer.deadline`) to show a countdown that does not depend on the phone's clock.
 * `rehearsal` (`"rehearsal"` or `"demo"`) is set in a [rehearsal or demo run](#rehearsal-and-demo-runs).
@@ -616,7 +616,7 @@ The *Permission* column refers to [RBAC](SECURITY.md#rbac). For per-presentation
 
 | Method & path | Permission | Description |
 |---|---|---|
-| `GET /api/v1/presentations[?scope=all\|shared][&folder=][&tag=][&q=]` | `presentation.read.own` | Summaries of your presentations. `scope=all` needs `presentation.read.any`. `scope=shared` lists presentations other people shared with you; those items also carry `access` (`viewer`, `moderator`, `editor`, `co-owner`), `owner_email` and `owner_name`. Every item carries `runs`: the number of sessions (runs) in the presentation's session history (as in [analytics](#analytics-over-time); rehearsals never count). Lists of your own presentations (and `scope=all`) also carry `shared_users` and `shared_groups` (how many people and groups it is shared with, omitted when 0); `scope=shared` items never do, and carry your own `folder_id`. Scheduled presentations carry `next: {starts_at, ends_at?, status: "upcoming"|"open"}` with the current or next start. Optional filters: `folder` (one of your folder IDs, or `none` for unfiled), `tag` (normalised like stored tags; invalid → `400`), `q` (title, join code or tag substring). |
+| `GET /api/v1/presentations[?scope=all\|shared][&folder=][&tag=][&q=]` | `presentation.read.own` | Summaries of your presentations. `scope=all` needs `presentation.read.any`. `scope=shared` lists presentations other people shared with you; those items also carry `access` (`viewer`, `co-host`, `moderator`, `editor`, `co-owner`), `owner_email` and `owner_name`. Every item carries `runs`: the number of sessions (runs) in the presentation's session history (as in [analytics](#analytics-over-time); rehearsals never count). Lists of your own presentations (and `scope=all`) also carry `shared_users` and `shared_groups` (how many people and groups it is shared with, omitted when 0); `scope=shared` items never do, and carry your own `folder_id`. Scheduled presentations carry `next: {starts_at, ends_at?, status: "upcoming"|"open"}` with the current or next start. Optional filters: `folder` (one of your folder IDs, or `none` for unfiled), `tag` (normalised like stored tags; invalid → `400`), `q` (title, join code or tag substring). |
 | `POST /api/v1/presentations` | `presentation.create` | `{title?, language?, template?}` → `201 Presentation`. Without a template, creates one starter multiple-choice question. |
 | `POST /api/v1/presentations/import[?format=md]` | `presentation.create` | Body: a presentation document as JSON, YAML or [Plenum Markdown](USAGE.md#markdown) (≤ 2 MiB). Markdown is selected by `Content-Type: text/markdown` (or `text/x-markdown`) or `?format=md`; it must be UTF-8 (a BOM is fine). → `201` with the presentation and, when links point to presentations the importing user cannot open, `warnings: [{code: "unresolved_link", field, presentation, slide?, title?}]` (the links are kept and show as broken) |
 | `GET /api/v1/presentations/{id}` | read | `Presentation` |
@@ -674,11 +674,11 @@ curl -b cj -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/yaml' \
 
 | Method & path | Permission | Description |
 |---|---|---|
-| `GET /api/v1/presentations/{id}/permissions` | read | What you may do: `{presentation_id, access, actions:{read,write,present,results,delete,share,moderate}}`. `access` is `owner`, a share role, or `role` (your global role grants access, e.g. admin or analyst). |
-| `GET /api/v1/presentations/{id}/access` | share | `{owner:{id,email,name}, grants:[Grant], roles:["viewer","moderator","editor","co-owner"], notify, user_search}` |
-| `POST /api/v1/presentations/{id}/access` | share | `{email, role, notify?}` → `201` (new) or `200` (role changed) `{user_id, email, name, role, notified}`. `404 no_user` when no enabled account has that address, `409 owner` / `409 self` / `409 limit` (200 grants), `422 role_not_allowed` (an analyst can only be a viewer). Rate-limited together with the user search. `notify` e-mails the person (new grants only, when mail is configured and `sharing.notify` is on). |
-| `POST /api/v1/presentations/{id}/access/bulk` | share | `{tokens: ["@ada", "carl@example.com", …], role, notify?}`, 1–20 tokens → `200 {role, results:[{token, status, user?:{id,email,name}, candidates?:[{id,email,name}], notified?}]}` in the order given. A token is an e-mail address or `@` and a name (letters, digits, `.` `_` `'` `-`); `@` before an address is ignored. A name is resolved like the user search (same matches, never yourself or disabled accounts, at most 8 candidates); it means the only match, or the only one whose address before the `@`, full name (with `.`/`_` read as spaces) or first name equals it; two-letter names only match exactly. `status`: `shared` (new grant), `updated` (role changed), `unchanged`, `not_found`, `ambiguous` (with `candidates`; share with one through `POST …/access`), `too_short` (one letter), `email_required` (a name while `sharing.user_search: exact`), `invalid`, `duplicate` (same token or person earlier in the list), `owner`, `self`, `role_not_allowed`, `limit`. Each token costs one unit of the user search rate limit (`429` for the whole request when the budget is short); every grant is audited like a single one (`share.grant`/`share.update` with `"via": "bulk"`). `400` for an invalid role or token count. |
-| `PUT /api/v1/presentations/{id}/access/{user_id}` | share | `{role}` → `200`. `404` when that user has no grant. |
+| `GET /api/v1/presentations/{id}/permissions` | read | What you may do: `{presentation_id, access, actions:{read,write,present,results,delete,share,moderate,share_results,moderate_replies,followup,navigate,cohost}, cohost:{replies,qa,followup,slides}}`. `access` is `owner`, a share role, or `role` (your global role grants access, e.g. admin or analyst). `cohost` is what the [co-host console](#co-hosts) offers you. |
+| `GET /api/v1/presentations/{id}/access` | share | `{owner:{id,email,name}, grants:[Grant], groups:[GroupGrant], roles:["viewer","co-host","moderator","editor","co-owner"], group_roles:[…roles without "co-host"], caps:["replies","qa","followup","slides"], default_caps:["replies","qa","followup"], notify, user_search}`. A co-host's `Grant` carries `caps`. |
+| `POST /api/v1/presentations/{id}/access` | share | `{email, role, caps?, notify?}` → `201` (new) or `200` (role changed) `{user_id, email, name, role, caps?, notified}`. `caps` only with `role: "co-host"` (see [Co-hosts](#co-hosts)); otherwise a non-empty `caps` is `422`. `404 no_user` when no enabled account has that address, `409 owner` / `409 self` / `409 limit` (200 grants), `422 role_not_allowed` (an analyst can only be a viewer). Rate-limited together with the user search. `notify` e-mails the person (new grants only, when mail is configured and `sharing.notify` is on). |
+| `POST /api/v1/presentations/{id}/access/bulk` | share | `{tokens: ["@ada", "carl@example.com", …], role, caps?, notify?}`, 1–20 tokens → `200 {role, results:[{token, status, user?:{id,email,name}, candidates?:[{id,email,name}], notified?}]}` in the order given. A token is an e-mail address or `@` and a name (letters, digits, `.` `_` `'` `-`); `@` before an address is ignored. A name is resolved like the user search (same matches, never yourself or disabled accounts, at most 8 candidates); it means the only match, or the only one whose address before the `@`, full name (with `.`/`_` read as spaces) or first name equals it; two-letter names only match exactly. `status`: `shared` (new grant), `updated` (role or co-host capabilities changed), `unchanged`, `not_found`, `ambiguous` (with `candidates`; share with one through `POST …/access`), `too_short` (one letter), `email_required` (a name while `sharing.user_search: exact`), `invalid`, `duplicate` (same token or person earlier in the list), `owner`, `self`, `role_not_allowed`, `limit`. Each token costs one unit of the user search rate limit (`429` for the whole request when the budget is short); every grant is audited like a single one (`share.grant`/`share.update` with `"via": "bulk"`). `400` for an invalid role or token count. |
+| `PUT /api/v1/presentations/{id}/access/{user_id}` | share | `{role, caps?}` → `200 {user_id, email, name, role, caps?}`. For a co-host, no `caps` keeps the current capabilities (or gives the defaults to someone who was not a co-host); `[]` takes them all away. `404` when that user has no grant. |
 | `DELETE /api/v1/presentations/{id}/access/{user_id}` | share, or your own grant | `204`. Anyone may remove their own grant ("Remove from my list"). |
 | `GET /api/v1/users/search?q=` | `presentation.write.own` | Colleague picker: up to 8 enabled accounts `[{id, email, name}]`, never yourself. With `sharing.user_search: prefix` the e-mail address, the name or a later word of the name must start with `q` (at least 3 characters); with `exact` only a full e-mail address matches. Shorter queries return `[]`. Rate-limited per user (60/min). |
 
@@ -688,7 +688,7 @@ Group grants (the access list also returns `groups: [GroupGrant]`; members get t
 
 | Method & path | Permission | Description |
 |---|---|---|
-| `POST /api/v1/presentations/{id}/access/groups` | share | `{group_id, role}` → `201` (new) or `200` (role changed) `GroupGrant`. `404` for an unknown group, `409 limit` (50 groups). |
+| `POST /api/v1/presentations/{id}/access/groups` | share | `{group_id, role}` → `201` (new) or `200` (role changed) `GroupGrant`. `404` for an unknown group, `409 limit` (50 groups). `role` cannot be `co-host` (`422`): co-hosts are chosen per person. |
 | `PUT /api/v1/presentations/{id}/access/groups/{gid}` | share | `{role}` → `200 {group_id, role}`; `404` without a grant. |
 | `DELETE /api/v1/presentations/{id}/access/groups/{gid}` | share | `204` |
 | `GET /api/v1/groups/search?q=` | `presentation.write.own` | Up to 10 groups whose name contains `q` (at least 2 characters) `[Group]`. Rate-limited with the user search. |
@@ -954,7 +954,7 @@ curl -b cj -H "X-CSRF-Token: $CSRF" --data-binary @deck.pptx \
 | `POST /api/v1/presentations/{id}/projector` | present | Big screen display: `{"enabled": bool?, "scale": 50–300?}` (projector mode and zoom in percent; omitted fields keep their value; at least one is required). Saved in `settings.projector_mode` / `settings.projector_scale`, audited as `live.projector`. Returns the new `PresenterFrame`. |
 | `POST /api/v1/presentations/{id}/remote` | present | Create a phone remote link. `201` with `{"url", "token", "expires_at" (ms), "qr" (data: URI of an SVG QR code)}`, `Cache-Control: no-store`. Audited. |
 | `DELETE /api/v1/presentations/{id}/remote` | present | Revoke every remote link of the presentation. `204`. Audited. |
-| `POST /api/v1/presentations/{id}/live/followup` | write **and** present | [Ask a follow-up](#ask-a-follow-up): insert a question after a slide and optionally show it. |
+| `POST /api/v1/presentations/{id}/live/followup` | write **and** present, or co-host `followup` | [Ask a follow-up](#ask-a-follow-up): insert a question after a slide and optionally show it. |
 | `POST /api/v1/presentations/{id}/live/enter` | present | [Links between presentations](#links-between-presentations): start this presentation at a linked slide, with the way back. |
 | `POST /api/v1/presentations/{id}/live/leave` | present (also on the target) | Hand this presentation's audience over to another presentation and stop it. |
 | `POST /api/v1/links/chain` | `presentation.read.own` | Whether choosing `to` as the [next presentation](#next-presentation-chains) of `from` makes a loop: `{from, to}` → `{loop, path: [titles]}`. |
@@ -1008,7 +1008,7 @@ Both endpoints need the present permission on the presentation in the path; `lea
 
 ### Ask a follow-up
 
-`POST /api/v1/presentations/{id}/live/followup` inserts one new open-text or multiple choice question into the presentation and the running session, without saving the whole document (see [ARCHITECTURE](ARCHITECTURE.md#follow-up-inserts-from-the-console)). The caller needs both write and present access (owner, co-owner, editor, or an admin); viewers and moderators get `404`, a caller who may edit but not present `403 forbidden`. CSRF token required. Body (at most 16 KiB, unknown fields refused):
+`POST /api/v1/presentations/{id}/live/followup` inserts one new open-text or multiple choice question into the presentation and the running session, without saving the whole document (see [ARCHITECTURE](ARCHITECTURE.md#follow-up-inserts-from-the-console)). The caller needs both write and present access (owner, co-owner, editor, or an admin), or must be a [co-host](#co-hosts) with the `followup` capability (audited with `"via": "cohost"`); viewers, moderators and co-hosts without it get `404`, a caller who may edit but not present `403 forbidden`. CSRF token required. Body (at most 16 KiB, unknown fields refused):
 
 ```json
 { "request_id": "fu3k9…", "after": "<slide id>", "after_index": 2,
@@ -1325,9 +1325,32 @@ Context errors: `401 lti_expired` (missing, forged or expired token), `403 accou
 
 ---
 
+## Co-hosts
+
+A presentation can be shared with a person as **co-host** (`role: "co-host"`) with a set of capabilities (`caps`), each on or off per person:
+
+| Capability | Action | What it allows |
+|---|---|---|
+| `replies` | `moderate_replies` | `entry_status` (approve or hide open replies, quadrant notes and reflections), `hide_word`, `show_word` |
+| `qa` | `moderate` | Every [Q&A moderation](#qa-moderation) command and stream |
+| `followup` | `followup` | [Ask a follow-up](#ask-a-follow-up) (`POST …/live/followup`) |
+| `slides` | `navigate` | `next`, `prev`, `goto` (off by default) |
+
+Without `caps` a new co-host gets `["replies","qa","followup"]`. Co-hosts can read the presentation and its results (like viewers) and never edit it, start, stop or reset the session, share it or delete it, whatever their capabilities. Only people can be co-hosts, not groups, and only accounts whose role may present (an analyst cannot). The capabilities are kept apart from the share role, so a stronger group grant (for example editor) adds to them and never takes one away. Owners, editors and co-owners have every capability; moderators have `qa`.
+
+| Method & path | Permission | Description |
+|---|---|---|
+| `GET /api/v1/presentations/{id}/cohost` | `cohost` | `{presentation_id, access, can:{replies,qa,followup,slides}, can_present, can_edit, slides:[{id, type, title, hidden?}], live: PresenterFrame}`. `Cache-Control: no-store`. |
+| `GET /api/v1/presentations/{id}/cohost/stream`, `…/cohost/ws` | `cohost` | The presenter stream over SSE or WebSocket (relayed by every node in cluster mode, like `…/live/stream`). |
+| `POST /api/v1/presentations/{id}/cohost` | per control | A `Control` that a capability allows (table above) → the new `PresenterFrame`. Any other control, or one the caller's capabilities do not cover, is `403 forbidden` and audited as `cohost.denied`. Allowed controls are audited as `live.<action>` with `"via": "cohost"` and the actor. |
+
+Every request checks the capability again, so changing or removing a grant takes effect at once. In cluster mode these requests are proxied to the node that owns the live session, like the presenter's.
+
+---
+
 ## Q&A moderation
 
-Moderation endpoints for the presentation owner, co-owners, editors and the **moderator** share role (permission `moderate`: `presentation.present.own` on your own presentations, `presentation.present.any` on others'). They never control the session. All need a signed-in operator, and the `POST` needs the CSRF header. A presentation that is not running still has a session object, so moderation works before and after the event.
+Moderation endpoints for the presentation owner, co-owners, editors, the **moderator** share role and [co-hosts](#co-hosts) with the `qa` capability (permission `moderate`: `presentation.present.own` on your own presentations, `presentation.present.any` on others'). They never control the session. All need a signed-in operator, and the `POST` needs the CSRF header. A presentation that is not running still has a session object, so moderation works before and after the event.
 
 | Method & path | Description |
 |---|---|
@@ -1352,6 +1375,8 @@ Commands (`action` plus the fields shown):
 | `followup` | `target`, `status` | `open`, `in_progress`, `answered` or `wont_answer`. |
 | `merge` | `target`, `ids` | Merges up to 50 questions into `target`. Merging a question that has duplicates moves them to the new target, so merges are never nested. |
 | `unmerge` | `target` | Restores a merged question. |
+| `pin` | `target` | Pins a `visible` question to the top of every list ("now answering"; `pinned: true` in `QuestionView`, for participants and the big screen too). One question at a time; answering or hiding it unpins it. Other statuses, merged or unknown questions: `400 bad_action` / `404`. |
+| `unpin` | | Unpins the pinned question. |
 | `label_create` | `name` (≤ 40), `color` | Creates a label (≤ 30 per presentation). |
 | `label_update` | `label`, `name?`, `color?` | Renames or recolours a label. |
 | `label_delete` | `label` | Deletes a label and removes it from every question. |

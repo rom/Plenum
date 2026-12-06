@@ -302,4 +302,7 @@ var migrations = [][]string{
 	participantAvatarMigration,
 	// Version history of presentations (migration 29, see versions.go).
 	versionsMigration,
+	// Co-host capabilities of a share grant (migration 30, see
+	// sharing.go).
+	cohostCapsMigration,
 }

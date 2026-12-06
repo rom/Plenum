@@ -46,7 +46,7 @@
   {#if onpick}<span id={hint} class="sr-only">{ta('replies.zoomHint')}</span>{/if}
   <ul class="qa {size}">
     {#each questions.slice(offset, offset + max) as q (q.id)}
-      <li animate:flip={{ duration: flipMs }} class:answered={q.status === 'answered'} class:pending={q.status === 'pending'} class:hidden={q.status === 'hidden'}>
+      <li animate:flip={{ duration: flipMs }} class:answered={q.status === 'answered'} class:pinned={q.pinned} class:pending={q.status === 'pending'} class:hidden={q.status === 'hidden'}>
         {#if onvote}
           {@const on = myVotes?.has(q.id) ?? false}
           <!-- The visible count is part of the accessible name (WCAG 2.5.3). -->
@@ -64,6 +64,7 @@
           {/if}
           <div class="meta">
             {#if q.nickname}<span>{q.nickname}</span>{/if}
+            {#if q.pinned}<span class="pill pinned"><Icon name="pin" size={14} />{ta('part.pinnedQ')}</span>{/if}
             {#if q.status === 'answered'}<span class="pill ok">{ta('part.answeredQ')}</span>{/if}
             {#if q.status === 'pending'}<span class="pill">{ta('present.pending')}</span>{/if}
             {#if followup && q.followup && q.followup !== 'answered'}<span class="pill">{ta('qa.follow.' + q.followup)}</span>{/if}
@@ -92,6 +93,9 @@
   li { display: grid; grid-template-columns: auto 1fr; gap: 0.9em; align-items: start; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.8em 1em; box-shadow: var(--shadow); }
   /* Answered questions recede without fading below the contrast minimum. */
   li.answered { box-shadow: none; background: var(--surface-2); }
+  /* The pinned question ("now answering") stands out by its border, not by colour alone: it also carries a labelled pill. */
+  li.pinned { border: 2px solid var(--primary); }
+  .pill.pinned { display: inline-flex; align-items: center; gap: 0.3em; font-weight: 700; }
   li.answered .body > p { color: var(--muted); font-weight: 500; }
   li.pending { border-style: dashed; }
   li.hidden { opacity: 0.45; }

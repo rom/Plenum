@@ -1,7 +1,7 @@
 <script lang="ts">
   import { api, ApiError } from '../lib/api';
   import type { Group, GroupGrant } from '../lib/types';
-  import { shareRoles, type ShareRole } from '../lib/sharing';
+  import { groupShareRoles, type ShareRole } from '../lib/sharing';
   import { errorText } from '../state/app.svelte';
   import { t } from '../state/i18n.svelte';
   import Icon from './Icon.svelte';
@@ -59,7 +59,7 @@
 <div class="row2">
   <label class="field"><span>{t('share.groupSearch')}</span><input type="search" bind:value={q} oninput={onInput} maxlength="120" autocomplete="off" /></label>
   <label class="field"><span>{t('share.role')}</span>
-    <select bind:value={role}>{#each shareRoles as r (r)}<option value={r}>{t('share.role.' + r)}</option>{/each}</select>
+    <select bind:value={role}>{#each groupShareRoles as r (r)}<option value={r}>{t('share.role.' + r)}</option>{/each}</select>
   </label>
 </div>
 {#if found.length}
@@ -79,7 +79,7 @@
       <span class="who"><Icon name="users" size={18} /><span>{g.name} <small class="muted">{t('org.members', { count: g.members })}</small></span></span>
       <label class="sr-only" for="grole-{g.group_id}">{t('share.accessFor', { name: g.name })}</label>
       <select id="grole-{g.group_id}" value={g.role} onchange={(e) => change(g, (e.currentTarget as HTMLSelectElement).value)}>
-        {#each shareRoles as r (r)}<option value={r}>{t('share.role.' + r)}</option>{/each}
+        {#each groupShareRoles as r (r)}<option value={r}>{t('share.role.' + r)}</option>{/each}
       </select>
       <button class="btn ghost icon" type="button" aria-label={t('share.remove', { name: g.name })} title={t('share.remove', { name: g.name })} onclick={() => remove(g)}><Icon name="x" size={18} /></button>
     </li>

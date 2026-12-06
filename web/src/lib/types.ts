@@ -907,6 +907,8 @@ export interface QuestionView {
   created_at: number;
   followup?: FollowStatus;
   replies?: ReplyView[];
+  /** Pinned to the top ("now answering"). */
+  pinned?: boolean;
   /** Moderator view only. */
   labels?: string[];
   assignee?: string;
@@ -1406,7 +1408,9 @@ export interface ThemeDef {
 export interface ShareGrant {
   presentation_id: string;
   user_id: string;
-  role: 'viewer' | 'editor' | 'co-owner';
+  role: 'viewer' | 'co-host' | 'moderator' | 'editor' | 'co-owner';
+  /** Co-host capabilities (role co-host only). */
+  caps?: Array<'replies' | 'qa' | 'followup' | 'slides'>;
   created_at: number;
   granted_by: string;
   email: string;
@@ -1419,14 +1423,28 @@ export interface AccessList {
   grants: ShareGrant[];
   groups?: GroupGrant[];
   roles: string[];
+  group_roles?: string[];
+  caps?: string[];
+  default_caps?: string[];
   notify: boolean;
   user_search: 'prefix' | 'exact';
 }
 
 export interface PresPermissions {
   presentation_id: string;
-  access: 'owner' | 'role' | 'viewer' | 'editor' | 'co-owner';
-  actions: Record<'read' | 'write' | 'present' | 'results' | 'delete' | 'share', boolean> & Partial<Record<'moderate' | 'share_results', boolean>>;
+  access: 'owner' | 'role' | 'unit' | 'viewer' | 'co-host' | 'moderator' | 'editor' | 'co-owner';
+  actions: Record<'read' | 'write' | 'present' | 'results' | 'delete' | 'share', boolean> &
+    Partial<Record<'moderate' | 'share_results' | 'moderate_replies' | 'followup' | 'navigate' | 'cohost', boolean>>;
+  /** The co-host console's panels for the caller. */
+  cohost?: CohostCan;
+}
+
+/** What someone may do in the co-host console. */
+export interface CohostCan {
+  replies: boolean;
+  qa: boolean;
+  followup: boolean;
+  slides: boolean;
 }
 
 export interface UserMatch {

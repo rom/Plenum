@@ -171,6 +171,7 @@
           </div>
           <div class="meta">
             {#if q.nickname}<span>{q.nickname}</span>{/if}
+            {#if q.pinned}<span class="pill"><Icon name="pin" size={12} />{t('qa.pinned')}</span>{/if}
             <span class="pill">{t('qa.mod.' + q.status)}</span>
             <span class="pill fu-{fu}">{t('qa.follow.' + fu)}</span>
             {#each qLabels as l (l.id)}<span class="chip" style:background={l.bg} style:color={l.fg}><Icon name="tag" size={12} />{l.name}</span>{/each}
@@ -182,6 +183,8 @@
             {#if q.status !== 'visible' && q.status !== 'answered'}<button class="btn sm" type="button" onclick={() => run('status', { target: q.id, status: 'visible' }, t('qa.approved'))}><Icon name="check" size={16} />{q.status === 'pending' ? t('present.approve') : t('present.show')}</button>{/if}
             {#if q.status !== 'answered'}<button class="btn sm" type="button" onclick={() => run('status', { target: q.id, status: 'answered' }, t('qa.markedAnswered'))}><Icon name="check" size={16} />{t('present.markAnswered')}</button>{/if}
             {#if q.status !== 'hidden'}<button class="btn sm" type="button" onclick={() => run('status', { target: q.id, status: 'hidden' }, t('qa.hidden'))}><Icon name="eye-off" size={16} />{t('present.hide')}</button>{/if}
+            {#if q.pinned}<button class="btn sm" type="button" onclick={() => run('unpin', {}, t('qa.unpinnedDone'))}><Icon name="pin" size={16} />{t('qa.unpin')}</button>
+            {:else if q.status === 'visible'}<button class="btn sm" type="button" onclick={() => run('pin', { target: q.id }, t('qa.pinnedDone'))}><Icon name="pin" size={16} />{t('qa.pin')}</button>{/if}
             <button class="btn sm" type="button" aria-expanded={replyFor === q.id} aria-controls="reply-{q.id}" onclick={() => openReply(q.id)}><Icon name="chat" size={16} />{t('qa.reply')}</button>
             <button class="btn sm danger icon" type="button" aria-label="{t('present.deleteQuestion')}: {q.body}" onclick={() => del(q)}><Icon name="trash" size={16} /></button>
           </div>

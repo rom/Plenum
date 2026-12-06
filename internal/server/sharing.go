@@ -24,10 +24,13 @@ func (s *Server) subjectFor(ctx context.Context, u *store.User, p *model.Present
 	if u.ID == p.OwnerID {
 		return sub, nil
 	}
-	role, err := s.store.GetGrantRole(ctx, p.ID, u.ID)
+	role, caps, err := s.store.GetGrant(ctx, p.ID, u.ID)
 	switch {
 	case err == nil:
 		sub.Share = role
+		if role == auth.ShareCoHost {
+			sub.Caps = auth.ParseCaps(caps)
+		}
 	case !errors.Is(err, store.ErrNotFound):
 		return sub, err
 	}
@@ -106,7 +109,8 @@ func (s *Server) handlePermissions(w http.ResponseWriter, r *http.Request) {
 	for _, a := range auth.AllActions {
 		acts[a.String()] = auth.Allowed(sub, a)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"presentation_id": p.ID, "access": accessLabel(sub), "actions": acts})
+	writeJSON(w, http.StatusOK, map[string]any{"presentation_id": p.ID, "access": accessLabel(sub), "actions": acts,
+		"cohost": auth.CohostFor(sub)})
 }
 
 type accessOwner struct {
@@ -134,14 +138,84 @@ func (s *Server) handleListAccess(w http.ResponseWriter, r *http.Request) {
 	if o, err := s.store.GetUser(r.Context(), p.OwnerID); err == nil {
 		owner.Email, owner.Name = o.Email, o.Name
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"owner": owner, "grants": grants, "groups": groups, "roles": auth.ShareRoles,
+	writeJSON(w, http.StatusOK, map[string]any{"owner": owner, "grants": grantViews(grants), "groups": groups, "roles": auth.ShareRoles,
+		"group_roles": groupShareRoles(), "caps": auth.CohostCaps, "default_caps": auth.DefaultCohostCaps,
 		"notify": s.mailer.enabled.Load() && s.cfg().Sharing.Notify, "user_search": s.cfg().Sharing.UserSearch})
+}
+
+// grantView is a grant in the access list, with the co-host
+// capabilities as names.
+type grantView struct {
+	store.Grant
+	Caps []string `json:"caps,omitempty"`
+}
+
+func grantViews(gs []store.Grant) []grantView {
+	out := make([]grantView, 0, len(gs))
+	for _, g := range gs {
+		v := grantView{Grant: g}
+		if g.Role == auth.ShareCoHost {
+			v.Caps = auth.ParseCaps(g.Caps).Names()
+		}
+		out = append(out, v)
+	}
+	return out
+}
+
+// groupShareRoles lists the roles a group can be given.
+func groupShareRoles() []string {
+	out := []string{}
+	for _, r := range auth.ShareRoles {
+		if auth.ValidGroupShareRole(r) {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// errShareRole is the answer to an unknown share role.
+var errShareRole = &model.ValidationError{Field: "role", Message: "role must be viewer, co-host, moderator, editor or co-owner"}
+
+// grantCaps works out the co-host capabilities to store with a grant of
+// role. Only co-hosts have capabilities; when a co-host grant names none
+// (nil), the previous co-host capabilities are kept, or the defaults are
+// used for a new co-host. An empty list means no capabilities.
+func grantCaps(role string, in *[]string, before, beforeCaps string) (string, error) {
+	if role != auth.ShareCoHost {
+		if in != nil && len(*in) > 0 {
+			return "", &model.ValidationError{Field: "caps", Message: "only co-hosts have capabilities"}
+		}
+		return "", nil
+	}
+	if in == nil {
+		if before == auth.ShareCoHost {
+			return auth.ParseCaps(beforeCaps).String(), nil
+		}
+		in = &auth.DefaultCohostCaps
+	}
+	c, err := auth.MakeCaps(*in)
+	if err != nil {
+		return "", &model.ValidationError{Field: "caps", Message: err.Error()}
+	}
+	return c.String(), nil
+}
+
+// grantDetail is the audit detail of a grant change.
+func grantDetail(target *store.User, role, caps, before, beforeCaps string) map[string]any {
+	d := map[string]any{"user_id": target.ID, "email": target.Email, "role": role, "before": before}
+	if role == auth.ShareCoHost {
+		d["caps"] = auth.ParseCaps(caps).Names()
+	}
+	if before == auth.ShareCoHost {
+		d["before_caps"] = auth.ParseCaps(beforeCaps).Names()
+	}
+	return d
 }
 
 // shareTarget validates a share role for a grantee.
 func (s *Server) shareTarget(w http.ResponseWriter, r *http.Request, p *model.Presentation, target *store.User, role string) bool {
 	if !auth.ValidShareRole(role) {
-		s.fail(w, r, &model.ValidationError{Field: "role", Message: "role must be viewer, moderator, editor or co-owner"})
+		s.fail(w, r, errShareRole)
 		return false
 	}
 	if status, code, msg := shareRefusal(p, principalFrom(r.Context()).user, target, role); code != "" {
@@ -157,9 +231,10 @@ func (s *Server) handleGrantAccess(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		Email  string `json:"email"`
-		Role   string `json:"role"`
-		Notify bool   `json:"notify"`
+		Email  string    `json:"email"`
+		Role   string    `json:"role"`
+		Caps   *[]string `json:"caps"`
+		Notify bool      `json:"notify"`
 	}
 	if err := decode(w, r, 2048, &in); err != nil {
 		s.fail(w, r, err)
@@ -188,6 +263,16 @@ func (s *Server) handleGrantAccess(w http.ResponseWriter, r *http.Request) {
 	if !s.shareTarget(w, r, p, target, in.Role) {
 		return
 	}
+	before, beforeCaps, err := s.store.GetGrant(r.Context(), p.ID, target.ID)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		s.fail(w, r, err)
+		return
+	}
+	caps, err := grantCaps(in.Role, in.Caps, before, beforeCaps)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
 	if n, err := s.store.CountGrants(r.Context(), p.ID); err != nil {
 		s.fail(w, r, err)
 		return
@@ -195,7 +280,7 @@ func (s *Server) handleGrantAccess(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusConflict, "limit", "this presentation is shared with too many people")
 		return
 	}
-	g := &store.Grant{PresentationID: p.ID, UserID: target.ID, Role: in.Role, GrantedBy: me.ID}
+	g := &store.Grant{PresentationID: p.ID, UserID: target.ID, Role: in.Role, Caps: caps, GrantedBy: me.ID}
 	previous, err := s.store.PutGrant(r.Context(), g)
 	if err != nil {
 		s.fail(w, r, err)
@@ -205,13 +290,13 @@ func (s *Server) handleGrantAccess(w http.ResponseWriter, r *http.Request) {
 	if previous != "" {
 		status, action = http.StatusOK, "share.update"
 	}
-	s.audit(r.Context(), r, "", action, "presentation", p.ID, "success",
-		map[string]any{"user_id": target.ID, "email": target.Email, "role": in.Role, "before": previous})
+	s.audit(r.Context(), r, "", action, "presentation", p.ID, "success", grantDetail(target, in.Role, caps, previous, beforeCaps))
 	notified := false
 	if previous == "" && in.Notify && s.mailer.enabled.Load() && s.cfg().Sharing.Notify {
 		notified = s.notifyShare(me, target, p, in.Role)
 	}
-	writeJSON(w, status, map[string]any{"user_id": target.ID, "email": target.Email, "name": target.Name, "role": in.Role, "notified": notified})
+	writeJSON(w, status, map[string]any{"user_id": target.ID, "email": target.Email, "name": target.Name, "role": in.Role,
+		"caps": capsOut(in.Role, caps), "notified": notified})
 }
 
 func (s *Server) handleUpdateAccess(w http.ResponseWriter, r *http.Request) {
@@ -220,7 +305,8 @@ func (s *Server) handleUpdateAccess(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		Role string `json:"role"`
+		Role string    `json:"role"`
+		Caps *[]string `json:"caps"`
 	}
 	if err := decode(w, r, 1024, &in); err != nil {
 		s.fail(w, r, err)
@@ -231,7 +317,7 @@ func (s *Server) handleUpdateAccess(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusNotFound, "not_found", "not found")
 		return
 	}
-	before, err := s.store.GetGrantRole(r.Context(), p.ID, uid)
+	before, beforeCaps, err := s.store.GetGrant(r.Context(), p.ID, uid)
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -244,13 +330,17 @@ func (s *Server) handleUpdateAccess(w http.ResponseWriter, r *http.Request) {
 	if !s.shareTarget(w, r, p, target, in.Role) {
 		return
 	}
-	if _, err := s.store.PutGrant(r.Context(), &store.Grant{PresentationID: p.ID, UserID: uid, Role: in.Role, GrantedBy: principalFrom(r.Context()).user.ID}); err != nil {
+	caps, err := grantCaps(in.Role, in.Caps, before, beforeCaps)
+	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
-	s.audit(r.Context(), r, "", "share.update", "presentation", p.ID, "success",
-		map[string]any{"user_id": uid, "email": target.Email, "role": in.Role, "before": before})
-	writeJSON(w, http.StatusOK, map[string]any{"user_id": uid, "email": target.Email, "name": target.Name, "role": in.Role})
+	if _, err := s.store.PutGrant(r.Context(), &store.Grant{PresentationID: p.ID, UserID: uid, Role: in.Role, Caps: caps, GrantedBy: principalFrom(r.Context()).user.ID}); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	s.audit(r.Context(), r, "", "share.update", "presentation", p.ID, "success", grantDetail(target, in.Role, caps, before, beforeCaps))
+	writeJSON(w, http.StatusOK, map[string]any{"user_id": uid, "email": target.Email, "name": target.Name, "role": in.Role, "caps": capsOut(in.Role, caps)})
 }
 
 // handleRevokeAccess removes a grant. Anyone with share rights may remove
@@ -327,4 +417,12 @@ func (s *Server) notifyShare(from, to *store.User, p *model.Presentation, role s
 		Email: to.Email, Link: s.link(path), Inviter: name, Title: p.Title, Role: role})
 	msg.To = to.Email
 	return s.mailer.outbox.Enqueue(msg)
+}
+
+// capsOut lists stored capabilities for an API answer (co-hosts only).
+func capsOut(role, caps string) []string {
+	if role != auth.ShareCoHost {
+		return nil
+	}
+	return auth.ParseCaps(caps).Names()
 }

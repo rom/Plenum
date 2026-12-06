@@ -203,7 +203,7 @@ func TestPermissions_Endpoint(t *testing.T) {
 		t.Fatalf("editor: %+v", got)
 	}
 	owner.do("GET", "/api/v1/presentations/"+p.ID+"/permissions", nil).json(t, &got)
-	if got.Access != "owner" || !got.Actions["share"] || !got.Actions["moderate"] || !got.Actions["share_results"] || len(got.Actions) != 8 {
+	if got.Access != "owner" || !got.Actions["share"] || !got.Actions["moderate"] || !got.Actions["share_results"] || !got.Actions["cohost"] || !got.Actions["followup"] || len(got.Actions) != 12 {
 		t.Fatalf("owner: %+v", got)
 	}
 	ana.do("GET", "/api/v1/presentations/"+p.ID+"/permissions", nil).json(t, &got)
@@ -279,7 +279,7 @@ func TestSharing_Flow(t *testing.T) {
 		Extra  map[string]any `json:"-"`
 	}
 	owner.do("GET", base, nil).json(t, &acc)
-	if acc.Owner.Email != "owner@x.se" || len(acc.Grants) != 2 || acc.Grants[0].Email != "ann@x.se" || acc.Grants[0].Role != "viewer" || !acc.Notify || len(acc.Roles) != 4 {
+	if acc.Owner.Email != "owner@x.se" || len(acc.Grants) != 2 || acc.Grants[0].Email != "ann@x.se" || acc.Grants[0].Role != "viewer" || !acc.Notify || len(acc.Roles) != 5 {
 		t.Fatalf("access list: %+v", acc)
 	}
 	// Role change via PUT, then promote Ann to co-owner who can share on.
