@@ -117,7 +117,7 @@ func (s *Server) handleAIStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"enabled": s.d().ai.Enabled(), "providers": ps, "residency": s.aiResidency(),
-		"features": []string{"questions", "summary", "followups"}, "max_input_chars": s.d().ai.MaxInputChars(),
+		"features": []string{"questions", "summary", "followups", "quiz"}, "max_input_chars": s.d().ai.MaxInputChars(),
 	})
 }
 

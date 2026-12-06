@@ -4,6 +4,7 @@
 // wizard and small helpers for editing the preview. Generated questions
 // are untrusted: they are shown as plain text and the server validates
 // them again when the quiz is built.
+import type { AIMeta } from './ai';
 import type { Slide, SlideType, TeamSettings } from './types';
 
 export const MAX_QUESTIONS = 50;
@@ -56,6 +57,9 @@ export interface Preview {
   questions: GenQuestion[];
   available: number;
   issues: Issue[];
+  /** The AI source: suggestions the server's checks left out, and where the result came from. */
+  dropped?: number;
+  ai?: AIMeta;
 }
 
 export interface Topic {
@@ -343,6 +347,47 @@ export function bankRequest(sp: BankSpec): BankSpec & { source: 'bank' } {
   };
   if (sp.exclude?.length) out.exclude = sp.exclude;
   return out;
+}
+
+/** The kinds the AI source drafts, and the longest topic it takes. */
+export const aiKinds = ['choice', 'true_false', 'type_answer', 'order'] as const;
+export const MAX_AI_TOPIC = 200;
+
+export interface AISpec {
+  topic: string;
+  text: string;
+  language: string;
+  count: number;
+  kinds: string[];
+  /** 0 is mixed, else 1 (very easy) to 5 (very hard). */
+  difficulty: number;
+}
+
+/** The AI source's request, with the values clamped as the server expects. */
+export function aiRequest(sp: AISpec): AISpec & { source: 'ai' } {
+  return {
+    source: 'ai',
+    language: sp.language,
+    topic: sp.topic.trim().slice(0, MAX_AI_TOPIC),
+    text: sp.text.trim(),
+    count: clampInt(sp.count, 1, MAX_QUESTIONS, 10),
+    kinds: sp.kinds.filter((k) => (aiKinds as readonly string[]).includes(k)),
+    difficulty: clampInt(sp.difficulty, 0, 5, 0),
+  };
+}
+
+/**
+ * Why the AI source cannot be used ('' when it can): AI is off on the
+ * server, or the presentation has opted out. The server checks again.
+ */
+export function aiBlocked(enabled: boolean, optedOut: boolean): string {
+  if (!enabled) return 'quizgen.ai.off';
+  return optedOut ? 'quizgen.ai.optedOut' : '';
+}
+
+/** The i18n key that explains an AI result that could not be used. */
+export function aiReasonKey(m: AIMeta | undefined): string {
+  return 'quizgen.ai.reason.' + (m?.reason || 'unavailable');
 }
 
 /** The common options as sent: an empty or invalid number means "keep each question's own". */

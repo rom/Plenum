@@ -1151,11 +1151,12 @@ async function versionChecks(browser, op, srv, ctxOpts) {
 }
 
 // The quiz generator: the dashboard's tile opens the wizard; each step (the
-// source, the question bank's choices, the preview with a swapped
-// question, the common options), the text source with its live errors and
-// the CSV example, creating the quiz, and the editor's "Generate quiz",
-// which adds the questions after the current slide. Also the wizard at
-// 320 px, where nothing may scroll sideways.
+// source, the AI form and its error, the question bank's choices, the
+// preview with a swapped question, the common options), the text source
+// with its live errors and the CSV example, creating the quiz, the
+// editor's "Generate quiz", which adds the questions after the current
+// slide, and the AI source shown disabled for a presentation that opted
+// out. Also the wizard at 320 px, where nothing may scroll sideways.
 async function quizgenChecks(browser, op, srv, ctxOpts) {
   const step = (page, s) => page.waitForSelector(`dialog[open] [data-quizgen-step="${s}"]`);
   const dlg = (page) => page.locator('dialog[open]');
@@ -1172,6 +1173,19 @@ async function quizgenChecks(browser, op, srv, ctxOpts) {
   await page.click('.create [data-quizgen-open]');
   await step(page, 'source');
   await check(page, 'quiz generator: source step', { settle: 400 });
+  // The AI source: its form, and the message when the provider cannot be
+  // reached (the check server's provider is not running).
+  await dlg(page).locator('input[name=quizgen-source][value=ai]').check();
+  await button(page, 'Continue').click();
+  await step(page, 'questions');
+  await check(page, 'quiz generator: AI topic and text', { settle: 300 });
+  await dlg(page).getByLabel('Topic', { exact: true }).fill('The Nordic countries');
+  await button(page, 'Generate questions').click();
+  await page.waitForSelector('dialog[open] .qg > .error-text[role=alert]', { timeout: 30000 });
+  await check(page, 'quiz generator: AI not reachable', { settle: 300 });
+  await button(page, 'Back').click();
+  await step(page, 'source');
+  await dlg(page).locator('input[name=quizgen-source][value=bank]').check();
   // The question bank: topics come from the bank even without starter content.
   await button(page, 'Continue').click();
   await step(page, 'questions');
@@ -1230,6 +1244,19 @@ async function quizgenChecks(browser, op, srv, ctxOpts) {
   await page.waitForFunction(async ([u, i, n]) => (await (await fetch(`${u}/api/v1/presentations/${i}`)).json()).slides.length > n, [srv.url, id, created.slides.length], { timeout: 15000 });
   await check(page, 'quiz generator: questions added in the editor', { settle: 400 });
   await api(ctx, srv.url, 'DELETE', `/api/v1/presentations/${id}`);
+  // A presentation that opted out of AI: the AI source is shown disabled, with the reason.
+  const optOut = await api(ctx, srv.url, 'POST', '/api/v1/presentations/import', { title: 'No AI here', settings: { ai_opt_out: true }, slides: [{ type: 'content', title: 'Hello' }] });
+  await page.goto(srv.url + '/edit/' + optOut.id);
+  await page.waitForSelector('[data-quizgen-open]');
+  await page.click('[data-quizgen-open]');
+  await step(page, 'source');
+  const aiInput = dlg(page).locator('input[name=quizgen-source][value=ai]');
+  if (!(await aiInput.isDisabled()) || (await aiInput.getAttribute('aria-describedby')) !== 'qg-ai-why' || !(await page.locator('dialog[open] #qg-ai-why').isVisible())) {
+    throw new Error('quizgen: the AI source is not shown as disabled with its reason');
+  }
+  await check(page, 'quiz generator: AI disabled for the presentation', { settle: 300 });
+  await page.keyboard.press('Escape');
+  await api(ctx, srv.url, 'DELETE', `/api/v1/presentations/${optOut.id}`);
   await ctx.close();
   // 320 px: the source step and the preview reflow.
   const small = await browser.newContext({ ...ctxOpts, viewport: { width: 320, height: 640 } });

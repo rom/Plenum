@@ -1,6 +1,7 @@
 <script lang="ts">
   // The quiz generator wizard: choose a source (the question bank and
-  // catalogue, or your own text), set it up, preview and edit the
+  // catalogue, your own text, or the AI when it is on and the
+  // presentation has not opted out), set it up, preview and edit the
   // questions (swap single bank questions), then choose the common
   // options and create a presentation (dashboard) or insert the slides
   // after the current slide (editor). The server validates everything
@@ -10,7 +11,12 @@
   import Icon from './Icon.svelte';
   import { api } from '../lib/api';
   import { languageNames, supported } from '../lib/i18n';
+  import { aiStatus } from '../lib/ai';
   import {
+    aiBlocked,
+    aiKinds,
+    aiReasonKey,
+    aiRequest,
     bankKinds,
     bankRequest,
     buildQuestions,
@@ -27,6 +33,7 @@
     questionProblems,
     slideCount,
     toggleCorrect,
+    MAX_AI_TOPIC,
     MAX_QUESTIONS,
     MAX_TOPICS,
     type GenQuestion,
@@ -47,6 +54,7 @@
     presentationId = '',
     language = '',
     deckTitle = '',
+    aiOptOut = false,
     oncreated,
     oninsert,
   }: {
@@ -55,6 +63,8 @@
     presentationId?: string;
     language?: string;
     deckTitle?: string;
+    /** The presentation's ai_opt_out: the AI source is then not offered. */
+    aiOptOut?: boolean;
     oncreated?: (p: Presentation) => void;
     oninsert?: (r: InsertResult) => void;
   } = $props();
@@ -82,6 +92,14 @@
   // Your own text.
   let format = $state<TextFormat>('text');
   let text = $state('');
+  // The AI.
+  let aiEnabled = $state(false);
+  let aiTopic = $state('');
+  let aiText = $state('');
+  let aiCount = $state(10);
+  let aiLevel = $state(0);
+  let aiChosen = $state<string[]>([...aiKinds]);
+  let dropped = $state(0);
   // The preview.
   let questions = $state<GenQuestion[]>([]);
   let issues = $state<Issue[]>([]);
@@ -99,6 +117,14 @@
   const problems = $derived(questions.map((q) => questionProblems(q.slide)));
   const ready = $derived(questions.length > 0 && problems.every((p) => p.length === 0));
   const tooManyTopics = $derived(chosen.length > MAX_TOPICS);
+  const aiWhy = $derived(aiBlocked(aiEnabled, aiOptOut));
+  const sourceKey = $derived('quizgen.source.' + source);
+  const cannotGenerate = $derived(
+    busy ||
+      (source === 'bank' && (tooManyTopics || !kinds.length)) ||
+      (source === 'text' && !text.trim()) ||
+      (source === 'ai' && (!!aiWhy || !aiChosen.length || (!aiTopic.trim() && !aiText.trim()))),
+  );
 
   $effect(() => {
     if (!open) return;
@@ -113,6 +139,10 @@
     quizTitle = '';
     opts = defaultOptions();
     teamsOn = false;
+    aiTopic = aiText = '';
+    aiChosen = [...aiKinds];
+    dropped = 0;
+    aiStatus(api).then((st) => (aiEnabled = st.enabled));
   });
 
   // Topics of the bank in the quiz language.
@@ -153,6 +183,9 @@
         exclude: extra.exclude,
       });
     }
+    if (source === 'ai') {
+      return aiRequest({ topic: aiTopic, text: aiText, language: quizLang, count: aiCount, kinds: aiChosen, difficulty: aiLevel });
+    }
     return { source: format, language: quizLang, text };
   }
 
@@ -165,10 +198,13 @@
       questions = r.questions ?? [];
       issues = r.issues ?? [];
       available = r.available ?? 0;
+      dropped = r.dropped ?? 0;
       if (questions.length) {
         if (source === 'bank' && questions.length < count) note = t('quizgen.fewer', { count: questions.length });
+        if (source === 'ai' && dropped) note = t('quizgen.ai.dropped', { count: dropped });
         await go(2);
-      } else if (!issues.length) error = t(source === 'bank' ? 'quizgen.noMatch' : 'quizgen.noQuestions');
+      } else if (source === 'ai') error = t(aiReasonKey(r.ai));
+      else if (!issues.length) error = t(source === 'bank' ? 'quizgen.noMatch' : 'quizgen.noQuestions');
     } catch (e) {
       error = errorText(e, t('common.error'));
     } finally {
@@ -272,6 +308,12 @@
           <span class="ico"><Icon name="text" size={22} /></span>
           <span><strong>{t('quizgen.source.text')}</strong><small>{t('quizgen.source.textHint')}</small></span>
         </label>
+        <label class="src" class:on={source === 'ai'} class:off={!!aiWhy}>
+          <input type="radio" name="quizgen-source" value="ai" bind:group={source} disabled={!!aiWhy} aria-describedby={aiWhy ? 'qg-ai-why' : undefined} />
+          <span class="ico"><Icon name="sparkles" size={22} /></span>
+          <span><strong>{t('quizgen.source.ai')}</strong><small>{t('quizgen.source.aiHint')}</small>
+            {#if aiWhy}<small class="why" id="qg-ai-why"><Icon name="lock" size={14} />{t(aiWhy)}</small>{/if}</span>
+        </label>
       </fieldset>
       {#if !editor}
         <label class="field lang"><span>{t('dash.language')}</span>
@@ -281,7 +323,7 @@
         <p class="muted small">{t('quizgen.editorLanguage', { language: languageNames[quizLang as 'en'] ?? quizLang })}</p>
       {/if}
     {:else if step === 1}
-      <h3 tabindex="-1" bind:this={heading}>{t(source === 'bank' ? 'quizgen.source.bank' : 'quizgen.source.text')}</h3>
+      <h3 tabindex="-1" bind:this={heading}>{t(sourceKey)}</h3>
       {#if source === 'bank'}
         <fieldset class="group">
           <legend>{t('quizgen.topics')}</legend>
@@ -315,6 +357,32 @@
           </div>
         </fieldset>
         <label class="check"><input type="checkbox" bind:checked={shuffle} />{t('quizgen.shuffle')}</label>
+      {:else if source === 'ai'}
+        <p class="muted small" id="qg-ai-privacy">{t('quizgen.ai.privacy')}</p>
+        <label class="field"><span>{t('quizgen.ai.topic')}</span>
+          <input bind:value={aiTopic} maxlength={MAX_AI_TOPIC} placeholder={t('quizgen.ai.topicPlaceholder')} aria-describedby="qg-ai-privacy" />
+        </label>
+        <label class="field"><span>{t('quizgen.ai.text')} <span class="muted">({t('common.optional')})</span></span>
+          <textarea rows="6" bind:value={aiText} aria-describedby="qg-ai-text-hint qg-ai-privacy"></textarea>
+        </label>
+        <p class="muted small" id="qg-ai-text-hint">{t('quizgen.ai.textHint')}</p>
+        <div class="row">
+          <label class="field"><span>{t('quizgen.count')}</span><input type="number" min="1" max={MAX_QUESTIONS} bind:value={aiCount} /></label>
+          <label class="field"><span>{t('quizgen.ai.level')}</span>
+            <select bind:value={aiLevel}>
+              <option value={0}>{t('quizgen.ai.mixed')}</option>
+              {#each [1, 2, 3, 4, 5] as d (d)}<option value={d}>{t('quizgen.level.' + d)}</option>{/each}
+            </select>
+          </label>
+        </div>
+        <fieldset class="group">
+          <legend>{t('quizgen.kinds')}</legend>
+          <div class="kinds">
+            {#each aiKinds as k (k)}
+              <label class="check"><input type="checkbox" value={k} bind:group={aiChosen} />{kindLabel(k)}</label>
+            {/each}
+          </div>
+        </fieldset>
       {:else}
         <fieldset class="group">
           <legend>{t('quizgen.format')}</legend>
@@ -360,6 +428,7 @@
     {:else if step === 2}
       <h3 tabindex="-1" bind:this={heading}>{t('quizgen.previewTitle', { count: questions.length })}</h3>
       {#if source === 'bank'}<p class="muted small">{t('quizgen.available', { count: available })}</p>{/if}
+      {#if source === 'ai'}<p class="ai-review"><Icon name="flag" size={16} />{t('quizgen.ai.review')}</p>{/if}
       {#if issues.length}
         <details class="issues-box">
           <summary class="error-text">{t('quizgen.skipped', { count: issues.length })}</summary>
@@ -444,9 +513,9 @@
     {#if step === 0}
       <button class="btn primary" type="button" onclick={() => go(1)}>{t('common.continue')}</button>
     {:else if step === 1}
-      <button class="btn primary" type="button" disabled={busy || tooManyTopics || (source === 'text' && !text.trim()) || (source === 'bank' && !kinds.length)} onclick={generate}><Icon name="wand" size={16} />{t('quizgen.generate')}</button>
+      <button class="btn primary" type="button" disabled={cannotGenerate} onclick={generate}><Icon name="wand" size={16} />{t('quizgen.generate')}</button>
     {:else if step === 2}
-      {#if source === 'bank'}<button class="btn" type="button" disabled={busy} onclick={generate}><Icon name="reset" size={16} />{t('quizgen.again')}</button>{/if}
+      {#if source !== 'text'}<button class="btn" type="button" disabled={busy} onclick={generate}><Icon name="reset" size={16} />{t('quizgen.again')}</button>{/if}
       <button class="btn primary" type="button" disabled={!ready} onclick={() => go(3)}>{t('common.continue')}</button>
     {:else}
       <button class="btn primary" type="button" disabled={busy || !ready} onclick={finish}><Icon name={editor ? 'plus' : 'check'} size={16} />{t(editor ? 'quizgen.insert' : 'quizgen.create')}</button>
@@ -468,6 +537,9 @@
   .sources { display: grid; gap: 0.6rem; border: 0; padding: 0; margin: 0; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
   .src { display: flex; gap: 0.7rem; align-items: flex-start; padding: 0.8rem; border: 2px solid var(--border); border-radius: var(--radius); cursor: pointer; }
   .src.on { border-color: var(--primary); }
+  .src.off { cursor: not-allowed; border-style: dashed; }
+  .src .why { display: flex; gap: 0.3rem; align-items: center; margin-top: 0.3rem; color: var(--text); }
+  .ai-review { display: flex; gap: 0.4rem; align-items: flex-start; margin: 0; padding: 0.5rem 0.7rem; border-left: 4px solid var(--primary); background: var(--surface-2); }
   .src:focus-within { outline: 2px solid var(--focus, var(--primary)); outline-offset: 2px; }
   .src small { display: block; color: var(--muted); }
   .src input { margin-top: 0.3rem; }
