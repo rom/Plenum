@@ -69,6 +69,8 @@
   import { restoreSlideInto, type VersionMeta } from '../lib/versions';
   import { ask } from '../state/ask.svelte';
   import CataloguePanel from '../components/CataloguePanel.svelte';
+  import QuizGenerator from '../components/QuizGenerator.svelte';
+  import type { InsertResult } from '../lib/quizgen';
   import SaveToCatalogueDialog from '../components/SaveToCatalogueDialog.svelte';
   import DrawSettingsEditor from '../components/DrawSettingsEditor.svelte';
   import ProgressSettingsEditor from '../components/ProgressSettingsEditor.svelte';
@@ -117,6 +119,7 @@
     addOpen = false;
   }
   let catOpen = $state(false);
+  let quizgenOpen = $state(false);
   let catSaveOpen = $state(false);
   let catSaveMode = $state<'slide' | 'quiz' | 'template'>('slide');
   let catUpdates = $state<CatalogueUpdate[]>([]);
@@ -178,6 +181,18 @@
     panel = 'content';
     app.announce = t('catalogue.inserted', { count: add.length });
     changed('add');
+  }
+  // A generated quiz goes after the current slide, together with the team
+  // settings it turns on, as one undo step.
+  function insertGenerated(r: InsertResult) {
+    if (!pres || readonly || !r.slides?.length) return;
+    const at = insertAfter(pres.slides, pres.slides.length ? sel : -1, r.slides);
+    pres.slides = at.slides;
+    if (r.teams && !pres.settings.teams?.enabled) pres.settings.teams = r.teams;
+    sel = at.index;
+    panel = 'content';
+    app.announce = t('quizgen.inserted', { count: r.slides.length });
+    changed('quizgen');
   }
   async function updateFromCatalogue(u: CatalogueUpdate) {
     if (!pres || readonly) return;
@@ -832,6 +847,7 @@
     <ShareDialog bind:open={shareOpen} presentationId={pres.id} title={pres.title} />
     {#if useInOpen}<UseInDialog bind:open={useInOpen} id={pres.id} code={pres.code ?? ''} />{/if}
     {#if artOpen}<ArtPicker bind:open={artOpen} value={artFor === 'logo' ? (pres.settings.logo ?? '') : (pres.slides[sel]?.image ?? '')} alt={artFor === 'logo' ? '' : (pres.slides[sel]?.image_alt ?? '')} allowDecorative withAlt={artFor !== 'logo'} place={artFor === 'logo' ? 'logo' : pinBoard(pres.slides[sel]) ? 'board' : 'slide'} onpick={pickArt} />{/if}
+    {#if quizgenOpen}<QuizGenerator bind:open={quizgenOpen} presentationId={pres.id} language={pres.settings.language} deckTitle={pres.title} oninsert={insertGenerated} />{/if}
     {#if catOpen}<CataloguePanel bind:open={catOpen} presentationId={pres.id} position={sel} language={pres.settings.language} oninsert={insertFromCatalogue} />{/if}
     {#if catSaveOpen}<SaveToCatalogueDialog bind:open={catSaveOpen} {pres} {sel} mode={catSaveMode} />{/if}
     {#if catUpdates.length && !readonly}
@@ -860,6 +876,7 @@
           <h2>{t('editor.slides')}</h2>
           <div class="addwrap" hidden={readonly}>
             <button class="btn sm" type="button" onclick={() => (catOpen = true)}><Icon name="folder" size={16} />{t('catalogue.fromCatalogue')}</button>
+            <button class="btn sm" type="button" aria-haspopup="dialog" onclick={() => { flush(); quizgenOpen = true; }} data-quizgen-open><Icon name="trophy" size={16} />{t('quizgen.editorButton')}</button>
             <button class="btn primary sm" aria-haspopup="menu" aria-expanded={addOpen} bind:this={addBtn} onclick={toggleAdd}><Icon name="plus" size={16} />{t('editor.addSlide')}</button>
             {#if addOpen}
               <div class="addmenu card" role="menu" style={addPos} use:portal>
