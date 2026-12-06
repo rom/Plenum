@@ -67,6 +67,9 @@ type LeaderEntry struct {
 	Rank     int    `json:"rank"`
 	Nickname string `json:"nickname"`
 	Score    int    `json:"score"`
+	// Avatar is the participant's library avatar id when the presentation
+	// asks for avatars (see avatars.go).
+	Avatar string `json:"avatar,omitempty"`
 }
 
 // Results is the aggregated, display-ready result of a slide.
@@ -276,7 +279,9 @@ func tally(s *model.Slide, d *slideData, hidden map[string]bool, revealCorrect, 
 }
 
 // leaderboard ranks participants by total quiz score (ties share a rank).
-func leaderboard(scores map[string]int, names func(string) string, limit int) []LeaderEntry {
+// avatars (nil when the presentation does not ask for avatars) gives each
+// participant's avatar.
+func leaderboard(scores map[string]int, names, avatars func(string) string, limit int) []LeaderEntry {
 	type row struct {
 		pid   string
 		score int
@@ -302,7 +307,11 @@ func leaderboard(scores map[string]int, names func(string) string, limit int) []
 			rank = i + 1
 			prev = r.score
 		}
-		out = append(out, LeaderEntry{Rank: rank, Nickname: names(r.pid), Score: r.score})
+		e := LeaderEntry{Rank: rank, Nickname: names(r.pid), Score: r.score}
+		if avatars != nil {
+			e.Avatar = avatars(r.pid)
+		}
+		out = append(out, e)
 	}
 	return out
 }

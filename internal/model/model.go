@@ -326,7 +326,10 @@ type Settings struct {
 	ShowJoinBar       bool   `json:"show_join_bar" yaml:"show_join_bar,omitempty"`
 	Language          string `json:"language" yaml:"language,omitempty"`
 	Nicknames         bool   `json:"nicknames" yaml:"nicknames,omitempty"`
-	Reactions         bool   `json:"reactions" yaml:"reactions,omitempty"`
+	// Avatars asks quiz participants for an avatar of the picture library
+	// besides their nickname (see avatars.go).
+	Avatars   bool `json:"avatars,omitempty" yaml:"avatars,omitempty"`
+	Reactions bool `json:"reactions" yaml:"reactions,omitempty"`
 	// ReactionSet is the presentation's own set of reactions (emoji ids
 	// of the library, see reactions.go); empty is the standard set.
 	ReactionSet []string `json:"reaction_set,omitempty" yaml:"reaction_set,omitempty"`

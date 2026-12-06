@@ -377,6 +377,14 @@ Response (`AheadView`):
 
 Response: `{ "nickname": "Swift Fox" }`. An empty nickname resets to the generated pseudonym. Offensive nicknames return `422 rejected`.
 
+### `POST /api/v1/live/{code}/avatar`
+
+```json
+{ "avatar": "person-hijab" }
+```
+
+Picks the participant's avatar when the presentation asks for one (`settings.avatars`): an avatar id of the picture library (or an `avatar:` reference without parameters); empty goes back to the default, an avatar derived from the participant id. Response: `{ "avatar": "person-hijab" }` (the avatar now shown). An unknown avatar is `400 bad_action`, a presentation without the setting `409 closed`. Same rate limit as nicknames. Stored with the participant (`participants.avatar`); `GET /me` returns `avatar` and `avatar_picked`. With the setting on, leaderboard rows (`results.leaderboard`, the end screen's `summary.top`, the rehearsal summary's `leaders`) and puzzle `finishers` carry `avatar`.
+
 ### `POST /api/v1/live/{code}/team`
 
 Pick or switch the participant's quiz team (team play with `assign: choose`).
@@ -1157,7 +1165,7 @@ A run is a private, unsaved copy of a presentation with a simulated audience (se
 | `POST /api/v1/rehearsals/{rid}/projector` | `{enabled?, scale?}`: projector mode and zoom (50–300) of the copy (the real presentation is not changed). |
 | `POST /api/v1/rehearsals/{rid}/qa` | Q&A moderation as for `/presentations/{id}/qa`, except `assign` (`400 bad_action`). |
 | `POST /api/v1/rehearsals/{rid}/sim` | `{paused?: bool, speed?: 0.5…8}`: pause, resume or speed up the simulated audience. Returns the frame. |
-| `DELETE /api/v1/rehearsals/{rid}` | Ends the run and discards everything. `200 {mode, seconds, synthetic, real_participants, stats: {joined, answers, changed, questions, upvotes, reactions, refused}, slides: [{index, id, title, type, seconds, responses, interactions}], busiest: [slide id…]}`; the summary is not stored. Audited as `rehearsal.end` (duration and counts only). A run that reaches `rehearsal.max_duration` ends by itself, audited as `rehearsal.end` with `"reason": "expired"` by `system`. |
+| `DELETE /api/v1/rehearsals/{rid}` | Ends the run and discards everything. `200 {mode, seconds, synthetic, real_participants, stats: {joined, answers, changed, questions, upvotes, reactions, refused}, slides: [{index, id, title, type, seconds, responses, interactions, planned?, hidden?, mini?}], busiest: [slide id…], leaders?}`; `planned` is the slide's countdown or quiz time limit in seconds, `mini` the most chosen options or words (`[{label, count, correct?}]`, at most 4), `leaders` the top five of the quiz leaderboard (with `avatar` when the presentation asks for avatars); the summary is not stored. Audited as `rehearsal.end` (duration and counts only). A run that reaches `rehearsal.max_duration` ends by itself, audited as `rehearsal.end` with `"reason": "expired"` by `system`. |
 | `GET /api/v1/admin/rehearsal/settings` | `users.manage`. `{demo_enabled}`. |
 | `PUT /api/v1/admin/rehearsal/settings` | `users.manage`, CSRF. `{demo_enabled: bool}`. Kept for compatibility: stores the setting `rehearsal.demo_enabled` ([server settings](#server-settings)); `409 locked` as above. Audited as `rehearsal.settings`. |
 
@@ -1833,6 +1841,7 @@ Also `revision` (bumped by every save) and `collab` (per-part change stamps); se
 | `text_moderation` | bool | pre-moderate word-cloud and open-text entries |
 | `profanity` | string | `inherit` (default), `mask`, `block`, `off` |
 | `show_join_bar`, `nicknames`, `reactions` | bool | |
+| `avatars` | bool | "Ask for an avatar": quiz participants pick a library avatar when they join (see [`/avatar`](#post-apiv1livecodeavatar)); also in `PublicSettings` |
 | `reaction_set` | []string | the presentation's [reaction set](#reaction-sets): 1–8 emoji ids; empty is the standard set |
 | `language` | string | `en` (default), `sv`, `nb`, `da`, `fi` |
 | `teams` | `TeamSettings` | optional quiz team play (below) |
@@ -2117,7 +2126,7 @@ A test pins the result: with six items `o1`…`o6`, `set_size` 3, 4 rounds, slid
   "entries":    [ { "id": "…", "body": "…", "status": "visible", "created_at": 0, "count": 3 } ],
   "statements": [ { "id": "s1", "label": "Content", "count": 30, "average": 4.2, "histogram": [0, 1, 3, 10, 16] } ],
   "ranking":    [ { "id": "a", "label": "Planning", "score": 3.4, "avg_position": 1.8, "count": 25 } ],
-  "leaderboard": [ { "rank": 1, "nickname": "Swift Fox", "score": 2875 } ],
+  "leaderboard": [ { "rank": 1, "nickname": "Swift Fox", "score": 2875, "avatar": "fox" } ],
   "points":     [ { "id": "a", "label": "Mobile app", "average": 46.7, "total": 1400, "count": 25 } ],
   "number":     { "count": 26, "mean": 2706.9, "median": 2625, "min": 1100, "max": 4000,
                   "bins": [ { "from": 1000, "to": 1500, "count": 2 } ], "correct": 1840,
@@ -2157,7 +2166,7 @@ A test pins the result: with six items `o1`…`o6`, `set_size` 3, 4 rounds, slid
 * Before/after: `shift: {format, phase, before, after, paired, min_group, suppressed?, changed?, up?, same?, down?, mean_shift?, transitions?}`. `before`/`after` are `{count, counts, mean?, correct?}` (counts per scale value from `scale_min`, or per option). `paired` counts participants with both answers; with fewer than `min_group` the per-person fields are left out and `suppressed` is true. `transitions[i][j]` counts before value *i* → after value *j*; cells below `min_group` are `-1`.
 * Best–worst: `best_worst: [{id, label, image?, alt?, shown, best, worst, score}]`, `score = (best − worst) / shown` from −1 to 1, sorted by score.
 * Pairwise: `pairwise: [{id, label, image?, alt?, wins, comparisons, win_rate, strength}]`, sorted by `strength`: the Bradley–Terry strength (Hunter's MM algorithm over all comparisons, with one virtual win and loss per item against a strength-1 item) as a percentage of the sum over all items. `win_rate` is wins / comparisons in percent.
-* Puzzles: `puzzle: {players, need, revealed, completed, parts, finishers, crossword?, card_size?, free_center?, mode?, win?, called?, word_grid?, size?, sudoku?, nonogram?}`. `parts` has one entry per clue or term: `{id, label, count, shown?, called?, value?}`: for a crossword or word search `count` is how many solved the clue or found the word, `shown` whether it is on the big screen (`count` ≥ `need`, or after the reveal) and `value` its answer when shown; `crossword` is the grid with only the shown answers filled in, and `word_grid` the word search grid with only the shown words in `words`. For a bingo `count` is how many marked the term and `called` whether it was called. For a jigsaw `parts` are the slots row by row (`id` "0" to n²−1), `count` how many players have the slot's piece in place and `shown` whether it is on the big screen; `size` is the pieces per side. For a sudoku `parts` are the empty cells (`id` the cell index, `label` "row,column"), `count` how many players have the right digit there, and `sudoku` the puzzle with the digits of the shown cells filled in and no `solution`. For a nonogram `parts` are the picture's filled cells (`id` the cell index, `label` "row,column"), `count` how many players filled it, and `nonogram` the clues with `cells` holding only the shown cells (`colors` after the reveal). `completed` counts finished crosswords or bingos, and `finishers` (`{name, at, ms}`) lists them in order with the time since the slide opened (presenter pace) or since the participant's first answer (self-paced).
+* Puzzles: `puzzle: {players, need, revealed, completed, parts, finishers, crossword?, card_size?, free_center?, mode?, win?, called?, word_grid?, size?, sudoku?, nonogram?}`. `parts` has one entry per clue or term: `{id, label, count, shown?, called?, value?}`: for a crossword or word search `count` is how many solved the clue or found the word, `shown` whether it is on the big screen (`count` ≥ `need`, or after the reveal) and `value` its answer when shown; `crossword` is the grid with only the shown answers filled in, and `word_grid` the word search grid with only the shown words in `words`. For a bingo `count` is how many marked the term and `called` whether it was called. For a jigsaw `parts` are the slots row by row (`id` "0" to n²−1), `count` how many players have the slot's piece in place and `shown` whether it is on the big screen; `size` is the pieces per side. For a sudoku `parts` are the empty cells (`id` the cell index, `label` "row,column"), `count` how many players have the right digit there, and `sudoku` the puzzle with the digits of the shown cells filled in and no `solution`. For a nonogram `parts` are the picture's filled cells (`id` the cell index, `label` "row,column"), `count` how many players filled it, and `nonogram` the clues with `cells` holding only the shown cells (`colors` after the reveal). `completed` counts finished crosswords or bingos, and `finishers` (`{name, avatar?, at, ms}`) lists them in order with the time since the slide opened (presenter pace) or since the participant's first answer (self-paced).
 * Confidence (slides with `confidence`): `confidence: {rated, levels, options?, grid?}`: `levels` counts ratings 1–4, `options` the mean rating of those who chose each option, `grid` (`confident_right`, `confident_wrong`, `unsure_right`, `unsure_wrong`) on quizzes, sent with the correct answer (presenters always, the audience after the reveal).
 * Pin: the most recent 1000 pins and a 20 × 20 density grid over all pins.
 * Form: per field, `options` for choice, checkbox (`true`/`false`) and rating fields, `stats` for number and rating fields, `texts` (newest first, at most 50 per field and 300 per form) for text and date fields. E-mail fields only report `count` (`hidden: true`). With text moderation on, `moderated` is true: participants never receive free-text answers and the big screen hides them; presenters see them in the results page and export.

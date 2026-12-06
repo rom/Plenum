@@ -7,6 +7,7 @@
   // optional picture. End: thanks, an optional summary, a feedback link and
   // contact details. Empty texts get the defaults of the audience language.
   import { art } from '../lib/artimg';
+  import AvatarImg from './AvatarImg.svelte';
   import { displayHost, displayURL, formatCode, joinURL } from '../lib/code';
   import { backAt, clock, defaultTitleKey, secondsUntil } from '../lib/special';
   import type { JoinView, SpecialView, TimerView } from '../lib/types';
@@ -113,7 +114,7 @@
           <p class="count"><Icon name="users" size={phone ? 18 : 28} />{ta('special.participants', { count: view.summary.participants })}</p>
           {#if view.summary.top?.length}
             <ol class="top" aria-label={ta('special.top')}>
-              {#each view.summary.top as e (e.rank + e.nickname)}<li><span class="rank">{e.rank}</span> <strong>{e.nickname}</strong> <span class="pts">{ta('special.points', { count: e.score })}</span></li>{/each}
+              {#each view.summary.top as e (e.rank + e.nickname)}<li><span class="rank">{e.rank}</span> {#if e.avatar}<AvatarImg id={e.avatar} size="1.3em" /> {/if}<strong>{e.nickname}</strong> <span class="pts">{ta('special.points', { count: e.score })}</span></li>{/each}
             </ol>
           {/if}
         </div>

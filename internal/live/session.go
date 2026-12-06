@@ -135,6 +135,7 @@ func (st *State) normalize(slides int) {
 
 type participant struct {
 	nickname string
+	avatar   string // library avatar id ("" none, see avatars.go)
 	joined   int64
 	lastSeen int64
 	keys     []*keyRec // recent answer keys (durable.go)
@@ -265,7 +266,7 @@ func newSession(m *Manager, p *model.Presentation) *Session {
 
 func (s *Session) restore(r *store.Results) {
 	for _, p := range r.Participants {
-		s.participants[p.ID] = &participant{nickname: p.Nickname, joined: p.CreatedAt}
+		s.participants[p.ID] = &participant{nickname: p.Nickname, avatar: model.AvatarID(p.Avatar), joined: p.CreatedAt}
 	}
 	s.catchUpRounds(r)
 	for i := range r.Responses {
@@ -610,7 +611,7 @@ func hiddenSet(words []string) map[string]bool {
 // results computes the results of a slide. Caller holds s.mu.
 func (s *Session) results(sl *model.Slide, audience bool) *Results {
 	if sl.Type == model.Leaderboard {
-		return &Results{SlideID: sl.ID, Type: sl.Type, Leaderboard: leaderboard(s.scores(), s.nickname, 10), Teams: s.teams()}
+		return &Results{SlideID: sl.ID, Type: sl.Type, Leaderboard: leaderboard(s.scores(), s.nickname, s.avatarFor(), 10), Teams: s.teams()}
 	}
 	if !sl.Type.Interactive() {
 		return nil

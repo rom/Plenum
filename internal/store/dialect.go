@@ -298,4 +298,6 @@ var migrations = [][]string{
 	// log by actor for the sign-in history (migration 27, see users.go and
 	// signins.go).
 	tourMigration,
+	// The avatar a quiz participant picked (migration 28, see results.go).
+	participantAvatarMigration,
 }
