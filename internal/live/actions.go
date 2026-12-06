@@ -566,6 +566,8 @@ func (s *Session) Control(c Control) error {
 		s.state.JoinQR = true
 	case "hide_join_qr":
 		s.state.JoinQR = false
+	case "show_spread", "hide_spread":
+		s.state.SpreadScreen = c.Action == "show_spread"
 	case "sound_mute", "sound_unmute":
 		s.state.SoundMuted = c.Action == "sound_mute"
 	case "phones_mute", "phones_unmute":

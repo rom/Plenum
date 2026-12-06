@@ -209,6 +209,7 @@
       join={f.join}
       showQR={!!f.state.join_qr}
       special={f.special}
+      spread={!!f.state.spread_screen}
     />
   {/if}
   {#if f && meter && progSet}

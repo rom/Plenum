@@ -8,6 +8,7 @@
   import { audienceLang, audienceT, provideAudience } from '../state/audience.svelte';
   import { decorationOf, loadThemes } from '../state/themes.svelte';
   import ResultsView from './ResultsView.svelte';
+  import SpreadView from './SpreadView.svelte';
   import JoinBar from './JoinBar.svelte';
   import JoinQRImage from './JoinQRImage.svelte';
   import { displayHost, displayURL, formatCode, joinURL } from '../lib/code';
@@ -43,6 +44,7 @@
     join,
     showQR = false,
     special,
+    spread = false,
   }: {
     slide: Slide | undefined;
     settings: Settings;
@@ -66,6 +68,8 @@
     showQR?: boolean;
     /** A start, pause or end screen (the frame's `special`); previews of such slides build their own. */
     special?: SpecialView;
+    /** Also show the spread of the answers (the presenter chose "Spread on the big screen"). */
+    spread?: boolean;
   } = $props();
 
   loadThemes();
@@ -178,6 +182,9 @@
             <QAList questions={visibleQs} size="lg" max={preview ? 3 : 8} />
           {:else if showResults}
             <ResultsView {slide} {results} size="lg" {lang} {revealed} {onword} controls={preview} />
+            {#if spread && results?.spread && results.spread.n > 0}
+              <SpreadView spread={results.spread} {slide} {lang} size={preview ? 'sm' : 'lg'} table={false} />
+            {/if}
             {#if isInteractive(slide.type) && (results?.respondents ?? respondents) === 0 && !(slide.type === 'word_cloud' && (results?.words?.length ?? 0) > 0)}
               <p class="waiting">{ta('screen.waiting')}</p>
             {/if}

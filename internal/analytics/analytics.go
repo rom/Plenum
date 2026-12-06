@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/rom/plenum/internal/model"
+	"github.com/rom/plenum/internal/spread"
 	"github.com/rom/plenum/internal/store"
 )
 
@@ -374,6 +375,9 @@ type Question struct {
 	// Exercise holds the figures of the exercise types, positioning and
 	// the confidence rating, keyed as in Values (see exercises.go).
 	Exercise []Item `json:"exercise,omitempty"`
+	// Spread is how the answers are spread out (see internal/spread);
+	// nil when the question is suppressed.
+	Spread *spread.Result `json:"spread,omitempty"`
 
 	words map[string]int // all visible word counts (for comparisons)
 }
@@ -531,5 +535,12 @@ func aggregate(sl *model.Slide, number int, resp []store.Response, ent []store.E
 		}
 	}
 	aggregateExercise(&q, sl, resp, ent)
+	if spread.Supported(sl) {
+		answers := make([]model.Answer, len(resp))
+		for i := range resp {
+			answers[i] = resp[i].Answer
+		}
+		q.Spread = spread.Compute(sl, answers, minGroup)
+	}
 	return q
 }

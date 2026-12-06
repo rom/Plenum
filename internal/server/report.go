@@ -82,10 +82,10 @@ func sendRendered(w http.ResponseWriter, out *export.Rendered, base string) {
 	_, _ = w.Write(out.Data)
 }
 
-func (s *Server) writeReport(w http.ResponseWriter, r *http.Request, p *model.Presentation, sess *live.Session, byID map[string]*live.Results, format string) {
+func (s *Server) writeReport(w http.ResponseWriter, r *http.Request, p *model.Presentation, sess *live.Session, byID map[string]*live.Results, format string, withSpread bool) {
 	snap := sess.Snapshot()
 	rep := export.BuildReport(export.ReportInput{Presentation: p, Results: byID, Questions: snap.Questions,
-		Followup: s.followupRows(r.Context(), sess.Followup()), Participants: snap.Participants, Now: s.now()})
+		Followup: s.followupRows(r.Context(), sess.Followup()), Participants: snap.Participants, Now: s.now(), Spread: withSpread})
 	switch format {
 	case "md", "docx", "rtf":
 		// Flowing documents carry the trend tables.
@@ -98,7 +98,7 @@ func (s *Server) writeReport(w http.ResponseWriter, r *http.Request, p *model.Pr
 	if !ok {
 		return
 	}
-	s.audit(r.Context(), r, "", "results.export", "presentation", p.ID, "success", map[string]any{"format": format})
+	s.audit(r.Context(), r, "", "results.export", "presentation", p.ID, "success", map[string]any{"format": format, "spread": withSpread})
 	sendRendered(w, out, safeFilename(p.Title)+"-results-"+s.now().UTC().Format("20060102"))
 }
 
