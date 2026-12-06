@@ -65,11 +65,16 @@ describe('reaction set editors', () => {
   it('offers inherit, own set and off on a slide', () => {
     const settings = { reactions: true, reaction_set: ['1f389'] };
     const inherit = render(SlideEditor, { props: { slide: { id: 's', type: 'content', title: '' }, settings, changed: () => {} } }).body;
-    expect(inherit).toContain('Same as the presentation');
-    expect(inherit).toContain('🎉');
+    expect(inherit).toContain('Uses the presentation setting: 🎉');
+    expect(inherit).toContain('Override for this slide');
     expect(inherit).not.toContain('Add emoji');
-    const custom = render(SlideEditor, { props: { slide: { id: 's', type: 'content', title: '', reaction_mode: 'custom', reaction_set: ['1f44f'] }, settings, changed: () => {} } }).body;
+    const deck = [{ id: 'a', type: 'content', title: '', reaction_mode: 'off' }, { id: 'b', type: 'content', title: '' }];
+    const custom = render(SlideEditor, { props: { slide: { id: 's', type: 'content', title: '', reaction_mode: 'custom', reaction_set: ['1f44f'] }, settings, changed: () => {}, slides: deck } }).body;
     expect(custom).toContain('Add emoji');
     expect(custom).toContain("This slide's emoji");
+    expect(custom).toContain('Own emoji for this slide');
+    expect(custom).toContain('No reactions on this slide');
+    expect(custom).toContain('Use presentation setting');
+    expect(custom).toContain('Overridden on 1 slide<');
   });
 });
