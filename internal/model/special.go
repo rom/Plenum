@@ -28,6 +28,19 @@ const (
 // IsSpecial reports whether t is a start, pause or end slide.
 func (t SlideType) IsSpecial() bool { return t == Start || t == Pause || t == End }
 
+// SpecialOnPhones reports whether phones show the start or end screen of
+// kind t (Settings.HideStartOnPhones, HideEndOnPhones); pause screens and
+// every other kind always are.
+func (s *Settings) SpecialOnPhones(t SlideType) bool {
+	switch t {
+	case Start:
+		return !s.HideStartOnPhones
+	case End:
+		return !s.HideEndOnPhones
+	}
+	return true
+}
+
 // Limits of special slides.
 const (
 	MaxAgendaItems      = 12

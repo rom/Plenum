@@ -2,7 +2,9 @@ package live
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -198,5 +200,82 @@ func TestSpecial_ResilienceSurvivesRestart(t *testing.T) {
 	f := decodePr(t, s2.frame(AudienceScreen))
 	if f.Special == nil || f.Special.Until != until {
 		t.Fatal("screen frame")
+	}
+}
+
+// With the start and end screens on the big screen only, a participant
+// frame carries neither the screen nor the slide behind it, only which
+// calm screen to show; the big screen and the presenter still get it all.
+// Pause screens and the default stay as before.
+func TestSpecial_StartEndHiddenFromPhones(t *testing.T) {
+	p := specialDeck()
+	p.Settings.HideStartOnPhones, p.Settings.HideEndOnPhones = true, true
+	_, s, _, _ := started(t, p)
+	leaks := func(where string, f *ParticipantFrame, words ...string) {
+		t.Helper()
+		b, err := json.Marshal(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, w := range words {
+			if strings.Contains(string(b), w) {
+				t.Errorf("%s: participant frame contains %q: %s", where, w, b)
+			}
+		}
+	}
+	ph := s.ParticipantSnapshot()
+	if ph.Special != nil || ph.Slide != nil || ph.Calm != "start" || ph.Quiz != nil || ph.Timer != nil {
+		t.Fatalf("start on phones %+v", ph)
+	}
+	leaks("start slide", ph, "Welcome!", "Intro", `"agenda"`, `"special"`)
+	if sc := s.ScreenSnapshot().Special; sc == nil || sc.Kind != "start" || sc.Title != "Welcome!" {
+		t.Fatalf("big screen %+v", sc)
+	}
+	if pr := s.Snapshot().Special; pr == nil || pr.Kind != "start" {
+		t.Fatalf("presenter %+v", pr)
+	}
+	goTo(t, s, "mc")
+	if ph := s.ParticipantSnapshot(); ph.Calm != "" || ph.Slide == nil || ph.Slide.ID != "mc" {
+		t.Fatalf("question %+v", ph)
+	}
+	// Shown over the deck: the question behind it is not sent either.
+	for _, kind := range []string{"start", "end"} {
+		if err := s.Control(Control{Action: "special_show", Status: kind}); err != nil {
+			t.Fatal(err)
+		}
+		ph := s.ParticipantSnapshot()
+		if ph.Special != nil || ph.Slide != nil || ph.Calm != kind || ph.Results != nil {
+			t.Fatalf("%s overlay on phones %+v", kind, ph)
+		}
+		leaks(kind+" overlay", ph, "Welcome!", "Thanks", "example.org", `"MC"`)
+		if sc := s.ScreenSnapshot().Special; sc == nil || sc.Kind != kind || !sc.Overlay {
+			t.Fatalf("%s overlay on the big screen %+v", kind, sc)
+		}
+	}
+	if err := s.Control(Control{Action: "special_show", Status: "pause"}); err != nil {
+		t.Fatal(err)
+	}
+	if ph := s.ParticipantSnapshot(); ph.Special == nil || ph.Special.Kind != "pause" || ph.Calm != "" {
+		t.Fatalf("pause still shown on phones %+v", ph)
+	}
+	if err := s.Control(Control{Action: "special_hide"}); err != nil {
+		t.Fatal(err)
+	}
+	goTo(t, s, "en")
+	ph = s.ParticipantSnapshot()
+	if ph.Special != nil || ph.Slide != nil || ph.Calm != "end" {
+		t.Fatalf("end on phones %+v", ph)
+	}
+	leaks("end slide", ph, "Thanks", "example.org", "ann@", `"feedback_url"`, `"summary"`)
+	if sc := s.ScreenSnapshot().Special; sc == nil || sc.Kind != "end" || sc.FeedbackURL == "" {
+		t.Fatalf("end on the big screen %+v", sc)
+	}
+
+	// Only the end hidden: the start screen reaches phones again.
+	q := specialDeck()
+	q.Settings.HideEndOnPhones = true
+	_, s2, _, _ := started(t, q)
+	if ph := s2.ParticipantSnapshot(); ph.Special == nil || ph.Special.Kind != "start" || ph.Calm != "" {
+		t.Fatalf("start shown %+v", ph)
 	}
 }

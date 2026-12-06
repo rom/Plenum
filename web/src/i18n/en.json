@@ -4961,5 +4961,9 @@
  "logo.onSlide": "Logo",
  "logo.shownAt": "shown ({place})",
  "logo.hiddenHere": "The logo is hidden on this slide.",
- "logo.designHint": "Place, size and background of the logo: Settings tab, This presentation."
+ "logo.designHint": "Place, size and background of the logo: Settings tab, This presentation.",
+ "special.phones": "Start and end screens on phones",
+ "special.phones.start": "Show the start screen on phones too",
+ "special.phones.end": "Show the end screen on phones too",
+ "special.phones.hint": "When off, phones show the plain “you are in” screen before the start, or a plain thank-you at the end, instead of the screen's title, agenda, text and contact details."
 }

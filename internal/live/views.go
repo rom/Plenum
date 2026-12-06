@@ -353,6 +353,11 @@ type ParticipantFrame struct {
 	EffectPlay *EffectPlay `json:"effect_play,omitempty"`
 	// Special is the start, pause or end screen shown now (special.go).
 	Special *SpecialView `json:"special,omitempty"`
+	// Calm is "start" or "end" while such a screen is shown on the big
+	// screen only (Settings.HideStartOnPhones, HideEndOnPhones): phones
+	// show their own waiting or thank-you screen, and the frame carries
+	// neither the screen nor the slide behind it.
+	Calm string `json:"calm,omitempty"`
 	// SlideAt and RevealAt are when the current slide opened and its
 	// answer was revealed (server Unix ms): phones schedule sound start
 	// times on them (see State).
@@ -475,6 +480,9 @@ func (s *Session) participantFrame() *ParticipantFrame {
 		f.TeamsLocked = s.teamsLocked()
 	}
 	f.Special = s.specialView()
+	if sp := f.Special; sp != nil && !set.SpecialOnPhones(model.SlideType(sp.Kind)) {
+		f.Special, f.Calm = nil, sp.Kind
+	}
 	if !s.state.Active {
 		f.Follow = s.followView()
 		// Questions can be collected before and after the session within
@@ -488,7 +496,7 @@ func (s *Session) participantFrame() *ParticipantFrame {
 		// Frames go to everyone: no questions here, only their revision.
 		// Each phone fetches its own window (Session.Ahead, ahead.go).
 		f.Deck = s.deckRev()
-	} else if cur := s.current(); cur != nil {
+	} else if cur := s.current(); cur != nil && f.Calm == "" {
 		revealed := s.revealedState(cur)
 		ps := publicSlide(cur, s.state.Rounds[cur.ID], revealed, s.state.QuizSeed)
 		ps.Phase = s.phase(cur)

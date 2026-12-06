@@ -4961,5 +4961,9 @@
  "logo.onSlide": "Logo",
  "logo.shownAt": "vises ({place})",
  "logo.hiddenHere": "Logoen er skjult på dette lysbildet.",
- "logo.designHint": "Plassering, størrelse og bakgrunn for logoen: fanen Innstillinger, Denne presentasjonen."
+ "logo.designHint": "Plassering, størrelse og bakgrunn for logoen: fanen Innstillinger, Denne presentasjonen.",
+ "special.phones": "Start- og sluttskjermer på mobiler",
+ "special.phones.start": "Vis startskjermen på mobilene også",
+ "special.phones.end": "Vis sluttskjermen på mobilene også",
+ "special.phones.hint": "Når dette er av, viser mobilene den enkle «du er med»-skjermen før start, eller en enkel takk til slutt, i stedet for skjermens tittel, agenda, tekst og kontaktinformasjon."
 }
