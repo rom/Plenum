@@ -4,6 +4,7 @@
   import { app, errorText, navigate, toast } from '../state/app.svelte';
   import { lang, t } from '../state/i18n.svelte';
   import Shell from '../components/Shell.svelte';
+  import { openHelp } from '../state/help.svelte';
   import Icon from '../components/Icon.svelte';
   import TrashPanel from '../components/admin/TrashPanel.svelte';
   import AppearancePicker from '../components/AppearancePicker.svelte';
@@ -157,6 +158,14 @@
         <h2 id="tour-h"><Icon name="sparkles" /> {t('tour.accountTitle')}</h2>
         <p class="muted">{t('tour.accountHint')}</p>
         <button class="btn primary" type="button" onclick={tourAgain} disabled={touring} aria-busy={touring} data-tour-again><Icon name="play" size={18} />{t('tour.again')}</button>
+      </section>
+      <section class="card" aria-labelledby="help-h">
+        <h2 id="help-h"><Icon name="question" /> {t('help.accountTitle')}</h2>
+        <p class="muted">{t('help.accountHint')}</p>
+        <div class="row">
+          <button class="btn primary" type="button" aria-haspopup="dialog" data-help-account onclick={() => openHelp({ tab: 'tutorial' })}><Icon name="play" size={18} />{t('help.accountTutorial')}</button>
+          <button class="btn" type="button" aria-haspopup="dialog" aria-keyshortcuts="?" onclick={() => openHelp({ tab: 'faq' })}>{t('help.accountFaq')}</button>
+        </div>
       </section>
     </div>
     <section class="card signins" id="signins" aria-labelledby="signins-h">

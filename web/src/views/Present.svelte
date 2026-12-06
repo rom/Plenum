@@ -4,7 +4,8 @@
   import { api } from '../lib/api';
   import { formatCode, joinURL } from '../lib/code';
   import { codeCopyText, copyText } from '../lib/clipboard';
-  import { shortcutFor, shortcutHelp } from '../lib/keys';
+  import { shortcutFor } from '../lib/keys';
+  import { help, openHelp, toggleHelp } from '../state/help.svelte';
   import { clampScale, stepScale, SCALE_DEFAULT, SCALE_MAX, SCALE_MIN } from '../lib/projector';
   import { isInteractive, typeIcon } from '../lib/slides';
   import { BREAK_STEP, DEFAULT_BREAK_MINUTES, deckSlide, parseMinutes, specialKinds } from '../lib/special';
@@ -77,7 +78,6 @@
     if (id && !untrack(() => pres)) api.get<Presentation>('/api/v1/presentations/' + id).then((p) => (pres = p)).catch(() => {});
   });
 
-  let help = $state(false);
   // "Show spread": the presenter's own view (remembered in this browser);
   // the big screen shows it only on the separate "on the big screen" toggle.
   let showSpread = $state(consoleSpread());
@@ -185,9 +185,10 @@
   }
 
   function onKey(e: KeyboardEvent) {
-    if (help && e.key !== '?' && e.key !== 'Escape') return;
+    // While the help is open its own keys apply; "?" closes it again.
+    if (help.open && e.key !== '?') return;
     // Esc closes an open dialog first, then the answer shown large.
-    if (!help && e.key === 'Escape' && f?.replies?.zoom && !e.defaultPrevented && !document.querySelector('dialog[open]')) {
+    if (e.key === 'Escape' && f?.replies?.zoom && !e.defaultPrevented && !document.querySelector('dialog[open]')) {
       e.preventDefault();
       act('replies_unzoom');
       return;
@@ -249,10 +250,9 @@
         if (f && scale !== SCALE_DEFAULT) live.projector({ scale: SCALE_DEFAULT });
         break;
       case 'help':
-        help = !help;
+        toggleHelp('console');
         break;
       case 'close':
-        help = false;
         break;
       default:
         if (a.startsWith('goto:')) act('goto', { index: parseInt(a.slice(5), 10) });
@@ -526,7 +526,8 @@
       {#if app.info?.embed !== false}<button class="btn sm ghost" onclick={() => (embedOpen = true)}><Icon name="link" size={16} />{t('embed.open')}</button>{/if}
       <button class="btn sm ghost" aria-haspopup="dialog" onclick={() => (useInOpen = true)}><Icon name="share" size={16} />{t('usein.open')}</button>
     {/if}
-    <button class="btn sm ghost icon" aria-label={t('present.shortcuts')} title={t('present.shortcuts')} onclick={() => (help = true)}><Icon name="keyboard" size={18} /></button>
+    <button class="btn sm ghost icon" aria-label={t('present.shortcuts')} title={t('present.shortcuts')} onclick={() => openHelp({ tab: 'shortcuts', context: 'console' })}><Icon name="keyboard" size={18} /></button>
+    <button class="btn sm ghost icon" data-help-open aria-label={t('help.openWithKey')} title={t('help.openWithKey')} aria-haspopup="dialog" aria-keyshortcuts="?" onclick={() => openHelp({ context: 'console' })}><Icon name="question" size={18} /></button>
     {#if st && !rehearsing}<button class="btn sm ghost" onclick={newRun}><Icon name="reset" size={16} />{t('runs.rerun')}</button>{/if}
     {#if st}
       {#if st.active}
@@ -915,11 +916,9 @@
 {#if !rehearsing}<EmbedDialog bind:open={embedOpen} {id} title={f?.title ?? pres?.title ?? ''} />{/if}
 {#if !rehearsing && useInOpen}<UseInDialog bind:open={useInOpen} {id} code={f?.code ?? pres?.code ?? ''} />{/if}
 
-<Modal bind:open={help} title={t('present.shortcuts')}>
-  <dl class="keys">
-    {#each shortcutHelp as [k, label] (k)}<dt><kbd>{k}</kbd></dt><dd>{t(label)}</dd>{/each}
-  </dl>
-</Modal>
+{#if help.loaded}
+  {#await import('../components/HelpDialog.svelte') then m}<m.default />{/await}
+{/if}
 
 <style>
   .pmain { display: contents; }
@@ -992,9 +991,6 @@
   .mbody { padding: 1rem; max-height: 50vh; overflow: auto; }
   .words { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 1rem; }
   .hint { color: var(--muted); font-size: 0.9rem; }
-  .keys { display: grid; grid-template-columns: auto 1fr; gap: 0.5rem 1rem; margin: 0; }
-  .keys dd { margin: 0; }
-  kbd { font-family: var(--font-mono); background: var(--surface-2); border: 1px solid var(--border); border-bottom-width: 3px; border-radius: 6px; padding: 0.1rem 0.45rem; font-size: 0.85rem; white-space: nowrap; }
   .bigscreen { display: grid; gap: 0.5rem; }
   .bigscreen .toggle { justify-self: start; }
   .sound { display: grid; gap: 0.5rem; }

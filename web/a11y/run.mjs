@@ -811,7 +811,7 @@ async function reactionChecks(browser, op, srv, ctxOpts) {
   await ed.waitForSelector('.rset');
   await check(ed, 'editor: presentation reaction set', { settle: 400 });
   await ed.locator('.rset').first().getByRole('button', { name: 'Add emoji' }).click();
-  await ed.waitForSelector('[role=dialog] [role=option]');
+  await ed.waitForSelector('dialog[open] [role=option]');
   await check(ed, 'editor: emoji picker for reactions', { settle: 600 });
   await ed.keyboard.press('Escape');
   await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'start' });
@@ -830,6 +830,97 @@ async function reactionChecks(browser, op, srv, ctxOpts) {
   await pctx.close();
   await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'stop' });
   await ed.close();
+  await api(op, srv.url, 'DELETE', `/api/v1/presentations/${pres.id}`);
+}
+
+// The in-app help (v1.1): `?` on the dashboard opens it, every tab at
+// desktop size and at 320 px (the documents load lazily), a FAQ search with
+// results and one without, `?` typed into the search does not close it,
+// Escape returns focus; the user menu's entry, the Account card that opens
+// the tutorial, and `?` in the presenter console (its own shortcuts first).
+async function helpChecks(browser, op, srv, ctxOpts) {
+  const tabs = ['shortcuts', 'tutorial', 'usage', 'faq', 'changelog'];
+  const ready = (page, tab) =>
+    page.waitForFunction(
+      (t) => document.querySelector(`#help-panel[data-help-tab="${t}"]`) && !document.querySelector('#help-panel .spinner') && (t === 'shortcuts' || document.querySelector('#help-panel .doc, #help-faq-count')),
+      tab,
+    );
+  const count = (page) => page.locator('#help-faq-count').innerText();
+  for (const [label, viewport] of [['desktop', ctxOpts.viewport], ['320 px', { width: 320, height: 640 }]]) {
+    const ctx = await browser.newContext({ ...ctxOpts, viewport });
+    const login = await ctx.request.post(srv.url + '/api/v1/auth/login', { headers: { Origin: srv.url }, data: { email: srv.email, password: srv.password } });
+    if (!login.ok()) throw new Error('help: sign-in failed ' + login.status());
+    const page = await ctx.newPage();
+    page.on('pageerror', (e) => console.log('   page error:', e.message));
+    await quietSignIn(page, ctx, srv);
+    await page.goto(srv.url + '/dashboard');
+    await page.waitForSelector('[data-help-open]');
+    if (label === 'desktop') {
+      await page.locator('body').focus();
+      await page.keyboard.press('Shift+Slash');
+    } else await page.click('[data-help-open]');
+    await page.waitForSelector('dialog[open] #help-panel');
+    for (const tab of tabs) {
+      if (tab !== 'shortcuts') {
+        // Desktop moves with the arrow keys, the phone by tapping the tab.
+        if (label === 'desktop') {
+          await page.focus('[role=tab][aria-selected=true]');
+          await page.keyboard.press('ArrowRight');
+        } else await page.click('#help-tab-' + tab);
+      }
+      await ready(page, tab);
+      if ((await page.evaluate(() => document.activeElement?.id)) !== 'help-tab-' + tab && label === 'desktop' && tab !== 'shortcuts') throw new Error('help: focus did not follow the tab ' + tab);
+      await check(page, `help (${label}): ${tab}`, { settle: 400 });
+      if (label !== 'desktop') {
+        // Reflow: at 320 px only tables and code blocks scroll sideways, in their own regions.
+        const wide = await page.evaluate(() => [...document.querySelectorAll('dialog[open], dialog[open] .content, #help-panel')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.id || e.className));
+        if (wide.length) throw new Error(`help (${label}): ${tab} scrolls sideways: ${wide.join(', ')}`);
+      }
+      if (tab === 'faq') {
+        const all = await count(page);
+        await page.fill('#help-panel input[type=search]', 'password');
+        await page.waitForFunction((a) => document.querySelector('#help-faq-count')?.textContent !== a, all);
+        if (!/^\d+ /.test(await count(page)) || (await page.locator('#help-panel details').count()) < 2) throw new Error('help: FAQ search found nothing: ' + (await count(page)));
+        await check(page, `help (${label}): FAQ search with results`, { settle: 700 });
+        await page.locator('#help-panel input[type=search]').pressSequentially('?zzqxj');
+        await page.waitForSelector('#help-panel details', { state: 'detached' });
+        if (!(await page.locator('dialog[open] #help-panel').count())) throw new Error('help: ? typed into the search closed the help');
+        await check(page, `help (${label}): FAQ search without results`, { settle: 700 });
+        await page.getByRole('button', { name: 'Clear the search' }).click();
+        await page.waitForFunction((a) => document.querySelector('#help-faq-count')?.textContent === a, all);
+      }
+    }
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('dialog[open] #help-panel', { state: 'detached' });
+    if (label === 'desktop') {
+      // The user menu's entry, then the Account card's tutorial button.
+      await page.click('button.avatar');
+      await page.getByRole('menuitem', { name: /Help/ }).click();
+      await page.waitForSelector('dialog[open] #help-panel');
+      await page.keyboard.press('Escape');
+      await page.goto(srv.url + '/account');
+      await page.waitForSelector('[data-help-account]');
+      await check(page, 'account: help card', { settle: 300 });
+      await page.click('[data-help-account]');
+      await ready(page, 'tutorial');
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('dialog[open] #help-panel', { state: 'detached' });
+      if ((await page.evaluate(() => document.activeElement?.hasAttribute('data-help-account'))) !== true) throw new Error('help: focus did not return to the Account button');
+    }
+    await ctx.close();
+  }
+  const pres = await api(op, srv.url, 'POST', '/api/v1/presentations/import', { title: 'Help check', slides: [{ type: 'content', title: 'Hello' }] });
+  const con = await op.newPage();
+  await con.goto(srv.url + '/present/' + pres.id);
+  await con.waitForSelector('[data-help-open]');
+  await con.locator('body').focus();
+  await con.keyboard.press('Shift+Slash');
+  await ready(con, 'shortcuts');
+  if ((await con.locator('#help-panel h3').first().getAttribute('id')) !== 'help-keys-console') throw new Error("help: the console's shortcuts are not first");
+  await check(con, 'presenter: help with the console shortcuts', { settle: 400 });
+  await con.keyboard.press('Shift+Slash');
+  await con.waitForSelector('dialog[open] #help-panel', { state: 'detached' });
+  await con.close();
   await api(op, srv.url, 'DELETE', `/api/v1/presentations/${pres.id}`);
 }
 
@@ -2670,6 +2761,7 @@ async function main() {
       await tourChecks(browser, srv, ctxOpts);
       await signInChecks(browser, op, srv, ctxOpts);
       await reactionChecks(browser, op, srv, ctxOpts);
+      await helpChecks(browser, op, srv, ctxOpts);
       // Compliance tabs (legal holds, trash, approvals, audit integrity).
       const tabs = page.locator('[role=tab]');
       for (let i = 3; i < (await tabs.count()); i++) {

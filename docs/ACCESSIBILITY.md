@@ -56,6 +56,7 @@ The rules Plenum follows are described in [DESIGN.md](DESIGN.md#accessibility-wc
 | Audience language | the big screen and a phone with a Finnish audience under an English interface |
 | Countdown | the editor's countdown options on a question and on a content slide; a phone with a running and an expired countdown on a content slide; the big screen with a countdown on a content slide (a break) and on a question; the console with a countdown shown on phones only; a self-paced question with a running countdown and after the participant's time is up |
 | Sound | the editor's slide sound and presentation sound settings, the presenter console's sound card, the big screen's enable-sound overlay and its sound controls with a transcript, and the phone's sound opt-in, sound on and muted-by-presenter states |
+| Help | `?` on the dashboard and in the presenter console (the console's shortcuts first), every tab (shortcuts, tutorial, usage guide, FAQ, what's new) moved with the arrow keys at desktop size and by tapping at 320 px, with a check that nothing scrolls sideways at 320 px; a FAQ search with matches and one without (a `?` typed into it does not close the help); the user menu's entry and the Account card, with the focus back on the button after Escape |
 
 Every view is checked in the light and (with `A11Y_THEME=dark`) the dark UI theme. Violations with impact **serious** or **critical** fail the run; *moderate* and *minor* ones are printed as warnings (`A11Y_FAIL_ON=moderate` makes those fail too).
 

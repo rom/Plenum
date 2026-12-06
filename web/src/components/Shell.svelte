@@ -7,6 +7,8 @@
   import { t, lang, setLang } from '../state/i18n.svelte';
   import { languageNames, supported } from '../lib/i18n';
   import { initials } from '../lib/format';
+  import { isHelpKey } from '../lib/help';
+  import { help, openHelp, toggleHelp } from '../state/help.svelte';
 
   let { children, wide = false, actions }: { children: Snippet; wide?: boolean; actions?: Snippet } = $props();
   let menu = $state(false);
@@ -21,6 +23,15 @@
   }
   // Quick switch light → dark → system; every theme is in Account → Appearance.
   const themeLabel = $derived(`${t('nav.theme')}: ${t(prefLabelKey(app.themePref))}`);
+  // "?" opens the help anywhere in the signed-in app (not while typing).
+  function onKey(e: KeyboardEvent) {
+    if (e.key === 'Escape') menu = false;
+    if (app.me && isHelpKey(e)) {
+      e.preventDefault();
+      menu = false;
+      toggleHelp('app');
+    }
+  }
   function cycleTheme() {
     setThemePref(nextPref(app.themePref)).catch((e) => toast(errorText(e, t('common.error')), 'error'));
   }
@@ -51,6 +62,11 @@
       <select id="lang-pick" class="lang" value={lang()} onchange={(e) => setLang((e.currentTarget as HTMLSelectElement).value)}>
         {#each supported as l (l)}<option value={l}>{languageNames[l]}</option>{/each}
       </select>
+      {#if app.me}
+        <button class="btn ghost icon" type="button" data-help-open aria-label={t('help.openWithKey')} title={t('help.openWithKey')} aria-haspopup="dialog" aria-keyshortcuts="?" onclick={() => openHelp()}>
+          <Icon name="question" />
+        </button>
+      {/if}
       <button class="btn ghost icon" type="button" aria-label={themeLabel} title={themeLabel} onclick={cycleTheme}>
         <Icon name={prefIcon(app.themePref)} />
       </button>
@@ -61,6 +77,7 @@
             <div class="menu card" role="menu">
               <div class="who"><strong>{app.me.user.name || app.me.user.email}</strong><small>{app.me.user.email}</small></div>
               <a role="menuitem" href="/account" onclick={() => (menu = false)}><Icon name="user" size={18} />{t('nav.account')}</a>
+              <button role="menuitem" type="button" aria-keyshortcuts="?" onclick={() => ((menu = false), openHelp())}><Icon name="question" size={18} />{t('help.menu')}<kbd class="hint" aria-hidden="true">?</kbd></button>
               <button role="menuitem" type="button" onclick={logout}><Icon name="logout" size={18} />{t('nav.logout')}</button>
             </div>
           {/if}
@@ -73,7 +90,11 @@
   </main>
 </div>
 
-<svelte:window onkeydown={(e) => e.key === 'Escape' && (menu = false)} />
+{#if help.loaded}
+  {#await import('./HelpDialog.svelte') then m}<m.default />{/await}
+{/if}
+
+<svelte:window onkeydown={onKey} />
 
 <style>
   .shell { min-height: 100dvh; background: var(--bg); color: var(--text); }
@@ -92,6 +113,7 @@
   .menu .who { display: grid; padding: 0.5rem 0.6rem 0.7rem; border-bottom: 1px solid var(--border); margin-bottom: 0.3rem; }
   .menu a, .menu button { display: flex; gap: 0.6rem; align-items: center; padding: 0.6rem; border-radius: var(--radius-sm); color: var(--text); text-decoration: none; background: none; border: 0; font: inherit; cursor: pointer; text-align: start; }
   .menu a:hover, .menu button:hover { background: var(--surface-2); }
+  .menu kbd.hint { margin-inline-start: auto; font: inherit; font-weight: 700; font-size: 0.85rem; padding: 0 0.4rem; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 6px; color: var(--text); }
   main { width: min(1180px, 100% - 2rem); margin: 0 auto; padding: 1.5rem 0 4rem; }
   @media (max-width: 720px) {
     nav { margin-left: 0; }

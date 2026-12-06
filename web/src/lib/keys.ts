@@ -133,3 +133,12 @@ export const shortcutHelp: Array<[string, string]> = [
   ['Esc', 'shortcut.unzoom'],
   ['?', 'shortcut.help'],
 ];
+
+/** Shortcuts that work everywhere in the signed-in app (help, i18n keys). */
+export const appShortcutHelp: Array<[string, string]> = [
+  ['?', 'shortcut.openHelp'],
+  ['Esc', 'shortcut.closeDialog'],
+  ['Ctrl+Z / ⌘Z', 'shortcut.undo'],
+  ['Ctrl+Shift+Z / Ctrl+Y', 'shortcut.redo'],
+  ['← / → / Home / End', 'shortcut.tabs'],
+];
