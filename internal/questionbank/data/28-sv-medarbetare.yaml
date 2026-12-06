@@ -1,0 +1,195 @@
+# Swedish standard questions: employee survey (medarbetarundersökning).
+#
+# The three engagement slides follow the structure of the HME index
+# (Hållbart medarbetarengagemang) of Sveriges Kommuner och Regioner and
+# RKA: three areas, motivation, leadership and governance, with three
+# statements each on a five-step scale. The statements are written for
+# Plenum and are not the official HME wording; an organisation that
+# reports an HME index to SKR or Kolada must use SKR's own questionnaire.
+category: sv-medarbetare
+topic: {en: Employee survey, sv: Medarbetarundersökning, nb: Medarbeiderundersøkelse, da: Medarbejderundersøgelse, fi: Henkilöstökysely}
+tags: [svensk-standard, hr]
+questions:
+  - id: sv-mu-motivation
+    slide: {type: scale, scale_min: 1, scale_max: 5}
+    en:
+      title: "Employee survey: motivation"
+      options: [What I do at work feels meaningful, I learn new things and grow in my work, I usually feel motivated when the working day begins]
+      min_label: "Not true at all"
+      max_label: "Completely true"
+    sv:
+      title: "Medarbetarundersökning: motivation"
+      options: [Det jag gör på jobbet känns meningsfullt, Jag lär mig nya saker och växer i mitt arbete, Jag känner mig oftast motiverad när arbetsdagen börjar]
+      min_label: "Stämmer inte alls"
+      max_label: "Stämmer helt"
+    nb:
+      title: "Medarbeiderundersøkelse: motivasjon"
+      options: [Det jeg gjør på jobben føles meningsfullt, Jeg lærer nye ting og utvikler meg i arbeidet, Jeg føler meg som regel motivert når arbeidsdagen begynner]
+      min_label: "Stemmer ikke i det hele tatt"
+      max_label: "Stemmer helt"
+    da:
+      title: "Medarbejderundersøgelse: motivation"
+      options: [Det jeg laver på arbejdet føles meningsfuldt, Jeg lærer nyt og udvikler mig i mit arbejde, Jeg føler mig som regel motiveret når arbejdsdagen begynder]
+      min_label: "Passer slet ikke"
+      max_label: "Passer helt"
+    fi:
+      title: "Henkilöstökysely: motivaatio"
+      options: [Työni tuntuu merkitykselliseltä, Opin uutta ja kehityn työssäni, "Tunnen itseni yleensä motivoituneeksi, kun työpäivä alkaa"]
+      min_label: "Ei pidä lainkaan paikkaansa"
+      max_label: "Pitää täysin paikkansa"
+
+  - id: sv-mu-leadership
+    slide: {type: scale, scale_min: 1, scale_max: 5}
+    en:
+      title: "Employee survey: leadership"
+      options: [My manager notices and appreciates what I do, My manager trusts me and my judgement, My manager gives me the room and support to take responsibility]
+      min_label: "Not true at all"
+      max_label: "Completely true"
+    sv:
+      title: "Medarbetarundersökning: ledarskap"
+      options: [Min chef uppmärksammar och uppskattar det jag gör, Min chef litar på mig och mitt omdöme, Min chef ger mig utrymme och stöd att ta ansvar]
+      min_label: "Stämmer inte alls"
+      max_label: "Stämmer helt"
+    nb:
+      title: "Medarbeiderundersøkelse: ledelse"
+      options: [Lederen min legger merke til og setter pris på det jeg gjør, Lederen min stoler på meg og min dømmekraft, Lederen min gir meg rom og støtte til å ta ansvar]
+      min_label: "Stemmer ikke i det hele tatt"
+      max_label: "Stemmer helt"
+    da:
+      title: "Medarbejderundersøgelse: ledelse"
+      options: [Min leder lægger mærke til og værdsætter det jeg gør, Min leder har tillid til mig og min dømmekraft, Min leder giver mig plads og støtte til at tage ansvar]
+      min_label: "Passer slet ikke"
+      max_label: "Passer helt"
+    fi:
+      title: "Henkilöstökysely: johtaminen"
+      options: [Esihenkilöni huomaa ja arvostaa työtäni, Esihenkilöni luottaa minuun ja harkintaani, Esihenkilöni antaa minulle tilaa ja tukea ottaa vastuuta]
+      min_label: "Ei pidä lainkaan paikkaansa"
+      max_label: "Pitää täysin paikkansa"
+
+  - id: sv-mu-governance
+    slide: {type: scale, scale_min: 1, scale_max: 5}
+    en:
+      title: "Employee survey: goals and direction"
+      options: [I know what goals my workplace has, We follow up how we are doing against our goals, It is clear to me what is expected of me in my job]
+      min_label: "Not true at all"
+      max_label: "Completely true"
+    sv:
+      title: "Medarbetarundersökning: mål och styrning"
+      options: [Jag känner till vilka mål min arbetsplats har, Vi följer upp hur det går med våra mål, Det är tydligt för mig vad jag förväntas göra i mitt arbete]
+      min_label: "Stämmer inte alls"
+      max_label: "Stämmer helt"
+    nb:
+      title: "Medarbeiderundersøkelse: mål og styring"
+      options: [Jeg kjenner til hvilke mål arbeidsplassen min har, Vi følger opp hvordan det går med målene våre, Det er tydelig for meg hva som forventes av meg i jobben]
+      min_label: "Stemmer ikke i det hele tatt"
+      max_label: "Stemmer helt"
+    da:
+      title: "Medarbejderundersøgelse: mål og retning"
+      options: [Jeg kender de mål min arbejdsplads har, Vi følger op på hvordan det går med vores mål, Det er tydeligt for mig hvad der forventes af mig i mit arbejde]
+      min_label: "Passer slet ikke"
+      max_label: "Passer helt"
+    fi:
+      title: "Henkilöstökysely: tavoitteet ja suunta"
+      options: [Tiedän työpaikkani tavoitteet, Seuraamme tavoitteidemme toteutumista, "Minulle on selvää, mitä työssäni odotetaan"]
+      min_label: "Ei pidä lainkaan paikkaansa"
+      max_label: "Pitää täysin paikkansa"
+
+  - id: sv-mu-team
+    slide: {type: scale, scale_min: 1, scale_max: 5}
+    en:
+      title: "Employee survey: working together"
+      options: [We help each other in my team, People feel free to speak their minds here, Conflicts are handled well]
+      min_label: "Not true at all"
+      max_label: "Completely true"
+    sv:
+      title: "Medarbetarundersökning: samarbete"
+      options: [Vi hjälper varandra i min arbetsgrupp, Det är högt i tak hos oss, Konflikter hanteras på ett bra sätt]
+      min_label: "Stämmer inte alls"
+      max_label: "Stämmer helt"
+    nb:
+      title: "Medarbeiderundersøkelse: samarbeid"
+      options: [Vi hjelper hverandre i arbeidsgruppen min, Det er høyt under taket hos oss, Konflikter blir håndtert på en god måte]
+      min_label: "Stemmer ikke i det hele tatt"
+      max_label: "Stemmer helt"
+    da:
+      title: "Medarbejderundersøgelse: samarbejde"
+      options: [Vi hjælper hinanden i min arbejdsgruppe, Der er højt til loftet hos os, Konflikter bliver håndteret på en god måde]
+      min_label: "Passer slet ikke"
+      max_label: "Passer helt"
+    fi:
+      title: "Henkilöstökysely: yhteistyö"
+      options: [Autamme toisiamme työryhmässäni, Meillä uskaltaa sanoa mielipiteensä, Ristiriidat käsitellään hyvin]
+      min_label: "Ei pidä lainkaan paikkaansa"
+      max_label: "Pitää täysin paikkansa"
+
+  - id: sv-mu-workload
+    slide: {type: scale, scale_min: 1, scale_max: 5}
+    en:
+      title: "Employee survey: workload and recovery"
+      options: [I manage my tasks within normal working hours, I can take my breaks, I can switch off from work in my free time]
+      min_label: "Not true at all"
+      max_label: "Completely true"
+    sv:
+      title: "Medarbetarundersökning: arbetsbelastning och återhämtning"
+      options: [Jag hinner med mina arbetsuppgifter under ordinarie arbetstid, Jag kan ta mina raster, Jag kan koppla av från jobbet på fritiden]
+      min_label: "Stämmer inte alls"
+      max_label: "Stämmer helt"
+    nb:
+      title: "Medarbeiderundersøkelse: arbeidsmengde og restitusjon"
+      options: [Jeg rekker arbeidsoppgavene mine i løpet av vanlig arbeidstid, Jeg får tatt pausene mine, Jeg klarer å koble av fra jobben på fritiden]
+      min_label: "Stemmer ikke i det hele tatt"
+      max_label: "Stemmer helt"
+    da:
+      title: "Medarbejderundersøgelse: arbejdsmængde og restitution"
+      options: [Jeg når mine opgaver inden for normal arbejdstid, Jeg kan holde mine pauser, Jeg kan koble af fra arbejdet i min fritid]
+      min_label: "Passer slet ikke"
+      max_label: "Passer helt"
+    fi:
+      title: "Henkilöstökysely: työkuorma ja palautuminen"
+      options: [Ehdin tehdä työtehtäväni tavallisen työajan puitteissa, Pystyn pitämään taukoni, Pystyn irrottautumaan töistä vapaa-ajallani]
+      min_label: "Ei pidä lainkaan paikkaansa"
+      max_label: "Pitää täysin paikkansa"
+
+  - id: sv-mu-dev-talk
+    slide: {type: yes_no}
+    en:
+      title: "Have you had a performance and development review with your manager in the past twelve months?"
+    sv:
+      title: "Har du haft ett medarbetarsamtal med din chef de senaste tolv månaderna?"
+    nb:
+      title: "Har du hatt en medarbeidersamtale med lederen din de siste tolv månedene?"
+    da:
+      title: "Har du haft en medarbejderudviklingssamtale (MUS) med din leder inden for de seneste tolv måneder?"
+    fi:
+      title: "Oletko käynyt kehityskeskustelun esihenkilösi kanssa viimeisen kahdentoista kuukauden aikana?"
+
+  - id: sv-mu-harassment
+    slide: {type: multiple_choice}
+    en:
+      title: "In the past twelve months, have you been subjected to bullying or harassment at work?"
+      options: [No, "Yes, once", "Yes, several times", I prefer not to answer]
+    sv:
+      title: "Har du under de senaste tolv månaderna blivit utsatt för kränkande särbehandling eller trakasserier på jobbet?"
+      options: [Nej, "Ja, en gång", "Ja, flera gånger", Vill inte svara]
+    nb:
+      title: "Har du i løpet av de siste tolv månedene blitt utsatt for mobbing eller trakassering på jobben?"
+      options: [Nei, "Ja, én gang", "Ja, flere ganger", Vil ikke svare]
+    da:
+      title: "Har du inden for de seneste tolv måneder været udsat for mobning eller chikane på arbejdet?"
+      options: [Nej, "Ja, én gang", "Ja, flere gange", Vil ikke svare]
+    fi:
+      title: "Oletko viimeisen kahdentoista kuukauden aikana kokenut työpaikalla kiusaamista tai häirintää?"
+      options: [En, "Kyllä, kerran", "Kyllä, useita kertoja", En halua vastata]
+
+  - id: sv-mu-next-step
+    slide: {type: open_text, max_entries: 2}
+    en:
+      title: "What is the most important thing for us to work on after this survey?"
+    sv:
+      title: "Vad är viktigast att vi arbetar vidare med efter undersökningen?"
+    nb:
+      title: "Hva er det viktigste vi bør jobbe videre med etter undersøkelsen?"
+    da:
+      title: "Hvad er det vigtigste, vi skal arbejde videre med efter undersøgelsen?"
+    fi:
+      title: "Mikä on tärkein asia, jota meidän pitäisi kehittää tämän kyselyn jälkeen?"

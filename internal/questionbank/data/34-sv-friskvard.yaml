@@ -1,0 +1,98 @@
+# Swedish standard questions: friskvård, the health and exercise benefits
+# common at Swedish workplaces (friskvårdsbidrag, friskvårdstimme). The
+# activity recommendation follows the WHO guidelines on physical activity
+# (2020), which the Public Health Agency of Sweden also follows.
+category: sv-friskvard
+topic: {en: Health and exercise at work, sv: Friskvård, nb: Trening og helse på jobben, da: Motion og sundhed på arbejdet, fi: Liikunta ja hyvinvointi työssä}
+tags: [svensk-standard, wellbeing]
+questions:
+  - id: sv-fv-allowance-used
+    slide: {type: yes_no}
+    en:
+      title: "Have you used your exercise allowance this year?"
+    sv:
+      title: "Har du använt ditt friskvårdsbidrag i år?"
+    nb:
+      title: "Har du brukt treningstilskuddet ditt i år?"
+    da:
+      title: "Har du brugt dit motionstilskud i år?"
+    fi:
+      title: "Oletko käyttänyt liikuntaetuasi tänä vuonna?"
+
+  - id: sv-fv-activities
+    slide: {type: multiple_choice, multi_select: true, max_choices: 3}
+    en:
+      title: "Which activities would you most like to do together with colleagues?"
+      options: [Walking group, Running, Yoga, Gym training, Swimming, Racket sports, Dance, Orienteering]
+    sv:
+      title: "Vilka friskvårdsaktiviteter skulle du helst göra tillsammans med kollegor?"
+      options: [Promenadgrupp, Löpning, Yoga, Gymträning, Simning, Racketsport, Dans, Orientering]
+    nb:
+      title: "Hvilke aktiviteter vil du helst gjøre sammen med kolleger?"
+      options: [Gågruppe, Løping, Yoga, Styrketrening, Svømming, Racketsport, Dans, Orientering]
+    da:
+      title: "Hvilke aktiviteter vil du helst lave sammen med kolleger?"
+      options: [Gågruppe, Løb, Yoga, Fitnesstræning, Svømning, Ketsjersport, Dans, Orienteringsløb]
+    fi:
+      title: "Mitä liikuntaa harrastaisit mieluiten yhdessä työkavereiden kanssa?"
+      options: [Kävelyryhmä, Juoksu, Jooga, Kuntosali, Uinti, Mailapelit, Tanssi, Suunnistus]
+
+  - id: sv-fv-help-move
+    slide: {type: points, budget: 10}
+    en:
+      title: "Spread 10 points: what would help you move more during the working day?"
+      options: [An exercise hour in working time, Showers and changing rooms, Joint activities, A sit-stand desk, Walking meetings]
+    sv:
+      title: "Fördela 10 poäng: vad skulle hjälpa dig att röra dig mer under arbetsdagen?"
+      options: [Friskvårdstimme på arbetstid, Duschar och omklädningsrum, Gemensamma aktiviteter, Höj- och sänkbart skrivbord, Gångmöten]
+    nb:
+      title: "Fordel 10 poeng: Hva ville hjulpet deg å bevege deg mer i løpet av arbeidsdagen?"
+      options: [En treningstime i arbeidstiden, Dusj og garderobe, Felles aktiviteter, Hev-senk-pult, Gåmøter]
+    da:
+      title: "Fordel 10 point: Hvad ville hjælpe dig til at bevæge dig mere i løbet af arbejdsdagen?"
+      options: [En motionstime i arbejdstiden, Bad og omklædningsrum, Fælles aktiviteter, Hæve-sænkebord, Gåmøder]
+    fi:
+      title: "Jaa 10 pistettä: mikä auttaisi sinua liikkumaan enemmän työpäivän aikana?"
+      options: [Liikuntatunti työajalla, Suihkut ja pukuhuoneet, Yhteiset liikuntahetket, Sähköpöytä, Kävelypalaverit]
+
+  - id: sv-fv-active-minutes
+    slide: {type: number, min_value: 0, max_value: 300, step: 5}
+    en:
+      title: "On a normal day, how many minutes are you physically active?"
+      unit: "min"
+    sv:
+      title: "Hur många minuter är du fysiskt aktiv en vanlig dag?"
+      unit: "min"
+    nb:
+      title: "Hvor mange minutter er du fysisk aktiv på en vanlig dag?"
+      unit: "min"
+    da:
+      title: "Hvor mange minutter er du fysisk aktiv på en almindelig dag?"
+      unit: "min"
+    fi:
+      title: "Montako minuuttia liikut tavallisena päivänä?"
+      unit: "min"
+
+  - id: sv-fv-who-minutes
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: number, min_value: 0, max_value: 600, step: 10, correct_value: 150, tolerance: 0}
+    en:
+      title: "How many minutes of moderate physical activity a week does the WHO recommend for adults, at the least?"
+      unit: "min"
+      explanation: "At least 150 minutes, preferably 150 to 300, of for example brisk walking, and muscle-strengthening activity at least twice a week."
+    sv:
+      title: "Hur många minuter fysisk aktivitet med måttlig intensitet i veckan rekommenderar WHO som minst för vuxna?"
+      unit: "min"
+      explanation: "Minst 150 minuter, gärna 150–300, till exempel rask promenad, och muskelstärkande träning minst två gånger i veckan."
+    nb:
+      title: "Hvor mange minutter fysisk aktivitet med moderat intensitet i uka anbefaler WHO som et minimum for voksne?"
+      unit: "min"
+      explanation: "Minst 150 minutter, gjerne 150–300, for eksempel rask gange, og muskelstyrkende trening minst to ganger i uka."
+    da:
+      title: "Hvor mange minutters fysisk aktivitet med moderat intensitet om ugen anbefaler WHO som minimum for voksne?"
+      unit: "min"
+      explanation: "Mindst 150 minutter, gerne 150–300, for eksempel rask gang, og muskelstyrkende træning mindst to gange om ugen."
+    fi:
+      title: "Montako minuuttia kohtuukuormitteista liikuntaa viikossa WHO suosittelee aikuisille vähintään?"
+      unit: "min"
+      explanation: "Vähintään 150 minuuttia, mieluiten 150–300, esimerkiksi reipasta kävelyä, ja lihaskuntoa vahvistavaa liikuntaa vähintään kahdesti viikossa."

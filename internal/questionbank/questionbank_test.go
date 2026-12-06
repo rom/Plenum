@@ -31,8 +31,8 @@ func normalized(t *testing.T, id, lang string, s model.Slide) model.Slide {
 
 func TestBank_Size(t *testing.T) {
 	b := mustLoad(t)
-	if len(b.Questions) < 300 {
-		t.Fatalf("%d questions, want at least 300", len(b.Questions))
+	if len(b.Questions) < 400 {
+		t.Fatalf("%d questions, want at least 400", len(b.Questions))
 	}
 	cats, types, quizKinds := map[string]int{}, map[model.SlideType]int{}, map[string]int{}
 	for _, q := range b.Questions {
@@ -43,7 +43,7 @@ func TestBank_Size(t *testing.T) {
 			quizKinds[s.QuizKind]++
 		}
 	}
-	if len(cats) < 25 {
+	if len(cats) < 40 {
 		t.Fatalf("categories %v", cats)
 	}
 	if len(types) < 20 {
@@ -57,8 +57,41 @@ func TestBank_Size(t *testing.T) {
 	if quizKinds[model.QuizChoice]+quizKinds[model.QuizTrueFalse] < 80 {
 		t.Errorf("quiz kinds %v", quizKinds)
 	}
-	if len(b.Sets) < 12 {
+	if len(b.Sets) < 18 {
 		t.Fatalf("%d quiz sets", len(b.Sets))
+	}
+}
+
+// The Swedish standard questions (questions common in Swedish workplaces,
+// schools and the public sector) are found by their tag and kept in
+// categories of their own, named sv-…, written in every language.
+func TestBank_SwedishStandard(t *testing.T) {
+	b := mustLoad(t)
+	n, cats, sets := 0, map[string]bool{}, 0
+	for _, q := range b.Questions {
+		tagged := false
+		for _, tag := range q.Tags {
+			tagged = tagged || tag == SwedishStandardTag
+		}
+		if tagged != strings.HasPrefix(q.Category, "sv-") {
+			t.Fatalf("%s (%s): tag %v", q.ID, q.Category, q.Tags)
+		}
+		if !tagged {
+			continue
+		}
+		if !strings.HasPrefix(q.ID, "sv-") {
+			t.Fatalf("%s: a Swedish standard question id starts with sv-", q.ID)
+		}
+		n++
+		cats[q.Category] = true
+	}
+	for _, s := range b.Sets {
+		if cats[s.Category] {
+			sets++
+		}
+	}
+	if n < 90 || len(cats) < 12 || sets < 5 {
+		t.Fatalf("%d Swedish standard questions in %d categories, %d quiz sets", n, len(cats), sets)
 	}
 }
 

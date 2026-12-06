@@ -36,6 +36,15 @@ var Langs = model.Langs
 // MaxIDLen keeps "starter:" + an id within a database key.
 const MaxIDLen = 40
 
+// SwedishStandardTag marks the Swedish standard questions: questions
+// common in Swedish workplaces, schools and the public sector (employee
+// and school surveys, work environment, course evaluation, customer
+// satisfaction, GDPR, emergency preparedness, the right of public access,
+// Swedish general knowledge and proverbs). They are written in every
+// language like the rest of the bank; their files (data/*-sv-*.yaml)
+// name the public sources they follow.
+const SwedishStandardTag = "svensk-standard"
+
 // Text is the language-dependent part of a question.
 type Text struct {
 	Title       string   `yaml:"title"`

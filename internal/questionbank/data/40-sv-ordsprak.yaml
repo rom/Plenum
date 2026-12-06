@@ -1,0 +1,131 @@
+# Swedish standard questions: Swedish proverbs and sayings (svenska
+# ordspråk och talesätt). The sayings are traditional and the
+# explanations are written for Plenum. In every language the sayings
+# themselves stay in Swedish.
+category: sv-ordsprak
+topic: {en: Swedish proverbs, sv: Svenska ordspråk, nb: Svenske ordtak, da: Svenske ordsprog, fi: Ruotsalaiset sananlaskut}
+set: {en: Swedish proverbs quiz, sv: Ordspråksquiz, nb: Quiz om svenske ordtak, da: Quiz om svenske ordsprog, fi: Ruotsalaisten sananlaskujen visa}
+tags: [svensk-standard, quiz, language]
+questions:
+  - id: sv-os-meanings
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: match, partial_credit: true}
+    en:
+      title: "Match the Swedish saying with what it means"
+      options: [Borta bra men hemma bäst, "Det finns inget dåligt väder, bara dåliga kläder", Gå som katten kring het gröt, "Den som spar, han har"]
+      matches: [It is nice to travel but best to come home, With the right clothes any weather is fine, To avoid getting to the point, Saving pays off]
+    sv:
+      title: "Para ihop ordspråket med vad det betyder"
+      options: [Borta bra men hemma bäst, "Det finns inget dåligt väder, bara dåliga kläder", Gå som katten kring het gröt, "Den som spar, han har"]
+      matches: [Det är roligt att resa men skönast att komma hem, Med rätt kläder går det bra i alla väder, Att undvika att komma till saken, Det lönar sig att spara]
+    nb:
+      title: "Koble det svenske ordtaket med hva det betyr"
+      options: [Borta bra men hemma bäst, "Det finns inget dåligt väder, bara dåliga kläder", Gå som katten kring het gröt, "Den som spar, han har"]
+      matches: [Det er gøy å reise men best å komme hjem, Med riktige klær går det fint i all slags vær, Å unngå å komme til saken, Det lønner seg å spare]
+    da:
+      title: "Forbind det svenske ordsprog med det, det betyder"
+      options: [Borta bra men hemma bäst, "Det finns inget dåligt väder, bara dåliga kläder", Gå som katten kring het gröt, "Den som spar, han har"]
+      matches: [Det er sjovt at rejse men bedst at komme hjem, Med det rette tøj er alt vejr fint, At undgå at komme til sagen, Det betaler sig at spare]
+    fi:
+      title: "Yhdistä ruotsalainen sanonta ja sen merkitys"
+      options: [Borta bra men hemma bäst, "Det finns inget dåligt väder, bara dåliga kläder", Gå som katten kring het gröt, "Den som spar, han har"]
+      matches: [Matkustaminen on kivaa mutta kotiin on parasta palata, Oikeilla vaatteilla pärjää missä säässä tahansa, Kierrellä ja kaarrella pääasiaa, Säästäminen kannattaa]
+
+  - id: sv-os-cow-on-ice
+    difficulty: 2
+    slide: {type: quiz, correct: [a], shuffle: true}
+    en:
+      title: "What does the Swedish saying \"Ingen ko på isen\" (no cow on the ice) mean?"
+      options: [There is nothing to worry about, It is slippery outside, It is time to go home, Somebody has made a fool of themselves]
+      explanation: "There is no danger. The full saying is \"Ingen ko på isen så länge rumpan är på land\": no problem as long as the cow's rear is still on land."
+    sv:
+      title: "Vad betyder uttrycket \"Ingen ko på isen\"?"
+      options: [Det är ingen fara, Det är halt ute, Det är dags att gå hem, Någon har gjort bort sig]
+      explanation: "Det är ingen fara. Hela uttrycket lyder \"Ingen ko på isen så länge rumpan är på land\"."
+    nb:
+      title: "Hva betyr det svenske uttrykket \"Ingen ko på isen\" (ingen ku på isen)?"
+      options: [Det er ingen fare, Det er glatt ute, Det er på tide å gå hjem, Noen har dummet seg ut]
+      explanation: "Det er ingen fare. Hele uttrykket er \"Ingen ko på isen så länge rumpan är på land\": ingen fare så lenge baken er på land."
+    da:
+      title: "Hvad betyder det svenske udtryk \"Ingen ko på isen\" (ingen ko på isen)?"
+      options: [Der er ingen fare, Det er glat udenfor, Det er tid til at gå hjem, Nogen har dummet sig]
+      explanation: "Der er ingen fare. Hele udtrykket lyder \"Ingen ko på isen så länge rumpan är på land\": ingen fare, så længe bagdelen er på land."
+    fi:
+      title: "Mitä ruotsalainen sanonta \"Ingen ko på isen\" (ei lehmää jäällä) tarkoittaa?"
+      options: [Ei hätää, Ulkona on liukasta, On aika lähteä kotiin, Joku on nolannut itsensä]
+      explanation: "Ei hätää. Koko sanonta kuuluu \"Ingen ko på isen så länge rumpan är på land\": ei hätää, kunhan takapuoli on vielä maalla."
+
+  - id: sv-os-shrimp-sandwich
+    difficulty: 3
+    slide: {type: quiz, correct: [b], shuffle: true}
+    en:
+      title: "Someone \"glider in på en räkmacka\" (slides in on a shrimp sandwich). What does that mean?"
+      options: [They arrive late to a party, They get something without having to work for it, They fall over in the kitchen, They order the most expensive dish]
+      explanation: "They got there the easy way, often thanks to a privileged start."
+    sv:
+      title: "Någon har \"glidit in på en räkmacka\". Vad betyder det?"
+      options: [Personen kom sent till en fest, Personen har fått något utan att behöva anstränga sig, Personen ramlade i köket, Personen beställde den dyraste rätten]
+      explanation: "Personen har haft det lätt, ofta tack vare en privilegierad start."
+    nb:
+      title: "Noen har \"sklidd inn på et rekesmørbrød\" (glidit in på en räkmacka). Hva betyr det?"
+      options: [Personen kom for sent til en fest, Personen har fått noe uten å måtte anstrenge seg, Personen falt på kjøkkenet, Personen bestilte den dyreste retten]
+      explanation: "Personen har hatt det lett, ofte takket være en privilegert start."
+    da:
+      title: "Nogen er \"gledet ind på en rejemad\" (glidit in på en räkmacka). Hvad betyder det?"
+      options: [Personen kom for sent til en fest, Personen har fået noget uden at skulle anstrenge sig, Personen faldt i køkkenet, Personen bestilte den dyreste ret]
+      explanation: "Personen har haft det let, ofte takket være en privilegeret start."
+    fi:
+      title: "Joku on \"glidit in på en räkmacka\" (liukunut sisään katkarapuleivällä). Mitä se tarkoittaa?"
+      options: [Hän tuli myöhässä juhliin, Hän on saanut jotain vaivatta, Hän kaatui keittiössä, Hän tilasi kalleimman annoksen]
+      explanation: "Hän on päässyt helpolla, usein etuoikeutetun lähtökohdan ansiosta."
+
+  - id: sv-os-home-best
+    difficulty: 1
+    slide: {type: quiz, quiz_kind: type_answer, accepted: [bäst], fuzzy: true}
+    en:
+      title: "Complete the Swedish proverb: \"Borta bra men hemma …\""
+      explanation: "\"Bäst\": away is good, but home is best."
+    sv:
+      title: "Fyll i ordspråket: \"Borta bra men hemma …\""
+      explanation: "\"Bäst\". Borta bra men hemma bäst."
+    nb:
+      title: "Fullfør det svenske ordtaket: \"Borta bra men hemma …\""
+      explanation: "\"Bäst\": borte bra, men hjemme best."
+    da:
+      title: "Gør det svenske ordsprog færdigt: \"Borta bra men hemma …\""
+      explanation: "\"Bäst\": ude godt, men hjemme bedst."
+    fi:
+      title: "Täydennä ruotsalainen sananlasku: \"Borta bra men hemma …\""
+      explanation: "\"Bäst\": muualla on mukavaa, mutta kotona parasta."
+
+  - id: sv-os-brook
+    difficulty: 3
+    slide: {type: quiz, quiz_kind: type_answer, accepted: [bäcken], fuzzy: true}
+    en:
+      title: "Complete the Swedish proverb: \"Man ska inte ropa hej förrän man är över …\""
+      explanation: "\"Bäcken\" (the brook): do not cheer until you are safely across, much like \"don't count your chickens before they hatch\"."
+    sv:
+      title: "Fyll i ordspråket: \"Man ska inte ropa hej förrän man är över …\""
+      explanation: "\"Bäcken\". Man ska inte ta ut något i förskott."
+    nb:
+      title: "Fullfør det svenske ordtaket: \"Man ska inte ropa hej förrän man är över …\""
+      explanation: "\"Bäcken\" (bekken): man skal ikke rope hurra før man er sikkert over, eller ikke selge skinnet før bjørnen er skutt."
+    da:
+      title: "Gør det svenske ordsprog færdigt: \"Man ska inte ropa hej förrän man är över …\""
+      explanation: "\"Bäcken\" (bækken): man skal ikke råbe hurra, før man er sikkert over, eller sælge skindet, før bjørnen er skudt."
+    fi:
+      title: "Täydennä ruotsalainen sananlasku: \"Man ska inte ropa hej förrän man är över …\""
+      explanation: "\"Bäcken\" (puron): ei pidä hihkua ennen kuin on päässyt yli, eli ei pidä nuolaista ennen kuin tipahtaa."
+
+  - id: sv-os-favourite
+    slide: {type: open_text, max_entries: 2}
+    en:
+      title: "Which Swedish saying or expression do you like best?"
+    sv:
+      title: "Vilket svenskt ordspråk eller talesätt gillar du bäst?"
+    nb:
+      title: "Hvilket svensk ordtak eller uttrykk liker du best?"
+    da:
+      title: "Hvilket svensk ordsprog eller udtryk kan du bedst lide?"
+    fi:
+      title: "Mikä ruotsalainen sananlasku tai sanonta on mielestäsi paras?"

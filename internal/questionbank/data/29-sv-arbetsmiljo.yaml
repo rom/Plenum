@@ -1,0 +1,158 @@
+# Swedish standard questions: work environment (arbetsmiljö).
+#
+# The self-check follows the themes of the Swedish Work Environment
+# Authority's rules on the organisational and social work environment
+# (OSA: workload, working hours, victimisation; AFS 2015:4, from 2025
+# part of AFS 2023:1 and AFS 2023:2) and the yearly cycle of systematic
+# work environment management (SAM: investigate, assess risks, act,
+# check). Sources: av.se, the Work Environment Act (1977:1160). The
+# wording is written for Plenum.
+category: sv-arbetsmiljo
+topic: {en: Work environment, sv: Arbetsmiljö, nb: Arbeidsmiljø, da: Arbejdsmiljø, fi: Työympäristö}
+set: {en: Work environment quiz, sv: Arbetsmiljöquiz, nb: Arbeidsmiljøquiz, da: Arbejdsmiljøquiz, fi: Työympäristövisa}
+tags: [svensk-standard, safety]
+questions:
+  - id: sv-am-demands
+    slide: {type: scale, scale_min: 1, scale_max: 5}
+    en:
+      title: "How do the demands and resources in your job balance out?"
+      options: [The demands in my job are reasonable, I have the resources I need to do my tasks, I know what I can leave aside when there is too much to do, I have a say in how I plan my work]
+      min_label: "Not true at all"
+      max_label: "Completely true"
+    sv:
+      title: "Hur går krav och resurser ihop i ditt arbete?"
+      options: [Kraven i mitt arbete är rimliga, Jag har de resurser jag behöver för mina uppgifter, Jag vet vad jag kan prioritera bort när det blir för mycket, Jag kan påverka hur jag lägger upp mitt arbete]
+      min_label: "Stämmer inte alls"
+      max_label: "Stämmer helt"
+    nb:
+      title: "Hvordan henger krav og ressurser sammen i jobben din?"
+      options: [Kravene i jobben min er rimelige, Jeg har de ressursene jeg trenger til oppgavene mine, Jeg vet hva jeg kan nedprioritere når det blir for mye, Jeg kan påvirke hvordan jeg legger opp arbeidet mitt]
+      min_label: "Stemmer ikke i det hele tatt"
+      max_label: "Stemmer helt"
+    da:
+      title: "Hvordan hænger krav og ressourcer sammen i dit arbejde?"
+      options: [Kravene i mit arbejde er rimelige, Jeg har de ressourcer jeg har brug for til mine opgaver, Jeg ved hvad jeg kan nedprioritere når der er for meget, Jeg har indflydelse på hvordan jeg tilrettelægger mit arbejde]
+      min_label: "Passer slet ikke"
+      max_label: "Passer helt"
+    fi:
+      title: "Miten vaatimukset ja voimavarat ovat tasapainossa työssäsi?"
+      options: [Työni vaatimukset ovat kohtuulliset, Minulla on tehtäviini tarvittavat voimavarat, "Tiedän, mistä voin karsia, kun töitä on liikaa", "Voin vaikuttaa siihen, miten suunnittelen työni"]
+      min_label: "Ei pidä lainkaan paikkaansa"
+      max_label: "Pitää täysin paikkansa"
+
+  - id: sv-am-strain-signs
+    slide: {type: multiple_choice, multi_select: true}
+    en:
+      title: "Which signs of too much strain have you noticed in yourself in the past month?"
+      options: [Sleeping badly, Finding it hard to relax, Skipping breaks, Often working late, Forgetting things, None of these]
+    sv:
+      title: "Vilka tecken på för hög belastning har du märkt hos dig själv den senaste månaden?"
+      options: [Sover sämre, Har svårt att koppla av, Hoppar över raster, Jobbar ofta över, Glömmer saker, Inget av detta]
+    nb:
+      title: "Hvilke tegn på for høy belastning har du merket hos deg selv den siste måneden?"
+      options: [Sover dårligere, Har vanskelig for å slappe av, Hopper over pauser, Jobber ofte overtid, Glemmer ting, Ingen av disse]
+    da:
+      title: "Hvilke tegn på for høj belastning har du mærket hos dig selv inden for den seneste måned?"
+      options: [Sover dårligere, Har svært ved at slappe af, Springer pauser over, Arbejder tit over, Glemmer ting, Ingen af disse]
+    fi:
+      title: "Mitä liiallisen kuormituksen merkkejä olet huomannut itsessäsi viimeisen kuukauden aikana?"
+      options: [Nukun huonommin, Minun on vaikea rentoutua, Jätän tauot väliin, Teen usein ylitöitä, Unohtelen asioita, En mitään näistä]
+
+  - id: sv-am-next-risk
+    slide: {type: open_text, max_entries: 2}
+    en:
+      title: "Which part of our work environment should we assess for risks next?"
+    sv:
+      title: "Vilken del av vår arbetsmiljö borde vi riskbedöma härnäst?"
+    nb:
+      title: "Hvilken del av arbeidsmiljøet vårt bør vi risikovurdere som det neste?"
+    da:
+      title: "Hvilken del af vores arbejdsmiljø skal vi risikovurdere som det næste?"
+    fi:
+      title: "Minkä työympäristömme osan riskit pitäisi arvioida seuraavaksi?"
+
+  - id: sv-am-employer-responsibility
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: true_false, correct: ["true"]}
+    en:
+      title: "Under the Swedish Work Environment Act, the employer has the main responsibility for the work environment."
+      explanation: "True. Employees take part and must follow safety rules, but the employer is responsible for preventing ill health and accidents."
+    sv:
+      title: "Enligt arbetsmiljölagen har arbetsgivaren huvudansvaret för arbetsmiljön."
+      explanation: "Sant. Arbetstagarna ska medverka och följa skyddsföreskrifter, men det är arbetsgivaren som ansvarar för att förebygga ohälsa och olycksfall."
+    nb:
+      title: "Etter den svenske arbeidsmiljøloven har arbeidsgiveren hovedansvaret for arbeidsmiljøet."
+      explanation: "Sant. Arbeidstakerne skal medvirke og følge verneregler, men det er arbeidsgiveren som har ansvaret for å forebygge helseskader og ulykker. Slik er det også i Norge."
+    da:
+      title: "Efter den svenske arbejdsmiljølov har arbejdsgiveren hovedansvaret for arbejdsmiljøet."
+      explanation: "Sandt. De ansatte skal medvirke og følge sikkerhedsreglerne, men det er arbejdsgiveren, der har ansvaret for at forebygge sygdom og ulykker. Sådan er det også i Danmark."
+    fi:
+      title: "Ruotsin työympäristölain mukaan työnantajalla on päävastuu työympäristöstä."
+      explanation: "Tosi. Työntekijöiden on osallistuttava ja noudatettava turvallisuusohjeita, mutta työnantaja vastaa sairauksien ja tapaturmien ehkäisemisestä. Niin on myös Suomessa."
+
+  - id: sv-am-safety-rep
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: type_answer, fuzzy: true}
+    en:
+      title: "What is the person called who represents employees in work environment matters at a workplace?"
+      accepted: [safety representative, health and safety representative, skyddsombud]
+      explanation: "A safety representative (in Swedish skyddsombud). They can even stop dangerous work until the Work Environment Authority has decided."
+    sv:
+      title: "Vad kallas den som företräder arbetstagarna i arbetsmiljöfrågor på en arbetsplats?"
+      accepted: [skyddsombud, arbetsmiljöombud]
+      explanation: "Skyddsombud, även kallat arbetsmiljöombud. Skyddsombudet kan till och med stoppa farligt arbete i väntan på Arbetsmiljöverkets beslut."
+    nb:
+      title: "Hva kalles den som representerer arbeidstakerne i arbeidsmiljøsaker på en arbeidsplass?"
+      accepted: [verneombud, skyddsombud]
+      explanation: "Verneombud (på svensk skyddsombud). Verneombudet kan til og med stanse farlig arbeid."
+    da:
+      title: "Hvad kaldes den, der repræsenterer de ansatte i arbejdsmiljøspørgsmål på en arbejdsplads?"
+      accepted: [arbejdsmiljørepræsentant, skyddsombud]
+      explanation: "Arbejdsmiljørepræsentant (på svensk skyddsombud). I Sverige kan skyddsombuddet endda standse farligt arbejde."
+    fi:
+      title: "Miksi kutsutaan henkilöä, joka edustaa työntekijöitä työympäristöasioissa työpaikalla?"
+      accepted: [työsuojeluvaltuutettu, skyddsombud]
+      explanation: "Työsuojeluvaltuutettu (ruotsiksi skyddsombud). Ruotsissa skyddsombud voi jopa keskeyttää vaarallisen työn."
+
+  - id: sv-am-sam-cycle
+    difficulty: 3
+    slide: {type: quiz, quiz_kind: order, partial_credit: true}
+    en:
+      title: "Put the steps of systematic work environment management in order"
+      options: [Investigate the work environment, Assess the risks, Take action, Check that the actions worked]
+      explanation: "This is the cycle of systematic work environment management (SAM) described by the Swedish Work Environment Authority. It then starts over."
+    sv:
+      title: "Ordna stegen i det systematiska arbetsmiljöarbetet"
+      options: [Undersöka arbetsmiljön, Riskbedöma, Åtgärda, Kontrollera att åtgärderna fungerade]
+      explanation: "Det här är hjulet i det systematiska arbetsmiljöarbetet (SAM) som Arbetsmiljöverket beskriver. Sedan börjar det om."
+    nb:
+      title: "Sett trinnene i det systematiske arbeidsmiljøarbeidet i rekkefølge"
+      options: [Kartlegge arbeidsmiljøet, Vurdere risikoen, Iverksette tiltak, Kontrollere at tiltakene virket]
+      explanation: "Dette er syklusen i det systematiske arbeidsmiljøarbeidet slik det svenske Arbetsmiljöverket beskriver det. Så begynner det på nytt."
+    da:
+      title: "Sæt trinnene i det systematiske arbejdsmiljøarbejde i rækkefølge"
+      options: [Undersøge arbejdsmiljøet, Vurdere risiciene, Gennemføre tiltag, Kontrollere at tiltagene virkede]
+      explanation: "Det er cyklussen i det systematiske arbejdsmiljøarbejde, som den svenske arbejdsmiljømyndighed beskriver den. Derefter begynder den forfra."
+    fi:
+      title: "Järjestä järjestelmällisen työympäristötyön vaiheet"
+      options: [Työympäristön selvittäminen, Riskien arviointi, Toimenpiteet, Toimenpiteiden vaikutuksen tarkistaminen]
+      explanation: "Tämä on Ruotsin työympäristöviranomaisen kuvaama järjestelmällisen työympäristötyön (SAM) kierros. Sen jälkeen se alkaa alusta."
+
+  - id: sv-am-victimisation-routines
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: true_false, correct: ["true"]}
+    en:
+      title: "Swedish employers must have routines for how bullying and victimisation at work are handled."
+      explanation: "True. The Work Environment Authority's rules require the employer to make clear that victimisation is not accepted, and to have routines for dealing with it."
+    sv:
+      title: "Arbetsgivare i Sverige ska ha rutiner för hur kränkande särbehandling på jobbet hanteras."
+      explanation: "Sant. Enligt Arbetsmiljöverkets regler ska arbetsgivaren klargöra att kränkande särbehandling inte accepteras och ha rutiner för att hantera det."
+    nb:
+      title: "Svenske arbeidsgivere skal ha rutiner for hvordan mobbing og trakassering på jobben håndteres."
+      explanation: "Sant. Etter reglene til Arbetsmiljöverket skal arbeidsgiveren gjøre det klart at krenkende særbehandling ikke aksepteres, og ha rutiner for å håndtere det."
+    da:
+      title: "Svenske arbejdsgivere skal have procedurer for, hvordan mobning og krænkelser på arbejdet håndteres."
+      explanation: "Sandt. Ifølge den svenske arbejdsmiljømyndigheds regler skal arbejdsgiveren gøre det klart, at krænkende særbehandling ikke accepteres, og have procedurer for at håndtere det."
+    fi:
+      title: "Ruotsalaisilla työnantajilla on oltava toimintatavat työpaikkakiusaamisen ja epäasiallisen kohtelun käsittelyyn."
+      explanation: "Tosi. Ruotsin työympäristöviranomaisen määräysten mukaan työnantajan on tehtävä selväksi, ettei epäasiallista kohtelua hyväksytä, ja sillä on oltava toimintatavat sen käsittelyyn."

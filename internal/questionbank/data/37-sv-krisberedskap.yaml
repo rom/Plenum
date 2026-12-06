@@ -1,0 +1,199 @@
+# Swedish standard questions: emergency preparedness (krisberedskap).
+# The themes follow the brochure "Om krisen eller kriget kommer" ("In case
+# of crisis or war") that the Swedish Civil Contingencies Agency sent to
+# every household in 2018 and 2024 (home preparedness for at least a
+# week, water, the Important Public Announcement signal, total defence
+# duty), and krisinformation.se. The wording is written for Plenum.
+category: sv-krisberedskap
+topic: {en: Emergency preparedness, sv: Krisberedskap, nb: Beredskap, da: Beredskab, fi: Varautuminen}
+set: {en: Emergency preparedness quiz, sv: Quiz om krisberedskap, nb: Beredskapsquiz, da: Beredskabsquiz, fi: Varautumisvisa}
+tags: [svensk-standard, safety]
+questions:
+  - id: sv-kris-ready
+    slide: {type: slider, min_value: 1, max_value: 10, step: 1}
+    en:
+      title: "How well prepared is your household to manage on its own for a week?"
+      min_label: "Not at all"
+      max_label: "Fully prepared"
+    sv:
+      title: "Hur väl förberett är ditt hushåll på att klara sig självt i en vecka?"
+      min_label: "Inte alls"
+      max_label: "Helt förberett"
+    nb:
+      title: "Hvor godt forberedt er husstanden din på å klare seg selv i en uke?"
+      min_label: "Ikke i det hele tatt"
+      max_label: "Helt forberedt"
+    da:
+      title: "Hvor godt forberedt er din husstand på at klare sig selv i en uge?"
+      min_label: "Slet ikke"
+      max_label: "Helt forberedt"
+    fi:
+      title: "Kuinka hyvin kotitaloutesi on varautunut pärjäämään omillaan viikon?"
+      min_label: "Ei lainkaan"
+      max_label: "Täysin varautunut"
+
+  - id: sv-kris-kit
+    slide: {type: multiple_choice, multi_select: true}
+    en:
+      title: "What do you have at home to manage a week without electricity or running water?"
+      options: [Drinking water and containers, Food that keeps and needs no cooking, A battery or wind-up radio, Torches and batteries, Warm blankets or sleeping bags, Some cash, Medicines I need]
+    sv:
+      title: "Vad har du hemma för att klara en vecka utan el och rinnande vatten?"
+      options: [Dricksvatten och dunkar, Mat som håller och inte behöver lagas, Batteri- eller vevradio, Ficklampor och batterier, Varma filtar eller sovsäckar, Lite kontanter, Läkemedel jag behöver]
+    nb:
+      title: "Hva har du hjemme for å klare en uke uten strøm og vann fra springen?"
+      options: [Drikkevann og kanner, Mat som holder seg og ikke må tilberedes, Batteri- eller sveiveradio, Lommelykter og batterier, Varme pledd eller soveposer, Litt kontanter, Medisiner jeg trenger]
+    da:
+      title: "Hvad har du derhjemme for at klare en uge uden strøm og vand i hanen?"
+      options: [Drikkevand og dunke, Mad der holder sig og ikke skal tilberedes, Batteri- eller håndsvingsradio, Lommelygter og batterier, Varme tæpper eller soveposer, Lidt kontanter, Medicin jeg har brug for]
+    fi:
+      title: "Mitä sinulla on kotona, jotta pärjäät viikon ilman sähköä ja juoksevaa vettä?"
+      options: [Juomavettä ja kanistereita, Säilyvää ruokaa jota ei tarvitse valmistaa, Paristo- tai kammella toimiva radio, Taskulamppuja ja paristoja, Lämpimiä peittoja tai makuupusseja, Vähän käteistä, Tarvitsemani lääkkeet]
+
+  - id: sv-kris-water
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: number, min_value: 0, max_value: 20, step: 1, correct_value: 3, tolerance: 0}
+    en:
+      title: "How many litres of water per person per day should you plan for in your home preparedness?"
+      unit: "l"
+      explanation: "About 3 litres per adult per day, for drinking and simple cooking (Swedish crisis preparedness advice)."
+    sv:
+      title: "Hur många liter vatten per person och dygn bör du räkna med i din hemberedskap?"
+      unit: "l"
+      explanation: "Ungefär 3 liter per vuxen och dygn, för dryck och enkel matlagning."
+    nb:
+      title: "Hvor mange liter vann per person per døgn bør du regne med i egenberedskapen din?"
+      unit: "l"
+      explanation: "Omtrent 3 liter per voksen per døgn til drikke og enkel matlaging."
+    da:
+      title: "Hvor mange liter vand per person i døgnet bør du regne med i din egen beredskab?"
+      unit: "l"
+      explanation: "Omkring 3 liter per voksen i døgnet til drikke og enkel madlavning."
+    fi:
+      title: "Montako litraa vettä henkeä kohden vuorokaudessa kotivaraan kannattaa varata?"
+      unit: "l"
+      explanation: "Noin 3 litraa aikuista kohden vuorokaudessa juomiseen ja yksinkertaiseen ruoanlaittoon."
+
+  - id: sv-kris-one-week
+    difficulty: 1
+    slide: {type: quiz, quiz_kind: true_false, correct: ["true"]}
+    en:
+      title: "Swedish authorities advise every household to be able to manage on its own for at least a week in a crisis."
+      explanation: "True. The 2024 edition of the brochure \"In case of crisis or war\" asks households to be ready to manage for at least a week."
+    sv:
+      title: "Myndigheterna rekommenderar att varje hushåll ska kunna klara sig självt i minst en vecka vid en kris."
+      explanation: "Sant. I 2024 års upplaga av broschyren \"Om krisen eller kriget kommer\" uppmanas hushållen att kunna klara sig själva i minst en vecka."
+    nb:
+      title: "Svenske myndigheter anbefaler at alle husstander skal kunne klare seg selv i minst en uke i en krise."
+      explanation: "Sant. Den svenske brosjyren \"Om krisen eller kriget kommer\" fra 2024 ber husstandene klare seg selv i minst en uke."
+    da:
+      title: "Svenske myndigheder anbefaler, at alle husstande skal kunne klare sig selv i mindst en uge under en krise."
+      explanation: "Sandt. Den svenske brochure \"Om krisen eller kriget kommer\" fra 2024 opfordrer husstandene til at kunne klare sig selv i mindst en uge."
+    fi:
+      title: "Ruotsin viranomaiset suosittelevat, että jokainen kotitalous pärjäisi kriisissä omillaan vähintään viikon."
+      explanation: "Tosi. Ruotsalaisen \"Om krisen eller kriget kommer\" -esitteen vuoden 2024 painos kehottaa kotitalouksia varautumaan vähintään viikoksi."
+
+  - id: sv-kris-vma
+    difficulty: 2
+    slide: {type: quiz, correct: [a], shuffle: true}
+    en:
+      title: "The outdoor warning signal for an Important Public Announcement (VMA) sounds. What should you do?"
+      options: ["Go indoors, close windows, doors and ventilation and listen to the radio", Go outside to see what is happening, Drive to the nearest shelter at once, Call 112 to ask what has happened]
+      explanation: "Go indoors, close windows, doors and ventilation, and listen to Sveriges Radio P4 or check krisinformation.se. Only call 112 if someone needs help."
+    sv:
+      title: "Signalen Viktigt meddelande till allmänheten (VMA) ljuder utomhus. Vad ska du göra?"
+      options: ["Gå inomhus, stäng fönster, dörrar och ventilation och lyssna på radio", Gå ut för att se vad som händer, Åka direkt till närmaste skyddsrum, Ringa 112 och fråga vad som har hänt]
+      explanation: "Gå inomhus, stäng fönster, dörrar och ventilation och lyssna på Sveriges Radio P4 eller läs på krisinformation.se. Ring bara 112 om någon behöver hjälp."
+    nb:
+      title: "Det svenske varselsignalet for Viktig melding til allmennheten (VMA) går utendørs. Hva skal du gjøre?"
+      options: ["Gå innendørs, lukke vinduer, dører og ventilasjon og lytte på radio", Gå ut for å se hva som skjer, Kjøre rett til nærmeste tilfluktsrom, Ringe 112 for å spørre hva som har skjedd]
+      explanation: "Gå innendørs, lukk vinduer, dører og ventilasjon, og lytt på Sveriges Radio P4. I Norge betyr signalet «Viktig melding – lytt til radio» det samme: gå inn og lytt på NRK."
+    da:
+      title: "Det svenske varslingssignal for Vigtig meddelelse til offentligheden (VMA) lyder udendørs. Hvad skal du gøre?"
+      options: ["Gå indenfor, lukke vinduer, døre og ventilation og lytte til radio", "Gå ud for at se, hvad der sker", Køre direkte til nærmeste beskyttelsesrum, "Ringe 112 og spørge, hvad der er sket"]
+      explanation: "Gå indenfor, luk vinduer, døre og ventilation, og lyt til Sveriges Radio P4. I Danmark gælder det samme ved sirenevarsling: gå ind, luk og lyt til DR."
+    fi:
+      title: "Ruotsin yleinen vaaramerkki (VMA) soi ulkona. Mitä sinun pitää tehdä?"
+      options: ["Mennä sisälle, sulkea ikkunat, ovet ja ilmanvaihto ja kuunnella radiota", "Mennä ulos katsomaan, mitä tapahtuu", Ajaa heti lähimpään väestönsuojaan, "Soittaa 112:een ja kysyä, mitä on tapahtunut"]
+      explanation: "Mene sisälle, sulje ikkunat, ovet ja ilmanvaihto ja kuuntele Sveriges Radion P4-kanavaa. Suomessa yleinen vaaramerkki tarkoittaa samaa: mene sisälle ja kuuntele Yleä."
+
+  - id: sv-kris-signal-test
+    difficulty: 3
+    slide: {type: quiz, quiz_kind: true_false, correct: ["true"]}
+    en:
+      title: "In Sweden the outdoor warning signal is tested at 3 pm on the first non-holiday Monday of March, June, September and December."
+      explanation: "True. The test of the outdoor warning system, popularly called \"Hesa Fredrik\" (Hoarse Fredrik), is a short signal. A real alarm repeats for several minutes."
+    sv:
+      title: "I Sverige testas utomhusvarningen klockan 15 den första helgfria måndagen i mars, juni, september och december."
+      explanation: "Sant. Provlarmet, som i folkmun kallas \"Hesa Fredrik\", är en kort signal. Ett skarpt larm upprepas i flera minuter."
+    nb:
+      title: "I Sverige blir varslingsanlegget testet klokka 15 den første virkedags-mandagen i mars, juni, september og desember."
+      explanation: "Sant. Prøvesignalet, som på folkemunne kalles \"Hesa Fredrik\", er et kort signal. Et ekte varsel gjentas i flere minutter."
+    da:
+      title: "I Sverige bliver varslingssirenerne testet klokken 15 den første mandag i marts, juni, september og december, der ikke er en helligdag."
+      explanation: "Sandt. Prøvesignalet, der i folkemunde kaldes \"Hesa Fredrik\", er et kort signal. En rigtig varsling gentages i flere minutter."
+    fi:
+      title: "Ruotsissa ulkohälyttimiä testataan kello 15 maalis-, kesä-, syys- ja joulukuun ensimmäisenä arkimaanantaina."
+      explanation: "Tosi. Kansan suussa \"Hesa Fredrikiksi\" kutsuttu koemerkki on lyhyt. Todellinen hälytys toistuu useiden minuuttien ajan."
+
+  - id: sv-kris-p4
+    difficulty: 2
+    slide: {type: quiz, correct: [d], shuffle: false}
+    en:
+      title: "Which Swedish radio channel broadcasts important announcements in a crisis?"
+      options: [P1, P2, P3, P4]
+      explanation: "Sveriges Radio P4, with local stations all over the country. Keep a battery or wind-up radio at home in case the power goes."
+    sv:
+      title: "Vilken radiokanal sänder viktiga meddelanden vid en kris?"
+      options: [P1, P2, P3, P4]
+      explanation: "Sveriges Radio P4, som har lokala kanaler i hela landet. Ha en batteri- eller vevradio hemma ifall strömmen går."
+    nb:
+      title: "Hvilken svensk radiokanal sender viktige meldinger i en krise?"
+      options: [P1, P2, P3, P4]
+      explanation: "Sveriges Radio P4, med lokale kanaler over hele landet. I Norge er det NRK P1."
+    da:
+      title: "Hvilken svensk radiokanal sender vigtige meddelelser under en krise?"
+      options: [P1, P2, P3, P4]
+      explanation: "Sveriges Radio P4, med lokale kanaler i hele landet. I Danmark er det DR."
+    fi:
+      title: "Mikä ruotsalainen radiokanava lähettää tärkeitä tiedotteita kriisin aikana?"
+      options: [P1, P2, P3, P4]
+      explanation: "Sveriges Radio P4, jolla on paikalliskanavat koko maassa. Suomessa tärkeistä tiedotteista vastaa Yle."
+
+  - id: sv-kris-total-defence
+    difficulty: 3
+    slide: {type: quiz, quiz_kind: true_false, correct: ["true"]}
+    en:
+      title: "Everyone who lives in Sweden and is aged between 16 and 70 has a duty to take part in the total defence."
+      explanation: "True. Total defence duty covers everyone aged 16 to 70 who lives in Sweden: in a crisis or war you may be called on to help where you are needed."
+    sv:
+      title: "Alla som bor i Sverige och är mellan 16 och 70 år har totalförsvarsplikt."
+      explanation: "Sant. Totalförsvarsplikten gäller alla mellan 16 och 70 år som bor i Sverige: vid kris eller krig kan du behöva hjälpa till där du behövs."
+    nb:
+      title: "Alle som bor i Sverige og er mellom 16 og 70 år, har totalforsvarsplikt."
+      explanation: "Sant. Den svenske totalforsvarsplikten gjelder alle mellom 16 og 70 år som bor i landet: i krise eller krig kan man bli kalt inn til å hjelpe der det trengs."
+    da:
+      title: "Alle, der bor i Sverige og er mellem 16 og 70 år, har totalforsvarspligt."
+      explanation: "Sandt. Den svenske totalforsvarspligt gælder alle mellem 16 og 70 år, der bor i landet: under en krise eller krig kan man blive bedt om at hjælpe, hvor der er brug for det."
+    fi:
+      title: "Kaikilla Ruotsissa asuvilla 16–70-vuotiailla on kokonaismaanpuolustusvelvollisuus."
+      explanation: "Tosi. Ruotsin kokonaismaanpuolustusvelvollisuus koskee kaikkia maassa asuvia 16–70-vuotiaita: kriisissä tai sodassa sinua voidaan pyytää auttamaan siellä, missä apua tarvitaan."
+
+  - id: sv-kris-never-give-up
+    difficulty: 2
+    slide: {type: quiz, quiz_kind: true_false, correct: ["true"]}
+    en:
+      title: "If Sweden is attacked, any claim that resistance is to stop is false."
+      explanation: "True. The brochure states that Sweden will never give up and that all information saying resistance is to cease is false."
+    sv:
+      title: "Om Sverige angrips är all information om att motståndet ska upphöra falsk."
+      explanation: "Sant. Broschyren slår fast att Sverige aldrig kommer att ge upp och att all information om att motståndet ska upphöra är falsk."
+    nb:
+      title: "Hvis Sverige blir angrepet, er all informasjon om at motstanden skal opphøre, falsk."
+      explanation: "Sant. Den svenske brosjyren slår fast at Sverige aldri vil gi opp, og at all informasjon om at motstanden skal opphøre, er falsk."
+    da:
+      title: "Hvis Sverige bliver angrebet, er al information om, at modstanden skal ophøre, falsk."
+      explanation: "Sandt. Den svenske brochure slår fast, at Sverige aldrig vil give op, og at al information om, at modstanden skal ophøre, er falsk."
+    fi:
+      title: "Jos Ruotsiin hyökätään, kaikki tieto vastarinnan lopettamisesta on väärää."
+      explanation: "Tosi. Esitteessä todetaan, että Ruotsi ei koskaan antaudu ja että kaikki tieto vastarinnan lopettamisesta on väärää."
