@@ -90,6 +90,9 @@ k8s: build ## Validate the Helm chart and Kubernetes manifests (needs helm, kube
 seccomp-profile: ## Regenerate the Kubernetes seccomp profile from the systemd unit's filter
 	python3 -I deploy/kubernetes/seccomp/generate.py
 
+seccomp-verify: ## Trace an end-to-end run and check every syscall against the filters (ARCH=amd64|arm64|all, ENFORCE=kubernetes|systemd, RECORD=1)
+	python3 -I scripts/seccomp-verify.py $(if $(ARCH),--arch $(ARCH)) $(if $(ENFORCE),--enforce $(ENFORCE)) $(if $(RECORD),--record)
+
 selinux: ## Build the SELinux policy module (deploy/selinux/plenum.pp)
 	$(MAKE) -C deploy/selinux
 
@@ -98,4 +101,4 @@ clean: ## Remove build outputs (bin/, coverage files, SELinux build dir)
 	rm -f coverage.out coverage.html deploy/selinux/plenum.pp
 	rm -f $(BIN)/plenum $(BIN)/plenum-loadtest
 
-.PHONY: help web build all test test-race test-web test-tls-scripts tls-selfsigned cover fuzz lint integrations config-check loadtest screenshots dev run docker repro-check k8s seccomp-profile selinux clean
+.PHONY: help web build all test test-race test-web test-tls-scripts tls-selfsigned cover fuzz lint integrations config-check loadtest screenshots dev run docker repro-check k8s seccomp-profile seccomp-verify selinux clean

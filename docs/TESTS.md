@@ -165,7 +165,7 @@ It asserts that (a) every answer whose receipt said saved is in the database, (b
 
 ### Sandbox tests
 
-`internal/harden` tests apply real restrictions in a **subprocess** (the test binary re-executes itself), because Landlock and seccomp cannot be undone. The subprocess verifies that `execve` fails with `EPERM` and that files outside the allow-list are unreadable. If the kernel lacks support, the tests are skipped and `best_effort` degradation is verified instead. In-process tests cover filter construction, ABI masks and `/proc/self/status` parsing.
+`internal/harden` tests apply real restrictions in a **subprocess** (the test binary re-executes itself), because Landlock and seccomp cannot be undone. The subprocess verifies that `execve` fails with `EPERM` and that files outside the allow-list are unreadable. If the kernel lacks support, the tests are skipped and `best_effort` degradation is verified instead. In-process tests cover filter construction, ABI masks and `/proc/self/status` parsing. The `TestSeccompPolicies…` tests compare the systemd unit's `SystemCallFilter=`, the Kubernetes seccomp profile and the in-process deny-list with each other and with the syscalls recorded by `scripts/seccomp-verify.py`, an end-to-end run under `strace` (amd64) and `qemu-aarch64 -strace` (arm64); see [SECURITY.md](SECURITY.md#verifying-the-syscall-filters).
 
 ### Frontend tests
 
