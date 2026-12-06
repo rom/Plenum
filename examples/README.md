@@ -99,6 +99,7 @@ Templates for further occasions, in all five audience languages (the presentatio
 | [`secrets/`](secrets) | How to create the secret files (never committed) |
 | [`nginx/plenum.conf`](nginx/plenum.conf) | TLS reverse proxy with unbuffered Server-Sent Events, WebSocket upgrades and a 70 MB upload limit |
 | [`caddy/Caddyfile`](caddy/Caddyfile) | Caddy with automatic HTTPS, `flush_interval -1` for SSE |
+| [`apache/plenum.conf`](apache/plenum.conf) | Apache 2.4 with TLS from certbot, unbuffered Server-Sent Events (`flushpackets=on`), WebSocket (`upgrade=websocket`), one-hour stream timeouts and a 70 MB upload limit |
 | [`kubernetes/plenum.yaml`](kubernetes/plenum.yaml) | Deployment (non-root, read-only rootfs, RuntimeDefault seccomp), Service, Ingress with SSE annotations |
 | [`loadtest/RESULTS.md`](loadtest/RESULTS.md) | Load test results (thousands of simultaneous participants) |
 | [`loadtest/cluster-baseline-2026-12-03/`](loadtest/cluster-baseline-2026-12-03) | Cluster load test baselines (1 and 3 nodes, SSE and WebSocket; see [LOADTEST.md](../docs/LOADTEST.md)) and [`loadtest/cluster-deck.yaml`](loadtest/cluster-deck.yaml) |

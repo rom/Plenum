@@ -218,7 +218,7 @@ The other roles are `presenter` (the default) and `analyst`; administrators add 
 
 People must reach Plenum over HTTPS: passwords and session cookies must not cross the network in clear text, and browsers keep some features (such as copying to the clipboard) to secure pages. Choose one:
 
-* **A reverse proxy** (nginx, Caddy, HAProxy or a load balancer) holds the certificate and forwards to Plenum on `127.0.0.1:8080`. Use this when the server already runs a web server, or for several sites on one address. This is the configuration in [section 5](#5-write-the-configuration).
+* **A reverse proxy** (nginx, Caddy, Apache, HAProxy or a load balancer) holds the certificate and forwards to Plenum on `127.0.0.1:8080`. Use this when the server already runs a web server, or for several sites on one address. This is the configuration in [section 5](#5-write-the-configuration).
 * **Built-in TLS:** Plenum serves HTTPS itself. Fewer moving parts on a dedicated server.
 
 ### Reverse proxy: nginx
@@ -242,6 +242,43 @@ What any other proxy must do too:
 ### Reverse proxy: Caddy
 
 [`examples/caddy/Caddyfile`](../examples/caddy/Caddyfile) does the same, and Caddy gets and renews a Let's Encrypt certificate by itself. Replace the name, copy it to `/etc/caddy/Caddyfile` and run `sudo systemctl reload caddy`.
+
+### Reverse proxy: Apache
+
+[`examples/apache/plenum.conf`](../examples/apache/plenum.conf) does the same for Apache 2.4 (tested with Apache 2.4.58 on Ubuntu 24.04, event MPM): an HTTP to HTTPS redirect that leaves `/.well-known/acme-challenge/` to certbot, TLS 1.2 and 1.3, `X-Forwarded-Proto: https` and `X-Forwarded-For` (mod_proxy adds it), unbuffered Server-Sent Events (`flushpackets=on`) and WebSocket (`upgrade=websocket`, Apache 2.4.47 or later) with a one-hour timeout, and the 70 MB upload limit. Debian and Ubuntu:
+
+```bash
+sudo apt install apache2 certbot python3-certbot-apache
+sudo a2enmod proxy proxy_http proxy_wstunnel headers ssl rewrite
+sudo cp examples/apache/plenum.conf /etc/apache2/sites-available/plenum.conf
+sudo a2ensite plenum
+sudo apachectl configtest
+sudo systemctl reload apache2
+```
+
+On RHEL, Rocky, Alma and Fedora, install `httpd mod_ssl` (the proxy, headers and rewrite modules are loaded by default), copy the file to `/etc/httpd/conf.d/plenum.conf`, replace `${APACHE_LOG_DIR}` with `/var/log/httpd`, and allow the proxy to connect: `sudo setsebool -P httpd_can_network_connect 1`.
+
+How it handles the realtime routes:
+
+* every Server-Sent Events route ends in `/stream` (`/api/v1/live/{code}/stream`, `/api/v1/presentations/{id}/live/stream`, `…/qa/stream`, `…/presence/stream`, `/api/v1/rehearsals/{rid}/live/stream`, `/api/v1/remote/stream`, `/api/v1/embed/stream`) and every WebSocket route ends in `/ws` at the same places. Two `ProxyPassMatch` lines catch all of them, the same pattern as the nginx example (`^/api/v1/.+/(stream|ws)$`), before the general `ProxyPass /`. The query string (the participant token `?t=`) is passed on;
+* `flushpackets=on` sends each event at once, and `no-gzip` keeps mod_deflate away from the streams;
+* `timeout=3600` lets a quiet stream stay open for an hour (the general `ProxyPass /` keeps 60 seconds); Plenum pings WebSocket connections, and browsers reconnect a stream that was closed;
+* the streams are left out of the access log, because the participant token is in the query string.
+
+**Certificate with certbot.** Before the first certificate exists, comment out the `<IfModule mod_ssl.c>` block (Apache will not start with a missing certificate file), reload, then let certbot fetch the certificate through the port 80 site:
+
+```bash
+sudo certbot certonly --apache -d plenum.example.org
+# then uncomment the TLS block again and reload
+sudo systemctl reload apache2
+sudo certbot renew --dry-run
+```
+
+`certbot --apache` without `certonly` can also edit the site itself, but it then writes its own copy of the TLS virtual host; `certonly` keeps the example's settings. The certbot package installs a timer that renews the certificate; with the Apache plugin it reloads Apache after a renewal.
+
+**Upload limit.** `LimitRequestBody 73400320` (70 MiB) is set, but Apache 2.4.58 did not apply it to requests passed on by mod_proxy in our test. The `RewriteCond %{HTTP:Content-Length} -gt73400320` rule therefore answers `413` for any larger declared body before it reaches Plenum. Plenum checks every upload against its own limits anyway.
+
+**Many participants.** Each open stream uses one of the event MPM's connection slots: raise `ServerLimit`, `ThreadsPerChild` and `MaxRequestWorkers` in `/etc/apache2/mods-available/mpm_event.conf` for large audiences, as the comment at the end of the file says. Do not use the prefork MPM (it needs one process per stream).
 
 ### Built-in TLS with a self-signed certificate
 
@@ -411,8 +448,8 @@ sudo cp -a /var/lib/plenum/secret.key /etc/plenum/plenum.yaml /var/backups/plenu
 | Startup fails with `landlock` or `seccomp` "required" | The kernel lacks Landlock (before 5.13, or disabled at boot) or seccomp. Update the kernel, or set `hardening.landlock: best_effort`. |
 | Signing in succeeds but you are back on the login page | The browser dropped the session cookie: `auth.cookie_secure: true` while the browser uses `http://`. Use HTTPS, or `cookie_secure: false` only for a test on a closed network. |
 | Everyone has the same address in the audit log; rate limits hit all participants at once | `server.trusted_proxies` does not include the reverse proxy's address. |
-| Live views do not update, or update only every few seconds | The proxy buffers Server-Sent Events or does not pass WebSocket upgrades; use the nginx or Caddy example. |
-| `413 Request Entity Too Large` when uploading a video | The proxy's body size limit: `client_max_body_size 70m;` in nginx. |
+| Live views do not update, or update only every few seconds | The proxy buffers Server-Sent Events or does not pass WebSocket upgrades; use the nginx, Caddy or Apache example. |
+| `413 Request Entity Too Large` when uploading a video | The proxy's body size limit: `client_max_body_size 70m;` in nginx, the `Content-Length` rule in the Apache example. |
 | Phones refuse the address | A self-signed certificate: use `--ca` and trust `ca.pem` on the devices, or a Let's Encrypt certificate. |
 | No e-mails arrive | `journalctl -u plenum | grep -i mail`. A `starttls` error means the server does not offer STARTTLS: use `security: tls` with port 465 if it supports that. |
 
