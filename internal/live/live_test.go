@@ -904,12 +904,13 @@ func TestReact_Logical(t *testing.T) {
 	}
 	s.tick()
 	f := decodePr(t, <-sub.C)
-	if f.Reactions["clap"] != 3 {
+	// Keys of the first version count as their emoji (clap: 1f44f).
+	if f.Reactions["1f44f"] != 3 || len(f.Reactions) != 1 {
 		t.Fatalf("%+v", f.Reactions)
 	}
 	s.React(pid, "like")
 	s.tick()
-	if f := decodePr(t, <-sub.C); f.Reactions["clap"] != 0 || f.Reactions["like"] != 1 {
+	if f := decodePr(t, <-sub.C); f.Reactions["1f44f"] != 0 || f.Reactions["1f44d"] != 1 || len(f.Reactions) != 1 {
 		t.Fatal("reactions must reset after each broadcast")
 	}
 	s.pres.Settings.Reactions = false

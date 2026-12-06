@@ -292,6 +292,11 @@ type Slide struct {
 	// Links are buttons that take the live session to another
 	// presentation or one of its slides (see links.go). Presenter only.
 	Links []SlideLink `json:"links,omitempty" yaml:"links,omitempty"`
+	// ReactionMode is "custom" to use the slide's own ReactionSet or
+	// "off" for no reactions on this slide; empty inherits the
+	// presentation's set (see reactions.go).
+	ReactionMode string   `json:"reaction_mode,omitempty" yaml:"reaction_mode,omitempty"`
+	ReactionSet  []string `json:"reaction_set,omitempty" yaml:"reaction_set,omitempty"`
 }
 
 // Settings controls presentation behaviour and look.
@@ -322,6 +327,9 @@ type Settings struct {
 	Language          string `json:"language" yaml:"language,omitempty"`
 	Nicknames         bool   `json:"nicknames" yaml:"nicknames,omitempty"`
 	Reactions         bool   `json:"reactions" yaml:"reactions,omitempty"`
+	// ReactionSet is the presentation's own set of reactions (emoji ids
+	// of the library, see reactions.go); empty is the standard set.
+	ReactionSet []string `json:"reaction_set,omitempty" yaml:"reaction_set,omitempty"`
 	// Teams configures team play for quizzes (see teams.go).
 	Teams *TeamSettings `json:"teams,omitempty" yaml:"teams,omitempty"`
 	// ProjectorMode forces the high-contrast variant of the theme on the
@@ -612,6 +620,9 @@ func NormalizeSettings(s *Settings) error {
 	if err := normalizeNext(s); err != nil {
 		return err
 	}
+	if err := normalizeSettingsReactions(s); err != nil {
+		return err
+	}
 	return normalizeAccess(s)
 }
 
@@ -694,6 +705,9 @@ func normalizeSlide(s *Slide, index int, lang string) error {
 		return err
 	}
 	if err := normalizeLinks(s, f); err != nil {
+		return err
+	}
+	if err := normalizeSlideReactions(s, f); err != nil {
 		return err
 	}
 	var err error

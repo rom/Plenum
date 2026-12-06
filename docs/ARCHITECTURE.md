@@ -83,7 +83,7 @@ Every running presentation has exactly one in-memory `live.Session`, created by 
 * the presenter `State`: `active`, `slide_index`, `results_visible`, `locked`, `revealed`, per-slide `rounds`, hidden words, quiz timer, and the quiz team of each participant (team play);
 * the presenter `State`: `active`, `slide_index`, `results_visible`, `locked`, `revealed`, per-slide `rounds`, hidden words, quiz timer, voting timer (`timer_*`: an absolute deadline, or the remaining time while paused);
 * per-slide data for the **current round**: responses keyed by participant, text entries, entry counts per participant;
-* participants, Q&A questions and their votes, and the reaction counters since the last frame;
+* participants, Q&A questions and their votes, and the reaction counters since the last frame (the running totals per slide are part of the persisted `State`, `state.reactions`);
 * the subscribers (open SSE streams), each tagged *participant* or *presenter*.
 
 All mutations take the session mutex. They validate the input, enqueue the database write, and only then update memory. When the write queue is full, the answer is refused with `busy` and memory is not changed, so the client's retry is safe. Because the server owns the state, a participant who joins or reconnects mid-presentation immediately sees the current question in the first frame.

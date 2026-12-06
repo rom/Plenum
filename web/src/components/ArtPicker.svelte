@@ -76,7 +76,7 @@
   function init() {
     const r = parseArtRef(value);
     const ok = r && TABS.includes(r.kind);
-    tab = ok ? r.kind : 'icon';
+    tab = ok ? r.kind : TABS[0];
     selId = ok ? r.id : '';
     if (tab === 'emoji') loadEmoji();
     size = r?.size ?? 'm';
@@ -215,6 +215,7 @@
                 <button class="btn" type="button" onclick={() => replay++}>{t('art.replay')}</button>
               {/if}
             {/if}
+            {#if place !== 'reaction'}
             <fieldset>
               <legend>{t('art.size')}</legend>
               <div class="seg">
@@ -223,6 +224,7 @@
                 {/each}
               </div>
             </fieldset>
+            {/if}
             {#if selected.kind === 'icon'}
               <fieldset>
                 <legend>{t('art.color')}</legend>

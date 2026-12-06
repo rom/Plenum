@@ -94,6 +94,10 @@ type State struct {
 	// the presentations the presenter came from.
 	Forward   *LinkTarget `json:"forward,omitempty"`
 	LinkStack []LinkFrame `json:"link_stack,omitempty"`
+	// Reactions counts the reactions of this run by slide id and emoji
+	// (see React): the presenter console shows the running totals of the
+	// current slide. Resetting a slide (or all) clears them.
+	Reactions map[string]map[string]int `json:"reactions,omitempty"`
 }
 
 func (st *State) normalize(slides int) {
@@ -297,6 +301,11 @@ func (s *Session) restore(r *store.Results) {
 		if q, ok := s.questions[l.QuestionID]; ok {
 			q.labels = append(q.labels, l.LabelID)
 		}
+	}
+	if len(r.Participants) == 0 {
+		// Results were erased (or nobody ever joined): reactions belong to
+		// the erased run.
+		s.state.Reactions = nil
 	}
 	s.restoreKeys(r.Keys)
 	s.restoreCountdowns(r.Countdowns)

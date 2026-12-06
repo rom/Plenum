@@ -417,7 +417,11 @@ Response: `{ "votes": 12, "on": true }`. Idempotent. Only `visible` or `answered
 { "kind": "clap" }
 ```
 
-`kind` is one of `like`, `love`, `laugh`, `wow`, `clap`. Response `204`. The presentation must have `reactions: true` and be running.
+`kind` is an emoji of the current slide's [reaction set](#reaction-sets), as its library id (`1f44f`) or `emoji:` reference; the keys of the first version (`like`, `love`, `laugh`, `wow`, `clap`) still mean the standard emoji. Response `204`. The presentation must have `reactions: true` and be running; an emoji outside the set is `400 bad_action`, a slide with reactions off `409 closed`. In audience pace the presentation's set applies. Rate limit unchanged (`react`, 120/min).
+
+#### Reaction sets
+
+`settings.reaction_set` is the presentation's set: 1–8 emoji ids of the picture library (`emoji.json`), no repeats; empty or absent is the standard set `1f44d` 👍, `2764-fe0f` ❤️, `1f602` 😂, `1f62e` 😮, `1f44f` 👏. A slide's `reaction_mode` is absent (inherit), `custom` (its own `reaction_set`, 1–8 emoji) or `off`. The server stores canonical ids: `emoji:` references and first-version keys are converted, unknown emoji, repeats or more than 8 are `400` (`settings.reaction_set`, `slides[i].reaction_set`, `slides[i].reaction_mode`). YAML and JSON export and import keep the fields; decks stored before keep the standard set.
 
 ### `GET /api/v1/qr/{code}` (also `/api/v1/qr/{code}.svg`)
 
@@ -471,9 +475,12 @@ For networks whose proxies buffer or cut SSE, every stream also exists as a WebS
   "quiz": { "started_at": 1796227110000, "deadline": 1796227130000, "revealed": false },
   "questions": [ { "...QuestionView": "" } ],
   "teams_locked": false
-  "timer": { "duration": 60, "running": true, "deadline": 1796227170000, "remaining": 53423, "lock": true }
+  "timer": { "duration": 60, "running": true, "deadline": 1796227170000, "remaining": 53423, "lock": true },
+  "reaction_set": ["1f44d", "2764-fe0f", "1f602", "1f62e", "1f44f"]
 }
 ```
+
+* `reaction_set` lists the emoji phones offer now (the current slide's [set](#reaction-sets) in presenter pace, the presentation's in audience pace); absent while stopped or when reactions are off.
 
 * When `active` is false, only the header fields are sent. Clients show "Waiting for the presenter".
 * `slide` is sent in presenter pace. Content slides include their `data_chart` (see [Content slide charts](#content-slide-charts-data_chart)).
@@ -506,7 +513,9 @@ Sent on the presenter stream (presenter console and big screen):
   "online": 41, "participants": 45,
   "questions": [ { "...QuestionView": "" } ],
   "quiz": { "...QuizView": "" },
-  "reactions": { "clap": 3 },
+  "reactions": { "1f44f": 3 },
+  "reaction_set": ["1f44d", "2764-fe0f", "1f602", "1f62e", "1f44f"],
+  "reaction_totals": { "1f44f": 12, "2764-fe0f": 3 },
   "hidden_words": ["…"],
   "merge_words": true, "unmerged_words": ["…"],
   "team_sizes": { "<team id>": 12 }
@@ -523,7 +532,8 @@ Sent on the presenter stream (presenter console and big screen):
 * `results` are always included. The big screen decides whether to show them using `state.results_visible`.
 * `join` (`{qr_only?, url?}`) says how people join: for QR-only presentations `qr_only: true` and `url` is the QR join link to show instead of the code. `state.join_qr` is true while the full-screen join QR is shown on the big screen.
 * `questions` include `pending` and `hidden` items for moderation, with all replies (with `visibility`, `author_id`, `author_name`), `labels` (label ids), `assignee` (user id), `followup` and `merged` (the merged originals: `{id, body, nickname?, status, votes, created_at, merged_at, replies?}`). `labels` lists the presentation's labels as `LabelView` `{id, name, color, bg, fg}`. The big screen receives the participant projection instead.
-* `reactions` count the reactions received since the previous frame, for the floating animation.
+* `reactions` count the reactions received since the previous frame, for the floating animation, keyed by emoji id (`1f44f`; before v1.1 the keys were `like`, `clap`, …).
+* `reaction_set` is the current slide's [reaction set](#reaction-sets) and `reaction_totals` the running totals of this run's reactions on the current slide by emoji id (presenter pace). They are kept in the live state (`state.reactions`, never sent), survive a restart and are cleared by `reset` of the slide, `reset_all` and erasing the results.
 * `online` is the number of connected participant streams. `participants` is everyone who has joined.
 * `team_sizes` (team play only) counts the members of each team. Participant ids and team assignments are never sent.
 * `rehearsal` is present in a [rehearsal or demo run](#rehearsal-and-demo-runs): `{mode, id, synthetic, joined, paused, speed, skill, allow_join, expires_at, presentation_id}` — the run id, the size of the simulated audience and how many of it have joined, the audience controls, whether real phones may join, when the run ends (ms), and the real presentation (console only; the big screen's copy leaves it out). `participants` then counts simulated and real participants together.
@@ -1823,6 +1833,7 @@ Also `revision` (bumped by every save) and `collab` (per-part change stamps); se
 | `text_moderation` | bool | pre-moderate word-cloud and open-text entries |
 | `profanity` | string | `inherit` (default), `mask`, `block`, `off` |
 | `show_join_bar`, `nicknames`, `reactions` | bool | |
+| `reaction_set` | []string | the presentation's [reaction set](#reaction-sets): 1–8 emoji ids; empty is the standard set |
 | `language` | string | `en` (default), `sv`, `nb`, `da`, `fi` |
 | `teams` | `TeamSettings` | optional quiz team play (below) |
 | `projector_mode` | bool | big screen uses the high-contrast projector variant of the theme |
@@ -1982,6 +1993,7 @@ Teams lock when the quiz starts: a quiz slide is open in a running session, or a
 | `timer_start` | with `timer` | `manual` (default) or `auto`; anything else → `400` |
 | `timer_end` | with `timer` | `lock` (default on questions) or `show`; dropped on content, leaderboard and Q&A slides; anything else → `400` |
 | `timer_show` | with `timer` | `both` (default), `screen` or `phones`; anything else → `400` |
+| `reaction_mode`, `reaction_set` | any | reactions on this slide: absent inherits the presentation's [set](#reaction-sets), `custom` uses `reaction_set` (1–8 emoji ids), `off` none; anything else → `400` |
 | `source` | any | catalogue provenance `{item, version, index?, draw?}`: set by the server when slides are inserted or drawn from the [content catalogue](#content-catalogue), kept on save; `item` a valid id, `version` 1–10000, `index` 0–199 |
 
 Prediction slides send `correct`, `correct_value`, `tolerance` and `explanation` only in the `reflect` phase. `PublicSlide.phase` (and `PresenterFrame.phase`) is the live phase of the current prediction (`predict`, `reflect`) or before/after (`before`, `after`) slide.
