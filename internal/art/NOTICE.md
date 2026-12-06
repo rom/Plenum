@@ -11,7 +11,7 @@ directly in a text editor:
   (`fill="var(--art-1,#3b5bdb)"`) so they follow the presentation theme.
 - `clipart.json`: names and search keywords in English, Swedish, Norwegian
   Bokmål, Danish and Finnish.
-- `avatars/*.svg` and `avatars.json`: the 62 avatars (people, animals,
+- `avatars/*.svg` and `avatars.json`: the 112 avatars (people, animals,
   characters and patterns), drawn like the clipart.
 - `animations.json` and `anim/*.svg`: the 53 animations. Most move an icon
   or illustration of the library; `anim/` holds the few drawn for

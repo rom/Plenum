@@ -386,7 +386,7 @@ func TestOtherKinds(t *testing.T) {
 	for _, k := range []struct {
 		kind string
 		min  int
-	}{{KindAnim, 30}, {KindAvatar, 48}, {KindEmoji, 300}} {
+	}{{KindAnim, 30}, {KindAvatar, 110}, {KindEmoji, 300}} {
 		items := ItemsOf(k.kind)
 		if len(items) < k.min {
 			t.Errorf("%d %s items, want at least %d", len(items), k.kind, k.min)
