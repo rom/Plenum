@@ -29,6 +29,8 @@ export const routes: Route[] = [
   { name: 'moderate', pattern: '/moderate/:id' },
   { name: 'speaker', pattern: '/speaker/:id' },
   { name: 'analytics', pattern: '/analytics/:id' },
+  // Every run (session) of the presentations whose results you may see.
+  { name: 'sessions', pattern: '/sessions' },
   { name: 'catalogue', pattern: '/catalogue' },
   { name: 'admin', pattern: '/admin' },
   { name: 'account', pattern: '/account' },
@@ -87,7 +89,7 @@ export function isBareCode(seg: string): boolean {
 
 /** Operator views require a signed-in user. */
 export function needsAuth(name: string): boolean {
-  return ['dashboard', 'catalogue', 'edit', 'present', 'screen', 'results', 'analytics', 'admin', 'account', 'presentfrom', 'googleimport', 'moderate', 'speaker', 'rehearse', 'rehearsescreen'].includes(name);
+  return ['dashboard', 'catalogue', 'edit', 'present', 'screen', 'results', 'analytics', 'sessions', 'admin', 'account', 'presentfrom', 'googleimport', 'moderate', 'speaker', 'rehearse', 'rehearsescreen'].includes(name);
 }
 
 /** Whether a popstate from one location to another needs a new route. Only

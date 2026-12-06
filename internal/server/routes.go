@@ -210,6 +210,8 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/v1/presentations/{id}/schedule/recipients", full(s.handleListRecipients))
 	mux.HandleFunc("POST /api/v1/presentations/{id}/schedule/recipients", full(s.handleAddRecipients))
 	mux.HandleFunc("DELETE /api/v1/presentations/{id}/schedule/recipients/{rid}", full(s.handleDeleteRecipient))
+	// Every run the caller may see results of (runs.go).
+	mux.HandleFunc("GET /api/v1/sessions", p(auth.PermResultsOwn, s.handleListRuns))
 	mux.HandleFunc("POST /api/v1/presentations/{id}/sessions", full(s.handleNewRun))
 	mux.HandleFunc("PUT /api/v1/presentations/{id}/sessions/{sid}", full(s.handleUpdateRun))
 	mux.HandleFunc("PUT /api/v1/presentations/{id}/folder", full(s.handleMovePresentation))

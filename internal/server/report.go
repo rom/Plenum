@@ -82,7 +82,8 @@ func sendRendered(w http.ResponseWriter, out *export.Rendered, base string) {
 	_, _ = w.Write(out.Data)
 }
 
-func (s *Server) writeReport(w http.ResponseWriter, r *http.Request, p *model.Presentation, sess *live.Session, byID map[string]*live.Results, format string, withSpread bool) {
+func (s *Server) writeReport(w http.ResponseWriter, r *http.Request, p *model.Presentation, src *runSource, byID map[string]*live.Results, format string, withSpread bool) {
+	sess := src.sess
 	snap := sess.Snapshot()
 	rep := export.BuildReport(export.ReportInput{Presentation: p, Results: byID, Questions: snap.Questions,
 		Followup: s.followupRows(r.Context(), sess.Followup()), Participants: snap.Participants, Now: s.now(), Spread: withSpread})
@@ -98,8 +99,8 @@ func (s *Server) writeReport(w http.ResponseWriter, r *http.Request, p *model.Pr
 	if !ok {
 		return
 	}
-	s.audit(r.Context(), r, "", "results.export", "presentation", p.ID, "success", map[string]any{"format": format, "spread": withSpread})
-	sendRendered(w, out, safeFilename(p.Title)+"-results-"+s.now().UTC().Format("20060102"))
+	s.audit(r.Context(), r, "", "results.export", "presentation", p.ID, "success", src.auditDetail(map[string]any{"format": format, "spread": withSpread}))
+	sendRendered(w, out, safeFilename(p.Title)+"-results"+src.fileSuffix()+"-"+s.now().UTC().Format("20060102"))
 }
 
 // writeTables sends sheets as CSV or XLSX, or as a table document or

@@ -332,6 +332,19 @@
     }
   }
 
+  // "New session": present the deck again from empty results; earlier
+  // sessions keep theirs (Sessions, Results).
+  async function rerun(p: PresentationSummary) {
+    if (!(await ask(t('runs.rerunConfirm', { title: p.title }), { confirm: t('runs.rerun') }))) return;
+    try {
+      await api.post('/api/v1/presentations/' + p.id + '/sessions', {});
+      toast(t('runs.rerunDone'));
+      navigate('/present/' + p.id);
+    } catch (e) {
+      toast(errorText(e, t('common.error')), 'error');
+    }
+  }
+
   async function remove(p: PresentationSummary) {
     if (!(await ask(t('dash.confirmDelete', { title: p.title }), { danger: true }))) return;
     try {
@@ -528,6 +541,7 @@
           </div>
           <div class="actions">
             {#if mayDo(p, 'present')}<a class="btn sm primary" href="/present/{p.id}"><Icon name="play" size={16} />{t('dash.present')}</a>{/if}
+            {#if mayDo(p, 'present') && (p.runs ?? 0) > 0}<button class="btn sm" onclick={() => rerun(p)}><Icon name="reset" size={16} />{t('runs.rerun')}<span class="sr-only">: {p.title}</span></button>{/if}
             {#if mayDo(p, 'present')}<button class="btn sm" onclick={() => { rehearseId = p.id; rehearseOpen = true; }}><Icon name="users" size={16} />{t('rehearsal.short')}<span class="sr-only">: {p.title}</span></button>{/if}
             {#if mayDo(p, 'present')}<button class="btn sm" onclick={() => { scheduleFor = p; scheduleOpen = true; }}><Icon name="timer" size={16} />{t('schedule.button')}<span class="sr-only">: {p.title}</span></button>{/if}
             {#if p.access && mayDo(p, 'moderate') && !mayDo(p, 'present')}<a class="btn sm primary" href="/moderate/{p.id}"><Icon name="question" size={16} />{t('dash.moderate')}</a>{/if}
