@@ -1,1 +1,0 @@
-import{_t as e,bt as t,ht as n,vt as r}from"./index-DsO-eWBI.js";var i=n[0],a=n[n.length-1],o=100;function s(e){return r(n,e)}function c(e,r){return t(n,e,r)}function l(t){let n=s(t);return`--ps: ${n/100}; --pc: ${e(n)}`}function u(e){return e.projector_mode?{...e,primary_color:``,accent_color:``,background:``}:e}export{l as a,s as i,a as n,u as o,i as r,c as s,o as t};
