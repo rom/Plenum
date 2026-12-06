@@ -300,4 +300,6 @@ var migrations = [][]string{
 	tourMigration,
 	// The avatar a quiz participant picked (migration 28, see results.go).
 	participantAvatarMigration,
+	// Version history of presentations (migration 29, see versions.go).
+	versionsMigration,
 }

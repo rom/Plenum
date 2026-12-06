@@ -346,6 +346,18 @@ scheduler:
 
 Time zones come from the operating system's database, with a copy built into the binary as a fallback, so schedules work on minimal container images without `/usr/share/zoneinfo`.
 
+## `versions`
+
+The [version history](USAGE.md#version-history) of presentations.
+
+| Key | Type | Default | Validation / notes |
+|---|---|---|---|
+| `enabled` | bool | `true` | Keep automatic versions and allow named ones. `false` adds no new versions; stored ones can still be listed, compared and restored. |
+| `auto_interval` | duration | `10m` | 1m to 24h. While people edit, at most one automatic version per interval (the state before a new burst of editing). |
+| `max_auto` | int | `50` | 1 to 500. Automatic versions kept per presentation; the oldest are pruned first. |
+| `max_named` | int | `30` | 0 to 500. Named versions per presentation; saving or naming more is refused (`409 limit`) until some are deleted. `0` turns named versions off. |
+| `max_bytes` | int | `67108864` | 4 MiB to 1 GiB. All stored versions of one presentation together: automatic versions are pruned to stay under it, and a named version that does not fit next to the other named ones is refused. |
+
 ## `rate_limit`
 
 Token buckets, keyed by client IP (`*_per_ip`) or by participant ID (the others). The burst sizes are derived from the rates (see `server.New`).

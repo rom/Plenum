@@ -627,6 +627,7 @@ The *Permission* column refers to [RBAC](SECURITY.md#rbac). For per-presentation
 | `GET /api/v1/presentations/{id}/document[?format=json\|md\|pdf\|pptx\|docx\|rtf\|svg\|jpg]` | read | Download as YAML (default), JSON or Markdown (`format=md` or `markdown`, `text/markdown; charset=utf-8`). All three round-trip through import. The other formats are the slides' content (titles, text, options with correct answers, data charts, speaker notes) as a [document or pictures](#document-and-picture-formats); they cannot be imported. |
 | `GET /api/v1/templates` | logged in | `[{id, presentation, meta, facets}]`: the built-in templates from `examples/presentations`. `meta` is the file's declared `{category, tags, minutes?}`; `facets` is derived from the slides (see [template facets](#template-facets)) |
 | `GET /api/v1/gallery`, `POST /api/v1/presentations/{id}/publish`, … | | Organisation templates: see [template gallery](#organisation-template-gallery) |
+| `GET /api/v1/presentations/{id}/versions`, … | read / write | Version history: list, view, compare, save, name, delete and restore versions; see [version history](#version-history) |
 | `GET /api/v1/catalogue`, `POST /api/v1/presentations/{id}/catalogue`, … | | Reusable questions, slides, quiz sets and templates: see [content catalogue](#content-catalogue) |
 | `POST /api/v1/convert/slides?language=&title=&include_content=1&qa=0&rating=0` | `presentation.create` | Body: a `.pptx` file (detected by its ZIP signature, ≤ 50 MiB) or a Markdown/plain-text outline. → `{source:[{title,bullets,notes,image}], presentation, images:{found,stored,skipped}}` (a draft; not saved). Speaker notes become slide notes. With `include_content=1`, each slide's main picture is validated, re-encoded and stored as your media (`media.upload`), then shown on the content slide; see [pictures from PowerPoint](#pictures-from-powerpoint). |
 | `POST /api/v1/convert/questions?format=&language=&title=` | `presentation.create` | Preview an import of a question file (≤ 10 MiB). `format`: `csv`, `kahoot`, `mentimeter` or `markdown`. Body: the raw file (CSV text or `.xlsx`). → `{presentation, errors:[{row,sheet,column,message}], warnings:[…], encoding}` (a draft; nothing is stored). Save it with `POST /presentations/import`. `422 unsupported` when the file cannot be read or yields no questions; see [question files](#question-files). |
@@ -748,6 +749,38 @@ Each part says which revision of that part the client last saw (`base`; `0` for 
 ```
 
 A lease lasts 20 s from the last heartbeat and is only advisory: saves are never refused because of one. The first editor on a slide keeps the lease until it expires; one person can hold one lease per connection. `last` describes the most recent save, so other editors can refresh the slides they have not changed. `followup` (optional) names a slide inserted from the presenter console with [Ask a follow-up](#ask-a-follow-up).
+
+### Version history
+
+Earlier versions of a presentation (see [USAGE](USAGE.md#version-history)). Read access lists, shows and compares versions; write access saves, names, deletes and restores them. Ids are checked against the presentation in the path: a version of another presentation is `404`.
+
+| Method & path | Access | Description |
+|---|---|---|
+| `GET /api/v1/presentations/{id}/versions` | read | `{versions: [Version], revision, limits: {enabled, max_auto, max_named}}`, newest first, without documents |
+| `POST /api/v1/presentations/{id}/versions` | write | `{name}` (1 to 120 characters, one line) saves the current document as a named version → `201 Version`. `409 limit` at `versions.max_named` named versions or when they would exceed `versions.max_bytes`; `409 disabled` when `versions.enabled` is off |
+| `GET /api/v1/presentations/{id}/versions/{vid}` | read | `{version: Version, presentation: {title, settings, slides}}` |
+| `PUT /api/v1/presentations/{id}/versions/{vid}` | write | `{name}` renames a version; an automatic one becomes named (`409 limit` as above) |
+| `DELETE /api/v1/presentations/{id}/versions/{vid}` | write | Deletes a named version (`204`); automatic versions are pruned by the server (`409 automatic`) |
+| `GET /api/v1/presentations/{id}/versions/{vid}/compare` | read | What changed from the version to the current document, or to another version with `?with=<vid>`: `Diff` |
+| `POST /api/v1/presentations/{id}/versions/{vid}/restore` | write | `{revision, while_live}`. Keeps the current document as an automatic version (`before_restore`) and replaces title, settings and slides with the version's, as one save (new `revision`, editors are told through presence). `409 stale` with the current `presentation` when `revision` is given and older; `409 live` while a session runs unless `while_live` is `true`; `400` when the version no longer validates (for example a chain link that now loops). → `{presentation, version}` |
+
+```json
+{ "id": "…", "presentation_id": "…", "seq": 12, "kind": "auto", "reason": "edit", "name": "",
+  "author": "Ann", "author_id": "…", "revision": 41, "title": "…", "slides": 9, "size": 18234,
+  "summary": { "added": 1, "removed": 0, "changed": 2, "moved": 0, "settings": false, "title": false },
+  "saved_at": 1767000000000, "created_at": 1767000060000 }
+```
+
+`kind` is `auto` or `named`; `reason` is `edit`, `session`, `import`, `before_restore`, `template` or `manual`. `summary` compares with the version before it (`{}` for the oldest kept). `saved_at` is when the copied state was saved, `created_at` when the copy was taken. `author` is empty when the account was deleted.
+
+```json
+{ "summary": { "added": 1, "removed": 1, "changed": 1, "moved": 1, "settings": true, "title": true },
+  "slides": [ { "kind": "moved", "id": "…", "type": "content", "title": "…", "from": 4, "to": 1 },
+              { "kind": "changed", "id": "…", "type": "multiple_choice", "title": "…", "from": 3, "to": 3, "moved": false } ],
+  "setting_keys": ["theme"], "old_title": "…", "new_title": "…" }
+```
+
+Slides are matched by id; positions are 1-based (`0`: not in that version). Removed slides come last.
 
 ### Organisation template gallery
 

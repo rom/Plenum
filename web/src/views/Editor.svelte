@@ -64,6 +64,9 @@
   import PresenceBar from '../components/PresenceBar.svelte';
   import ConflictDialog from '../components/ConflictDialog.svelte';
   import PublishTemplateDialog from '../components/PublishTemplateDialog.svelte';
+  import VersionsDialog from '../components/VersionsDialog.svelte';
+  import type { VersionMeta } from '../lib/versions';
+  import { ask } from '../state/ask.svelte';
   import CataloguePanel from '../components/CataloguePanel.svelte';
   import SaveToCatalogueDialog from '../components/SaveToCatalogueDialog.svelte';
   import DrawSettingsEditor from '../components/DrawSettingsEditor.svelte';
@@ -138,6 +141,7 @@
   let conflictRemote = $state<ServerDoc | null>(null);
   let conflictOpen = $state(false);
   let publishOpen = $state(false);
+  let versionsOpen = $state(false);
   let lastEditAt = 0;
   let pendingRefresh = false;
   let presence: LiveStream<PresenceFrame> | null = null;
@@ -487,6 +491,63 @@
     }
   }
 
+  // ---------- version history ----------
+  // Restoring is done by the server (it keeps the current state as a
+  // version first). The result is adopted here as this user's own edit:
+  // one undo step brings the previous document back (and saves it).
+  async function settle(): Promise<boolean> {
+    await flush();
+    for (let i = 0; i < 100 && (inflight || again); i++) await new Promise((r) => setTimeout(r, 50));
+    return status === 'saved';
+  }
+  async function restoreVersion(v: VersionMeta): Promise<boolean> {
+    if (!pres || !base || readonly) return false;
+    const name = v.name || t('versions.reason.' + v.reason);
+    if (!(await ask(t('versions.restoreText', { name }), { title: t('versions.restoreTitle'), confirm: t('versions.restore') }))) return false;
+    if (!(await settle())) {
+      toast(t('versions.unsaved'), 'error');
+      return false;
+    }
+    let whileLive = false;
+    for (;;) {
+      try {
+        const r = await api.post<{ presentation: Presentation }>('/api/v1/presentations/' + id + '/versions/' + v.id + '/restore', { revision: pres.revision ?? 0, while_live: whileLive });
+        adoptOwn(r.presentation as ServerDoc, 'restoreVersion');
+        say(t('versions.restored', { name }));
+        toast(t('versions.restored', { name }));
+        return true;
+      } catch (e) {
+        if (e instanceof ApiError && e.code === 'live' && !whileLive) {
+          if (!(await ask(t('versions.liveText'), { title: t('versions.liveTitle'), confirm: t('versions.restoreAnyway'), danger: true }))) return false;
+          whileLive = true;
+          continue;
+        }
+        if (e instanceof ApiError && e.code === 'stale') {
+          await refresh();
+          toast(t('versions.stale'), 'error');
+          return false;
+        }
+        toast(errorText(e, t('common.error')), 'error');
+        return false;
+      }
+    }
+  }
+  // adoptOwn takes a document this user's own request saved on the server
+  // as the new state, recorded as one undo step (label).
+  function adoptOwn(remote: ServerDoc, label: string) {
+    if (!pres || !base) return;
+    const r = rebase(base, docOf(), remote);
+    applyDoc(r.doc);
+    base = r.base;
+    const rp = remote as unknown as Presentation;
+    pres.updated_at = rp.updated_at;
+    pres.revision = remote.revision;
+    pres.collab = remote.collab;
+    history?.record({ doc: docString(), sel }, label);
+    syncHistory();
+    restored++;
+  }
+
   onDestroy(() => {
     if (status === 'dirty') save();
     clearTimeout(timer);
@@ -740,6 +801,7 @@
       </div>
       <span class="spacer"></span>
       <PresenceBar {members} me={myConn} slides={pres.slides} {leases} />
+      <button class="btn sm ghost" type="button" aria-haspopup="dialog" onclick={() => { flush(); versionsOpen = true; }}><Icon name="history" size={16} />{t('versions.button')}</button>
       {#if perms?.actions.share && can('template.publish')}<button class="btn sm ghost" onclick={() => (publishOpen = true)}><Icon name="upload" size={16} />{t('gallery.publish')}</button>{/if}
       <a class="btn sm ghost" href="/api/v1/presentations/{pres.id}/document?format=yaml" download><Icon name="download" size={16} />YAML</a>
       <a class="btn sm" href="/results/{pres.id}" onclick={flush}><Icon name="bars" size={16} />{t('dash.results')}</a>
@@ -769,6 +831,7 @@
         </ul>
       </section>
     {/if}
+    {#if versionsOpen}<VersionsDialog bind:open={versionsOpen} presentationId={pres.id} canWrite={!readonly} onrestore={restoreVersion} />{/if}
     {#if publishOpen}<PublishTemplateDialog bind:open={publishOpen} presentationId={pres.id} title={pres.title} language={pres.settings.language} />{/if}
     {#if conflictRemote && conflicts.length}<ConflictDialog bind:open={conflictOpen} {conflicts} local={docOf()} remote={conflictRemote} onresolve={resolveConflict} />{/if}
     {#if readonly}<p class="ro-note" role="note">{t('collab.readOnly')}</p>{/if}

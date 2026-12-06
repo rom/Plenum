@@ -201,6 +201,8 @@ func (s *Server) handlePublishTemplate(w http.ResponseWriter, r *http.Request) {
 	}
 	s.audit(r.Context(), r, "", "template.publish", "template", t.ID, "success",
 		map[string]any{"presentation_id": p.ID, "title": t.Title, "category": t.Category})
+	// The deck as it was published is kept in its version history.
+	s.snapshotQuietly(r.Context(), p, store.ReasonTemplate, u.ID)
 	writeJSON(w, http.StatusCreated, summarizeTemplate(t, u.ID))
 }
 
