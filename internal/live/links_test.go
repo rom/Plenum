@@ -183,6 +183,7 @@ func TestLinks_EnterFallbacks(t *testing.T) {
 func TestLinks_LeaveRulesAndProjections(t *testing.T) {
 	a, _ := linkedDecks()
 	a.Settings.JoinQROnly = true
+	a.Settings.Next = &model.ChainNext{Presentation: "presn", Title: "Part two"}
 	_, s, _, _ := started(t, a)
 	if err := s.LeaveTo(LinkTarget{ID: a.ID}); err != ErrBadAction {
 		t.Fatalf("leave to itself: %v", err)
@@ -204,10 +205,10 @@ func TestLinks_LeaveRulesAndProjections(t *testing.T) {
 	pres := s.presenterFrame()
 	s.mu.Unlock()
 	// Embeds (screen frames) never name other presentations.
-	if strings.Contains(scr, "presb") || strings.Contains(scr, "presz") || strings.Contains(scr, `"links"`) {
+	if strings.Contains(scr, "presb") || strings.Contains(scr, "presz") || strings.Contains(scr, "presn") || strings.Contains(scr, `"links"`) {
 		t.Fatalf("screen frame leaks links: %s", scr)
 	}
-	if pres.State.Forward == nil || len(pres.State.LinkStack) != 1 {
+	if pres.State.Forward == nil || len(pres.State.LinkStack) != 1 || pres.Settings.Next == nil {
 		t.Fatalf("presenter frame: %+v", pres.State)
 	}
 	// Presenting it again ends the hand-over.

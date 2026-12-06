@@ -216,6 +216,12 @@ func (s *Server) handleLinkEnter(w http.ResponseWriter, r *http.Request) {
 		}
 		stack = append(stack, live.LinkFrame{ID: sp.ID, Slide: st.Slide, Title: sp.Title, Via: st.Via})
 	}
+	// A chain starts presentations by itself only so many times in a row
+	// (also with a confirmed loop); then the presenter starts the next one.
+	if in.Via == live.ViaAuto && live.AutoHops(stack) > model.MaxAutoHops {
+		writeErr(w, http.StatusConflict, "chain_limit", "too many presentations started automatically in a row")
+		return
+	}
 	sess, err := s.live.Get(r.Context(), p.ID)
 	if err != nil {
 		s.fail(w, r, err)
@@ -324,5 +330,92 @@ func refTitles(p *model.Presentation) []string {
 			out = append(out, l.Title)
 		}
 	}
+	if n := p.Settings.Next; n != nil {
+		out = append(out, n.Title)
+	}
 	return out
+}
+
+// chainWalk follows the chain of next presentations from `to`, through
+// presentations the caller can read, and reports whether it reaches
+// `from`. path holds the titles on the way (the last one is `from`'s on a
+// loop). The walk stops at a presentation the caller cannot read, at one
+// without a next presentation, at one seen before (a loop not through
+// `from`, refused when that presentation was saved) or after
+// model.MaxChainWalk steps.
+func (lr *linkResolver) chainWalk(ctx context.Context, from, to string) (loop bool, path []string, err error) {
+	seen := map[string]bool{}
+	for id := to; id != "" && len(path) < model.MaxChainWalk; {
+		if id == from {
+			if x, err := lr.get(ctx, from); err == nil && x != nil {
+				path = append(path, x.p.Title)
+			}
+			return true, path, nil
+		}
+		if seen[id] {
+			return false, path, nil
+		}
+		seen[id] = true
+		x, err := lr.get(ctx, id)
+		if err != nil || x == nil {
+			return false, path, err
+		}
+		path = append(path, x.p.Title)
+		id = ""
+		if n := x.p.Settings.Next; n != nil {
+			id = n.Presentation
+		}
+	}
+	return false, path, nil
+}
+
+// checkChain refuses a next presentation that leads back to this one
+// unless the loop is confirmed (allow_loop). It runs only when the next
+// presentation or its confirmation changed, so a change elsewhere in the
+// chain does not block saving unrelated edits.
+func (s *Server) checkChain(ctx context.Context, u *store.User, p, old *model.Presentation) error {
+	n := p.Settings.Next
+	if n != nil && n.Presentation == p.ID {
+		return &model.ValidationError{Field: "settings.next", Message: "a presentation cannot follow itself"}
+	}
+	if n == nil || n.AllowLoop {
+		return nil
+	}
+	if old != nil && old.Settings.Next != nil && *old.Settings.Next == *n {
+		return nil
+	}
+	loop, _, err := s.linkResolver(u).chainWalk(ctx, p.ID, n.Presentation)
+	if err != nil {
+		return err
+	}
+	if loop {
+		return &model.ValidationError{Field: "settings.next", Message: "the next presentations lead back to this one; confirm the loop"}
+	}
+	return nil
+}
+
+// handleChainCheck tells the editor whether choosing `to` as the next
+// presentation of `from` makes a loop, before it is saved.
+func (s *Server) handleChainCheck(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		From string `json:"from"`
+		To   string `json:"to"`
+	}
+	if err := decode(w, r, 1024, &in); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if !model.ValidID(in.From) || !model.ValidID(in.To) {
+		s.fail(w, r, &model.ValidationError{Field: "to", Message: "invalid presentation id"})
+		return
+	}
+	loop, path, err := s.linkResolver(principalFrom(r.Context()).user).chainWalk(r.Context(), in.From, in.To)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if path == nil {
+		path = []string{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"loop": loop, "path": path})
 }

@@ -61,3 +61,44 @@ func TestLinks_Invalid(t *testing.T) {
 		}
 	}
 }
+
+func TestChain_Normalize(t *testing.T) {
+	p := linkDeck()
+	p.Settings.Next = &ChainNext{}
+	if err := Normalize(p); err != nil || p.Settings.Next != nil {
+		t.Fatalf("empty next: %v %+v", err, p.Settings.Next)
+	}
+	p.Settings.Next = &ChainNext{Presentation: "abc123", Start: ChainAuto, Title: " Part 2 "}
+	if err := Normalize(p); err != nil {
+		t.Fatal(err)
+	}
+	if n := p.Settings.Next; n.Delay != DefaultChainDelay || n.Title != "Part 2" {
+		t.Fatalf("defaults: %+v", n)
+	}
+	p.Settings.Next = &ChainNext{Presentation: "abc123", Delay: 40}
+	if err := Normalize(p); err != nil || p.Settings.Next.Delay != 0 {
+		t.Fatalf("button mode drops the delay: %v %+v", err, p.Settings.Next)
+	}
+	refs, fields := p.Refs()
+	if len(refs) != 1 || refs[0] != (LinkRef{Presentation: "abc123"}) || fields[0] != "settings.next" {
+		t.Fatalf("refs: %+v %v", refs, fields)
+	}
+	for name, c := range map[string]struct {
+		next  ChainNext
+		field string
+	}{
+		"no target":  {ChainNext{Title: "Gone"}, "settings.next.presentation"},
+		"bad target": {ChainNext{Presentation: "a b"}, "settings.next.presentation"},
+		"bad start":  {ChainNext{Presentation: "abc", Start: "later"}, "settings.next.start"},
+		"too short":  {ChainNext{Presentation: "abc", Start: ChainAuto, Delay: 1}, "settings.next.delay"},
+		"too long":   {ChainNext{Presentation: "abc", Start: ChainAuto, Delay: MaxChainDelay + 1}, "settings.next.delay"},
+	} {
+		q := linkDeck()
+		n := c.next
+		q.Settings.Next = &n
+		ve, ok := Normalize(q).(*ValidationError)
+		if !ok || ve.Field != c.field {
+			t.Errorf("%s: %v, want field %s", name, ve, c.field)
+		}
+	}
+}

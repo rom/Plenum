@@ -56,6 +56,10 @@ func (p *Presentation) Refs() (refs []LinkRef, fields []string) {
 			fields = append(fields, fmt.Sprintf("slides[%d].links[%d]", i, j))
 		}
 	}
+	if n := p.Settings.Next; n != nil {
+		refs = append(refs, LinkRef{Presentation: n.Presentation})
+		fields = append(fields, "settings.next")
+	}
 	return refs, fields
 }
 
@@ -90,5 +94,67 @@ func normalizeLinks(s *Slide, f func(string) string) error {
 		l.Title = textutil.Line(l.Title, MaxPresTitle)
 		l.SlideTitle = textutil.Line(l.SlideTitle, MaxTitleRunes)
 	}
+	return nil
+}
+
+// Chained presentations: Settings.Next names the presentation that follows
+// when this one ends (the presenter passes the last slide or ends the
+// session). The target is not looked up here; the server refuses a chain
+// that leads back to the presentation unless AllowLoop is set, and the
+// console stops starting presentations by itself after MaxAutoHops.
+const (
+	ChainButton = ""     // the console offers a button
+	ChainAuto   = "auto" // the console starts it after Delay seconds
+
+	MinChainDelay     = 3
+	MaxChainDelay     = 600
+	DefaultChainDelay = 10
+	// MaxChainWalk bounds how far the server follows a chain when it looks
+	// for a loop.
+	MaxChainWalk = 50
+	// MaxAutoHops is how many presentations in a row may start by
+	// themselves before the console asks the presenter.
+	MaxAutoHops = 10
+)
+
+// ChainNext is the presentation that follows.
+type ChainNext struct {
+	Presentation string `json:"presentation" yaml:"presentation"`
+	// Title is what it was called when chosen (shown when it is gone).
+	Title string `json:"title,omitempty" yaml:"title,omitempty"`
+	// Start is ChainButton or ChainAuto.
+	Start string `json:"start,omitempty" yaml:"start,omitempty"`
+	// Delay is the countdown before an automatic start, in seconds.
+	Delay int `json:"delay,omitempty" yaml:"delay,omitempty"`
+	// AllowLoop confirms a chain that comes back to this presentation.
+	AllowLoop bool `json:"allow_loop,omitempty" yaml:"allow_loop,omitempty"`
+}
+
+func normalizeNext(s *Settings) error {
+	n := s.Next
+	if n == nil {
+		return nil
+	}
+	if n.Presentation == "" && n.Title == "" {
+		s.Next = nil
+		return nil
+	}
+	if !ValidID(n.Presentation) {
+		return verr("settings.next.presentation", "choose a presentation")
+	}
+	switch n.Start {
+	case ChainButton:
+		n.Delay = 0
+	case ChainAuto:
+		if n.Delay == 0 {
+			n.Delay = DefaultChainDelay
+		}
+		if n.Delay < MinChainDelay || n.Delay > MaxChainDelay {
+			return verr("settings.next.delay", "must be between %d and %d seconds", MinChainDelay, MaxChainDelay)
+		}
+	default:
+		return verr("settings.next.start", "must be empty or auto")
+	}
+	n.Title = textutil.Line(n.Title, MaxPresTitle)
 	return nil
 }
