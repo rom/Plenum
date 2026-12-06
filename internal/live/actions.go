@@ -568,6 +568,7 @@ func (s *Session) Control(c Control) error {
 		if !s.state.Active {
 			s.state.Active = true
 			s.state.StartedAt = s.m.now().UnixMilli()
+			s.state.EffectsOff = s.pres.Settings.EffectsOff
 			idx := s.state.SlideIndex
 			if cur := s.current(); cur != nil && cur.Hidden {
 				// Starting on a hidden slide begins at the next visible one.
@@ -627,6 +628,8 @@ func (s *Session) Control(c Control) error {
 		s.state.SoundMuted = c.Action == "sound_mute"
 	case "phones_mute", "phones_unmute":
 		s.state.PhonesMuted = c.Action == "phones_mute"
+	case "effects_off", "effects_on":
+		s.state.EffectsOff = c.Action == "effects_off"
 	case "reveal":
 		cur := s.current()
 		if cur != nil && cur.Type == model.Prediction {

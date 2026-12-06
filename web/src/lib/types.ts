@@ -186,6 +186,8 @@ export interface Slide {
   video?: Video;
   /** Soundtrack and opening sound (lib/sound.ts). */
   sound?: import('./sound').SlideSound;
+  /** Optional visual effect (confetti, rain, …); see lib/effects.ts. */
+  effect?: import('./effects').SlideEffect;
   quiz_kind?: QuizKind;
   /** Type-answer and graded quizzes: accepted answers (sent to phones after the reveal). */
   accepted?: string[];
@@ -480,6 +482,8 @@ export interface Settings {
   progress?: import('./progress').ProgressSettings;
   /** Background track and live event sounds (lib/sound.ts). */
   sound?: import('./sound').SoundSettings;
+  /** Live sessions start with the slides' visual effects off. */
+  effects_off?: boolean;
   /** The presentation that follows this one (lib/links.ts). */
   next?: import('./links').ChainNext;
 }
@@ -941,6 +945,8 @@ export interface ParticipantFrame {
   progress?: import('./progress').ProgressView;
   /** The presenter muted sound on phones. */
   sound_muted?: boolean;
+  /** The presenter turned visual effects off. */
+  effects_off?: boolean;
   /** A start, pause or end screen shown now. */
   special?: SpecialView;
   /** When the current slide opened and its answer was revealed (server ms): sound start times are scheduled on them. */
@@ -1001,6 +1007,8 @@ export interface LiveState {
   /** The presenter muted the big screen / told phones to mute. */
   sound_muted?: boolean;
   phones_muted?: boolean;
+  /** The slides' visual effects are turned off. */
+  effects_off?: boolean;
   /** A start, pause or end screen the presenter shows over the deck. */
   interstitial?: Interstitial;
   /** The break of the current pause slide. */
