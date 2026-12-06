@@ -1,5 +1,8 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  agendaOf, cleanAgendaItem, sameAgenda, MAX_AGENDA_ITEM,
   backAt, breakEnded, clock, deckSlide, defaultTitleKey, feedbackLinkOK, isSpecial, parseMinutes, secondsUntil, specialKinds, specialProblems, viewOfSlide,
   DEFAULT_BREAK_MINUTES, MAX_AGENDA_ITEMS, MAX_BREAK_MINUTES,
 } from '../src/lib/special';
@@ -118,5 +121,26 @@ describe('special screens', () => {
     expect(keys).toEqual(expect.arrayContaining(['W', 'B', 'E']));
     expect(new Set(keys).size).toBe(keys.length);
     expect(contentOf(['pause'])).toEqual(['content']);
+  });
+
+  // Regression: the editor sent the agenda rows as typed, the server
+  // dropped a new empty row (and trimmed spaces), and the editor rebuilt
+  // its rows from the saved copy, so a new item vanished and the next text
+  // went into the item above. The editor now saves what the server keeps.
+  it('cleans agenda items exactly like the server', () => {
+    const fixture = JSON.parse(readFileSync(resolve(__dirname, '../../internal/model/testdata/agenda_clean.json'), 'utf8')) as { cases: { in: string; out: string }[] };
+    expect(fixture.cases.length).toBeGreaterThan(10);
+    for (const c of fixture.cases) expect(cleanAgendaItem(c.in), JSON.stringify(c.in)).toBe(c.out);
+    expect(MAX_AGENDA_ITEM).toBe(200);
+  });
+
+  it('saves the agenda without blank rows', () => {
+    expect(agendaOf(['First item', ''])).toEqual(['First item']);
+    expect(agendaOf(['  First   item ', ' ', 'Second '])).toEqual(['First item', 'Second']);
+    expect(agendaOf([])).toEqual([]);
+    expect(sameAgenda(agendaOf(['Intro', '']), ['Intro'])).toBe(true);
+    expect(sameAgenda(undefined, [])).toBe(true);
+    expect(sameAgenda(['a'], ['b'])).toBe(false);
+    expect(sameAgenda(['a'], ['a', 'b'])).toBe(false);
   });
 });

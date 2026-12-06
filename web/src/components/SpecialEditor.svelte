@@ -6,17 +6,29 @@
   // contact details. Heading, text and picture are the usual fields.
   import type { Slide } from '../lib/types';
   import { move, parseNumber } from '../lib/slides';
-  import { breakSounds, DEFAULT_BREAK_MINUTES, feedbackLinkOK, MAX_AGENDA_ITEMS, MAX_BREAK_MINUTES, MAX_CONTACT, MAX_FEEDBACK_URL } from '../lib/special';
+  import { agendaOf, sameAgenda, breakSounds, DEFAULT_BREAK_MINUTES, feedbackLinkOK, MAX_AGENDA_ITEM, MAX_AGENDA_ITEMS, MAX_BREAK_MINUTES, MAX_CONTACT, MAX_FEEDBACK_URL } from '../lib/special';
   import { t } from '../state/i18n.svelte';
   import Icon from './Icon.svelte';
 
   let { slide, changed }: { slide: Slide; changed: () => void } = $props();
   const val = (e: Event) => (e.currentTarget as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement).value;
 
-  const agenda = $derived(slide.agenda ?? []);
-  function setAgenda(list: string[]) {
-    slide.agenda = list;
-    changed();
+  // The rows being edited, a new empty one and spaces being typed
+  // included; the slide gets them cleaned the way the server stores them
+  // (agendaOf), so the saved copy that comes back is the same and does not
+  // rebuild the rows while they are typed in. (The editor is rebuilt from
+  // the slide when it changes from outside: an undo step or another
+  // editor's save.)
+  // svelte-ignore state_referenced_locally
+  let rows = $state<string[]>([...(slide.agenda ?? [])]);
+  function setAgenda(list: string[], focus = -1) {
+    rows = list;
+    const clean = agendaOf(list);
+    if (!sameAgenda(clean, slide.agenda)) {
+      slide.agenda = clean.length ? clean : undefined;
+      changed();
+    }
+    if (focus >= 0) queueMicrotask(() => document.getElementById('agenda-' + focus)?.focus());
   }
   const soundName = (src: string) => (src ? t('soundlib.name.' + src.replace('library:', '')) : t('special.noSound'));
   const linkBad = $derived(!feedbackLinkOK(slide.feedback_url));
@@ -26,16 +38,16 @@
 {#if slide.type === 'start'}
   <fieldset class="group">
     <legend>{t('special.agenda')} <small class="muted">({t('common.optional')})</small></legend>
-    {#each agenda as a, i (i)}
+    {#each rows as a, i (i)}
       <div class="row item">
         <label class="sr-only" for="agenda-{i}">{t('special.agendaItem', { n: i + 1 })}</label>
-        <input id="agenda-{i}" value={a} maxlength="200" oninput={(e) => setAgenda(agenda.map((x, k) => (k === i ? val(e) : x)))} />
-        <button class="btn sm ghost icon" type="button" aria-label={t('editor.moveUp')} disabled={i === 0} onclick={() => setAgenda(move(agenda, i, i - 1))}><Icon name="chevron-up" size={16} /></button>
-        <button class="btn sm ghost icon" type="button" aria-label={t('editor.moveDown')} disabled={i === agenda.length - 1} onclick={() => setAgenda(move(agenda, i, i + 1))}><Icon name="chevron-down" size={16} /></button>
-        <button class="btn sm ghost icon" type="button" aria-label="{t('editor.remove')} {a}" onclick={() => setAgenda(agenda.filter((_, k) => k !== i))}><Icon name="x" size={16} /></button>
+        <input id="agenda-{i}" value={a} maxlength={MAX_AGENDA_ITEM} oninput={(e) => setAgenda(rows.map((x, k) => (k === i ? val(e) : x)))} />
+        <button class="btn sm ghost icon" type="button" aria-label={t('editor.moveUp')} disabled={i === 0} onclick={() => setAgenda(move(rows, i, i - 1))}><Icon name="chevron-up" size={16} /></button>
+        <button class="btn sm ghost icon" type="button" aria-label={t('editor.moveDown')} disabled={i === rows.length - 1} onclick={() => setAgenda(move(rows, i, i + 1))}><Icon name="chevron-down" size={16} /></button>
+        <button class="btn sm ghost icon" type="button" aria-label="{t('editor.remove')} {a || t('special.agendaItem', { n: i + 1 })}" onclick={() => setAgenda(rows.filter((_, k) => k !== i))}><Icon name="x" size={16} /></button>
       </div>
     {/each}
-    <button class="btn sm" type="button" disabled={agenda.length >= MAX_AGENDA_ITEMS} onclick={() => setAgenda([...agenda, ''])}><Icon name="plus" size={16} />{t('special.addAgenda')}</button>
+    <button class="btn sm" type="button" disabled={rows.length >= MAX_AGENDA_ITEMS} onclick={() => setAgenda([...rows, ''], rows.length)}><Icon name="plus" size={16} />{t('special.addAgenda')}</button>
     <p class="hint">{t('special.startHint')}</p>
   </fieldset>
 {:else if slide.type === 'pause'}

@@ -1150,6 +1150,59 @@ async function versionChecks(browser, op, srv, ctxOpts) {
   await api(op, srv.url, 'DELETE', `/api/v1/presentations/${pres.id}`);
 }
 
+// Start screen agenda (v1.2 logo): a new agenda item stays in the editor
+// after the autosave (it used to vanish and the next text went into the
+// item above), and a long agenda next to the join code and the countdown
+// fits on the big screen (it used to be cut off, hiding the join code).
+async function logoChecks(browser, op, srv, ctxOpts) {
+  const agenda = Array.from({ length: 12 }, (_, i) => `Agenda point ${i + 1}${i % 3 ? ': a longer description of this part' : ''}`);
+  const pres = await api(op, srv.url, 'POST', '/api/v1/presentations/import', {
+    title: 'Agenda and logo',
+    slides: [
+      { type: 'start', title: 'Welcome to our long workshop day', body: 'We start at nine.\nCoffee is in the hall.', agenda: agenda.slice(0, 1), timer: 300 },
+      { type: 'content', title: 'Introductions' },
+      { type: 'end', title: 'Thank you!', contact: 'Ann Example' },
+    ],
+  });
+  const ed = await op.newPage();
+  ed.on('pageerror', (e) => console.log('   page error:', e.message));
+  await ed.goto(srv.url + '/edit/' + pres.id);
+  await ed.getByRole('button', { name: 'Add agenda item' }).click();
+  await ed.waitForSelector('.status.saved', { timeout: 10000 }).catch(() => {});
+  await ed.waitForTimeout(1500);
+  const rows = await ed.locator('[id^=agenda-]').evaluateAll((l) => l.map((e) => e.value));
+  if (rows.length !== 2 || rows[1] !== '') throw new Error('the new agenda item vanished after the autosave: ' + JSON.stringify(rows));
+  if ((await ed.evaluate(() => document.activeElement?.id)) !== 'agenda-1') throw new Error('the new agenda item did not get the focus');
+  await ed.keyboard.type('Group ');
+  await ed.waitForTimeout(1500);
+  await ed.keyboard.type('work');
+  await ed.waitForTimeout(1500);
+  const saved = (await api(op, srv.url, 'GET', `/api/v1/presentations/${pres.id}`)).slides[0].agenda;
+  if (JSON.stringify(saved) !== JSON.stringify([agenda[0], 'Group work'])) throw new Error('agenda saved wrong: ' + JSON.stringify(saved));
+  await check(ed, 'editor: new agenda item after the autosave', { settle: 300 });
+  const cur = await api(op, srv.url, 'GET', `/api/v1/presentations/${pres.id}`);
+  cur.slides[0].agenda = agenda;
+  await api(op, srv.url, 'PUT', `/api/v1/presentations/${pres.id}`, cur);
+  await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'start' });
+  const sp = await op.newPage();
+  await sp.setViewportSize({ width: 1280, height: 720 });
+  await sp.goto(srv.url + '/screen/' + pres.id);
+  await sp.waitForSelector('.special.start .agenda li');
+  await sp.waitForSelector('.gate', { timeout: 3000 }).then(() => sp.click('.gate button:not(.primary)')).catch(() => {});
+  await sp.waitForTimeout(800);
+  const inside = await sp.evaluate(() => {
+    const box = document.querySelector('.special.start').getBoundingClientRect();
+    const within = (el) => { const r = el.getBoundingClientRect(); return r.top >= box.top - 1 && r.bottom <= box.bottom + 1; };
+    return within(document.querySelector('.agenda li:last-child')) && within(document.querySelector('.special .join')) && within(document.querySelector('.special .starting'));
+  });
+  if (!inside) throw new Error('the long agenda, the join code or the countdown does not fit on the start screen');
+  await check(sp, 'screen: start screen with a long agenda', { settle: 300 });
+  await sp.close();
+  await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'stop' });
+  await ed.close();
+  await api(op, srv.url, 'DELETE', `/api/v1/presentations/${pres.id}`);
+}
+
 async function main() {
   const srv = await startServer();
   const browser = await chromium.launch();
@@ -2993,6 +3046,7 @@ async function main() {
       await versionChecks(browser, op, srv, ctxOpts);
       await slideHistoryChecks(browser, op, srv, ctxOpts);
       await helpChecks(browser, op, srv, ctxOpts);
+      await logoChecks(browser, op, srv, ctxOpts);
       // Compliance tabs (legal holds, trash, approvals, audit integrity).
       const tabs = page.locator('[role=tab]');
       for (let i = 3; i < (await tabs.count()); i++) {

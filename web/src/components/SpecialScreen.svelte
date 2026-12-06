@@ -9,6 +9,7 @@
   import { art } from '../lib/artimg';
   import AvatarImg from './AvatarImg.svelte';
   import { displayHost, displayURL, formatCode, joinURL } from '../lib/code';
+  import { fit } from '../lib/fit';
   import { backAt, clock, defaultTitleKey, secondsUntil } from '../lib/special';
   import type { JoinView, SpecialView, TimerView } from '../lib/types';
   import { audienceLang, audienceT } from '../state/audience.svelte';
@@ -55,7 +56,8 @@
   const minuteLeft = $derived(Math.ceil(left / 60));
 </script>
 
-<section class="special {view.kind}" class:phone class:preview aria-labelledby="special-title-{view.kind}">
+<!-- On the big screen the whole screen is scaled down until it fits (a long agenda next to the join code and the countdown). -->
+<section class="special {view.kind}" class:phone class:preview aria-labelledby="special-title-{view.kind}" use:fit={{ key: view.kind + ':' + (view.slide_id ?? ''), disabled: phone }}>
   {#if view.kind === 'pause'}
     <div class="pausebox">
       {#if view.image}
