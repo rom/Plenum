@@ -92,9 +92,10 @@ func IconSVG(path, col string) string {
 // ErrUnknown is returned for references to items that do not exist.
 var ErrUnknown = errors.New("art: unknown library item")
 
-// ErrNoRaster is returned for pictures the rasteriser cannot draw
-// (emoji, which need the viewer's emoji font).
-var ErrNoRaster = errors.New("art: emoji are drawn by the viewer's font")
+// ErrNoRaster is returned for pictures the rasteriser cannot draw: emoji,
+// which need the viewer's emoji font, and background pictures, which are
+// photographs (see Background), not vector art.
+var ErrNoRaster = errors.New("art: emoji and background pictures are not vector art")
 
 // SVG returns the picture of a reference as a standalone SVG document
 // with the palette's colours filled in. An animation is its still picture
@@ -106,6 +107,8 @@ func SVG(r Ref, p Palette) ([]byte, error) {
 		return nil, ErrUnknown
 	}
 	switch it.Kind {
+	case KindBg:
+		return nil, ErrNoRaster
 	case KindIcon:
 		return []byte(IconSVG(it.Path, p.Color(r.Color))), nil
 	case KindAnim:
@@ -145,7 +148,7 @@ func Render(r Ref, p Palette, px int) (*image.RGBA, error) {
 	if px < 1 || px > MaxPixels {
 		return nil, fmt.Errorf("art: size %d out of range", px)
 	}
-	if r.Kind == KindEmoji {
+	if r.Kind == KindEmoji || r.Kind == KindBg {
 		return nil, ErrNoRaster
 	}
 	doc, err := SVG(r, p)

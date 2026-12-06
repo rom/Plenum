@@ -1,0 +1,1213 @@
+{
+ "encoder": "Pillow 13.0.0, libwebp 1.6.0",
+ "full": {
+  "max_width": 1920,
+  "quality": 82
+ },
+ "items": {
+  "aerial-coastline-of-estuaries-and-islands": {
+   "full": "98a27773d42fdeed0658531367d7036554e147f9f3fd6b2c0dcea87d6fc03d21",
+   "sha256": "8db69919a073f793349e2eee27d308a271aefd9b5e5c8972f8e6e3f752e2ad63",
+   "source": "photorealistic/Aerial Coastline of Estuaries and Islands-20.png",
+   "thumb": "04f6308fbd5a11b1bd805357480ca64570674e34ab629b890429596dc8e527ec"
+  },
+  "alpine-lake-at-rose-dawn": {
+   "full": "74c39e51eef1b6b9b2dd0e7aa455224b8b5acbbbc730da83ef1f55aad8585930",
+   "sha256": "d91a576e57282d367e756fee509cf1b0be15771f4e744f35c165c32825352003",
+   "source": "photorealistic/Alpine Lake at Rose Dawn-2.png",
+   "thumb": "971d82ddd7f8b2077f1a23cbf4c015d9005a54cc6fd092eb4ef81219278fda61"
+  },
+  "amethyst-and-quartz-on-natural-stone": {
+   "full": "550abc52f7315caf2e80ff01d1bfab474886b8745e446dea7758c7d17dd130f7",
+   "sha256": "776c6883a40268f70d38e14d1a03cf338d98c30acc7542c82a1275a85b491db0",
+   "source": "photorealistic/Amethyst and quartz on natural stone-52.png",
+   "thumb": "29d591824f64fb990aa7f53cbc8aa55532fe7df37278dbda3a148a086980558a"
+  },
+  "ancient-meteor-crater-from-above": {
+   "full": "9428aacbc074c77ee50a7f32fdea415cfc04c4b6a414e6272c76c3e7779c500f",
+   "sha256": "f16ff32128b923b650076fe8d844f10a84b8966b26b87ee4b6d81c078441b2b7",
+   "source": "photorealistic/Ancient Meteor Crater From Above-69.png",
+   "thumb": "8e730155af66a06b57f6949d84f4718c72f503d4397cd33d03835e0af0e46943"
+  },
+  "assorted-cookies-in-warm-natural-light": {
+   "full": "9ddb1fef808dc3e13c263f05cbfeb6ea99940d3acaf2b993ee9658cb903516cc",
+   "sha256": "beacac1ba4c9e5a89bd527af8b5a8404f4c54264dc84fcc9e05cc9240dee4301",
+   "source": "photorealistic/Assorted cookies in warm natural light-39.png",
+   "thumb": "b2825b845d1e85baba742ca98526d719df705144b36894aff5a2e3a1579107e1"
+  },
+  "blue-circuit-board-close-up": {
+   "full": "2932a16e3e03eb78b2ae6693b98e978d0ea60c3cfeaf94583db0773ba8514369",
+   "sha256": "49e722a3b5a85ec25e75183d49d6b12aa339e096aa6b535ee7ae942b29aaea72",
+   "source": "photorealistic/Blue Circuit Board Close-Up-6.png",
+   "thumb": "98ac994b2962432a22fe2e34a74d01e72d55f05682d181c8f62e6315961f8a30"
+  },
+  "blue-hour-lake-and-pines": {
+   "full": "8a7a63e8a6a2902108e18e2dd456fafdbcff093901f5c8fe8aa66c47e42ecbb2",
+   "sha256": "35a993abd2afd13d0c276f6ae518290d3f256ef4f518b964662312a0a61ff254",
+   "source": "photorealistic/Blue Hour Lake and Pines-2.png",
+   "thumb": "50070e8ce95b1c76abf1319a9ad9fbb2c9ac1645ffde1ef0ebd922fc996db32e"
+  },
+  "blue-hour-skyline-reflections": {
+   "full": "63bdeca2c8d4336daaeb104c3b8be3dbce95df5601752fa4fbcc16ccf15710ac",
+   "sha256": "40fbae462047d71f6cb60d3477e25f88bdfac4b46184c02a6413e2c2a8335762",
+   "source": "photorealistic/Blue hour skyline reflections-57.png",
+   "thumb": "3ac492a95a77e15274c85e6318f8534a5078d52dd7ab4e9a4356f1bc06b1a861"
+  },
+  "blue-lit-data-center-racks": {
+   "full": "ac39a97487a783105335a59c302d36618d8a5dff4803d7f6623effd4d6f284a4",
+   "sha256": "a168d00cb012af10b5bc55b1777b231a1280adb019b995ad2d687ff1391971c2",
+   "source": "photorealistic/Blue-lit data center racks-18.png",
+   "thumb": "df8f9cbf9929094a581d792b3dd64650599229ea57fd9d824aeda4d52ce59327"
+  },
+  "blue-lit-industrial-control-room": {
+   "full": "a1ff8241b40d68ad99f1c3d7c68c3c503519b23b1e9acd0b33e504d253bf193c",
+   "sha256": "5208d811ea12f4ada5ebfc1e77ea05070f6700d6ac727bc6c6947f19daec77b2",
+   "source": "photorealistic/Blue-Lit Industrial Control Room-41.png",
+   "thumb": "4d34b08806db68419b65545779fe05d5b20a2281cb87808a0887766bf881f1ed"
+  },
+  "bold-geometric-blocks-in-vivid-color": {
+   "full": "b847cc060b73437518cad4b9babfa7ddd25b182b4cdbde81643d79f97d682579",
+   "sha256": "08e4f3afbbd225e9cb1df81ed094c1e255988c67ac90889c1469b6eba45d97c7",
+   "source": "abstract/Bold geometric blocks in vivid color-6.png",
+   "thumb": "472ae9448d6558bd532252458b18f1a96cdaf7488c19ec08f58402c73f266ef5"
+  },
+  "brass-gears-in-a-bright-workshop": {
+   "full": "7e57796b4eedef99e949d09a059adc37ff893e38e49658b467c8bd07e7ddef18",
+   "sha256": "24715aa81d306b9f1ca72ca512a5a586582ff3fea6da787e68e9739df0066da9",
+   "source": "photorealistic/Brass Gears in a Bright Workshop-31.png",
+   "thumb": "10bfcc9c457f35ff98251ba5a987b9cddaeeb9486095bf75c9fa9df6b59b0303"
+  },
+  "breezy-summer-meadow-with-daisies-and-lupines": {
+   "full": "4350afb96567c5a39c3a7b31bad7653b150a40c7193081f797832036337a0131",
+   "sha256": "a29a908ebd64e896045eb7d137812e6985e85e62652dd7daab2ae30fec9da9bf",
+   "source": "photorealistic/Breezy summer meadow with daisies and lupines-21.png",
+   "thumb": "fc0d07d4907287f71874faac0cf5286ce3e2420c1c7831ce4e8acbb05677556b"
+  },
+  "bright-communications-room-network-rack": {
+   "full": "a2d53abd9e23b29868d8ad38a2042310342c34306262d4db7f6c47fa4871bed2",
+   "sha256": "6264f10d729c3a3ae49512f047700a19c33b53517c40771cb9206fdf565f3aa7",
+   "source": "photorealistic/Bright communications room network rack-26.png",
+   "thumb": "85bef843975f040b939e8153cb376c6dcea4ad44a38ae4b342faa111e17ede7e"
+  },
+  "brown-bear-fishing-in-a-mountain-stream": {
+   "full": "7c9382adef58ee466c271e87124532f3ad6a2a3378a462c2cb911659f85de62b",
+   "sha256": "d287b5f8bfcd98e34515857f9645ec08ba46ebb09008f225ba1aa809ed9c1b10",
+   "source": "photorealistic/Brown Bear Fishing in a Mountain Stream-64.png",
+   "thumb": "b1eddccae56ef2a37e3f4674282c01e4181ae1e5c6c31c710adac7294bc9eef7"
+  },
+  "calm-blue-and-sage-gradient": {
+   "full": "bd48218219a952087f728f4c4819e7ba927758e06f0f472b039b0e3f06fb59c5",
+   "sha256": "4de8ffe4ddff377cac4296b7ea4485f1bdc3604728b46d3c385adc94e1748621",
+   "source": "abstract/Calm blue and sage gradient-24.png",
+   "thumb": "8ca278a8e843565c0c801fe3e54f5ec2a6d1eb11c0a55681e2c3f3ba722edaab"
+  },
+  "calm-scandinavian-paper-cut-layers": {
+   "full": "3821e17fd466b72214e8929952bf21aa271707d885231b9399d1cff2a83bb441",
+   "sha256": "bd39a03ed54d80e898c8936af2296d3038ad7038592d622ac220d370c7ed0326",
+   "source": "abstract/Calm Scandinavian paper-cut layers-5.png",
+   "thumb": "156f69ac49d4d582e56dadd9b8594a6a870a9d7b81a82f691a05e3320fb6a5ee"
+  },
+  "cast-iron-tea-by-a-rainy-garden": {
+   "full": "bdb295d08f1630a3b1148d4c953a23dd3618cfdcfaec3b2aaf9ccdf48fdf135e",
+   "sha256": "ba6d0ff90e536d11416d577c9e835ccc023b71b7975fe2dcda6cf71089e6958c",
+   "source": "photorealistic/Cast iron tea by a rainy garden-47.png",
+   "thumb": "bb595ccbc2282bb4ed85690f112fe3838d82211be264219a6aed3ffe7ea38d81"
+  },
+  "color-sorted-gemstones-on-charcoal": {
+   "full": "a1fa9a4daf62c8f42295fba0b0e840eb98f8b5d447582e10b7d9c171e1f24d8b",
+   "sha256": "633f4006a30f31708ef5de62cea274052b6be0d8affa44ba24c9829af6d62533",
+   "source": "photorealistic/Color-Sorted Gemstones on Charcoal-61.png",
+   "thumb": "70fdbb0f47462f88d41767c80142c9846b447c899892efc6709f912c94757a33"
+  },
+  "colorful-abstract-tile-mosaic": {
+   "full": "abb0ceb041144d5f9b4285e13f9e6bb17ede2a0e643fde9fb72f30a7ad3f9168",
+   "sha256": "1c5ef6186304510b7881fa16009e103e0ca3c55e4a386194af612984aa8f8108",
+   "source": "abstract/Colorful Abstract Tile Mosaic-12.png",
+   "thumb": "2844009a6a7bf767638eff16031d540489e61ed57ce15dd9225d2b3d979e7ff3"
+  },
+  "colorful-nebula-and-distant-blue-planet": {
+   "full": "7d1220f31fdc3c6244ac76d65111de81ba57f53d135ff4fa15a34cbd057e8771",
+   "sha256": "8edf9610cc64dead6a528fd05b1bde688c2ad7732d7f272f5c83e3b50b9ac2d3",
+   "source": "photorealistic/Colorful Nebula and Distant Blue Planet-1.png",
+   "thumb": "d3b3f6511c73cca266bb522a9c61ad6391401d519764c0b1baa3599f955ebc24"
+  },
+  "cool-blue-server-aisle": {
+   "full": "dc2985ffd1a0ce06602862e4359bb3ea0bfeb28413c8c8b950c0a85b6b32a8ac",
+   "sha256": "c87b62b77d1a4c2a7dfa375a7960ea3ac90b63838062f79f7f9b584303cae6bd",
+   "source": "photorealistic/Cool blue server aisle-16.png",
+   "thumb": "ae0f736efbbdf3d65e1059ccf9b6f33256e830661af06e5712e9a87631bb4602"
+  },
+  "cozy-rustic-dinner-at-dusk": {
+   "full": "1fdbaeb7de2dec982cc4643caca396280a5ec081db7755582d40c567aa09b240",
+   "sha256": "3d17594f71c97060ccf5f70b137accac6db3265b9a9bc691bcd3ccc9819edc0c",
+   "source": "photorealistic/Cozy Rustic Dinner at Dusk-52.png",
+   "thumb": "2ed23817bbdc5e943891e219dcaaa5466f548ff066216af9a300843d51c688f4"
+  },
+  "curved-screen-workstation-in-a-future-lab": {
+   "full": "caa037e803ff62e97292d67fa1bb537a055862a5f111a4f6623b809cb2651c10",
+   "sha256": "f7992aaa63caabb0083e34a081dbc185986f3e6fc4cf6c57a625e6383c7829c8",
+   "source": "photorealistic/Curved-Screen Workstation in a Future Lab-13.png",
+   "thumb": "a4490436ee24af1d355fe282be26c0c36a051a4452de48a32665df931fe45e91"
+  },
+  "dappled-light-forest-picnic": {
+   "full": "d0b7eba02817e1de434e4bce04da851e028a4f82451887c35bbf5d8c8a0a3a86",
+   "sha256": "c1b484a12425f87f714ebb739c0fd4d15fa5231f23fa634d215b2b0f1e19ac88",
+   "source": "photorealistic/Dappled Light Forest Picnic-42.png",
+   "thumb": "9a36cdc757555e8d0d23f7d2c832a543b54bb94694ee96aaced3bee9efe4f7d6"
+  },
+  "dawn-over-an-empty-athletics-stadium": {
+   "full": "0ebe3b141c9b86ffc5a8ac926f9c53629ed028e3f8a27784d71afb1f44458b95",
+   "sha256": "4f34201325309581560f083cd46aa6e2473c731950458337f62e14cbd52a5b6d",
+   "source": "photorealistic/Dawn over an empty athletics stadium-59.png",
+   "thumb": "8781ced93f7d8ad2198c803704bc2a4c7d09a6b411eb271a6f70ee8801c25a8a"
+  },
+  "dawn-taxi-on-a-reflective-runway": {
+   "full": "90ec0a47c71e1bacc9b180a13179c31269678f6bc14b5a7e7ec8c5d610280783",
+   "sha256": "63298832a3b91ef87ee793ece4205032ed5b9ea911d3ebaae177faab02e279a7",
+   "source": "photorealistic/Dawn taxi on a reflective runway-51.png",
+   "thumb": "5b02e2f3d2ba4118fa095773e6f1612095ea9f9d16f44dfca85422123771c60e"
+  },
+  "dewy-meadow-at-golden-dawn": {
+   "full": "762cd3a588e6348f062a7dd768091d730a807000a1c87daf0b240a32a16e4abc",
+   "sha256": "af410e2794eb21c1e802711ec7b9d7f9dd3ac416769dd7cbc9461c34ce35b21a",
+   "source": "photorealistic/Dewy Meadow at Golden Dawn-5.png",
+   "thumb": "e05c4da62ad4b65ba4a8a30c181be63b9a7819c5808d5964346799869a108409"
+  },
+  "dusty-blue-abstract-organic-hills": {
+   "full": "876866378872f7c2c5b6fb0224ae7e150ee3a48a6027e8a2a65df35e32b6eba8",
+   "sha256": "f8ec240febb5eed4993ff98b2620d44ab7c1e30822ac85a6fd33a34772e16b2a",
+   "source": "abstract/Dusty blue abstract organic hills-4.png",
+   "thumb": "d610f8506c835540d3776e244bc95a6f44a007c52de249dca96289bfcb8f357c"
+  },
+  "earths-blue-horizon-from-orbit": {
+   "full": "cb039bde8525b404274313c2aa7c529d209a8b087cf87d4066133aed86ce05e8",
+   "sha256": "c4e1ea380a1abd045afb74c8cd1489572f15feaced9234edc00144b717a4b99c",
+   "source": "photorealistic/Earth’s blue horizon from orbit-6.png",
+   "thumb": "710106d6859c409be0daca3a55d85cabda25dd34193f923baae4fa2bf4b0ca5b"
+  },
+  "electric-geometry-in-blue-magenta-and-yellow": {
+   "full": "f86f440a5f04324b0a07d254a327c848cca2ae6936ef26651c88832fe29a1abc",
+   "sha256": "7e2bbf13bf6e907a983ac95fe6ac7234526ae3301d7b2b05ad59c0b82af0175f",
+   "source": "abstract/Electric geometry in blue, magenta, and yellow-5.png",
+   "thumb": "f19afc0202e75bac5a8c0412ec07d0eb9a8310cda86189a322d55f2c7e48ef40"
+  },
+  "elegant-analog-instrument-panel": {
+   "full": "1e2fea6f290db1cbd14c0cbbc0de4cad22445c3c8b19bda004191782e35c47a7",
+   "sha256": "f1bbcfc58839b750d0e2a28143f9cf626e84721a15419f78f63246c32437c915",
+   "source": "photorealistic/Elegant Analog Instrument Panel-12.png",
+   "thumb": "490e63700b80b4a9811825cdc4ba253e26c67ae19a5f59bdd7fca133e88c0f4e"
+  },
+  "elegant-porcelain-tea-set": {
+   "full": "34dded364c2a5ddd4bd6f9f5413555dcef09c765e8b8bb478c9c3c1b2663c203",
+   "sha256": "5e327564c636116143f616dc9f3df95573962041e652bdd0cb48e9ac93b3266c",
+   "source": "photorealistic/Elegant porcelain tea set-48.png",
+   "thumb": "41cd744fb5ca108fcb7364db6a1329ed8ffe2e315b5d9157bd4f16b1901d6373"
+  },
+  "emerald-and-fuchsia-geometric-panels": {
+   "full": "033d7699aef54bdccd5a68c5598d8409c3b7be5900a0198390cd8d60cdf2c4f2",
+   "sha256": "10dd56cf9ef6de3432ee4b1f5ad16faa9b3eeac59e26d62b4bb5fffccc3eeb3d",
+   "source": "abstract/Emerald and fuchsia geometric panels-3.png",
+   "thumb": "19cd8d12b42b347861c332c773d294af9dfd19bcd039e07d9608c608575fc924"
+  },
+  "emergency-dispatch-center": {
+   "full": "a8c8bb65d3c81b561c17854d8e6a997c575217879e12e5cde9b27e567f69f3ad",
+   "sha256": "95d12a07eaf3a0897d42412189c5b836ca66c44ed56bc5628117e044ae85470e",
+   "source": "photorealistic/Emergency dispatch center-39.png",
+   "thumb": "7c9f822ca520c3934d3fcc35f1e8982dba3ded3651b577b2b9872a30fd8974b0"
+  },
+  "empty-1980s-computer-lab": {
+   "full": "200f94fdd123faa847b8e6957d9b0ffac9b8ac088cf4e5231b32ea5cd84629fa",
+   "sha256": "1ea95913fe9b91d28740f6c6f6064e39d89efd8f89cf270b2ccf38a86fee9984",
+   "source": "photorealistic/Empty 1980s Computer Lab-9.png",
+   "thumb": "8143f12e39a9409869a38e0ae7999736ce8325c26b565f30ab4d361abdbbcf7e"
+  },
+  "empty-mountain-road-at-dawn": {
+   "full": "a1b85e31d702ed6fbb5d32c0b63226ea2506d95d35f0c3a219753ca05253e6f0",
+   "sha256": "d94294cbee188a69d87baf028d2ea1c6b65144f94e1a43cd7d0ad1664ef7100d",
+   "source": "photorealistic/Empty mountain road at dawn-19.png",
+   "thumb": "cb640129f07cf6cf8007f4c4764b04a96ce6d18469542555ba9984aff4d4246e"
+  },
+  "empty-pit-lane-before-the-race": {
+   "full": "fdfe771f195b1ca9dedaf5948f116ffacceae16d3429f61ab7d44c23d215f96d",
+   "sha256": "721ed7c1c03d340c97689daf753dc567ca6993a2566bf529627c4ab754073f68",
+   "source": "photorealistic/Empty Pit Lane Before the Race-58.png",
+   "thumb": "6c61b7375e96ded81843c8f4b465950e5d6c44692e312c03111f4d829aaccd71"
+  },
+  "etched-meteorite-under-dramatic-light": {
+   "full": "9a90cecf89d2e432255958a407cce105628da6c6727120fa274c4c573982f822",
+   "sha256": "8402e60c754338775d2cf5fcf79c267796059559a54b5e7b4c95f798298fa120",
+   "source": "photorealistic/Etched Meteorite Under Dramatic Light-75.png",
+   "thumb": "3a23ef089d208c4833263bca2f1cd6627083d979339ec002facbf80d57fececd"
+  },
+  "ethernet-connections-in-sharp-focus": {
+   "full": "506c68a6eb94d48dc85078e673daf35f4cc37b6db6235047f7d9c3a5ae0ca141",
+   "sha256": "dfbfebe9b5cc29671168e7626766a6a73c19c3974186c7a987147c300b95098f",
+   "source": "photorealistic/Ethernet connections in sharp focus-25.png",
+   "thumb": "d245bdc01ab7657cb0923b730e882d1ad332a1434de78897090fe685639e83f9"
+  },
+  "european-countryside-from-the-train": {
+   "full": "eefec486fae142d991dc65e0fe02636fb40bdc11c8f8507e4986eb7e4181a9cf",
+   "sha256": "bafbc23c018dc8eb64fb6a6c7ddbe5cfe96ef0d0d2ca3b115cc91fdf73646a67",
+   "source": "photorealistic/European Countryside from the Train-30.png",
+   "thumb": "4008c0eee7fe8230dfcd969903c8ba9579c8ae63094d8813cc8e188b94c8ef61"
+  },
+  "flowing-teal-seafoam-and-ivory-ribbons": {
+   "full": "cac34d8a00d6cb49b4d57d935a4d7e8d10ead3a70a6e0bc5d3a67da2628d898d",
+   "sha256": "65941844b725acf32ff8dcd791df991eeb5bf7db0a0fa3e4a7f44ae356f00fb3",
+   "source": "abstract/Flowing teal, seafoam, and ivory ribbons-22.png",
+   "thumb": "428b33c27d715974a98eba18d42fde6820fa8fe7a84e22ff044720d9e99391af"
+  },
+  "friendly-humanoid-robot-in-robotics-lab": {
+   "full": "e97a13b13f4d7329b559f1b848b9a8b7a2bbe74300c2e00537c05b21047deafd",
+   "sha256": "c1e17bbfe3d88e11bbd8a21f3a83ca6f76bf6992ee0f1f32de980e33f6030baf",
+   "source": "photorealistic/Friendly Humanoid Robot in Robotics Lab-30.png",
+   "thumb": "cc4dd09947eb80c6362d73fdbd110b46bb2454699b2fe828c054fb525efb107a"
+  },
+  "glacial-boulders-beneath-distant-mountains": {
+   "full": "f9b69f6f06700373aa35c8927ccb9986c9b1b5a220b8c898a5589ce8dda68a32",
+   "sha256": "3badb0bc98db403925f73b9398b5eb47852e2ea759ccbca10f9e213e68523508",
+   "source": "photorealistic/Glacial Boulders Beneath Distant Mountains-64.png",
+   "thumb": "a4c3f21b43b045e818e14a1f96788dcfe007034da4b1c557e9ea8046b7389353"
+  },
+  "gloved-hands-inspecting-a-circuit-board": {
+   "full": "2c40bdc93e0efbe264f53d9e1c328092be70ac222af25b4a4bf7edd788ccb68f",
+   "sha256": "7521445807496a2ddd5444707392bfeacdbc8c58a43ae3d910ceb788f3cfd478",
+   "source": "photorealistic/Gloved hands inspecting a circuit board-2.png",
+   "thumb": "28722852d05e533902a519f88fcb06c89369dafc10a42629757f890e967864e1"
+  },
+  "glowing-fibers-in-a-patch-panel": {
+   "full": "fdbaa780f1c4b062ea643105fd77e842b4c03f3d5c500ac99f2536955fe6de22",
+   "sha256": "9a8290152500910c1004660ce076c6361db06f8fae6c3b3eb81303aea3f4b785",
+   "source": "photorealistic/Glowing fibers in a patch panel-22.png",
+   "thumb": "2483823df24c6257fec8c1c89b7ca0a0a923063941f0686686c9322f04b0010a"
+  },
+  "golden-birches-over-a-mossy-forest-floor": {
+   "full": "87aed19fc99d0b5438874f07f05046db13b8c9d9ce79c072d45bc112daa8279d",
+   "sha256": "bfc9237d0e46d17bd540e490824bcd9aa352ed1d67b7a1028a927dc2df989a17",
+   "source": "photorealistic/Golden birches over a mossy forest floor-13.png",
+   "thumb": "87722caa1bb826b73694dbb4fba44c06d7d866af8762690d3f16deca3e054a2f"
+  },
+  "golden-hour-skyscrapers-from-the-rooftop": {
+   "full": "ac6e4e153fd09f6fdadb72aaf0685844990b90069d5ac15c6b07c337fdcc46dd",
+   "sha256": "372374521672da86020c3040970452d254fc886b9f7856a0bedd180f52bd4801",
+   "source": "photorealistic/Golden-hour skyscrapers from the rooftop-55.png",
+   "thumb": "a3af6f1fcef0e2dcd03256939cbc6aba40ee6c8fe165506a8820af79075792db"
+  },
+  "golden-swedish-cinnamon-buns": {
+   "full": "20d3e2ea37ceef18d13209665b9d06c39bacf00a91b3b07941cd5d3b32d64c6a",
+   "sha256": "006f9c91cb738cb2adce1b69ceb0fd41e74d3724377c5c26fe0cf8abbad38749",
+   "source": "photorealistic/Golden Swedish cinnamon buns-33.png",
+   "thumb": "adb0fb43266ef14627588f9280290a7641f10a220bfefbe03f235c624dbfbb04"
+  },
+  "historic-european-station-at-dawn": {
+   "full": "13b977ee4d34396decf47a10e1dcf3d6f173f60d14653efcd9ed04ea2db07313",
+   "sha256": "2a7f4180c62bb53b83fd0569f3af38e371469c7ed9b641456cd9a222745354f7",
+   "source": "photorealistic/Historic European Station at Dawn-44.png",
+   "thumb": "13bd9d0ceacf33573d80a2e663b4ff23bcaaf59bef2cf8f14ea2319c1ffef47f"
+  },
+  "historic-railway-hall-with-a-distant-train": {
+   "full": "8346028b69ff5e29ec920b2db9c22901f4a82e3e2c5f42c795bcc25d203be179",
+   "sha256": "494c03364d2096260d350bf9832bb436a2c1dc1c1ceb524a4a9eac2fdc6f9c45",
+   "source": "photorealistic/Historic railway hall with a distant train-47.png",
+   "thumb": "b922d6b7db4138025c40be89aa37bf799df86da138b73489907b81f1817f30ba"
+  },
+  "horses-grazing-beneath-a-nordic-sky": {
+   "full": "b3420a04cf71bd7541c7db538101fe4904fcd214082005c6dd1ccfac507af734",
+   "sha256": "2888318fa69531c0976ac3b74e3122152d2f479b1cdc7bbdde1602a8f0cf04f4",
+   "source": "photorealistic/Horses Grazing Beneath a Nordic Sky-69.png",
+   "thumb": "796ea5e547c512ff41e66cccc92bdb23a01ff6fd4d2784520e28bca2a62bb259"
+  },
+  "iced-lemon-cake-with-fresh-berries": {
+   "full": "cbf562beeb71ee01d2b5ee2b7837a8a5058756f93ce6a7a85f6ead4a0491eb88",
+   "sha256": "44bb400d47a596e2324ab83870096046d2653c600a73fa14b28dd872c09fd7aa",
+   "source": "photorealistic/Iced Lemon Cake with Fresh Berries-37.png",
+   "thumb": "354ae5e1ea4e94b3e037ec1b14e4a436e91c7b8007895dc21af8b0d3d079e221"
+  },
+  "icy-moon-beneath-a-banded-planet": {
+   "full": "79149b087529cdb71559b69d5dbb7c70a21db548fbb6b03171ef581c6866c7e1",
+   "sha256": "3e678a9dc403092795aba15c76b0b98658f567c465da5ee58187e8247831e84e",
+   "source": "photorealistic/Icy moon beneath a banded planet-50.png",
+   "thumb": "18abd454e9106fb5d4f9e8ee028b3974def9fa9aef8289c477a2f21ab3822ea3"
+  },
+  "industrial-control-cabinet": {
+   "full": "eb760af0c6d9740fc2b9d9a8a5a9cfeb665599434c08d4c708cbcfdcb8865ced",
+   "sha256": "2abdcf5a94c0d4afedd18d23e358fe339df7d1cd646be50f41160b8f1f65b17b",
+   "source": "photorealistic/Industrial control cabinet-34.png",
+   "thumb": "88a4da5ee9a9d6b8e7528120b761c434e5218b53659f85cffd4e163e9714ec78"
+  },
+  "industrial-plc-wiring-close-up": {
+   "full": "fec9433e128961f33102afe1b3733aeef1f3250c9eceddcae00d8c7b9afff94a",
+   "sha256": "2b24d4286a724ae0a017da467f893770cac5d870d6820c22256f83eb8722ceb9",
+   "source": "photorealistic/Industrial PLC Wiring Close-Up-31.png",
+   "thumb": "0f990cf20edf4eee054d8c8d5cfd40765892cfce8a7897e606497da75aff789c"
+  },
+  "industrial-robot-welding-sparks": {
+   "full": "f8c9296ce2e0f99cc33b7b473b12aca4694277ac2bf430bfa4cf4312aeb94685",
+   "sha256": "a66e522cf57edb639430edc9a22199e46efcd6aa580d25f872d0a6492b08aa9f",
+   "source": "photorealistic/Industrial Robot Welding Sparks-17.png",
+   "thumb": "b836b51bf3b280662297f1b7d60485aa023a5698b5d10b186bd926cfd35bd489"
+  },
+  "intricate-agate-bands-on-slate": {
+   "full": "9ee96cef07265c04ae485e649a88200de9cc17c2709b1cc9c6aa3efd3acb739e",
+   "sha256": "a27e8bb01437271c7085501ac1430b5180d2bf5d8abb916d8d0b17693c1c3e7f",
+   "source": "photorealistic/Intricate agate bands on slate-46.png",
+   "thumb": "56d17bab342e51af7ff4d678470ce8d0a437a214c194e6740e35f95c1a734f9c"
+  },
+  "layered-sandstone-and-basalt-shore": {
+   "full": "7ec74c4b74a5a38b880053c77617bbfd6688e3113995d524093f7111b6def607",
+   "sha256": "e3cdde57eaf1b0550f208acc792d7423a38025e03706b865cff649653e7a6eba",
+   "source": "photorealistic/Layered sandstone and basalt shore-70.png",
+   "thumb": "cf3463e02b4a5fbeb47b8a1f89f671d9783f1a3f6973cd5c9b8d8b574ac02ec3"
+  },
+  "luminous-fiber-optic-computer-core": {
+   "full": "747a9ab108571c64bea92a6d2f2a9efc7476718a9b3b27d031555e01aecfc298",
+   "sha256": "55d8d704f5af6ccb87637997ce18027ca6e839567f4905c588acd11ac41459d8",
+   "source": "photorealistic/Luminous Fiber-Optic Computer Core-4.png",
+   "thumb": "06b9d8629791efa5838f8a20b2f9b8de40f5bab1ec9eb49c388582866007b9b1"
+  },
+  "martian-red-desert-under-peach-skies": {
+   "full": "a92cef1473967e7deead80e8dbad0a6608c2e89af565132b6ed3fc5f5ff958d8",
+   "sha256": "e8fb49dedd669e85984eeb86c2b86cd8ba8986b4407a6672f9d3504d7ae4c396",
+   "source": "photorealistic/Martian Red Desert Under Peach Skies-56.png",
+   "thumb": "32cc8bdaa03448023bce16dbfa26ae49ae299bc43c49647b49f10f8fccd972ff"
+  },
+  "meteor-impact-over-a-desert-horizon": {
+   "full": "9e6cb93c46f33b128c1e426fda3c0f69d5e5a2e9c8dcf2e12ac86cb221e62e76",
+   "sha256": "1c8afb9ffb793319bbcc1ca370efc2779cb2386d7f5071610e4314a5364d8a1d",
+   "source": "photorealistic/Meteor impact over a desert horizon-68.png",
+   "thumb": "6719c34b417055fa9fbbb9f3ff37ffd1c4364a09925839997be2bce8c8c9735a"
+  },
+  "meteor-over-remote-mountain-peaks": {
+   "full": "683b2b47904ff024f9a2ba68710e88a4c066c5efaf2e2d3e4db435042fa99cbe",
+   "sha256": "dda26e2495a62f6ff85bef500691d058995d337a0fa753f3bb0faeb4777867e3",
+   "source": "photorealistic/Meteor Over Remote Mountain Peaks-74.png",
+   "thumb": "623f5dd7655d98b3a793f6674ffe2dc473612c9f12d7e1914fadaf89daa918ba"
+  },
+  "meteorite-beneath-a-starry-desert-sky": {
+   "full": "96fede731c20abf065bae96d2e22aa0dca61b58ec7748a05a7dbeacb0791babd",
+   "sha256": "e698b31223da77db5d13bc33191e850048e3b0e084bc30d1720fd81879c33aef",
+   "source": "photorealistic/Meteorite Beneath a Starry Desert Sky-71.png",
+   "thumb": "8490862c4efb5a10525b942efa13e4a4ebe4067b7d90e8b3d7f16cff0614ee4e"
+  },
+  "meteorite-fragments-and-polished-metallic-slice": {
+   "full": "6ffd53340c850f61a75d78b36a037e3c0404c77f2ef6948503682ece76513903",
+   "sha256": "42cc0a18db64e8fd6dec46ae06233c2f4435b67882cb499997459d64b10bbd66",
+   "source": "photorealistic/Meteorite fragments and polished metallic slice-73.png",
+   "thumb": "83e1dd5ab4d682c6fa7640352e121a0a1c98fd5b1b9dfb5ffdfac53cafd91ba5"
+  },
+  "microelectronics-under-cool-lab-light": {
+   "full": "57904d17450c3dbc6c71fd8b61143be3f041978c1999dc659a0a66cc49cf057e",
+   "sha256": "d50e75af5858d62e416497cab1ec4a11fb38c8d692c1dbe50a172b7a4fd2837d",
+   "source": "photorealistic/Microelectronics under cool lab light-5.png",
+   "thumb": "c0f997804c92bf662016365372e2261edee4887c92961f66c1cac90f4b2bffaa"
+  },
+  "minimal-sage-and-ivory-terrazzo-background": {
+   "full": "73ec9f3f550e4255197b6575454c70f90b029a76d41db72039c9d8fc31bd5a59",
+   "sha256": "a06b60219e52fcbbbac21c83b49e79bb8e4ef7e262b838721f1fce8a38dc8a9c",
+   "source": "abstract/Minimal sage and ivory terrazzo background-13.png",
+   "thumb": "30812a010b3b7aa7d423debb2fbb32d102a9a3f55446695a70b208ccc0d4bca3"
+  },
+  "minimal-teal-arcs-and-circle": {
+   "full": "7c672c85e0972468678a162e4df9bb7b3941cc78e145c00205da1ea288fb6d9a",
+   "sha256": "1974a9419091d1587b179edba874e65d55ba7d33199ad99830d53e5385fade7a",
+   "source": "abstract/Minimal teal arcs and circle-9.png",
+   "thumb": "e3d2e1539c0009ea436bfe09b81a490f0ab781c75fafd0fd34ef4c65498b601b"
+  },
+  "misty-autumn-lake-among-birch-trees": {
+   "full": "4eb6a4b5256458af4e64ff25870e0f2596edb1e2b04aab9222cc04b846a8b788",
+   "sha256": "719c210dcab727f4718eb4a607db52a9a1c0f9a15f119e5cb567b7999c769ec6",
+   "source": "photorealistic/Misty Autumn Lake Among Birch Trees-36.png",
+   "thumb": "cc85f402b15fc999a7b5dba2b111d250d1b9ad661eb097cd2187e96a845f82a9"
+  },
+  "misty-autumn-rails-to-the-horizon": {
+   "full": "1ae296100e910a85f104785380f8331b7b1fd0283c375ce4389413f244d64838",
+   "sha256": "65a353500fe99c7d7d8a2527d23cb933af018aea63cdf39a752c4b31e9c4213e",
+   "source": "photorealistic/Misty Autumn Rails to the Horizon-17.png",
+   "thumb": "2c3c07228ccf59cb9062566eb38d41dce6af766fe809d2a43b69cac2dcf70824"
+  },
+  "misty-japanese-garden-pond": {
+   "full": "f75ccf8c79eb6ba9d506ba43bd09761441f1d33aa302df874da07bab28157efb",
+   "sha256": "56b6c870296373fb4e6fb15050235848faa2edd9c558cb7fa90c2f8ace99a652",
+   "source": "photorealistic/Misty Japanese Garden Pond-28.png",
+   "thumb": "9b449ecf0157a2f9f4f77c499946ba9639b0f1f9b5e824d02e39d793cfd14bcc"
+  },
+  "misty-layered-hills-in-muted-tones": {
+   "full": "3bf8e43acfefdc97320e2978bb683aeb9fab3b5e0e648f94fe27c9bd445d21ba",
+   "sha256": "530271f5a69225deb310b6385c3153a3f0586a3cdbec668d7ab370d683886ab2",
+   "source": "abstract/Misty layered hills in muted tones-12.png",
+   "thumb": "55c1205799dc0f05e316053d7a7a3ae6d3d693d38b1cc1c92fe8be71602175d9"
+  },
+  "misty-pine-lake-reflections": {
+   "full": "10d1827e8c9042902d200531f00a5173cfabb29dbdcc95355dfc44531db231e4",
+   "sha256": "b35ddcbf501b962fc330aef47e8b37ac0a0c2d049f231a83a2dd7a0eb14f161c",
+   "source": "photorealistic/Misty Pine Lake Reflections-10.png",
+   "thumb": "549e154f49cbd68c4c0745be90c66ac8d86cb8f5b2a6e73bc52c2b34393690c4"
+  },
+  "misty-scandinavian-peaks-at-dawn": {
+   "full": "6e27c5bc5cfe266eeb0bc308f9122ab2576785a9c88e8450bc2053793a66d78d",
+   "sha256": "3250c079dda0b938e20c2c3e1fd4af728f2ce27f25428a4daacc2c819a6cebcc",
+   "source": "photorealistic/Misty Scandinavian Peaks at Dawn-1.png",
+   "thumb": "848719095f53077527ce9205d736af1d49ef92d0a833d90fd5b5760960cc51ee"
+  },
+  "misty-sunlit-path-through-spruce-forest": {
+   "full": "2d6952910c8f3e235fcbee200bc56e66307698d7550a30c5d11c7b00b584b628",
+   "sha256": "2889f62bf812008589d071a9b863f76c8467ae05d94a75d1d575158b242e6fb2",
+   "source": "photorealistic/Misty sunlit path through spruce forest-12.png",
+   "thumb": "b358fae28b082bccf84b6125aadffe79cea8c87ea56e3d9103e5fdbfdf464fd1"
+  },
+  "mobile-robot-in-a-research-lab": {
+   "full": "789eaf454f3abf8bdab2c26f0ba9cd006f6425c379e5cb53faf6dd45fee6a133",
+   "sha256": "a451c9de4f83c4d01631ec9fc1cdcf48f11879f3dbe59c3f43a5c7bc70ccdedc",
+   "source": "photorealistic/Mobile robot in a research lab-27.png",
+   "thumb": "b7e533fab13fe4adf7cfcfbd6d41a38bac327edbae85a1401acdfb3d3b9b39fd"
+  },
+  "modern-design-studio-workstation": {
+   "full": "cea4e34e0ccd8108a85fdd6b1df80196a82d4f7de480a2c4ffdcc95b6a035ce4",
+   "sha256": "fd3e69eba53c5aea0cc10f6294ebc0c4c431e0491ee19b243350597076cee2a6",
+   "source": "photorealistic/Modern Design Studio Workstation-15.png",
+   "thumb": "b455392e8eb24ba46ed36c7cdf4847d373813f7b919741e8756830d07493d9f3"
+  },
+  "modern-desktop-setup-with-abstract-display": {
+   "full": "9cafeb192cd22ba4abd77a38c95b07077dfa1d0283e232e78e0764efd11d8419",
+   "sha256": "8122b903eeede7910fdeb9310cce04f8d868283f4e6a74f02b4a15da9d33e84e",
+   "source": "photorealistic/Modern desktop setup with abstract display-14.png",
+   "thumb": "1bfc4b08a5077bdadda0643ce628747b0d74f6eeb44c61cbed01de9b80266e9d"
+  },
+  "modernist-cobalt-orange-and-white-blocks": {
+   "full": "3e96992c3aa506dfee495bf7828d68b4134178c958227f7bcb398719a5419553",
+   "sha256": "e558f0f0eb7f3223618126131e17f2671464e2c8ddf4ab3c0e54a4ab8fbb30c7",
+   "source": "abstract/Modernist cobalt, orange, and white blocks-1.png",
+   "thumb": "d7b1dc3994a3f5d3d61ad4c78918c9e1009bbb2ff0b99f4b6f6bbe77e5e0e414"
+  },
+  "moose-at-a-misty-nordic-lake": {
+   "full": "92a1059edd96741a407b02270667648efec886b9d3981d164c85fd8676874d7b",
+   "sha256": "74bbafc492594643fb5d381f91121fae99a76ea171d76655f57568a35b96f96c",
+   "source": "photorealistic/Moose at a Misty Nordic Lake-68.png",
+   "thumb": "c6e8ba1740276a31f0348966bf8c6b830f241c0852a00a6bd77c3c02dcd31846"
+  },
+  "morning-deer-in-a-sunlit-clearing": {
+   "full": "a3779d9a9964cc2c7b4522c44bddec87ebc76109bac07b79ad154e29f27f9a69",
+   "sha256": "c0a216982e3e10db7a4961e8b211ecfdcd692af21d93340eb77dc291623571a8",
+   "source": "photorealistic/Morning Deer in a Sunlit Clearing-65.png",
+   "thumb": "3562d8f73e4c53a7208cea46e0ea9013dc68d99a846e3e023eb9b10f51b755c8"
+  },
+  "morning-espresso-in-soft-cafe-light": {
+   "full": "a994dd4d229e2f76c7556621cc2d63a6cd475d12cced23c240c1d98a74761020",
+   "sha256": "b402709647e12eff44f56d82039a3bddc3074882db16037f9330f7481934f07d",
+   "source": "photorealistic/Morning espresso in soft café light-38.png",
+   "thumb": "1273576274fa75d742ce7f610229ec18b62233de924e0b555bde8f2584ee2ced"
+  },
+  "morning-light-in-a-cottage-garden": {
+   "full": "a470d8a3007d359b174690c05c890aa2f95f3c97f9a0a66c18ca712b33d7ebed",
+   "sha256": "bc398dc655abaa6ab4736307c17b7deca6d16610eb4f9ae30321af8621f160c0",
+   "source": "photorealistic/Morning light in a cottage garden-29.png",
+   "thumb": "0a4e5ce78e26de324b2f3664dc54bd9d169c053569fdb5c898771e5190dc56cf"
+  },
+  "morning-light-over-raised-garden-beds": {
+   "full": "98222292616be33dfd6934599331c5fad63855a89a9fbd059bd5bd62d705ed35",
+   "sha256": "44f2ce41c663aaf2b1291c241adb14fb53f38ec9618045e1ac5a63a3d4c23664",
+   "source": "photorealistic/Morning Light Over Raised Garden Beds-25.png",
+   "thumb": "1b0737f1de4d2f8510dcd87348573c69a1990eecf665091f5094e7fdf1366d17"
+  },
+  "museum-mineral-collection-on-dark-shelves": {
+   "full": "9d0e4edd33695527e8aff834dbb74b1b7a3077acc007bc3adec5fd24994c113c",
+   "sha256": "f4981a023bad5074fd8fcdf3789f9fe90c4a32443df22fa24564461e34941791",
+   "source": "photorealistic/Museum Mineral Collection on Dark Shelves-66.png",
+   "thumb": "76f696135b2c68e5c6713782779952a0650b55c7f78c0ffdae5028f766a01636"
+  },
+  "muted-overlapping-circles": {
+   "full": "69368e27604410d4762d530833643a1fde165929c4fae637abb921402864b5ae",
+   "sha256": "975c6ff63ffbafe44fc43b44641d56db84f4fffe0cc43d85335529a5eff75982",
+   "source": "abstract/Muted overlapping circles-7.png",
+   "thumb": "8d66f6599ba5198b0add0b361b133dcde8c387f410ff0ee33898aa9b3682cc4f"
+  },
+  "muted-terracotta-curves-on-ivory": {
+   "full": "fbe7ffd2fedf5f8d4852577f225dd7465ade5fbe897fb00bcdda5e8d77499576",
+   "sha256": "222a6da34561779670a06a0447c99712b4a213e4c9711702354fab163362abfb",
+   "source": "abstract/Muted terracotta curves on ivory-3.png",
+   "thumb": "dbc4e3fe27dc65f17588f6468b3c7ae1080850adda6cef766dded778da22cce3"
+  },
+  "near-future-room-of-transparent-displays": {
+   "full": "86e1e1d617188345ffba70d0222996dc32fcc157155b31cf0d0c963c3efbcde4",
+   "sha256": "318a1c341c04476c852a2bb789eede2cf98cd759cac1877ed4ec544fccc41cfb",
+   "source": "photorealistic/Near-Future Room of Transparent Displays-10.png",
+   "thumb": "65420bfbbadc0b185cea38efae8a52934142b7e3bf3f9a31a211c73ba5803cf1"
+  },
+  "neatly-arranged-network-rack": {
+   "full": "0b2d58fabf9d8ec27ea509de4f91a09d4ddcdf5d180c765032c1d3283e4115a9",
+   "sha256": "bd739d10f08d143ee02b00b6721001a701672779bf99f884247aca626a04b830",
+   "source": "photorealistic/Neatly arranged network rack-21.png",
+   "thumb": "28491224ef4cddff63e3eb6f43c58afaebd3a7200db744e1e2518e4762273f44"
+  },
+  "neatly-wired-patch-panel-with-colorful-cables": {
+   "full": "1366581b7697b43be40ae61d6018293d116aa642bc5adbddcb5aae4f2db27b42",
+   "sha256": "ffe3173258b8d1969bdba10f1aa7c6d5b321aaa43081a96ceaf23c2b23c812f2",
+   "source": "photorealistic/Neatly wired patch panel with colorful cables-29.png",
+   "thumb": "c34a476a1fcd2ee2ffcd4f01a01bc84043717d2b30db0be58f85787eb1629d71"
+  },
+  "nordic-cliffs-beneath-a-clearing-sky": {
+   "full": "24edf2f84c0d6bbba89364e54b510a47265db4ef400f43618ebf841220085d91",
+   "sha256": "1c6e78a2c748f9aaecd3a3c28f305bde8baf071047fd66e053f56a0e58c383e3",
+   "source": "photorealistic/Nordic cliffs beneath a clearing sky-14.png",
+   "thumb": "4fa95d7806fa31608f63ee656cb31f92ebe70accd6deab7011530a47033661f5"
+  },
+  "nordic-coast-under-shifting-skies": {
+   "full": "7b0291ec8de275c8713a65f025b0d176e4d66b5e0edc2c5e2759c09497a9f647",
+   "sha256": "c62c61d14152bb1463619583ef0b30d0888af52c9e6fb8dc755a0da788cdb235",
+   "source": "photorealistic/Nordic Coast Under Shifting Skies-38.png",
+   "thumb": "e9d2fffbd74a0166d0e731f798e44dad7b2dc24058e0daa80b94fb402cd17735"
+  },
+  "nordic-mountain-relief-map": {
+   "full": "12100e83b1223ba496b1d370fc3541236902750edc48397450effdbb4f162fa0",
+   "sha256": "13e2c66aed7d3dcde00a2de97cb1b6c1d8bd120cfc711a0f744c3c100558233c",
+   "source": "photorealistic/Nordic mountain relief map-11.png",
+   "thumb": "f324a6bc126c600c81585189cd8480faeaea1b95c8d04d50c020ac18adf33038"
+  },
+  "nordic-open-sandwiches-and-soup": {
+   "full": "f49ff092b9138dcc90cd78cf24894cccde4f93a84aa8f650a7e6839793521efd",
+   "sha256": "4ecbda8400793e31888d4005bc6dd70f577f950df299314bc87c08b1b67a5c1a",
+   "source": "photorealistic/Nordic open sandwiches and soup-51.png",
+   "thumb": "4643e55e837eb2ccdce62bd8d15d18c5e25da573a31dcbecc63596907412bd9c"
+  },
+  "nordic-railway-platform-at-blue-hour": {
+   "full": "dc21ce2f53c7814363fff4de8350e84d416ce0be06b3bf1fbf36893ee6836e67",
+   "sha256": "46b633e515e68eabd079680cc20ba901618a4a027f6b8a3997cb2767c9b52da9",
+   "source": "photorealistic/Nordic railway platform at blue hour-42.png",
+   "thumb": "a2da0701c8e00d8ba2789e9f04c937f21b3ae7a33202d2e1463f315b992b1767"
+  },
+  "nordic-wildflower-meadow-in-warm-light": {
+   "full": "1f659fa1e603b94a508fcaa8caa016a14ab66bfa07b96846ed069a2881de5c7c",
+   "sha256": "ffbba902636c161964fd739569fd146b002f692ffbbcf524d4d623afffe57161",
+   "source": "photorealistic/Nordic wildflower meadow in warm light-3.png",
+   "thumb": "d60c88b4c0a495182d4e60d7ba4ec8afc7c4296e79a524faa6787fe237b3f5cc"
+  },
+  "nostalgic-home-computer-and-floppy-disks": {
+   "full": "66b35afaf58f33e0e37a633a46ab462e2f995b6e670650b11af5c9a06919ecb8",
+   "sha256": "97c50c79b052068ff4dccf6229db2a0d52d4e087ee0ba4c6cd2eaa88295cf8dc",
+   "source": "photorealistic/Nostalgic home computer and floppy disks-7.png",
+   "thumb": "17426870c06287915f7ec74fea52326b6e8242587682f340b1b6d8cb7fa4f650"
+  },
+  "olive-flow-with-clay-accent": {
+   "full": "dbdccf36da0342c4abf79958eefcf24d9db2471730d88478a55b230d57bd8608",
+   "sha256": "15c92e1f0a0481b6769ef830f629f1ce8fb7c279dc2b72a220c30389ea7076ac",
+   "source": "abstract/Olive Flow with Clay Accent-16.png",
+   "thumb": "3e3667370fd3cd286b8d69c0c9282934df8705ffb1ca78946793f5a96ab3baa1"
+  },
+  "open-motor-control-cabinet-in-a-bright-factory": {
+   "full": "078976e7c1d2e96267e5cff0365a22aa6af6226dc3f1acdc1b744d46b59854c6",
+   "sha256": "b82d7e74227e6fafe2d62e85781a31376f9f93142759b2bee4c3666b732703cf",
+   "source": "photorealistic/Open motor-control cabinet in a bright factory-45.png",
+   "thumb": "681acff8d1a8d1b7dec8569873a7f8b858535fabd58af2cbbca4439ff4299a52"
+  },
+  "orange-robotic-arms-in-a-modern-factory": {
+   "full": "a430c4106352a24de6736aa8ee2545108c9aa843eb0378fe404c3fe24c4d2e11",
+   "sha256": "4c4fe3acc47aae815ff80cb755ccba26c10d2200d94b8133681a33677ea5bec2",
+   "source": "photorealistic/Orange robotic arms in a modern factory-24.png",
+   "thumb": "c4abbbfe362f7abeaf2cac66eb4fe8bfe9024b439aafe257e357c81842b73c42"
+  },
+  "orderly-enterprise-server-room": {
+   "full": "ed8c398506a5224bf893f2f6d01fba0eeebb16d0d782a9a509aba5239f2da0da",
+   "sha256": "4dbb117ded7dd85f66f9cf08d34be1a3a5a28a3675167a6bb1a437a9b6e0c458",
+   "source": "photorealistic/Orderly enterprise server room-20.png",
+   "thumb": "0f6f14a4e41c673745ed50618151dc8d89e4bb21fa995ff8fbadbf1c2b235d3c"
+  },
+  "orderly-telecom-patch-panel-room": {
+   "full": "86f935894514cd74f8ea390763e0563a6477a3deeb5afcc2cab88032a1b1d8dc",
+   "sha256": "48eaa691cd9db7879742b90a76d2c4d6c916797caba3d6cebdbebd59b1bc4082",
+   "source": "photorealistic/Orderly Telecom Patch Panel Room-19.png",
+   "thumb": "9e0c3a571aa45c71bb9717d9690df8bf4c167c085a04a2d46862cfea5ac1c48b"
+  },
+  "panoramic-rail-dispatch-control-room": {
+   "full": "56fa7b4a28182b24c0e16804f5a757e98466e0952c29397772433b0d3c59acef",
+   "sha256": "f08848e41dec4df8be5c4e4ce69401b5575f3d7f6fc0c6eb6420b29782efe9aa",
+   "source": "photorealistic/Panoramic rail dispatch control room-43.png",
+   "thumb": "49c9744974985cf769696d64e6ee8c25d9c0078e17b92f9a3e084cb50d459bb9"
+  },
+  "peaceful-sunlit-garden-bench": {
+   "full": "b19ea40fac3bf23ddbacf1d6a34bbcb366dafdf96b9a051411d588141d77bd55",
+   "sha256": "79deea6d66d110cbda2fab86be0018cd13a3db4f3744fb0f76c729f888d89ab4",
+   "source": "photorealistic/Peaceful sunlit garden bench-35.png",
+   "thumb": "fd0ddbfa848ba7bc23a220907f43015528e6b06143d0ac2577e05f3d354d0bb3"
+  },
+  "penguins-on-the-antarctic-shore": {
+   "full": "2109e32c8cd6e3963a9f3d40059fbb794ff3c7edf3683c598204efb217862c09",
+   "sha256": "2764751f610b32be8d8452970d35bd196b61f97a4f0efda9279dfa84f69420a0",
+   "source": "photorealistic/Penguins on the Antarctic Shore-63.png",
+   "thumb": "a25b80bb52870af29c58387c6aa985d9e02614d0c2f827b9230cf488ccd9b648"
+  },
+  "poppies-and-cornflowers-in-spring-light": {
+   "full": "c9a0d7df40e675ef991f8af2b67ad07bc3a41fd613cf72a3f51a7e22832b3c81",
+   "sha256": "938d4b113129a462812ea135169e4150a06bbb2c76b6fdfb9f62f1f6590787fe",
+   "source": "photorealistic/Poppies and Cornflowers in Spring Light-26.png",
+   "thumb": "397c7127535fbd6b3603dcb512af9cf2f820a9058185b2ea09b2dbda694a5405"
+  },
+  "precision-green-circuit-board-macro": {
+   "full": "7d695e086358925916aa8045614d91fffa08c8658f7f55b8ad4654bc1ff1eddd",
+   "sha256": "199208b6bc95aa87f43e7eabbcfa5415bcd0534139e534f95f415643c63f5645",
+   "source": "photorealistic/Precision green circuit board macro-3.png",
+   "thumb": "ed84a6c04f1aa762ec09819ec11a7692a22a1d6143c611d3750e5b5fc94b1d98"
+  },
+  "precision-machine-in-a-blue-lit-factory": {
+   "full": "cba4c4ecab21fa8a46a444dd1970c5aa83c36f1cbff9d9b5a810cb5191f25751",
+   "sha256": "5d5eb245a5b5c083aae35c742fa9a16192eda7de7f753664d2af1241276a3552",
+   "source": "photorealistic/Precision machine in a blue-lit factory-32.png",
+   "thumb": "bd45269318af57d6fc52dc5d604f536770b4b918ce9728eb9a2e3a84513b28b0"
+  },
+  "precision-robot-arm-in-clean-factory": {
+   "full": "208267367cf6c2919af77d8ab3b96516989f21fa7fc327de08a91fae3d6fbc55",
+   "sha256": "c5199ff5b097d9013a3dc02abb75a619570b24711d254e1279366d7afe1155b6",
+   "source": "photorealistic/Precision Robot Arm in Clean Factory-28.png",
+   "thumb": "26cc13accd6a337988dcea566d5726788ae75297bc11b55f0c5c13a48d8fa923"
+  },
+  "quiet-contour-waves-on-ivory": {
+   "full": "2f46b4657a2edd07d8cf81d8a9f397a670f19c54759ac88f08234726474c66ec",
+   "sha256": "001b283d5ad8d3890e7fc153845dc98e3e3c80142172db2ba07a7535d71e4704",
+   "source": "abstract/Quiet contour waves on ivory-23.png",
+   "thumb": "1b58bfd0c960d71cd89bde1d8a42c017a1299ac0a2fb875b547bfc664220d986"
+  },
+  "quiet-ivory-wave-lines": {
+   "full": "54af2812282243535519659ec13754477f28dcf5419c980a0a5a00de3145cc89",
+   "sha256": "d46d900910e4d48fb78165de4744c0e79bb3fa46203888e1bb63b46529e96331",
+   "source": "abstract/Quiet ivory wave lines-10.png",
+   "thumb": "48e90b8508d5e838c13f51d4c466a3bbe9b116ac31d96ecd07453e0570f9efd8"
+  },
+  "quiet-morning-tea-in-a-tatami-room": {
+   "full": "eacb5062f76a8f93dd50be3674fb0246376a2c437ff7113027583dc1a5a68e33",
+   "sha256": "c1d74247b4e32ff7a1f6aaff19ecbcb2b2bb0aba67641b84eaf099721cec6f62",
+   "source": "photorealistic/Quiet morning tea in a tatami room-44.png",
+   "thumb": "99a586f16f36b88df69e2ae42173389dd56b6ab88e0934b318d0f5238c9a83e0"
+  },
+  "quiet-rural-railway-station": {
+   "full": "600d8c2f91ece1598071b3e84be454012b08bcb4bac90f54eb7634288ee73b97",
+   "sha256": "a337c7e2b12ea3254dce5f5cf8bbeefa2b512dc84f1e9a23d45caadb6e5c58fa",
+   "source": "photorealistic/Quiet Rural Railway Station-37.png",
+   "thumb": "052ad2dc2e9fca9029a2eef5529171422155cfe25de1328e5d5799ca2a748b12"
+  },
+  "quiet-sage-and-ivory-waves": {
+   "full": "b9368bc4c5b84ca91dd7610d0d838b2a892820b82decd91a2931a08d45370543",
+   "sha256": "380dcdae6a6520d10dd2c225d62182a5295b8e6f1acc80e725e60fad60baa997",
+   "source": "abstract/Quiet sage and ivory waves-1.png",
+   "thumb": "29232af3fd3e9ca7fb27c12812ebb2ce6a41489541fdfebffbc6bcdeba48a1f8"
+  },
+  "rainy-window-reading-nook": {
+   "full": "3983cb7505b0eebd9b61abb58b8d810286f2b00ee873b79acb67a5dace3d137a",
+   "sha256": "6bfb3d80ddd9cddb61cc09033905b342fcccc98d800814cf892a2f3a14639356",
+   "source": "photorealistic/Rainy window reading nook-36.png",
+   "thumb": "2babaa96fc58c45f3fa1dbf6aab4d1bd9322f0669b0e092461dac6324272b987"
+  },
+  "raw-minerals-on-a-lab-table": {
+   "full": "ca145baeaf604360e2b65b6e313a862f34c5f00614e5e6b234d1a42bd0a12165",
+   "sha256": "b6cbd7c78a586acb2d6f529847eacd9bfd4206a6a8921ecd959cd8238fd13584",
+   "source": "photorealistic/Raw minerals on a lab table-67.png",
+   "thumb": "869d2a4402e0dcfc4ba363996339c3dcfcb6f0a6ecc0476bee78abbde0f508a8"
+  },
+  "red-fox-in-a-snowy-dawn-forest": {
+   "full": "cbdf16d17e6d7c0001aa9143b71f871ae0e342748a2657b3f5a198ffc3cca553",
+   "sha256": "f6e4c5d370d6757eb31a791d0cc28e07765126cb2c68656da64ed28f9ade5f93",
+   "source": "photorealistic/Red fox in a snowy dawn forest-61.png",
+   "thumb": "1ba943a07eb02ced888abbff4cdc377b161942fcb30e5275d17ecbb99b4ffcbb"
+  },
+  "red-squirrel-on-a-mossy-branch": {
+   "full": "cfd50ca1bdf0951fd6b6b5afe8987ae9740a9ba38d934ec98f4d334e7c1ccdf5",
+   "sha256": "b4caa02f876e79cf75072e3c602ce9133ca7923af5fdf7ca04431ffc837d34b5",
+   "source": "photorealistic/Red Squirrel on a Mossy Branch-62.png",
+   "thumb": "74c87a061055370efb7b7a6958eee7408f0a911db4ed9a05f4aac53d850d78e0"
+  },
+  "retro-terminal-in-amber-glow": {
+   "full": "0f23daa58b3faa13c4fffc05dbd3ebdd0c06abb0483763c599d2b3a64d68a742",
+   "sha256": "8d0ac9180e6bbd150f7d6009e769fa21f087fb837f38c4dff25ae677a88234d1",
+   "source": "photorealistic/Retro terminal in amber glow-8.png",
+   "thumb": "f4d89f47beaa8b85743549f797c74c43a7df169d09ca5dc86aae80acbc0776bd"
+  },
+  "ringed-planet-above-a-rugged-moon": {
+   "full": "82205c3f5318d06c95eb31608bd516259d600858ba6bdc3ddb617de7f8339666",
+   "sha256": "d9f1db63ec41cc50f6edfe85f949e3e4e459558e017cfee9fb701880d929aa54",
+   "source": "photorealistic/Ringed Planet Above a Rugged Moon-58.png",
+   "thumb": "90a0863a867cffaae94982df79e4e2fb97057d9e342b9d65150092240855530a"
+  },
+  "robotic-hand-on-a-laboratory-bench": {
+   "full": "998e53be4ccc915182aebc613f75afeed1a83893dfafa0ac9076741a1ffcfc30",
+   "sha256": "65346dea51ef9c228b6353e8c2e7d78a0b1e63d594e16d6602aea61cdbd29b01",
+   "source": "photorealistic/Robotic Hand on a Laboratory Bench-23.png",
+   "thumb": "b350aefee082b9ef9601082ba92d0fbf8a3cd6a95f500614eec06090861240da"
+  },
+  "rustic-cardamom-buns-in-daylight": {
+   "full": "51ea8045756c852df45045d963d3a4b442e6470e993485b9291b24c3b5877e42",
+   "sha256": "1fced3a1b85228ff423a9b7b090c197f67b519ffb4dfc435890e3e8dd1a9e929",
+   "source": "photorealistic/Rustic cardamom buns in daylight-40.png",
+   "thumb": "3843acf23b5cc44f02bea5b211e02deb82af303f56514a864adf9a7f2a5da2b4"
+  },
+  "rustic-sourdough-on-a-sunlit-worktable": {
+   "full": "f62d82e85f654e795c2192cb0b4b9022901dc526d785fc61956c0d36a979f1a2",
+   "sha256": "0097c7942aefa9261f282c99b482511099a9e2cd87e29354b97cf314a80a42d1",
+   "source": "photorealistic/Rustic sourdough on a sunlit worktable-49.png",
+   "thumb": "d8421e6728e4b06a1fdc2f0f4e36035318ca395866b6ee7f6f3d19e825296ad7"
+  },
+  "sage-grid-with-ochre-accent": {
+   "full": "e60f98d8227154e77e58700b0273ecabcfb020e48325048d08f38815dcd9fe3b",
+   "sha256": "9d7580cf38e0d3ad139862d4c42de8860b566925cae5e1bbfd90d2db346985b2",
+   "source": "abstract/Sage grid with ochre accent-6.png",
+   "thumb": "db2637db8b0ff3d3a84e0560a13aadd65fd8ce14a71f20488ebdd34282912d15"
+  },
+  "saturated-geometric-color-mosaic": {
+   "full": "2706b7458067ead586f348aa65095705afccb2c686994adcbda616efd2f5d98c",
+   "sha256": "cace2bac4c40d0c11f08fb625d3c4c4100cfe54be3a79d43d59a67840af71dc0",
+   "source": "abstract/Saturated geometric color mosaic-8.png",
+   "thumb": "cbcc5f31d45bb55c7a1f76ecc5023ce1a0f226f07a32b6bffedea4e9c774939a"
+  },
+  "scandinavian-archipelago-at-golden-hour": {
+   "full": "6799268024c28d889bbbae420c158e226bee54fcf9d58c815a24457bb818e64e",
+   "sha256": "c9338e952e8360ea41ce1baf224e51fae94ed47dd543aeb51e67fe5053346370",
+   "source": "photorealistic/Scandinavian archipelago at golden hour-4.png",
+   "thumb": "18b3f85b6b2c1e3c0be095f4a69436331153570c73819b63b639b910db906925"
+  },
+  "scandinavian-plateau-in-cool-morning-light": {
+   "full": "3fbbb99a5f0c843e5b74a39b9885a645e396875e752f015a49b14a00f4aa0a4c",
+   "sha256": "bcf7bd1dc8d0f3b632101531b2d3d3e569cdb78b5e6037c570ffc19eb3d658fb",
+   "source": "photorealistic/Scandinavian Plateau in Cool Morning Light-9.png",
+   "thumb": "5a1ca6167a1f8154ab3a0d882df4fd0fdb248f7e46357459836261631a2349af"
+  },
+  "scandinavian-sunrise-over-quiet-horizon": {
+   "full": "8105794bdd98d38c22f0265b19cb1b30b915fe675b50a72bda8114ff144d7a16",
+   "sha256": "f1b3f41c5f7f102406c605fc07f70d8dd574ad694257b29c56ec4a488e0d4f8b",
+   "source": "photorealistic/Scandinavian sunrise over quiet horizon-4.png",
+   "thumb": "187addc188187835dc152cd539174d0d10ffd112da4d268fe7bf38df3ad73ae2"
+  },
+  "sea-turtle-over-sunlit-coral-reef": {
+   "full": "8789468ba49eb2209c28bb097dcd8c07230cda6fcb5c40e34f17cca543503161",
+   "sha256": "573edf870e175fc52db507598bb9d9543b0499463b2e9b32858f34c2f8d29a49",
+   "source": "photorealistic/Sea turtle over sunlit coral reef-66.png",
+   "thumb": "e3ddb121f003395a70a1ec625843e0f22b6aa165f5e50769b9daa1550077c08e"
+  },
+  "seabirds-over-misty-ocean-cliffs": {
+   "full": "06b2edd32d204e43f2d597a5a470a5cf8882ff800a0975237ea2389d45a91bff",
+   "sha256": "7a83d69abe994b61140d907f9fb336f64773701b879b7043063bf384cb7c0f3e",
+   "source": "photorealistic/Seabirds Over Misty Ocean Cliffs-67.png",
+   "thumb": "6a57efec5f994395dbb4fe865273a0cb31219216abd3cb06643f5bfd4b3bc777"
+  },
+  "serene-autumn-river-valley": {
+   "full": "a8c1f10e7739a16767f8ea3b953ea6a5978a547d15110c9ba68acaf8c21772f5",
+   "sha256": "6936be7e930017071829bdb86f370276c0c98eba43eb8e92b7cec9eb641bee21",
+   "source": "photorealistic/Serene Autumn River Valley-5.png",
+   "thumb": "309d300c90092f3a9951ad3ccde1f9b78bbef06be7a8307d72ab7ccf7e8dd653"
+  },
+  "serene-frosted-glass-hues": {
+   "full": "5889060bf00647becba3c094ebe68e1baec0400730f710b8205199c73287a22d",
+   "sha256": "277a77863dc94ae2eb1e1086deaa16ca749fe0921064ca645f129dc0da37c85a",
+   "source": "abstract/Serene frosted glass hues-18.png",
+   "thumb": "1d5fd7b173a0bcfd1dbe0835e365c7e73e6944b4e262aec2971f02a45df72977"
+  },
+  "serene-japanese-tea-ceremony-setup": {
+   "full": "2f31a0e812aa7f6897f53152d9d174fea55968d9c0ac4f232c17cb3306d34ed3",
+   "sha256": "022862d6c4570f037eecb24f7c197b93cffb782291725670eed0377897e13971",
+   "source": "photorealistic/Serene Japanese tea ceremony setup-43.png",
+   "thumb": "bc51bbb11ee7913c6407cf43188f84b4b8c410d2e9579cf8742137f51d676070"
+  },
+  "serene-nordic-meadow-in-summer": {
+   "full": "ddeeeb59577458e47092a25ed49514c29c02cba8ea29a47885852978cd3ee0b9",
+   "sha256": "48046d91c0aae338dd1c94ddc0c0a28ea34bb44f10ab27f149d79d9621f8a3ed",
+   "source": "photorealistic/Serene Nordic Meadow in Summer-3.png",
+   "thumb": "33c5dbccfeb174f6111fe42b3ca87b3d2529ec7d4709f5b58e4c517f722f0c65"
+  },
+  "silver-dawn-over-a-quiet-ocean": {
+   "full": "0697cc0c95362f28e0522fd0c5ab755cbb49c07bde2abe577aedbaab81daf955",
+   "sha256": "8393e8b6a87cab832417c9ebbc7f9f292937f34c9968a1a64545daa3f33045df",
+   "source": "photorealistic/Silver dawn over a quiet ocean-18.png",
+   "thumb": "8a3e16650d490514a46ed8e597803868cecb84447d0103a7a4c145f34956daf9"
+  },
+  "simmering-soup-in-a-sunlit-kitchen": {
+   "full": "9555d7f1fa5e47e198af01780392d211fb1c8def256960b37340ac8116305410",
+   "sha256": "4443d3d4e3383d7844b62782b21c19936be89bfc33f7285ac7627669d47e1adb",
+   "source": "photorealistic/Simmering Soup in a Sunlit Kitchen-55.png",
+   "thumb": "8a4f370a7bf848b1edea5838bfedf10a720dfda58d4eed2188c46a74304989c8"
+  },
+  "sizzling-colorful-vegetables-on-a-modern-stovetop": {
+   "full": "e6a997612134f561ae37b609c3afa4759f6ed06ddc1365b4f6f5a8bb62ae208a",
+   "sha256": "480922b67a20fa12618df6a290a49b4df1d871133c1e5f2ea43cb92e55c55a87",
+   "source": "photorealistic/Sizzling Colorful Vegetables on a Modern Stovetop-54.png",
+   "thumb": "1e96fa0eea4fd619b72f9fc1b9e83911d0d53a89df38ce5e9db7e19e0ad39d84"
+  },
+  "sleek-silver-laptop-and-minimalist-desk": {
+   "full": "1188fcbbe281786de0dcc541497426e464661e42e8ef7279744ed50b6a01c989",
+   "sha256": "5686d2636a088c4df6e2cec364348856784489dc6cbf609d7f3698bea5b9ded9",
+   "source": "photorealistic/Sleek silver laptop and minimalist desk-11.png",
+   "thumb": "1959358aa0b81232b713dc7fbf558f13f1e5e22bf5c3d81f45985cf31ecc9647"
+  },
+  "soccer-ball-at-dawn": {
+   "full": "4392a08bfa328640fc2de4283e8a2ceeaf5f3cf48d1dee8c472c04bdda30ce64",
+   "sha256": "2c9d0b31991e0e049a5415e50154ac4793afd0b44429f63aeb04aab2ebdd7761",
+   "source": "photorealistic/Soccer Ball at Dawn-60.png",
+   "thumb": "224410e9d55760794a756a338a1c3e81f4c7b6dec0e492da7922d33eedb209bb"
+  },
+  "soft-blue-grey-dotted-field": {
+   "full": "ab6b2adb27115c2e58776c5ea70e0d5d175a64dd0ec0fb15be626027d08356d0",
+   "sha256": "2f29cbe77add183e9c1e3c570d5070d8f5f4d2b006eb4e077ba6d0797d9a65b5",
+   "source": "abstract/Soft blue-grey dotted field-19.png",
+   "thumb": "b5b407e8130fc1e10f7cfbb88b285359518b6d74917a7ea3211db3b3e7d3959b"
+  },
+  "soft-diagonal-pastel-backdrop": {
+   "full": "dbd7ab50321718d6f181f000fa59ea7853448a2ecb25e9722c8ed5cf0bdc69f2",
+   "sha256": "efcced25873939394f42f01820237e7e037d8033d4153830ae6a381028d97962",
+   "source": "abstract/Soft diagonal pastel backdrop-8.png",
+   "thumb": "60cc60b9e867e411f6a943cd6bfcb6477f6239ee68008e8373336e07e3d18217"
+  },
+  "soft-geometry-in-rose-and-ivory": {
+   "full": "25f05fdbde7a4dba714b1131fc0020ca5074cae76b51e463526e8c4cd5645c5b",
+   "sha256": "3da8a9dcae2cc078348e1d0a5f2c5e28bfa87137cce513cad5fe894f061219cc",
+   "source": "abstract/Soft geometry in rose and ivory-17.png",
+   "thumb": "c9f7a78144b53f6f7dbb8587700c2f5b8fd4465c9d54fc0328f4d32ddc8ff90b"
+  },
+  "soft-lilac-and-warm-grey-blocks": {
+   "full": "21f97a279cb5ac8d7d208d6a438eeaaae98b9b5fdfcbc92f547641430d8eb83e",
+   "sha256": "43888bc4e11bd1f0d78a50dbf3abf37ff7080d76d5d5dc0f703275e164df4f76",
+   "source": "abstract/Soft Lilac and Warm Grey Blocks-25.png",
+   "thumb": "9e53b05d0c5c67d56f714450de2c5934b93a37006a1a82fc4d56fad9399dacfe"
+  },
+  "soft-mauve-and-grey-folds": {
+   "full": "d70027e6bee68507b89c7c24470f841c21479c058a5536f19f0a06b3dfa106b6",
+   "sha256": "4fb02ee8b8dfdc160e828dc4fe166597d5390dadc52744e7d22223ee24f58e6d",
+   "source": "abstract/Soft mauve and grey folds-15.png",
+   "thumb": "9f206ff552a3a2281512a9606b05b69639193546f63758bc56b693f8094edbb8"
+  },
+  "soft-pastel-ovals-in-open-space": {
+   "full": "4aae321ecdad3f71073e8f07c591201b6245c35eaa90fa23c8adad39ea7a7265",
+   "sha256": "0ac9e5bf450cdccea095911ce354b11554f2ecd8b09bf5d19b4a44a59724342c",
+   "source": "abstract/Soft pastel ovals in open space-2.png",
+   "thumb": "c69e2a42cfabeb59e41a6ce63439f4926e47eb462ad1bcd393bbe71b55d3e391"
+  },
+  "soft-sage-curve": {
+   "full": "8335f090ac32f0e5ea9ed5569e019a9f2f92246f0f0433e0fb5ed51ab6bf764f",
+   "sha256": "bf60407200691f82babf42e4e19b8f1fdb049da82f520747f60666b70299fd63",
+   "source": "abstract/Soft sage curve__-14.png",
+   "thumb": "f7ec0e110384dbaec73dbb5daad26ad512b6fd21ae516e0b5721cb7417c06e57"
+  },
+  "steaming-cappuccino-by-the-window": {
+   "full": "5575256941308c649ec0b384f4186f8490f92d8cbdd3a15e71da96e8b6f8c75c",
+   "sha256": "ff5dc7d750bd777e6bc0636586ca65d30fb31134328127f84a96acef477ebb06",
+   "source": "photorealistic/Steaming cappuccino by the window-45.png",
+   "thumb": "b3e8e73f2f0fad8a3b7e336ba7908bb7892c71440eafdf55c050e8bf5fb014ef"
+  },
+  "steaming-coffee-in-cool-morning-light": {
+   "full": "d09d8866e329473102c619d90c9d14b96a26a487832bd530b0aa6c195f4ce9bd",
+   "sha256": "a9a526c199609c3e2b1a1b2516b0bc0056450e2f7c4329e8b105c9454f6e8f12",
+   "source": "photorealistic/Steaming coffee in cool morning light-41.png",
+   "thumb": "b51941001547359b0b8604a54c13e7280336b78442e8e807046fdbc8d37333bd"
+  },
+  "sunlight-breaks-through-storm-clouds": {
+   "full": "a05917f8a753586b6b0b8287db5ef2b4eb049231d1e1e5b00d6f75dba6adddde",
+   "sha256": "fd1d1a066c0faa71fb16c13bb36ef5156b4820e52a345526b70b6ae972613ff8",
+   "source": "photorealistic/Sunlight breaks through storm clouds-7.png",
+   "thumb": "be0c7257120fd427f6012c0ae6f2b7c31b1c4347f761071956ac8c726e791454"
+  },
+  "sunlit-artisan-bakery-shelves": {
+   "full": "43ddad533cf004ca0699bb5d36ce4bde2cc563417a142d66b8899002e18f3e9a",
+   "sha256": "72e9c8fb0a886eb038c11ae44ff81c2d32dc606a003d7fdd6621b1a70ae9db10",
+   "source": "photorealistic/Sunlit artisan bakery shelves-50.png",
+   "thumb": "39fc7d287700b91970873f87196295ea36067a24bd84d53827fdda2f2ba05f6d"
+  },
+  "sunlit-coral-reef-waters": {
+   "full": "2961654d18a74a52837d058211788d5d15c262114d68f44442f75a231ea35723",
+   "sha256": "eda6f83d8d4ec783f4d26f544880d7c74ca28dd75f417c4e5a551b319a0dc98d",
+   "source": "photorealistic/Sunlit Coral Reef Waters-24.png",
+   "thumb": "1fbac38c360c424565c0e7a7459c3e84bf6dfd910c6b5b9e9b2959dc38f5ac0e"
+  },
+  "sunlit-country-lane-after-rain": {
+   "full": "b3db52b1ab696fea7dd39dccf57fbf6e1dad5ba21005fd31d7294dbf52031296",
+   "sha256": "31bc034b166c8090f3104b6d16d79517b6b2fc3424f0ab77fbef87792e52416b",
+   "source": "photorealistic/Sunlit Country Lane After Rain-15.png",
+   "thumb": "8283c4b4a5bfe52e6f10a648daa18d54bfdc404bbb63f59d38a3e1038cfe8000"
+  },
+  "sunlit-glass-railway-hall": {
+   "full": "1428eb54ce7f323922c6a1fa1f70b76d231a08c329f69a8165d4a9b2d2f0740a",
+   "sha256": "440ee43cb3c50db5413c7fee8b277ad370a2c7c45cc0d7735b2fcb1e2946193e",
+   "source": "photorealistic/Sunlit Glass Railway Hall-49.png",
+   "thumb": "c3c118dcb92559ff90faba34aa306cd5d1ed78ac406882ca5beefd2fc5ff43d0"
+  },
+  "sunlit-glass-terminal-with-aircraft": {
+   "full": "4230fe0965cbdf9a87f8259f57c4e8b7a9b69b7f3450e52781f7ef05e4b91429",
+   "sha256": "6b638535899d1fcee0665a86dd6dc4ef85996598d4682338e02a86edb2c74f9e",
+   "source": "photorealistic/Sunlit glass terminal with aircraft-60.png",
+   "thumb": "db6679e6ae550460214103b0d529b24df7096691001b2b04ddddfbddc0769f02"
+  },
+  "sunlit-granite-quarry-with-distant-excavator": {
+   "full": "ec9889c79e046184d86dd5b410f999965ef59f3433007f8f9e901533a7c7be1d",
+   "sha256": "e6fd80dc425f2a38f36be93f712012853cf80e9aad2695b4922050e4bf01c2b3",
+   "source": "photorealistic/Sunlit granite quarry with distant excavator-65.png",
+   "thumb": "0e017abf385d9aed67cc95605418870f00f6cdcc7b7870523759d83364a8849c"
+  },
+  "sunlit-mediterranean-lunch-spread": {
+   "full": "c6f63bf9df1ca028bb32da8c6d4d9c404494a8bc363ad5f897539fb4e50d4946",
+   "sha256": "42498da8abaa2d069c8e1284c327a55301f44e5be7287f6e0c1b9e7ecd6c8050",
+   "source": "photorealistic/Sunlit Mediterranean lunch spread-53.png",
+   "thumb": "1af1e84b908c240fa2b4f687f9a740db18fb599c49e9d5e82429b3864aab20d3"
+  },
+  "sunlit-orchard-with-lavender-rows": {
+   "full": "726d43e40adf263565ab24b567e89294a76342b65ed04becc8a72bcee6816dde",
+   "sha256": "688ef5dfe90783f1924b7be8988b21d260b9ebd423e64481bb538abcdf8ffb89",
+   "source": "photorealistic/Sunlit Orchard with Lavender Rows-27.png",
+   "thumb": "4e56a0bebd1353cbf23c9f69c2ad102afccb4086ac3617f8082be205629fd6c5"
+  },
+  "sunny-meadow-picnic-spread": {
+   "full": "a2aaa87d5332fb766cf88cd63a7b86a1996f4dfe43567b695d435dcd23d6c92b",
+   "sha256": "86b4a00b9433f1a32748721e626fbda673a8d01a1094f35c5a4255af6c4e0e9b",
+   "source": "photorealistic/Sunny Meadow Picnic Spread-46.png",
+   "thumb": "559f5b78ab03fae17daa5a3fb14288646abf4ea2c9920bc6b528361765ab58f2"
+  },
+  "sunrise-over-glass-towers-and-river": {
+   "full": "35b8de03064e2151b53293cfc969340c11c246c41eaa25c81771f0a6dffb0f8d",
+   "sha256": "e287abb19853e3ee284b0db306101e8c05542ceec390b58e6b89d1501de64c84",
+   "source": "photorealistic/Sunrise Over Glass Towers and River-59.png",
+   "thumb": "3a53dc4f622cf073ffcb8889f22e0db1152f7fc77cd8c7e8ac55e05676307120"
+  },
+  "sunset-over-the-airport-control-tower": {
+   "full": "8c10fbf492b5b840711128880f01ae148778716a7df5a7f6dda760f4fe7ae0d2",
+   "sha256": "3477b85438f30663e4021e1e83e82ea0a2bc146acbb11d93deffb47235a96c6a",
+   "source": "photorealistic/Sunset over the airport control tower-54.png",
+   "thumb": "89075578c3ab0132369c819ee9d951e4d81316b2af2e5447de11681d8205c9c0"
+  },
+  "sunset-speed-through-the-circuit": {
+   "full": "11574823da704647dd8aefa83ea04a8ddb70a19e317e52ce6150101318a396ef",
+   "sha256": "9b47d6d3bb0fb31cfb3f20d549c8cb431c4093acb9e3b0f93154c884e0977011",
+   "source": "photorealistic/Sunset speed through the circuit-57.png",
+   "thumb": "03017828a62c8e05e85177f72855a92c1ce4dc214717f3a9febd12f85b7607f7"
+  },
+  "swans-gliding-across-a-quiet-lake": {
+   "full": "717b6f0d0fd9cc556d8a9b476fa9fde40a0de3ac1aa626b1dc8ce92348519574",
+   "sha256": "b40a6c289ec40d72979348bb9ab0d8cc6ca4d4f6ab5bebedc93b6b00b036f71a",
+   "source": "photorealistic/Swans gliding across a quiet lake-70.png",
+   "thumb": "b0e3f4091b5e558bae63048f74b279ec98a4284b1c28d6fdcc29747e8aa4c556"
+  },
+  "teal-to-smoky-blue-gradient": {
+   "full": "822dc54d9eeb15ed395cc6c41989f8aeb154748bd4e952fed78e10d026a58717",
+   "sha256": "3621baf5a7faf24955396c9f6df7a42452c56a2a9652a8080d69b741676311f8",
+   "source": "abstract/Teal to smoky blue gradient-11.png",
+   "thumb": "712c8f2cbc5e544e8bc73e0e015b42ca85ccceb2bac385c3a58467c20e513b7a"
+  },
+  "terraced-limestone-quarry-from-above": {
+   "full": "c7bf10ba610c6c7a64ebe0bc35d179a846444a6cf4725b9c8f6417e854f84900",
+   "sha256": "b5664ce568ce50ec1f78b4242e84ed65ba90a8e30715c85eb70ad6fc7af519ef",
+   "source": "photorealistic/Terraced limestone quarry from above-63.png",
+   "thumb": "07fb7fa1d24e9da50c8e14e022a6502afbe89043286bdca620cbc29debb32a7f"
+  },
+  "terracotta-arches-in-warm-beige": {
+   "full": "c921c8b81a9c4c1effa8ba0017c1c1e78e8a97b211576ed4c10afa94a1121b9e",
+   "sha256": "20f8767ebe8296a660f83a7a0bda662a268b9efe3dbe63020955b573ec487bdc",
+   "source": "abstract/Terracotta arches in warm beige-20.png",
+   "thumb": "2b5179ca88bd4ec1595d7313242be037475cfab19b7b360941f2d55b923eb45e"
+  },
+  "terracotta-rooftops-at-golden-hour": {
+   "full": "8c82690e5c1c8604d866b5fd55563b61f8527251a878bf3ead2231908c161264",
+   "sha256": "41addf3c213c94d85467101d91b87ebfaa46e934dbcbfa002f39c6ec51845c61",
+   "source": "photorealistic/Terracotta rooftops at golden hour-22.png",
+   "thumb": "e9d4ce36e4f9a18f17df5d2b236bcdcffb51578159c5e3ff26d22a2857436afe"
+  },
+  "train-crossing-the-nordic-valley": {
+   "full": "6c06529991b4376a65ccd4ae481730ddf4e4a9774334af9f7807e21af204dc57",
+   "sha256": "2ec6a099bb3ff89f8ab8dfa3771635fd810a8ba6271cce705de30326c45ff426",
+   "source": "photorealistic/Train Crossing the Nordic Valley-16.png",
+   "thumb": "aa9a907730be957bccfefebc08f97764cbc3946ace64978818aff0baf480e223"
+  },
+  "train-in-a-modern-maintenance-hall": {
+   "full": "70b38564094aa8ef7389a49f31c0ec4d40b4b741ff0546c2382be11b50f63829",
+   "sha256": "bb2c696fcb342a46c1216e89ae2ddca9df1015f375f158a0ae7a32d19fbbc250",
+   "source": "photorealistic/Train in a Modern Maintenance Hall-48.png",
+   "thumb": "c38823b034597e2122529a99614bfe275c8fb067e7aa7fcaecb3e26e5d0c8f58"
+  },
+  "translucent-circle-over-calm-fields": {
+   "full": "04db6641f40a3402a89e230f333ac68b19efab7bd406e564029ff82326c1499a",
+   "sha256": "c9dc84002d390ae38c9beaa9d3dc3807229867a0f219001195644137bc3de862",
+   "source": "abstract/Translucent circle over calm fields-21.png",
+   "thumb": "b95125e927c7e64cf0d1764d2cc2fe7b13089bea0952c1791f3b1f745236d6bc"
+  },
+  "turquoise-lake-and-forested-slopes": {
+   "full": "79aa069e29d63f29c734b989c6cb8e1bc98e7eb91c8ed35aabffead61ca9782e",
+   "sha256": "693f061e4f280b3cb528a8b1cd4d2b36f130cdcb20a67b445ec4a85086015ab2",
+   "source": "photorealistic/Turquoise Lake and Forested Slopes-8.png",
+   "thumb": "fb2921b026a7f9410015ffd6c7394e176c8fe93e317fb8c914e7a2b64f6a82b6"
+  },
+  "turquoise-light-through-the-kelp-forest": {
+   "full": "37c8e1a0b3b7bc88837d8bc28f54103f887305e3c8d7f5fea044ff7c0b578e35",
+   "sha256": "2c3cd60c5c7ca47a8f566a8b7cfe289db849f1f7f34fa06b574d828a549c7aa4",
+   "source": "photorealistic/Turquoise Light Through the Kelp Forest-23.png",
+   "thumb": "e3bc1dcd36f4db333bcb1cdbc44ca41a6b3e2a840d9d9e5b49620e1cd99543cb"
+  },
+  "turquoise-quarry-reclaimed-by-nature": {
+   "full": "3ec9f00aa930c5b6b2ae3e0aeb14016e88d0969702d40e9eb29c52fae5dd6c70",
+   "sha256": "b9e714c9f9fecafb665b9d130892f6e215829253a80afe06033a34fb9a6ded8d",
+   "source": "photorealistic/Turquoise Quarry Reclaimed by Nature-72.png",
+   "thumb": "5382aa6d2c4d60d0ac7a7f3f17025421809a18d169efbb7b9ad59c92a6df6d0b"
+  },
+  "utility-control-room-with-abstract-grid-display": {
+   "full": "2b16ee93d5bb6f57c3fb68589e027f519a9287202530f97263dea5ba845757a4",
+   "sha256": "c94a0af2260f4984f8e9cc3968cd8f0a0849adc397afdd6fb0130ede45dae836",
+   "source": "photorealistic/Utility control room with abstract grid display-40.png",
+   "thumb": "919dc63fdd1816421ed574407fae5a7bb9f9d9c9e6c465f535eed71194251415"
+  },
+  "utility-network-operations-center": {
+   "full": "6f32f4734fa62590883a5d2edce6ea2461186501f9488440865a75be4ba902e5",
+   "sha256": "409ee45905825e8e2a0a5c4c304c52bdf4f0c2505b8894d7bdef69aaf1a629cd",
+   "source": "photorealistic/Utility network operations center-33.png",
+   "thumb": "75cfe617b787081633d3910372e73cc9c40260872ba7fae8cc7b11ce8548b6d4"
+  },
+  "vibrant-bauhaus-geometric-frames": {
+   "full": "c2c5f528305d9666f133334ca70cd07635818e9f48db25c8692a32aa3f706eb3",
+   "sha256": "b38c4aa05c80b8f3a6d68647d55698d171f71c7637ef3d73a9cd520d38b5ba98",
+   "source": "abstract/Vibrant Bauhaus Geometric Frames-9.png",
+   "thumb": "cf7fcbe676c97df23e3d97201e7d8d057a50d3839cbee8c8344fe214124ed257"
+  },
+  "vibrant-chevron-zigzag-spectrum": {
+   "full": "767b082d0e0789ffdcc1d00375b3c9b0a2c7917ccf008fa22bdb8c2fc7fdbcee",
+   "sha256": "579bfdd0b074796130db99740e90829e3868a72cea1fff54c14ff6bfb1afe2ca",
+   "source": "abstract/Vibrant Chevron Zigzag Spectrum-18.png",
+   "thumb": "570979c32e7a3cccf4d44e12b2ed8bba257032547eee33503599d5b32973aa33"
+  },
+  "vibrant-diagonal-color-stripes": {
+   "full": "ff45e3418278e5f5e1cefb1382e9e48fa92feadd320312ed0bd5a23abce16960",
+   "sha256": "656b24ec8c470f76c5f3a27746401b5f75812de082aede53a3ff258593a844ed",
+   "source": "abstract/Vibrant diagonal color stripes-13.png",
+   "thumb": "2c868c217fa6fc0c3d58008b2021a0e308fc300b49d4d47bf35f71252c517641"
+  },
+  "vibrant-geometric-bars-with-open-center": {
+   "full": "88f4e2509eeb88725fba082b7cfc7f6a3e530a55fc6c1635dc0a45ddce1218e7",
+   "sha256": "02694af5466af130e91bf2dde292e767794f41bcca38a9656384dc487dfab008",
+   "source": "abstract/Vibrant geometric bars with open center-7.png",
+   "thumb": "9ed3d1871a4c6388f00fcbe8c0491f05c2e17fd971243e4823fd0d52a26674b5"
+  },
+  "vibrant-geometric-block-pattern": {
+   "full": "eba47b28636be8d0397b1b1332e02e8230e1148d93a03b11052695fa6fffc9b5",
+   "sha256": "f76c30f269494d4ca80443946676d74854356e28379127474b4b3dd00014bc00",
+   "source": "abstract/Vibrant geometric block pattern-23.png",
+   "thumb": "569384e8d54e5b49505ed9aaa851f34f1948a43c642ea9475b55677e9ee0746a"
+  },
+  "vibrant-geometric-color-bands": {
+   "full": "87bb97e911110802c5e70255265ba9b2382c410ce1197acfbed9ac61250ae1df",
+   "sha256": "37fbd7cabb5fcdff4d40ef8ccc99a05608e4ddc55c5f0aee39d56100067a8442",
+   "source": "abstract/Vibrant geometric color bands-11.png",
+   "thumb": "52cc9f26cbb81580a8be581066a159ff11bb1bd65399debd026c7db83059e94b"
+  },
+  "vibrant-geometric-color-grid": {
+   "full": "1f59967aafc20085f9ebb8ff407badc499dbedecca8028c37dd0d44a33d02e9b",
+   "sha256": "e3a58e9ac58a56ae5c41c843aa99d194351da950a80f8c7a52bee8783b1ba5a1",
+   "source": "abstract/Vibrant geometric color grid-16.png",
+   "thumb": "5afb08e8dd47c3ddc575426794ecb90e1138adbf6b489a0b33e75d8e3027b3f0"
+  },
+  "vibrant-geometric-color-panel-backdrop": {
+   "full": "3052bf7f6fae21642b45aa1a8fc0796eea73df803032c872e3cde02cee6b2e4d",
+   "sha256": "ba28a19eaf5e567a9e8248cdd140ea70bce3de6ab51d55f8f724186439859640",
+   "source": "abstract/Vibrant geometric color panel backdrop-19.png",
+   "thumb": "6ea74db123cf0a185dbe688c52ed7c6203cb403b6547535be95caf2604992db4"
+  },
+  "vibrant-geometric-stripes-and-blocks": {
+   "full": "9774688afa7068b4a2a179b2271409845d57a8cb72b8459b6babefff9e9c19a7",
+   "sha256": "6d92362677ee52727c24bab54bf5c59313bbfabfeafa772287c83c2c4a44b548",
+   "source": "abstract/Vibrant geometric stripes and blocks-24.png",
+   "thumb": "589e9b0ae302e7a0e60b9bf70de30fa3a0ab0c330f767202d767b1ce76a626bc"
+  },
+  "vibrant-geometric-tile-mosaic": {
+   "full": "acebac445fb6ace742a31e5d1db7430fc6772dce1b9db0315fcfa53d703f0f9c",
+   "sha256": "e8ba003b511529ba4cea8e17289a2d3f4999afb9486868c2886b69045fe48c04",
+   "source": "abstract/Vibrant geometric tile mosaic-17.png",
+   "thumb": "ffd46a523cfcfeb8c3baff48ecad0ba5774319f7194e9b57586f1011bb0667d8"
+  },
+  "vibrant-red-turquoise-and-yellow-bands": {
+   "full": "15ae6eb5cef77c0b8c45f981e7d0770fab34b8e935ebf621c46db20314d93442",
+   "sha256": "0488326149cb56c3bb32539fd76008f9c6477d7ff0115961a498827c6f98bc1f",
+   "source": "abstract/Vibrant red, turquoise, and yellow bands-4.png",
+   "thumb": "b85bde0886d7d4a8fd5d0a2994c9f52b28e9607ca5bf05ded189a96a0820d722"
+  },
+  "vibrant-stair-step-geometric-squares": {
+   "full": "b6a58747c2cde87c4bb8dd033d684c6cb92c153293b5c472e72cb8663a52c1d8",
+   "sha256": "330dfc5631db50a94895884e0e20819b5dce9259fd9452e8bed7447f20f6ee8d",
+   "source": "abstract/Vibrant Stair-Step Geometric Squares-22.png",
+   "thumb": "e5229f4ebcc783e9b0aada028415751c74f32164cddd7f5f8fb06cf6e2c6b3ad"
+  },
+  "vibrant-vertical-color-stripes": {
+   "full": "e3324e091f23f46da76832d13ce2e90f7e728b2711ecbeaace886f1cd359f51e",
+   "sha256": "c29dd4ddba7f8e90d744adb6dcd31893bd1e75fa06542dccd30d29d2d54247b0",
+   "source": "abstract/Vibrant vertical color stripes-2.png",
+   "thumb": "25e534f87ca655b28999b634ec84795d5c19cfca76e15a826c5afd478c33daae"
+  },
+  "vivid-angular-modernist-color-blocks": {
+   "full": "f62b3edaf7aac42b50791e3375870baa725e748da0c859b0229a65d5538fa05e",
+   "sha256": "01f594bba9d3797591271209df8737038c7778555736ef87ddbe00f4dd1dc302",
+   "source": "abstract/Vivid angular modernist color blocks-25.png",
+   "thumb": "af42c7d0958bbab35427d7e05a605a38ffe266c123fa1cbe749ce6d861f7f7cc"
+  },
+  "vivid-diagonal-color-geometry": {
+   "full": "a3bff879a31310e0634fce9be64fa71d0e3bb8b486e1df3b3c4c027e30044879",
+   "sha256": "9a55a357ddad1390b251284e80e682d9b2b4355a51bb2bd20697545469e35a16",
+   "source": "abstract/Vivid Diagonal Color Geometry-10.png",
+   "thumb": "b2c89fc110c2c50544e18835dd2f663aad4403f3942f9c37f60b6df058f45f01"
+  },
+  "vivid-geometric-color-block-mosaic": {
+   "full": "46ed5f4ad9659b27dd99fc8798522a12c1275844446d9b3793e05c37a899c6b1",
+   "sha256": "1886051cd7b503edea481cb0171280ccf78188e9783aa74a185260a5886d77ee",
+   "source": "abstract/Vivid geometric color-block mosaic-15.png",
+   "thumb": "ceec1601db616b4fc958cf3fe50c4823202e5aeb1556c33d947fe094c7ea9345"
+  },
+  "vivid-intersecting-color-bands": {
+   "full": "35def09f93fca0bdeb0d340b6ec655a255957e8c0e9f487d1c7318b7ab00d7d1",
+   "sha256": "0c503a84cf5026ee06070b869c14361deb3b5bad24ba20ad33f0a81e8cd8b8a9",
+   "source": "abstract/Vivid intersecting color bands-20.png",
+   "thumb": "1283970bce06d4ac8dfafff551d7c4ea683b06a04b3e476032a5d69c293b99a6"
+  },
+  "vivid-modular-color-block-composition": {
+   "full": "ca8f543ee1399c8081ea19a96950fd48099ef1bd8a43a412cc42a83f7ee2ecd5",
+   "sha256": "9c576d7c412753641c2243dc3a80be7f249ff466d5bc0bdee610db6fb2964b9d",
+   "source": "abstract/Vivid modular color block composition-21.png",
+   "thumb": "a0ada27b488936af7fb718cea60cd839e0f8b3ed496e79fffb9d34cd1237436c"
+  },
+  "vivid-quartz-and-calcite-in-stone": {
+   "full": "369ba15e7a3f448104bde7c40ec66d4aa80ac37ee7684079de15f16b649960ae",
+   "sha256": "087f0e11c4100c752023384be128915c6816da6442d416a33817f9c15d2f4ac6",
+   "source": "photorealistic/Vivid quartz and calcite in stone-53.png",
+   "thumb": "12e160688979de203742acff585e30e83fe8982a1605c51447378aa1dce49480"
+  },
+  "vivid-stepped-geometric-color-blocks": {
+   "full": "a4e84a8aa0df1c41bdd163fec36ba03e012ad988dc8fa55c4ecce8075e12318a",
+   "sha256": "2270c0c4eeb297d4e94bd408537e398a60feac6ceeb68f780381010239bc30c4",
+   "source": "abstract/Vivid stepped geometric color blocks-14.png",
+   "thumb": "d1399fa39053d9a0d5a6c6870e554f6feb810ccbcc7e597556a0c479d13cbd83"
+  },
+  "volcanic-boulders-on-a-nordic-plateau": {
+   "full": "88c48f981b7b18c34acc85b0a498f56159ee0c7dd7d6117656fb986ac43b7f82",
+   "sha256": "6954638a72da8a9ca9863b832aecb5e1952efed870ca354f50209f66ff50cf55",
+   "source": "photorealistic/Volcanic Boulders on a Nordic Plateau-62.png",
+   "thumb": "9f13a2b3b83417db33b3e520d37bd9026dbb803147763e33b14268a56e243b20"
+  },
+  "warm-candlelit-seasonal-dinner-table": {
+   "full": "34a4a821051089b824cedebdc748cd840b8f2814d86ca5c0a329eed49602c453",
+   "sha256": "0ceb50b3371ef1ed223efad3f647a148ef99f5cf1daa7a4e08c71834793761e9",
+   "source": "photorealistic/Warm candlelit seasonal dinner table-56.png",
+   "thumb": "a3d7bf89237becade8f33611d00ecbc90665d04676a1df2ccab61efedbef50fc"
+  },
+  "warm-coffee-by-a-sunlit-window": {
+   "full": "f6bd369218ed026f9946924f8722346be3cbae27360334cd4025c4ecba1d28fc",
+   "sha256": "4e8270cfce910c76d58362b185d4043f62b56babf8c4aab10f85ac1a68edd133",
+   "source": "photorealistic/Warm coffee by a sunlit window-34.png",
+   "thumb": "35b95c5b54d88a72539ca8d5cba180f33fdb04474e7d007686b726270fffedf9"
+  },
+  "warm-lit-vintage-electronics-workbench": {
+   "full": "4c7952a4f572f4ca1cc294fdf35f7d8f281f9f3eaeddd9dee6341448439ddec9",
+   "sha256": "b01ea517e802f739b2a5c197113131e2c1b2eecd11c16a32fd7ed95ff04bef9f",
+   "source": "photorealistic/Warm-lit vintage electronics workbench-1.png",
+   "thumb": "952c6a56d061e2a078cfc4a35e4bc74b70d3e4ac9f27054c5cba77ca4fb8380b"
+  },
+  "warmly-lit-plant-control-room": {
+   "full": "373d0d6ecbe580527b1b6f1485f12a5710a5159fedff3ca36d2342fc7b822dc1",
+   "sha256": "e85ee3b9a712d198068774ff90d39278a4358ae020ec740656321efebd582b3e",
+   "source": "photorealistic/Warmly Lit Plant Control Room-32.png",
+   "thumb": "75ca33c1c8d3ad7db82e9400bff0fe7a8b3996131ff9df985415e079caff4d8d"
+  },
+  "waterfall-through-a-forest-gorge": {
+   "full": "9415eecab857595b161d4fac6290ae1ab6f244dea675e1c4d49f15628820eb30",
+   "sha256": "6c0fb5e5e6227604813aa6bd1eab1ec349f961a008798334f00c996cec524b32",
+   "source": "photorealistic/Waterfall Through a Forest Gorge-35.png",
+   "thumb": "0901fe0e9899fdeb58e2f75b4bddd2d4d812ff9200dc3e617a0cae276107ae2f"
+  }
+ },
+ "thumb": {
+  "quality": 72,
+  "width": 400
+ }
+}

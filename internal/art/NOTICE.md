@@ -1,7 +1,8 @@
 # Picture library: origin and licence
 
-All artwork in this directory was drawn for Plenum by hand, as SVG written
-directly in a text editor:
+The icons, clipart, avatars and animations in this directory were
+drawn for Plenum by hand, as SVG written directly in a text editor (the
+background pictures are described in their own section below):
 
 - `icons.json`: the stroke paths of the 354 slide icons (24 × 24 view box,
   2 px round strokes, the style of the interface icons in
@@ -23,13 +24,41 @@ directly in a text editor:
   font; no emoji artwork is included.
 
 No third-party icon set, clipart, font outline or generated artwork was
-copied, traced or adapted. The artwork is part of Plenum and is covered by
-the repository's licence (see `LICENSE` in the repository root).
+copied, traced or adapted for this SVG artwork. It is part of Plenum and
+is covered by the repository's licence (see `LICENSE` in the repository
+root).
+
+## Background pictures
+
+- `backgrounds/abstract/` (50 pictures) and `backgrounds/photorealistic/`
+  (150 pictures): PNG files of about 1672 × 941 pixels. They were added
+  to the repository by its owner, who supplied them for use in Plenum;
+  they are distributed with Plenum under the same terms as the rest of the
+  repository. They are not drawn by hand like the SVG artwork above and
+  are kept exactly as added.
+- `backgrounds-web/`: WebP versions made from them by
+  `scripts/backgrounds.py` (`make backgrounds`): `full/` at most 1920
+  pixels wide, `thumb/` 400 pixels wide, and `sources.json` with the
+  SHA-256 of every source and output and the encoder used. Only these are
+  embedded in the binary.
+- `backgrounds.json`: the manifest. The English name is derived from the
+  file name; the names in Swedish, Norwegian Bokmål, Danish and Finnish,
+  the search keywords and the categories were written for Plenum. The
+  size, average colour, tone and brightness range are computed by the
+  script.
 
 ## Rules for changes
 
 - Ids are stable: presentations refer to items as `icon:<id>`,
-  `clipart:<id>`, `anim:<id>`, `avatar:<id>` and `emoji:<code points>`. Never rename or remove an item; add a new one instead.
+  `clipart:<id>`, `anim:<id>`, `avatar:<id>`, `emoji:<code points>` and
+  `bg:<id>`. Never rename or remove an item; add a new one instead. A
+  background picture's id comes from its file name, so do not rename the
+  files in `backgrounds/`.
+- A new background picture: put the PNG in `backgrounds/abstract/` or
+  `backgrounds/photorealistic/`, run `make backgrounds`, then fill in its
+  category, names and keywords in `backgrounds.json` (the Go tests and
+  `make backgrounds-check` fail until the manifest and the WebP files
+  match the sources).
 - Illustrations use only `svg`, `g`, `path`, `circle`, `ellipse`, `rect`,
   `line`, `polyline` and `polygon` with plain geometry, `fill`, `stroke`,
   `stroke-width` and `opacity`; every colour is `none` or

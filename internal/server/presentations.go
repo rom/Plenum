@@ -199,7 +199,7 @@ func (s *Server) createPresentation(w http.ResponseWriter, r *http.Request, p *m
 func (s *Server) insertPresentation(w http.ResponseWriter, r *http.Request, p *model.Presentation, action string, after ...func(*model.Presentation) error) bool {
 	u := principalFrom(r.Context()).user
 	p.ID, p.OwnerID = model.NewID(), u.ID
-	if !model.ValidMediaRef(p.Settings.Background) {
+	if !model.ValidBackgroundRef(p.Settings.Background) {
 		p.Settings.Background = ""
 	}
 	if err := model.Normalize(p); err != nil {

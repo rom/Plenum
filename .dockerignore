@@ -13,3 +13,6 @@ coverage.html
 secret.key
 deploy/selinux/tmp
 **/*.pp
+# The original background pictures (447 MB): the binary embeds their web
+# versions in internal/art/backgrounds-web (scripts/backgrounds.py).
+internal/art/backgrounds

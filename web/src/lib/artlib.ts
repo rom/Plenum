@@ -14,7 +14,23 @@ import { supported } from './i18n';
 import { emojiChars, formatArtRef, parseArtRef, type ArtKind, type ArtRef, type ArtSize } from './artref';
 import { animateSVG } from './artanim';
 
-export type RawArt = { id: string; cat: string; d?: string; base?: string; motion?: string } & Record<Lang, [string, string]>;
+export type RawArt = { id: string; cat: string; d?: string; base?: string; motion?: string } & Partial<BgInfo> & Record<Lang, [string, string]>;
+
+/** What the manifest says about a background picture (internal/art/backgrounds.json). */
+export interface BgInfo {
+  /** Abstract artwork or a photograph. */
+  group: 'abstract' | 'photo';
+  /** Size of the full picture in pixels. */
+  w: number;
+  h: number;
+  /** Average colour (#rrggbb). */
+  color: string;
+  /** Whether dark (light tone) or light (dark tone) text reads better on it. */
+  tone: 'light' | 'dark';
+  /** 5th and 95th percentile of the relative luminance (0–1). */
+  lo: number;
+  hi: number;
+}
 
 const svgFiles = import.meta.glob<string>(['../../../internal/art/clipart/*.svg', '../../../internal/art/avatars/*.svg', '../../../internal/art/anim/*.svg'], {
   query: '?raw',
@@ -39,6 +55,8 @@ export interface ArtItem {
   motion?: string;
   /** The text of an emoji. */
   char?: string;
+  /** A background picture's size, colour and brightness. */
+  bg?: BgInfo;
 }
 
 /** Categories in display order (as internal/art.Categories). */
@@ -51,6 +69,11 @@ export const ART_CATEGORIES = [
 export const ANIM_CATEGORIES = ['waiting', 'celebrate', 'attention', 'thinking', 'weather', 'arrows', 'nature'] as const;
 export const AVATAR_CATEGORIES = ['people', 'animals', 'characters', 'patterns'] as const;
 export const EMOJI_CATEGORIES = ['smileys', 'people', 'animals', 'food', 'activities', 'travel', 'objects', 'symbols'] as const;
+/** Categories of background pictures (as internal/art BgCategories). */
+export const BG_CATEGORIES = [
+  'abstract-calm', 'abstract-vivid', 'landscapes', 'water', 'plants', 'animals', 'food', 'home', 'city',
+  'technology', 'industry', 'transport', 'space', 'minerals', 'sports',
+] as const;
 
 /** Builds library items from their data file (also used by emojilib.ts). */
 export function buildItems(kind: ArtKind, raw: RawArt[]): ArtItem[] {
@@ -62,6 +85,7 @@ export function buildItems(kind: ArtKind, raw: RawArt[]): ArtItem[] {
     }
     if (kind === 'icon') it.path = r.d;
     else if (kind === 'emoji') it.char = emojiChars(r.id);
+    else if (kind === 'bg') it.bg = { group: r.group ?? 'photo', w: r.w ?? 0, h: r.h ?? 0, color: r.color ?? '#808080', tone: r.tone ?? 'light', lo: r.lo ?? 0, hi: r.hi ?? 1 };
     else if (kind === 'anim' && r.base) {
       it.base = r.base;
       it.motion = r.motion;
@@ -80,12 +104,12 @@ export const ANIMS: ArtItem[] = buildItems('anim', animData as unknown as RawArt
 
 const byKey = new Map<string, ArtItem>([...ICONS, ...CLIPART, ...AVATARS, ...ANIMS].map((it) => [`${it.kind}:${it.id}`, it]));
 
-/** The items of a kind held here (emoji are in emojilib.ts). */
+/** The items of a kind held here (emoji are in emojilib.ts, backgrounds in bglib.ts). */
 export function itemsOf(kind: ArtKind): ArtItem[] {
-  return { icon: ICONS, clipart: CLIPART, avatar: AVATARS, anim: ANIMS, emoji: [] as ArtItem[] }[kind];
+  return { icon: ICONS, clipart: CLIPART, avatar: AVATARS, anim: ANIMS, emoji: [] as ArtItem[], bg: [] as ArtItem[] }[kind];
 }
 
-/** Adds items loaded later (emoji) to lookupArt. */
+/** Adds items loaded later (emoji, backgrounds) to lookupArt. */
 export function registerArt(items: ArtItem[]): void {
   for (const it of items) byKey.set(`${it.kind}:${it.id}`, it);
 }
@@ -98,6 +122,7 @@ export function lookupArt(kind: ArtKind, id: string): ArtItem | undefined {
 /** Categories that have items of a kind, in display order. */
 export function categoriesOf(kind: ArtKind): string[] {
   if (kind === 'emoji') return [...EMOJI_CATEGORIES];
+  if (kind === 'bg') return [...BG_CATEGORIES];
   const cats: readonly string[] = kind === 'anim' ? ANIM_CATEGORIES : kind === 'avatar' ? AVATAR_CATEGORIES : ART_CATEGORIES;
   const items = itemsOf(kind);
   return cats.filter((c) => items.some((it) => it.cat === c));

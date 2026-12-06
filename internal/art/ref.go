@@ -5,11 +5,12 @@ package art
 // reference is always one canonical string:
 //
 //	ref   = kind ":" id [ "?" param *( "&" param ) ]
-//	kind  = "icon" / "clipart" / "anim" / "avatar" / "emoji"
+//	kind  = "icon" / "clipart" / "anim" / "avatar" / "emoji" / "bg"
 //	id    = 1–40 of a–z, 0–9, single hyphens between them (an emoji's id
-//	        is its code points in lowercase hex: "1f389", "2764-fe0f")
+//	        is its code points in lowercase hex: "1f389", "2764-fe0f"; a
+//	        background picture's id may have 60)
 //	param = "color=" ( "primary" / "accent" / "text" / "muted" / 6 lowercase hex digits )   ; icons only
-//	      / "size=" ( "s" / "l" )
+//	      / "size=" ( "s" / "l" )                                                         ; not on backgrounds
 //
 // Defaults are left out: colour primary, size m (medium). Each parameter
 // appears at most once, color before size.
@@ -30,6 +31,8 @@ const (
 	DefaultColor = "primary"
 	DefaultSize  = "m"
 	maxRefLen    = 80
+	maxID        = 40
+	maxBgID      = 60
 )
 
 var (
@@ -67,6 +70,9 @@ const (
 	// PlaceLogo is the presentation logo, also drawn into PDF and
 	// PowerPoint results: still pictures the exports can draw.
 	PlaceLogo = "logo"
+	// PlaceBackground is the background of a slide or presentation:
+	// background pictures only.
+	PlaceBackground = "background"
 )
 
 // AllowedIn reports whether pictures of a kind may be used in a place.
@@ -78,6 +84,8 @@ func AllowedIn(kind, place string) bool {
 		return kind != KindAnim && oneOf(kind, Kinds)
 	case PlaceLogo:
 		return kind == KindIcon || kind == KindClipart || kind == KindAvatar
+	case PlaceBackground:
+		return kind == KindBg
 	}
 	return false
 }
@@ -92,7 +100,11 @@ func ParseRef(s string) (Ref, bool) {
 		return Ref{}, false
 	}
 	id, query, hasQuery := strings.Cut(rest, "?")
-	if len(id) > 40 || !idRe.MatchString(id) || (kind == KindEmoji && EmojiText(id) == "") {
+	limit := maxID
+	if kind == KindBg {
+		limit = maxBgID
+	}
+	if len(id) > limit || !idRe.MatchString(id) || (kind == KindEmoji && EmojiText(id) == "") {
 		return Ref{}, false
 	}
 	r := Ref{Kind: kind, ID: id, Size: DefaultSize}
@@ -116,7 +128,7 @@ func ParseRef(s string) (Ref, bool) {
 				}
 				r.Color, seen = v, 1
 			case "size":
-				if seen >= 2 || v == DefaultSize || !oneOf(v, Sizes) {
+				if kind == KindBg || seen >= 2 || v == DefaultSize || !oneOf(v, Sizes) {
 					return Ref{}, false
 				}
 				r.Size, seen = v, 2
@@ -134,7 +146,7 @@ func (r Ref) String() string {
 	if r.Kind == KindIcon && r.Color != "" && r.Color != DefaultColor {
 		params = append(params, "color="+r.Color)
 	}
-	if r.Size != "" && r.Size != DefaultSize {
+	if r.Size != "" && r.Size != DefaultSize && r.Kind != KindBg {
 		params = append(params, "size="+r.Size)
 	}
 	s := r.Kind + ":" + r.ID

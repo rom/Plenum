@@ -133,6 +133,8 @@ export interface Slide {
   links?: import('./links').SlideLink[];
   body?: string;
   image?: string;
+  /** The slide's own background (a library picture, upload or URL, or "none"); empty uses the presentation's (lib/background.ts). */
+  background?: string;
   notes?: string;
   options?: Option[];
   multi_select?: boolean;
