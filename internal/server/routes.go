@@ -110,6 +110,8 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/v1/auth/mfa/disable", full(s.handleMFADisable))
 	mux.HandleFunc("POST /api/v1/auth/password", full(s.handlePassword))
 	mux.HandleFunc("PUT /api/v1/auth/appearance", full(s.handleAppearance))
+	mux.HandleFunc("PUT /api/v1/auth/tour", full(s.handleTour))
+	mux.HandleFunc("GET /api/v1/auth/signins", full(s.handleSignIns))
 	mux.HandleFunc("POST /api/v1/auth/password/forgot", s.handleForgotPassword)
 	mux.HandleFunc("POST /api/v1/auth/password/reset", s.handleResetPassword)
 

@@ -159,12 +159,17 @@ type meResponse struct {
 	MFARequired   bool              `json:"mfa_required"`
 	MFAPending    bool              `json:"mfa_pending"`
 	MFAEnrollment bool              `json:"mfa_enrollment"`
+	// SignedInAt is when this session signed in (Unix ms); FreshSignIn
+	// says whether that was recent enough for the "last signed in" notice.
+	SignedInAt  int64 `json:"signed_in_at"`
+	FreshSignIn bool  `json:"fresh_sign_in"`
 }
 
 func (s *Server) me(p *principal) meResponse {
 	req := s.mfaRequired(p.user)
 	return meResponse{User: p.user, Permissions: s.permissionsFor(context.Background(), p.user), CSRF: p.session.CSRF,
-		MFARequired: req, MFAPending: req && !p.session.MFAOK, MFAEnrollment: req && !p.user.MFAEnabled}
+		MFARequired: req, MFAPending: req && !p.session.MFAOK, MFAEnrollment: req && !p.user.MFAEnabled,
+		SignedInAt: p.session.CreatedAt, FreshSignIn: s.now().UnixMilli()-p.session.CreatedAt < freshSignIn.Milliseconds()}
 }
 
 func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
@@ -225,7 +230,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	s.audit(r.Context(), r, u.Email, "auth.login", "user", u.ID, "success", map[string]any{"method": "password"})
+	s.auditSignIn(r, u, se, map[string]any{"method": "password"})
 	writeJSON(w, http.StatusOK, s.me(&principal{user: u, session: se}))
 }
 
@@ -420,6 +425,34 @@ func (s *Server) handleAppearance(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"ui_theme": in.Theme, "app_theme": s.cfg().Branding.AppTheme})
 }
 
+// handleTour records that the signed-in user finished or skipped the
+// welcome tour ({"done": true}), or asks for it again ({"done": false},
+// Account → "Show the welcome tour again"). Only their own account.
+func (s *Server) handleTour(w http.ResponseWriter, r *http.Request) {
+	p := principalFrom(r.Context())
+	var in struct {
+		Done *bool `json:"done"`
+	}
+	if err := decode(w, r, 256, &in); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if in.Done == nil {
+		writeErr(w, http.StatusBadRequest, "invalid", "done is required")
+		return
+	}
+	var at int64
+	if *in.Done {
+		at = s.now().UnixMilli()
+	}
+	if err := s.store.SetTourDone(r.Context(), p.user.ID, at); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	p.user.TourDone = at
+	writeJSON(w, http.StatusOK, map[string]int64{"tour_done": at})
+}
+
 // OIDC flow: start sets a signed, short-lived cookie with state, nonce and
 // PKCE verifier; callback validates it.
 func (s *Server) handleOIDCStart(w http.ResponseWriter, r *http.Request) {
@@ -499,11 +532,12 @@ func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 		fail("sso_disabled", errors.New("account disabled"))
 		return
 	}
-	if _, err := s.startSession(w, r, u, id.MFA); err != nil {
+	se, err := s.startSession(w, r, u, id.MFA)
+	if err != nil {
 		fail("sso_failed", err)
 		return
 	}
-	s.audit(r.Context(), r, u.Email, "auth.login", "user", u.ID, "success", map[string]any{"method": "oidc", "mfa": id.MFA})
+	s.auditSignIn(r, u, se, map[string]any{"method": "oidc", "mfa": id.MFA})
 	http.Redirect(w, r, next, http.StatusFound)
 }
 

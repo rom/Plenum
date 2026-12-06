@@ -173,12 +173,12 @@ func (s *Server) handleSAMLACS(w http.ResponseWriter, r *http.Request) {
 		fail("sso_disabled", errors.New("account disabled"))
 		return
 	}
-	if _, err := s.startSession(w, r, u, id.MFA); err != nil {
+	se, err := s.startSession(w, r, u, id.MFA)
+	if err != nil {
 		fail("sso_failed", err)
 		return
 	}
-	s.audit(r.Context(), r, u.Email, "auth.login", "user", u.ID, "success",
-		map[string]any{"method": "saml", "mfa": id.MFA, "authn_context": a.AuthnContext})
+	s.auditSignIn(r, u, se, map[string]any{"method": "saml", "mfa": id.MFA, "authn_context": a.AuthnContext})
 	http.Redirect(w, r, next, http.StatusSeeOther)
 }
 

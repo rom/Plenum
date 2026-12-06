@@ -389,6 +389,11 @@ async function run(srv, browser) {
   await page.fill('input[type=password]', srv.password);
   await page.press('input[type=password]', 'Enter');
   await page.waitForURL(/dashboard/);
+  // The welcome tour is for people; it would cover the screenshots.
+  await api(op, url, 'PUT', '/api/v1/auth/tour', { done: true });
+  // Nor the notice after signing in ("last signed in … from …").
+  await page.evaluate((v) => localStorage.setItem('plenum:signin-seen', String(v)), (await api(op, url, 'GET', '/api/v1/auth/me')).signed_in_at);
+  await page.reload();
 
   const me = await api(op, url, 'GET', '/api/v1/auth/me');
   const myId = me.user?.id ?? me.id;
@@ -853,6 +858,11 @@ async function readme(srv, browser) {
   await page.fill('input[type=password]', srv.password);
   await page.press('input[type=password]', 'Enter');
   await page.waitForURL(/dashboard/);
+  // The welcome tour is for people; it would cover the screenshots.
+  await api(op, url, 'PUT', '/api/v1/auth/tour', { done: true });
+  // Nor the notice after signing in ("last signed in … from …").
+  await page.evaluate((v) => localStorage.setItem('plenum:signin-seen', String(v)), (await api(op, url, 'GET', '/api/v1/auth/me')).signed_in_at);
+  await page.reload();
   const call = (method, path, body) => api(op, url, method, path, body);
 
   // A big screen (the presenter's session, so a page of the same context).

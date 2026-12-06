@@ -812,11 +812,12 @@ func (s *Server) handleLTISignin(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusForbidden, "account_disabled", "this account is disabled")
 		return
 	}
-	if _, err := s.startSession(w, r, u, false); err != nil {
+	se, err := s.startSession(w, r, u, false)
+	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
-	s.audit(r.Context(), r, u.Email, "auth.login", "user", u.ID, "success", map[string]any{"method": "lti", "platform": t.P})
+	s.auditSignIn(r, u, se, map[string]any{"method": "lti", "platform": t.P})
 	next := "/dashboard"
 	if t.Pres != "" {
 		next = "/present/" + t.Pres
