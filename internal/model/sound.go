@@ -10,6 +10,7 @@ package model
 // or loaded.
 
 import (
+	"math"
 	"sort"
 	"strings"
 
@@ -109,6 +110,103 @@ type Sound struct {
 	Title string `json:"title,omitempty" yaml:"title,omitempty"`
 	// Transcript is the text of spoken audio (shown next to the controls).
 	Transcript string `json:"transcript,omitempty" yaml:"transcript,omitempty"`
+	// Start delays a slide's opening sound or soundtrack to a time
+	// relative to the slide opening, the countdown's end or the reveal
+	// (see SoundStart). Absent: it starts when the slide opens.
+	Start *SoundStart `json:"start,omitempty" yaml:"start,omitempty"`
+}
+
+// Anchors a sound's start time can be relative to.
+const (
+	StartSlide        = "slide"         // the slide opened
+	StartCountdownEnd = "countdown_end" // the slide's countdown (voting timer or quiz time limit) reaches zero
+	StartReveal       = "reveal"        // the answer is revealed (quiz, number or slider with a target)
+)
+
+// MaxSoundOffset bounds a start offset, in seconds (both directions).
+const MaxSoundOffset = 600
+
+// SoundStart is when a sound starts: Offset seconds (0.1 s steps) after
+// the anchor, or before it when negative. Only the countdown's end is
+// known ahead, so only it takes a negative offset ("3 s before the
+// countdown reaches zero"). Devices schedule the start on the server
+// clock, so the big screen and phones start together.
+type SoundStart struct {
+	At     string  `json:"at" yaml:"at"`
+	Offset float64 `json:"offset,omitempty" yaml:"offset,omitempty"`
+}
+
+// StartAnchors lists the anchors in a stable order.
+var StartAnchors = []string{StartSlide, StartCountdownEnd, StartReveal}
+
+// normalizeOffset checks an offset in seconds and rounds it to 0.1 s.
+func normalizeOffset(v float64, negative bool, field string) (float64, error) {
+	if math.IsNaN(v) || math.IsInf(v, 0) || v > MaxSoundOffset || v < -MaxSoundOffset {
+		return 0, verr(field, "must be between -%d and %d seconds", MaxSoundOffset, MaxSoundOffset)
+	}
+	if v < 0 && !negative {
+		return 0, verr(field, "can only be negative before the countdown's end")
+	}
+	r := math.Round(v*10) / 10
+	if r == 0 {
+		r = 0 // no negative zero
+	}
+	return r, nil
+}
+
+// normalizeStart validates the start of a slide's sound against the
+// slide: a countdown anchor needs a countdown, a reveal anchor something
+// to reveal. A start at the slide's opening with no offset is removed.
+func normalizeStart(sl *Slide, snd *Sound, field string) error {
+	st := snd.Start
+	if st == nil {
+		return nil
+	}
+	st.At = strings.TrimSpace(st.At)
+	if st.At == "" {
+		st.At = StartSlide
+	}
+	switch st.At {
+	case StartSlide:
+	case StartCountdownEnd:
+		if !sl.HasTimer() && !(sl.Type == Quiz && sl.TimeLimit > 0) {
+			return verr(field+".at", "the slide has no countdown")
+		}
+	case StartReveal:
+		if sl.Type != Quiz && !sl.HasTarget() {
+			return verr(field+".at", "the slide has no answer to reveal")
+		}
+	default:
+		return verr(field+".at", "must be one of %s", strings.Join(StartAnchors, ", "))
+	}
+	off, err := normalizeOffset(st.Offset, st.At == StartCountdownEnd, field+".offset")
+	if err != nil {
+		return err
+	}
+	st.Offset = off
+	if st.At == StartSlide && st.Offset == 0 {
+		snd.Start = nil
+	}
+	return nil
+}
+
+// normalizeSoundStarts validates the start times of a slide's sounds.
+// It runs after the slide's countdown is normalised.
+func normalizeSoundStarts(s *Slide, f func(string) string) error {
+	if s.Sound == nil {
+		return nil
+	}
+	if s.Sound.Open != nil {
+		if err := normalizeStart(s, s.Sound.Open, f("sound.open.start")); err != nil {
+			return err
+		}
+	}
+	if s.Sound.Track != nil {
+		if err := normalizeStart(s, s.Sound.Track, f("sound.track.start")); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // OnScreen reports whether the sound plays on the big screen.
@@ -141,6 +239,18 @@ type SoundSettings struct {
 	// Effects maps an event name to the sound it plays instead of its
 	// default effect (any valid sound source); absent events keep theirs.
 	Effects map[string]string `json:"effects,omitempty" yaml:"effects,omitempty"`
+	// Offsets moves an event's sound in seconds (0.1 s steps, see
+	// eventOffsetNegative): time_up may play before the countdown
+	// reaches zero (negative), reveal and leaderboard only after.
+	Offsets map[string]float64 `json:"offsets,omitempty" yaml:"offsets,omitempty"`
+}
+
+// eventOffsetNegative lists the events that take a start offset and
+// whether it may be negative (only time_up has a known time ahead).
+var eventOffsetNegative = map[string]bool{
+	EventTimeUp:      true,
+	EventReveal:      false,
+	EventLeaderboard: false,
 }
 
 // ValidSoundSrc reports whether src is an uploaded file, a built-in
@@ -215,6 +325,10 @@ func normalizeSoundSettings(s *Settings) error {
 		if err := NormalizeSound(ss.Background, "settings.sound.background"); err != nil {
 			return err
 		}
+		if ss.Background.Start != nil {
+			// The background track continues across slides.
+			return verr("settings.sound.background.start", "the background track has no start time")
+		}
 	}
 	for ev, target := range ss.Events {
 		allowed, ok := soundEventTargets[ev]
@@ -249,7 +363,25 @@ func normalizeSoundSettings(s *Settings) error {
 	if len(ss.Effects) == 0 {
 		ss.Effects = nil
 	}
-	if ss.Background == nil && ss.Events == nil && ss.Effects == nil {
+	for ev, v := range ss.Offsets {
+		neg, ok := eventOffsetNegative[ev]
+		if !ok {
+			return verr("settings.sound.offsets", "event %q has no start offset", ev)
+		}
+		off, err := normalizeOffset(v, neg, "settings.sound.offsets."+ev)
+		if err != nil {
+			return err
+		}
+		if off == 0 {
+			delete(ss.Offsets, ev)
+			continue
+		}
+		ss.Offsets[ev] = off
+	}
+	if len(ss.Offsets) == 0 {
+		ss.Offsets = nil
+	}
+	if ss.Background == nil && ss.Events == nil && ss.Effects == nil && ss.Offsets == nil {
 		s.Sound = nil
 	}
 	return nil
@@ -295,6 +427,12 @@ func (ss *SoundSettings) ForPhones() *SoundSettings {
 					out.Effects = map[string]string{}
 				}
 				out.Effects[ev] = src
+			}
+			if off, ok := ss.Offsets[ev]; ok {
+				if out.Offsets == nil {
+					out.Offsets = map[string]float64{}
+				}
+				out.Offsets[ev] = off
 			}
 		}
 	}

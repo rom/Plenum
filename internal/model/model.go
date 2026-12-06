@@ -764,6 +764,9 @@ func normalizeSlide(s *Slide, index int, lang string) error {
 	if s.Type != Quiz {
 		s.TimeLimit = 0
 	}
+	if err := normalizeSoundStarts(s, f); err != nil {
+		return err
+	}
 	if s.Type != Quiz && !s.Type.IsPuzzle() {
 		s.Points = 0
 	}

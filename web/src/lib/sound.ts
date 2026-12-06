@@ -12,6 +12,7 @@
 
 import { libraryId, libraryItem } from './soundlib/index';
 import { loadLibrary, type Rendered } from './soundlib/load';
+import type { SoundStart } from './soundstart';
 
 export type SoundTarget = 'screen' | 'phones' | 'both';
 export type SoundEvent = 'countdown' | 'time_up' | 'reveal' | 'leaderboard' | 'qa_question' | 'answer' | 'reaction';
@@ -30,6 +31,8 @@ export interface Sound {
   fade_out?: number;
   title?: string;
   transcript?: string;
+  /** When it starts (slide sounds only; see soundstart.ts). */
+  start?: SoundStart;
 }
 
 export interface SlideSound {
@@ -44,6 +47,8 @@ export interface SoundSettings {
   events?: Partial<Record<SoundEvent, string>>;
   /** The sound each event plays instead of its default ("builtin:…", "library:…" or "/media/…"). */
   effects?: Partial<Record<SoundEvent, string>>;
+  /** Seconds to move an event's sound by (time_up, reveal, leaderboard; see soundstart.ts). */
+  offsets?: Partial<Record<SoundEvent, number>>;
 }
 
 export const BUILTIN_SOUNDS = ['applause', 'chime', 'drumroll', 'fail', 'gong', 'pop', 'success', 'tick', 'whoosh'] as const;
@@ -168,11 +173,18 @@ export interface Cue {
  * a right answer: a wrong or partly right one keeps its own sound).
  */
 export function eventCues(prev: CueState | null, next: CueState, settings: SoundSettings | undefined, device: Device): Cue[] {
-  return taggedCues(prev, next, settings, device).map(([event, effect]) => {
-    // On phones a wrong or partly right answer keeps its own sound.
-    const custom = device === 'phone' && event === 'reveal' && effect !== 'success' ? undefined : settings?.effects?.[event];
-    return { event, effect, src: custom && validSoundSrc(custom) ? custom : BUILTIN_PREFIX + effect };
-  });
+  return taggedCues(prev, next, settings, device).map(([event, effect]) => ({ event, effect, src: cueSrc(settings, event, effect, device) }));
+}
+
+/** The source an event's effect plays: the author's choice, or the default (on phones a wrong or partly right answer keeps its own sound). */
+export function cueSrc(settings: SoundSettings | undefined, event: SoundEvent, effect: BuiltinSound, device: Device): string {
+  const custom = device === 'phone' && event === 'reveal' && effect !== 'success' ? undefined : settings?.effects?.[event];
+  return custom && validSoundSrc(custom) ? custom : BUILTIN_PREFIX + effect;
+}
+
+/** The effect a phone plays for its own quiz verdict, or null. */
+export function verdictEffect(verdict: CueState['verdict']): BuiltinSound | null {
+  return verdict === 'right' ? 'success' : verdict === 'wrong' ? 'fail' : verdict === 'partial' ? 'chime' : null;
 }
 
 /**
@@ -199,11 +211,8 @@ function taggedCues(prev: CueState | null, next: CueState, settings: SoundSettin
   if (sameSlide && on('reveal')) {
     if (device === 'phone') {
       // The phone's own verdict arrives after the reveal (spread out).
-      if (next.verdict && next.verdict !== prev.verdict && next.revealed) {
-        if (next.verdict === 'right') out.push(['reveal', 'success']);
-        else if (next.verdict === 'wrong') out.push(['reveal', 'fail']);
-        else if (next.verdict === 'partial') out.push(['reveal', 'chime']);
-      }
+      const fx = verdictEffect(next.verdict);
+      if (fx && next.verdict !== prev.verdict && next.revealed) out.push(['reveal', fx]);
     } else if (next.revealed && !prev.revealed) out.push(['reveal', EVENT_EFFECT.reveal]);
   }
   if ((next.questions ?? 0) > (prev.questions ?? 0) && on('qa_question')) out.push(['qa_question', EVENT_EFFECT.qa_question]);
@@ -323,6 +332,11 @@ export class LibraryAudio implements AudioLike {
     if (this.gain && this.ctx) this.gain.gain.setTargetAtTime(v, this.ctx.currentTime, 0.015);
   }
 
+  /** Starts the next play() this many seconds in (wrapped for a loop; past the end, a sound that does not loop stays silent). */
+  seek(seconds: number): void {
+    this.offset = Math.max(0, seconds);
+  }
+
   async play(): Promise<void> {
     const ctx = this.ctx;
     if (!this.paused || !ctx) return;
@@ -351,7 +365,13 @@ export class LibraryAudio implements AudioLike {
     gain.gain.value = this.vol;
     node.connect(gain).connect(ctx.destination);
     const len = this.buffer.duration;
-    const at = this.offset > 0 && this.offset < len ? this.offset : 0;
+    if (!this.loop && this.offset >= len && len > 0) {
+      this.paused = true;
+      this.offset = 0;
+      return;
+    }
+    const pos = this.loop && len > 0 ? this.offset % len : this.offset;
+    const at = pos > 0 && pos < len ? pos : 0;
     node.start(0, at);
     this.startedAt = ctx.currentTime - at;
     this.node = node;
@@ -383,6 +403,43 @@ export class LibraryAudio implements AudioLike {
       /* already stopped */
     }
   }
+}
+
+/** The seeking parts of an <audio> element. */
+interface Seekable {
+  currentTime?: number;
+  duration?: number;
+  readyState?: number;
+  addEventListener?: (type: string, f: () => void, opts?: { once?: boolean }) => void;
+}
+
+/**
+ * Starts a track seconds in: a library sound at its next play, an <audio>
+ * element once its length is known (wrapped for a loop; a track that does
+ * not loop and is already over stays silent). The time spent loading is
+ * added, so the device lines up with the others.
+ */
+export function seekAudio(el: AudioLike, seconds: number, now: () => number = Date.now): void {
+  if (!(seconds > 0)) return;
+  if (el instanceof LibraryAudio) {
+    el.seek(seconds);
+    return;
+  }
+  const a = el as AudioLike & Seekable;
+  const t0 = now();
+  const apply = () => {
+    const sec = seconds + (now() - t0) / 1000;
+    const d = a.duration;
+    if (typeof d === 'number' && Number.isFinite(d) && d > 0) {
+      if (!a.loop && sec >= d) {
+        a.pause();
+        return;
+      }
+      a.currentTime = a.loop ? sec % d : sec;
+    } else a.currentTime = sec;
+  };
+  if ((a.readyState ?? 0) >= 1) apply();
+  else a.addEventListener?.('loadedmetadata', apply, { once: true });
 }
 
 /** One playing track (an <audio> element and its fade). */
@@ -614,7 +671,7 @@ export class SoundEngine {
    * background track across slide changes); a different one fades out the
    * old and fades in the new; null fades out.
    */
-  setTrack(s: Sound | null) {
+  setTrack(s: Sound | null, seek = 0) {
     if (s && this.track && this.track.sound.src === s.src) {
       this.track.sound = s;
       this.apply();
@@ -636,6 +693,8 @@ export class SoundEngine {
     if (!validSoundSrc(s.src)) return;
     const el = this.audio(s.src);
     el.loop = s.loop ?? true;
+    // A device that joined late starts the track where the others are.
+    if (seek > 0) seekAudio(el, seek);
     const p: Playing = { sound: s, el, gain: s.fade_in ? 0 : 1 };
     this.track = p;
     if (this.audible) {

@@ -113,6 +113,7 @@
     sound.update({
       settings: f.settings.sound, slide: f.slide, active: f.state.active, revealed: f.state.revealed, quiz: f.quiz, timer: f.slide?.timer_show === 'phones' ? undefined : f.timer,
       skew: f.server_time - Date.now(), reactions: Object.values(f.reactions ?? {}).reduce((a, b) => a + b, 0), remoteMuted: !!f.state.sound_muted,
+      slideAt: f.state.slide_at, revealAt: f.state.reveal_at, clock: f.timer,
     });
     if (soundy && !probed) {
       probed = true;

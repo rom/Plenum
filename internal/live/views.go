@@ -332,6 +332,11 @@ type ParticipantFrame struct {
 	SoundMuted bool `json:"sound_muted,omitempty"`
 	// Special is the start, pause or end screen shown now (special.go).
 	Special *SpecialView `json:"special,omitempty"`
+	// SlideAt and RevealAt are when the current slide opened and its
+	// answer was revealed (server Unix ms): phones schedule sound start
+	// times on them (see State).
+	SlideAt  int64 `json:"slide_at,omitempty"`
+	RevealAt int64 `json:"reveal_at,omitempty"`
 }
 
 // PresenterFrame is broadcast to presenter consoles and big screens.
@@ -449,6 +454,10 @@ func (s *Session) participantFrame() *ParticipantFrame {
 		s.publicPuzzle(cur, &ps)
 		f.Slide = &ps
 		f.Quiz = s.quizView(cur)
+		f.SlideAt = s.state.SlideAt
+		if revealed {
+			f.RevealAt = s.state.RevealAt
+		}
 		if cur.TimerOnPhones() {
 			f.Timer = s.timerView()
 		}

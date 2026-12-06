@@ -1780,7 +1780,7 @@ Also `revision` (bumped by every save) and `collab` (per-part change stamps); se
 
 ### Sound
 
-A `Sound` is `{src, target?, volume?, loop?, fade_in?, fade_out?, title?, transcript?}`:
+A `Sound` is `{src, target?, volume?, loop?, fade_in?, fade_out?, title?, transcript?, start?}`:
 
 | Field | Rules |
 |---|---|
@@ -1791,6 +1791,7 @@ A `Sound` is `{src, target?, volume?, loop?, fade_in?, fade_out?, title?, transc
 | `fade_in`, `fade_out` | milliseconds, 0–10000 |
 | `title` | ≤ 300 characters, names the sound in the controls |
 | `transcript` | ≤ 5000 characters (multi-line), the text of spoken audio, shown next to the sound controls |
+| `start` | only on `slide.sound.open` and `slide.sound.track`: `{at, offset?}` starts the sound `offset` seconds (−600 to 600, rounded to 0.1) after `at`: `slide` (the slide opens; the default, so `{at: "slide"}` without an offset is dropped), `countdown_end` (the slide's countdown or quiz time limit reaches zero; needs one) or `reveal` (needs a quiz question or a number/slider with `correct_value`). A negative offset is only allowed with `countdown_end`. A `start` on the background track, an unknown anchor, a missing countdown or reveal, or an offset out of range → `400 invalid` with the field (`slides[0].sound.open.start.offset`) |
 
 `SoundSettings.events` maps an event to where it plays; leaving an event out (or `"off"`) turns it off:
 
@@ -1805,6 +1806,10 @@ A `Sound` is `{src, target?, volume?, loop?, fade_in?, fade_out?, title?, transc
 | `reaction` | `screen` | a pop for reactions, at most one per 1.5 seconds |
 
 `SoundSettings.effects` optionally maps an event to the source it plays instead of the default (`{"reveal": "library:fanfare"}`), with the same `src` rules as a `Sound`; an unknown event or source → `400 invalid`, an empty value is dropped. A phone plays a chosen `reveal` sound only for a right answer.
+
+`SoundSettings.offsets` optionally moves an event's sound by seconds (−600 to 600, rounded to 0.1; 0 is dropped): `time_up` relative to the countdown's end (negative plays before it, `{"time_up": -3}`), `reveal` after the reveal and `leaderboard` after the leaderboard slide opens (both ≥ 0). Other events → `400 invalid`. Phones get the offsets of the events that play on phones.
+
+Devices schedule start times on the server clock (`server_time` in every frame). Presenter and screen frames carry `state.slide_at` and `state.reveal_at`, the participant frame `slide_at` and `reveal_at` (server Unix ms; `reveal_at` only once revealed, 0 when the reveal time is unknown, for example on re-entering an answered quiz). A quiz revealed at its deadline counts from the deadline.
 
 #### Sound library
 
