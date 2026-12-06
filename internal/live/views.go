@@ -62,6 +62,8 @@ type PublicSlide struct {
 	Video *model.Video `json:"video,omitempty"`
 	// Sound is the part of the slide's sound that plays on phones.
 	Sound *model.SlideSound `json:"sound,omitempty"`
+	// Effect is the slide's visual effect when it also plays on phones.
+	Effect *model.SlideEffect `json:"effect,omitempty"`
 
 	// New question and quiz types. Accepted answers, the explanation and
 	// correct pairs or categories are only sent once revealed; the items
@@ -212,6 +214,7 @@ func publicSlide(s *model.Slide, round int, revealed bool, seed string) PublicSl
 		p.Video = s.Video
 	}
 	p.Sound = s.Sound.ForPhones()
+	p.Effect = s.Effect.ForPhones()
 	return p
 }
 
@@ -331,6 +334,8 @@ type ParticipantFrame struct {
 	Progress *ProgressView `json:"progress,omitempty"`
 	// SoundMuted tells phones that the presenter muted sound on phones.
 	SoundMuted bool `json:"sound_muted,omitempty"`
+	// EffectsOff tells phones that the presenter turned visual effects off.
+	EffectsOff bool `json:"effects_off,omitempty"`
 	// Special is the start, pause or end screen shown now (special.go).
 	Special *SpecialView `json:"special,omitempty"`
 	// SlideAt and RevealAt are when the current slide opened and its
@@ -443,6 +448,7 @@ func (s *Session) participantFrame() *ParticipantFrame {
 		Title: s.pres.Title, Code: s.pres.Code, Settings: publicSettings(set),
 		Active: s.state.Active, SlideIndex: s.state.SlideIndex, SlideCount: len(s.pres.Slides),
 		Locked: s.state.Locked, ResultsVisible: s.state.ResultsVisible, SoundMuted: s.state.PhonesMuted,
+		EffectsOff: s.state.EffectsOff,
 	}
 	if s.state.Active {
 		f.ReactionSet = set.ReactionSetFor(s.reactionSlide())

@@ -23,6 +23,8 @@
   import SpecialScreen from './SpecialScreen.svelte';
   import ReplyZoom from './ReplyZoom.svelte';
   import { clampTop, keyTop, screenReplies, scrollsReplies, wheelSteps, zoomsReplies, type RepliesView } from '../lib/replynav';
+  import SlideEffects from './SlideEffects.svelte';
+  import type { FxStage, Motion } from '../lib/effects';
 
   let {
     slide,
@@ -52,6 +54,7 @@
     onpick,
     onunzoom,
     pageKeys = false,
+    fx,
   }: {
     slide: Slide | undefined;
     settings: Settings;
@@ -87,6 +90,8 @@
     onunzoom?: () => void;
     /** PageUp and PageDown also scroll the focused reply list (not on the big screen, where clickers send them). */
     pageKeys?: boolean;
+    /** The slide's visual effect and the live state it follows (big screens only). */
+    fx?: FxStage;
   } = $props();
 
   loadThemes();
@@ -182,6 +187,8 @@
   });
   const pickFn = $derived(onpick ? pick : undefined);
   const fitKey = $derived(`${slide?.id ?? ''}:${showResults}:${layout}:${top}`);
+  // A shake or zoom of the slide content (an effect), as translate/scale so a frame's own transform stays.
+  let motion = $state<Motion | null>(null);
 </script>
 
 {#snippet player(s: Slide)}
@@ -202,8 +209,9 @@
     <JoinBar {code} {publicURL} qr={!preview} compact={preview} {join} />
   {/if}
   {#if settings.logo}<img class="logo" use:art={settings.logo} alt="" />{/if}
+  {#if fx && slide}<SlideEffects {...fx} effect={sp?.overlay ? undefined : slide.effect} slide={slide.id} onmotion={(m) => (motion = m)} />{/if}
 
-  <div class="frame body" data-frame={settings.frame}>
+  <div class="frame body" data-frame={settings.frame} style:translate={motion ? `${motion.x.toFixed(2)}px ${motion.y.toFixed(2)}px` : undefined} style:scale={motion ? motion.scale.toFixed(4) : undefined}>
     {#if active && showTimer && slide?.type === 'content' && !sp}
       <div class="cclock"><SlideTimer timer={timer!} {serverTime} big={!preview} announce={!preview} /></div>
     {/if}

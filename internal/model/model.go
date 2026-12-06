@@ -179,6 +179,9 @@ type Slide struct {
 	Video *Video `json:"video,omitempty" yaml:"video,omitempty"`
 	// Sound is an optional soundtrack and opening sound (see sound.go).
 	Sound *SlideSound `json:"sound,omitempty" yaml:"sound,omitempty"`
+	// Effect is an optional visual effect such as confetti or rain (see
+	// effects.go).
+	Effect *SlideEffect `json:"effect,omitempty" yaml:"effect,omitempty"`
 
 	// QuizKind selects the quiz variant (see quizkinds.go); empty means
 	// the classic multiple choice quiz.
@@ -372,6 +375,10 @@ type Settings struct {
 	// Sound is the background track and the live event sounds (see
 	// sound.go); nil plays nothing.
 	Sound *SoundSettings `json:"sound,omitempty" yaml:"sound,omitempty"`
+	// EffectsOff starts every live session with the slides' visual
+	// effects turned off (the presenter can turn them on from the
+	// console); see effects.go.
+	EffectsOff bool `json:"effects_off,omitempty" yaml:"effects_off,omitempty"`
 	// Next is the presentation that follows this one (see links.go); nil
 	// ends the session as before.
 	Next *ChainNext `json:"next,omitempty" yaml:"next,omitempty"`
@@ -814,6 +821,9 @@ func normalizeSlide(s *Slide, index int, lang string) error {
 		s.TimeLimit = 0
 	}
 	if err := normalizeSoundStarts(s, f); err != nil {
+		return err
+	}
+	if err := normalizeSlideEffect(s, f); err != nil {
 		return err
 	}
 	if s.Type != Quiz && !s.Type.IsPuzzle() {

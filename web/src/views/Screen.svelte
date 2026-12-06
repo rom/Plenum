@@ -26,6 +26,7 @@
   import { reserveControls, reserveStyle } from '../lib/overlays';
   import { provideQRZoom } from '../state/qrzoom';
   import { throttle } from '../lib/replynav';
+  import { fxState } from '../lib/effects';
 
   // The audience screen: what the projector shows. It follows the presenter
   // stream but only reveals results when the presenter has made them visible.
@@ -234,6 +235,7 @@
       onscroll={(top) => scrollSync.push(top)}
       onpick={(id) => live.control('replies_zoom', { target: id })}
       onunzoom={() => live.control('replies_unzoom')}
+      fx={fxState(f.state, f.timer, f.quiz, f.server_time)}
     />
   {/if}
   {#if f && meter && progSet}

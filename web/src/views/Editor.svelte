@@ -42,6 +42,7 @@
   import { overriddenCount, scopeSlideTitle } from '../lib/scope';
   import ReactionSetEditor from '../components/ReactionSetEditor.svelte';
   import { DEFAULT_REACTIONS } from '../lib/reactions';
+  import EffectPicker from '../components/EffectPicker.svelte';
   import LinkEditor from '../components/LinkEditor.svelte';
   import SoundSettingsEditor from '../components/SoundSettingsEditor.svelte';
   import ParticipantAccessEditor from '../components/ParticipantAccessEditor.svelte';
@@ -1175,6 +1176,7 @@
                 {:else}
                   <p class="hint">{t('reactions.slide')}: {t('scope.reactions.off')}</p>
                 {/if}
+                {#key slide.id + ':' + restored}<EffectPicker {slide} settings={pres.settings} changed={() => changed()} />{/key}
               </ScopeSection>
             {:else}
               <p class="hint">{t('scope.noSlide')}</p>
@@ -1217,6 +1219,8 @@
             {/if}
             <SoundSettingsEditor settings={pres.settings} changed={() => changed('settings')} info={app.info?.audio} />
             {#if ownSound}<p class="hint scope-count">{t('sound.slideTitle')}: {t('scope.overriddenOn', { count: ownSound })}</p>{/if}
+            <label class="check"><input type="checkbox" checked={!!pres.settings.effects_off} aria-describedby="effects-off-hint" onchange={(e) => setSetting('effects_off', (e.currentTarget as HTMLInputElement).checked || undefined)} />{t('effects.settingOff')}</label>
+            <p class="hint" id="effects-off-hint">{t('effects.settingOffHint')}</p>
             {#if aiEnabled || pres.settings.ai_opt_out}<label class="check"><input type="checkbox" checked={!!pres.settings.ai_opt_out} onchange={(e) => setSetting('ai_opt_out', (e.currentTarget as HTMLInputElement).checked)} />{t('ai.optOut')}</label>{/if}
             <label class="field small"><span>{t('editor.breakdownMin')}</span>
               <input type="number" min="0" max="1000" value={pres.settings.breakdown_min_group || ''} aria-describedby="bd-min-hint" oninput={(e) => setSetting('breakdown_min_group', Math.max(0, Math.min(1000, Math.round(Number((e.currentTarget as HTMLInputElement).value) || 0))))} />
