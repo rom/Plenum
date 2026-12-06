@@ -191,6 +191,9 @@ func (s *Store) DeleteUser(ctx context.Context, id string) error {
 	if err := s.deleteUserResultShares(ctx, id); err != nil {
 		return err
 	}
+	if err := s.forgetVersionAuthor(ctx, id); err != nil {
+		return err
+	}
 	if err := s.DeleteUserOAuthStates(ctx, id); err != nil {
 		return err
 	}

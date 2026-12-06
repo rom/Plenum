@@ -213,6 +213,20 @@ scheduler:
   # Invitation and reminder e-mails per node and minute (needs `mail`).
   mails_per_minute: 120
 
+versions:
+  # Version history of presentations: automatic versions while people edit
+  # (at most one per auto_interval), when a session starts, on import,
+  # before a restore and on publishing as a template, plus named versions.
+  enabled: true
+  auto_interval: 10m
+  # Automatic versions kept per presentation (oldest pruned first).
+  max_auto: 50
+  # Named versions per presentation; more are refused until some are
+  # deleted.
+  max_named: 30
+  # All versions of one presentation together (64 MiB).
+  max_bytes: 67108864
+
 rate_limit:
   enabled: true
   # Generous: a whole school or conference may share one NAT address.

@@ -57,6 +57,8 @@ type Config struct {
 	LTI LTI `yaml:"lti"`
 	// Scheduler: timed starts and recurring sessions.
 	Scheduler Scheduler `yaml:"scheduler"`
+	// Versions: version history of presentations.
+	Versions Versions `yaml:"versions"`
 	// AdminSettings: editing these settings in the admin interface
 	// (see settings.go). Only the configuration file can change it.
 	AdminSettings AdminSettings `yaml:"admin_settings"`
@@ -458,6 +460,7 @@ func Default() *Config {
 		Integrations: defaultIntegrations(),
 		LTI:          defaultLTI(),
 		Scheduler:    defaultScheduler(),
+		Versions:     defaultVersions(),
 		Hardening: Hardening{
 			Landlock:         "best_effort",
 			Seccomp:          "best_effort",
@@ -788,6 +791,7 @@ func (c *Config) finalizeWith(rd secretReader) error {
 	c.finalizeRateLimit(add, rd)
 	c.finalizeLTI(add)
 	c.finalizeScheduler(add)
+	c.finalizeVersions(add)
 	c.finalizeAdminSettings(add)
 	return errors.Join(errs...)
 }
