@@ -66,12 +66,15 @@ const pathChars = /^[MmLlHhVvCcSsQqTtAaZz0-9.,\s-]+$/;
 
 describe('picture library contents', () => {
   it('has enough icons and clipart in every category', () => {
-    expect(ICONS.length).toBeGreaterThanOrEqual(200);
-    expect(CLIPART.length).toBeGreaterThanOrEqual(60);
+    expect(ICONS.length).toBeGreaterThanOrEqual(350);
+    expect(CLIPART.length).toBeGreaterThanOrEqual(100);
     expect(categoriesOf('icon')).toEqual([...ART_CATEGORIES]);
-    expect(ART_CATEGORIES).toHaveLength(16);
+    expect(ART_CATEGORIES).toHaveLength(22);
     for (const c of ART_CATEGORIES) expect(ICONS.filter((it) => it.cat === c).length, c).toBeGreaterThanOrEqual(10);
-    expect(categoriesOf('clipart').length).toBeGreaterThanOrEqual(10);
+    expect(categoriesOf('clipart').length).toBeGreaterThanOrEqual(20);
+    // Breaks have their own pictures in both kinds.
+    expect(ICONS.filter((it) => it.cat === 'break').length).toBeGreaterThanOrEqual(10);
+    expect(CLIPART.filter((it) => it.cat === 'break').length).toBeGreaterThanOrEqual(6);
     for (const it of CLIPART) expect(ART_CATEGORIES as readonly string[]).toContain(it.cat);
   });
 

@@ -3,10 +3,10 @@
 All artwork in this directory was drawn for Plenum by hand, as SVG written
 directly in a text editor:
 
-- `icons.json`: the stroke paths of the slide icons (24 × 24 view box,
+- `icons.json`: the stroke paths of the 354 slide icons (24 × 24 view box,
   2 px round strokes, the style of the interface icons in
   `web/src/components/Icon.svelte`, some of whose paths it reuses).
-- `clipart/*.svg`: the flat illustrations (120 × 120 view box). Their
+- `clipart/*.svg`: the 101 flat illustrations (120 × 120 view box). Their
   colours are CSS custom properties with fallbacks
   (`fill="var(--art-1,#3b5bdb)"`) so they follow the presentation theme.
 - `clipart.json`: names and search keywords in English, Swedish, Norwegian

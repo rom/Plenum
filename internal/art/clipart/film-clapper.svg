@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="60" cy="60" r="54" fill="var(--art-soft,#e7ecff)"/>
+  <polygon points="20,40 96,26 98,38 22,52" fill="var(--art-dark,#343a40)"/>
+  <polygon points="25,40 34.2,38.2 28.2,50.2 19,52" fill="var(--art-white,#ffffff)"/>
+  <polygon points="43.5,36.5 52.8,34.8 46.8,46.8 37.5,48.5" fill="var(--art-white,#ffffff)"/>
+  <polygon points="62,33 71.2,31.2 65.2,43.2 56,45" fill="var(--art-white,#ffffff)"/>
+  <polygon points="80.5,29.5 89.8,27.8 83.8,39.8 74.5,41.5" fill="var(--art-white,#ffffff)"/>
+  <rect x="20" y="52" width="80" height="48" rx="4" fill="var(--art-dark,#343a40)"/>
+  <polygon points="26,52 35.2,52 29.2,62 20,62" fill="var(--art-white,#ffffff)"/>
+  <polygon points="44.5,52 53.8,52 47.8,62 38.5,62" fill="var(--art-white,#ffffff)"/>
+  <polygon points="63,52 72.2,52 66.2,62 57,62" fill="var(--art-white,#ffffff)"/>
+  <polygon points="81.5,52 90.8,52 84.8,62 75.5,62" fill="var(--art-white,#ffffff)"/>
+  <path d="M30 74h44M30 86h30" fill="none" stroke="var(--art-white,#ffffff)" stroke-width="3" opacity="0.7"/>
+  <circle cx="84" cy="84" r="7" fill="var(--art-2,#e8590c)"/>
+  <circle cx="21" cy="46" r="3" fill="var(--art-muted,#868e96)"/>
+</svg>

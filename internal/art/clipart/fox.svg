@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="60" cy="60" r="54" fill="var(--art-soft,#e7ecff)"/>
+  <path d="M78 100c18 4 30-10 26-26-6 10-14 14-24 14Z" fill="var(--art-2,#e8590c)"/>
+  <path d="M98 82c4-2 6-5 6-8-3 3-6 5-9 6Z" fill="var(--art-white,#ffffff)"/>
+  <path d="M40 112c0-20 8-34 20-34s20 14 20 34Z" fill="var(--art-2,#e8590c)"/>
+  <path d="M50 112c0-14 4-22 10-22s10 8 10 22Z" fill="var(--art-white,#ffffff)"/>
+  <path d="M30 32l16 10h28l16-10-4 26c-4 12-14 22-26 22S38 70 34 58Z" fill="var(--art-2,#e8590c)"/>
+  <path d="M34 58c6 2 14 6 20 14l6 8 6-8c6-8 14-12 20-14-4 12-14 22-26 22S38 70 34 58Z" fill="var(--art-white,#ffffff)"/>
+  <polygon points="34,38 46,44 38,52" fill="var(--art-dark,#343a40)"/>
+  <polygon points="86,38 74,44 82,52" fill="var(--art-dark,#343a40)"/>
+  <ellipse cx="48" cy="56" rx="3" ry="4" fill="var(--art-dark,#343a40)"/>
+  <ellipse cx="72" cy="56" rx="3" ry="4" fill="var(--art-dark,#343a40)"/>
+  <ellipse cx="60" cy="75" rx="4" ry="3" fill="var(--art-dark,#343a40)"/>
+</svg>

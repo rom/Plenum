@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="60" cy="60" r="54" fill="var(--art-soft,#e7ecff)"/>
+  <ellipse cx="60" cy="102" rx="46" ry="6" fill="var(--art-stone,#dee2e6)"/>
+  <rect x="40" y="22" width="24" height="18" rx="2" fill="var(--art-white,#ffffff)" stroke="var(--art-wood,#b07a4a)" stroke-width="3"/>
+  <path d="M43 37l7-7 5 5 3-3 4 5" fill="none" stroke="var(--art-3,#2f9e44)" stroke-width="2.5"/>
+  <ellipse cx="98" cy="100" rx="8" ry="2.5" fill="var(--art-dark,#343a40)"/>
+  <path d="M98 100V44" fill="none" stroke="var(--art-dark,#343a40)" stroke-width="3"/>
+  <polygon points="88,44 108,44 103,28 93,28" fill="var(--art-4,#f59f00)"/>
+  <rect x="18" y="90" width="4" height="9" fill="var(--art-dark,#343a40)"/>
+  <rect x="78" y="90" width="4" height="9" fill="var(--art-dark,#343a40)"/>
+  <rect x="18" y="50" width="64" height="30" rx="10" fill="var(--art-1,#3b5bdb)"/>
+  <rect x="14" y="70" width="72" height="20" rx="6" fill="var(--art-1,#3b5bdb)"/>
+  <rect x="8" y="62" width="14" height="30" rx="6" fill="var(--art-1,#3b5bdb)"/>
+  <rect x="78" y="62" width="14" height="30" rx="6" fill="var(--art-1,#3b5bdb)"/>
+  <rect x="26" y="56" width="20" height="16" rx="5" fill="var(--art-2,#e8590c)"/>
+  <rect x="52" y="56" width="20" height="16" rx="5" fill="var(--art-4,#f59f00)"/>
+  <path d="M50 74v14" fill="none" stroke="var(--art-white,#ffffff)" stroke-width="2" opacity="0.4"/>
+</svg>
