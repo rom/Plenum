@@ -1150,6 +1150,76 @@ async function versionChecks(browser, op, srv, ctxOpts) {
   await api(op, srv.url, 'DELETE', `/api/v1/presentations/${pres.id}`);
 }
 
+// More visual effects (v1.2): the picker's categories with a picture per
+// effect (one radio group, moved with the arrow keys), the colour and wind
+// options, a title effect, the console's "Play effect now" control in its
+// states, an effect played on demand on the big screen and on a phone, and
+// a storm as a still picture.
+async function fx2Checks(browser, op, srv, ctxOpts) {
+  const pres = await api(op, srv.url, 'POST', '/api/v1/presentations/import', {
+    title: 'More effects check',
+    settings: { reactions: true },
+    slides: [
+      { type: 'content', title: 'Petals in the wind', effect: { kind: 'petals', wind: 'right', palette: 'warm', phones: true } },
+      { type: 'content', title: 'A typed title', effect: { kind: 'typewriter' } },
+      { type: 'content', title: 'A storm', effect: { kind: 'lightning', when: 'loop' } },
+    ],
+  });
+  const ed = await op.newPage();
+  await ed.goto(srv.url + '/edit/' + pres.id);
+  await ed.getByRole('tab', { name: 'Settings' }).click();
+  await ed.waitForSelector('.fx-ed [role=radiogroup] .cat');
+  await ed.waitForSelector('.fx-ed input[name$=-wind][value=right]:checked');
+  await check(ed, 'editor: effect categories with colours and wind', { settle: 400 });
+  // Arrow keys move through the effects like any radio group.
+  await ed.locator('.fx-ed input[name$=-kind][value=petals]').focus();
+  await ed.keyboard.press('ArrowRight');
+  await ed.waitForSelector('.fx-ed input[name$=-kind][value=bubbles]:checked');
+  await check(ed, 'editor: effect chosen with the keyboard', { settle: 300 });
+  await ed.locator('#slide-item-1').click();
+  await ed.waitForSelector('.fx-ed input[name$=-kind][value=typewriter]:checked');
+  await check(ed, 'editor: title effect (typewriter)', { settle: 300 });
+  await ed.close();
+
+  await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'start' });
+  const con = await op.newPage();
+  await con.goto(srv.url + '/present/' + pres.id);
+  await con.waitForSelector('.playfx button:not([disabled])');
+  await check(con, 'presenter: play effect now', { settle: 300 });
+  const moving = await browser.newContext({ ...ctxOpts, reducedMotion: 'no-preference' });
+  await moving.addCookies(await op.cookies());
+  const scr = await moving.newPage();
+  await scr.goto(srv.url + '/screen/' + pres.id);
+  await scr.waitForSelector('.stage canvas.fx');
+  const pctx = await browser.newContext({ ...ctxOpts, reducedMotion: 'no-preference', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const ph = await pctx.newPage();
+  await ph.goto(srv.url + '/j/' + pres.code);
+  await ph.waitForSelector('canvas.fx.phone');
+  await con.locator('.playfx select').selectOption('emoji');
+  await con.locator('.playfx button').click();
+  await con.waitForFunction(() => document.querySelector('.playfx [role=status]')?.textContent?.trim());
+  await check(con, 'presenter: effect played now (announced)', { settle: 300 });
+  await check(scr, 'screen: emoji rain played on demand', { settle: 1200 });
+  await check(ph, 'participant: effect played on demand', { settle: 1000 });
+  await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'next' });
+  await scr.waitForSelector('.frame.fx-title');
+  await check(scr, 'screen: typewriter title', { settle: 300 });
+  await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'next' });
+  const still = await browser.newContext(ctxOpts);
+  await still.addCookies(await op.cookies());
+  const ss = await still.newPage();
+  await ss.goto(srv.url + '/screen/' + pres.id);
+  await ss.waitForSelector('.stage canvas.fx');
+  await check(ss, 'screen: storm as a still picture (reduced motion)', { settle: 800 });
+  await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'effects_off' });
+  await con.waitForSelector('.playfx button[disabled]');
+  await check(con, 'presenter: play effect now while effects are off', { settle: 300 });
+  for (const c of [moving, pctx, still]) await c.close();
+  await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'stop' });
+  await con.close();
+  await api(op, srv.url, 'DELETE', `/api/v1/presentations/${pres.id}`);
+}
+
 async function main() {
   const srv = await startServer();
   const browser = await chromium.launch();
@@ -2993,6 +3063,7 @@ async function main() {
       await versionChecks(browser, op, srv, ctxOpts);
       await slideHistoryChecks(browser, op, srv, ctxOpts);
       await helpChecks(browser, op, srv, ctxOpts);
+      await fx2Checks(browser, op, srv, ctxOpts);
       // Compliance tabs (legal holds, trash, approvals, audit integrity).
       const tabs = page.locator('[role=tab]');
       for (let i = 3; i < (await tabs.count()); i++) {

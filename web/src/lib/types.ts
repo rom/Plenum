@@ -947,6 +947,8 @@ export interface ParticipantFrame {
   sound_muted?: boolean;
   /** The presenter turned visual effects off. */
   effects_off?: boolean;
+  /** An effect the presenter played on demand (only when the slide's effect plays on phones). */
+  effect_play?: import('./effects').FxPlayNow;
   /** A start, pause or end screen shown now. */
   special?: SpecialView;
   /** When the current slide opened and its answer was revealed (server ms): sound start times are scheduled on them. */
@@ -1009,6 +1011,8 @@ export interface LiveState {
   phones_muted?: boolean;
   /** The slides' visual effects are turned off. */
   effects_off?: boolean;
+  /** The effect the presenter last played on demand. */
+  effect_play?: import('./effects').FxPlayNow;
   /** A start, pause or end screen the presenter shows over the deck. */
   interstitial?: Interstitial;
   /** The break of the current pause slide. */
