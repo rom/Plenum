@@ -1880,7 +1880,7 @@ Devices schedule start times on the server clock (`server_time` in every frame).
 
 #### Sound library
 
-The library ids are stable and never reused (`internal/model/sound.go` and `web/src/lib/soundlib/index.ts` list them; a test keeps both in step). Effects: `alarm`, `applause`, `bell`, `birds`, `boing`, `buzzer`, `cheer`, `chime`, `click`, `coin`, `correct`, `countdown`, `cymbal`, `ding`, `drumroll`, `fanfare`, `gameshow`, `gong`, `harp`, `heartbeat`, `levelup`, `notification`, `pageturn`, `pop`, `rain`, `riser`, `sadtrombone`, `shutter`, `sparkle`, `sting`, `tada`, `thunder`, `ticktock`, `typing`, `waves`, `whistle`, `whoosh`, `wrong`. Music loops: `calm`, `chiptune`, `cinematic`, `energetic`, `festive`, `focus`, `folk`, `lofi`, `lounge`, `playful`, `sunny`, `tension`, `thinking`.
+The library ids are stable and never reused (`internal/model/sound.go` and `web/src/lib/soundlib/index.ts` list them; a test keeps both in step). Effects: `alarm`, `applause`, `bell`, `birds`, `boing`, `buzzer`, `cheer`, `chime`, `click`, `coin`, `correct`, `countdown`, `cymbal`, `ding`, `drumroll`, `fanfare`, `gameshow`, `gong`, `harp`, `heartbeat`, `levelup`, `notification`, `pageturn`, `pop`, `rain`, `riser`, `sadtrombone`, `shutter`, `sparkle`, `sting`, `tada`, `thunder`, `ticktock`, `typing`, `waves`, `whistle`, `whoosh`, `wrong`, `wind`, `fire`, `stream`, `breakchime`, `backtowork`, `singingbowl`, `kitchentimer`, `kettle`, `doorbell`, `dice`, `powerdown`, `blip`, `swipe`, `rewind`, `drop`. Music loops: `calm`, `chiptune`, `cinematic`, `energetic`, `festive`, `focus`, `folk`, `lofi`, `lounge`, `playful`, `sunny`, `tension`, `thinking`, `coffeebreak`, `meditation`.
 
 #### Organisation sounds
 

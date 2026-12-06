@@ -13,8 +13,8 @@ export const LIBRARY_PREFIX = 'library:';
 export type LibraryKind = 'effect' | 'music';
 
 /** Sub-categories of effects and of music, in display order. */
-export const EFFECT_CATEGORIES = ['crowd', 'quiz', 'musical', 'game', 'transition', 'office', 'nature'] as const;
-export const MUSIC_CATEGORIES = ['relaxed', 'quiz', 'energetic', 'themed'] as const;
+export const EFFECT_CATEGORIES = ['crowd', 'quiz', 'musical', 'game', 'transition', 'office', 'nature', 'break'] as const;
+export const MUSIC_CATEGORIES = ['relaxed', 'quiz', 'energetic', 'themed', 'break'] as const;
 
 export interface LibraryItem {
   id: string;
@@ -87,6 +87,21 @@ export const LIBRARY: readonly LibraryItem[] = [
   fx('birds', 'nature', 8, 'birds birdsong morning forest spring', { loop: true }),
   fx('waves', 'nature', 8, 'sea ocean waves beach', { loop: true }),
   fx('rain', 'nature', 6, 'rain shower weather', { loop: true }),
+  fx('wind', 'nature', 8, 'wind breeze gust storm autumn', { loop: true }),
+  fx('fire', 'nature', 6, 'fire fireplace campfire crackle cosy', { loop: true }),
+  fx('stream', 'nature', 8, 'stream brook water river bubbles', { loop: true }),
+  fx('breakchime', 'break', 2.6, 'break pause start coffee time marimba'),
+  fx('backtowork', 'break', 2.2, 'break over end resume start again'),
+  fx('singingbowl', 'break', 7, 'singing bowl meditation mindfulness calm breathe'),
+  fx('kitchentimer', 'break', 2, 'timer done ready bell ring'),
+  fx('kettle', 'break', 4.5, 'kettle tea coffee water whistle boil'),
+  fx('doorbell', 'office', 2.2, 'door bell ding dong visitor arrive'),
+  fx('dice', 'game', 1.4, 'dice roll board game chance random'),
+  fx('powerdown', 'game', 1.2, 'power down lose retro game over'),
+  fx('blip', 'game', 0.15, 'blip select beep retro menu', { trim: -2 }),
+  fx('swipe', 'transition', 0.5, 'swipe swish slide next fast'),
+  fx('rewind', 'transition', 1.2, 'rewind tape back undo'),
+  fx('drop', 'transition', 1.5, 'drop fall land thud bass'),
   music('calm', 'relaxed', 72, 8, 'calm ambient peaceful pad bells'),
   music('lofi', 'relaxed', 80, 8, 'lo-fi lofi chill study hip hop'),
   music('focus', 'relaxed', 90, 8, 'focus concentration work minimal'),
@@ -100,6 +115,8 @@ export const LIBRARY: readonly LibraryItem[] = [
   music('festive', 'themed', 120, 8, 'festive christmas winter sleigh bells holiday'),
   music('folk', 'themed', 112, 8, 'nordic folk fiddle dance polska scandinavian', 3),
   music('playful', 'themed', 112, 8, 'playful kids marimba fun cartoon'),
+  music('coffeebreak', 'break', 88, 8, 'coffee break bossa cafe lounge pause'),
+  music('meditation', 'break', 60, 8, 'meditation mindfulness calm breathe drone bowl'),
 ];
 
 const byId = new Map(LIBRARY.map((x) => [x.id, x]));
