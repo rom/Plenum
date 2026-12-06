@@ -53,6 +53,9 @@ describe('which background a slide shows', () => {
     expect(effectiveBackground(deck, { background: BG_NONE })).toBe('');
     expect(effectiveBackground(null, { background: '' })).toBe('');
     expect(effectiveBackground({}, null)).toBe('');
+    // Projector mode drops every picture, a slide's own too (lib/projector.ts).
+    expect(effectiveBackground({ ...deck, projector_mode: true }, { background: '/media/abcdefgh' })).toBe('');
+    expect(effectiveBackground({ projector_mode: true }, { background: deck.background })).toBe('');
   });
 
   it('counts as an override of the presentation setting', () => {

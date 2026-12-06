@@ -9,8 +9,12 @@ import { bgURL, parseArtRef } from './artref';
 /** A slide background that shows no picture, even when the presentation has one. */
 export const BG_NONE = 'none';
 
-/** The background shown on a slide: its own or the presentation's ('' when none). */
-export function effectiveBackground(settings: { background?: string } | null | undefined, slide?: { background?: string } | null): string {
+/**
+ * The background shown on a slide: its own or the presentation's ('' when
+ * none). Projector mode shows no picture at all, not even a slide's own.
+ */
+export function effectiveBackground(settings: { background?: string; projector_mode?: boolean } | null | undefined, slide?: { background?: string } | null): string {
+  if (settings?.projector_mode) return '';
   const own = slide?.background ?? '';
   if (own === BG_NONE) return '';
   return own || settings?.background || '';
