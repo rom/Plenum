@@ -72,7 +72,8 @@ func resetExternal(t *testing.T, driver, dsn string) {
 		"report_definitions",
 		"lti_platforms", "lti_keys", "lti_once", "lti_states", "lti_accounts", "lti_links", "lti_learners",
 		"result_shares", "join_code_holds", "join_links",
-		"schedules", "schedule_occurrences", "schedule_recipients", "oauth_states", "config_overlay", "config_overlay_version"}
+		"schedules", "schedule_occurrences", "schedule_recipients", "oauth_states", "config_overlay", "config_overlay_version",
+		"presentation_versions"}
 	for _, tb := range tables {
 		if _, err := db.Exec("DROP TABLE IF EXISTS " + tb); err != nil {
 			t.Fatalf("reset %s: %v", tb, err)

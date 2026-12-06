@@ -381,7 +381,11 @@ func (s *Server) handleImport(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	if !s.insertPresentation(w, r, p, "presentation.import") {
+	imported := func(p *model.Presentation) error {
+		s.snapshotQuietly(r.Context(), p, store.ReasonImport, p.OwnerID)
+		return nil
+	}
+	if !s.insertPresentation(w, r, p, "presentation.import", imported) {
 		return
 	}
 	writeJSON(w, http.StatusCreated, struct {
@@ -505,6 +509,10 @@ func (s *Server) handleControl(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.trackRun(r.Context(), r, p, sess, c.Action)
+	if c.Action == "start" {
+		// The deck as it was presented is kept in the version history.
+		s.snapshotQuietly(r.Context(), p, store.ReasonSession, principalFrom(r.Context()).user.ID)
+	}
 	if c.Action == "stop" {
 		// Ending the session sends quiz grades to linked LMS courses.
 		s.ltiAutoGrades(r.Context(), r, p, sess, "session_end")

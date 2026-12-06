@@ -59,6 +59,7 @@ func (s *Server) commitPresNote(ctx context.Context, cur, next *model.Presentati
 	if err := s.store.UpdatePresentationRev(ctx, next, cur.Revision); err != nil {
 		return ch, err
 	}
+	s.versionBeforeEdit(ctx, cur, by.ID)
 	if sess := s.live.Loaded(next.ID); sess != nil {
 		cp := *next
 		sess.UpdatePresentation(&cp)

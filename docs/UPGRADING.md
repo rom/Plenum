@@ -48,6 +48,8 @@ What happens to the database when a new release starts:
 
 Back up before every upgrade, and keep the backup until you are sure you will not roll back.
 
+The version history of presentations (`presentation_versions`, migration 32) is in the database like everything else, so a database backup includes it; it can grow to `versions.max_bytes` per presentation, which is worth knowing when you size backups. Exported presentation files (YAML, JSON, Markdown) contain only the current deck, not its versions.
+
 **Also back up the keys and the configuration.** They are not in the database:
 
 * `/etc/plenum/plenum.yaml` and any `*_file` secrets it references;

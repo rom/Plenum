@@ -400,6 +400,47 @@ async function soundChecks(browser, op, srv, ctxOpts) {
   await api(op, srv.url, 'DELETE', `/api/v1/presentations/${pres.id}`);
 }
 
+// Version history: the editor's Versions dialog with automatic and named
+// versions, the read-only preview of a version, the comparison with the
+// current deck, the restore confirmation and the editor after a restore.
+async function versionChecks(browser, op, srv, ctxOpts) {
+  const pres = await api(op, srv.url, 'POST', '/api/v1/presentations/import', {
+    title: 'Versioned deck',
+    slides: [
+      { type: 'content', title: 'Welcome', body: 'Agenda for today' },
+      { type: 'multiple_choice', title: 'Pick a day', options: [{ label: 'Monday' }, { label: 'Friday' }] },
+      { type: 'word_cloud', title: 'One word for the week' },
+    ],
+  });
+  await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/versions`, { name: 'Before the review' });
+  const cur = await api(op, srv.url, 'GET', `/api/v1/presentations/${pres.id}`);
+  cur.title = 'Versioned deck (reviewed)';
+  cur.slides = [cur.slides[2], { ...cur.slides[1], title: 'Pick a better day' }, { type: 'content', title: 'Thanks' }];
+  await api(op, srv.url, 'PUT', `/api/v1/presentations/${pres.id}`, cur);
+  const ed = await op.newPage();
+  await ed.goto(srv.url + '/edit/' + pres.id);
+  await ed.waitForSelector('.slides li');
+  await ed.getByRole('button', { name: 'Versions', exact: true }).click();
+  await ed.waitForSelector('dialog[open] .versions li');
+  await check(ed, 'editor: version history', { settle: 500 });
+  const named = ed.locator('dialog[open] .versions li', { hasText: 'Before the review' });
+  await named.getByRole('button', { name: /^View/ }).click();
+  await ed.waitForSelector('dialog[open] .vstage');
+  await check(ed, 'editor: version preview', { settle: 600 });
+  await named.getByRole('button', { name: /^Compare/ }).click();
+  await ed.waitForSelector('dialog[open] ul.diff');
+  await check(ed, 'editor: version comparison', { settle: 400 });
+  await named.getByRole('button', { name: /^Restore/ }).click();
+  await ed.waitForSelector('#ask-msg');
+  await check(ed, 'editor: restore version confirmation', { settle: 400 });
+  await ed.locator('button[form=ask-form]').click();
+  await ed.waitForSelector('dialog[open] .versions', { state: 'detached' });
+  await ed.waitForSelector('.status.saved');
+  await check(ed, 'editor: after restoring a version', { settle: 400 });
+  await ed.close();
+  await api(op, srv.url, 'DELETE', `/api/v1/presentations/${pres.id}`);
+}
+
 // Links between presentations: the editor's link list with a broken link,
 // the link picker with the target's slides, the console's link buttons, the
 // breadcrumb after following a link, the "audience moved" notice of the
@@ -2290,6 +2331,7 @@ async function main() {
       await api(op, srv.url, 'DELETE', `/api/v1/presentations/${qrp.id}`);
       await soundChecks(browser, op, srv, ctxOpts);
       await linkChecks(browser, op, srv, ctxOpts);
+      await versionChecks(browser, op, srv, ctxOpts);
       // Compliance tabs (legal holds, trash, approvals, audit integrity).
       const tabs = page.locator('[role=tab]');
       for (let i = 3; i < (await tabs.count()); i++) {

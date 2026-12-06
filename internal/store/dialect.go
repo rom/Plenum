@@ -292,4 +292,6 @@ var migrations = [][]string{
 	// The algorithm of each user's authenticator app (migration 25, see
 	// users.go).
 	totpAlgoMigration,
+	// Version history of presentations (migration 32, see versions.go).
+	versionsMigration,
 }

@@ -334,6 +334,12 @@ var schemaTable = []Field{
 	{Key: "scheduler.lookahead"},
 	{Key: "scheduler.mails_per_minute", Restart: true},
 
+	{Key: "versions.enabled"},
+	{Key: "versions.auto_interval"},
+	{Key: "versions.max_auto"},
+	{Key: "versions.max_named"},
+	{Key: "versions.max_bytes", Unit: "bytes"},
+
 	{Key: "admin_settings.enabled", ReadOnly: ROOperator},
 	{Key: "admin_settings.locked", ReadOnly: ROOperator},
 	{Key: "admin_settings.poll_interval", ReadOnly: ROOperator},

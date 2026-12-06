@@ -173,6 +173,19 @@ Every change in the editor can be undone: adding, deleting, moving, duplicating 
 * The last 100 steps are kept while the editor is open. Undo and redo save automatically like any other change, and screen readers announce what was undone ("Undone: delete slide").
 * The shortcuts also work while the cursor is in a text field; they undo the whole step rather than single characters.
 
+### Version history
+
+**Versions** in the editor's top bar opens the version history of the presentation. Plenum keeps earlier versions of the whole deck (title, settings and every slide), so you can look at an older state, see what changed since, and go back to it.
+
+* **Automatic versions** are kept without you doing anything: while people edit (the state before a new burst of editing, at most one every 10 minutes by default), when a session starts, when you import a file, before every restore and when you publish the deck as a template. The oldest automatic versions are removed when there are more than 50 (your administrator can change the numbers).
+* **Named versions:** **Save version…** asks for a name ("Before the review", "Spring term") and keeps the presentation as it is now until you delete it. **Name and keep** on an automatic version turns it into a named one. A presentation can have up to 30 named versions.
+* Each version shows when it was saved, by whom, its name or why it was kept, the number of slides and what changed since the version before it.
+* **View** shows the version read-only: one slide at a time as on the big screen (use the arrow buttons), and below it every slide as text, which screen readers read in full.
+* **Compare** lists what changed from that version to the presentation as it is now: added, removed, changed and moved slides with their positions ("from slide 4 to 1"), a changed title and the settings that differ. The kinds of change are written out, not shown by colour alone.
+* **Restore** replaces the presentation with the version, after you confirm. The current state is saved as a version first ("Before a restore"), and **Undo** (`Ctrl+Z`) in the editor brings it back. If a session is running, Plenum warns that the audience will see the change and restores only if you choose **Restore anyway**. If a colleague saved in the meantime, nothing is restored: their changes are shown and you can try again.
+* **Who can do what:** everyone who can open the presentation (viewers too) can see, view and compare versions. Saving, naming, deleting and restoring need edit rights (editor, co-owner or owner).
+* Versions belong to the presentation: a presentation in the trash keeps them, and deleting it for good deletes them. They are not part of exported files (YAML, JSON, Markdown); save a named version or export the file if you want to keep a copy elsewhere.
+
 ### Hiding slides
 
 Tick **Hide this slide** in the editor to keep a slide in the deck without showing it, for example a backup question or an answer slide you only need sometimes. Hidden slides are dimmed and marked with a crossed-out eye in the editor and the presenter console.
