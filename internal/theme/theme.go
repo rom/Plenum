@@ -264,6 +264,7 @@ func writeVars(b *strings.Builder, t Theme) {
 	for j, c := range t.Chart {
 		fmt.Fprintf(b, "--chart-%d:%s;", j+1, c)
 	}
+	writeFolderVars(b, t)
 	fmt.Fprintf(b, "--decoration:%q", t.Decoration)
 }
 

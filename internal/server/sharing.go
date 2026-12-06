@@ -82,7 +82,17 @@ func (s *Server) handleListShared(w http.ResponseWriter, r *http.Request) {
 			Theme: p.Settings.Theme, UpdatedAt: p.UpdatedAt, CreatedAt: p.CreatedAt, Archived: p.Archived, Live: a.Active, Online: a.Online,
 			Access: sp.Access, OwnerEmail: sp.OwnerEmail, OwnerName: sp.OwnerName})
 	}
+	// The caller's own filing of shared presentations (their folders).
+	folders, err := s.store.PresentationFolders(r.Context(), u.ID)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	for i := range out {
+		out[i].FolderID = folders[out[i].ID]
+	}
 	s.addNextStarts(r.Context(), out)
+	s.addCounts(r.Context(), out, false)
 	writeJSON(w, http.StatusOK, out)
 }
 

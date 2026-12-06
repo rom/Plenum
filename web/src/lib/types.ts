@@ -510,6 +510,11 @@ export interface PresentationSummary {
   tags?: string[];
   /** The next scheduled start (or the open occurrence). */
   next?: import('./schedule').NextStart;
+  /** Live runs (sessions) of the presentation; rehearsals are not counted. */
+  runs?: number;
+  /** People and groups it is shared with (lists of your own presentations). */
+  shared_users?: number;
+  shared_groups?: number;
 }
 
 /** A personal dashboard folder. */
@@ -517,6 +522,8 @@ export interface Folder {
   id: string;
   owner_id: string;
   name: string;
+  /** A folderColors name, or '' for none. */
+  color?: string;
   created_at: number;
   count: number;
 }
