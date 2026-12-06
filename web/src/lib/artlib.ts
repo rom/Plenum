@@ -1,17 +1,27 @@
-// The built-in picture library: stroke icons and flat clipart, hand-written
-// SVG shared with the server (internal/art, see its NOTICE.md). This module
-// holds the data, so import it lazily (artimg.ts and the picker do) to keep
-// it out of the first download on phones.
+// The built-in picture library: stroke icons, flat clipart, avatars and
+// animations, hand-written SVG shared with the server (internal/art, see
+// its NOTICE.md), and Unicode emoji (their names and keywords are in
+// emojilib.ts, loaded only by the picker). This module holds the data, so
+// import it lazily (artimg.ts and the picker do) to keep it out of the
+// first download on phones.
 
 import iconData from '../../../internal/art/icons.json';
 import clipartData from '../../../internal/art/clipart.json';
+import avatarData from '../../../internal/art/avatars.json';
+import animData from '../../../internal/art/animations.json';
 import type { Lang } from './i18n';
 import { supported } from './i18n';
-import { formatArtRef, type ArtKind, type ArtRef, type ArtSize } from './artref';
+import { emojiChars, formatArtRef, parseArtRef, type ArtKind, type ArtRef, type ArtSize } from './artref';
+import { animateSVG } from './artanim';
 
-type Raw = { id: string; cat: string; d?: string } & Record<Lang, [string, string]>;
+export type RawArt = { id: string; cat: string; d?: string; base?: string; motion?: string } & Record<Lang, [string, string]>;
 
-const svgFiles = import.meta.glob<string>('../../../internal/art/clipart/*.svg', { query: '?raw', import: 'default', eager: true });
+const svgFiles = import.meta.glob<string>(['../../../internal/art/clipart/*.svg', '../../../internal/art/avatars/*.svg', '../../../internal/art/anim/*.svg'], {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+});
+const DIRS: Partial<Record<ArtKind, string>> = { clipart: 'clipart', avatar: 'avatars', anim: 'anim' };
 
 export interface ArtItem {
   kind: ArtKind;
@@ -21,8 +31,14 @@ export interface ArtItem {
   keywords: Record<Lang, string>;
   /** Stroke path of an icon (24×24 view box). */
   path?: string;
-  /** SVG document of an illustration, colours as var(--art-…, #fallback). */
+  /** SVG document of an illustration, an avatar or an animation without a base, colours as var(--art-…, #fallback). */
   svg?: string;
+  /** The still picture an animation moves ("icon:hourglass"). */
+  base?: string;
+  /** The motion of an animation (a key of MOTIONS in artanim.ts). */
+  motion?: string;
+  /** The text of an emoji. */
+  char?: string;
 }
 
 /** Categories in display order (as internal/art.Categories). */
@@ -31,8 +47,13 @@ export const ART_CATEGORIES = [
   'travel', 'sports', 'celebration', 'technology', 'health', 'shapes', 'emotions', 'nordic',
   'break', 'animals', 'office', 'arts', 'games', 'home',
 ] as const;
+/** Categories of the other kinds (as internal/art AnimCategories, …). */
+export const ANIM_CATEGORIES = ['waiting', 'celebrate', 'attention', 'thinking', 'weather', 'arrows', 'nature'] as const;
+export const AVATAR_CATEGORIES = ['people', 'animals', 'characters', 'patterns'] as const;
+export const EMOJI_CATEGORIES = ['smileys', 'people', 'animals', 'food', 'activities', 'travel', 'objects', 'symbols'] as const;
 
-function build(kind: ArtKind, raw: Raw[]): ArtItem[] {
+/** Builds library items from their data file (also used by emojilib.ts). */
+export function buildItems(kind: ArtKind, raw: RawArt[]): ArtItem[] {
   return raw.map((r) => {
     const it: ArtItem = { kind, id: r.id, cat: r.cat, names: {} as Record<Lang, string>, keywords: {} as Record<Lang, string> };
     for (const l of supported) {
@@ -40,15 +61,34 @@ function build(kind: ArtKind, raw: Raw[]): ArtItem[] {
       it.keywords[l] = r[l][1];
     }
     if (kind === 'icon') it.path = r.d;
-    else it.svg = svgFiles[`../../../internal/art/clipart/${r.id}.svg`]?.trim();
+    else if (kind === 'emoji') it.char = emojiChars(r.id);
+    else if (kind === 'anim' && r.base) {
+      it.base = r.base;
+      it.motion = r.motion;
+    } else {
+      it.motion = r.motion;
+      it.svg = svgFiles[`../../../internal/art/${DIRS[kind]}/${r.id}.svg`]?.trim();
+    }
     return it;
   });
 }
 
-export const ICONS: ArtItem[] = build('icon', iconData as unknown as Raw[]);
-export const CLIPART: ArtItem[] = build('clipart', clipartData as unknown as Raw[]);
+export const ICONS: ArtItem[] = buildItems('icon', iconData as unknown as RawArt[]);
+export const CLIPART: ArtItem[] = buildItems('clipart', clipartData as unknown as RawArt[]);
+export const AVATARS: ArtItem[] = buildItems('avatar', avatarData as unknown as RawArt[]);
+export const ANIMS: ArtItem[] = buildItems('anim', animData as unknown as RawArt[]);
 
-const byKey = new Map<string, ArtItem>([...ICONS, ...CLIPART].map((it) => [`${it.kind}:${it.id}`, it]));
+const byKey = new Map<string, ArtItem>([...ICONS, ...CLIPART, ...AVATARS, ...ANIMS].map((it) => [`${it.kind}:${it.id}`, it]));
+
+/** The items of a kind held here (emoji are in emojilib.ts). */
+export function itemsOf(kind: ArtKind): ArtItem[] {
+  return { icon: ICONS, clipart: CLIPART, avatar: AVATARS, anim: ANIMS, emoji: [] as ArtItem[] }[kind];
+}
+
+/** Adds items loaded later (emoji) to lookupArt. */
+export function registerArt(items: ArtItem[]): void {
+  for (const it of items) byKey.set(`${it.kind}:${it.id}`, it);
+}
 
 /** The item a parsed reference names, or undefined. */
 export function lookupArt(kind: ArtKind, id: string): ArtItem | undefined {
@@ -57,8 +97,10 @@ export function lookupArt(kind: ArtKind, id: string): ArtItem | undefined {
 
 /** Categories that have items of a kind, in display order. */
 export function categoriesOf(kind: ArtKind): string[] {
-  const items = kind === 'icon' ? ICONS : CLIPART;
-  return ART_CATEGORIES.filter((c) => items.some((it) => it.cat === c));
+  if (kind === 'emoji') return [...EMOJI_CATEGORIES];
+  const cats: readonly string[] = kind === 'anim' ? ANIM_CATEGORIES : kind === 'avatar' ? AVATAR_CATEGORIES : ART_CATEGORIES;
+  const items = itemsOf(kind);
+  return cats.filter((c) => items.some((it) => it.cat === c));
 }
 
 // ---------- search ----------
@@ -200,25 +242,48 @@ const PX = 'width="512" height="512"';
 /** Drops the characters that could end an attribute or start markup (never in the library's paths). */
 const attr = (s: string) => s.replace(/[&<>"']/g, '');
 
+/** Emoji fonts of the common platforms, tried before the generic family. */
+const EMOJI_FONTS = "'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji','Twemoji Mozilla',sans-serif";
+
+export interface ArtOptions {
+  /** Draw an animation as its still picture (reduced motion, thumbnails). */
+  still?: boolean;
+}
+
 /**
  * Returns the picture of a reference as a standalone SVG document in the
  * palette's colours, with its size as margin, or null for an unknown item.
+ * An animation moves unless opts.still; an emoji is text in the viewer's
+ * emoji font.
  */
-export function artSVG(ref: ArtRef, p: ArtPalette): string | null {
+export function artSVG(ref: ArtRef, p: ArtPalette, opts: ArtOptions = {}): string | null {
+  if (ref.kind === 'emoji') {
+    const text = emojiChars(ref.id).replace(/[&<>]/g, '');
+    if (!text) return null;
+    return `<svg xmlns="http://www.w3.org/2000/svg" ${PX} viewBox="${viewBox(120, ref.size)}"><text x="60" y="62" font-size="92" text-anchor="middle" dominant-baseline="central" font-family="${EMOJI_FONTS}">${text}</text></svg>`;
+  }
   const it = lookupArt(ref.kind, ref.id);
   if (!it) return null;
   if (it.kind === 'icon') {
     return `<svg xmlns="http://www.w3.org/2000/svg" ${PX} viewBox="${viewBox(24, ref.size)}" fill="none" stroke="${iconColor(ref.color, p)}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${attr(it.path ?? '')}"/></svg>`;
   }
+  if (it.kind === 'anim' && it.base) {
+    const base = parseArtRef(it.base);
+    if (!base || base.kind === 'anim') return null;
+    const still = artSVG({ ...base, size: ref.size }, p);
+    if (!still || opts.still) return still;
+    return animateSVG(still, base.kind === 'icon' ? 24 : 120, it.motion ?? '');
+  }
   const vars = artVars(p);
-  return (it.svg ?? '')
+  const svg = (it.svg ?? '')
     .replace('viewBox="0 0 120 120"', `${PX} viewBox="${viewBox(120, ref.size)}"`)
     .replace(/var\(--([a-z0-9-]+),\s*(#[0-9a-fA-F]{6})\)/g, (_, name: string, fb: string) => vars[name] ?? fb.toLowerCase());
+  return it.kind === 'anim' && !opts.still ? animateSVG(svg, 120, it.motion ?? '') : svg;
 }
 
 /** The picture as a data: URL for an img element (allowed by the CSP). */
-export function artDataURL(ref: ArtRef, p: ArtPalette): string | null {
-  const svg = artSVG(ref, p);
+export function artDataURL(ref: ArtRef, p: ArtPalette, opts: ArtOptions = {}): string | null {
+  const svg = artSVG(ref, p, opts);
   return svg ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg) : null;
 }
 

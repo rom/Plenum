@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="60" cy="60" r="60" fill="var(--art-lilac,#e5dbff)"/>
+  <rect x="52" y="70" width="16" height="14" rx="4" fill="var(--art-skin,#f1c7a5)"/>
+  <path d="M20.3 105C23 89 37 81 50 80h20c13 1 27 9 29.7 25A60 60 0 0 1 20.3 105Z" fill="var(--art-red,#e03131)"/>
+  <path d="M52 80l8 9 8-9Z" fill="var(--art-skin,#f1c7a5)"/>
+  <circle cx="39" cy="54" r="5" fill="var(--art-skin,#f1c7a5)"/>
+  <circle cx="81" cy="54" r="5" fill="var(--art-skin,#f1c7a5)"/>
+  <ellipse cx="60" cy="52" rx="21" ry="24" fill="var(--art-skin,#f1c7a5)"/>
+  <path d="M39 54c-1-5 0-8 1-10h40c1 2 2 5 1 10-2-3-4-5-6-5H45c-2 0-4 2-6 5Z" fill="var(--art-hair-4,#b5502c)"/>
+  <path d="M37 46c0-18 10-27 23-27s23 9 23 27Z" fill="var(--art-1,#3b5bdb)"/>
+  <rect x="36" y="40" width="48" height="9" rx="4.5" fill="var(--art-1,#3b5bdb)"/>
+  <path d="M40 44.5h40" fill="none" stroke="var(--art-white,#ffffff)" stroke-width="2" opacity="0.4"/>
+  <circle cx="60" cy="18" r="6" fill="var(--art-white,#ffffff)"/>
+  <circle cx="52" cy="53" r="2.6" fill="var(--art-dark,#343a40)"/>
+  <circle cx="68" cy="53" r="2.6" fill="var(--art-dark,#343a40)"/>
+  <path d="M47 46c2-1.5 5-1.5 7 0M66 46c2-1.5 5-1.5 7 0" fill="none" stroke="var(--art-hair-4,#b5502c)" stroke-width="2"/>
+  <path d="M60 57v4" fill="none" stroke="var(--art-dark,#343a40)" stroke-width="1.8" opacity="0.35"/>
+  <circle cx="48" cy="60" r="1" fill="var(--art-skin-2,#a8704f)" opacity="0.7"/>
+  <circle cx="51" cy="62" r="1" fill="var(--art-skin-2,#a8704f)" opacity="0.7"/>
+  <circle cx="45" cy="62" r="1" fill="var(--art-skin-2,#a8704f)" opacity="0.7"/>
+  <circle cx="72" cy="60" r="1" fill="var(--art-skin-2,#a8704f)" opacity="0.7"/>
+  <circle cx="69" cy="62" r="1" fill="var(--art-skin-2,#a8704f)" opacity="0.7"/>
+  <circle cx="75" cy="62" r="1" fill="var(--art-skin-2,#a8704f)" opacity="0.7"/>
+  <circle cx="46" cy="61" r="3.5" fill="var(--art-pink,#f783ac)" opacity="0.3"/>
+  <circle cx="74" cy="61" r="3.5" fill="var(--art-pink,#f783ac)" opacity="0.3"/>
+  <path d="M54 65c3 3 9 3 12 0" fill="none" stroke="var(--art-dark,#343a40)" stroke-width="2.2"/>
+</svg>

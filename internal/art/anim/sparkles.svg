@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="60" cy="60" r="54" fill="var(--art-soft,#e7ecff)"/>
+  <g><polygon points="60,22 66,40 84,46 66,52 60,70 54,52 36,46 54,40" fill="var(--art-4,#f59f00)"/></g>
+  <g><polygon points="86,64 89,74 99,77 89,80 86,90 83,80 73,77 83,74" fill="var(--art-2,#e8590c)"/></g>
+  <g><polygon points="34,68 37,78 47,81 37,84 34,94 31,84 21,81 31,78" fill="var(--art-1,#3b5bdb)"/></g>
+</svg>

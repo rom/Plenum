@@ -1,15 +1,19 @@
 // References to pictures of the built-in library ("icon:rocket",
-// "clipart:team-highfive?size=l"), stored where an image URL would be. The
-// grammar mirrors internal/art/ref.go exactly, so a reference is one
-// canonical string: kind ":" id, then optionally "?color=…" (icons only:
-// primary, accent, text, muted or six lowercase hex digits) and "&size=…"
-// (s or l). Defaults (colour primary, size m) are left out.
+// "clipart:team-highfive?size=l", "anim:confetti", "avatar:robot",
+// "emoji:1f389"), stored where an image URL would be. The grammar mirrors
+// internal/art/ref.go exactly, so a reference is one canonical string:
+// kind ":" id, then optionally "?color=…" (icons only: primary, accent,
+// text, muted or six lowercase hex digits) and "&size=…" (s or l).
+// Defaults (colour primary, size m) are left out. An emoji's id is its
+// code points in lowercase hex joined by "-".
 
-export type ArtKind = 'icon' | 'clipart';
+export type ArtKind = 'icon' | 'clipart' | 'anim' | 'avatar' | 'emoji';
+/** Where a picture is used (internal/art Place…). */
+export type ArtPlace = 'slide' | 'board' | 'option' | 'logo';
 export type ArtColorToken = 'primary' | 'accent' | 'text' | 'muted';
 export type ArtSize = 's' | 'm' | 'l';
 
-export const ART_KINDS: ArtKind[] = ['icon', 'clipart'];
+export const ART_KINDS: ArtKind[] = ['icon', 'clipart', 'anim', 'avatar', 'emoji'];
 export const COLOR_TOKENS: ArtColorToken[] = ['primary', 'accent', 'text', 'muted'];
 export const ART_SIZES: ArtSize[] = ['s', 'm', 'l'];
 export const DEFAULT_COLOR: ArtColorToken = 'primary';
@@ -29,7 +33,21 @@ const hexRe = /^[0-9a-f]{6}$/;
 
 /** Reports whether s uses a library scheme (valid or not). */
 export function isArtRef(s: string | undefined | null): s is string {
-  return typeof s === 'string' && (s.startsWith('icon:') || s.startsWith('clipart:'));
+  if (typeof s !== 'string') return false;
+  const colon = s.indexOf(':');
+  return colon > 0 && (ART_KINDS as string[]).includes(s.slice(0, colon));
+}
+
+/**
+ * The kinds of pictures a place takes (as internal/art AllowedIn): every
+ * kind on a slide; no animations on pictures that participants work on
+ * (pin boards, jigsaws) or on options; the logo, which PDF and PowerPoint
+ * results draw, only still artwork.
+ */
+export function kindsFor(place: ArtPlace): ArtKind[] {
+  if (place === 'slide') return [...ART_KINDS];
+  if (place === 'logo') return ['icon', 'clipart', 'avatar'];
+  return ART_KINDS.filter((k) => k !== 'anim');
 }
 
 /** Parses a reference without checking that the item exists. */
@@ -40,7 +58,7 @@ export function parseArtRef(s: string | undefined | null): ArtRef | null {
   const rest = s.slice(colon + 1);
   const q = rest.indexOf('?');
   const id = q < 0 ? rest : rest.slice(0, q);
-  if (id.length > 40 || !idRe.test(id)) return null;
+  if (id.length > 40 || !idRe.test(id) || (kind === 'emoji' && !emojiChars(id))) return null;
   const ref: ArtRef = { kind, id, size: DEFAULT_SIZE };
   if (kind === 'icon') ref.color = DEFAULT_COLOR;
   if (q < 0) return ref;
@@ -77,4 +95,13 @@ export function formatArtRef(r: { kind: ArtKind; id: string; color?: string; siz
   }
   if (r.size && r.size !== DEFAULT_SIZE) params.push('size=' + r.size);
   return `${r.kind}:${r.id}${params.length ? '?' + params.join('&') : ''}`;
+}
+
+/** The text of an emoji id ("2764-fe0f" → "❤️"), or "" when it is not a list of code points. */
+export function emojiChars(id: string): string {
+  const parts = id.split('-');
+  if (!parts.every((x) => /^[0-9a-f]{2,6}$/.test(x))) return '';
+  const cps = parts.map((x) => parseInt(x, 16));
+  if (cps.some((c) => c > 0x10ffff || (c >= 0xd800 && c <= 0xdfff))) return '';
+  return String.fromCodePoint(...cps);
 }

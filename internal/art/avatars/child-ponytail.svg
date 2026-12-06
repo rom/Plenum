@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="60" cy="60" r="60" fill="var(--art-mint,#c3fae8)"/>
+  <path d="M78 34c14 2 18 18 12 34-2-10-6-18-14-22Z" fill="var(--art-hair-4,#b5502c)"/>
+  <rect x="52" y="72" width="16" height="14" rx="4" fill="var(--art-skin-5,#f8dcc8)"/>
+  <path d="M20.3 105C23 89 37 81 50 80h20c13 1 27 9 29.7 25A60 60 0 0 1 20.3 105Z" fill="var(--art-pink,#f783ac)"/>
+  <path d="M52 80l8 9 8-9Z" fill="var(--art-skin-5,#f8dcc8)"/>
+  <circle cx="41" cy="56" r="5" fill="var(--art-skin-5,#f8dcc8)"/>
+  <circle cx="79" cy="56" r="5" fill="var(--art-skin-5,#f8dcc8)"/>
+  <ellipse cx="60" cy="54" rx="19" ry="21" fill="var(--art-skin-5,#f8dcc8)"/>
+  <path d="M39 52c-2-18 8-29 21-29s23 11 21 29c-2-8-5-13-9-15-8 4-19 5-29 3-2 4-3 7-4 12Z" fill="var(--art-hair-4,#b5502c)"/>
+  <circle cx="52" cy="55" r="3" fill="var(--art-dark,#343a40)"/>
+  <circle cx="68" cy="55" r="3" fill="var(--art-dark,#343a40)"/>
+  <path d="M47 48c2-1.5 5-1.5 7 0M66 48c2-1.5 5-1.5 7 0" fill="none" stroke="var(--art-hair-4,#b5502c)" stroke-width="2"/>
+  <path d="M60 59v4" fill="none" stroke="var(--art-dark,#343a40)" stroke-width="1.8" opacity="0.35"/>
+  <circle cx="48" cy="62" r="1" fill="var(--art-skin-2,#a8704f)" opacity="0.7"/>
+  <circle cx="51" cy="64" r="1" fill="var(--art-skin-2,#a8704f)" opacity="0.7"/>
+  <circle cx="45" cy="64" r="1" fill="var(--art-skin-2,#a8704f)" opacity="0.7"/>
+  <circle cx="72" cy="62" r="1" fill="var(--art-skin-2,#a8704f)" opacity="0.7"/>
+  <circle cx="69" cy="64" r="1" fill="var(--art-skin-2,#a8704f)" opacity="0.7"/>
+  <circle cx="75" cy="64" r="1" fill="var(--art-skin-2,#a8704f)" opacity="0.7"/>
+  <circle cx="46" cy="63" r="3.5" fill="var(--art-pink,#f783ac)" opacity="0.3"/>
+  <circle cx="74" cy="63" r="3.5" fill="var(--art-pink,#f783ac)" opacity="0.3"/>
+  <path d="M54 67c3 3 9 3 12 0" fill="none" stroke="var(--art-dark,#343a40)" stroke-width="2.2"/>
+</svg>

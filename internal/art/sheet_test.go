@@ -20,7 +20,7 @@ func TestContactSheet(t *testing.T) {
 		name  string
 		items []*Item
 		px    int
-	}{{"icons", Icons(), 72}, {"clipart", Clipart(), 160}} {
+	}{{"icons", Icons(), 72}, {"clipart", Clipart(), 160}, {"avatars", Avatars(), 120}, {"animations", Anims(), 120}} {
 		const cols = 12
 		rows := (len(set.items) + cols - 1) / cols
 		sheet := image.NewRGBA(image.Rect(0, 0, cols*(set.px+8), rows*(set.px+8)))

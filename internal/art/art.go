@@ -1,7 +1,9 @@
-// Package art is Plenum's built-in picture library: stroke icons and
-// flat clipart that presenters put on slides by reference ("icon:rocket",
-// "clipart:team-highfive") instead of uploading a file. All artwork is
-// hand-written SVG made for Plenum (see NOTICE.md).
+// Package art is Plenum's built-in picture library: stroke icons, flat
+// clipart, animations, avatars and Unicode emoji that presenters put on
+// slides by reference ("icon:rocket", "clipart:team-highfive",
+// "anim:confetti", "avatar:person-hijab", "emoji:1f389") instead of
+// uploading a file. All artwork is hand-written SVG made for Plenum (see
+// NOTICE.md); emoji are drawn by the viewer's own emoji font.
 //
 // The data files are shared with the web app, which imports the same JSON
 // and SVG files, so the server validates exactly the ids the editor offers.
@@ -12,6 +14,16 @@
 //   - clipart.json and clipart/<id>.svg: 120×120 flat illustrations whose
 //     colours are CSS custom properties with fallbacks
 //     (fill="var(--art-1,#3b5bdb)"), so they follow the presentation theme
+//   - avatars.json and avatars/<id>.svg: round 120×120 avatars in the same
+//     SVG subset (people, animals, characters, patterns)
+//   - animations.json: an icon or illustration ("base") with one of a fixed
+//     set of motions (Motions) that browsers apply; an animation without a
+//     base has its own picture in anim/<id>.svg whose top-level groups move
+//     one after the other. Animations play for at most five seconds and
+//     then rest on their still picture, which is also what exports and
+//     reduced motion show
+//   - emoji.json: a curated list of Unicode emoji (id = code points in
+//     lowercase hex joined by "-") with names and keywords
 package art
 
 import (
@@ -19,17 +31,27 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
+	"strconv"
+	"strings"
 	"sync"
+	"unicode"
+	"unicode/utf8"
 )
 
-//go:embed icons.json clipart.json clipart/*.svg
+//go:embed icons.json clipart.json clipart/*.svg avatars.json avatars/*.svg animations.json anim/*.svg emoji.json
 var files embed.FS
 
 // Kinds of library items (the scheme of a reference).
 const (
 	KindIcon    = "icon"
 	KindClipart = "clipart"
+	KindAnim    = "anim"
+	KindAvatar  = "avatar"
+	KindEmoji   = "emoji"
 )
+
+// Kinds lists every kind in display order.
+var Kinds = []string{KindIcon, KindClipart, KindAnim, KindAvatar, KindEmoji}
 
 // Langs are the languages every item is named in.
 var Langs = []string{"en", "sv", "nb", "da", "fi"}
@@ -39,6 +61,35 @@ var Categories = []string{
 	"people", "communication", "business", "education", "science", "nature", "weather", "food",
 	"travel", "sports", "celebration", "technology", "health", "shapes", "emotions", "nordic",
 	"break", "animals", "office", "arts", "games", "home",
+}
+
+// AnimCategories, AvatarCategories and EmojiCategories are the categories
+// of the other kinds, in display order.
+var (
+	AnimCategories   = []string{"waiting", "celebrate", "attention", "thinking", "weather", "arrows", "nature"}
+	AvatarCategories = []string{"people", "animals", "characters", "patterns"}
+	EmojiCategories  = []string{"smileys", "people", "animals", "food", "activities", "travel", "objects", "symbols"}
+)
+
+// Motions are the movements an animation can have (web/src/lib/artanim.ts
+// defines them). The "draw" family traces strokes, so it needs an icon or
+// an animation's own picture as its base.
+var Motions = []string{
+	"spin", "spin-slow", "flip", "pulse", "heartbeat", "bounce", "drop", "float", "drift", "nudge", "wiggle", "swing", "shake",
+	"pop", "fade", "rise", "draw", "ring", "stagger-bounce", "stagger-fade", "stagger-fall", "stagger-grow", "stagger-pulse",
+}
+
+// CategoriesOf returns the categories of a kind.
+func CategoriesOf(kind string) []string {
+	switch kind {
+	case KindAnim:
+		return AnimCategories
+	case KindAvatar:
+		return AvatarCategories
+	case KindEmoji:
+		return EmojiCategories
+	}
+	return Categories
 }
 
 // Item is one icon or illustration.
@@ -52,27 +103,36 @@ type Item struct {
 	Keywords map[string]string
 	// Path is the stroke path of an icon (24×24 view box).
 	Path string
-	// SVG is the whole SVG document of an illustration.
+	// SVG is the whole SVG document of an illustration, an avatar or an
+	// animation without a base.
 	SVG string
+	// Base is the picture an animation moves ("icon:hourglass"), empty
+	// when it has its own SVG; Motion is its movement (one of Motions).
+	Base, Motion string
+	// Char is the text of an emoji.
+	Char string
 }
 
 // rawItem is an entry of icons.json or clipart.json: per language a
 // [name, keywords] pair.
 type rawItem struct {
-	ID  string    `json:"id"`
-	Cat string    `json:"cat"`
-	D   string    `json:"d,omitempty"`
-	En  [2]string `json:"en"`
-	Sv  [2]string `json:"sv"`
-	Nb  [2]string `json:"nb"`
-	Da  [2]string `json:"da"`
-	Fi  [2]string `json:"fi"`
+	ID  string `json:"id"`
+	Cat string `json:"cat"`
+	D   string `json:"d,omitempty"`
+	// Base and Motion of an animation.
+	Base   string    `json:"base,omitempty"`
+	Motion string    `json:"motion,omitempty"`
+	En     [2]string `json:"en"`
+	Sv     [2]string `json:"sv"`
+	Nb     [2]string `json:"nb"`
+	Da     [2]string `json:"da"`
+	Fi     [2]string `json:"fi"`
 }
 
 type library struct {
-	icons, clipart []*Item
-	byKey          map[string]*Item
-	err            error
+	icons, clipart, anims, avatars, emoji []*Item
+	byKey                                 map[string]*Item
+	err                                   error
 }
 
 var (
@@ -100,17 +160,21 @@ func build() library {
 		}
 		out := make([]*Item, 0, len(raw))
 		for _, r := range raw {
-			it := &Item{Kind: kind, ID: r.ID, Category: r.Cat, Path: r.D, Names: map[string]string{}, Keywords: map[string]string{}}
+			it := &Item{Kind: kind, ID: r.ID, Category: r.Cat, Path: r.D, Base: r.Base, Motion: r.Motion, Names: map[string]string{}, Keywords: map[string]string{}}
 			for lang, nk := range map[string][2]string{"en": r.En, "sv": r.Sv, "nb": r.Nb, "da": r.Da, "fi": r.Fi} {
 				it.Names[lang], it.Keywords[lang] = nk[0], nk[1]
 			}
-			if kind == KindClipart {
-				svg, err := files.ReadFile("clipart/" + r.ID + ".svg")
+			dir := map[string]string{KindClipart: "clipart/", KindAvatar: "avatars/", KindAnim: "anim/"}[kind]
+			if dir != "" && (kind != KindAnim || r.Base == "") {
+				svg, err := files.ReadFile(dir + r.ID + ".svg")
 				if err != nil {
-					l.err = fmt.Errorf("art: clipart %q has no SVG file", r.ID)
+					l.err = fmt.Errorf("art: %s %q has no SVG file", kind, r.ID)
 					continue
 				}
 				it.SVG = string(svg)
+			}
+			if kind == KindEmoji {
+				it.Char = EmojiText(r.ID)
 			}
 			l.byKey[kind+":"+r.ID] = it
 			out = append(out, it)
@@ -119,7 +183,24 @@ func build() library {
 	}
 	l.icons = read(KindIcon, "icons.json")
 	l.clipart = read(KindClipart, "clipart.json")
+	l.avatars = read(KindAvatar, "avatars.json")
+	l.anims = read(KindAnim, "animations.json")
+	l.emoji = read(KindEmoji, "emoji.json")
 	return l
+}
+
+// EmojiText returns the characters of an emoji id ("2764-fe0f"), or ""
+// when the id is not a list of code points.
+func EmojiText(id string) string {
+	var b strings.Builder
+	for part := range strings.SplitSeq(id, "-") {
+		n, err := strconv.ParseUint(part, 16, 32)
+		if err != nil || len(part) < 2 || len(part) > 6 || n > unicode.MaxRune || !utf8.ValidRune(rune(n)) {
+			return ""
+		}
+		b.WriteRune(rune(n))
+	}
+	return b.String()
 }
 
 // Icons returns every icon in library order.
@@ -127,6 +208,32 @@ func Icons() []*Item { return load().icons }
 
 // Clipart returns every illustration in library order.
 func Clipart() []*Item { return load().clipart }
+
+// Anims returns every animation in library order.
+func Anims() []*Item { return load().anims }
+
+// Avatars returns every avatar in library order.
+func Avatars() []*Item { return load().avatars }
+
+// Emoji returns every emoji in library order.
+func Emoji() []*Item { return load().emoji }
+
+// ItemsOf returns the items of a kind in library order.
+func ItemsOf(kind string) []*Item {
+	switch kind {
+	case KindIcon:
+		return Icons()
+	case KindClipart:
+		return Clipart()
+	case KindAnim:
+		return Anims()
+	case KindAvatar:
+		return Avatars()
+	case KindEmoji:
+		return Emoji()
+	}
+	return nil
+}
 
 // Lookup returns the item of a kind and id, or nil.
 func Lookup(kind, id string) *Item { return load().byKey[kind+":"+id] }
@@ -137,12 +244,7 @@ func Err() error { return load().err }
 
 // IDs returns the sorted ids of a kind (for documentation and tests).
 func IDs(kind string) []string {
-	var src []*Item
-	if kind == KindIcon {
-		src = Icons()
-	} else {
-		src = Clipart()
-	}
+	src := ItemsOf(kind)
 	out := make([]string, len(src))
 	for i, it := range src {
 		out[i] = it.ID

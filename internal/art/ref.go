@@ -5,8 +5,9 @@ package art
 // reference is always one canonical string:
 //
 //	ref   = kind ":" id [ "?" param *( "&" param ) ]
-//	kind  = "icon" / "clipart"
-//	id    = 1–40 of a–z, 0–9, single hyphens between them
+//	kind  = "icon" / "clipart" / "anim" / "avatar" / "emoji"
+//	id    = 1–40 of a–z, 0–9, single hyphens between them (an emoji's id
+//	        is its code points in lowercase hex: "1f389", "2764-fe0f")
 //	param = "color=" ( "primary" / "accent" / "text" / "muted" / 6 lowercase hex digits )   ; icons only
 //	      / "size=" ( "s" / "l" )
 //
@@ -49,7 +50,36 @@ type Ref struct {
 
 // IsRef reports whether s uses a library scheme (valid or not).
 func IsRef(s string) bool {
-	return strings.HasPrefix(s, KindIcon+":") || strings.HasPrefix(s, KindClipart+":")
+	kind, _, ok := strings.Cut(s, ":")
+	return ok && oneOf(kind, Kinds)
+}
+
+// Places where library pictures are used.
+const (
+	// PlaceSlide is the picture of a slide (every kind).
+	PlaceSlide = "slide"
+	// PlaceBoard is the picture of a slide that participants work on
+	// (pin boards, pin quizzes, jigsaws): no animations.
+	PlaceBoard = "board"
+	// PlaceOption is the picture of an option or item: no animations,
+	// which would distract in a grid of answers.
+	PlaceOption = "option"
+	// PlaceLogo is the presentation logo, also drawn into PDF and
+	// PowerPoint results: still pictures the exports can draw.
+	PlaceLogo = "logo"
+)
+
+// AllowedIn reports whether pictures of a kind may be used in a place.
+func AllowedIn(kind, place string) bool {
+	switch place {
+	case PlaceSlide:
+		return oneOf(kind, Kinds)
+	case PlaceBoard, PlaceOption:
+		return kind != KindAnim && oneOf(kind, Kinds)
+	case PlaceLogo:
+		return kind == KindIcon || kind == KindClipart || kind == KindAvatar
+	}
+	return false
 }
 
 // ParseRef parses a reference without checking that the item exists.
@@ -58,11 +88,11 @@ func ParseRef(s string) (Ref, bool) {
 		return Ref{}, false
 	}
 	kind, rest, ok := strings.Cut(s, ":")
-	if !ok || (kind != KindIcon && kind != KindClipart) {
+	if !ok || !oneOf(kind, Kinds) {
 		return Ref{}, false
 	}
 	id, query, hasQuery := strings.Cut(rest, "?")
-	if len(id) > 40 || !idRe.MatchString(id) {
+	if len(id) > 40 || !idRe.MatchString(id) || (kind == KindEmoji && EmojiText(id) == "") {
 		return Ref{}, false
 	}
 	r := Ref{Kind: kind, ID: id, Size: DefaultSize}
@@ -122,6 +152,13 @@ func (r Ref) Item() *Item { return Lookup(r.Kind, r.ID) }
 func ValidRef(s string) bool {
 	r, ok := ParseRef(s)
 	return ok && r.Item() != nil
+}
+
+// ValidRefIn reports whether s is a valid reference to an item that may
+// be used in place.
+func ValidRefIn(s, place string) bool {
+	r, ok := ParseRef(s)
+	return ok && AllowedIn(r.Kind, place) && r.Item() != nil
 }
 
 func oneOf(s string, list []string) bool {

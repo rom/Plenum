@@ -5,7 +5,7 @@ import type { Component } from 'svelte';
 import { render } from 'svelte/server';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CLIPART, ICONS } from '../src/lib/artlib';
+import { ANIMS, AVATARS, CLIPART, ICONS } from '../src/lib/artlib';
 
 const g = globalThis as Record<string, unknown>;
 g.location ??= { pathname: '/', origin: 'https://plenum.test', search: '', hash: '', host: 'plenum.test' };
@@ -34,8 +34,10 @@ describe('picture library picker', () => {
     setArtContext({ theme: 'midnight', primary_color: '#AA3377', language: 'sv' });
     const { body } = render(Picker, { props: { open: true, onpick() {} } });
     expect(body).toContain('role="tablist"');
-    expect(count(body, /role="tab"/g)).toBe(2);
+    expect(count(body, /role="tab"/g)).toBe(5);
     expect(body).toMatch(/role="tab"[^>]*aria-selected="true"[^>]*>Icons</);
+    for (const tab of ['Clipart', 'Animations', 'Avatars', 'Emoji']) expect(body).toMatch(new RegExp(`role="tab"[^>]*aria-selected="false"[^>]*>${tab}<`));
+    expect(count(body, /role="tab"[^>]*tabindex="0"/g)).toBe(1);
     expect(body).toContain('role="listbox"');
     expect(count(body, /role="option"/g)).toBe(ICONS.length);
     // One option is reachable with Tab (roving tabindex).
@@ -83,6 +85,61 @@ describe('picture library picker', () => {
     expect(fine).not.toContain('Low contrast');
   });
 
+  it('offers only the kinds a place takes', () => {
+    const tabs = (place: string) => [...render(Picker, { props: { open: true, place, onpick() {} } }).body.matchAll(/role="tab"[^>]*>([^<]+)</g)].map((m) => m[1]);
+    expect(tabs('slide')).toEqual(['Icons', 'Clipart', 'Animations', 'Avatars', 'Emoji']);
+    expect(tabs('board')).toEqual(['Icons', 'Clipart', 'Avatars', 'Emoji']);
+    expect(tabs('option')).toEqual(['Icons', 'Clipart', 'Avatars', 'Emoji']);
+    expect(tabs('logo')).toEqual(['Icons', 'Clipart', 'Avatars']);
+    // A current picture the place does not take starts on the icons, unselected.
+    const logo = render(Picker, { props: { open: true, place: 'logo', value: 'anim:hourglass-flip', onpick() {} } }).body;
+    expect(logo).toMatch(/role="tab"[^>]*aria-selected="true"[^>]*>Icons</);
+    expect(logo).not.toMatch(/role="option"[^>]*aria-selected="true"/);
+  });
+
+  it('shows animations still in the grid and playing in the preview, with replay', () => {
+    const { body } = render(Picker, { props: { open: true, value: 'anim:hourglass-flip', alt: 'Hourglass', onpick() {} } });
+    expect(body).toMatch(/role="tab"[^>]*aria-selected="true"[^>]*>Animations</);
+    expect(count(body, /role="option"/g)).toBe(ANIMS.length);
+    expect(body).toContain('>Waiting and breaks<');
+    expect(body).toContain('Animations play for a few seconds and then rest');
+    const preview = /data-art-preview[^]*?<img src="([^"]+)"/.exec(body)![1];
+    expect(decodeURIComponent(preview)).toContain('@keyframes');
+    // Grid thumbnails stand still.
+    const thumbs = [...body.matchAll(/role="option"[^]*?<img src="([^"]+)"/g)].map((m) => decodeURIComponent(m[1]));
+    expect(thumbs.length).toBeGreaterThan(0);
+    for (const th of thumbs) expect(th).not.toContain('@keyframes');
+    expect(body).toMatch(/<button class="btn" type="button">Play again</);
+    expect(body).not.toMatch(/name="art\w+-color"/);
+  });
+
+  it('shows the still animation when reduced motion is asked for', async () => {
+    const before = g.matchMedia;
+    g.matchMedia = (q: string) => ({ matches: q.includes('reduce'), addEventListener() {}, removeEventListener() {} });
+    try {
+      const { body } = render(Picker, { props: { open: true, value: 'anim:hourglass-flip', alt: 'Hourglass', onpick() {} } });
+      expect(body).toContain('Your device asks for reduced motion');
+      expect(body).not.toContain('Play again');
+      const preview = /data-art-preview[^]*?<img src="([^"]+)"/.exec(body)![1];
+      expect(decodeURIComponent(preview)).not.toContain('@keyframes');
+    } finally {
+      g.matchMedia = before;
+    }
+  });
+
+  it('lists avatars, and loads emoji when their tab opens', () => {
+    const av = render(Picker, { props: { open: true, value: 'avatar:person-short-hair', alt: 'Person', onpick() {} } }).body;
+    expect(av).toMatch(/role="tab"[^>]*aria-selected="true"[^>]*>Avatars</);
+    expect(count(av, /role="option"/g)).toBe(AVATARS.length);
+    expect(av).toContain('>Patterns and shapes<');
+    expect(av).toMatch(/value="m"[^>]*checked/);
+    const emo = render(Picker, { props: { open: true, value: 'emoji:1f389', onpick() {} } }).body;
+    expect(emo).toMatch(/role="tab"[^>]*aria-selected="true"[^>]*>Emoji</);
+    expect(emo).toContain('Loading…');
+    expect(emo).toContain('>Smileys and feelings<');
+    expect(emo).toContain('drawn by each viewer');
+  });
+
   it('can leave out the alt text (logo)', () => {
     const { body } = render(Picker, { props: { open: true, value: 'icon:star', withAlt: false, onpick() {} } });
     expect(body).not.toContain('Alt text');
@@ -93,6 +150,10 @@ describe('picture library picker', () => {
     const { body } = render(Field, { props: { name: 'Item 1', id: 'x', image: 'icon:rocket', alt: 'Rocket', onchange() {} } });
     expect(body).toContain('From library<span class="sr-only">: Item 1</span>');
     // Library pictures are drawn by the action in the browser, not as a URL.
+    // Options take no animations.
+    expect(readFileSync(join(__dirname, '../src/components/ImageField.svelte'), 'utf8')).toContain('place="option"');
+    expect(readFileSync(join(__dirname, '../src/components/ImageOptionsEditor.svelte'), 'utf8')).toContain('place="option"');
+    expect(readFileSync(join(__dirname, '../src/views/Editor.svelte'), 'utf8')).toMatch(/place=\{artFor === 'logo' \? 'logo' : pinBoard\(/);
     expect(body).not.toContain('src="icon:');
   });
 });
