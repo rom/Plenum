@@ -218,7 +218,9 @@
     busy = true;
     error = '';
     try {
-      const p = await api.request<Presentation>('/api/v1/presentations/import', { method: 'POST', raw, contentType: type });
+      const p = await api.request<Presentation & { warnings?: unknown[] }>('/api/v1/presentations/import', { method: 'POST', raw, contentType: type });
+      // Links to presentations that are not here are kept, marked as broken.
+      if (p.warnings?.length) toast(t('links.importWarning', { count: p.warnings.length }), 'error');
       navigate('/edit/' + p.id);
     } catch (e) {
       error = errorText(e, t('common.error'));

@@ -289,6 +289,9 @@ type Slide struct {
 	FeedbackURL  string   `json:"feedback_url,omitempty" yaml:"feedback_url,omitempty"`
 	Contact      string   `json:"contact,omitempty" yaml:"contact,omitempty"`
 	ShowSummary  bool     `json:"show_summary,omitempty" yaml:"show_summary,omitempty"`
+	// Links are buttons that take the live session to another
+	// presentation or one of its slides (see links.go). Presenter only.
+	Links []SlideLink `json:"links,omitempty" yaml:"links,omitempty"`
 }
 
 // Settings controls presentation behaviour and look.
@@ -662,6 +665,9 @@ func normalizeSlide(s *Slide, index int, lang string) error {
 	}
 	s.Layout = textutil.Line(s.Layout, 32)
 	if err := normalizeSource(s, f); err != nil {
+		return err
+	}
+	if err := normalizeLinks(s, f); err != nil {
 		return err
 	}
 	var err error

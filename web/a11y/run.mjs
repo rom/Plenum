@@ -395,6 +395,68 @@ async function soundChecks(browser, op, srv, ctxOpts) {
   await api(op, srv.url, 'DELETE', `/api/v1/presentations/${pres.id}`);
 }
 
+// Links between presentations: the editor's link list with a broken link,
+// the link picker with the target's slides, the console's link buttons, the
+// breadcrumb after following a link, the "audience moved" notice of the
+// presentation left, and the phone's "the session continues" screen (a
+// QR-only target, so the phone waits instead of moving on).
+async function linkChecks(browser, op, srv, ctxOpts) {
+  const target = await api(op, srv.url, 'POST', '/api/v1/presentations/import', {
+    title: 'Deep dive',
+    settings: { join_qr_only: true },
+    slides: [
+      { type: 'content', title: 'Deep dive start' },
+      { type: 'content', title: 'The details' },
+    ],
+  });
+  const origin = await api(op, srv.url, 'POST', '/api/v1/presentations/import', {
+    title: 'Menu deck',
+    slides: [
+      {
+        type: 'content',
+        title: 'Which topic first?',
+        links: [
+          { presentation: target.id, slide: target.slides[1].id, label: 'Go deeper' },
+          { presentation: 'gonegonegonegone', title: 'A deleted deck' },
+        ],
+      },
+    ],
+  });
+  const ed = await op.newPage();
+  await ed.goto(srv.url + '/edit/' + origin.id);
+  await ed.waitForSelector('.ll li.broken');
+  await check(ed, 'editor: slide links with a broken link', { settle: 600 });
+  await ed.getByRole('button', { name: 'Add link' }).click();
+  await ed.locator('dialog[open] .plist .pick', { hasText: 'Deep dive' }).click();
+  await ed.waitForSelector('dialog[open] input[name=link-slide][value="' + target.slides[1].id + '"]');
+  await ed.locator('dialog[open] input[name=link-slide]').nth(2).check();
+  await check(ed, 'editor: link picker with a target slide', { settle: 400 });
+  await ed.locator('dialog[open] .btn', { hasText: 'Cancel' }).click();
+  await ed.waitForSelector('dialog[open]', { state: 'detached' }).catch(() => {});
+
+  await api(op, srv.url, 'POST', `/api/v1/presentations/${origin.id}/live`, { action: 'start' });
+  const pctx = await browser.newContext({ ...ctxOpts, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const ph = await pctx.newPage();
+  await ph.goto(srv.url + '/j/' + origin.code);
+  await ph.waitForSelector('main');
+  await ed.goto(srv.url + '/present/' + origin.id);
+  await ed.waitForSelector('.links .lnk button:not([disabled])');
+  await check(ed, 'presenter: links to other presentations', { settle: 600 });
+  await ed.locator('.links .lnk button', { hasText: 'Go deeper' }).click();
+  await ed.waitForURL(new RegExp('/present/' + target.id));
+  await ed.waitForSelector('.crumbs [aria-current=page]');
+  await check(ed, 'presenter: breadcrumb and back after following a link', { settle: 600 });
+  await ph.waitForSelector('.state.follow');
+  await check(ph, 'participant: the session continues in another presentation', { settle: 400 });
+  await ed.goto(srv.url + '/present/' + origin.id);
+  await ed.waitForSelector('.forwarded');
+  await check(ed, 'presenter: audience moved to another presentation', { settle: 400 });
+  await pctx.close();
+  await ed.close();
+  await api(op, srv.url, 'POST', `/api/v1/presentations/${target.id}/live`, { action: 'stop' });
+  for (const id of [origin.id, target.id]) await api(op, srv.url, 'DELETE', `/api/v1/presentations/${id}`);
+}
+
 async function main() {
   const srv = await startServer();
   const browser = await chromium.launch();
@@ -2199,6 +2261,7 @@ async function main() {
       await api(op, srv.url, 'POST', `/api/v1/presentations/${qrp.id}/live`, { action: 'stop' });
       await api(op, srv.url, 'DELETE', `/api/v1/presentations/${qrp.id}`);
       await soundChecks(browser, op, srv, ctxOpts);
+      await linkChecks(browser, op, srv, ctxOpts);
       // Compliance tabs (legal holds, trash, approvals, audit integrity).
       const tabs = page.locator('[role=tab]');
       for (let i = 3; i < (await tabs.count()); i++) {

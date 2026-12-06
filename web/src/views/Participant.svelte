@@ -23,7 +23,8 @@
   import RehearsalBanner from '../components/RehearsalBanner.svelte';
   import { overrideLang } from '../state/i18n.svelte';
   import { audienceLang, audienceT, provideAudience } from '../state/audience.svelte';
-  import { app } from '../state/app.svelte';
+  import { app, navigate } from '../state/app.svelte';
+  import { followAllowed, followPath } from '../lib/links';
   import { download } from '../lib/compliance';
   import { decorationOf, loadThemes } from '../state/themes.svelte';
   import AnswerForm from '../components/AnswerForm.svelte';
@@ -154,7 +155,16 @@
       overrideLang(r.settings.language);
       phase = 'ready';
       joinAttempt = 0;
-      if (r.settings.nicknames && !store.get('nick-asked:' + code) && !hasRealNick(r.mine.nickname)) showNick = true;
+      // Coming from a presentation that handed over: keep the nickname.
+      const carried = store.get('carry-nick:' + code);
+      if (carried) {
+        store.set('carry-nick:' + code, '');
+        if (r.settings.nicknames && !hasRealNick(r.mine.nickname)) {
+          nick = carried;
+          saveNick();
+        }
+      }
+      if (r.settings.nicknames && !store.get('nick-asked:' + code) && !hasRealNick(mine.nickname)) showNick = true;
       startStream();
       flushQueue();
     } catch (e) {
@@ -182,6 +192,29 @@
     }
   }
 
+  // The session continues in another presentation (the presenter followed
+  // a link): move on to its code by itself, so nobody types a new one. The
+  // nickname comes along. A QR-only presentation can only be joined by
+  // scanning the big screen, so the phone says so instead.
+  const followKV = pickStorage(() => window.sessionStorage);
+  let followBlocked = $state(false);
+  let followTimer: ReturnType<typeof setTimeout> | undefined;
+  function moveOn(f: ParticipantFrame) {
+    const fw = f.follow;
+    if (!fw || f.active || !fw.code || followTimer || followBlocked) return;
+    if (!followAllowed(followKV, Date.now())) {
+      followBlocked = true;
+      return;
+    }
+    app.announce = ta('links.phoneMoving', { title: fw.title });
+    const to = fw.code;
+    followTimer = setTimeout(() => goFollow(to), 1200);
+  }
+  function goFollow(to: string) {
+    if (hasRealNick(mine.nickname)) store.set('carry-nick:' + normalizeCode(to), mine.nickname);
+    navigate(followPath(to, location.pathname), true);
+  }
+
   function hasRealNick(n: string) {
     return !!n && !/^[A-Z][a-z]+ [A-Z][a-z]+$/.test(n);
   }
@@ -204,6 +237,7 @@
         const prevSlide = frame?.slide?.id;
         frame = f;
         rememberFrame(f);
+        moveOn(f);
         retrying = false;
         if (f.slide && f.slide.id !== prevSlide) {
           editing = null;
@@ -480,6 +514,7 @@
     stream?.stop();
     clearTimeout(mineTimer);
     clearTimeout(aheadTimer);
+    clearTimeout(followTimer);
     window.removeEventListener('online', onOnline);
     window.removeEventListener('offline', onOffline);
     overrideLang(null);
@@ -924,6 +959,16 @@
     {:else if frame.special}
       <!-- A start, pause or end screen: calm, nothing to answer. -->
       <div class="slide special-phone"><SpecialScreen view={frame.special} serverTime={frame.server_time} phone /></div>
+    {:else if !frame.active && frame.follow}
+      <div class="state follow" role="status">
+        <h1>{ta('links.phoneContinues', { title: frame.follow.title })}</h1>
+        {#if frame.follow.code}
+          <p class="waiting">{followBlocked ? ta('links.phoneTap') : ta('links.phoneTaking')}</p>
+          <button class="btn primary big" type="button" onclick={() => goFollow(frame!.follow!.code!)}>{ta('links.phoneGo')}<Icon name="chevron-right" /></button>
+        {:else}
+          <p class="waiting">{ta('links.phoneScan')}</p>
+        {/if}
+      </div>
     {:else if !frame.active}
       <div class="state">
         <div class="pulse-ring" aria-hidden="true"></div>

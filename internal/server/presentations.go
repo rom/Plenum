@@ -157,6 +157,14 @@ func (s *Server) defaultPresentation(title, lang string) *model.Presentation {
 }
 
 func (s *Server) createPresentation(w http.ResponseWriter, r *http.Request, p *model.Presentation, action string, after ...func(*model.Presentation) error) {
+	if s.insertPresentation(w, r, p, action, after...) {
+		writeJSON(w, http.StatusCreated, p)
+	}
+}
+
+// insertPresentation validates and stores a new presentation for the
+// caller; on failure it has answered the request and returns false.
+func (s *Server) insertPresentation(w http.ResponseWriter, r *http.Request, p *model.Presentation, action string, after ...func(*model.Presentation) error) bool {
 	u := principalFrom(r.Context()).user
 	p.ID, p.OwnerID = model.NewID(), u.ID
 	if !model.ValidMediaRef(p.Settings.Background) {
@@ -164,24 +172,24 @@ func (s *Server) createPresentation(w http.ResponseWriter, r *http.Request, p *m
 	}
 	if err := model.Normalize(p); err != nil {
 		s.fail(w, r, err)
-		return
+		return false
 	}
 	if err := s.checkVideoPolicy(p, nil); err != nil {
 		s.fail(w, r, err)
-		return
+		return false
 	}
 	if err := s.store.CreatePresentation(r.Context(), p, s.cfg().Live.CodeLength); err != nil {
 		s.fail(w, r, err)
-		return
+		return false
 	}
 	for _, fn := range after {
 		if err := fn(p); err != nil {
 			s.fail(w, r, err)
-			return
+			return false
 		}
 	}
 	s.audit(r.Context(), r, "", action, "presentation", p.ID, "success", map[string]any{"title": p.Title})
-	writeJSON(w, http.StatusCreated, p)
+	return true
 }
 
 func (s *Server) handleCreatePresentation(w http.ResponseWriter, r *http.Request) {
@@ -364,7 +372,22 @@ func (s *Server) handleImport(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	s.createPresentation(w, r, clonePres(p), "presentation.import")
+	p = clonePres(p)
+	// References to other presentations that cannot be found here (an
+	// export from another server or account) are kept as broken links,
+	// with a warning, never dropped.
+	warnings, err := s.linkWarnings(r.Context(), principalFrom(r.Context()).user, p)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if !s.insertPresentation(w, r, p, "presentation.import") {
+		return
+	}
+	writeJSON(w, http.StatusCreated, struct {
+		*model.Presentation
+		Warnings []linkWarning `json:"warnings,omitempty"`
+	}{p, warnings})
 }
 
 func (s *Server) handleExportDocument(w http.ResponseWriter, r *http.Request) {

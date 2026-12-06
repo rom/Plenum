@@ -129,6 +129,8 @@ export interface Slide {
   id: string;
   type: SlideType;
   title: string;
+  /** Buttons that take the live session to another presentation (lib/links.ts). Presenter only. */
+  links?: import('./links').SlideLink[];
   body?: string;
   image?: string;
   notes?: string;
@@ -921,6 +923,8 @@ export interface ParticipantFrame {
   /** When the current slide opened and its answer was revealed (server ms): sound start times are scheduled on them. */
   slide_at?: number;
   reveal_at?: number;
+  /** The session continues in another presentation: the phone moves on (lib/links.ts). */
+  follow?: import('./links').FollowView;
 }
 
 export type SpecialKind = 'start' | 'pause' | 'end';
@@ -977,6 +981,10 @@ export interface LiveState {
   /** The break of the current pause slide. */
   break_slide?: string;
   break_until?: number;
+  /** Where this presentation's audience went after a link (lib/links.ts). */
+  forward?: import('./links').LinkTarget;
+  /** The way back to the presentations the presenter came from. */
+  link_stack?: import('./links').LinkFrame[];
 }
 
 /** How people join, as the big screen shows it. */

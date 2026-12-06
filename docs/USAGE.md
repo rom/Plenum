@@ -397,6 +397,38 @@ Every presentation has a **session code**. By default it is random (`live.code_l
 
 **Enlarge a QR code.** Click any join QR code you see as presenter or administrator, or press Enter or Space on it: on the big screen, in the console, in the change-code dialog, in **Use in…** or on the phone remote. It then fills the window, with the join link and code in large text underneath, so you can hold a laptop or phone up to people. Close it with Esc, the close button or a click beside the QR code. It only changes the window you clicked in (on the big screen, only the projector shows it); the phones, the console and other windows stay as they are. Presenter shortcuts are paused until you close it.
 
+### Links between presentations
+
+A slide can carry buttons that take the live session to **another presentation**: to its start, or straight to one of its slides. Use it for a "deep dive" deck you open only when the audience asks, a shared quiz several courses use, or a menu slide ("Which topic first?") that branches into separate decks.
+
+**Adding a link.** In the editor, open the slide and choose **Links to other presentations → Add link**. Search your own presentations and those shared with you, pick one, then choose **The start of the presentation** or one of its slides. A link remembers the slide itself, not its position, so reordering the target deck keeps it working. **Button text** is optional (the button shows the target's title otherwise). A slide can have up to six links.
+
+The editor checks every link for you and marks it:
+
+* **Broken** (dashed red, with the reason) when the target presentation was deleted or is no longer shared with you, is archived, or the linked slide was removed. Choose **Choose another target** or **Remove link**.
+* **Note: you can open this presentation but not present it** when it is shared with you as a viewer: the button stays disabled in the console until someone gives you editor rights.
+
+**Following a link while presenting.** The console shows the current slide's links under the slide controls (*Go to another presentation*). Pressing one:
+
+* starts the target presentation (at the linked slide) and stops the one you leave, which keeps its slide position;
+* moves the **big screen** to the target and opens the target's console in your window;
+* moves every **phone** on by itself, with a short "The session continues in …" message and the participant's nickname. Nobody types a new code: the code people used keeps working and leads latecomers to where the session is now. A QR-only target cannot be joined with a code, so phones ask people to scan the QR code on the screen; an exam-mode target asks them to sign in as usual.
+
+**Back and the breadcrumb.** The target's console shows the way back above the slide (*Intro › Deep dive*), with **Back to "Intro"**, which returns to the slide you left and brings the screen and phones along again. You can follow links several levels deep and step back one level at a time, like a call stack (the last 16 steps are kept). **Forget the way back** clears the breadcrumb.
+
+**Who may follow a link.** Only someone who may present **both** presentations: the link in the slide is a suggestion, the server checks your rights on the target every time. Participants can never move a session; they only follow the presenter.
+
+**Results stay with their presentation.** Each presentation keeps its own participants, answers, sessions and reports: answers given after the switch belong to the target, earlier ones to the presentation they were given in. Leaving a presentation pauses its session in the analytics; going back resumes it. Because the phones join the target as its participants, a participant who goes back and forth counts once in each presentation.
+
+**Good to know.**
+
+* **Self-paced surveys:** links are presenter buttons only. Participants never see them, so a self-paced survey cannot send one person somewhere else; when you follow a link, everyone moves on.
+* **Rehearsals:** the buttons are shown but disabled, because a rehearsal is a private copy without a real audience.
+* **Scheduled sessions:** a scheduled occurrence opens and closes its own presentation only. If you follow a link during an occurrence, the target keeps running until you stop it.
+* **Phone remote and embed links** belong to one presentation: they stay with the presentation you left.
+* **Export and import:** links are part of the YAML, JSON and Markdown exports (`links` on each slide). Importing into another account or server keeps every link, even when its target does not exist there: the import reports how many links could not be found, and the editor marks them as broken so you can choose new targets.
+* Every link followed and every hand-over is in the audit log (`live.link_enter`, `live.link_leave`).
+
 ---
 
 ## Scheduled and recurring sessions

@@ -37,6 +37,7 @@
   import PuzzleEditor from '../components/PuzzleEditor.svelte';
   import VideoEditor from '../components/VideoEditor.svelte';
   import SlideSoundEditor from '../components/SlideSoundEditor.svelte';
+  import LinkEditor from '../components/LinkEditor.svelte';
   import SoundSettingsEditor from '../components/SoundSettingsEditor.svelte';
   import ParticipantAccessEditor from '../components/ParticipantAccessEditor.svelte';
   import JoinSettingsEditor from '../components/JoinSettingsEditor.svelte';
@@ -1051,6 +1052,7 @@
                 {#key slide.id + ':' + restored}<VideoEditor {slide} {changed} info={app.info?.video} />{/key}
               {/if}
               {#key slide.id + ':' + restored}<SlideSoundEditor {slide} settings={pres.settings} {changed} info={app.info?.audio} />{/key}
+              {#key slide.id + ':' + restored}<LinkEditor {slide} changed={() => changed()} presId={pres.id} {readonly} />{/key}
               {#if !(slide.type === 'quiz' && slide.quiz_kind === 'pin') && slide.type !== 'jigsaw'}
               <div class="field"><span class="label">{t('editor.image')}</span>
                 {#if slide.image}
