@@ -38,6 +38,8 @@
   import VideoEditor from '../components/VideoEditor.svelte';
   import SlideSoundEditor from '../components/SlideSoundEditor.svelte';
   import SlideReactionsEditor from '../components/SlideReactionsEditor.svelte';
+  import ScopeSection from '../components/ScopeSection.svelte';
+  import { overriddenCount, scopeSlideTitle } from '../lib/scope';
   import ReactionSetEditor from '../components/ReactionSetEditor.svelte';
   import { DEFAULT_REACTIONS } from '../lib/reactions';
   import LinkEditor from '../components/LinkEditor.svelte';
@@ -193,6 +195,10 @@
   }
 
   const slide = $derived(pres?.slides[Math.min(sel, (pres?.slides.length ?? 1) - 1)]);
+  // "This slide (slide N: title)" in the Settings tab.
+  const slideNo = $derived(Math.min(sel, (pres?.slides.length ?? 1) - 1) + 1);
+  const ownReactions = $derived(overriddenCount(pres?.slides, 'reactions'));
+  const ownSound = $derived(overriddenCount(pres?.slides, 'sound'));
   // New slides' default texts reach the audience: in the presentation's language.
   const tr = (k: string) => tIn(pres?.settings.language ?? '', k);
 
@@ -1055,10 +1061,7 @@
               {#if slide.type !== 'leaderboard'}
                 {#key slide.id + ':' + restored}<VideoEditor {slide} {changed} info={app.info?.video} />{/key}
               {/if}
-              {#key slide.id + ':' + restored}<SlideSoundEditor {slide} settings={pres.settings} {changed} info={app.info?.audio} />{/key}
-              {#if pres.settings.reactions}
-                {#key slide.id + ':' + restored}<SlideReactionsEditor {slide} settings={pres.settings} {changed} />{/key}
-              {/if}
+              <div class="field to-scope"><button class="btn sm" type="button" onclick={() => (panel = 'settings')}><Icon name="settings" size={16} />{t('scope.slideSettings')}</button></div>
               {#key slide.id + ':' + restored}<LinkEditor {slide} changed={() => changed()} presId={pres.id} {readonly} />{/key}
               {#if !(slide.type === 'quiz' && slide.quiz_kind === 'pin') && slide.type !== 'jigsaw'}
               <div class="field"><span class="label">{t('editor.image')}</span>
@@ -1159,6 +1162,24 @@
               </div>
             {/each}
           {:else}
+            <!-- Settings tab: the selected slide's settings first (short), then
+                 the presentation's. Slide-level settings, including new ones
+                 such as per-slide effects, go inside this first section; a
+                 setting that overrides a presentation one uses ScopeOverride
+                 and a test in lib/scope.ts (SLIDE_OVERRIDES). -->
+            {#if slide}
+              <ScopeSection scope="slide" id="scope-slide" title={t('scope.slideTitle', { n: slideNo, title: scopeSlideTitle(slide.title, t('editor.untitled')) })} intro={t('scope.slideIntro')}>
+                {#key slide.id + ':' + restored}<SlideSoundEditor {slide} settings={pres.settings} {changed} info={app.info?.audio} slides={pres.slides} />{/key}
+                {#if pres.settings.reactions}
+                  {#key slide.id + ':' + restored}<SlideReactionsEditor {slide} settings={pres.settings} {changed} slides={pres.slides} />{/key}
+                {:else}
+                  <p class="hint">{t('reactions.slide')}: {t('scope.reactions.off')}</p>
+                {/if}
+              </ScopeSection>
+            {:else}
+              <p class="hint">{t('scope.noSlide')}</p>
+            {/if}
+            <ScopeSection scope="deck" id="scope-deck" title={t('scope.deckTitle')} intro={t('scope.deckIntro')}>
             <fieldset class="group">
               <legend>{t('editor.pace')}</legend>
               <label class="check"><input type="radio" name="pace" checked={pres.settings.pace !== 'audience'} onchange={() => setSetting('pace', 'presenter')} />{t('editor.pace.presenter')}</label>
@@ -1191,9 +1212,11 @@
               <div class="indent">
                 <ReactionSetEditor set={pres.settings.reaction_set?.length ? pres.settings.reaction_set : DEFAULT_REACTIONS} legend={t(pres.settings.reaction_set?.length ? 'reactions.own' : 'reactions.standardSet')} onchange={(s) => setSetting('reaction_set', s)} reset={pres.settings.reaction_set?.length ? () => setSetting('reaction_set', undefined) : undefined} />
                 <p class="hint">{t('reactions.settingsHint')}</p>
+                {#if ownReactions}<p class="hint scope-count">{t('scope.overriddenOn', { count: ownReactions })}</p>{/if}
               </div>
             {/if}
             <SoundSettingsEditor settings={pres.settings} changed={() => changed('settings')} info={app.info?.audio} />
+            {#if ownSound}<p class="hint scope-count">{t('sound.slideTitle')}: {t('scope.overriddenOn', { count: ownSound })}</p>{/if}
             {#if aiEnabled || pres.settings.ai_opt_out}<label class="check"><input type="checkbox" checked={!!pres.settings.ai_opt_out} onchange={(e) => setSetting('ai_opt_out', (e.currentTarget as HTMLInputElement).checked)} />{t('ai.optOut')}</label>{/if}
             <label class="field small"><span>{t('editor.breakdownMin')}</span>
               <input type="number" min="0" max="1000" value={pres.settings.breakdown_min_group || ''} aria-describedby="bd-min-hint" oninput={(e) => setSetting('breakdown_min_group', Math.max(0, Math.min(1000, Math.round(Number((e.currentTarget as HTMLInputElement).value) || 0))))} />
@@ -1224,6 +1247,7 @@
               <MoreFormats small formats={contentFormats} href={(f) => withFormat(`/api/v1/presentations/${pres!.id}/document`, f)} />
             </div>
             <div class="row"><button class="btn sm" type="button" onclick={() => openCatalogueSave('template')}><Icon name="folder" size={16} />{t('catalogue.saveTemplate')}</button></div>
+            </ScopeSection>
           {/if}
           </fieldset>
         </div>

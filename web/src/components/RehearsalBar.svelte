@@ -117,7 +117,8 @@
       {/if}
       <h3 id="{uid}-tps">{t('rehearsal.timePerSlide')}</h3>
       {#if shown.length}
-        <div class="tablewrap">
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex (a scrollable table must be reachable by keyboard) -->
+        <div class="tablewrap" role="region" aria-labelledby="{uid}-tps" tabindex="0">
           <table aria-labelledby="{uid}-tps">
             <thead><tr><th scope="col">#</th><th scope="col">{t('rehearsal.colSlide')}</th><th scope="col">{t('rehearsal.colTime')}</th><th scope="col">{t('rehearsal.colPlanned')}</th><th scope="col">{t('rehearsal.colResponses')}</th><th scope="col">{t('rehearsal.colResult')}</th></tr></thead>
             <tbody>
@@ -196,6 +197,7 @@
   td:nth-child(3) { position: relative; min-width: 8rem; }
   th[scope='row'] { font-weight: 600; }
   .tablewrap { overflow-x: auto; }
+  .tablewrap:focus-visible { outline: 3px solid var(--focus, var(--primary)); outline-offset: 2px; }
   .tag { display: inline-block; padding: 0 0.4em; border-radius: 4px; border: 1px solid currentColor; font-size: 0.75rem; font-weight: 700; }
   .mini { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.1rem; font-size: 0.85rem; }
   .mini li { display: flex; justify-content: space-between; gap: 0.5rem; }

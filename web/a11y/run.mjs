@@ -309,6 +309,7 @@ async function soundChecks(browser, op, srv, ctxOpts) {
   });
   const ed = await op.newPage();
   await ed.goto(srv.url + '/edit/' + pres.id);
+  await ed.getByRole('tab', { name: 'Settings' }).click();
   await ed.waitForSelector('.snd-ed');
   await check(ed, 'editor: slide sound (opening sound and soundtrack)', { settle: 600 });
   // The sound library browser of an empty sound field (slide 2), on effects and on music.
@@ -487,6 +488,7 @@ async function reactionChecks(browser, op, srv, ctxOpts) {
   });
   const ed = await op.newPage();
   await ed.goto(srv.url + '/edit/' + pres.id);
+  await ed.getByRole('tab', { name: 'Settings' }).click();
   await ed.waitForSelector('.slide-reactions');
   await check(ed, 'editor: slide reactions (same as the presentation)', { settle: 400 });
   await ed.locator('#slide-item-1').click();
@@ -497,7 +499,7 @@ async function reactionChecks(browser, op, srv, ctxOpts) {
   await ed.waitForSelector('.rset');
   await check(ed, 'editor: presentation reaction set', { settle: 400 });
   await ed.locator('.rset').first().getByRole('button', { name: 'Add emoji' }).click();
-  await ed.waitForSelector('[role=dialog] [role=option]');
+  await ed.waitForSelector('dialog[open] [role=option]');
   await check(ed, 'editor: emoji picker for reactions', { settle: 600 });
   await ed.keyboard.press('Escape');
   await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'start' });
@@ -545,8 +547,7 @@ async function avatarChecks(browser, op, srv, ctxOpts) {
   await ph.locator('#nick').fill('Ada');
   await ph.locator('.nick-overlay button[type=submit]').click();
   await ph.waitForSelector('.nick-overlay', { state: 'detached' });
-  await ph.waitForSelector('.youare');
-  await check(ph, 'participant: avatar chosen', { settle: 400 });
+  await check(ph, 'participant: quiz after choosing an avatar', { settle: 400 });
   await ph.locator('button:has-text("Oslo")').first().click().catch(() => {});
   await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'show_results' });
   await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'goto', index: 3 });
@@ -576,6 +577,39 @@ async function avatarChecks(browser, op, srv, ctxOpts) {
   await check(con, 'rehearsal: rich summary', { settle: 500 });
   await con.locator('dialog[open]').getByRole('button', { name: 'Done' }).click();
   await con.close();
+  await api(op, srv.url, 'DELETE', `/api/v1/presentations/${pres.id}`);
+}
+
+// Presentation-wide and slide-level settings: the Settings tab split into
+// "This slide (slide N: title)" and "This presentation (all slides)", a
+// slide that follows the presentation, one that overrides it (with
+// "Overridden on N slides"), and the way there from the Content tab.
+async function scopeChecks(browser, op, srv) {
+  const pres = await api(op, srv.url, 'POST', '/api/v1/presentations/import', {
+    title: 'Scope check',
+    settings: { reactions: true, sound: { background: { src: 'library:calm', target: 'screen', loop: true } } },
+    slides: [
+      { type: 'content', title: 'Welcome to the quarterly review of everything we did this year' },
+      { type: 'content', title: 'Quiet', reaction_mode: 'off', sound: { silence: true } },
+    ],
+  });
+  const ed = await op.newPage();
+  await ed.goto(srv.url + '/edit/' + pres.id);
+  await ed.waitForSelector('.to-scope');
+  await check(ed, 'editor: content tab with the way to the slide settings', { settle: 300 });
+  await ed.locator('.to-scope button').click();
+  await ed.waitForSelector('#scope-slide');
+  await check(ed, 'editor settings: slide follows the presentation', { settle: 400 });
+  await ed.locator('#scope-slide .slide-reactions').getByRole('button', { name: /Override for this slide/ }).click();
+  await ed.waitForSelector('#scope-slide .rset');
+  await check(ed, 'editor settings: slide overrides reactions', { settle: 400 });
+  await ed.locator('#scope-slide .slide-reactions').getByRole('button', { name: /Use presentation setting/ }).click();
+  await ed.locator('#slide-item-1').click();
+  await ed.waitForSelector('#scope-slide .snd-ed input[type=checkbox]');
+  await check(ed, 'editor settings: slide overrides sound and reactions', { settle: 400 });
+  await ed.locator('#scope-deck .scope-count').first().scrollIntoViewIfNeeded();
+  await check(ed, 'editor settings: presentation section with overridden counts', { settle: 300 });
+  await ed.close();
   await api(op, srv.url, 'DELETE', `/api/v1/presentations/${pres.id}`);
 }
 
@@ -2399,6 +2433,7 @@ async function main() {
       await linkChecks(browser, op, srv, ctxOpts);
       await reactionChecks(browser, op, srv, ctxOpts);
       await avatarChecks(browser, op, srv, ctxOpts);
+      await scopeChecks(browser, op, srv);
       // Compliance tabs (legal holds, trash, approvals, audit integrity).
       const tabs = page.locator('[role=tab]');
       for (let i = 3; i < (await tabs.count()); i++) {
