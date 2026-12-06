@@ -1073,6 +1073,7 @@ Editors with the presentation open receive the change as a normal saved revision
 | `sound_mute` / `sound_unmute` | – | Silence every big screen ([sound](#sound)); `state.sound_muted`. Also from the phone remote |
 | `phones_mute` / `phones_unmute` | – | Tell phones to stop playing sound; `state.phones_muted`, and `sound_muted` in the `ParticipantFrame`. Also from the phone remote |
 | `effects_off` / `effects_on` | – | Turn the slides' [visual effects](#slide-effects) off or on on every big screen and phone; `state.effects_off` and `effects_off` in the `ParticipantFrame`. A session starts with `settings.effects_off` |
+| `effect_play` | `target?` (an effect `kind`; empty: the current slide's effect), `status?` (`low`/`medium`/`high`) | **Play effect now:** plays an effect once on every big screen (`state.effect_play`: `{seq, slide, at, effect}`; `seq` grows with each play). The slide's own effect keeps its colours, wind and length. Phones get it as `effect_play` in the `ParticipantFrame` only when the current slide's effect is marked for `phones`, and never a shake, zoom, reveal or title effect. `400 bad_action` while the session is stopped or effects are off, for an unknown kind or intensity, or without a kind on a slide without an effect; `429 rate_limited` within 1.5 s of the previous play or beyond 20 plays a minute per user (burst 6, when rate limiting is on). Not available from the phone remote |
 | `reset` | `target?` (slide ID) | Start a new round for the slide (current slide by default). Old answers are kept in the database but excluded from results and export. |
 | `reset_all` | – | New round for every slide |
 | `link_clear` | – | Forget the [way back](#links-between-presentations) (`state.link_stack`) and where the audience was handed over to (`state.forward`) |
@@ -1917,13 +1918,15 @@ A slide's `effect` is drawn by the web app itself on the big screen (behind the 
 
 | Field | Rules |
 |---|---|
-| `kind` | `confetti`, `fireworks`, `rain`, `snow`, `bubbles`, `earthquake` (the slide shakes), `lava`, `spotlights`, `sunshine`, `leaves`, `zoom_in`, `zoom_out`; an empty kind removes the effect |
-| `when` | `start` (default: once when the slide opens), `loop` (while the slide is shown), `results` (once when the results are shown or the answer is revealed) or `close` (once when voting closes: locked, the countdown or the quiz time is over). `results` and `close` need a slide that takes answers; an `earthquake` cannot loop |
+| `kind` | `confetti`, `fireworks`, `rain`, `snow`, `bubbles`, `earthquake` (the slide shakes), `lava`, `spotlights`, `sunshine`, `leaves`, `zoom_in`, `zoom_out`, `hearts`, `balloons`, `streamers`, `sparkles`, `emoji` (the slide's reaction emoji fall), `lightning` (a storm with soft flashes), `fog`, `petals`, `aurora`, `bokeh`, `sweep` (beams from the corners), `drumroll` (a calm build-up), `typewriter` (the title is typed out), `reveal` (the content slides in) or `heartbeat` (the title beats); an empty kind removes the effect |
+| `when` | `start` (default: once when the slide opens), `loop` (while the slide is shown), `results` (once when the results are shown or the answer is revealed) or `close` (once when voting closes: locked, the countdown or the quiz time is over). `results` and `close` need a slide that takes answers; `earthquake`, `typewriter` and `reveal` cannot loop |
 | `intensity` | `low`, `medium` (default) or `high` |
 | `duration` | seconds of a one-off effect, 0 (the effect's own length) to 20, an `earthquake` at most 3; dropped for a loop |
-| `phones` | also on participants' phones (presenter pace); shakes and zooms never play on phones |
+| `phones` | also on participants' phones (presenter pace); shakes, zooms, the reveal and the title effects never play on phones |
+| `palette` | `theme` (the theme's chart colours), `brand` (the presentation's primary and accent colours), `warm` or `cool`; absent: the effect's own colours. Only for `confetti`, `fireworks`, `bubbles`, `leaves`, `hearts`, `balloons`, `streamers`, `sparkles`, `petals`, `aurora`, `bokeh` and `sweep`; dropped for the others |
+| `wind` | `left` or `right` (where the wind blows); absent: calm. Only for `rain`, `snow`, `leaves`, `petals` and `fog`; dropped for the others |
 
-Unknown values are refused with `400 invalid` and the field (`slides[i].effect.kind`, …). The presenter turns effects off and on live with the `effects_off` and `effects_on` controls; `settings.effects_off` is the default of a new session. With reduced motion a particle effect is a still picture and a shake or zoom is not shown; fireworks never burst more than three times a second.
+Unknown values are refused with `400 invalid` and the field (`slides[i].effect.kind`, …). The presenter turns effects off and on live with the `effects_off` and `effects_on` controls; `settings.effects_off` is the default of a new session. With reduced motion a particle effect is a still picture and a shake, zoom, reveal or title effect is not shown; fireworks never burst more than three times a second and lightning strikes at most once a second. The presenter plays an effect on demand with the `effect_play` control.
 
 ### Sound
 

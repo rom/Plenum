@@ -20,6 +20,7 @@
   import { t, lang } from '../state/i18n.svelte';
   import { formatDateTime } from '../lib/format';
   import { presenterLive } from '../state/presenter.svelte';
+  import { EFFECT_GROUPS, type EffectKind } from '../lib/effects';
   import SlideStage from '../components/SlideStage.svelte';
   import SlideTimer from '../components/SlideTimer.svelte';
   import QAModerator from '../components/QAModerator.svelte';
@@ -113,6 +114,25 @@
   const screenTrack = $derived(trackFor(slide, sndSet, 'screen'));
   // Visual effects: the switch shows when a slide of the deck has one.
   const hasEffects = $derived(!!f?.slide?.effect || !!pres?.slides.some((x) => !!x.effect));
+  // "Play effect now": the slide's own effect ('') or a chosen kind, once on
+  // every big screen (phones only where the slide's effect plays on phones).
+  let playKind = $state<EffectKind | ''>('');
+  const playChoice = $derived<EffectKind | ''>(playKind === '' && !f?.slide?.effect ? 'confetti' : playKind);
+  let playMsg = $state('');
+  let playBusy = $state(false);
+  async function playNow() {
+    if (playBusy || !f) return;
+    const kind = playChoice || f.slide?.effect?.kind;
+    const before = f.state.effect_play?.seq ?? 0;
+    playBusy = true;
+    playMsg = '';
+    try {
+      await act('effect_play', playChoice ? { target: playChoice } : {});
+      if ((live.frame?.state.effect_play?.seq ?? 0) !== before && kind) playMsg = t('effects.playNowDone', { name: t('effects.kind.' + kind) });
+    } finally {
+      playBusy = false;
+    }
+  }
   $effect(() => {
     if (!f || !qaSound) return;
     consoleSound.update({ settings: sndSet, active: f.state.active, questions: f.questions.length, slide: undefined });
@@ -775,6 +795,23 @@
             </button>
             <p class="hint" id="fx-off-hint">{t('effects.liveOffHint')}</p>
           {/if}
+          <div class="playfx">
+            <label class="field"><span>{t('effects.playNowKind')}</span>
+              <select value={playChoice} onchange={(e) => (playKind = (e.currentTarget as HTMLSelectElement).value as EffectKind | '')}>
+                {#if f.slide?.effect}<option value="">{t('effects.playNowSlide', { name: t('effects.kind.' + f.slide.effect.kind) })}</option>{/if}
+                {#each EFFECT_GROUPS as g (g.id)}
+                  <optgroup label={t('effects.group.' + g.id)}>
+                    {#each g.kinds as k (k)}<option value={k}>{t('effects.kind.' + k)}</option>{/each}
+                  </optgroup>
+                {/each}
+              </select>
+            </label>
+            <button class="btn sm" type="button" disabled={!st.active || !!st.effects_off || playBusy} aria-describedby="fx-play-hint" onclick={playNow}>
+              <Icon name="play" size={16} />{t('effects.playNow')}
+            </button>
+            <p class="hint" id="fx-play-hint">{st.effects_off ? t('effects.playNowOff') : !st.active ? t('effects.playNowInactive') : t('effects.playNowHint')}</p>
+            <p class="sr-only" role="status">{playMsg}</p>
+          </div>
           <ZoomControls
             id="scale"
             zoom={scale}
@@ -1001,6 +1038,9 @@
   .hint { color: var(--muted); font-size: 0.9rem; }
   .bigscreen { display: grid; gap: 0.5rem; }
   .bigscreen .toggle { justify-self: start; }
+  .playfx { display: grid; gap: 0.35rem; justify-items: start; border-top: 1px solid var(--border); padding-top: 0.5rem; }
+  .playfx .field { width: 100%; }
+  .playfx select { width: 100%; }
   .sound { display: grid; gap: 0.5rem; }
   .sound h2 { display: flex; align-items: center; gap: 0.4rem; }
   .sound .toggle { justify-self: start; }

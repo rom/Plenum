@@ -1,12 +1,14 @@
 <script lang="ts">
   // A slide's visual effect: a canvas behind the slide content (particles,
-  // lava, light) or a motion of the slide itself (shake, zoom) reported to
-  // the parent through onmotion. Decorative only: hidden from assistive
-  // technology, never takes pointer events. With reduced motion a particle
-  // effect is a still picture and a motion is not shown at all; hidden
-  // tabs pause; leaving the slide stops it (lib/effects.ts decides when).
+  // lava, light) or a motion of the slide or its title (shake, zoom,
+  // slide-in, typewriter, heartbeat) reported to the parent through
+  // onmotion. Decorative only: hidden from assistive technology, never
+  // takes pointer events. With reduced motion a particle effect is a still
+  // picture and a motion is not shown at all; hidden tabs pause; leaving
+  // the slide stops it (lib/effects.ts decides when, including effects the
+  // presenter plays on demand).
   import { onDestroy, untrack } from 'svelte';
-  import { FxDirector, isMotion, motionAt, Scene, stillScene, themeColors, type FxPlay, type Motion, type SceneKind, type SlideEffect } from '../lib/effects';
+  import { DEFAULT_EMOJI, FxDirector, motionAt, onContent, paletteColors, Scene, stillScene, type FxPlay, type FxPlayNow, type Motion, type SceneKind, type SlideEffect } from '../lib/effects';
 
   let {
     effect: fxEffect,
@@ -19,6 +21,8 @@
     skew = 0,
     deadline,
     variant = 'screen',
+    play,
+    emoji = DEFAULT_EMOJI,
     onmotion,
   }: {
     effect: SlideEffect | undefined;
@@ -36,6 +40,10 @@
     deadline?: number;
     /** screen: behind a stage; phone: fixed to the viewport. */
     variant?: 'screen' | 'phone' | 'preview';
+    /** The last effect the presenter played on demand. */
+    play?: FxPlayNow;
+    /** The characters of an emoji rain (the slide's reaction emoji). */
+    emoji?: string[];
     onmotion?: (m: Motion | null) => void;
   } = $props();
 
@@ -94,8 +102,8 @@
     if (document.hidden || !current) return;
     const p = current;
     const t = now - started + p.offset;
-    if (isMotion(fxEffect!.kind)) {
-      const m = motionAt(fxEffect!, t, p.duration, p.loop);
+    if (onContent(p.effect.kind)) {
+      const m = motionAt(p.effect, t, p.duration, p.loop);
       onmotion?.(m);
       if (!m) return stop();
     } else if (scene && canvas) {
@@ -116,20 +124,21 @@
   }
   if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisible);
 
-  function run(p: FxPlay, e: SlideEffect) {
+  function run(p: FxPlay) {
     stop();
+    const e: SlideEffect = p.effect;
     current = p;
     started = performance.now();
     last = started;
-    if (isMotion(e.kind)) {
+    if (onContent(e.kind)) {
       if (!reduce) raf = requestAnimationFrame(frame);
       return;
     }
     if (!canvas) return;
     const { w, h } = size();
     const css = getComputedStyle(canvas);
-    const { colors, ink } = themeColors((n) => css.getPropertyValue(n));
-    const opts = { kind: e.kind as SceneKind, intensity: e.intensity, width: w, height: h, loop: p.loop, duration: p.duration, seed: p.id, colors, ink };
+    const { colors, ink } = paletteColors(e.palette, (n) => css.getPropertyValue(n));
+    const opts = { kind: e.kind as SceneKind, intensity: e.intensity, width: w, height: h, loop: p.loop, duration: p.duration, seed: p.id, colors, ink, palette: e.palette, wind: e.wind, emoji };
     resize = typeof ResizeObserver === 'function' ? new ResizeObserver(() => {
       if (!scene || !canvas) return;
       const s = size();
@@ -154,20 +163,19 @@
     void tick;
     const now = Date.now() + skew;
     const isClosed = closed || (!!deadline && now >= deadline);
-    const p = director.update(fxEffect, { slide, active, off, results, closed: isClosed, slideAt, now });
-    const e = fxEffect;
-    if (!p || !e) {
+    const p = director.update(fxEffect, { slide, active, off, results, closed: isClosed, slideAt, now, play });
+    if (!p) {
       if (current) stop();
       return;
     }
-    if (p !== current) run(p, e);
+    if (p !== current) run(p);
   });
 
   // A change of reduced motion restarts the current run in the new mode.
   $effect(() => {
     void reduce;
     untrack(() => {
-      if (current && fxEffect) run(current, fxEffect);
+      if (current) run(current);
     });
   });
 
@@ -178,7 +186,7 @@
   });
 </script>
 
-{#if fxEffect && !isMotion(fxEffect.kind)}
+{#if (fxEffect && !onContent(fxEffect.kind)) || play}
   <canvas bind:this={canvas} class="fx {variant}" aria-hidden="true"></canvas>
 {/if}
 

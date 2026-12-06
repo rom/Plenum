@@ -1007,19 +1007,28 @@ Nothing plays in the editor unless you press **Preview**.
 
 ### Visual effects
 
-A slide can have one visual effect: **confetti**, **fireworks**, **rain**, **snow**, **bubbles**, an **earthquake** (the slide shakes briefly), a **lava glow** along the bottom, **searching spotlights**, **sunshine** rays, **falling leaves**, **zoom in** or **zoom out**. Plenum draws them itself behind the slide content, so the text stays readable and nothing can be clicked by mistake.
+A slide can have one visual effect. Plenum draws them itself behind the slide content, so the text stays readable and nothing can be clicked by mistake. The editor groups them:
+
+* **Celebration:** confetti, fireworks, rising hearts, balloons, streamers, sparkles and an **emoji rain** with the slide's reaction emoji (or the presentation's).
+* **Weather:** rain, snow, a **thunderstorm** (rain under a darker sky with soft lightning at most once a second), drifting fog and sunshine rays.
+* **Nature:** falling leaves, cherry blossom petals, bubbles and a lava glow along the bottom.
+* **Light:** searching spotlights, spotlights sweeping from the corners, northern lights, soft bokeh lights and a **drumroll**: the edges darken slowly and a faint ring pulses as suspense builds, without any shaking. Choose it *once when the slide opens* with a length, and show the results when it ends.
+* **Motion:** an **earthquake** (the slide shakes briefly), **zoom in**, **zoom out** and a **slide-in reveal** of the content.
+* **Title:** a **typewriter** that types out the title and a **beating title** that pulses gently like a heartbeat. Screen readers always get the whole title.
 
 **Slide editor → Visual effect:**
 
-* **Effect:** the kind, or *None*.
+* **Effect:** a tile with a small picture for each effect, or *None*. The tiles are one group of choices: Tab moves into it and the arrow keys move between the effects.
+* **Colours** (for effects drawn in colour): the effect's own colours (autumn leaves, pink petals, red hearts, green northern lights; the theme's chart colours for the others), the **theme colours**, the **presentation colours** (its primary and accent colour), **warm** or **cool**.
+* **Wind** (rain, snow, leaves, petals and fog): calm, or blowing to the left or to the right.
 * **When it plays:** *once when the slide opens*, *continuously while the slide is shown*, *when the results are shown or the answer is revealed*, or *when voting closes* (you lock the slide, the [countdown](#countdown) reaches zero or the quiz time is over). The last two are offered on questions only. Results that are visible from the start are not "shown" again, so for them choose *when voting closes*. An earthquake cannot repeat.
 * **Intensity:** *low*, *medium* or *high* (how much falls, how far the slide shakes or zooms), and a **length in seconds** for a one-off effect (empty: the effect's own length; at most 20 seconds, an earthquake at most 3).
-* **Also show on participants' phones** (off by default; presenter pace). Shakes and zooms only move the big screen, never a phone.
+* **Also show on participants' phones** (off by default; presenter pace). Shakes, zooms, the reveal and the title effects only change the big screen, never a phone. The typewriter and the reveal cannot repeat.
 * **Play preview** shows the effect on a small slide in the presentation's theme; nothing moves until you press it.
 
-**Settings → Start live sessions with visual effects turned off** makes effects opt-in for each session. While presenting, **Presenter console → Big screen → Effects off** stops and starts the effects on every big screen and phone. Embedded big screens and the console's slide preview show no effects.
+**Settings → Start live sessions with visual effects turned off** makes effects opt-in for each session. While presenting, **Presenter console → Big screen → Effects off** stops and starts the effects on every big screen and phone. **Play effect now** under it plays the slide's own effect, or any effect you pick from the list, once right away, for example to celebrate a winner. Phones play it only when the slide's effect is set to show on phones. A play replaces an effect that is running (a repeating one comes back afterwards); you can play one every 1.5 seconds, and none while effects are off. Embedded big screens and the console's slide preview show no effects.
 
-Effects respect the people watching: with *reduce motion* turned on in the device settings a particle effect is a still picture and shakes and zooms are not shown at all (on the big screen this follows the computer that shows it); nothing flashes more than three times a second; the shake moves the slide a few pixels for at most three seconds; and effects pause while the browser tab is hidden and stop when the slide changes. The particles are capped, so effects run on modest laptops and phones.
+Effects respect the people watching: with *reduce motion* turned on in the device settings a particle effect is a still picture (a storm without any flash) and shakes, zooms, reveals and title effects are not shown at all (on the big screen this follows the computer that shows it); nothing flashes more than three times a second; the shake moves the slide a few pixels for at most three seconds; and effects pause while the browser tab is hidden and stop when the slide changes. The particles are capped, so effects run on modest laptops and phones.
 
 ---
 

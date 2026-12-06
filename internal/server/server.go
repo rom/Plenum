@@ -86,6 +86,7 @@ type limiters struct {
 	// shareView limits views of result sharing links per address.
 	shareView  *ratelimit.Limiter // nil when disabled
 	codeChange *ratelimit.Limiter // join code changes per user
+	effectPlay *ratelimit.Limiter // "Play effect now" per user (nil when disabled)
 }
 
 // Server implements http.Handler.

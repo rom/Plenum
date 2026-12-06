@@ -24,7 +24,8 @@
   import ReplyZoom from './ReplyZoom.svelte';
   import { clampTop, keyTop, screenReplies, scrollsReplies, wheelSteps, zoomsReplies, type RepliesView } from '../lib/replynav';
   import SlideEffects from './SlideEffects.svelte';
-  import type { FxStage, Motion } from '../lib/effects';
+  import { effectEmoji, titleVars, type FxStage, type Motion } from '../lib/effects';
+  import { reactionSetFor } from '../lib/reactions';
 
   let {
     slide,
@@ -209,9 +210,17 @@
     <JoinBar {code} {publicURL} qr={!preview} compact={preview} {join} />
   {/if}
   {#if settings.logo}<img class="logo" use:art={settings.logo} alt="" />{/if}
-  {#if fx && slide}<SlideEffects {...fx} effect={sp?.overlay ? undefined : slide.effect} slide={slide.id} onmotion={(m) => (motion = m)} />{/if}
+  {#if fx && slide}<SlideEffects {...fx} play={sp?.overlay ? undefined : fx.play} effect={sp?.overlay ? undefined : slide.effect} slide={slide.id} emoji={effectEmoji(reactionSetFor(settings, slide))} onmotion={(m) => (motion = m)} />{/if}
 
-  <div class="frame body" data-frame={settings.frame} style:translate={motion ? `${motion.x.toFixed(2)}px ${motion.y.toFixed(2)}px` : undefined} style:scale={motion ? motion.scale.toFixed(4) : undefined}>
+  <div
+    class="frame body"
+    class:fx-title={!!motion?.title}
+    data-frame={settings.frame}
+    style={styleString(titleVars(motion) ?? {})}
+    style:translate={motion ? `${motion.x.toFixed(2)}px ${motion.y.toFixed(2)}px` : undefined}
+    style:scale={motion ? motion.scale.toFixed(4) : undefined}
+    style:opacity={motion?.opacity !== undefined ? motion.opacity.toFixed(3) : undefined}
+  >
     {#if active && showTimer && slide?.type === 'content' && !sp}
       <div class="cclock"><SlideTimer timer={timer!} {serverTime} big={!preview} announce={!preview} /></div>
     {/if}
@@ -342,6 +351,8 @@
   .body { grid-row: 2; margin: 2.2cqh 3cqw max(3cqh, var(--ctl-reserve, 0px)); padding: 2.4cqh 3cqw; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; gap: 2cqh; }
   .frame[data-frame='none'] { padding: 1cqh 1cqw; }
   /* Titles never take more than their share of the height, at any zoom. */
+  /* A title effect (typewriter, heartbeat): the text stays in the page for screen readers, only its picture changes. */
+  .fx-title :global(.title) { clip-path: inset(0 var(--fx-title-clip, 0%) 0 0); scale: var(--fx-title-scale, 1); }
   .title { font-size: min(clamp(14px, 4.4cqw, 96px), 12cqh); font-weight: 820; letter-spacing: -0.025em; line-height: 1.08; margin: 0; overflow-wrap: anywhere; }
   .text { font-size: clamp(11px, 2.5cqw, 48px); color: var(--muted); white-space: pre-line; margin: 1.5cqh 0 0; }
   .text.small { font-size: min(clamp(10px, 1.8cqw, 34px), 6cqh); }

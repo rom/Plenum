@@ -336,6 +336,9 @@ type ParticipantFrame struct {
 	SoundMuted bool `json:"sound_muted,omitempty"`
 	// EffectsOff tells phones that the presenter turned visual effects off.
 	EffectsOff bool `json:"effects_off,omitempty"`
+	// EffectPlay is an effect the presenter played on demand, when the
+	// current slide lets its effect play on phones (see effects.go).
+	EffectPlay *EffectPlay `json:"effect_play,omitempty"`
 	// Special is the start, pause or end screen shown now (special.go).
 	Special *SpecialView `json:"special,omitempty"`
 	// SlideAt and RevealAt are when the current slide opened and its
@@ -480,6 +483,7 @@ func (s *Session) participantFrame() *ParticipantFrame {
 		s.publicPuzzle(cur, &ps)
 		f.Slide = &ps
 		f.Quiz = s.quizView(cur)
+		f.EffectPlay = s.effectPlayForPhones(cur)
 		f.SlideAt = s.state.SlideAt
 		if revealed {
 			f.RevealAt = s.state.RevealAt
