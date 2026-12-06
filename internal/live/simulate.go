@@ -85,6 +85,7 @@ const (
 	simAsk
 	simUpvote
 	simReact
+	simAvatar
 )
 
 type simEvent struct {
@@ -184,6 +185,15 @@ func newSimulator(s *Session, opt SimOptions) *Simulator {
 			if sm.rng.Float64() < 0.7 {
 				name := simNames[sm.rng.IntN(len(simNames))] + " " + string(rune('A'+sm.rng.IntN(26))) + "."
 				sm.push(simEvent{at: sm.joinAt[i] + 2*time.Second, kind: simNick, who: i, text: name})
+			}
+		}
+	}
+	if s.pres.Settings.Avatars {
+		// Most simulated participants pick an avatar; the choice comes
+		// from their id, so the random plan stays as without avatars.
+		for i := 0; i < n; i++ {
+			if fnvShare(sm.ids[i]) < 0.8 {
+				sm.push(simEvent{at: sm.joinAt[i] + 2500*time.Millisecond, kind: simAvatar, who: i, text: DefaultAvatar(sm.ids[i] + ":pick")})
 			}
 		}
 	}
@@ -340,6 +350,8 @@ func (sm *Simulator) apply(e simEvent) {
 		}
 	case simNick:
 		_, err = sm.s.SetNickname(pid, e.text)
+	case simAvatar:
+		_, err = sm.s.SetAvatar(pid, e.text)
 	case simAnswer:
 		if _, err = sm.s.Respond(pid, e.slide, e.ans); err == nil {
 			sm.stats.Answers++

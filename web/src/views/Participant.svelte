@@ -49,6 +49,8 @@
   import { hasSound } from '../lib/sound';
   import { reactionChar, reactionName } from '../lib/reactions';
   import { emojiName, ensureEmojiNames } from '../state/emojinames.svelte';
+  import AvatarPicker from '../components/AvatarPicker.svelte';
+  import AvatarImg from '../components/AvatarImg.svelte';
 
   let props: { code: string } = $props();
   // The view is keyed by code in App.svelte, so reading it once is correct.
@@ -103,6 +105,8 @@
   let teamBusy = $state(false);
   let teamOpen = $state(false);
   let nick = $state('');
+  // The avatar picked in the join dialog ("Ask for an avatar").
+  let avatar = $state('');
   let audienceIndex = $state(0);
   let qaText = $state('');
   let qaAnon = $state(true);
@@ -167,6 +171,7 @@
         }
       }
       if (r.settings.nicknames && !store.get('nick-asked:' + code) && !hasRealNick(mine.nickname)) showNick = true;
+      if (r.settings.avatars && !store.get('avatar-asked:' + code) && !r.mine.avatar_picked) showNick = true;
       startStream();
       flushQueue();
     } catch (e) {
@@ -371,6 +376,9 @@
       app.announce = message;
     } else if (a.kind === 'nickname') {
       mine.nickname = (result as { nickname: string }).nickname;
+    } else if (a.kind === 'avatar') {
+      mine.avatar = (result as { avatar: string }).avatar;
+      mine.avatar_picked = true;
     }
   }
 
@@ -405,6 +413,9 @@
     } else if (a.kind === 'vote') {
       const { id, on } = a.meta as { id: string; on: boolean };
       mine.votes = on ? mine.votes.filter((v) => v !== id) : mine.votes.includes(id) ? mine.votes : [...mine.votes, id];
+      return;
+    } else if (a.kind === 'avatar') {
+      mine.avatar_picked = false;
       return;
     } else if (a.kind === 'nickname') {
       if (reason === 'rejected') {
@@ -490,7 +501,15 @@
     e?.preventDefault();
     store.set('nick-asked:' + code, '1');
     showNick = false;
-    if (!nick.trim()) return;
+    if (settings?.avatars) {
+      store.set('avatar-asked:' + code, '1');
+      if (avatar && e) {
+        mine.avatar = avatar;
+        mine.avatar_picked = true;
+        queue('avatar', '/avatar', { avatar }, { slot: 'avatar' });
+      }
+    }
+    if (!nick.trim() || !settings?.nicknames) return;
     mine.nickname = nick.trim();
     queue('nickname', '/nickname', { nickname: nick }, { slot: 'nickname' });
   }
@@ -977,7 +996,7 @@
         {:else}
           <p class="waiting">{ta('part.waitingStart')}</p>
         {/if}
-        {#if mine.nickname && settings?.nicknames}<p class="muted">{ta('part.youAre', { name: mine.nickname })}</p>{/if}
+        {#if mine.nickname && (settings?.nicknames || settings?.avatars)}<p class="muted youare">{#if settings?.avatars && mine.avatar}<AvatarImg id={mine.avatar} size="2em" /> {/if}{ta('part.youAre', { name: mine.nickname })}</p>{/if}
         {#if qaOffline}
           {#if qaLine}<p class="qaline">{ta(qaLine.key, qaLine.params)}</p>{/if}
           <button class="btn primary big" type="button" onclick={() => (tab = 'qa')}><Icon name="question" />{qaAsk ? ta('part.ask') : ta('qa.followupTitle')}</button>
@@ -1099,11 +1118,14 @@
   {#if showNick}
     <div class="nick-overlay" role="dialog" aria-modal="true" aria-labelledby="nick-h" tabindex="-1" transition:fade onkeydown={(e) => e.key === 'Escape' && saveNick()}>
       <form class="card nick" onsubmit={saveNick}>
-        <h2 id="nick-h">{ta('part.nickname')}</h2>
+        <h2 id="nick-h">{settings?.nicknames ? ta('part.nickname') : ta('part.avatarTitle')}</h2>
+        {#if settings?.nicknames}
         <p class="muted">{ta('part.nicknameHint')}</p>
         <label class="sr-only" for="nick">{ta('part.nickname')}</label>
         <!-- svelte-ignore a11y_autofocus -->
         <input id="nick" bind:value={nick} maxlength="32" autocomplete="nickname" autofocus />
+        {/if}
+        {#if settings?.avatars}<AvatarPicker bind:value={avatar} label={ta('part.avatarPick')} />{/if}
         <div class="row">
           <button class="btn" type="button" onclick={() => saveNick()}>{ta('common.cancel')}</button>
           <span class="spacer"></span>
@@ -1211,6 +1233,7 @@
   .nick { width: min(420px, 100%); display: grid; gap: 0.6rem; }
   .nick h2 { margin: 0; }
   .nick input { font-size: 1.2rem; min-height: 56px; }
+  .youare { display: flex; align-items: center; justify-content: center; gap: 0.4rem; }
   .team-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0.5rem; }
   .team-btn { display: flex; align-items: center; gap: 0.5rem; min-height: 56px; padding: 0.5rem 0.8rem; border-radius: var(--radius); border: 2px solid var(--team); background: var(--surface); color: var(--text); font: inherit; font-weight: 750; cursor: pointer; text-align: start; overflow-wrap: anywhere; }
   .team-btn:hover, .team-btn:focus-visible { background: color-mix(in srgb, var(--team) 14%, var(--surface)); }

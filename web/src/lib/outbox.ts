@@ -21,8 +21,8 @@ import { ApiError } from './api';
 import { backoffDelay, type BackoffOptions } from './backoff';
 import type { KV } from './storage';
 
-export type ActionKind = 'respond' | 'ask' | 'vote' | 'nickname';
-const kinds: readonly string[] = ['respond', 'ask', 'vote', 'nickname'];
+export type ActionKind = 'respond' | 'ask' | 'vote' | 'nickname' | 'avatar';
+const kinds: readonly string[] = ['respond', 'ask', 'vote', 'nickname', 'avatar'];
 
 export interface QueuedAction {
   /** Idempotency key, sent as the Idempotency-Key header. */

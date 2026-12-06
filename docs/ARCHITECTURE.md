@@ -460,7 +460,7 @@ Every timestamp is a `BIGINT` of Unix milliseconds. Documents are stored as JSON
 | `live_state` | `presentation_id` | Serialised presenter `State` (including the big screen video playback) |
 | `responses` | (`presentation_id`, `slide_id`, `round`, `participant_id`) | Answer JSON, quiz score |
 | `text_entries` | `id` | Word-cloud and open-text entries with moderation `status` |
-| `participants` | (`presentation_id`, `id`) | Optional nickname. No IP address, user agent or other identifier. |
+| `participants` | (`presentation_id`, `id`) | Optional nickname and `avatar` (a library avatar id, migration 30). No IP address, user agent or other identifier. |
 | `qa_questions`, `qa_votes` | `id`; (`question_id`, `participant_id`) | Q&A |
 | `media` | `id` | Uploaded image, video (MP4/WebM) and WebVTT caption bytes and MIME type |
 | `audit_log` | `id`, indexed by `ts` and `seq` | Append-only security events, hash-chained: `seq`, `prev_hash`, `hash` |

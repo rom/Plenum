@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import AvatarImg from './AvatarImg.svelte';
   import type { PuzzleResult, Slide } from '../lib/types';
   import { clueOrder, duration, jigsawBackground } from '../lib/puzzles';
   import { formatNumber } from '../lib/format';
@@ -150,7 +151,7 @@
       <h3>{slide.type === 'bingo' ? ta('bingo.winners') : ta('puzzle.fastest')}</h3>
       <ol>
         {#each finishers as f, i (i)}
-          <li><span class="pos">{i + 1}</span><span class="name">{f.name}</span><span class="time">{duration(f.ms)}</span></li>
+          <li><span class="pos">{i + 1}</span><span class="name">{#if f.avatar}<AvatarImg id={f.avatar} size="1.3em" /> {/if}{f.name}</span><span class="time">{duration(f.ms)}</span></li>
         {/each}
       </ol>
     </section>

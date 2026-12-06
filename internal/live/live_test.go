@@ -734,11 +734,11 @@ func TestQuizScore_Boundary(t *testing.T) {
 
 func TestLeaderboard_TiesAndLimit(t *testing.T) {
 	scores := map[string]int{"a": 10, "b": 10, "c": 5, "d": 1}
-	lb := leaderboard(scores, func(s string) string { return s }, 3)
+	lb := leaderboard(scores, func(s string) string { return s }, nil, 3)
 	if len(lb) != 3 || lb[0].Rank != 1 || lb[1].Rank != 1 || lb[2].Rank != 3 || lb[0].Nickname != "a" {
 		t.Fatalf("%+v", lb)
 	}
-	if len(leaderboard(nil, FunName, 10)) != 0 {
+	if len(leaderboard(nil, FunName, nil, 10)) != 0 {
 		t.Fatal("empty")
 	}
 }

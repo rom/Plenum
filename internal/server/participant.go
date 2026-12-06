@@ -468,6 +468,28 @@ func (s *Server) handleNickname(w http.ResponseWriter, r *http.Request, sess *li
 	writeJSON(w, http.StatusOK, map[string]string{"nickname": name})
 }
 
+// handleAvatar sets the participant's avatar ("Ask for an avatar"): a
+// library avatar id, or empty for the default one.
+func (s *Server) handleAvatar(w http.ResponseWriter, r *http.Request, sess *live.Session, pid string) {
+	if s.d().lim.qa != nil && !s.d().lim.qa.Allow("nick:"+pid) {
+		writeErr(w, http.StatusTooManyRequests, "rate_limited", "slow down a little")
+		return
+	}
+	var in struct {
+		Avatar string `json:"avatar"`
+	}
+	if err := decode(w, r, 1024, &in); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	av, err := sess.SetAvatar(pid, in.Avatar)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"avatar": av})
+}
+
 func (s *Server) handleAsk(w http.ResponseWriter, r *http.Request, sess *live.Session, pid string) {
 	if s.d().lim.qa != nil && !s.d().lim.qa.Allow(pid) {
 		w.Header().Set("Retry-After", "10")

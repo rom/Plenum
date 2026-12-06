@@ -1200,6 +1200,8 @@
               <span class="hint" id="bd-min-hint">{t('editor.breakdownMinHint')}</span>
             </label>
             <label class="check"><input type="checkbox" checked={pres.settings.nicknames} onchange={(e) => setSetting('nicknames', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.nicknames')}</label>
+            <label class="check"><input type="checkbox" checked={!!pres.settings.avatars} aria-describedby="avatars-hint" onchange={(e) => setSetting('avatars', (e.currentTarget as HTMLInputElement).checked)} />{t('editor.avatars')}</label>
+            <p class="hint indent" id="avatars-hint">{t('editor.avatarsHint')}</p>
             {#if pres.settings.teams?.enabled || pres.slides.some((x) => x.type === 'quiz')}<TeamsEditor settings={pres.settings} {changed} />{/if}
             <JoinSettingsEditor settings={pres.settings} changed={() => changed('settings')} code={pres.code} presId={pres.id} canPresent={!!perms?.actions.present && !readonly} oncode={(c) => pres && (pres.code = c)} />
             <ParticipantAccessEditor settings={pres.settings} changed={() => changed('settings')} />

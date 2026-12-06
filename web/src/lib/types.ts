@@ -349,6 +349,8 @@ export interface PuzzlePart {
 }
 export interface Finisher {
   name: string;
+  /** The player's library avatar id ("Ask for an avatar"). */
+  avatar?: string;
   at: number;
   ms: number;
 }
@@ -448,6 +450,8 @@ export interface Settings {
   show_join_bar?: boolean;
   language: string;
   nicknames: boolean;
+  /** Quiz participants pick an avatar of the picture library. */
+  avatars?: boolean;
   reactions: boolean;
   /** The presentation's reactions (emoji ids of the library); absent: the standard set. */
   reaction_set?: string[];
@@ -740,6 +744,8 @@ export interface LeaderEntry {
   rank: number;
   nickname: string;
   score: number;
+  /** The participant's library avatar id ("Ask for an avatar"). */
+  avatar?: string;
 }
 export interface TeamEntry {
   rank: number;
@@ -1145,6 +1151,9 @@ export interface BeforeAfterValue {
 
 export interface MyAnswers {
   nickname: string;
+  /** The participant's avatar (picked or default) when the presentation asks for avatars. */
+  avatar?: string;
+  avatar_picked?: boolean;
   answers: Record<string, Answer>;
   entries: Record<string, number>;
   votes: string[];

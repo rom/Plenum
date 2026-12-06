@@ -6,6 +6,7 @@
   import { formatNumber } from '../lib/format';
   import { audienceT } from '../state/audience.svelte';
   import Confetti from './Confetti.svelte';
+  import AvatarImg from './AvatarImg.svelte';
   const ta = audienceT();
 
   let {
@@ -49,6 +50,7 @@
   <div class="podium">
     {#each top as e (e.nickname + e.rank)}
       <div class="step r{e.rank}">
+        {#if e.avatar}<AvatarImg id={e.avatar} size="2.6em" />{/if}
         <div class="name">{e.nickname}</div>
         <div class="score">{ta('screen.points', { score: formatNumber(e.score, lang) })}</div>
         <div class="block"><span>{e.rank}</span></div>
@@ -58,7 +60,7 @@
   {#if rest.length}
     <ol class="rest" start="4">
       {#each rest as e (e.nickname + e.rank)}
-        <li animate:flip={{ duration: 600 }}><span class="r">{e.rank}</span><span class="n">{e.nickname}</span><span class="s">{formatNumber(e.score, lang)}</span></li>
+        <li animate:flip={{ duration: 600 }}><span class="r">{e.rank}</span><span class="n">{#if e.avatar}<AvatarImg id={e.avatar} size="1.4em" /> {/if}{e.nickname}</span><span class="s">{formatNumber(e.score, lang)}</span></li>
       {/each}
     </ol>
   {/if}

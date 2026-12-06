@@ -215,7 +215,7 @@ func (s *Session) specialSummary() *SpecialSummary {
 	sum := &SpecialSummary{Participants: len(s.participants)}
 	for i := range s.pres.Slides {
 		if s.pres.Slides[i].Type == model.Quiz {
-			sum.Top = leaderboard(s.scores(), s.nickname, 3)
+			sum.Top = leaderboard(s.scores(), s.nickname, s.avatarFor(), 3)
 			break
 		}
 	}

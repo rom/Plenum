@@ -519,6 +519,66 @@ async function reactionChecks(browser, op, srv, ctxOpts) {
   await api(op, srv.url, 'DELETE', `/api/v1/presentations/${pres.id}`);
 }
 
+// Avatars for quiz players and the richer rehearsal summary: the avatar
+// picker on a phone, the leaderboard with avatars on the presenter console
+// and the big screen, and the rehearsal summary with its plan, mini results,
+// leaderboard sample, problems and tips.
+async function avatarChecks(browser, op, srv, ctxOpts) {
+  const pres = await api(op, srv.url, 'POST', '/api/v1/presentations/import', {
+    title: 'Avatar check',
+    settings: { avatars: true, nicknames: true },
+    slides: [
+      { type: 'quiz', title: 'Capital of Norway?', time_limit: 20, correct: ['a'], options: [{ id: 'a', label: 'Oslo' }, { id: 'b', label: 'Bergen' }] },
+      { type: 'quiz', title: 'Largest planet?', time_limit: 20, correct: ['a'], options: [{ id: 'a', label: 'Jupiter' }, { id: 'b', label: 'Saturn' }] },
+      { type: 'quiz', title: 'Which of these planets has the most moons known today, counting every confirmed small irregular moon as of this year?', correct: ['b'], options: [{ id: 'a', label: 'Jupiter' }, { id: 'b', label: 'Saturn' }] },
+      { type: 'leaderboard', title: '' },
+      { type: 'content', title: 'Hidden slide', hidden: true },
+    ],
+  });
+  await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'start' });
+  const pctx = await browser.newContext({ ...ctxOpts, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const ph = await pctx.newPage();
+  await ph.goto(srv.url + '/j/' + pres.code);
+  await ph.waitForSelector('.avpick [role=radio]');
+  await check(ph, 'participant: avatar picker', { settle: 600 });
+  await ph.locator('.avpick [role=radio]').nth(3).click();
+  await ph.locator('#nick').fill('Ada');
+  await ph.locator('.nick-overlay button[type=submit]').click();
+  await ph.waitForSelector('.nick-overlay', { state: 'detached' });
+  await ph.waitForSelector('.youare');
+  await check(ph, 'participant: avatar chosen', { settle: 400 });
+  await ph.locator('button:has-text("Oslo")').first().click().catch(() => {});
+  await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'show_results' });
+  await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'goto', index: 3 });
+  const con = await op.newPage();
+  await con.goto(srv.url + '/present/' + pres.id);
+  await con.waitForSelector('img.av');
+  await check(con, 'presenter: leaderboard with avatars', { settle: 600 });
+  const scr = await op.newPage();
+  await scr.goto(srv.url + '/screen/' + pres.id);
+  await scr.waitForSelector('img.av');
+  await check(scr, 'screen: leaderboard with avatars', { settle: 800 });
+  await scr.close();
+  await pctx.close();
+  await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/live`, { action: 'stop' });
+
+  const run = await api(op, srv.url, 'POST', `/api/v1/presentations/${pres.id}/rehearsals`, { participants: 12, speed: 8, allow_join: false });
+  const runBase = '/api/v1/rehearsals/' + encodeURIComponent(run.id);
+  await con.goto(srv.url + '/rehearse/' + encodeURIComponent(run.id));
+  await con.waitForSelector('.rbar');
+  await con.waitForTimeout(2500);
+  await api(op, srv.url, 'POST', runBase + '/live', { action: 'show_results' });
+  await api(op, srv.url, 'POST', runBase + '/live', { action: 'goto', index: 3 });
+  await con.waitForTimeout(800);
+  await con.getByRole('button', { name: 'End rehearsal' }).click();
+  await con.locator('dialog[open]:has(#ask-title)').getByRole('button', { name: 'End rehearsal' }).click();
+  await con.waitForSelector('dialog[open] table');
+  await check(con, 'rehearsal: rich summary', { settle: 500 });
+  await con.locator('dialog[open]').getByRole('button', { name: 'Done' }).click();
+  await con.close();
+  await api(op, srv.url, 'DELETE', `/api/v1/presentations/${pres.id}`);
+}
+
 async function main() {
   const srv = await startServer();
   const browser = await chromium.launch();
@@ -2338,6 +2398,7 @@ async function main() {
       await soundChecks(browser, op, srv, ctxOpts);
       await linkChecks(browser, op, srv, ctxOpts);
       await reactionChecks(browser, op, srv, ctxOpts);
+      await avatarChecks(browser, op, srv, ctxOpts);
       // Compliance tabs (legal holds, trash, approvals, audit integrity).
       const tabs = page.locator('[role=tab]');
       for (let i = 3; i < (await tabs.count()); i++) {

@@ -292,4 +292,7 @@ var migrations = [][]string{
 	// The algorithm of each user's authenticator app (migration 25, see
 	// users.go).
 	totpAlgoMigration,
+	// The avatar a quiz participant picked (migration 30; 26-29 belong to
+	// parallel v1.1 work, see results.go).
+	participantAvatarMigration,
 }

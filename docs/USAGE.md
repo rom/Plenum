@@ -515,7 +515,15 @@ What the simulated audience does:
 
 The console works as usual — next and previous, results, lock, reveal, timers, Q&A moderation, projector mode — on the copy. A coloured **Rehearsal** (or **Demo**) bar sits under the header with the number of simulated participants who have joined, real phones, and the controls **Pause audience** / **Resume audience** and **Speed** (0.5× to 8×). The big screen shows a **Rehearsal** badge in the corner; the join bar is hidden if phones may not join.
 
-**End rehearsal** discards everything and shows a summary only to you: how long the run took, time per slide, the busiest slides, and how many answers, questions and reactions there were. The summary is not saved. A run you forget ends by itself after `rehearsal.max_duration` (4 hours by default).
+**End rehearsal** discards everything and shows a summary only to you:
+
+* how long the run took against an estimate from the plan (each slide's countdown or quiz time limit, otherwise a typical time for its kind: 30 s for content, a minute for a question, 15 s for a quiz reveal), and whether it ran over;
+* a table per slide: time spent, the planned time (marked *over time* or *much shorter*), answers, and a small result with the most chosen options or words (correct quiz answers marked);
+* slides that were skipped or hidden, the busiest slides, a sample of the quiz leaderboard (top five, with avatars when the presentation asks for them), and how many answers, questions and reactions there were;
+* problems found in the deck: what the editor would flag (empty options, a missing correct answer, …), pictures without a text alternative, questions without a timer in a deck where most questions have one, and texts too long to read on the big screen or on phones;
+* tips drawn from all this.
+
+**Download as CSV** saves the table. The summary itself is not saved. A run you forget ends by itself after `rehearsal.max_duration` (4 hours by default).
 
 Nothing from a rehearsal or demo reaches results, exports (CSV, Excel, PDF, PowerPoint), analytics, insights, breakdowns, catalogue statistics, the usage dashboard, data-subject exports, webhooks, e-mails or LMS grade passback, and it does not count against quotas. The audit log records that the run started and ended (who, which presentation, mode, size and duration) — but nothing the audience did. A rehearsal can run at the same time as the real session of the same presentation.
 
@@ -1001,6 +1009,10 @@ Phones never see which partner belongs to which item in a matching quiz (the par
 **Pin on the image.** Upload the image under *Image to pin on* and describe it in the required alt text (up to 300 characters): phones and the big screen read it out. Then add circles or rectangles with **Add circle** and **Add rectangle** and place them three ways: drag an area (or its corner handle) on the image; focus it and use the arrow keys to move it, Ctrl or Alt with an arrow (or + and −) to resize it and Delete to remove it, with Shift for bigger steps; or type its position and size in percent of the image in the fields below. Circles stay round on the image. While the question runs, phones and the big screen show only the image: the server sends the areas and the pins after the reveal. Then the big screen shows the areas (numbered, dashed) and every pin as a round tick (inside an area), a diamond (close, with partial credit) or a square cross (outside), so the verdicts differ in shape and symbol, not only colour, with the counts in a legend and in a table for screen readers. Reports draw the pins with the area counts; exports list each pin as `x 42 %, y 17 %` and the areas as text.
 
 **Grading free-text answers.** Answers that match one of the optional `accepted` answers (same matching as *Type the answer*, including `fuzzy`) are graded *correct* automatically and earn the speed bonus. All other answers wait in the presenter console's **Grading** tab, newest first, without names. For each answer choose **Correct** (the slide's points), **Partly** (1 to points − 1) or **Incorrect** (0), add an optional comment and save; you can change a grade at any time, also after moving on. Manual grades do not include a speed bonus. The leaderboard, team scores, the results page and the exports update as you grade. After the reveal each participant sees their verdict, points and your comment on the phone. Graded answers never appear on the big screen. Every grade is written to the audit log.
+
+### Avatars for quiz players
+
+Turn on **Ask for an avatar (quiz)** under *Settings*. When people join, the phone asks for an avatar from the [picture library](#picture-library)'s avatars (people, animals, characters and patterns) together with the nickname. The avatars are a grid of choices: tap one, or use the arrow keys, Home/End and Page Up/Down; each has a name in the audience language and the chosen one is announced. **Cancel** skips it, and the player gets an avatar picked at random from their id. The avatar shows next to the name on the leaderboard and the podium, on the end screen's top three and in the list of puzzle finishers. It works with team play too.
 
 ### Team play
 
