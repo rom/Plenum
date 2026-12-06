@@ -831,6 +831,8 @@ export interface Results {
   pairwise?: PairResult[];
   confidence?: ConfidenceResult;
   puzzle?: PuzzleResult;
+  /** How the answers are spread out (presenter views only, see lib/spread.ts). */
+  spread?: import('./spread').Spread;
 }
 
 export type FollowStatus = 'open' | 'in_progress' | 'answered' | 'wont_answer';
@@ -965,6 +967,8 @@ export interface LiveState {
   reveal_at?: number;
   /** The join QR code is shown full screen on the big screen. */
   join_qr?: boolean;
+  /** The spread of the answers is also shown on the big screen. */
+  spread_screen?: boolean;
   /** The presenter muted the big screen / told phones to mute. */
   sound_muted?: boolean;
   phones_muted?: boolean;

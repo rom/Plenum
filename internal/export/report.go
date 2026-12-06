@@ -50,6 +50,7 @@ const (
 	KindPlot    BlockKind = "plot"    // scatter of points (matrix, pins)
 	KindTable   BlockKind = "table"   // grid with a header row
 	KindStats   BlockKind = "stats"   // label/value pairs
+	KindBoxes   BlockKind = "boxes"   // box plots or intervals (spread)
 )
 
 // Bar is one bar of a bars or columns block.
@@ -86,6 +87,9 @@ type Block struct {
 	// Layout is the orientation of a word cloud ("horizontal", "" for
 	// mixed, "vertical") and Seed varies it per slide (see cloud.go).
 	Layout, Seed string
+	// Boxes of a boxes block, drawn over the range Lo–Hi (see spread.go).
+	Boxes  []Box
+	Lo, Hi float64
 }
 
 // ReportSlide is one slide of a report.
@@ -168,6 +172,9 @@ type ReportInput struct {
 	Followup     []FollowupRow
 	Participants int
 	Now          time.Time
+	// Spread adds the spread of the answers to every question (see
+	// spread.go).
+	Spread bool
 }
 
 // clip cleans and bounds a text for a report.
@@ -258,6 +265,9 @@ func BuildReport(in ReportInput) *Report {
 						rs.Blocks = genericBlocks(r)
 					}
 					rs.Blocks = append(rs.Blocks, explanationBlock(sl, lang)...)
+					if in.Spread {
+						rs.Blocks = append(rs.Blocks, spreadBlocks(sl, r.Spread, lang)...)
+					}
 				}
 			}
 		default:

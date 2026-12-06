@@ -246,6 +246,8 @@ func (lo *layout) measure(b *Block, w float64) float64 {
 		h += 300
 	case KindStats:
 		h += 22 * float64(len(b.Rows))
+	case KindBoxes:
+		h += barRow*float64(len(b.Boxes)) + 22
 	case KindList:
 		for _, it := range b.Items {
 			h += listLineH*float64(len(pdf.Wrap(pdf.Regular, listSize, it, w-16, 6))) + 5
@@ -285,6 +287,8 @@ func (lo *layout) block(b *Block, x, y, w, h float64, fill bool) {
 		lo.words(b, x, y, w, h-moreH)
 	case KindPlot:
 		lo.plot(b, x, y, w, h-moreH)
+	case KindBoxes:
+		lo.boxes(b, x, y, w, h-moreH)
 	case KindStats:
 		for i, r := range b.Rows {
 			if float64(i+1)*22 > h {

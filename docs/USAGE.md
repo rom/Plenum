@@ -1111,6 +1111,17 @@ In YAML, give slides an `id` and refer to it:
 
 *The results page with exports, a chart per question and the word cloud.*
 
+### Spread of the answers
+
+A bar or a mean says what most people answered; **Show spread** adds how much they agreed. It is off by default.
+
+* **Where:** in the presenter console under the current slide (**Show spread**, remembered in this browser; the audience does not see it), on the results page (the **Show spread** box, which also adds the spread to every download) and in an analytics comparison (each group side by side). The big screen shows it only when you also press **Spread on the big screen** in the console; press it again to hide it.
+* **Numbers, scales, sliders, NPS, rankings, points and two-axis positioning:** for each statement, option, ranked item or axis the table lists *n* (how many answered), the lowest and highest answer, the lower quartile (Q1), the median, the upper quartile (Q3), the mean and the standard deviation (SD). The chart is a box plot: the box is the middle half of the answers, the thick line the median, the ring the mean and the whiskers reach from the lowest to the highest answer; the small bars above show how many gave each value. For rankings the values are positions, so 1 is the top. Scales and NPS also show the **consensus**: 1 when everyone gave the same value, 0 when the answers are split between both ends.
+* **Choices (multiple choice, yes/no, image choice, choice and true/false quizzes):** the bar chart already is the distribution, so the spread adds each option's share with its **95 % confidence interval** (how sure you can be of the share with this many answers) and, for single-choice questions, the **agreement**: 1 when everyone chose the same option, 0 when the answers are spread evenly over all options.
+* Other question types (open text, word clouds, forms, puzzles, other quiz variants) have no spread.
+* **Small groups:** with fewer answers than the minimum group size (5 unless your administrator or the presentation's *Break down* setting raised it; analytics use `privacy.min_group_size`) the spread is not shown, and neither is the spread of a single item that fewer people answered, so a minimum and maximum never give away one person's answer.
+* Every chart has a table with the same figures, read by screen readers on the big screen and shown in the console, the results page and the downloads (PDF, PowerPoint, Word, RTF, Markdown, SVG and JPG add a *Spread of the answers* chart and table per question; CSV and Excel add a *Spread* sheet).
+
 ### Export formats
 
 Every download offers a document and a picture version next to its original formats, under **More formats**. All of them are drawn from the same report pages, so a chart, word cloud, quiz leaderboard or Q&A list looks the same in every format.

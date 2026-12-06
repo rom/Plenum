@@ -87,6 +87,8 @@ func isChart(b *Block) bool {
 		return len(b.Words) > 0
 	case KindPlot:
 		return len(b.Points) > 0
+	case KindBoxes:
+		return len(b.Boxes) > 0
 	}
 	return false
 }
