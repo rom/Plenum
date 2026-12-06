@@ -130,7 +130,7 @@
   {/if}
   <div
     bind:this={card}
-    class="card tcard {place.mode}"
+    class="card tcard at-{place.mode}"
     style:top={place.mode === 'float' ? `${place.top}px` : undefined}
     style:left={place.mode === 'float' ? `${place.left}px` : undefined}
   >
@@ -173,8 +173,8 @@
     padding: 1rem 1.2rem 1.1rem; background: var(--surface); color: var(--text); box-shadow: var(--shadow-lg);
     border: 2px solid var(--border); animation: rise 0.25s var(--ease);
   }
-  .tcard.center { inset: 0; margin: auto; height: fit-content; }
-  .tcard.dock {
+  .tcard.at-center { inset: 0; margin: auto; height: fit-content; }
+  .tcard.at-dock {
     left: 0; right: 0; bottom: 0; width: auto; max-height: 60dvh; border-radius: var(--radius-lg) var(--radius-lg) 0 0;
     padding-bottom: max(1.1rem, env(safe-area-inset-bottom));
   }

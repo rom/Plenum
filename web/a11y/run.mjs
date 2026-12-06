@@ -420,7 +420,7 @@ async function tourChecks(browser, srv, ctxOpts) {
       const step = await page.locator('dialog.tour').getAttribute('data-step');
       if (label === 'desktop' || ['welcome', 'new', 'admin', 'done'].includes(step)) await check(page, `tour (${label}): step ${n} ${step}`, { settle: 300 });
       if (n === 2 && !(await page.locator('dialog.tour .ring').count())) throw new Error('tour: step 2 does not outline its element');
-      if (n === 2 && label === 'phone' && !(await page.locator('dialog.tour .tcard.dock').count())) throw new Error('tour: the card is not docked on a phone');
+      if (n === 2 && label === 'phone' && !(await page.locator('dialog.tour .tcard.at-dock').count())) throw new Error('tour: the card is not docked on a phone');
       if (n < total) {
         // Next by keyboard on even steps, by the button on odd ones.
         if (n % 2) await page.click('dialog.tour footer button.primary');
