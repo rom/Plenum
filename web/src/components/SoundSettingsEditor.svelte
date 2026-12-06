@@ -6,6 +6,7 @@
   import { BUILTIN_PREFIX, DEFAULT_EVENTS, EVENT_EFFECT, EVENT_TARGETS, SOUND_EVENTS, type SoundEvent, type SoundSettings, type Sound } from '../lib/sound';
   import { EFFECT_CATEGORIES, LIBRARY, librarySrc, nameKey } from '../lib/soundlib/index';
   import { previewer } from '../lib/soundpreview';
+  import { MAX_OFFSET, OFFSET_EVENTS, roundOffset, type OffsetEvent } from '../lib/soundstart';
   import type { AudioInfo, Settings } from '../lib/types';
   import { t } from '../state/i18n.svelte';
   import Icon from './Icon.svelte';
@@ -22,7 +23,8 @@
   function store(next: SoundSettings) {
     if (next.events && Object.keys(next.events).length === 0) delete next.events;
     if (next.effects && Object.keys(next.effects).length === 0) delete next.effects;
-    settings.sound = next.background || next.events || next.effects ? next : undefined;
+    if (next.offsets && Object.keys(next.offsets).length === 0) delete next.offsets;
+    settings.sound = next.background || next.events || next.effects || next.offsets ? next : undefined;
     changed();
   }
   function setEffect(ev: SoundEvent, src: string) {
@@ -42,8 +44,21 @@
     else e[ev] = target;
     store({ ...(settings.sound ?? {}), events: e });
   }
+  // Event start offsets: "[3] s [before] the countdown reaches zero".
+  const offsets = $derived(settings.sound?.offsets ?? {});
+  const movable = (ev: SoundEvent): ev is OffsetEvent => ev in OFFSET_EVENTS;
+  function setOffset(ev: OffsetEvent, secs: number, before: boolean) {
+    const n = roundOffset(Math.min(MAX_OFFSET, Math.max(0, Number.isFinite(secs) ? secs : 0)));
+    const v = before && OFFSET_EVENTS[ev].negative ? -n : n;
+    const o = { ...(settings.sound?.offsets ?? {}) };
+    if (v) o[ev] = v;
+    else delete o[ev];
+    const next: SoundSettings = { ...(settings.sound ?? {}), offsets: o };
+    if (!Object.keys(o).length) delete next.offsets;
+    store(next);
+  }
   function toggleEvents(on: boolean) {
-    store({ ...(settings.sound ?? {}), events: on ? { ...DEFAULT_EVENTS } : {}, effects: on ? settings.sound?.effects : {} });
+    store({ ...(settings.sound ?? {}), events: on ? { ...DEFAULT_EVENTS } : {}, effects: on ? settings.sound?.effects : {}, offsets: on ? settings.sound?.offsets : {} });
   }
 
   const eventSrc = (ev: SoundEvent) => effects[ev] || BUILTIN_PREFIX + EVENT_EFFECT[ev];
@@ -58,7 +73,7 @@
   {#if anyEvent}
     <table class="evts">
       <caption class="sr-only">{t('sound.events')}</caption>
-      <thead><tr><th scope="col">{t('sound.event')}</th><th scope="col">{t('sound.playOn')}</th><th scope="col">{t('sound.eventSound')}</th><th scope="col"><span class="sr-only">{t('sound.preview')}</span></th></tr></thead>
+      <thead><tr><th scope="col">{t('sound.event')}</th><th scope="col">{t('sound.playOn')}</th><th scope="col">{t('sound.eventSound')}</th><th scope="col">{t('sound.start')}</th><th scope="col"><span class="sr-only">{t('sound.preview')}</span></th></tr></thead>
       <tbody>
         {#each SOUND_EVENTS as ev (ev)}
           <tr>
@@ -80,12 +95,28 @@
                 {/each}
               </select>
             </td>
+            <td class="when">
+              {#if movable(ev)}
+                {@const off = offsets[ev] ?? 0}
+                {@const evName = t('sound.event.' + ev)}
+                <span class="unit"><input type="number" min="0" max={MAX_OFFSET} step="0.1" inputmode="decimal" aria-label={t('sound.eventSecondsFor', { event: evName })} value={Math.abs(off)} onchange={(e) => setOffset(ev, Number((e.currentTarget as HTMLInputElement).value), off < 0)} /><span aria-hidden="true">{t('sound.unitSeconds')}</span></span>
+                {#if OFFSET_EVENTS[ev].negative}
+                  <select aria-label={t('sound.eventDirFor', { event: evName })} value={off < 0 ? 'before' : 'after'} onchange={(e) => setOffset(ev, Math.abs(off), (e.currentTarget as HTMLSelectElement).value === 'before')}>
+                    <option value="after">{t('sound.startAfter')}</option>
+                    <option value="before">{t('sound.startBefore')}</option>
+                  </select>
+                {:else}
+                  <span>{t('sound.startAfter')}</span>
+                {/if}
+                <span>{t('sound.anchor.' + OFFSET_EVENTS[ev].anchor)}</span>
+              {/if}
+            </td>
             <td><button class="btn sm ghost icon" type="button" aria-label={t('sound.previewEvent', { event: t('sound.event.' + ev) })} title={t('sound.preview')} onclick={() => previewer.play(eventSrc(ev))}><Icon name="play" size={16} /></button></td>
           </tr>
         {/each}
       </tbody>
     </table>
-    <p class="hint">{t('sound.eventsHint')}</p>
+    <p class="hint">{t('sound.eventsHint')} {t('sound.eventStartHint')}</p>
   {/if}
 </fieldset>
 
@@ -96,4 +127,9 @@
   .evts thead th { font-weight: 650; font-size: 0.9rem; color: var(--muted); }
   .evts select { min-width: 9rem; max-width: 100%; }
   .snd-set { overflow-x: auto; }
+  .when { white-space: nowrap; }
+  .when > * { margin-right: 0.25rem; }
+  .unit { display: inline-flex; align-items: center; gap: 0.2rem; }
+  .unit input { width: 5rem; }
+  .evts .when select { min-width: 0; }
 </style>

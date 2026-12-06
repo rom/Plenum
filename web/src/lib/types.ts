@@ -916,6 +916,9 @@ export interface ParticipantFrame {
   sound_muted?: boolean;
   /** A start, pause or end screen shown now. */
   special?: SpecialView;
+  /** When the current slide opened and its answer was revealed (server ms): sound start times are scheduled on them. */
+  slide_at?: number;
+  reveal_at?: number;
 }
 
 export type SpecialKind = 'start' | 'pause' | 'end';
@@ -957,6 +960,9 @@ export interface LiveState {
   quiz_slide?: string;
   quiz_start?: number;
   started_at?: number;
+  /** When the current slide opened and its answer was revealed (server ms). */
+  slide_at?: number;
+  reveal_at?: number;
   /** The join QR code is shown full screen on the big screen. */
   join_qr?: boolean;
   /** The presenter muted the big screen / told phones to mute. */

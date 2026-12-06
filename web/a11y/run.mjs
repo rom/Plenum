@@ -298,11 +298,13 @@ async function soundChecks(browser, op, srv, ctxOpts) {
         background: { src: track.url, target: 'both', loop: true, title: 'Calm theme', transcript: 'Instrumental music, no words.' },
         events: { countdown: 'both', time_up: 'both', reveal: 'both', leaderboard: 'screen', qa_question: 'console', answer: 'phones', reaction: 'screen' },
         effects: { reveal: 'library:fanfare' },
+        offsets: { time_up: -3, reveal: 2 },
       },
     },
     slides: [
       { type: 'content', title: 'Welcome with sound', sound: { open: { src: 'builtin:chime', target: 'both' }, track: { src: track.url, target: 'both', title: 'Welcome speech', transcript: 'Welcome, everybody. Phones out!', fade_in: 1000 } } },
       { type: 'multiple_choice', title: 'Did you hear it?', options: [{ id: 'y', label: 'Yes' }, { id: 'n', label: 'No' }], sound: { silence: true } },
+      { type: 'multiple_choice', title: 'Quick vote', timer: 30, options: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }], sound: { open: { src: 'library:drumroll', target: 'both', start: { at: 'countdown_end', offset: -3 } } } },
     ],
   });
   const ed = await op.newPage();
@@ -318,6 +320,10 @@ async function soundChecks(browser, op, srv, ctxOpts) {
   await check(ed, 'editor: sound library browser (music)', { settle: 400 });
   await ed.locator('.slib .kinds button', { hasText: 'Organisation' }).click();
   await check(ed, 'editor: sound library browser (organisation)', { settle: 600 });
+  // A sound that starts 3 s before the countdown reaches zero.
+  await ed.locator('#slide-item-2').click();
+  await ed.waitForSelector('.snd-ed fieldset.start');
+  await check(ed, 'editor: sound start before the countdown ends', { settle: 400 });
   await ed.locator('#slide-item-0').click();
   await ed.getByRole('tab', { name: 'Settings' }).click();
   await ed.waitForSelector('.snd-set table');

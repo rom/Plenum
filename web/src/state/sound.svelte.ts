@@ -3,8 +3,13 @@
 // mute and volume, fed by the live frames the page already receives.
 
 import {
+  builtinName,
   countdownDeadline,
+  cueSrc,
+  EVENT_EFFECT,
   eventCues,
+  eventOn,
+  verdictEffect,
   loadPrefs,
   playsOn,
   secondsLeft,
@@ -18,6 +23,7 @@ import {
   type SoundSettings,
 } from '../lib/sound';
 import { store } from '../lib/storage';
+import { countdownEnd, nextRun, OFFSET_EVENTS, startTime, StartScheduler, type Anchors, type OffsetEvent, type StartAnchor, type Timed, type TimerRun } from '../lib/soundstart';
 
 /** What the page knows about the live session, from its latest frame. */
 export interface SoundInput {
@@ -26,7 +32,12 @@ export interface SoundInput {
   active: boolean;
   revealed?: boolean;
   quiz?: { started_at: number; deadline: number; revealed: boolean };
-  timer?: { running: boolean; deadline?: number; expired?: boolean };
+  timer?: { running: boolean; deadline?: number; expired?: boolean; remaining?: number; duration?: number };
+  /** When the slide opened and its answer was revealed (server ms, from the frame). Without slideAt the device's own first sight of the slide counts. */
+  slideAt?: number;
+  revealAt?: number;
+  /** The slide's countdown for start times, when timer is left out because the clock is not shown on this device. */
+  clock?: SoundInput['timer'];
   /** Frame server_time minus the local clock when it arrived. */
   skew?: number;
   questions?: number;
@@ -83,6 +94,14 @@ export function soundDirector(device: Device, opts: { persist?: boolean; off?: b
   let lastActive = false;
   let lastReaction = 0;
   let clock: ReturnType<typeof setInterval> | undefined;
+  // Sounds with a start time wait here (see lib/soundstart.ts).
+  const sched = new StartScheduler();
+  let skew = 0;
+  let seenAt = 0;
+  let run: TimerRun | null = null;
+  let verdictAt = 0;
+  let lastVerdict: CueState['verdict'] = null;
+  const serverNow = () => Date.now() + skew;
 
   const save = () => {
     if (opts.persist !== false && !opts.off) store.set(key, JSON.stringify({ on: s.on, volume: s.volume }));
@@ -104,11 +123,58 @@ export function soundDirector(device: Device, opts: { persist?: boolean; off?: b
     };
   }
 
+  /** Whether an event's sound is moved by an offset (and so scheduled). */
+  function delayed(set: SoundSettings | undefined, ev: string): boolean {
+    return ev in OFFSET_EVENTS && !!set?.offsets?.[ev as OffsetEvent];
+  }
+
+  /** The slide's sound start keys and times on this device. */
+  function timed(i: SoundInput, anchors: Anchors, keys: Record<StartAnchor, string>): Timed[] {
+    const out: Timed[] = [];
+    if (!i.active || !i.slide) return out;
+    const base = `${i.slide.id}@${anchors.slide}:`;
+    const ss = i.slide.sound;
+    const open = ss?.open;
+    if (open?.start && playsOn(open.target, device)) {
+      out.push({ key: base + 'open:' + keys[open.start.at], at: startTime(open.start, anchors), seekable: false, fire: () => engine.play(open) });
+    }
+    const track = ss?.track;
+    if (track?.start && playsOn(track.target, device)) {
+      out.push({
+        key: base + 'track:' + keys[track.start.at],
+        at: startTime(track.start, anchors),
+        seekable: !builtinName(track.src),
+        fire: (seek) => engine.setTrack(track, seek),
+      });
+    }
+    const set = i.settings;
+    for (const ev of Object.keys(OFFSET_EVENTS) as OffsetEvent[]) {
+      const off = set?.offsets?.[ev];
+      if (!off || !eventOn(set, ev, device)) continue;
+      const { anchor } = OFFSET_EVENTS[ev];
+      if (ev === 'leaderboard' && i.slide.type !== 'leaderboard') continue;
+      let at = startTime({ at: anchor, offset: off }, anchors);
+      let effect = EVENT_EFFECT[ev];
+      if (ev === 'reveal' && device === 'phone') {
+        // The phone's own verdict arrives after the reveal: it plays once known.
+        const fx = verdictEffect(i.verdict);
+        if (!fx) continue;
+        effect = fx;
+        at = at === null ? null : Math.max(at, verdictAt);
+      }
+      const src = cueSrc(set, ev, effect, device);
+      out.push({ key: base + 'ev:' + ev + ':' + keys[anchor], at, seekable: false, fire: () => engine.play({ src }) });
+    }
+    return out;
+  }
+
   function step() {
     if (!last) return;
     const next = cueState(last);
     const now = Date.now();
     for (const c of eventCues(prev, next, last.settings, device)) {
+      // Events moved by an offset play from the scheduler instead.
+      if (delayed(last.settings, c.event)) continue;
       // Reactions can arrive in floods.
       if (c.event === 'reaction') {
         if (now - lastReaction < REACTION_GAP) continue;
@@ -152,11 +218,45 @@ export function soundDirector(device: Device, opts: { persist?: boolean; off?: b
       const ss = i.settings;
       engine.prepare([ss?.background?.src, ...Object.values(ss?.effects ?? {}), i.slide?.sound?.open?.src, i.slide?.sound?.track?.src]);
       const slideId = i.slide?.id;
+      skew = i.skew ?? 0;
+      const now = serverNow();
+      const fresh = slideId !== lastSlide || !lastActive;
+      if (fresh) {
+        seenAt = now;
+        run = null;
+        lastVerdict = null;
+      }
+      const clk = i.clock ?? i.timer;
+      run = nextRun(run, clk && clk.duration !== undefined ? { ...clk, remaining: clk.remaining ?? 0, duration: clk.duration } : undefined);
+      if (i.verdict !== lastVerdict) {
+        // A verdict already there when the device arrives is not news.
+        verdictAt = i.verdict && !fresh ? now : 0;
+        lastVerdict = i.verdict ?? null;
+      }
+      const revealed = i.revealed ?? i.quiz?.revealed;
+      const anchors: Anchors = {
+        slide: i.slideAt || seenAt,
+        countdown_end: countdownEnd(i.quiz, i.revealAt, clk, run.deadline),
+        reveal: revealed && i.revealAt ? i.revealAt : null,
+      };
+      const keys: Record<StartAnchor, string> = {
+        slide: '',
+        countdown_end: i.quiz ? 'q' + i.quiz.started_at : 't' + run.run,
+        reveal: 'r' + (anchors.reveal ?? ''),
+      };
+      const items = timed(i, anchors, keys);
+      sched.sync(items, now);
       if (i.active && (slideId !== lastSlide || !lastActive)) {
         const open = i.slide?.sound?.open;
-        if (open && playsOn(open.target, device)) engine.play(open);
+        if (open && !open.start && playsOn(open.target, device)) engine.play(open);
       }
-      engine.setTrack(i.active ? trackFor(i.slide, i.settings, device) : null);
+      // A soundtrack with a start time waits: until then the slide plays
+      // as if it had none (the background track, unless silenced).
+      const own = i.slide?.sound?.track;
+      const ownKey = own?.start ? items.find((x) => x.key.includes(':track:'))?.key : undefined;
+      const waiting = !!ownKey && !sched.started(ownKey);
+      const slide = waiting && i.slide ? { ...i.slide, sound: { ...i.slide.sound, track: undefined } } : i.slide;
+      engine.setTrack(i.active ? trackFor(slide, i.settings, device) : null);
       lastSlide = slideId;
       lastActive = i.active;
       step();
@@ -188,6 +288,7 @@ export function soundDirector(device: Device, opts: { persist?: boolean; off?: b
     stop() {
       clearInterval(clock);
       clock = undefined;
+      sched.clear();
       engine.stop();
     },
   };
