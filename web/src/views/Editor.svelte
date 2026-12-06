@@ -65,7 +65,8 @@
   import ConflictDialog from '../components/ConflictDialog.svelte';
   import PublishTemplateDialog from '../components/PublishTemplateDialog.svelte';
   import VersionsDialog from '../components/VersionsDialog.svelte';
-  import type { VersionMeta } from '../lib/versions';
+  import SlideHistoryDialog from '../components/SlideHistoryDialog.svelte';
+  import { restoreSlideInto, type VersionMeta } from '../lib/versions';
   import { ask } from '../state/ask.svelte';
   import CataloguePanel from '../components/CataloguePanel.svelte';
   import SaveToCatalogueDialog from '../components/SaveToCatalogueDialog.svelte';
@@ -142,6 +143,7 @@
   let conflictOpen = $state(false);
   let publishOpen = $state(false);
   let versionsOpen = $state(false);
+  let slideHistoryOpen = $state(false);
   let lastEditAt = 0;
   let pendingRefresh = false;
   let presence: LiveStream<PresenceFrame> | null = null;
@@ -532,6 +534,20 @@
       }
     }
   }
+  // Puts one slide of an earlier version back: it replaces the slide with
+  // the same id, or a deleted slide returns to its former place. One undo
+  // step, saved like any edit.
+  function restoreSlide(s: Slide, after: string, position: number) {
+    if (!pres || readonly || status === 'conflict') return;
+    const r = restoreSlideInto($state.snapshot(pres.slides) as Slide[], $state.snapshot(s) as Slide, after, position);
+    pres.slides = r.slides;
+    sel = r.index;
+    panel = 'content';
+    restored++;
+    changed('restoreSlide');
+    say(t(r.inserted ? 'versions.slideReinserted' : 'versions.slideRestored', { title: s.title || t('editor.untitled'), n: r.index + 1 }));
+  }
+
   // adoptOwn takes a document this user's own request saved on the server
   // as the new state, recorded as one undo step (label).
   function adoptOwn(remote: ServerDoc, label: string) {
@@ -831,7 +847,8 @@
         </ul>
       </section>
     {/if}
-    {#if versionsOpen}<VersionsDialog bind:open={versionsOpen} presentationId={pres.id} canWrite={!readonly} onrestore={restoreVersion} />{/if}
+    {#if versionsOpen}<VersionsDialog bind:open={versionsOpen} presentationId={pres.id} canWrite={!readonly} onrestore={restoreVersion} onrestoreslide={restoreSlide} />{/if}
+    {#if slideHistoryOpen && slide}<SlideHistoryDialog bind:open={slideHistoryOpen} presentationId={pres.id} slideId={slide.id} slideTitle={slide.title} settings={pres.settings} canWrite={!readonly} onrestoreslide={restoreSlide} />{/if}
     {#if publishOpen}<PublishTemplateDialog bind:open={publishOpen} presentationId={pres.id} title={pres.title} language={pres.settings.language} />{/if}
     {#if conflictRemote && conflicts.length}<ConflictDialog bind:open={conflictOpen} {conflicts} local={docOf()} remote={conflictRemote} onresolve={resolveConflict} />{/if}
     {#if readonly}<p class="ro-note" role="note">{t('collab.readOnly')}</p>{/if}
@@ -1154,6 +1171,7 @@
               <div class="row slide-actions">
                 <button class="btn sm" onclick={() => dupSlide(sel)}><Icon name="copy" size={16} />{t('editor.duplicate')}</button>
                 <button class="btn sm danger" onclick={() => removeSlide(sel)}><Icon name="trash" size={16} />{t('editor.delete')}</button>
+                <button class="btn sm" type="button" aria-haspopup="dialog" onclick={() => { flush(); slideHistoryOpen = true; }}><Icon name="history" size={16} />{t('versions.slideHistoryButton')}</button>
               </div>
               <div class="row slide-actions">
                 <button class="btn sm" type="button" onclick={() => openCatalogueSave('slide')}><Icon name="folder" size={16} />{t('catalogue.saveSlide')}</button>

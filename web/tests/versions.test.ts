@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import en from '../src/i18n/en.json';
-import { canSaveNamed, diffKey, formatSize, groupDiff, hasChanges, namedCount, reasonKey, summaryParts, versionReasons, type Diff, type VersionList, type VersionMeta } from '../src/lib/versions';
+import type { Slide } from '../src/lib/types';
+import { afterOf, canSaveNamed, diffKey, formatSize, groupDiff, hasChanges, namedCount, reasonKey, restoreSlideInto, slideChangeKey, summaryParts, versionReasons, type Diff, type VersionList, type VersionMeta } from '../src/lib/versions';
 
 const dict = en as Record<string, string>;
 
@@ -91,5 +92,41 @@ describe('groupDiff', () => {
     expect(g.changed.map((s) => s.id)).toEqual(['b']);
     expect(g.removed.map((s) => s.id)).toEqual(['c']);
     expect(g.moved).toEqual([]);
+  });
+});
+
+describe('slide history', () => {
+  const sl = (id: string, title = id) => ({ id, type: 'content', title }) as Slide;
+  it('labels every kind', () => {
+    for (const k of ['added', 'changed', 'removed'] as const) expect(dict[slideChangeKey({ kind: k })]).toBeTruthy();
+  });
+  it('finds the slide before', () => {
+    const s = [sl('a'), sl('b'), sl('c')];
+    expect(afterOf(s, 'b')).toBe('a');
+    expect(afterOf(s, 'a')).toBe('');
+    expect(afterOf(s, 'x')).toBe('');
+  });
+  it('replaces a slide that is still there', () => {
+    const s = [sl('a'), sl('b'), sl('c')];
+    const old = sl('b', 'Old B');
+    const r = restoreSlideInto(s, old, 'a', 2);
+    expect(r).toMatchObject({ index: 1, inserted: false });
+    expect(r.slides.map((x) => x.title)).toEqual(['a', 'Old B', 'c']);
+    expect(r.slides[1]).not.toBe(old);
+    expect(s[1].title).toBe('b');
+  });
+  it('re-inserts a deleted slide after its former neighbour', () => {
+    const s = [sl('c'), sl('a'), sl('d')];
+    const r = restoreSlideInto(s, sl('b'), 'a', 2);
+    expect(r).toMatchObject({ index: 2, inserted: true });
+    expect(r.slides.map((x) => x.id)).toEqual(['c', 'a', 'b', 'd']);
+  });
+  it('falls back to the former position, or the start when it was first', () => {
+    const s = [sl('c'), sl('d')];
+    expect(restoreSlideInto(s, sl('b'), 'gone', 2).slides.map((x) => x.id)).toEqual(['c', 'b', 'd']);
+    expect(restoreSlideInto(s, sl('b'), 'gone', 9).index).toBe(2);
+    expect(restoreSlideInto(s, sl('b'), 'gone', 0).index).toBe(0);
+    expect(restoreSlideInto(s, sl('b'), '', 3).slides.map((x) => x.id)).toEqual(['b', 'c', 'd']);
+    expect(restoreSlideInto([], sl('b'), 'x', 4)).toMatchObject({ index: 0, inserted: true });
   });
 });

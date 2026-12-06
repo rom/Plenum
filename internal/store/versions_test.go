@@ -205,3 +205,39 @@ func TestVersions_NegativeCorrupt(t *testing.T) {
 		}
 	})
 }
+
+func TestVersionSlides_Logical(t *testing.T) {
+	each(t, func(t *testing.T, s *Store) {
+		p := samplePres("o1")
+		p.Slides = append(p.Slides, model.Slide{ID: "second0000000000", Type: model.Content, Title: "Two"})
+		if err := s.CreatePresentation(ctx, p, 6); err != nil {
+			t.Fatal(err)
+		}
+		addVersion(t, s, p, VersionAuto, "", VersionLimits{})
+		p.Slides = p.Slides[:1]
+		addVersion(t, s, p, VersionAuto, "", VersionLimits{})
+		list, err := s.VersionSlides(ctx, p.ID, "second0000000000")
+		if err != nil || len(list) != 2 {
+			t.Fatalf("%v %+v", err, list)
+		}
+		if list[0].Slide == nil || list[0].Slide.Title != "Two" || list[0].Index != 1 || list[0].After != p.Slides[0].ID {
+			t.Fatalf("%+v", list[0])
+		}
+		if list[1].Slide != nil || list[1].Index != -1 || list[1].Seq != 2 {
+			t.Fatalf("%+v", list[1])
+		}
+		first, err := s.VersionSlides(ctx, p.ID, p.Slides[0].ID)
+		if err != nil || first[0].After != "" || first[0].Index != 0 {
+			t.Fatalf("%v %+v", err, first)
+		}
+		// Corrupt documents are reported, not skipped.
+		for _, doc := range []string{"{broken", `{"slides":[1]}`, `{"slides":[{"id":"second0000000000","title":5}]}`} {
+			if _, err := s.exec(ctx, `UPDATE presentation_versions SET doc=?,summary=? WHERE presentation_id=? AND seq=1`, doc, "x", p.ID); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.VersionSlides(ctx, p.ID, "second0000000000"); err == nil {
+				t.Fatalf("corrupt %s accepted", doc)
+			}
+		}
+	})
+}

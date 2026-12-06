@@ -337,3 +337,64 @@ func (s *Store) forgetVersionAuthor(ctx context.Context, userID string) error {
 	_, err := s.exec(ctx, `UPDATE presentation_versions SET author_id=? WHERE author_id=?`, "", userID)
 	return err
 }
+
+// VersionSlide is one version as seen by one slide: the slide's content in
+// that version (nil when the version does not have it), its index and the
+// id of the slide before it ("" when it is the first).
+type VersionSlide struct {
+	Version
+	Slide *model.Slide
+	Index int
+	After string
+}
+
+// VersionSlides lists the versions of a presentation oldest first, each
+// with the slide slideID as it was in that version. Documents are read one
+// at a time and only that slide is decoded.
+func (s *Store) VersionSlides(ctx context.Context, presID, slideID string) ([]VersionSlide, error) {
+	rows, err := s.query(ctx, `SELECT `+versionCols+`,v.doc`+versionFrom+` WHERE v.presentation_id=? ORDER BY v.seq`, presID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []VersionSlide{}
+	for rows.Next() {
+		var vs VersionSlide
+		var sum, doc string
+		if err := rows.Scan(&vs.ID, &vs.PresentationID, &vs.Seq, &vs.Kind, &vs.Reason, &vs.Name, &vs.AuthorID, &vs.AuthorName,
+			&vs.AuthorEmail, &vs.Revision, &vs.Title, &vs.Slides, &vs.Size, &sum, &vs.SavedAt, &vs.CreatedAt, &doc); err != nil {
+			return nil, err
+		}
+		vs.Summary = json.RawMessage("{}")
+		if json.Valid([]byte(sum)) {
+			vs.Summary = json.RawMessage(sum)
+		}
+		var d struct {
+			Slides []json.RawMessage `json:"slides"`
+		}
+		if err := json.Unmarshal([]byte(doc), &d); err != nil {
+			return nil, fmt.Errorf("store: corrupt version %s: %w", vs.ID, err)
+		}
+		vs.Index = -1
+		prev := ""
+		for i, raw := range d.Slides {
+			var head struct {
+				ID string `json:"id"`
+			}
+			if err := json.Unmarshal(raw, &head); err != nil {
+				return nil, fmt.Errorf("store: corrupt version %s: %w", vs.ID, err)
+			}
+			if head.ID == slideID {
+				var sl model.Slide
+				if err := json.Unmarshal(raw, &sl); err != nil {
+					return nil, fmt.Errorf("store: corrupt version %s: %w", vs.ID, err)
+				}
+				vs.Slide, vs.Index, vs.After = &sl, i, prev
+				break
+			}
+			prev = head.ID
+		}
+		out = append(out, vs)
+	}
+	return out, rows.Err()
+}
