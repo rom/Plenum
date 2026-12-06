@@ -1,0 +1,1 @@
+import{Q as e,et as t,rt as n,tt as r}from"./index-BBOLA-P3.js";var i=e[0],a=e[e.length-1],o=100;function s(t){return r(e,t)}function c(t,r){return n(e,t,r)}function l(e){let n=s(e);return`--ps: ${n/100}; --pc: ${t(n)}`}function u(e){return e.projector_mode?{...e,primary_color:``,accent_color:``,background:``}:e}export{l as a,s as i,a as n,u as o,i as r,c as s,o as t};

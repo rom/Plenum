@@ -289,6 +289,16 @@ You need the right to edit the presentation *and* to present it (owner, co-owner
 
 *The big screen for the projector: the join bar with code and QR code, the question, the timer and the results.*
 
+### Long answer lists and showing one answer large
+
+Open text answers, prediction reflections and Q&A questions fill the big screen from the top; what does not fit is counted under the list (*+6 more*). You can scroll the list and show a single answer large, and every big screen follows (also an [embed link](INTEGRATIONS.md#embed-links)):
+
+* **In the console:** under the slide controls, **Answers on the big screen** lists what the audience sees, in the big screen's order (identical answers once, with their count). Scroll that list with the mouse or touch, use **Scroll up**, **Scroll down** and **Back to the top**, or focus it and use `↑`/`↓` (one answer), `PageUp`/`PageDown` (five), `Home` and `End`. The answer marked *The big screen starts here* is the first one the big screen shows, which then says how many are above (*5 more above*). Scrolling the list in the preview of the slide works the same way.
+* **In the big screen window** (when you run it from your own computer): scroll the answers with the mouse wheel, or move the focus to the list with `Tab` and use `↑`/`↓`, `Home` and `End`. `PageUp` and `PageDown` still change slides there, so presentation clickers keep working.
+* **Show one answer large:** click an answer (or focus it and press `Enter` or `Space`) in the console's list, in the preview or on the big screen. It covers the slide on every big screen with its count, or its votes for a question. **Close the large view**, `Esc`, clicking the answer again or going to another slide closes it. Quadrant notes can be shown large too (with their area); their board does not scroll.
+* Only what the audience may see can be scrolled to or shown large: visible answers, after the results are shown (for a prediction, once the answer is revealed) and public questions. Hiding an answer that is shown large removes it from the big screen at once. Participants' phones are not affected.
+* **Accessibility:** every answer is a button named by its text, with a hint that it shows the answer large; the large view is a labelled region whose close button gets the focus when you opened it in that window, and the focus goes back to the answer when it closes. The list is a labelled region that can be scrolled with the keyboard. With *reduce motion* the large view appears without animation.
+
 ### Keyboard shortcuts (presenter console and big screen)
 
 | Key | Action |
@@ -307,6 +317,7 @@ You need the right to edit the presentation *and* to present it (owner, co-owner
 | `B` | Start a break (asks for its length) / end it |
 | `E` | Show / hide the end screen over the deck |
 | `+` / `-` / `0` | Zoom the big screen in / out in steps (50–300 %), `0` resets |
+| `Esc` | Close the answer shown large (see [Long answer lists](#long-answer-lists-and-showing-one-answer-large)) |
 | `?` | Show all shortcuts |
 
 Press `?` in the presenter console to see the bindings for your version.

@@ -528,6 +528,7 @@ Sent on the presenter stream (presenter console and big screen):
 * `team_sizes` (team play only) counts the members of each team. Participant ids and team assignments are never sent.
 * `rehearsal` is present in a [rehearsal or demo run](#rehearsal-and-demo-runs): `{mode, id, synthetic, joined, paused, speed, skill, allow_join, expires_at, presentation_id}` — the run id, the size of the simulated audience and how many of it have joined, the audience controls, whether real phones may join, when the run ends (ms), and the real presentation (console only; the big screen's copy leaves it out). `participants` then counts simulated and real participants together.
 * `video` (`{playing, position, seq}`) is present when the current slide has a video: whether the big screen should be playing, the position in seconds as of `server_time` (add the time since `server_time` while playing), and a counter that changes on every restart or seek. Screens follow it; it starts paused on every slide. `state` carries the same as `video_slide`, `video_playing`, `video_pos`, `video_at`, `video_seq`.
+* `replies` (`{top, zoom?}`) is present while the presenter has scrolled the reply list of the current slide (`top`, the first reply shown) or shows one reply large (`zoom`: `{kind: "entry"|"question", id, body, count?, area?, votes?, answered?}`); see [Long answer lists](USAGE.md#long-answer-lists-and-showing-one-answer-large). The server resolves `zoom` again for every frame from what the audience may see, so it disappears when the reply is hidden or the results are. Embed screen frames carry it too; participant frames never do, and the raw `state.replies_*` fields are not sent.
 
 ---
 
@@ -1025,6 +1026,9 @@ Editors with the presentation open receive the change as a normal saved revision
 | `split_word` / `join_word` | `word` | Keep a spelling out of merging, or merge it again (at most 200 per slide; cleared by `reset`) |
 | `question_status` | `target` (question ID), `status` (`visible`/`hidden`/`pending`/`answered`) | Moderate a Q&A question |
 | `question_delete` | `target` | Delete a question and its votes |
+| `replies_scroll` | `index` | Open text, reflection or Q&A slide: the first reply the big screen shows (0 is the top), counted in the list the audience sees (the grouped `entries`, or the public questions in screen order). `400 bad_action` outside that list, with no session running, or on another slide type |
+| `replies_zoom` | `target` (entry or question ID) | Show one reply large on every big screen: open text, quadrant note or reflection (an entry id of the group, while the results are shown, a prediction only after the reveal) or a visible or answered question. `404 not_found` for a reply the audience cannot see |
+| `replies_unzoom` | – | Close the reply shown large. Going to another slide, `reset` of the slide and `reset_all` also clear the scroll position and the large view |
 | `puzzle_reveal` | `status` (`on`/`off`) | Crossword, word search, jigsaw, sudoku or nonogram: show the whole solution on the big screen and the phones (and results), or hide it again. Phones can no longer change answers while it is shown. `400 bad_action` on other slides |
 | `bingo_call` | `target?` (term id) | Classic bingo: call a term (`target`), or a random term not called yet without one. Calling an unknown or already called term, or calling in a buzzword bingo, is `400 bad_action` |
 | `bingo_uncall` | `target` (term id) | Classic bingo: take a call back (bingos already won stay won) |

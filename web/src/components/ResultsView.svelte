@@ -32,6 +32,9 @@
     audience = true,
     myTeam = '',
     controls = true,
+    offset = 0,
+    onpick,
+    picked = '',
   }: {
     slide: Slide;
     results: Results | undefined;
@@ -44,6 +47,10 @@
     myTeam?: string;
     /** Viewing options (e.g. "Show as a table"); off on the audience's big screen. */
     controls?: boolean;
+    /** Reply lists: the first reply shown and zooming (big screen, see lib/replynav.ts). */
+    offset?: number;
+    onpick?: (id: string, el: HTMLElement) => void;
+    picked?: string;
   } = $props();
 
   const entries = $derived((results?.entries ?? []).filter((e) => !audience || !e.status || e.status === 'visible'));
@@ -65,7 +72,7 @@
   {:else if slide.type === 'ranking' && results.ranking}
     <RankingResults ranking={results.ranking} {lang} {size} />
   {:else if slide.type === 'open_text'}
-    <OpenTextWall {entries} layout={slide.layout || 'cards'} {size} {moderate} max={size === 'sm' ? 6 : 60} />
+    <OpenTextWall {entries} layout={slide.layout || 'cards'} {size} {moderate} max={size === 'sm' ? 6 : 60} {offset} {onpick} {picked} />
   {:else if slide.type === 'leaderboard'}
     <Leaderboard entries={results.leaderboard ?? []} teams={results.teams} {myTeam} {lang} {size} celebrate={size === 'lg'} />
   {:else if slide.type === 'points' && results.points}
@@ -75,7 +82,7 @@
   {:else if slide.type === 'matrix' && results.matrix}
     <MatrixResults items={results.matrix} plane={results.plane} {slide} {lang} {size} {controls} />
   {:else if slide.type === 'quadrant_notes' || slide.type === 'prediction' || slide.type === 'before_after' || slide.type === 'best_worst' || slide.type === 'pairwise'}
-    <ExerciseResults {slide} {results} {entries} {size} {lang} {moderate} />
+    <ExerciseResults {slide} {results} {entries} {size} {lang} {moderate} {offset} {onpick} {picked} />
   {:else if slide.type === 'pin'}
     <PinResults pins={results.pins} heat={results.heat} image={slide.image} alt={slide.title} {size} />
   {:else if slide.type === 'form' && results.fields}
